@@ -6,7 +6,7 @@
 
 ## 1. Происхождение
 
-Процесс polis — **копия с адаптацией** процесса u7-school: `main` на `fb93c73` (2026-12-07). Что взято, куда и с какой правкой — инвентарь трека `foundation_20261207` (`inventory.md`). Скопировано: `conductor/` (workflow, очередь, долг), листы `conductor/architecture/` → `conductor/process/`, скилы `conductor-*`, `architecture`, `questions`, `.agents-core/`, скрипты ролей и гейта с тестами. Не взято: история u7-school (пилоты, замеры, архив), курс, бот, данные и прод.
+Процесс polis — **копия с адаптацией** процесса u7-school: `main` на `fb93c73` (2026-12-07). Что взято, куда и с какой правкой — инвентарь трека `foundation_20261207`; при архиве трека он удаляется, остаётся в git: `git show 3a30425:conductor/tracks/foundation_20261207/inventory.md`. Скопировано: `conductor/` (workflow, очередь, долг), листы `conductor/architecture/` → `conductor/process/`, скилы `conductor-*`, `architecture`, `questions`, `.agents-core/`, скрипты ролей и гейта с тестами. Не взято: история u7-school (пилоты, замеры, архив), курс, бот, данные и прод.
 
 Платформа (`dmg-core`, `dmg-ui`) у проектов общая и правится в своих репо — [platform-edit.md](./platform-edit.md); это не родство, а поставщик.
 

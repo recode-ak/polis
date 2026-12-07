@@ -1,6 +1,6 @@
 # Рабочий процесс проекта
 
-**Назначение:** цикл трека polis: задача → фаза → завершение трека. Команды и коммиты — [workflow-commands.md](./workflow-commands.md); push и релиз — [workflow-release.md](./workflow-release.md). Роли и оркестратор — [process/agents.md](./process/agents.md); режим без остановок — глобальная инструкция агента («Автопилот»).
+**Назначение:** цикл трека polis: задача → фаза → завершение трека. Команды и коммиты — [workflow-commands.md](./workflow-commands.md); push и релиз — [workflow-release.md](./workflow-release.md). Роли и оркестратор — [process/agents.md](./process/agents.md); режим без остановок — глобальная инструкция агента «Автопилот» (`~/.pi/agent/AGENTS.md`, среда агента подгружает её сама; в репо её нет).
 
 ## Принципы
 

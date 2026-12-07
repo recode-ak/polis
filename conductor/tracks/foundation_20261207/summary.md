@@ -79,3 +79,15 @@
 - `roadmap/labor.md` — вход (движок, горизонт «сейчас», Т1–Т4, прозрачность, chronicle v1) и 5 вопросов spec: границы модуля, имя, тонкий клиент, хранение сырья и **переход с v1** — добавлен сверх ФР-5: v1 в работе у агентов обоих проектов; концепт (разбор на сервере) и v1 (выжимка на клиенте) расходятся — отмечено в вопросе 3.
 - `[?]` в `conductor/tracks.md`; ссылки — `llms.txt`, `conductor/index.md`, `AGENTS.md` («что планируется»), `docs/README.md` (уровень 7 — ссылкой, статус «заготовка»), `docs/engines/README.md` (`roadmap.md` → ссылка на `roadmap/index.md`; ссылка, сломанная раскладкой, — правка концепта по ФР-1 п. 1 допустима).
 - `check` — 110 pass, `docs --check` — 0 (59).
+
+### Свежий читатель (критерий 3 spec)
+
+- Субагент `general-purpose` (Sonnet), без контекста трека, запрет читать u7-school, `conductor/tracks/`, `conductor/archive/`: от `AGENTS.md` → `llms.txt` нашёл **все 7** (ведение трека, гейт, коммит, решения и `docs show`, долг, будущее и следующий трек, родство) — «легко». Критерий 3 — выполнен.
+- Находки (8) → правки навигации:
+  - ссылка на `inventory.md` трека пережила бы архив (`workflow.md`, «Архивация») — в `kinship.md` и `docs/decisions.md` → `git show 3a30425:…/inventory.md`;
+  - корневой `DISCUSSION.md` (журнал концепта) путается с `roadmap/discussion.md` — оговорка в шапке `roadmap/discussion.md` (в `llms.txt` не влезла: DOC-02, предел подписи 120);
+  - `AGENTS.md`: момент итога сессии в pi (`/finish` → `/new`, `/resume`, `/fork` или выход — как в глобальной инструкции);
+  - `numbering.md`: лист нумерации u7-school — точный путь через `kinship.md` § 3 (прямой путь `conductor/architecture/` вне `kinship.md` нарушил бы критерий 4);
+  - `workflow.md`: «Автопилот» — где лежит (`~/.pi/agent/AGENTS.md`, в репо нет).
+  - Без правки: старт трека описан в `queue.md` и шапке `tracks.md`, папка активного трека — в таблице `conductor/index.md` (достаточно); пути пакетов `~/dev/tools/dmg/*` и `agents.md` § 6 — проверены, верны.
+- `check` — 110 pass, `docs --check` — 0 (59).
