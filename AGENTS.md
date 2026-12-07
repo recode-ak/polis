@@ -31,6 +31,7 @@
 
 - `dmg-core` и `dmg-ui` правятся в своих репо, не в `node_modules`; агенты вправе это делать — порядок в `conductor/process/platform-edit.md`.
 - Новый серийный ID (решение, долг, правило) в любом из репо семьи (polis, u7-school, `dmg-core`, `dmg-ui`) — по `conductor/process/numbering.md`: у префикса один репо-владелец.
+- **Родственный проект — u7-school** (`~/dev/kalki/u7-school`): процесс polis скопирован оттуда. Важная правка процесса (workflow, скилы conductor, роли, гейт, нумерация) — проверить, не нужна ли та же там; правило и чеклист — `conductor/process/kinship.md`.
 
 ## Запрет самостоятельного пропуска задач
 

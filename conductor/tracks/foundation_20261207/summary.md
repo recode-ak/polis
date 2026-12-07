@@ -63,3 +63,12 @@
 - Область фазы (`ba93e0d..HEAD`), кодовые файлы без тестов: `scripts/arch-check.ts` (учёт долга фазы) — учёт долга вынесен в `scripts/arch-debt.ts` (`debtReport`, `DEBT_LAYOUT`), тест `scripts/arch-debt.test.ts`: репо без нарушений, маркер «Временное решение» в пакете — нарушение, в `scripts/` — нет. Ссылки `rules.md`, `debt/README.md` — на новый файл. `.pi/extensions/{subagent,agent-env}` — без тестов, как в u7-school: логика проекта в них — `scripts/subagent-{config,gate}.ts` с тестами.
 - `CI=true bun test` — **110 pass** (было 107), `check` зелёный, `docs --check` — 0 (56), `agents:check`, `dmg:check` — без расхождений, CLI `whoami` → `{"kind":"guest"}`.
 
+
+## Фаза 3 — Родство, «Труд», итог
+
+### Родственные проекты (ФР-4)
+
+- polis: лист `conductor/process/kinship.md` — происхождение (u7-school `fb93c73`), правило «важная правка процесса — сверить родственный» (что важное, как переносить: отдельный коммит в `main` другого репо без push, только документы), чеклист сверки (workflow, скилы, роли, гейт, нумерация), соответствие путей. Ссылки — `conductor/index.md`, `conductor/process/index.md`, `AGENTS.md` («Код и платформа»).
+- u7-school `3443fa9` (`main`, без push): строки в `conductor/index.md` («Архитектура», путь текстом — ссылка вне репо сломала бы `docs:check`) и `AGENTS.md`; `conductor/architecture/numbering.md` — `-PL` в правиле суффиксов, серии polis (`D-PL`, `DISC-PL`, свой реестр долга) в общей таблице, «трёх репо» → «репо семьи». `docs:check` u7-school — 0 (145); код и `data/` не тронуты.
+- Кандидат в `roadmap/discussion.md` (задача «Итог трека»): «Универсальный протокол поиска файлов» не определён в скилах `conductor-*` ни в polis, ни в u7-school; в polis закрыт таблицей в `conductor/index.md` — вход для «общего пакета процесса u7-school + polis».
+- `check` — 110 pass, `docs --check` — 0 (57); `grep` критерия 4 — пусто вне `kinship.md` и треков (слово «open-school» в концепте `docs/` — понятие, не путь).

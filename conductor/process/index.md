@@ -8,6 +8,7 @@
 - [rules.md](./rules.md) — проверяешь, как правило пакета ложится на пакеты проекта
 - [numbering.md](./numbering.md) — заводишь новый ID решения, долга, обсуждения
 - [platform-edit.md](./platform-edit.md) — проекту нужна правка в `dmg-core` или `dmg-ui`
+- [kinship.md](./kinship.md) — правишь процесс: сверка с родственным u7-school, откуда взят процесс
 
 ## Процесс агентов
 
