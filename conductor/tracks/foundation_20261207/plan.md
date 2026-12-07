@@ -64,5 +64,5 @@ Spec — [spec.md](./spec.md). Процесс трека — `conductor/workflow
     - [x] `docs --check` зелёный
 - [x] Task: Свежий читатель — критерий 3 spec (субагент без контекста: по `AGENTS.md` найти процесс, гейт, коммит, решения, долг, будущее); находки — правки навигации `f68fe83`
 - [x] Task: Финальный гейт: `bun run check`, `CI=true bun test` против базовой линии; критерии приёмки spec 1–7 по пунктам — в `summary.md` `e5be7d3`
-- [ ] Task: Итог трека — `summary.md` (решения без ответа — Автопилот п. 8), `tracks.md` `[x]`, архив по `workflow.md`, кандидат «общий пакет процесса u7-school + polis» — в `roadmap/discussion.md`
+- [x] Task: Итог трека `3972815` — `summary.md` (решения без ответа — Автопилот п. 8), `tracks.md` `[x]`, архив по `workflow.md`, кандидат «общий пакет процесса u7-school + polis» — в `roadmap/discussion.md`
 - [ ] Task: Conductor - User Manual Verification 'Родство, «Труд», итог' (Protocol in workflow.md)
