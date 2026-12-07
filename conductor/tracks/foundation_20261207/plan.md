@@ -54,7 +54,7 @@ Spec — [spec.md](./spec.md). Процесс трека — `conductor/workflow
 - [x] Task: Ревью `documentarian` по diff фазы; замечания — по «Хвостам приёмки» `6c11fb7`
 - [x] Task: Conductor - User Manual Verification 'Процесс и среда агентов' `3da77c2` (Protocol in workflow.md)
 
-## Фаза 3: Родство, «Труд», итог
+## Фаза 3: Родство, «Труд», итог [checkpoint: cc1c296]
 
 - [x] Task: Родственные проекты (ФР-4) `8626d4d`
     - [x] polis: `conductor/process/kinship.md`, ссылки из `conductor/index.md` и `AGENTS.md`
@@ -65,4 +65,4 @@ Spec — [spec.md](./spec.md). Процесс трека — `conductor/workflow
 - [x] Task: Свежий читатель — критерий 3 spec (субагент без контекста: по `AGENTS.md` найти процесс, гейт, коммит, решения, долг, будущее); находки — правки навигации `f68fe83`
 - [x] Task: Финальный гейт: `bun run check`, `CI=true bun test` против базовой линии; критерии приёмки spec 1–7 по пунктам — в `summary.md` `e5be7d3`
 - [x] Task: Итог трека `3972815` — `summary.md` (решения без ответа — Автопилот п. 8), `tracks.md` `[x]`, архив по `workflow.md`, кандидат «общий пакет процесса u7-school + polis» — в `roadmap/discussion.md`
-- [ ] Task: Conductor - User Manual Verification 'Родство, «Труд», итог' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Родство, «Труд», итог' `cc1c296` (Protocol in workflow.md)
