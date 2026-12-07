@@ -50,3 +50,10 @@
 - `.claude/settings.json` — хук `SubagentStop` с матчером `^(dmg-domain-author|dmg-api-author|dmg-ui-author)$` (тест сверяет его с `GATED_AGENTS`), `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`; `.pi/settings.json`, `.pi/subagent.json`, `.pi/extensions/{subagent,agent-env}` — как есть, `lint` зелёный.
 - `package.json`: `check` полного состава ФР-3 (`dmg:check`, `agents:check`, `docs:check`, `lint`, `tslint`, `arch:check`, `bun test`), `test`, `*:w`, `agents:*`, `docs:check`, `tslint`; тактически добавлен `gen` (`dmg-core gen`) — на него ссылаются `common.md` и скил `conductor-implement`. `.gitignore` — `.cache/` (журналы `pi-role`), `*.tsbuildinfo`, `.env*`.
 - Проверка: `grep` критерия 4 по новым файлам — пусто; все пути `.agents-core/…`, `.pi/agents/`, `scripts/*.ts` из `conductor/`, скилов и `AGENTS.md` теперь существуют. `check` — **107 pass** (было 28), `docs --check` — 0 нарушений (56).
+
+### Ревью `documentarian` по diff фазы
+
+- Тактическое решение: роль по тексту — аудит документов пакета `dmg-core`; в фазе 2 менялись документы проекта. Вызов дал роли охват проекта (`AGENTS.md`, `llms.txt`, `conductor/`, `docs/`, `roadmap/`, `.agents-core/` проектные роли, скилы) — п. 1, 3, 5, 6 против кода и путей polis.
+- Пилот ролей: `documentarian` (Sonnet), 1 вызов — 7 мелких расхождений, больших и эскалаций нет; ложных срабатываний нет (все подтверждены по коду).
+- Хвосты — [summary-tails.md](./summary-tails.md): все 7 исправлены (herald `q_vw28f30gfi`, A по таймауту), `recall` — не берём.
+- `check` — 107 pass, `docs --check` — 0 нарушений (56).

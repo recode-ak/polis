@@ -24,7 +24,7 @@
 
 ## Новый прикладной пакет
 
-`bunx dmg-core gen module <m> --write`, затем `bun install`. При `gen.package` генератор сам пишет пакет `backend/<m>/`: `package.json` (`@polis/be-<m>`, `exports` `"."` — `src/index.ts`, зависимости `dmg-core`, `valibot`, `@polis/domain`), `tsconfig.json` (`include: ["src"]`) и `@polis/be-<m>` в `runners/assembly/package.json` (`naming.md` пакета, «Пакеты в `monorepo`»). Руками:
+`bunx dmg-core gen module <m> --write`, затем `bun install`. При `gen.package` генератор сам пишет пакет `backend/<m>/`: `package.json` (`@polis/be-<m>`, `exports` `"."` — `src/index.ts`, зависимости `dmg-core`, `valibot`, `@polis/domain`), `tsconfig.json` (`include: ["src"]`) и `@polis/be-<m>` в `runners/assembly/package.json` (`naming.md` пакета § 1, `gen.md` пакета — поле `package`). Руками:
 
 - в `package.json` — `scripts` `lint`, `tslint`, `format`, `check` (по `check` `scripts/agent-gate.ts` проверяет пакет отдельно, без него гейт идёт полным `check`); зависимости — ровно то, что пакет импортирует (ARC-14): `valibot` — только при схемах; другие `be-*` не объявляются (ARC-06);
 - `src/index.ts`: `export { create<M>Module, type <M>Deps } from './<m>.module';`.

@@ -118,7 +118,13 @@ description: Выполняет задачи, определённые в пла
     | домен: state, Ar, Policy, DCS/DQS, Def | `dmg-domain-author` |
     | прикладной слой: UC/ER/Job, репозитории, фасады, wiring | `dmg-api-author` |
     | UI на `dmg-ui`: манифесты, код экранов, представления канала, примеры и снимки; мост перехода — в объёме брифа | `dmg-ui-author` |
+    | red-тесты среза до автора | `dmg-test-designer` |
     | проверка diff среза | `dmg-reviewer` |
+    | после зелёного гейта, если diff трогает state, репозитории или снимки | `dmg-data-keeper` |
+    | после зелёного гейта, если diff трогает допуск, вход, транспорт, oplog, конфиги | `dmg-security-auditor` |
+    | после фазы, менявшей документы | `documentarian` |
+
+    -   Триггер условной роли — её описание; состав ролей — `conductor/process/agents.md` § 1, встраивание новой — `conductor/process/agent-roles.md` § 4.
 
     -   Вызов: Claude Code — инструмент `Agent` с `subagent_type: <роль>`; pi — инструмент `subagent` (агенты из `.pi/agents/`).
     -   Модель — на каждый вызов по `conductor/process/token-economy.md` § 2 (Sonnet для работы по образцу, Opus для эталона и платформы); там же правила экономии токенов.
