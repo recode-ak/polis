@@ -38,7 +38,7 @@
 
 - `AGENTS.md` — адаптация u7-school по инвентарю § 3: без шаблонных переменных и mentor-файлов; «Где искать» — пути polis; «Сервер и данные» → короткий раздел «Данные» (`APP_DATA_DIR`, без бэкапа и прода — с первыми живыми данными); блок `dmg-core` — от `sync`. Строка о родственном проекте — фаза 3 (`kinship.md`). Claude Code читает корневой `AGENTS.md` сам — `CLAUDE.md` не нужен.
 - `.pi/skills/`: `conductor-*`, `architecture`, `questions` с SHA `fb93c73`; `.claude/skills` → `../.pi/skills`; `.dmg/config.json` `skills.dirs` — `.pi/skills` без `names`, `dmg:sync` кладёт `dmg-architecture` и `dmg-ui`. Роли (`roles` → `.agents-core/roles`) — следующая задача.
-- Адаптация скилов: пути `conductor/process/`, `docs/`, `roadmap/` в корне; номера параграфов `agents.md` polis (эталон — § 7, остановка — § 6; § 9 школы нет — стратегические замечания по `questions.md`); без `migrator`, бота, `ui-spec`, `docs/ux.md`; `T-DEBT-15` → новая запись в `conductor/debt/tests.md`; «Руководства по продукту» из `conductor-implement` § 5.0 и `conductor-review` убраны (их в polis нет).
+- Адаптация скилов: пути `conductor/process/`, `docs/`, `roadmap/` в корне; номера параграфов `agents.md` polis (эталон — § 7, остановка — § 6; § 9 школы нет — стратегические замечания по `questions.md`); без `migrator`, бота, `ui-spec`, `docs/ux.md`; ссылка скила на запись долга тестов u7-school (№ 15 реестра тестов школы) → «новая запись `T-DEBT-<n>` в `conductor/debt/tests.md`»; «Руководства по продукту» из `conductor-implement` § 5.0 и `conductor-review` убраны (их в polis нет).
 - `conductor-setup` — тактическое решение: протокол оставлен шаблоном (настройка polis уже выполнена), вверху — примечание о раскладке polis; пути `conductor/product.md` и подобные в нём — то, что настройка создаёт в новом проекте.
 - Проверка путей скилов (`grep` + `ls`): отсутствуют только `.agents-core/*`, `.pi/agents/` (задача «Роли и гейт») и пути-шаблоны `conductor-setup`/`newtrack`. `grep` критерия 4 по `AGENTS.md` и `.pi/skills` — пусто. `check` — 28 pass, `docs --check` — 0 нарушений (56).
 
@@ -119,3 +119,5 @@
 - polis — удалённого репо нет: создать (GitHub) и запушить.
 - Кандидат «Труд» (`[?]` в `tracks.md`, `roadmap/labor.md`) — создать трек (`/conductor:newtrack`) или отказаться; очередь `queue.md` — разрешение «нет».
 - `DISC-PL-1` — общий пакет процесса: решить после «Труда».
+
+**Архивация** (после контрольной точки фазы 3 `cc1c296`): остались `spec.md`, `summary.md`, `summary-tails.md`; инвентарь — в git (`3a30425`), ссылки на него — через `git show`. Ловушки: DOC-07 `docs --check` проверяет ID и в `exempt` (архив) — чужой ID (номер долга школы) переписан без токена ID; DOC-05 — `exempt` на пустой `conductor/tracks/` → `conductor/tracks/.gitkeep`.

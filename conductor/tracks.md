@@ -10,7 +10,7 @@
 ---
 
 - [x] **Track: Основа проекта — монорепо `dmg-core`/`dmg-ui`, процесс и среда агентов из u7-school, раскладка документации, кандидат «Труд»**
-*Link: [./tracks/foundation_20261207/](./tracks/foundation_20261207/)*
+*Архив: [./archive/foundation_20261207/summary.md](./archive/foundation_20261207/summary.md)*
 
 - [?] **Кандидат: «Труд» — движок труда, сессии агентов (первый этап roadmap)**
 *Заготовка: [roadmap/labor.md](../roadmap/labor.md)*
