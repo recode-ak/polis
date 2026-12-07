@@ -1,8 +1,7 @@
 {
   "providers": ["dmg-ui"],
   "skills": {
-    "names": ["dmg-architecture"],
-    "dirs": [".claude/skills"]
+    "dirs": [".pi/skills"]
   },
   "roles": {
     "names": [

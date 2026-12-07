@@ -33,3 +33,11 @@
 - `.dmg/config.json` `docs`: `exempt` — `conductor/{archive,tracks}/`, исходники концепта `CONCEPT.md`, `DISCUSSION.md`, `VISION.md`; **`docs/model.md` — «концепт в работе»** (255 строк при бюджете 150). Остальной концепт проходит бюджеты.
 - Правка концепта по ссылке, сломанной переносом каталога: `VISION.md:3` `../chronicle/README.md` (выход за корень) → путь текстом `~/dev/tools/chronicle`.
 - `docs --check`: нарушений нет (56 документов); `check` — 28 pass.
+
+### Инструкции агентов и скилы
+
+- `AGENTS.md` — адаптация u7-school по инвентарю § 3: без шаблонных переменных и mentor-файлов; «Где искать» — пути polis; «Сервер и данные» → короткий раздел «Данные» (`APP_DATA_DIR`, без бэкапа и прода — с первыми живыми данными); блок `dmg-core` — от `sync`. Строка о родственном проекте — фаза 3 (`kinship.md`). Claude Code читает корневой `AGENTS.md` сам — `CLAUDE.md` не нужен.
+- `.pi/skills/`: `conductor-*`, `architecture`, `questions` с SHA `fb93c73`; `.claude/skills` → `../.pi/skills`; `.dmg/config.json` `skills.dirs` — `.pi/skills` без `names`, `dmg:sync` кладёт `dmg-architecture` и `dmg-ui`. Роли (`roles` → `.agents-core/roles`) — следующая задача.
+- Адаптация скилов: пути `conductor/process/`, `docs/`, `roadmap/` в корне; номера параграфов `agents.md` polis (эталон — § 7, остановка — § 6; § 9 школы нет — стратегические замечания по `questions.md`); без `migrator`, бота, `ui-spec`, `docs/ux.md`; `T-DEBT-15` → новая запись в `conductor/debt/tests.md`; «Руководства по продукту» из `conductor-implement` § 5.0 и `conductor-review` убраны (их в polis нет).
+- `conductor-setup` — тактическое решение: протокол оставлен шаблоном (настройка polis уже выполнена), вверху — примечание о раскладке polis; пути `conductor/product.md` и подобные в нём — то, что настройка создаёт в новом проекте.
+- Проверка путей скилов (`grep` + `ls`): отсутствуют только `.agents-core/*`, `.pi/agents/` (задача «Роли и гейт») и пути-шаблоны `conductor-setup`/`newtrack`. `grep` критерия 4 по `AGENTS.md` и `.pi/skills` — пусто. `check` — 28 pass, `docs --check` — 0 нарушений (56).
