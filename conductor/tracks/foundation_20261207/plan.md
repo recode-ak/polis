@@ -31,11 +31,11 @@ Spec — [spec.md](./spec.md). Процесс трека — `conductor/workflow
     - [x] По таблице ФР-2 spec и `ls` u7-school (`conductor/`, `.agents-core/`, `.pi/`, `.claude/`, `scripts/`): файл → место в polis → адаптация / не переносится и почему; SHA u7-school на момент копии
     - [x] Как `AGENTS.md` u7-school попадает в Claude Code (в корне нет `CLAUDE.md`) — выяснить, повторить в polis
     - [x] Записать в `inventory.md` трека
-- [ ] Task: Документы процесса — `conductor/`
-    - [ ] `index.md`, `workflow.md`, `workflow-commands.md`, `workflow-release.md` (сокращённо), `queue.md`, `tracks.md` (перенести этот трек в реестр)
-    - [ ] `conductor/process/`: листы из `conductor/architecture/` u7-school по инвентарю; `numbering.md` — серии polis (`D-PL-<n>`, `C-DEBT`/`T-DEBT`/`D-DEBT`, `DISC-PL-<n>`) и ссылка на таблицу u7-school
-    - [ ] `debt/` (README + пустые реестры), `research/index.md`, `archive/`
-    - [ ] Проверка: `grep` по `conductor/architecture/`, `open-school`, `u7-scl`, `u7-bot`, `ui-spec` — пусто вне `kinship.md`
+- [x] Task: Документы процесса — `conductor/` `a8f64ff`
+    - [x] `index.md`, `workflow.md`, `workflow-commands.md`, `workflow-release.md` (сокращённо), `queue.md`, `tracks.md` (перенести этот трек в реестр)
+    - [x] `conductor/process/`: листы из `conductor/architecture/` u7-school по инвентарю; `numbering.md` — серии polis (`D-PL-<n>`, `C-DEBT`/`T-DEBT`/`D-DEBT`, `DISC-PL-<n>`) и ссылка на таблицу u7-school
+    - [x] `debt/` (README + пустые реестры), `research/index.md`, `archive/`
+    - [x] Проверка: `grep` по `conductor/architecture/`, `open-school`, `u7-scl`, `u7-bot`, `ui-spec` — пусто вне `kinship.md`
 - [ ] Task: Концепция и будущее — `docs/`, `roadmap/`, вход
     - [ ] `docs/product.md` (кратко, ссылкой на `vision.md`), `docs/tech-stack.md`, `docs/decisions.md` (решения трека Р-1…Р-4 spec → `D-PL-1…`), `docs/architecture/layout.md` (пакеты по осям)
     - [ ] `roadmap/discussion.md` (пустой с шапкой); строка в таблице `docs/README.md`: `roadmap.md` уровня 7 → `roadmap/index.md`
