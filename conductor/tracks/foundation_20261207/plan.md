@@ -15,12 +15,12 @@ Spec — [spec.md](./spec.md). Процесс трека — `conductor/workflow
 - [x] Task: Базовая линия `1780218`
     - [x] `git status` в `~/dev/kalki/polis`, коммитов нет; кода и тестов нет — базовая линия «0 тестов», запись в `summary.md`
     - [x] Первый коммит: концепт как есть и `conductor/` с треком — `docs: Концепт polis и трек основы`
-- [~] Task: Каркас `dmg-core`
-    - [ ] `package.json` `{ "name": "@polis/polis" }`; `bun add -d dmg-core@git+ssh://git@github.com/recode-ak/dmg-core.git#v0.14.0`
-    - [ ] `bunx dmg-core init --profile monorepo --dry-run` → разбор плана → `init`
-    - [ ] `bun install && bun run check` — зелёный; `APP_DATA_DIR=data bun runners/cli/src/main.ts whoami` отвечает
-    - [ ] Коммит `chore: Каркас монорепо dmg-core (init --profile monorepo)`
-- [ ] Task: `dmg-ui` поставщиком
+- [x] Task: Каркас `dmg-core` `92a84d0`
+    - [x] `package.json` `{ "name": "@polis/polis" }`; `bun add -d dmg-core@git+ssh://git@github.com/recode-ak/dmg-core.git#v0.14.0`
+    - [x] `bunx dmg-core init --profile monorepo --dry-run` → разбор плана → `init`
+    - [x] `bun install && bun run check` — зелёный; `APP_DATA_DIR=data bun runners/cli/src/main.ts whoami` отвечает
+    - [x] Коммит `chore: Каркас монорепо dmg-core (init --profile monorepo)`
+- [~] Task: `dmg-ui` поставщиком
     - [ ] `dmg-ui#v0.20.0` (peer `dmg-core ^0.14.0`), `providers: ["dmg-ui"]` в `.dmg/config.json`, `bun run dmg:sync`
     - [ ] `check` зелёный; коммит
 - [ ] Task: Conductor - User Manual Verification 'Каркас' (Protocol in workflow.md)
