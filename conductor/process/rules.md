@@ -7,7 +7,7 @@
 ## Где проверяется
 
 - **lint** — `biome.json` корня (`overrides` по пакетам, плагины — `node_modules/dmg-core/biome-plugins/*.grit`: правила DMG принадлежат пакету, корень подключает их из установленного пакета).
-- **test** — `bun run arch:check` (`scripts/arch-check.ts`: `ArchChecker` по входу графа `scripts/polis.graph.ts`, учёт долга `DebtChecker`) и контрактные тесты; всё входит в `bun run check`.
+- **test** — `bun run arch:check` (`scripts/arch-check.ts`: `ArchChecker` по входу графа `scripts/polis.graph.ts`, учёт долга `DebtChecker` — `scripts/arch-debt.ts`) и контрактные тесты; всё входит в `bun run check`.
 - **review** — роль `dmg-reviewer` (текст пакета + общий блок проекта `.agents-core/common.md`).
 
 ## Что блокирует, что нет
@@ -25,7 +25,7 @@
 | ARC-07 | сборка — `@polis/assembly` (`runners/assembly/src`, `gen.assembly`): домен — только `contract`, прикладной пакет — только вход `@polis/be-<m>` |
 | ARC-08 | раннеры-процессы — `runners/cli` (список `runners` в `scripts/arch-check.ts`); вызов операций — через приложение |
 | ARC-09 | окружение читает только `runners/*/src/main.ts` (lint); `scripts/` — утилиты, вне правила |
-| ARC-12 | реестры долга — [conductor/debt/](../debt/README.md), раскладка — `scripts/arch-check.ts` |
+| ARC-12 | реестры долга — [conductor/debt/](../debt/README.md), раскладка — `scripts/arch-debt.ts` |
 | ARC-14…16 | единицы — пакеты `workspaces`: каждый импорт объявлен в `package.json` единицы (ARC-14), между пакетами — только `exports` (ARC-15), вход графа `scripts/polis.graph.ts` не доходит до реализаций и сборки (ARC-16) |
 | ARC-10 | код приложения — `@polis/*` |
 | TST-06 | `bun run check` и `bun run arch:check` |

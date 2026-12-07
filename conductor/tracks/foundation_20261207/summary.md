@@ -57,3 +57,9 @@
 - Пилот ролей: `documentarian` (Sonnet), 1 вызов — 7 мелких расхождений, больших и эскалаций нет; ложных срабатываний нет (все подтверждены по коду).
 - Хвосты — [summary-tails.md](./summary-tails.md): все 7 исправлены (herald `q_vw28f30gfi`, A по таймауту), `recall` — не берём.
 - `check` — 107 pass, `docs --check` — 0 нарушений (56).
+
+### Контрольная точка фазы 2
+
+- Область фазы (`ba93e0d..HEAD`), кодовые файлы без тестов: `scripts/arch-check.ts` (учёт долга фазы) — учёт долга вынесен в `scripts/arch-debt.ts` (`debtReport`, `DEBT_LAYOUT`), тест `scripts/arch-debt.test.ts`: репо без нарушений, маркер «Временное решение» в пакете — нарушение, в `scripts/` — нет. Ссылки `rules.md`, `debt/README.md` — на новый файл. `.pi/extensions/{subagent,agent-env}` — без тестов, как в u7-school: логика проекта в них — `scripts/subagent-{config,gate}.ts` с тестами.
+- `CI=true bun test` — **110 pass** (было 107), `check` зелёный, `docs --check` — 0 (56), `agents:check`, `dmg:check` — без расхождений, CLI `whoami` → `{"kind":"guest"}`.
+
