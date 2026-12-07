@@ -4,18 +4,11 @@
     "dirs": [".pi/skills"]
   },
   "roles": {
-    "names": [
-      "dmg-api-author",
-      "dmg-data-keeper",
-      "dmg-domain-author",
-      "dmg-reviewer",
-      "dmg-tech-lead",
-      "dmg-test-designer"
-    ],
     "targets": [
       {
-        "dir": ".claude/agents",
-        "format": "claude"
+        "dir": ".agents-core/roles",
+        "format": "neutral",
+        "common": ".agents-core/dmg-core-common.md"
       }
     ]
   },

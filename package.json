@@ -19,13 +19,23 @@
     "runners/*"
   ],
   "scripts": {
+    "test": "bun test",
+    "test:w": "bash -c 'bun run --cwd \"${0}\" test'",
     "dmg:sync": "dmg-core sync",
     "dmg:check": "dmg-core sync --check",
-    "arch:check": "bun scripts/arch-check.ts",
+    "docs:check": "dmg-core docs --check",
+    "agents:sync": "bun run scripts/agents-sync.ts",
+    "agents:check": "bun run scripts/agents-sync.ts --check",
+    "arch:check": "bun run scripts/arch-check.ts",
+    "gen": "dmg-core gen",
     "graph": "dmg-core graph scripts/polis.graph.ts",
-    "check": "bun run dmg:check && biome check . && tsc --noEmit && bun run arch:check && bun test",
     "lint": "biome check .",
-    "format": "biome check . --write"
+    "lint:w": "bash -c 'bun run --cwd \"${0}\" lint'",
+    "format": "biome check . --write",
+    "tslint": "tsc --noEmit",
+    "tslint:w": "bash -c 'bun run --cwd \"${0}\" tslint'",
+    "check": "bun run dmg:check && bun run agents:check && bun run docs:check && bun run lint && bun run tslint && bun run arch:check && bun test",
+    "check:w": "bash -c 'bun run --cwd \"${0}\" check'"
   },
   "overrides": {
     "dmg-core": "git+ssh://git@github.com/recode-ak/dmg-core.git#v0.14.0"
