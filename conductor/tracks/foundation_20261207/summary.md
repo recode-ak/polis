@@ -91,3 +91,15 @@
   - `workflow.md`: «Автопилот» — где лежит (`~/.pi/agent/AGENTS.md`, в репо нет).
   - Без правки: старт трека описан в `queue.md` и шапке `tracks.md`, папка активного трека — в таблице `conductor/index.md` (достаточно); пути пакетов `~/dev/tools/dmg/*` и `agents.md` § 6 — проверены, верны.
 - `check` — 110 pass, `docs --check` — 0 (59).
+
+### Финальный гейт и критерии приёмки
+
+- `bun install` — без изменений; `bun run check` — зелёный; `CI=true bun test` — **110 pass, 0 fail** (базовая линия — 0 тестов, кода не было).
+- Критерии spec § 5:
+  1. Git-репо, `check` зелёный, `APP_DATA_DIR=data bun runners/cli/src/main.ts whoami` → `{"kind":"guest"}` — **да**.
+  2. `docs --check` от `llms.txt` — 0 нарушений (59); концепт `docs/` проходит бюджеты без `exempt` — **да**.
+  3. Свежий читатель нашёл 7/7 по `AGENTS.md` → `llms.txt` без u7-school (задача выше) — **да**.
+  4. `conductor-newtrack` ищет термины через «Универсальный протокол поиска файлов» — в polis закрыт таблицей `conductor/index.md` (product → `docs/product.md`, tech-stack → `docs/tech-stack.md`, workflow → `conductor/workflow.md`; все три есть). `grep` по `conductor/architecture/`, `open-school`, `u7-scl` в `AGENTS.md`, `conductor/`, `.pi/`, `.agents-core/`, `scripts/`, `llms.txt`, `roadmap/` — пусто вне `kinship.md` и треков; в концепте `docs/` «open-school» — имя проекта-пилота, не путь — **да**.
+  5. Хук `SubagentStop` в `.claude/settings.json` (матчер авторов, сверен тестом с `GATED_AGENTS`); команда хука вручную — `agent-gate: пропуск — нет изменений`, код 0. Живой вызов субагента-автора в треке не делался — доменного кода нет; первая живая проверка — первый срез «Труда» — **да, по конфигу, тесту и ручному запуску**.
+  6. polis — `kinship.md` + ссылки; u7-school `3443fa9` — `conductor/index.md`, `AGENTS.md`, `numbering.md` — **да**.
+  7. `roadmap/labor.md` и `[?]` в `tracks.md` — **да**; заготовка даёт `newtrack` вход и вопросы spec.
