@@ -36,7 +36,7 @@ Spec — [spec.md](./spec.md). Процесс трека — `conductor/workflow
     - [x] `conductor/process/`: листы из `conductor/architecture/` u7-school по инвентарю; `numbering.md` — серии polis (`D-PL-<n>`, `C-DEBT`/`T-DEBT`/`D-DEBT`, `DISC-PL-<n>`) и ссылка на таблицу u7-school
     - [x] `debt/` (README + пустые реестры), `research/index.md`, `archive/`
     - [x] Проверка: `grep` по `conductor/architecture/`, `open-school`, `u7-scl`, `u7-bot`, `ui-spec` — пусто вне `kinship.md`
-- [x] Task: Концепция и будущее — `docs/`, `roadmap/`, вход
+- [x] Task: Концепция и будущее — `docs/`, `roadmap/`, вход `92dd207`
     - [x] `docs/product.md` (кратко, ссылкой на `vision.md`), `docs/tech-stack.md`, `docs/decisions.md` (решения трека Р-1…Р-4 spec → `D-PL-1…`), `docs/architecture/layout.md` (пакеты по осям)
     - [x] `roadmap/discussion.md` (пустой с шапкой); строка в таблице `docs/README.md`: `roadmap.md` уровня 7 → `roadmap/index.md`
     - [x] `llms.txt`; `docs` в `.dmg/config.json` (`entries`, `exempt`: `conductor/tracks/`, `conductor/archive/`, исходники концепта в корне; концепт `docs/` — в `exempt` только если не проходит бюджеты, с причиной «концепт в работе», запись в `summary.md`)
