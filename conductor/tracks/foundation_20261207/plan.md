@@ -56,9 +56,9 @@ Spec — [spec.md](./spec.md). Процесс трека — `conductor/workflow
 
 ## Фаза 3: Родство, «Труд», итог
 
-- [ ] Task: Родственные проекты (ФР-4)
-    - [ ] polis: `conductor/process/kinship.md`, ссылки из `conductor/index.md` и `AGENTS.md`
-    - [ ] u7-school: строка в `conductor/index.md` и `AGENTS.md`, серия `-PL` в `conductor/architecture/numbering.md`; `bun run docs:check` u7-school; отдельный коммит в `main` u7-school без push, только эти файлы (код и `data/` не трогать)
+- [x] Task: Родственные проекты (ФР-4) `8626d4d`
+    - [x] polis: `conductor/process/kinship.md`, ссылки из `conductor/index.md` и `AGENTS.md`
+    - [x] u7-school: строка в `conductor/index.md` и `AGENTS.md`, серия `-PL` в `conductor/architecture/numbering.md`; `bun run docs:check` u7-school; отдельный коммит в `main` u7-school без push, только эти файлы (код и `data/` не трогать)
 - [ ] Task: Кандидат «Труд» (ФР-5)
     - [ ] `roadmap/index.md` (этапы, «Труд» первым), `roadmap/labor.md` (заготовка), `[?]` в `conductor/tracks.md`
     - [ ] `docs --check` зелёный
