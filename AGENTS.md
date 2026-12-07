@@ -19,7 +19,7 @@
 | как задумано приложение | концепция — `docs/README.md` (продукт, модель, кейсы, движки, глоссарий) |
 | что есть сейчас | Def модулей и `AppDef` (`platform/domain/src/polis.app.ts`), `bun run graph`; пакеты по осям — `docs/architecture/layout.md` |
 | почему так | `bunx dmg-core docs show <ID>` — решения, правила, долг; решения polis — `docs/decisions.md` (`D-PL-<n>`) |
-| что планируется | `roadmap/`, долг — `conductor/debt/README.md`, сомнения и идеи без решения — `roadmap/discussion.md` |
+| что планируется | `roadmap/index.md` (этапы, заготовки треков), долг — `conductor/debt/README.md`, сомнения и идеи без решения — `roadmap/discussion.md` |
 | как сделать артефакт вида | скил `architecture` → скил пакета → гайд вида |
 | как делать в этом проекте | `conductor/index.md` (процесс, `workflow.md`), `conductor/process/index.md` (процесс агентов, правила, именование) |
 
