@@ -51,7 +51,7 @@ Spec — [spec.md](./spec.md). Процесс трека — `conductor/workflow
     - [x] `.claude/settings.json` (хук `SubagentStop`), `.pi/settings.json`, `.pi/subagent.json`, `.pi/extensions/{subagent,agent-env}`
     - [x] Скрипты `package.json`: `check` полного состава (ФР-3), `*:w`, `agents:*`, `docs:check`, `dmg:*`
     - [x] `bun run check` зелёный; коммит
-- [ ] Task: Ревью `documentarian` по diff фазы; замечания — по «Хвостам приёмки»
+- [x] Task: Ревью `documentarian` по diff фазы; замечания — по «Хвостам приёмки» `6c11fb7`
 - [ ] Task: Conductor - User Manual Verification 'Процесс и среда агентов' (Protocol in workflow.md)
 
 ## Фаза 3: Родство, «Труд», итог
