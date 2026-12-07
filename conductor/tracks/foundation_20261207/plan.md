@@ -59,9 +59,9 @@ Spec — [spec.md](./spec.md). Процесс трека — `conductor/workflow
 - [x] Task: Родственные проекты (ФР-4) `8626d4d`
     - [x] polis: `conductor/process/kinship.md`, ссылки из `conductor/index.md` и `AGENTS.md`
     - [x] u7-school: строка в `conductor/index.md` и `AGENTS.md`, серия `-PL` в `conductor/architecture/numbering.md`; `bun run docs:check` u7-school; отдельный коммит в `main` u7-school без push, только эти файлы (код и `data/` не трогать)
-- [ ] Task: Кандидат «Труд» (ФР-5)
-    - [ ] `roadmap/index.md` (этапы, «Труд» первым), `roadmap/labor.md` (заготовка), `[?]` в `conductor/tracks.md`
-    - [ ] `docs --check` зелёный
+- [x] Task: Кандидат «Труд» (ФР-5) `df29e29`
+    - [x] `roadmap/index.md` (этапы, «Труд» первым), `roadmap/labor.md` (заготовка), `[?]` в `conductor/tracks.md`
+    - [x] `docs --check` зелёный
 - [ ] Task: Свежий читатель — критерий 3 spec (субагент без контекста: по `AGENTS.md` найти процесс, гейт, коммит, решения, долг, будущее); находки — правки навигации
 - [ ] Task: Финальный гейт: `bun run check`, `CI=true bun test` против базовой линии; критерии приёмки spec 1–7 по пунктам — в `summary.md`
 - [ ] Task: Итог трека — `summary.md` (решения без ответа — Автопилот п. 8), `tracks.md` `[x]`, архив по `workflow.md`, кандидат «общий пакет процесса u7-school + polis» — в `roadmap/discussion.md`
