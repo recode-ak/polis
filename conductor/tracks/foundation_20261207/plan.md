@@ -41,10 +41,10 @@ Spec — [spec.md](./spec.md). Процесс трека — `conductor/workflow
     - [x] `roadmap/discussion.md` (пустой с шапкой); строка в таблице `docs/README.md`: `roadmap.md` уровня 7 → `roadmap/index.md`
     - [x] `llms.txt`; `docs` в `.dmg/config.json` (`entries`, `exempt`: `conductor/tracks/`, `conductor/archive/`, исходники концепта в корне; концепт `docs/` — в `exempt` только если не проходит бюджеты, с причиной «концепт в работе», запись в `summary.md`)
     - [x] `bunx dmg-core docs --check` зелёный
-- [ ] Task: Инструкции агентов и скилы
-    - [ ] `AGENTS.md` (адаптированный; блок `dmg-core` — от `sync`), подключение к Claude Code — по инвентарю
-    - [ ] `.pi/skills/`: `conductor-*`, `architecture`, `questions` — пути новой раскладки; `.claude/skills` → `../.pi/skills`
-    - [ ] Проверка: в скилах нет ссылок на несуществующие пути (скрипт или `grep` + `ls`)
+- [x] Task: Инструкции агентов и скилы `f791399`
+    - [x] `AGENTS.md` (адаптированный; блок `dmg-core` — от `sync`), подключение к Claude Code — по инвентарю
+    - [x] `.pi/skills/`: `conductor-*`, `architecture`, `questions` — пути новой раскладки; `.claude/skills` → `../.pi/skills`
+    - [x] Проверка: в скилах нет ссылок на несуществующие пути (скрипт или `grep` + `ls`)
 - [ ] Task: Роли и гейт агентов (TDD)
     - [ ] Red: тесты `agents-sync`, `agent-gate`, `subagent-config`, `subagent-gate`, `pi-role` из u7-school, пути polis → запуск, падают
     - [ ] Green: скрипты; `.agents-core/` (`README.md`, `common.md` проекта, роли `documentarian`, `dmg-security-auditor`); `bun run agents:sync`
