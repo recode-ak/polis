@@ -45,12 +45,12 @@ Spec — [spec.md](./spec.md). Процесс трека — `conductor/workflow
     - [x] `AGENTS.md` (адаптированный; блок `dmg-core` — от `sync`), подключение к Claude Code — по инвентарю
     - [x] `.pi/skills/`: `conductor-*`, `architecture`, `questions` — пути новой раскладки; `.claude/skills` → `../.pi/skills`
     - [x] Проверка: в скилах нет ссылок на несуществующие пути (скрипт или `grep` + `ls`)
-- [ ] Task: Роли и гейт агентов (TDD)
-    - [ ] Red: тесты `agents-sync`, `agent-gate`, `subagent-config`, `subagent-gate`, `pi-role` из u7-school, пути polis → запуск, падают
-    - [ ] Green: скрипты; `.agents-core/` (`README.md`, `common.md` проекта, роли `documentarian`, `dmg-security-auditor`); `bun run agents:sync`
-    - [ ] `.claude/settings.json` (хук `SubagentStop`), `.pi/settings.json`, `.pi/subagent.json`, `.pi/extensions/{subagent,agent-env}`
-    - [ ] Скрипты `package.json`: `check` полного состава (ФР-3), `*:w`, `agents:*`, `docs:check`, `dmg:*`
-    - [ ] `bun run check` зелёный; коммит
+- [x] Task: Роли и гейт агентов (TDD) `29ba985`
+    - [x] Red: тесты `agents-sync`, `agent-gate`, `subagent-config`, `subagent-gate`, `pi-role` из u7-school, пути polis → запуск, падают
+    - [x] Green: скрипты; `.agents-core/` (`README.md`, `common.md` проекта, роли `documentarian`, `dmg-security-auditor`); `bun run agents:sync`
+    - [x] `.claude/settings.json` (хук `SubagentStop`), `.pi/settings.json`, `.pi/subagent.json`, `.pi/extensions/{subagent,agent-env}`
+    - [x] Скрипты `package.json`: `check` полного состава (ФР-3), `*:w`, `agents:*`, `docs:check`, `dmg:*`
+    - [x] `bun run check` зелёный; коммит
 - [ ] Task: Ревью `documentarian` по diff фазы; замечания — по «Хвостам приёмки»
 - [ ] Task: Conductor - User Manual Verification 'Процесс и среда агентов' (Protocol in workflow.md)
 
