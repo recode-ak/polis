@@ -62,7 +62,7 @@ Spec — [spec.md](./spec.md). Процесс трека — `conductor/workflow
 - [x] Task: Кандидат «Труд» (ФР-5) `df29e29`
     - [x] `roadmap/index.md` (этапы, «Труд» первым), `roadmap/labor.md` (заготовка), `[?]` в `conductor/tracks.md`
     - [x] `docs --check` зелёный
-- [ ] Task: Свежий читатель — критерий 3 spec (субагент без контекста: по `AGENTS.md` найти процесс, гейт, коммит, решения, долг, будущее); находки — правки навигации
+- [x] Task: Свежий читатель — критерий 3 spec (субагент без контекста: по `AGENTS.md` найти процесс, гейт, коммит, решения, долг, будущее); находки — правки навигации `f68fe83`
 - [ ] Task: Финальный гейт: `bun run check`, `CI=true bun test` против базовой линии; критерии приёмки spec 1–7 по пунктам — в `summary.md`
 - [ ] Task: Итог трека — `summary.md` (решения без ответа — Автопилот п. 8), `tracks.md` `[x]`, архив по `workflow.md`, кандидат «общий пакет процесса u7-school + polis» — в `roadmap/discussion.md`
 - [ ] Task: Conductor - User Manual Verification 'Родство, «Труд», итог' (Protocol in workflow.md)
