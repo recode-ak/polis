@@ -10,7 +10,7 @@ Spec — [spec.md](./spec.md). Процесс трека — `conductor/workflow
 | 2. Процесс и среда агентов | Стандарт — адаптация требует суждения (что общее, что школьное) | инвентарь — Opus | перенос тестов скриптов — Sonnet | разрезы и адаптация — Opus; механика копий — Sonnet | `documentarian` по diff |
 | 3. Родство, «Труд», итог | По образцу | — | — | Sonnet | свежий читатель (критерий 3 spec) |
 
-## Фаза 1: Репозиторий и каркас
+## Фаза 1: Репозиторий и каркас [checkpoint: ba93e0d]
 
 - [x] Task: Базовая линия `1780218`
     - [x] `git status` в `~/dev/kalki/polis`, коммитов нет; кода и тестов нет — базовая линия «0 тестов», запись в `summary.md`
@@ -23,7 +23,7 @@ Spec — [spec.md](./spec.md). Процесс трека — `conductor/workflow
 - [x] Task: `dmg-ui` поставщиком `e34d7ab`
     - [x] `dmg-ui#v0.20.0` (peer `dmg-core ^0.14.0`), `providers: ["dmg-ui"]` в `.dmg/config.json`, `bun run dmg:sync`
     - [x] `check` зелёный; коммит
-- [ ] Task: Conductor - User Manual Verification 'Каркас' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Каркас' `ba93e0d` (Protocol in workflow.md)
 
 ## Фаза 2: Процесс и среда агентов
 
