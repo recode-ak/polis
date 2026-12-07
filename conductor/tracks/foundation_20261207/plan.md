@@ -27,10 +27,10 @@ Spec — [spec.md](./spec.md). Процесс трека — `conductor/workflow
 
 ## Фаза 2: Процесс и среда агентов
 
-- [ ] Task: Инвентарь переноса
-    - [ ] По таблице ФР-2 spec и `ls` u7-school (`conductor/`, `.agents-core/`, `.pi/`, `.claude/`, `scripts/`): файл → место в polis → адаптация / не переносится и почему; SHA u7-school на момент копии
-    - [ ] Как `AGENTS.md` u7-school попадает в Claude Code (в корне нет `CLAUDE.md`) — выяснить, повторить в polis
-    - [ ] Записать в `inventory.md` трека
+- [x] Task: Инвентарь переноса `3a30425`
+    - [x] По таблице ФР-2 spec и `ls` u7-school (`conductor/`, `.agents-core/`, `.pi/`, `.claude/`, `scripts/`): файл → место в polis → адаптация / не переносится и почему; SHA u7-school на момент копии
+    - [x] Как `AGENTS.md` u7-school попадает в Claude Code (в корне нет `CLAUDE.md`) — выяснить, повторить в polis
+    - [x] Записать в `inventory.md` трека
 - [ ] Task: Документы процесса — `conductor/`
     - [ ] `index.md`, `workflow.md`, `workflow-commands.md`, `workflow-release.md` (сокращённо), `queue.md`, `tracks.md` (перенести этот трек в реестр)
     - [ ] `conductor/process/`: листы из `conductor/architecture/` u7-school по инвентарю; `numbering.md` — серии polis (`D-PL-<n>`, `C-DEBT`/`T-DEBT`/`D-DEBT`, `DISC-PL-<n>`) и ссылка на таблицу u7-school
