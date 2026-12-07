@@ -12,10 +12,10 @@ Spec — [spec.md](./spec.md). Процесс трека — `conductor/workflow
 
 ## Фаза 1: Репозиторий и каркас
 
-- [~] Task: Базовая линия
-    - [ ] `git status` в `~/dev/kalki/polis`, коммитов нет; кода и тестов нет — базовая линия «0 тестов», запись в `summary.md`
-    - [ ] Первый коммит: концепт как есть и `conductor/` с треком — `docs: Концепт polis и трек основы`
-- [ ] Task: Каркас `dmg-core`
+- [x] Task: Базовая линия `1780218`
+    - [x] `git status` в `~/dev/kalki/polis`, коммитов нет; кода и тестов нет — базовая линия «0 тестов», запись в `summary.md`
+    - [x] Первый коммит: концепт как есть и `conductor/` с треком — `docs: Концепт polis и трек основы`
+- [~] Task: Каркас `dmg-core`
     - [ ] `package.json` `{ "name": "@polis/polis" }`; `bun add -d dmg-core@git+ssh://git@github.com/recode-ak/dmg-core.git#v0.14.0`
     - [ ] `bunx dmg-core init --profile monorepo --dry-run` → разбор плана → `init`
     - [ ] `bun install && bun run check` — зелёный; `APP_DATA_DIR=data bun runners/cli/src/main.ts whoami` отвечает
