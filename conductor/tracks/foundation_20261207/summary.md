@@ -24,3 +24,12 @@
 - Тактические решения: Б-14 и Б-19 каталога признаков не перенесены (старый UI школы), номера не переиспользуются; счёт пилотов `documentarian`, `dmg-security-auditor` в polis — заново; `workflow-release.md` — «сейчас» (push и тег с подтверждения) и список «по первой выкатке»; разделы школы (режим после релиза, волны ролей, история замеров) — сжаты до выводов.
 - Ссылки на ещё не созданные файлы фазы (`docs/{product,tech-stack,decisions}.md`, `roadmap/discussion.md`, `.agents-core/`, `.pi/`, скрипты агентов) закрываются задачами 3–5; `kinship.md` и ссылки на него — фаза 3. Скилы в `.md` не ссылаются ссылкой (только именем) — `docs --check` следующей задачи иначе красный.
 - `grep` по `conductor/architecture/`, `open-school`, `u7-scl`, `u7-bot`, `ui-spec`, `legacy-ui`, `migrator` в `conductor/` вне треков — пусто. `check` — 28 pass.
+
+### Концепция и будущее — `docs/`, `roadmap/`, вход
+
+- `docs/product.md` (кратко, ссылками на концепт), `docs/tech-stack.md` (версии на 2026-12-07), `docs/decisions.md` — `D-PL-1…9`: Р-1…Р-5 spec, схема ролей (инвентарь § 2), архив в git, две среды и пакеты по git-тегу (схемы u7-school как есть); `docs/architecture/layout.md` — ссылка из `conductor/index.md`. Ссылки `process/` на решения — с ID (`environments` → D-PL-8, `platform-edit` → D-PL-9, `agents` → D-PL-4, `workflow` → D-PL-7).
+- `roadmap/discussion.md` — пустой реестр `DISC-PL` («Последний выданный ID» — `DISC-PL-0`); `docs/README.md`, уровень 7 → `roadmap/index.md` (текстом до фазы 3).
+- `llms.txt`: `conductor/index.md`, `docs/README.md`, `roadmap/discussion.md` (до `roadmap/index.md` фазы 3).
+- `.dmg/config.json` `docs`: `exempt` — `conductor/{archive,tracks}/`, исходники концепта `CONCEPT.md`, `DISCUSSION.md`, `VISION.md`; **`docs/model.md` — «концепт в работе»** (255 строк при бюджете 150). Остальной концепт проходит бюджеты.
+- Правка концепта по ссылке, сломанной переносом каталога: `VISION.md:3` `../chronicle/README.md` (выход за корень) → путь текстом `~/dev/tools/chronicle`.
+- `docs --check`: нарушений нет (56 документов); `check` — 28 pass.

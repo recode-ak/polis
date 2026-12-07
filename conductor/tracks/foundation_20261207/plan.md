@@ -36,11 +36,11 @@ Spec — [spec.md](./spec.md). Процесс трека — `conductor/workflow
     - [x] `conductor/process/`: листы из `conductor/architecture/` u7-school по инвентарю; `numbering.md` — серии polis (`D-PL-<n>`, `C-DEBT`/`T-DEBT`/`D-DEBT`, `DISC-PL-<n>`) и ссылка на таблицу u7-school
     - [x] `debt/` (README + пустые реестры), `research/index.md`, `archive/`
     - [x] Проверка: `grep` по `conductor/architecture/`, `open-school`, `u7-scl`, `u7-bot`, `ui-spec` — пусто вне `kinship.md`
-- [ ] Task: Концепция и будущее — `docs/`, `roadmap/`, вход
-    - [ ] `docs/product.md` (кратко, ссылкой на `vision.md`), `docs/tech-stack.md`, `docs/decisions.md` (решения трека Р-1…Р-4 spec → `D-PL-1…`), `docs/architecture/layout.md` (пакеты по осям)
-    - [ ] `roadmap/discussion.md` (пустой с шапкой); строка в таблице `docs/README.md`: `roadmap.md` уровня 7 → `roadmap/index.md`
-    - [ ] `llms.txt`; `docs` в `.dmg/config.json` (`entries`, `exempt`: `conductor/tracks/`, `conductor/archive/`, исходники концепта в корне; концепт `docs/` — в `exempt` только если не проходит бюджеты, с причиной «концепт в работе», запись в `summary.md`)
-    - [ ] `bunx dmg-core docs --check` зелёный
+- [x] Task: Концепция и будущее — `docs/`, `roadmap/`, вход
+    - [x] `docs/product.md` (кратко, ссылкой на `vision.md`), `docs/tech-stack.md`, `docs/decisions.md` (решения трека Р-1…Р-4 spec → `D-PL-1…`), `docs/architecture/layout.md` (пакеты по осям)
+    - [x] `roadmap/discussion.md` (пустой с шапкой); строка в таблице `docs/README.md`: `roadmap.md` уровня 7 → `roadmap/index.md`
+    - [x] `llms.txt`; `docs` в `.dmg/config.json` (`entries`, `exempt`: `conductor/tracks/`, `conductor/archive/`, исходники концепта в корне; концепт `docs/` — в `exempt` только если не проходит бюджеты, с причиной «концепт в работе», запись в `summary.md`)
+    - [x] `bunx dmg-core docs --check` зелёный
 - [ ] Task: Инструкции агентов и скилы
     - [ ] `AGENTS.md` (адаптированный; блок `dmg-core` — от `sync`), подключение к Claude Code — по инвентарю
     - [ ] `.pi/skills/`: `conductor-*`, `architecture`, `questions` — пути новой раскладки; `.claude/skills` → `../.pi/skills`
