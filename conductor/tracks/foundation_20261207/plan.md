@@ -1,0 +1,68 @@
+# План: Основа проекта polis
+
+Spec — [spec.md](./spec.md). Процесс трека — `conductor/workflow.md` **u7-school** (`~/dev/kalki/u7-school`), пока в polis его нет; с фазы 2 — свой. Автопилот — глобальная инструкция агента. Доменного кода нет — `dmg-tech-lead` не нужен, ведёт оркестратор.
+
+## Модели и усилие
+
+| Фаза | Режим | Бриф | Тесты | Реализация | Ревью |
+|---|---|---|---|---|---|
+| 1. Каркас | По образцу — каркас целиком задан `init` | — | — | Sonnet | — |
+| 2. Процесс и среда агентов | Стандарт — адаптация требует суждения (что общее, что школьное) | инвентарь — Opus | перенос тестов скриптов — Sonnet | разрезы и адаптация — Opus; механика копий — Sonnet | `documentarian` по diff |
+| 3. Родство, «Труд», итог | По образцу | — | — | Sonnet | свежий читатель (критерий 3 spec) |
+
+## Фаза 1: Репозиторий и каркас
+
+- [~] Task: Базовая линия
+    - [ ] `git status` в `~/dev/kalki/polis`, коммитов нет; кода и тестов нет — базовая линия «0 тестов», запись в `summary.md`
+    - [ ] Первый коммит: концепт как есть и `conductor/` с треком — `docs: Концепт polis и трек основы`
+- [ ] Task: Каркас `dmg-core`
+    - [ ] `package.json` `{ "name": "@polis/polis" }`; `bun add -d dmg-core@git+ssh://git@github.com/recode-ak/dmg-core.git#v0.14.0`
+    - [ ] `bunx dmg-core init --profile monorepo --dry-run` → разбор плана → `init`
+    - [ ] `bun install && bun run check` — зелёный; `APP_DATA_DIR=data bun runners/cli/src/main.ts whoami` отвечает
+    - [ ] Коммит `chore: Каркас монорепо dmg-core (init --profile monorepo)`
+- [ ] Task: `dmg-ui` поставщиком
+    - [ ] `dmg-ui#v0.20.0` (peer `dmg-core ^0.14.0`), `providers: ["dmg-ui"]` в `.dmg/config.json`, `bun run dmg:sync`
+    - [ ] `check` зелёный; коммит
+- [ ] Task: Conductor - User Manual Verification 'Каркас' (Protocol in workflow.md)
+
+## Фаза 2: Процесс и среда агентов
+
+- [ ] Task: Инвентарь переноса
+    - [ ] По таблице ФР-2 spec и `ls` u7-school (`conductor/`, `.agents-core/`, `.pi/`, `.claude/`, `scripts/`): файл → место в polis → адаптация / не переносится и почему; SHA u7-school на момент копии
+    - [ ] Как `AGENTS.md` u7-school попадает в Claude Code (в корне нет `CLAUDE.md`) — выяснить, повторить в polis
+    - [ ] Записать в `inventory.md` трека
+- [ ] Task: Документы процесса — `conductor/`
+    - [ ] `index.md`, `workflow.md`, `workflow-commands.md`, `workflow-release.md` (сокращённо), `queue.md`, `tracks.md` (перенести этот трек в реестр)
+    - [ ] `conductor/process/`: листы из `conductor/architecture/` u7-school по инвентарю; `numbering.md` — серии polis (`D-PL-<n>`, `C-DEBT`/`T-DEBT`/`D-DEBT`, `DISC-PL-<n>`) и ссылка на таблицу u7-school
+    - [ ] `debt/` (README + пустые реестры), `research/index.md`, `archive/`
+    - [ ] Проверка: `grep` по `conductor/architecture/`, `open-school`, `u7-scl`, `u7-bot`, `ui-spec` — пусто вне `kinship.md`
+- [ ] Task: Концепция и будущее — `docs/`, `roadmap/`, вход
+    - [ ] `docs/product.md` (кратко, ссылкой на `vision.md`), `docs/tech-stack.md`, `docs/decisions.md` (решения трека Р-1…Р-4 spec → `D-PL-1…`), `docs/architecture/layout.md` (пакеты по осям)
+    - [ ] `roadmap/discussion.md` (пустой с шапкой); строка в таблице `docs/README.md`: `roadmap.md` уровня 7 → `roadmap/index.md`
+    - [ ] `llms.txt`; `docs` в `.dmg/config.json` (`entries`, `exempt`: `conductor/tracks/`, `conductor/archive/`, исходники концепта в корне; концепт `docs/` — в `exempt` только если не проходит бюджеты, с причиной «концепт в работе», запись в `summary.md`)
+    - [ ] `bunx dmg-core docs --check` зелёный
+- [ ] Task: Инструкции агентов и скилы
+    - [ ] `AGENTS.md` (адаптированный; блок `dmg-core` — от `sync`), подключение к Claude Code — по инвентарю
+    - [ ] `.pi/skills/`: `conductor-*`, `architecture`, `questions` — пути новой раскладки; `.claude/skills` → `../.pi/skills`
+    - [ ] Проверка: в скилах нет ссылок на несуществующие пути (скрипт или `grep` + `ls`)
+- [ ] Task: Роли и гейт агентов (TDD)
+    - [ ] Red: тесты `agents-sync`, `agent-gate`, `subagent-config`, `subagent-gate`, `pi-role` из u7-school, пути polis → запуск, падают
+    - [ ] Green: скрипты; `.agents-core/` (`README.md`, `common.md` проекта, роли `documentarian`, `dmg-security-auditor`); `bun run agents:sync`
+    - [ ] `.claude/settings.json` (хук `SubagentStop`), `.pi/settings.json`, `.pi/subagent.json`, `.pi/extensions/{subagent,agent-env}`
+    - [ ] Скрипты `package.json`: `check` полного состава (ФР-3), `*:w`, `agents:*`, `docs:check`, `dmg:*`
+    - [ ] `bun run check` зелёный; коммит
+- [ ] Task: Ревью `documentarian` по diff фазы; замечания — по «Хвостам приёмки»
+- [ ] Task: Conductor - User Manual Verification 'Процесс и среда агентов' (Protocol in workflow.md)
+
+## Фаза 3: Родство, «Труд», итог
+
+- [ ] Task: Родственные проекты (ФР-4)
+    - [ ] polis: `conductor/process/kinship.md`, ссылки из `conductor/index.md` и `AGENTS.md`
+    - [ ] u7-school: строка в `conductor/index.md` и `AGENTS.md`, серия `-PL` в `conductor/architecture/numbering.md`; `bun run docs:check` u7-school; отдельный коммит в `main` u7-school без push, только эти файлы (код и `data/` не трогать)
+- [ ] Task: Кандидат «Труд» (ФР-5)
+    - [ ] `roadmap/index.md` (этапы, «Труд» первым), `roadmap/labor.md` (заготовка), `[?]` в `conductor/tracks.md`
+    - [ ] `docs --check` зелёный
+- [ ] Task: Свежий читатель — критерий 3 spec (субагент без контекста: по `AGENTS.md` найти процесс, гейт, коммит, решения, долг, будущее); находки — правки навигации
+- [ ] Task: Финальный гейт: `bun run check`, `CI=true bun test` против базовой линии; критерии приёмки spec 1–7 по пунктам — в `summary.md`
+- [ ] Task: Итог трека — `summary.md` (решения без ответа — Автопилот п. 8), `tracks.md` `[x]`, архив по `workflow.md`, кандидат «общий пакет процесса u7-school + polis» — в `roadmap/discussion.md`
+- [ ] Task: Conductor - User Manual Verification 'Родство, «Труд», итог' (Protocol in workflow.md)
