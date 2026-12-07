@@ -25,7 +25,7 @@ Spec — [spec.md](./spec.md). Процесс трека — `conductor/workflow
     - [x] `check` зелёный; коммит
 - [x] Task: Conductor - User Manual Verification 'Каркас' `ba93e0d` (Protocol in workflow.md)
 
-## Фаза 2: Процесс и среда агентов
+## Фаза 2: Процесс и среда агентов [checkpoint: 3da77c2]
 
 - [x] Task: Инвентарь переноса `3a30425`
     - [x] По таблице ФР-2 spec и `ls` u7-school (`conductor/`, `.agents-core/`, `.pi/`, `.claude/`, `scripts/`): файл → место в polis → адаптация / не переносится и почему; SHA u7-school на момент копии
@@ -52,7 +52,7 @@ Spec — [spec.md](./spec.md). Процесс трека — `conductor/workflow
     - [x] Скрипты `package.json`: `check` полного состава (ФР-3), `*:w`, `agents:*`, `docs:check`, `dmg:*`
     - [x] `bun run check` зелёный; коммит
 - [x] Task: Ревью `documentarian` по diff фазы; замечания — по «Хвостам приёмки» `6c11fb7`
-- [ ] Task: Conductor - User Manual Verification 'Процесс и среда агентов' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Процесс и среда агентов' `3da77c2` (Protocol in workflow.md)
 
 ## Фаза 3: Родство, «Труд», итог
 
