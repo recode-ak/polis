@@ -1,0 +1,30 @@
+{
+  "name": "@polis/polis",
+  "private": true,
+  "devDependencies": {
+    "dmg-core": "git+ssh://git@github.com/recode-ak/dmg-core.git#v0.14.0",
+    "valibot": "^1.5.0",
+    "@valibot/to-json-schema": "^1.8.0",
+    "@biomejs/biome": "2.5.13",
+    "typescript": "^7.0.2",
+    "@types/bun": "latest",
+    "@polis/domain": "workspace:*"
+  },
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": [
+    "platform/*",
+    "backend/*",
+    "runners/*"
+  ],
+  "scripts": {
+    "arch:check": "bun scripts/arch-check.ts",
+    "graph": "dmg-core graph scripts/polis.graph.ts",
+    "check": "dmg-core sync --check && biome check . && tsc --noEmit && bun run arch:check && bun test",
+    "lint": "biome check .",
+    "format": "biome check . --write"
+  },
+  "overrides": {
+    "dmg-core": "git+ssh://git@github.com/recode-ak/dmg-core.git#v0.14.0"
+  }
+}

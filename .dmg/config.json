@@ -1,0 +1,32 @@
+{
+  "skills": {
+    "names": ["dmg-architecture"],
+    "dirs": [".claude/skills"]
+  },
+  "roles": {
+    "names": [
+      "dmg-api-author",
+      "dmg-data-keeper",
+      "dmg-domain-author",
+      "dmg-reviewer",
+      "dmg-tech-lead",
+      "dmg-test-designer"
+    ],
+    "targets": [
+      {
+        "dir": ".claude/agents",
+        "format": "claude"
+      }
+    ]
+  },
+  "instructions": "AGENTS.md",
+  "gen": {
+    "domain": "platform/domain/src/{m}",
+    "backend": "backend/{m}/src",
+    "kernel": "platform/kernel/src",
+    "domainImport": "@polis/domain/{m}",
+    "package": "@polis/be-{m}",
+    "assembly": "runners/assembly/src",
+    "appDef": "platform/domain/src/polis.app.ts"
+  }
+}

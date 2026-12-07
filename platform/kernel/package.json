@@ -1,0 +1,15 @@
+{
+  "name": "@polis/kernel",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "bun test --pass-with-no-tests"
+  },
+  "dependencies": {
+    "dmg-core": "^0.14.0",
+    "valibot": "^1.5.0"
+  }
+}
