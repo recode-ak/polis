@@ -19,11 +19,13 @@ description: ЗАГРУЖАТЬ ПЕРВЫМ при создании или ре
 - Где какой пакет — `docs/architecture/layout.md`; как правила с ID ложатся на пакеты — `conductor/process/rules.md`.
 - Генератор и раскладка `.dmg/config.json` — `conductor/process/naming.md`.
 - Эталон проекта и образцы — `conductor/process/agents.md` § 7.
+- Тесты вида: что и на каком уровне проверять, чего не повторять — пирамида пакета (`node_modules/dmg-core/docs/reference/testing.md` § 3), затем гайд вида «как»; признаки лишнего теста — `conductor/debt/README.md` § 3.1.
 
 ## 3. Перед завершением
 
 - Применимые ID — из скила пакета режима.
 - `bun run check` зелёный (TDD).
+- Новая проверка (сканер, правило линтера, шаг `check`) — `conductor/process/rules.md`, «Новая проверка проекта».
 
 ## 4. Стоп-сигналы
 

@@ -21,6 +21,7 @@
 | почему так | `bunx dmg-core docs show <ID>` — решения, правила, долг; решения polis — `docs/decisions.md` (`D-PL-<n>`) |
 | что планируется | `roadmap/index.md` (этапы, заготовки треков), долг — `conductor/debt/README.md`, сомнения и идеи без решения — `roadmap/discussion.md` |
 | как сделать артефакт вида | скил `architecture` → скил пакета → гайд вида |
+| как и чем тестировать X, что не повторять в тесте | скил `architecture` → скил пакета → пирамида (`node_modules/dmg-core/docs/reference/testing.md` § 3); признаки лишнего теста — `conductor/debt/README.md` § 3.1 |
 | как делать в этом проекте | `conductor/index.md` (процесс, `workflow.md`), `conductor/process/index.md` (процесс агентов, правила, именование) |
 
 Вход документации проекта — `llms.txt`. Как устроено дерево — `node_modules/dmg-core/docs/reference/docs-format.md`.
