@@ -30,7 +30,7 @@
 
 ## Происхождение
 
-Модули `dossier` и `passport` u7-school — опыт и, возможно, код.
+Модули `dossier` и `passport` open-school — опыт и, возможно, код.
 
 ## Горизонт
 
