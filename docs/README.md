@@ -27,4 +27,4 @@
 
 ## Имя
 
-**polis** — рабочее имя; проект — `~/dev/kalki/polis` (перенесён из `~/dev/tools/chronicle-v2` 2026-12-07; дальше — `~/dev/u7-dev/polis`, решение 65), scope пакетов — `@polis`. polis — проект компании u7-dev (64).
+**polis** — рабочее имя; проект — `~/dev/u7-dev/polis` (перенесён из `~/dev/tools/chronicle-v2` 2026-12-07, затем `~/dev/kalki/polis`; решение 65), scope пакетов — `@polis`. polis — проект компании u7-dev (64).

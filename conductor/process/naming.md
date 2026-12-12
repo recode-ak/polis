@@ -33,4 +33,4 @@
 
 ## Фронт
 
-Слоёв фронта и каналов пока нет: появятся с первым треком UI. Тогда — виды поставщика `dmg-ui` (`providers` в `.dmg/config.json`; гайд — `node_modules/dmg-ui/docs/guides/gen-kinds.md`), места слоёв — секция `layers` того же файла, и этот раздел — по образцу родственного u7-school.
+Слоёв фронта и каналов пока нет: появятся с первым треком UI. Тогда — виды поставщика `dmg-ui` (`providers` в `.dmg/config.json`; гайд — `node_modules/dmg-ui/docs/guides/gen-kinds.md`), места слоёв — секция `layers` того же файла, и этот раздел — по образцу родственного open-school.

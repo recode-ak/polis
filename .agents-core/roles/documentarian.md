@@ -23,7 +23,7 @@ model:
 
 ## Что читать
 
-- Репо пакета — `~/dev/tools/dmg/dmg-core` (пакет подключён git-тегом, D-PL-9 — `docs/decisions.md`; порядок правки — `conductor/process/platform-edit.md`); диапазон коммитов фазы — из вызова.
+- Репо пакета — `~/dev/gis-expert/dmg/dmg-core` (пакет подключён git-тегом, D-PL-9 — `docs/decisions.md`; порядок правки — `conductor/process/platform-edit.md`); диапазон коммитов фазы — из вызова.
 - Устройство документации — `docs/writing-docs.md` пакета (что куда писать), формат — `docs/reference/docs-format.md`, решение D-59 (`docs/decisions.md`), правило CODE-04 (`docs/reference/rules.md`).
 - В репо пакета: `bun run docs:covers` — документы, чьи исходники закоммичены позже них; `bun run docs:impact <пути>` — документы по путям диапазона (`git diff --name-only <база>..HEAD`).
 - Ссылки, якоря, бюджеты и ID проверяет `docs --check`, `@see` — `docs-check`, оба в `check` — их не перепроверяй.

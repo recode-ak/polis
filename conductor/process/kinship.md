@@ -1,12 +1,12 @@
-# Родственный проект — u7-school
+# Родственный проект — open-school
 
-**Назначение:** откуда взят процесс polis и как держать его в ладу с родственным u7-school (`~/dev/kalki/u7-school`): правило сверки, чеклист, соответствие путей.
+**Назначение:** откуда взят процесс polis и как держать его в ладу с родственным open-school (`~/dev/gis-expert/open-school`): правило сверки, чеклист, соответствие путей.
 
 ---
 
 ## 1. Происхождение
 
-Процесс polis — **копия с адаптацией** процесса u7-school: `main` на `fb93c73` (2026-12-07). Что взято, куда и с какой правкой — инвентарь трека `foundation_20261207`; при архиве трека он удаляется, остаётся в git: `git show 3a30425:conductor/tracks/foundation_20261207/inventory.md`. Скопировано: `conductor/` (workflow, очередь, долг), листы `conductor/architecture/` → `conductor/process/`, скилы `conductor-*`, `architecture`, `questions`, `.agents-core/`, скрипты ролей и гейта с тестами. Не взято: история u7-school (пилоты, замеры, архив), курс, бот, данные и прод.
+Процесс polis — **копия с адаптацией** процесса open-school: `main` на `fb93c73` (2026-12-07). Что взято, куда и с какой правкой — инвентарь трека `foundation_20261207`; при архиве трека он удаляется, остаётся в git: `git show 3a30425:conductor/tracks/foundation_20261207/inventory.md`. Скопировано: `conductor/` (workflow, очередь, долг), листы `conductor/architecture/` → `conductor/process/`, скилы `conductor-*`, `architecture`, `questions`, `.agents-core/`, скрипты ролей и гейта с тестами. Не взято: история open-school (пилоты, замеры, архив), курс, бот, данные и прод.
 
 Платформа (`dmg-core`, `dmg-ui`) у проектов общая и правится в своих репо — [platform-edit.md](./platform-edit.md); это не родство, а поставщик.
 
@@ -23,7 +23,7 @@
 
 ## 3. Чеклист сверки
 
-| Что сверять | polis | u7-school |
+| Что сверять | polis | open-school |
 |---|---|---|
 | ход трека, гейт, контрольная точка, хвосты приёмки, архив | `conductor/workflow.md`, `workflow-commands.md` | те же |
 | скилы conductor | `.pi/skills/conductor-*` | те же |
@@ -33,11 +33,11 @@
 | состав гейта | `check` в `package.json`, `scripts/{agent-gate,subagent-gate}.ts` | те же (у школы ещё `gen:e2e`) |
 | нумерация ID | `conductor/process/numbering.md` — серии polis | `conductor/architecture/numbering.md` — **общая таблица серий** семьи |
 
-Новая серия ID — сначала в общую таблицу u7-school, затем в § 2 `numbering.md` polis.
+Новая серия ID — сначала в общую таблицу open-school, затем в § 2 `numbering.md` polis.
 
 ## 4. Соответствие путей
 
-| u7-school | polis |
+| open-school | polis |
 |---|---|
 | `conductor/architecture/` (процесс) | `conductor/process/` |
 | `conductor/architecture/decisions.md` (`D-OS-<n>`) | `docs/decisions.md` (`D-PL-<n>`) |

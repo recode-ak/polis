@@ -1,6 +1,6 @@
 # Сценарий: open-school и её школы
 
-> Пилот. Черновик, 2026-12-07. Источники: `u7-hub/layers/open-school`, `u7-hub/layers/u7-school`, репозиторий `~/dev/kalki/u7-school` (фактически open-school).
+> Пилот. Черновик, 2026-12-07. Источники: `u7-hub/layers/open-school`, `u7-hub/layers/u7-school`, репозиторий `~/dev/gis-expert/open-school`.
 
 ## Ситуация
 

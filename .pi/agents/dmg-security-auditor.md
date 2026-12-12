@@ -28,7 +28,7 @@ Diff (диапазон или незакоммиченное — из вызов
 ## Что читать
 
 - Diff: `git diff <база>..HEAD` или `git diff` (из вызова); бриф среза — если путь передан. **Решения `D-NN` и раздел «Отчёты» брифа** — то, что уже решено: не повторяй принятое там как замечание.
-- Устройство допуска — `node_modules/dmg-core/docs/concepts/caller.md`, `node_modules/dmg-core/docs/reference/caller.md`, `node_modules/dmg-core/docs/concepts/uc-path.md`; лог и маскирование — `node_modules/dmg-core/docs/reference/oplog.md`. Правила MAN-05, MAN-11, MAN-14 и решения пакета D-25, D-43, D-86, D-89. Для правок в репо пакета — его исходники (`~/dev/tools/dmg/dmg-core`), иначе — `node_modules/dmg-core`.
+- Устройство допуска — `node_modules/dmg-core/docs/concepts/caller.md`, `node_modules/dmg-core/docs/reference/caller.md`, `node_modules/dmg-core/docs/concepts/uc-path.md`; лог и маскирование — `node_modules/dmg-core/docs/reference/oplog.md`. Правила MAN-05, MAN-11, MAN-14 и решения пакета D-25, D-43, D-86, D-89. Для правок в репо пакета — его исходники (`~/dev/gis-expert/dmg/dmg-core`), иначе — `node_modules/dmg-core`.
 
 ## Что проверить
 

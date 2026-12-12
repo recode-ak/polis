@@ -104,7 +104,7 @@ describe('PiRoleRun.roleFile', () => {
 
   it('роль — из polis, даже если --cwd в чужом репо', () => {
     expect(
-      run('documentarian', '/home/nur/dev/tools/dmg/dmg-ui').roleFile,
+      run('documentarian', '/home/nur/dev/gis-expert/dmg/dmg-ui').roleFile,
     ).toBe(join(root, '.pi/agents/documentarian.md'));
   });
 
