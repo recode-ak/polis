@@ -1,0 +1,6 @@
+node_modules/
+data/
+.dmg/graph.json
+.cache/
+*.tsbuildinfo
+.env*

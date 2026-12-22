@@ -1,0 +1,14 @@
+{
+  "name": "@polis/cli",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test --pass-with-no-tests"
+  },
+  "dependencies": {
+    "@polis/assembly": "workspace:*",
+    "@polis/domain": "workspace:*",
+    "dmg-core": "^0.28.0",
+    "valibot": "^1.5.0"
+  }
+}

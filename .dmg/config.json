@@ -1,0 +1,37 @@
+{
+  "providers": ["dmg-ui"],
+  "gen": {
+    "domain": "platform/domain/src/{m}",
+    "backend": "backend/{m}/src",
+    "kernel": "platform/kernel/src",
+    "domainImport": "@polis/domain/{m}",
+    "package": "@polis/be-{m}",
+    "assembly": "runners/assembly/src",
+    "appDef": "platform/domain/src/polis.app.ts"
+  },
+  "graph": {
+    "app": "scripts/polis.graph.ts"
+  },
+  "docs": {
+    "generated": ["docs/state/"],
+    "entries": ["llms.txt"],
+    "exempt": [
+      {
+        "path": "CONCEPT.md",
+        "reason": "исходник концепта: журнал и черновики, история, не режется"
+      },
+      {
+        "path": "DISCUSSION.md",
+        "reason": "исходник концепта: журнал и черновики, история, не режется"
+      },
+      {
+        "path": "VISION.md",
+        "reason": "исходник концепта: журнал и черновики, история, не режется"
+      },
+      {
+        "path": "docs/model.md",
+        "reason": "концепт в работе: разрез по темам — с описанием продукта"
+      }
+    ]
+  }
+}
