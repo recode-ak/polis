@@ -40,10 +40,10 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-function makeApp(): App {
+function makeApp(at = T0): App {
   return new App(
     { mode: 'test', dataDir: dir },
-    { bus: new AwaitingBus(), logger: new MemoryLogger(), clock: () => T0 },
+    { bus: new AwaitingBus(), logger: new MemoryLogger(), clock: () => at },
   );
 }
 
@@ -246,5 +246,155 @@ describe('App: polis → users', () => {
       CLI,
     );
     expect(expectOk(list)).toEqual([]);
+  });
+});
+
+describe('App: путь людей в компании', () => {
+  const VERA = PRINCIPAL;
+  const leader = { personId: USER, name: 'Нурболат' };
+  const vera = { personId: VERA, name: 'Вера' };
+  const day = (month: number, date: number) => Date.UTC(2027, month - 1, date);
+
+  let polisId: string;
+  beforeEach(async () => {
+    const people = [
+      { uuid: USER, name: 'Нурболат', createdAt: 0 },
+      { uuid: VERA, name: 'Вера', createdAt: 0 },
+    ];
+    await Bun.write(join(dir, 'users.user.json'), JSON.stringify(people));
+    const input = { name: 'u7-dev', description: 'Живём как полис' };
+    const res = await run('registerPolis', input, USER, T0);
+    polisId = (expectOk(res) as { polisId: string }).polisId;
+  });
+
+  /** Каждый шаг — новое приложение в свой день: данные — с диска. */
+  const run = (uc: string, input: object, by: string, at: number) =>
+    makeApp(at).api.dispatchByName(
+      PolisModuleDef.name,
+      { uc, input },
+      new UserCaller({ uuid: by, hasRole: () => false }),
+      CLI,
+    );
+
+  /** Шаг руководителя о Вере. */
+  const lead = async (uc: string, at: number, basis: string, extra = {}) =>
+    expectOk(
+      await run(uc, { polisId, personId: VERA, basis, ...extra }, USER, at),
+    );
+
+  const ask = async <D extends typeof GetPolisUcDef | typeof ListPolisesUcDef>(
+    def: D,
+    input: object,
+  ) =>
+    expectOk(
+      await makeApp().api.dispatchByName<D>(
+        PolisModuleDef.name,
+        { uc: def.name, input: input as never },
+        new GuestCaller(),
+        CLI,
+      ),
+    );
+
+  const history = async (input: object = {}) =>
+    expectOk(
+      await makeApp().api.dispatch(
+        PolisModuleDef,
+        GetPolisHistoryUcDef.command({ polisId, ...input }),
+        new GuestCaller(),
+        CLI,
+      ),
+    ).records;
+
+  it('гость получает всё, что показывает пример SC-3', async () => {
+    const before = 'Полгода в компании.';
+    const path = 'Сдать стадию.\nРешает руководитель.';
+    expectOk(await run('setVoicePath', { polisId, text: before }, USER, T0));
+    await lead('acceptMember', day(1, 10), 'ведёт стадию 2', { voice: false });
+    const second = { polisId, text: path };
+    expectOk(await run('setVoicePath', second, USER, day(2, 1)));
+    await lead('grantVoice', day(3, 2), 'стадия 2 принята');
+    await lead('revokeVoice', day(3, 14), 'пауза по просьбе Веры');
+
+    expect(await ask(ListPolisesUcDef, {})).toEqual([
+      {
+        polisId,
+        name: 'u7-dev',
+        since: T0,
+        leader,
+        withVoice: 1,
+        withoutVoice: 1,
+      },
+    ]);
+    expect(await ask(GetPolisUcDef, { polisId })).toEqual({
+      polisId,
+      name: 'u7-dev',
+      description: 'Живём как полис',
+      since: T0,
+      leader,
+      voicePath: { text: path, since: day(2, 1) },
+      members: [
+        { person: leader, since: T0, voice: true },
+        { person: vera, since: day(1, 10), voice: false },
+      ],
+    });
+    const by = leader;
+    expect(await history()).toEqual([
+      { no: 1, kind: 'registered', at: T0, by, person: leader, text: 'u7-dev' },
+      { no: 2, kind: 'voicePath', at: T0, by, text: before },
+      {
+        no: 3,
+        kind: 'accepted',
+        at: day(1, 10),
+        by,
+        person: vera,
+        voice: false,
+        text: 'ведёт стадию 2',
+      },
+      { no: 4, kind: 'voicePath', at: day(2, 1), by, text: path },
+      {
+        no: 5,
+        kind: 'voiceGranted',
+        at: day(3, 2),
+        by,
+        person: vera,
+        text: 'стадия 2 принята',
+      },
+      {
+        no: 6,
+        kind: 'voiceRevoked',
+        at: day(3, 14),
+        by,
+        person: vera,
+        text: 'пауза по просьбе Веры',
+      },
+    ]);
+  });
+
+  it('приём, голос, снятие, исключение, снова приём, выход — состав и история', async () => {
+    await lead('acceptMember', day(1, 1), 'дизайн', { voice: false });
+    await lead('grantVoice', day(1, 2), 'сдала');
+    await lead('revokeVoice', day(1, 3), 'пауза');
+    await lead('excludeMember', day(1, 4), 'пропала');
+    await lead('acceptMember', day(1, 5), 'вернулась', { voice: true });
+    const joined = await ask(GetPolisUcDef, { polisId });
+    expect(joined.members.at(-1)).toEqual({
+      person: vera,
+      since: day(1, 5),
+      voice: true,
+    });
+
+    expectOk(await run('leavePolis', { polisId }, VERA, day(1, 6)));
+
+    const after = await ask(GetPolisUcDef, { polisId });
+    expect(after.members.map((m) => m.person)).toEqual([leader]);
+    const records = await history({ personId: VERA });
+    expect(records.map((r) => [r.no, r.kind, r.by.name, r.text])).toEqual([
+      [2, 'accepted', 'Нурболат', 'дизайн'],
+      [3, 'voiceGranted', 'Нурболат', 'сдала'],
+      [4, 'voiceRevoked', 'Нурболат', 'пауза'],
+      [5, 'excluded', 'Нурболат', 'пропала'],
+      [6, 'accepted', 'Нурболат', 'вернулась'],
+      [7, 'left', 'Вера', undefined],
+    ]);
   });
 });

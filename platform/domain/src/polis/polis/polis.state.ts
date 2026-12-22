@@ -23,7 +23,51 @@ const VoicePathVo = v.strictObject({
   text: TextFields.block('Как в компании получают голос'),
 });
 
-const PolisRecordVo = v.variant('kind', [RegisteredVo, VoicePathVo]);
+/** Поля записи о человеке: кого касается и за что. */
+const AboutPersonFields = {
+  ...RecordFields,
+  personId: F.uuid('человека, о котором запись'),
+  basis: TextFields.line('Основание'),
+};
+
+/** Человек принят: член со дня записи. */
+const AcceptedVo = v.strictObject({
+  kind: v.pipe(v.literal('accepted'), v.description('Вид: приём')),
+  ...AboutPersonFields,
+  voice: F.boolean('Принят сразу с голосом'),
+});
+
+const VoiceGrantedVo = v.strictObject({
+  kind: v.pipe(v.literal('voiceGranted'), v.description('Вид: голос дан')),
+  ...AboutPersonFields,
+});
+
+const VoiceRevokedVo = v.strictObject({
+  kind: v.pipe(v.literal('voiceRevoked'), v.description('Вид: голос снят')),
+  ...AboutPersonFields,
+});
+
+const ExcludedVo = v.strictObject({
+  kind: v.pipe(v.literal('excluded'), v.description('Вид: исключение')),
+  ...AboutPersonFields,
+});
+
+/** Выход по своей воле: вышедший — всегда автор записи, причина — по желанию. */
+const LeftVo = v.strictObject({
+  kind: v.pipe(v.literal('left'), v.description('Вид: выход')),
+  ...RecordFields,
+  basis: v.optional(AboutPersonFields.basis),
+});
+
+const PolisRecordVo = v.variant('kind', [
+  RegisteredVo,
+  VoicePathVo,
+  AcceptedVo,
+  VoiceGrantedVo,
+  VoiceRevokedVo,
+  ExcludedVo,
+  LeftVo,
+]);
 
 export type PolisRecordVo = v.InferOutput<typeof PolisRecordVo>;
 
@@ -48,10 +92,21 @@ export type PolisState = v.InferOutput<typeof PolisState>;
 export const PolisFields = {
   name: RegisteredVo.entries.name,
   voicePath: VoicePathVo.entries.text,
+  personId: AcceptedVo.entries.personId,
+  voice: AcceptedVo.entries.voice,
+  basis: AcceptedVo.entries.basis,
 };
 
 /** Вид записи истории — для контракта чтения. */
 export const PolisRecordKind = F.picklist(
-  ['registered', 'voicePath'],
+  [
+    'registered',
+    'voicePath',
+    'accepted',
+    'voiceGranted',
+    'voiceRevoked',
+    'excluded',
+    'left',
+  ],
   'Вид записи',
 );

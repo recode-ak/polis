@@ -35,4 +35,36 @@ export const PolisErrors = ErrorDef.define('POLIS', {
     label: 'Путь к голосу уже такой',
     description: 'Новый текст буква в букву совпадает с действующим.',
   },
+  ALREADY_MEMBER: {
+    kind: 'conflict',
+    label: 'Уже член компании',
+    description: 'Человек уже член компании: принять его ещё раз нельзя.',
+  },
+  NOT_MEMBER: {
+    kind: 'conflict',
+    label: 'Не член компании',
+    description: 'Человек сейчас не член компании: действие его не касается.',
+  },
+  VOICE_ALREADY: {
+    kind: 'conflict',
+    label: 'Голос уже есть',
+    description: 'У этого члена компании голос уже есть.',
+  },
+  VOICE_ABSENT: {
+    kind: 'conflict',
+    label: 'Голоса и так нет',
+    description: 'У этого члена компании голоса нет: снимать нечего.',
+  },
+  LEADER_PROTECTED: {
+    kind: 'conflict',
+    label: 'Руководителя нельзя исключить или лишить голоса',
+    description:
+      'Руководитель — всегда член с голосом, а сменить его пока нельзя.',
+  },
+  LEADER_CANNOT_LEAVE: {
+    kind: 'conflict',
+    label: 'Руководитель не может выйти',
+    description:
+      'Компания без руководителя не остаётся, а сменить его пока нельзя.',
+  },
 });

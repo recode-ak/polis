@@ -4,7 +4,7 @@ import { GetPeopleUcDef } from '@polis/domain/users/contract';
 import { CoreErrors, GuestCaller, type InputOf } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { GetPolisUc } from './get-polis.uc';
-import { LEADER, POLIS, PolisUcStand, T0, T1 } from './polis-uc.fixture';
+import { LEADER, POLIS, PolisUcStand, T0, T1, VERA } from './polis-uc.fixture';
 
 let stand: PolisUcStand;
 let uc: GetPolisUc;
@@ -18,7 +18,7 @@ const get = (input: InputOf<typeof GetPolisUcDef>) =>
 
 describe('GetPolisUc', () => {
   it('компания с именами людей и действующим путём', async () => {
-    const polis = stand.seed();
+    const polis = stand.seedWithVera(false);
     expectOk(polis.setVoicePath('Сдать стадию.', LEADER, T1));
     stand.repo.seed(polis.snapshot());
 
@@ -29,7 +29,10 @@ describe('GetPolisUc', () => {
       since: T0,
       leader,
       voicePath: { text: 'Сдать стадию.', since: T1 },
-      members: [{ person: leader, since: T0, voice: true }],
+      members: [
+        { person: leader, since: T0, voice: true },
+        { person: { personId: VERA, name: 'Вера' }, since: T0, voice: false },
+      ],
     });
   });
 

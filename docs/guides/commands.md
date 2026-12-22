@@ -36,6 +36,15 @@ $P call polis.getPolis --input '{"name":"u7-dev"}'
 $P call polis.getPolisHistory --input '{"polisId":"<polisId>"}'
 ```
 
+Люди и голос: второй человек — ещё одна запись в `users.user.json`, `V` — его uuid. Голос снимает `revokeVoice`, исключает `excludeMember` — вход тот же, что у `grantVoice`; выходит человек сам, от своего имени:
+
+```bash
+$P call polis.acceptMember --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"voice\":false,\"basis\":\"ведёт стадию 2\"}"
+$P call polis.grantVoice --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"стадия 2 принята\"}"
+$P call polis.leavePolis --user $V --input '{"polisId":"<polisId>"}'
+$P call polis.getPolisHistory --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\"}"
+```
+
 Ответы — JSON: человеку их показывает клиент API. Операции и их вход — [состояние](../state/index.md).
 
 ## Свежая копия

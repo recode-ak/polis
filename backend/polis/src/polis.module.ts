@@ -2,10 +2,15 @@ import { PolisModuleDef } from '@polis/domain/polis';
 import type { Identified } from 'dmg-core';
 import { type ModuleDeps, ModuleFromDef, type ModuleMap } from 'dmg-core/app';
 import type { PolisRepo } from './polis/polis.repo';
+import { AcceptMemberUc } from './polis/uc/accept-member.uc';
+import { ExcludeMemberUc } from './polis/uc/exclude-member.uc';
 import { GetPolisUc } from './polis/uc/get-polis.uc';
 import { GetPolisHistoryUc } from './polis/uc/get-polis-history.uc';
+import { GrantVoiceUc } from './polis/uc/grant-voice.uc';
+import { LeavePolisUc } from './polis/uc/leave-polis.uc';
 import { ListPolisesUc } from './polis/uc/list-polises.uc';
 import { RegisterPolisUc } from './polis/uc/register-polis.uc';
+import { RevokeVoiceUc } from './polis/uc/revoke-voice.uc';
 import { SetVoicePathUc } from './polis/uc/set-voice-path.uc';
 // gen:defs:imports
 
@@ -20,6 +25,11 @@ export const polisMap = {
   useCases: {
     registerPolis: RegisterPolisUc,
     setVoicePath: SetVoicePathUc,
+    acceptMember: AcceptMemberUc,
+    grantVoice: GrantVoiceUc,
+    revokeVoice: RevokeVoiceUc,
+    excludeMember: ExcludeMemberUc,
+    leavePolis: LeavePolisUc,
     listPolises: ListPolisesUc,
     getPolis: GetPolisUc,
     getPolisHistory: GetPolisHistoryUc,

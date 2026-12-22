@@ -10,6 +10,15 @@ export type CreatePolis = {
   readonly leaderId: string;
 };
 
+/** Действие руководителя о человеке: кого касается и за что. */
+export type MemberDecision = {
+  readonly personId: string;
+  readonly basis: string;
+};
+
+/** Приём: сразу с голосом или без него. */
+export type AcceptMember = MemberDecision & { readonly voice: boolean };
+
 /** Член компании: с какого дня и есть ли голос. */
 export type PolisMember = {
   readonly personId: string;
@@ -40,11 +49,20 @@ export type PolisDetails = {
   readonly members: readonly PolisMember[];
 };
 
-/** Запись истории для чтения: у любого вида — текст, который ввёл автор. */
-export type PolisHistoryRecord = {
+/** Что запись говорит: о ком она и какими словами. */
+export type PolisRecordContent = {
+  /** Нет — запись о компании, а не о человеке. */
+  readonly personId?: string;
+  /** Только у приёма: сразу ли с голосом. */
+  readonly voice?: boolean;
+  /** Текст автора; нет — вышел, не назвав причины. */
+  readonly text?: string;
+};
+
+/** Запись истории для чтения. */
+export type PolisHistoryRecord = PolisRecordContent & {
   readonly no: number;
   readonly kind: PolisRecordVo['kind'];
   readonly at: Timestamp;
   readonly by: string;
-  readonly text: string;
 };

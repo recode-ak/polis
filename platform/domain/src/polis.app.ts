@@ -1,5 +1,6 @@
 import { AppDef } from 'dmg-core';
 import { PolisModuleDef } from './polis/contract';
+import { MembershipProcessDef } from './processes/membership.process';
 import { UsersModuleDef } from './users/contract';
 // gen:imports
 
@@ -14,4 +15,5 @@ export const PolisAppDef = AppDef.define({
     PolisModuleDef,
     // gen:modules
   ],
+  processes: [MembershipProcessDef],
 });

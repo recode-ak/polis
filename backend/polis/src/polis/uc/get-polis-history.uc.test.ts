@@ -3,7 +3,7 @@ import { GetPeopleUcDef } from '@polis/domain/users/contract';
 import { CoreErrors, GuestCaller } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { GetPolisHistoryUc } from './get-polis-history.uc';
-import { LEADER, POLIS, PolisUcStand, T0, T1 } from './polis-uc.fixture';
+import { LEADER, POLIS, PolisUcStand, T0, T1, VERA } from './polis-uc.fixture';
 
 let stand: PolisUcStand;
 let uc: GetPolisHistoryUc;
@@ -12,20 +12,48 @@ beforeEach(() => {
   uc = new GetPolisHistoryUc(stand.deps, stand.module);
 });
 
-const history = (polisId = POLIS) =>
-  uc.handle({ polisId }, new GuestCaller(), TEST_TRACE);
+const history = (polisId = POLIS, filter = {}) =>
+  uc.handle({ polisId, ...filter }, new GuestCaller(), TEST_TRACE);
 
 describe('GetPolisHistoryUc', () => {
-  it('записи по порядку, автор — с именем', async () => {
-    const polis = stand.seed();
+  it('записи по порядку; автор и тот, о ком запись, — с именами', async () => {
+    const polis = stand.seedWithVera(true);
     expectOk(polis.setVoicePath('Сдать стадию.', LEADER, T1));
+    expectOk(polis.leave(undefined, VERA, T1));
     stand.repo.seed(polis.snapshot());
 
     const by = { personId: LEADER, name: 'Нурболат' };
+    const vera = { personId: VERA, name: 'Вера' };
+    const path = 'Сдать стадию.';
     expect(expectOk(await history()).records).toEqual([
-      { no: 1, kind: 'registered', at: T0, by, text: 'u7-dev' },
-      { no: 2, kind: 'voicePath', at: T1, by, text: 'Сдать стадию.' },
+      { no: 1, kind: 'registered', at: T0, by, person: by, text: 'u7-dev' },
+      {
+        no: 2,
+        kind: 'accepted',
+        at: T0,
+        by,
+        person: vera,
+        voice: true,
+        text: 'дизайн',
+      },
+      { no: 3, kind: 'voicePath', at: T1, by, text: path },
+      { no: 4, kind: 'left', at: T1, by: vera, person: vera },
     ]);
+  });
+
+  it('назван человек — записи только о нём; о ком их нет — пусто', async () => {
+    stand.seedWithVera(false);
+    const numbers = async (personId: string) =>
+      expectOk(await history(POLIS, { personId })).records.map((r) => r.no);
+
+    expect(await numbers(VERA)).toEqual([2]);
+    expect(await numbers(testUuid('stranger'))).toEqual([]);
+  });
+
+  it('опечатка в отборе — отказ, а не вся история', async () => {
+    stand.seed();
+    const res = await history(POLIS, { personID: VERA });
+    expectErr(res, 'INPUT_VALIDATION');
   });
 
   it('нет компании — POLIS_NOT_FOUND', async () => {

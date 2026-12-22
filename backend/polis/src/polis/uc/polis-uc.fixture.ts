@@ -21,6 +21,14 @@ export const POLIS = testUuid('polis');
 export const T0 = Date.UTC(2026, 11, 23);
 export const T1 = Date.UTC(2027, 1, 1);
 
+/** Чем нельзя дополнить вход команды о человеке: день, автор, плохое основание. */
+export const REJECTED_DECISIONS: readonly object[] = [
+  { at: 0 },
+  { by: VERA },
+  { basis: '   ' },
+  { basis: 'причина\n  7  чужая строка' },
+];
+
 export const as = (uuid: string) => new UserCaller({ uuid });
 
 /** Стенд операций модуля: справочник знает Нурболата и Веру. */
@@ -58,6 +66,15 @@ export class PolisUcStand {
     const polis = expectOk(
       PolisAr.create({ uuid, name, leaderId: LEADER }, T0),
     );
+    this.repo.seed(polis.snapshot());
+    return polis;
+  }
+
+  /** Компания, куда Вера уже принята, — записанная раньше. */
+  seedWithVera(voice: boolean): PolisAr {
+    const polis = this.seed();
+    const vera = { personId: VERA, voice, basis: 'дизайн' };
+    expectOk(polis.accept(vera, LEADER, T0));
     this.repo.seed(polis.snapshot());
     return polis;
   }

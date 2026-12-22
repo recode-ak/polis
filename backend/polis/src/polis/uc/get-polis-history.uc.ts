@@ -41,10 +41,17 @@ export class GetPolisHistoryUc extends UseCaseFromDef<
     return res.ok ? ok({ names: new PeopleNames(res.value) }) : res;
   }
 
-  protected async execute(_input: Input, { polis, names }: Loaded & Fetched) {
+  protected async execute(
+    { personId }: Input,
+    { polis, names }: Loaded & Fetched,
+  ) {
     const records = polis
-      .history()
-      .map(({ by, ...record }) => ({ ...record, by: names.person(by) }));
+      .history(personId)
+      .map(({ by, personId: about, ...record }) => ({
+        ...record,
+        by: names.person(by),
+        person: about === undefined ? undefined : names.person(about),
+      }));
     return ok({ records });
   }
 }

@@ -4,21 +4,24 @@ import { GetPeopleUcDef } from '../../../users/contract';
 import { PersonVo } from '../../shared/person';
 import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
-import { PolisRecordKind, PolisState } from '../polis.state';
+import { PolisFields, PolisRecordKind, PolisState } from '../polis.state';
 
 /** Открыто всем, и гостю: историю видят все и всегда. */
 export const GetPolisHistoryUcDef = UseCaseDef.define({
   name: 'getPolisHistory',
   label: 'История компании',
   description:
-    'Записи компании по порядку: что, когда, кто записал и какими словами.',
+    'Записи компании по порядку: что, когда, о ком, кто записал и какими словами. Назван человек — только записи о нём.',
   type: 'query',
   aggregate: PolisArDef,
   callers: ['guest', 'user', 'system'],
   visible: true,
   policy: allowAll,
   calls: [GetPeopleUcDef],
-  input: v.strictObject({ polisId: PolisState.entries.uuid }),
+  input: v.strictObject({
+    polisId: PolisState.entries.uuid,
+    personId: v.optional(PolisFields.personId),
+  }),
   output: v.object({
     records: v.pipe(
       v.array(
@@ -27,7 +30,18 @@ export const GetPolisHistoryUcDef = UseCaseDef.define({
           kind: PolisRecordKind,
           at: F.timestamp('записи'),
           by: PersonVo,
-          text: F.string('Что ввёл автор: имя компании или путь к голосу'),
+          person: v.pipe(
+            v.optional(PersonVo),
+            v.description('О ком запись; нет — о самой компании'),
+          ),
+          voice: v.optional(
+            F.boolean('Принят сразу с голосом; есть только у приёма'),
+          ),
+          text: v.optional(
+            F.string(
+              'Что ввёл автор: имя компании, путь к голосу или основание; нет — вышел, не назвав причины',
+            ),
+          ),
         }),
       ),
       v.description('Записи по порядку'),
