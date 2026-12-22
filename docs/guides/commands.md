@@ -25,5 +25,5 @@
 ## Подъём пакета платформы
 
 1. `CHANGELOG.md` пакета — от новой версии до своей; у «Ломает» — «Что сломано» и «Подъём» решения (`bunx dmg-core docs show D-<n>`).
-2. Новый тег — в корневом `package.json`: зависимость и, у `dmg-core`, ещё `overrides`. `dmg-ui` поднимается парой: его `peerDependencies` называют нужный `dmg-core`, а bun о несовпадении молчит.
+2. Новый тег — в корневом `package.json`: зависимость и `overrides`.
 3. `bun install`, `bun run docs:gen`, `bun run check`; `package.json` и `bun.lock` — одним коммитом.
