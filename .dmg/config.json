@@ -34,5 +34,5 @@
       }
     ]
   },
-  "launch": { "done": ["project"] }
+  "launch": { "done": ["project", "product"] }
 }
