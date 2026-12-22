@@ -110,6 +110,12 @@ describe('PolisAr.describe', () => {
     const res = polis.describe('Приложения', T1);
     expectErr(res, 'POLIS_DESCRIPTION_SAME');
   });
+
+  it('сменить один лишь регистр описания можно', () => {
+    const polis = create('Приложения');
+    expectOk(polis.describe('приложения', T1));
+    expect(polis.details().description).toBe('приложения');
+  });
 });
 
 describe('PolisAr.correctBasis', () => {
@@ -147,6 +153,26 @@ describe('PolisAr.correctBasis', () => {
         { text: 'второе', correctedAt: T3 },
       ],
     });
+  });
+
+  it('правка ответа history() не меняет ни историю, ни состояние', () => {
+    const polis = eventful();
+    expectOk(polis.correctBasis({ record: 4, basis: 'второе' }, T2));
+    const history = structuredClone(polis.history());
+    const state = polis.snapshot();
+
+    const previous = polis.history()[3]?.previous ?? [];
+    for (const edition of previous) edition.text = 'подчищено';
+    previous.push({ text: 'чужое', correctedAt: T3 });
+
+    expect(polis.history()).toEqual(history);
+    expect(polis.snapshot()).toEqual(state);
+  });
+
+  it('сменить один лишь регистр основания можно', () => {
+    const polis = eventful();
+    expectOk(polis.correctBasis({ record: 4, basis: 'Было' }, T2));
+    expect(polis.history()[3]?.text).toBe('Было');
   });
 
   it.each([

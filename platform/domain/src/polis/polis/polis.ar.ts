@@ -42,9 +42,10 @@ type NewRecord = Unnumbered<PolisRecordVo>;
 
 type WithBasis = Extract<PolisRecordVo, { basis?: string }>;
 
-/** Основание записи и, если его исправляли, прежние редакции. */
+/** Основание записи и, если его исправляли, копия прежних редакций. */
 function basisOf({ basis, previousBasis }: WithBasis): PolisRecordContent {
-  return { text: basis, previous: previousBasis };
+  const previous = previousBasis?.map((edition) => ({ ...edition }));
+  return { text: basis, previous };
 }
 
 /** О ком запись и какими словами — у каждого вида своё. */
@@ -129,7 +130,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     return this.append({ kind: 'renamed', by, name }, at);
   }
 
-  /** Описание меняется без следа: прежнее не хранится. */
+  /** Прежнего описания не остаётся ни в компании, ни в её истории. */
   describe(
     description: string,
     at: Timestamp,
