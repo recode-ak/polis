@@ -40,7 +40,7 @@
 
 ### D-PL-9. Пакеты платформы — по git-тегу.
 
-Схема u7-school принята как есть: `dmg-core`, `dmg-ui` — `git+ssh://git@github.com/recode-ak/<пакет>.git#vX.Y.Z` (тег; коммит фиксирует `bun.lock`), в `package.json` корня; `overrides` держит одну версию `dmg-core` для поставщиков. Правка платформы — в репо пакета, новый тег, затем обновление здесь ([commands.md](./guides/commands.md), «Подъём пакета платформы»). Отвергнуты: `file:` и `link:` (одна машина), npm и GitHub Packages (scope и токены; можно позже). Трек `foundation_20261207`, 2026-12-07.
+Схема u7-school принята как есть: `dmg-core`, `dmg-ui` — `git+ssh://git@github.com/recode-ak/<пакет>.git#vX.Y.Z` (тег; коммит фиксирует `bun.lock`), в `package.json` корня; `overrides` держит одну версию `dmg-core` для поставщиков. Правка платформы — в репо пакета, новый тег, затем обновление здесь ([commands.md](./guides/commands.md), «Подъём пакета платформы»). Отвергнуты: `file:` и `link:` (одна машина), npm и GitHub Packages (scope и токены; можно позже). Трек `foundation_20261207`, 2026-12-07. *Уточнено D-PL-18: `dmg-ui` снят.*
 
 ### D-PL-10. Движки — сервисы с публичным API; уклад полиса — внешний проект; федерация узлов предусмотрена.
 
