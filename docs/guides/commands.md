@@ -18,6 +18,26 @@
 
 Проверок сверх гейта нет.
 
+## Попробовать у себя
+
+Данные — каталог `APP_DATA_DIR`; пробуй на временном, а не на `data/`. Людей пока заводят руками — файл `users.user.json` в этом каталоге; день создания — миллисекунды:
+
+```json
+[{ "uuid": "5e3d1c2b-7a6f-4e8d-b9c0-a1f2e3d4c5b6", "name": "Нурболат", "createdAt": 0 }]
+```
+
+```bash
+export APP_DATA_DIR=$(mktemp -d)   # сюда же — users.user.json
+P="bun runners/cli/src/main.ts"; U=5e3d1c2b-7a6f-4e8d-b9c0-a1f2e3d4c5b6
+$P call polis.registerPolis --user $U --input '{"name":"u7-dev"}'   # ответ — polisId
+$P call polis.setVoicePath --user $U --input '{"polisId":"<polisId>","text":"Сдать стадию."}'
+$P call polis.listPolises
+$P call polis.getPolis --input '{"name":"u7-dev"}'
+$P call polis.getPolisHistory --input '{"polisId":"<polisId>"}'
+```
+
+Ответы — JSON: человеку их показывает клиент API. Операции и их вход — [состояние](../state/index.md).
+
 ## Свежая копия
 
 `bun install`, затем `bun run check`.

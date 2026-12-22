@@ -2,6 +2,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import {
+  GetPolisHistoryUcDef,
+  GetPolisUcDef,
+  ListPolisesUcDef,
+  PolisModuleDef,
+  RegisterPolisUcDef,
+  SetVoicePathUcDef,
+} from '@polis/domain/polis/contract';
 import { GuestCaller, UserCaller } from 'dmg-core';
 import { Trace } from 'dmg-core/app';
 import {
@@ -110,5 +118,108 @@ describe('App на мире тестов', () => {
       await world.stop();
     }
     expect(() => world.app.start()).not.toThrow();
+  });
+});
+
+describe('App: polis → users', () => {
+  const user = new UserCaller({ uuid: USER, hasRole: () => false });
+  const guest = new GuestCaller();
+
+  const register = (app: App, input: object, caller = user) =>
+    app.api.dispatchByName<typeof RegisterPolisUcDef>(
+      PolisModuleDef.name,
+      { uc: RegisterPolisUcDef.name, input: input as { name: string } },
+      caller,
+      CLI,
+    );
+
+  /** Справочник людей — файл рядом с данными модулей. */
+  const know = (uuid: string) =>
+    Bun.write(
+      join(dir, 'users.user.json'),
+      JSON.stringify([{ uuid, name: 'Нурболат', createdAt: 0 }]),
+    );
+
+  it('регистрация спрашивает справочник; гость читает компанию с именем', async () => {
+    await know(USER);
+    const app = makeApp();
+    expectOk(await register(app, { name: 'u7-dev' }));
+
+    const polis = await app.api.dispatch(
+      PolisModuleDef,
+      GetPolisUcDef.command({ name: 'u7-dev' }),
+      guest,
+      CLI,
+    );
+
+    expect(expectOk(polis).leader).toEqual({
+      personId: USER,
+      name: 'Нурболат',
+    });
+  });
+
+  it('регистрация, путь, новый путь — гость видит действующий и обе редакции', async () => {
+    await know(USER);
+    const { polisId } = expectOk(await register(makeApp(), { name: 'u7-dev' }));
+    // Каждый раз — новое приложение, как новый процесс: данные — с диска.
+    for (const text of ['Полгода в компании.', 'Сдать стадию.']) {
+      const command = SetVoicePathUcDef.command({ polisId, text });
+      expectOk(
+        await makeApp().api.dispatch(PolisModuleDef, command, user, CLI),
+      );
+    }
+
+    const { api } = makeApp();
+    const polis = await api.dispatch(
+      PolisModuleDef,
+      GetPolisUcDef.command({ polisId }),
+      guest,
+      CLI,
+    );
+    const history = await api.dispatch(
+      PolisModuleDef,
+      GetPolisHistoryUcDef.command({ polisId }),
+      guest,
+      CLI,
+    );
+
+    expect(expectOk(polis).voicePath?.text).toBe('Сдать стадию.');
+    const { records } = expectOk(history);
+    expect(records.map(({ no, by, text }) => [no, by.name, text])).toEqual([
+      [1, 'Нурболат', 'u7-dev'],
+      [2, 'Нурболат', 'Полгода в компании.'],
+      [3, 'Нурболат', 'Сдать стадию.'],
+    ]);
+  });
+
+  it('нет в справочнике, гость, свой день или автор, имя в две строки — отказ, компании нет', async () => {
+    await know(PRINCIPAL);
+    const app = makeApp();
+    const rejected = [
+      [await register(app, { name: 'a' }), 'POLIS_PERSON_UNKNOWN'],
+      [
+        await app.api.dispatch(
+          PolisModuleDef,
+          RegisterPolisUcDef.command({ name: 'a' }),
+          guest,
+          CLI,
+        ),
+        'UNAUTHORIZED',
+      ],
+      [await register(app, { name: 'a', at: 0 }), 'INPUT_VALIDATION'],
+      [await register(app, { name: 'a', by: USER }), 'INPUT_VALIDATION'],
+      [await register(app, { name: 'a\n  2  b' }), 'INPUT_VALIDATION'],
+    ] as const;
+    for (const [res, code] of rejected) {
+      expect(res).toMatchObject({ ok: false, error: { code } });
+    }
+
+    const list = await app.api.dispatch(
+      PolisModuleDef,
+      ListPolisesUcDef.command({}),
+      guest,
+      CLI,
+    );
+    expect(expectOk(list)).toEqual([]);
   });
 });

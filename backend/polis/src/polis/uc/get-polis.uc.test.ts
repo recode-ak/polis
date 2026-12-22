@@ -1,0 +1,61 @@
+import { beforeEach, describe, expect, it } from 'bun:test';
+import type { GetPolisUcDef } from '@polis/domain/polis';
+import { GetPeopleUcDef } from '@polis/domain/users/contract';
+import { CoreErrors, GuestCaller, type InputOf } from 'dmg-core';
+import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
+import { GetPolisUc } from './get-polis.uc';
+import { LEADER, POLIS, PolisUcStand, T0, T1 } from './polis-uc.fixture';
+
+let stand: PolisUcStand;
+let uc: GetPolisUc;
+beforeEach(() => {
+  stand = new PolisUcStand();
+  uc = new GetPolisUc(stand.deps, stand.module);
+});
+
+const get = (input: InputOf<typeof GetPolisUcDef>) =>
+  uc.handle(input, new GuestCaller(), TEST_TRACE);
+
+describe('GetPolisUc', () => {
+  it('компания с именами людей и действующим путём', async () => {
+    const polis = stand.seed();
+    expectOk(polis.setVoicePath('Сдать стадию.', LEADER, T1));
+    stand.repo.seed(polis.snapshot());
+
+    const leader = { personId: LEADER, name: 'Нурболат' };
+    expect(expectOk(await get({ polisId: POLIS }))).toEqual({
+      polisId: POLIS,
+      name: 'u7-dev',
+      since: T0,
+      leader,
+      voicePath: { text: 'Сдать стадию.', since: T1 },
+      members: [{ person: leader, since: T0, voice: true }],
+    });
+  });
+
+  it('по имени — без регистра и лишних пробелов', async () => {
+    stand.seed('gis-expert', testUuid('gis'));
+    stand.seed();
+    expect(expectOk(await get({ name: ' U7-Dev ' })).polisId).toBe(POLIS);
+  });
+
+  it('справочник человека не знает — без имени, а не отказ', async () => {
+    stand.seed();
+    stand.know({});
+    const { leader } = expectOk(await get({ polisId: POLIS }));
+    expect(leader).toEqual({ personId: LEADER });
+  });
+
+  it('нет компании — POLIS_NOT_FOUND с тем, что искали', async () => {
+    for (const input of [{ polisId: testUuid('missing') }, { name: 'нет' }]) {
+      const error = expectErr(await get(input), 'POLIS_NOT_FOUND');
+      expect(error.payload).toEqual(input);
+    }
+  });
+
+  it('справочник не ответил — его отказ как есть', async () => {
+    stand.seed();
+    stand.users.answer(GetPeopleUcDef, () => CoreErrors.SERVER_INTERNAL.err());
+    expectErr(await get({ polisId: POLIS }), 'SERVER_INTERNAL');
+  });
+});
