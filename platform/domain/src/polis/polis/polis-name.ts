@@ -1,3 +1,5 @@
+import { InvisibleChars } from '@polis/kernel';
+
 /**
  * Имя компании для сравнения: регистр, лишние пробелы, невидимые знаки и
  * начертание букв имён не различают — человек прочёл бы их как одно.
@@ -14,9 +16,8 @@ export class PolisName {
   }
 
   private static keyOf(text: string): string {
-    return text
+    return InvisibleChars.strip(text)
       .normalize('NFKC')
-      .replace(/\p{Cf}/gu, '')
       .replace(/\s+/g, ' ')
       .trim()
       .toLowerCase();

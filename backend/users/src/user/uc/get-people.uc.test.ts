@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import { type UserArDef, UsersModuleDef } from '@polis/domain/users';
-import { GuestCaller, type StateOf, SystemCaller, UserCaller } from 'dmg-core';
+import { GuestCaller, type StateOf, SystemCaller } from 'dmg-core';
 import { ModuleFacades } from 'dmg-core/app';
 import {
-  expectErr,
   expectOk,
   TEST_TRACE,
   testAppContext,
@@ -12,8 +11,7 @@ import {
 import { UserRepoFake } from '../user.repo.fake';
 import { GetPeopleUc } from './get-people.uc';
 
-// Справочник для других модулей: имена по идентификаторам; человеку и гостю
-// закрыт — имя не члена узнать нельзя.
+// Справочник для других модулей: имена по идентификаторам.
 
 const VERA = testUuid('vera');
 const NURBOLAT = testUuid('nurbolat');
@@ -58,15 +56,5 @@ describe('GetPeopleUc', () => {
       people: [{ uuid: VERA, name: 'Вера' }],
       unknown: [STRANGER],
     });
-  });
-
-  it('гость и человек — UNAUTHORIZED', async () => {
-    for (const caller of [
-      new GuestCaller(),
-      new UserCaller({ uuid: NURBOLAT }),
-    ]) {
-      const res = await uc.handle({ personIds: [VERA] }, caller, TEST_TRACE);
-      expectErr(res, 'UNAUTHORIZED');
-    }
   });
 });

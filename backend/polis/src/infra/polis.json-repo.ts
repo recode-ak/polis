@@ -8,7 +8,7 @@ const Rows = v.array(PolisArDef.state);
 /**
  * Компании в JSON-файле: массив снапшотов вместе с историей. Разбирает схема
  * Def: незнакомое поле или вид записи — отказ, а не стирание. Замок базы
- * действует в одном процессе (C-DEBT-2).
+ * действует в одном процессе.
  */
 export class PolisJsonRepo
   extends VersionedRepository<PolisAr>

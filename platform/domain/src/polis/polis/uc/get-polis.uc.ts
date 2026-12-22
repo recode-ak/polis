@@ -18,10 +18,13 @@ export const GetPolisUcDef = UseCaseDef.define({
   visible: true,
   policy: allowAll,
   calls: [GetPeopleUcDef],
-  input: v.union([
-    v.strictObject({ polisId: PolisState.entries.uuid }),
-    v.strictObject({ name: PolisFields.name }),
-  ]),
+  input: v.union(
+    [
+      v.strictObject({ polisId: PolisState.entries.uuid }),
+      v.strictObject({ name: PolisFields.name }),
+    ],
+    'Нужно одно из двух: идентификатор компании или имя',
+  ),
   output: v.object({
     polisId: PolisState.entries.uuid,
     name: PolisFields.name,

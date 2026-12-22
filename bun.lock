@@ -18,7 +18,7 @@
       "name": "@polis/be-polis",
       "dependencies": {
         "@polis/domain": "workspace:*",
-        "dmg-core": "git+ssh://git@github.com/recode-ak/dmg-core.git#v0.29.0",
+        "dmg-core": "^0.28.0",
         "valibot": "^1.5.0",
       },
     },
@@ -26,7 +26,7 @@
       "name": "@polis/be-users",
       "dependencies": {
         "@polis/domain": "workspace:*",
-        "dmg-core": "git+ssh://git@github.com/recode-ak/dmg-core.git#v0.29.0",
+        "dmg-core": "^0.28.0",
         "valibot": "^1.5.0",
       },
     },

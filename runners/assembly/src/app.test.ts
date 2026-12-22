@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -29,6 +29,7 @@ import { App } from './app';
 
 const USER = '5e3d1c2b-7a6f-4e8d-b9c0-a1f2e3d4c5b6';
 const PRINCIPAL = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
+const T0 = Date.UTC(2026, 11, 23);
 const REQ = Trace.fromRequest({ requestId: 'r-1' });
 const CLI = Trace.fromRequest({ requestId: 'r-2', channel: { name: 'cli' } });
 const HTTP = Trace.fromRequest({ requestId: 'r-3', channel: { name: 'http' } });
@@ -42,7 +43,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 function makeApp(): App {
   return new App(
     { mode: 'test', dataDir: dir },
-    { bus: new AwaitingBus(), logger: new MemoryLogger() },
+    { bus: new AwaitingBus(), logger: new MemoryLogger(), clock: () => T0 },
   );
 }
 
@@ -156,6 +157,30 @@ describe('App: polis → users', () => {
       personId: USER,
       name: 'Нурболат',
     });
+  });
+
+  it('операция пишется в лог — JSONL по дням в dataDir/oplog', async () => {
+    await know(USER);
+    const { polisId } = expectOk(await register(makeApp(), { name: 'u7-dev' }));
+
+    const records = readFileSync(join(dir, 'oplog', '2026-12-23.jsonl'), 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+      .filter((record) => record.op === 'registerPolis');
+
+    expect(records).toEqual([
+      expect.objectContaining({
+        module: 'polis',
+        kind: 'useCase',
+        caller: { kind: 'user', subjectId: USER },
+        input: { name: 'u7-dev' },
+        result: { ok: true, output: { polisId } },
+        writes: [
+          expect.objectContaining({ aggregate: 'polis', uuid: polisId }),
+        ],
+      }),
+    ]);
   });
 
   it('регистрация, путь, новый путь — гость видит действующий и обе редакции', async () => {

@@ -21,8 +21,18 @@ describe('TextFields: общее для строки и текста', () => {
     });
 
     it(`${name}: пустое, пробелы и невидимые знаки — отказ`, () => {
-      for (const text of ['', '   ', '\n', '\u200b', ' \u2060 ']) {
+      const invisible = ['\u200b', ' \u2060 ', '\ufe0f', '\u3164', '\u2800'];
+      for (const text of ['', '   ', '\n', ...invisible]) {
         expect(rejects(schema, text)).toBe(true);
+      }
+    });
+
+    it(`${name}: невидимые знаки внутри текста — остаются: из них собраны эмодзи`, () => {
+      for (const text of [
+        'Голос \u2764\ufe0f',
+        '\u{1f469}\u200d\u{1f4bb} код',
+      ]) {
+        expect(accepts(schema, text)).toBe(text);
       }
     });
 

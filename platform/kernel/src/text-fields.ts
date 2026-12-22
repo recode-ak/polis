@@ -1,5 +1,6 @@
 import { F } from 'dmg-core';
 import * as v from 'valibot';
+import { InvisibleChars } from './invisible-chars';
 
 /**
  * Знаки, которые двигают строку или курсор либо меняют направление письма:
@@ -8,10 +9,8 @@ import * as v from 'valibot';
  */
 const LAYOUT = /[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u;
 
-/** Знаки, которых человек не видит: из них одних текст не состоит. */
-const INVISIBLE = /[\p{Cf}\s]/gu;
-
-const isVisible = (text: string) => text.replace(INVISIBLE, '') !== '';
+/** Из одних невидимых знаков и пробелов текст не состоит. */
+const isVisible = (text: string) => InvisibleChars.strip(text).trim() !== '';
 
 /** Одна строка: имя, основание. */
 function line(label: string) {

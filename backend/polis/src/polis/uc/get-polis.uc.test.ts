@@ -53,6 +53,23 @@ describe('GetPolisUc', () => {
     }
   });
 
+  it('оба поля, ни одного, опечатка — отказ говорит, что нужно одно', async () => {
+    const both = { polisId: POLIS, name: 'u7-dev' };
+    for (const input of [both, {}, { nmae: 'u7-dev' }]) {
+      const res = await uc.handle(
+        input as { name: string },
+        new GuestCaller(),
+        TEST_TRACE,
+      );
+      expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
+        {
+          path: '',
+          message: 'Нужно одно из двух: идентификатор компании или имя',
+        },
+      ]);
+    }
+  });
+
   it('справочник не ответил — его отказ как есть', async () => {
     stand.seed();
     stand.users.answer(GetPeopleUcDef, () => CoreErrors.SERVER_INTERNAL.err());

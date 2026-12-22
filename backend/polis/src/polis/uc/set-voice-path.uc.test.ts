@@ -26,6 +26,21 @@ describe('SetVoicePathUc', () => {
     });
   });
 
+  it('свой день или автор, пустой путь, служебный знак — INPUT_VALIDATION', async () => {
+    const valid = { polisId: POLIS, text: 'Сдать стадию.' };
+    const rejected = [
+      { ...valid, at: 0 },
+      { ...valid, by: VERA },
+      { ...valid, text: '   ' },
+      { ...valid, text: 'Сдать\u001b[1A' },
+    ];
+    for (const input of rejected) {
+      const res = await uc.handle(input, as(LEADER), TEST_TRACE);
+      expectErr(res, 'INPUT_VALIDATION');
+    }
+    expect(stand.repo.saved).toEqual([]);
+  });
+
   it('нет компании — POLIS_NOT_FOUND', async () => {
     const polisId = testUuid('missing');
     const res = await set(LEADER, polisId);

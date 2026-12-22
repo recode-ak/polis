@@ -7,8 +7,10 @@ describe('PolisName.isSame', () => {
   it('регистр, лишние пробелы и невидимые знаки имён не различают', () => {
     expect(same('u7-dev', 'U7-DEV')).toBe(true);
     expect(same('Открытая школа', '  открытая   Школа ')).toBe(true);
-    expect(same('u7-dev', 'u7\u200b-dev')).toBe(true);
+    expect(same('u7-dev', 'u7\u200b-dev\u2800')).toBe(true);
     expect(same('u7-dev', 'ｕ7-dev')).toBe(true);
+    // Невидимый знак между буквой и её ударением не прячет ту же букву.
+    expect(same('caf\u00e9', 'cafe\u034f\u0301')).toBe(true);
   });
 
   it('разные имена — разные', () => {

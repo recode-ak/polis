@@ -58,6 +58,22 @@ describe('RegisterPolisUc', () => {
     expectNothingWritten();
   });
 
+  it('нет в справочнике и имя занято — первым отказ о человеке', async () => {
+    stand.seed('u7-dev');
+    const res = await register('u7-dev', testUuid('stranger'));
+    expectErr(res, 'POLIS_PERSON_UNKNOWN');
+  });
+
+  it('служебный знак в описании — INPUT_VALIDATION', async () => {
+    const res = await uc.handle(
+      { name: 'u7-dev', description: 'Приложения\u001b[1A' },
+      as(LEADER),
+      TEST_TRACE,
+    );
+    expectErr(res, 'INPUT_VALIDATION');
+    expectNothingWritten();
+  });
+
   it('справочник не ответил — его отказ как есть', async () => {
     stand.users.answer(GetPeopleUcDef, () => CoreErrors.SERVER_INTERNAL.err());
     expectErr(await register('u7-dev'), 'SERVER_INTERNAL');
