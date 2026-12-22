@@ -19,10 +19,10 @@
 |---|---|
 | Модуль | 2 |
 | Агрегат | 2 |
-| UC | 11 |
+| UC | 14 |
 | Доменное правило | 2 |
 | Событие | 6 |
-| Ошибка | 10 |
+| Ошибка | 15 |
 | Процесс | 1 |
 | Этап процесса | 3 |
 
@@ -43,4 +43,4 @@
 
 | Модуль | Файлы |
 |---|---|
-| [Полис](polis/polis/index.md) | [events.md](polis/polis/events.md) 6 · [errors.md](polis/polis/errors.md) 10 |
+| [Полис](polis/polis/index.md) | [events.md](polis/polis/events.md) 6 · [errors.md](polis/polis/errors.md) 15 |

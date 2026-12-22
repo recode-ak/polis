@@ -24,6 +24,13 @@ describe('PolisRules.nameFree', () => {
       name: 'U7-Dev',
     });
   });
+
+  it('имя стояло у другой раньше — тоже POLIS_NAME_TAKEN', () => {
+    const renamed = polis('u7-dev');
+    expectOk(renamed.rename('u7', VERA, 1));
+    const res = nameFree.check({ name: 'U7-Dev', others: [renamed] });
+    expectErr(res, 'POLIS_NAME_TAKEN');
+  });
 });
 
 describe('PolisRules.personKnown', () => {

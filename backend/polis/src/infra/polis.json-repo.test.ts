@@ -14,6 +14,9 @@ const [U1, U2] = [testUuid(1), testUuid(2)];
 const create = (uuid: string, name = 'u7-dev') =>
   expectOk(PolisAr.create({ uuid, name, leaderId: LEADER }, T0));
 
+const renamed = create(U1);
+expectOk(renamed.rename('u7', LEADER, T0));
+
 const rows = [
   create(U1, 'gis-expert').snapshot(),
   create(U2, 'u7-dev').snapshot(),
@@ -43,6 +46,15 @@ new RepoContract<PolisAr, PolisRow, PolisRepo>({
       rows,
       ask: async (repo) => {
         const found = await repo.findByName('u7');
+        return found ? [found] : [];
+      },
+      expect: [],
+    },
+    {
+      name: 'findByName: по прежнему имени не находит',
+      rows: [renamed.snapshot()],
+      ask: async (repo) => {
+        const found = await repo.findByName('u7-dev');
         return found ? [found] : [];
       },
       expect: [],

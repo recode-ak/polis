@@ -1,3 +1,4 @@
+import { expect } from 'bun:test';
 import { PolisAr, PolisModuleDef } from '@polis/domain/polis';
 import {
   GetPeopleUcDef,
@@ -77,5 +78,11 @@ export class PolisUcStand {
     expectOk(polis.accept(vera, LEADER, T0));
     this.repo.seed(polis.snapshot());
     return polis;
+  }
+
+  /** Отказ ничего не оставил: ни записи компании, ни события. */
+  expectNothingWritten(): void {
+    expect(this.repo.saved).toEqual([]);
+    expect(this.ctx.published).toEqual([]);
   }
 }

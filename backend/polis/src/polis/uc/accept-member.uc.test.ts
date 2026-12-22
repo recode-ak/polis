@@ -25,11 +25,6 @@ const VALID = { polisId: POLIS, personId: VERA, voice: true, basis: 'дизай�
 const accept = (by = LEADER, input = {}) =>
   uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
 
-function expectNothingWritten() {
-  expect(stand.repo.saved).toEqual([]);
-  expect(stand.ctx.published).toEqual([]);
-}
-
 describe('AcceptMemberUc', () => {
   it('человек принят: автор — вызывающий, день — часы; событие', async () => {
     stand.seed();
@@ -55,27 +50,27 @@ describe('AcceptMemberUc', () => {
     for (const input of REJECTED_DECISIONS) {
       expectErr(await accept(LEADER, input), 'INPUT_VALIDATION');
     }
-    expectNothingWritten();
+    stand.expectNothingWritten();
   });
 
   it('нет компании — POLIS_NOT_FOUND', async () => {
     const polisId = testUuid('missing');
     const res = await accept(LEADER, { polisId });
     expect(expectErr(res, 'POLIS_NOT_FOUND').payload).toEqual({ polisId });
-    expectNothingWritten();
+    stand.expectNothingWritten();
   });
 
   it('не руководитель, хоть и член с голосом, — ACCESS_DENIED', async () => {
     stand.seedWithVera(true);
     const res = await accept(VERA, { personId: testUuid('oleg') });
     expectErr(res, 'ACCESS_DENIED');
-    expectNothingWritten();
+    stand.expectNothingWritten();
   });
 
   it('уже член — POLIS_ALREADY_MEMBER', async () => {
     stand.seedWithVera(false);
     expectErr(await accept(), 'POLIS_ALREADY_MEMBER');
-    expectNothingWritten();
+    stand.expectNothingWritten();
   });
 
   it('человека нет в справочнике — POLIS_PERSON_UNKNOWN', async () => {
@@ -85,13 +80,13 @@ describe('AcceptMemberUc', () => {
     expect(expectErr(res, 'POLIS_PERSON_UNKNOWN').payload).toEqual({
       personIds: [personId],
     });
-    expectNothingWritten();
+    stand.expectNothingWritten();
   });
 
   it('справочник не ответил — его отказ как есть', async () => {
     stand.seed();
     stand.users.answer(GetPeopleUcDef, () => CoreErrors.SERVER_INTERNAL.err());
     expectErr(await accept(), 'SERVER_INTERNAL');
-    expectNothingWritten();
+    stand.expectNothingWritten();
   });
 });

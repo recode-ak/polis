@@ -23,11 +23,6 @@ const VALID = { polisId: POLIS, personId: VERA, basis: 'так решил' };
 const revoke = (by = LEADER, input = {}) =>
   uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
 
-function expectNothingWritten() {
-  expect(stand.repo.saved).toEqual([]);
-  expect(stand.ctx.published).toEqual([]);
-}
-
 describe('RevokeVoiceUc', () => {
   it('голос снят: автор — вызывающий, день — часы; событие', async () => {
     stand.seedWithVera(true);
@@ -52,25 +47,25 @@ describe('RevokeVoiceUc', () => {
     for (const input of REJECTED_DECISIONS) {
       expectErr(await revoke(LEADER, input), 'INPUT_VALIDATION');
     }
-    expectNothingWritten();
+    stand.expectNothingWritten();
   });
 
   it('нет компании — POLIS_NOT_FOUND', async () => {
     const polisId = testUuid('missing');
     const res = await revoke(LEADER, { polisId });
     expect(expectErr(res, 'POLIS_NOT_FOUND').payload).toEqual({ polisId });
-    expectNothingWritten();
+    stand.expectNothingWritten();
   });
 
   it('не руководитель — ACCESS_DENIED', async () => {
     stand.seedWithVera(true);
     expectErr(await revoke(VERA), 'ACCESS_DENIED');
-    expectNothingWritten();
+    stand.expectNothingWritten();
   });
 
   it('голоса и так нет — POLIS_VOICE_ABSENT', async () => {
     stand.seedWithVera(false);
     expectErr(await revoke(), 'POLIS_VOICE_ABSENT');
-    expectNothingWritten();
+    stand.expectNothingWritten();
   });
 });

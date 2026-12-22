@@ -1,0 +1,32 @@
+<!-- dmg-core docs gen — не править -->
+
+# Исправить основание
+
+Вид: UC (`useCase`) · id: `polis/polis/correctBasis` · открыт человеку
+
+Меняет слова основания в своей записи: чужое не исправить, даже руководителю. Прежние слова и день исправления остаются в истории и видны всем.
+
+Код: `platform/domain/src/polis/polis/uc/correct-basis.uc.ts`, `backend/polis/src/polis/uc/correct-basis.uc.ts`
+
+## Связи
+
+- → Отказывает ошибкой: [У этой записи нет основания](errors.md#polis/POLIS_BASIS_ABSENT), [Основание уже такое](errors.md#polis/POLIS_BASIS_SAME), [Компании нет](errors.md#polis/POLIS_NOT_FOUND), [Записи нет](errors.md#polis/POLIS_RECORD_NOT_FOUND)
+- → Работает с агрегатом: [Компания](polis.md)
+
+## Свойства
+
+- `type`: command
+- `callers`: user
+- `policy`: `canCorrect` — Автор записи; отказ: «Исправить можно только своё основание.»
+
+### `input`
+
+| Поле | Тип | Обязательное | Описание |
+|---|---|---|---|
+| `polisId` | string (uuid) | да | Идентификатор сущности |
+| `record` | integer | да | Номер записи в истории компании |
+| `basis` | string | да | Основание |
+
+### `output`
+
+_Полей нет._

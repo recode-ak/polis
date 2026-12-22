@@ -15,11 +15,6 @@ beforeEach(() => {
 const register = (name: string, by = LEADER) =>
   uc.handle({ name }, as(by), TEST_TRACE);
 
-function expectNothingWritten() {
-  expect(stand.repo.saved).toEqual([]);
-  expect(stand.ctx.published).toEqual([]);
-}
-
 describe('RegisterPolisUc', () => {
   it('компания записана: автор — вызывающий, день — часы; событие', async () => {
     const res = await uc.handle(
@@ -49,13 +44,21 @@ describe('RegisterPolisUc', () => {
     expect(expectErr(res, 'POLIS_PERSON_UNKNOWN').payload).toEqual({
       personIds: [stranger],
     });
-    expectNothingWritten();
+    stand.expectNothingWritten();
   });
 
   it('имя у другой компании — POLIS_NAME_TAKEN', async () => {
     stand.seed('u7-dev');
     expectErr(await register('U7-DEV'), 'POLIS_NAME_TAKEN');
-    expectNothingWritten();
+    stand.expectNothingWritten();
+  });
+
+  it('имя, которое другая компания оставила, — POLIS_NAME_TAKEN', async () => {
+    const polis = stand.seed('u7-dev');
+    expectOk(polis.rename('u7', LEADER, T1));
+    stand.repo.seed(polis.snapshot());
+    expectErr(await register('u7-dev'), 'POLIS_NAME_TAKEN');
+    stand.expectNothingWritten();
   });
 
   it('нет в справочнике и имя занято — первым отказ о человеке', async () => {
@@ -71,12 +74,12 @@ describe('RegisterPolisUc', () => {
       TEST_TRACE,
     );
     expectErr(res, 'INPUT_VALIDATION');
-    expectNothingWritten();
+    stand.expectNothingWritten();
   });
 
   it('справочник не ответил — его отказ как есть', async () => {
     stand.users.answer(GetPeopleUcDef, () => CoreErrors.SERVER_INTERNAL.err());
     expectErr(await register('u7-dev'), 'SERVER_INTERNAL');
-    expectNothingWritten();
+    stand.expectNothingWritten();
   });
 });

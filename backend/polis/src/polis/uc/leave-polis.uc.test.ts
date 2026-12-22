@@ -21,11 +21,6 @@ beforeEach(() => {
 const leave = (by = VERA, input = {}) =>
   uc.handle({ polisId: POLIS, ...input }, as(by), TEST_TRACE);
 
-function expectNothingWritten() {
-  expect(stand.repo.saved).toEqual([]);
-  expect(stand.ctx.published).toEqual([]);
-}
-
 describe('LeavePolisUc', () => {
   it('человек вышел: автор — вызывающий, день — часы; событие', async () => {
     stand.seedWithVera(false);
@@ -50,32 +45,32 @@ describe('LeavePolisUc', () => {
     for (const input of REJECTED_DECISIONS) {
       expectErr(await leave(VERA, input), 'INPUT_VALIDATION');
     }
-    expectNothingWritten();
+    stand.expectNothingWritten();
   });
 
   it('нет компании — POLIS_NOT_FOUND', async () => {
     const polisId = testUuid('missing');
     const res = await leave(VERA, { polisId });
     expect(expectErr(res, 'POLIS_NOT_FOUND').payload).toEqual({ polisId });
-    expectNothingWritten();
+    stand.expectNothingWritten();
   });
 
   it('чужой personId — INPUT_VALIDATION: выйти можно только самому', async () => {
     stand.seedWithVera(false);
     const res = await leave(LEADER, { personId: VERA });
     expectErr(res, 'INPUT_VALIDATION');
-    expectNothingWritten();
+    stand.expectNothingWritten();
   });
 
   it('не член — ACCESS_DENIED', async () => {
     stand.seed();
     expectErr(await leave(), 'ACCESS_DENIED');
-    expectNothingWritten();
+    stand.expectNothingWritten();
   });
 
   it('руководитель — POLIS_LEADER_CANNOT_LEAVE', async () => {
     stand.seed();
     expectErr(await leave(LEADER), 'POLIS_LEADER_CANNOT_LEAVE');
-    expectNothingWritten();
+    stand.expectNothingWritten();
   });
 });

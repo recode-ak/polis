@@ -8,7 +8,7 @@ const LEADER = testUuid('nurbolat');
 const polis = expectOk(
   PolisAr.create({ uuid: testUuid('p'), name: 'u7-dev', leaderId: LEADER }, 0),
 );
-const { canLead, canLeave } = PolisPolicy.rules;
+const { canCorrect, canLead, canLeave } = PolisPolicy.rules;
 
 describe('PolisPolicy.canLead', () => {
   it('руководитель этой компании — можно', () => {
@@ -40,6 +40,42 @@ describe('PolisPolicy.canLeave', () => {
     expect(canLeave.evaluate({ uuid: VERA }, { polis })).toMatchObject({
       allowed: false,
       rule: 'canLeave',
+    });
+  });
+
+  it('вышедший — уже не член: отказ', () => {
+    expectOk(joined.leave(undefined, VERA, 2));
+    expect(canLeave.evaluate({ uuid: VERA }, { polis: joined })).toMatchObject({
+      allowed: false,
+      rule: 'canLeave',
+    });
+  });
+});
+
+describe('PolisPolicy.canCorrect', () => {
+  const VERA = testUuid('vera');
+  const left = expectOk(
+    PolisAr.create({ uuid: testUuid('r'), name: 'r', leaderId: LEADER }, 0),
+  );
+  const vera = { personId: VERA, voice: false, basis: 'дизайн' };
+  expectOk(left.accept(vera, LEADER, 1));
+  expectOk(left.leave('переезд', VERA, 2));
+  const evaluate = (uuid: string, record: number) =>
+    canCorrect.evaluate({ uuid }, { polis: left, record });
+
+  it('автор записи — можно, и вышедшему о своём выходе', () => {
+    expect(evaluate(LEADER, 2)).toEqual(allowed);
+    expect(evaluate(VERA, 3)).toEqual(allowed);
+  });
+
+  it.each([
+    ['руководитель — чужую причину выхода', LEADER, 3],
+    ['тот, о ком запись, — слова руководителя', VERA, 2],
+    ['записи нет', LEADER, 4],
+  ])('%s — отказ правилом canCorrect', (_, uuid, record) => {
+    expect(evaluate(uuid, record)).toMatchObject({
+      allowed: false,
+      rule: 'canCorrect',
     });
   });
 });

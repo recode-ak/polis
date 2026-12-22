@@ -45,6 +45,14 @@ $P call polis.leavePolis --user $V --input '{"polisId":"<polisId>"}'
 $P call polis.getPolisHistory --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\"}"
 ```
 
+Исправления: имя и описание меняет руководитель, основание — автор записи; `record` — номер записи из истории. Прежние имя и основание остаются в истории, прежнее описание не хранится:
+
+```bash
+$P call polis.renamePolis --user $U --input '{"polisId":"<polisId>","name":"u7"}'
+$P call polis.describePolis --user $U --input '{"polisId":"<polisId>","description":"Живём как полис"}'
+$P call polis.correctBasis --user $U --input '{"polisId":"<polisId>","record":3,"basis":"ведёт стадию 2 и дизайн"}'
+```
+
 Ответы — JSON: человеку их показывает клиент API. Операции и их вход — [состояние](../state/index.md).
 
 ## Свежая копия

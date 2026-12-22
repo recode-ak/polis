@@ -11,7 +11,7 @@ export const GetPolisHistoryUcDef = UseCaseDef.define({
   name: 'getPolisHistory',
   label: 'История компании',
   description:
-    'Записи компании по порядку: что, когда, о ком, кто записал и какими словами. Назван человек — только записи о нём.',
+    'Записи компании по порядку: что, когда, о ком, кто записал и какими словами; у исправленного основания — и прежние слова. Назван человек — только записи о нём.',
   type: 'query',
   aggregate: PolisArDef,
   callers: ['guest', 'user', 'system'],
@@ -42,6 +42,7 @@ export const GetPolisHistoryUcDef = UseCaseDef.define({
               'Что ввёл автор: имя компании, путь к голосу или основание; нет — вышел, не назвав причины',
             ),
           ),
+          previous: PolisFields.previousBasis,
         }),
       ),
       v.description('Записи по порядку'),

@@ -8,6 +8,10 @@
 export { PolisErrors } from './polis/polis.errors';
 /** Кто: транспорт, процесс `membership`. Зачем: принять человека. */
 export { AcceptMemberUcDef } from './polis/uc/accept-member.uc';
+/** Кто: транспорт. Зачем: исправить слова основания. */
+export { CorrectBasisUcDef } from './polis/uc/correct-basis.uc';
+/** Кто: транспорт. Зачем: изменить описание. */
+export { DescribePolisUcDef } from './polis/uc/describe-polis.uc';
 /** Кто: транспорт, процесс `membership`. Зачем: исключить. */
 export { ExcludeMemberUcDef } from './polis/uc/exclude-member.uc';
 /** Кто: транспорт. Зачем: компания сейчас. */
@@ -22,6 +26,8 @@ export { LeavePolisUcDef } from './polis/uc/leave-polis.uc';
 export { ListPolisesUcDef } from './polis/uc/list-polises.uc';
 /** Кто: транспорт. Зачем: завести компанию. */
 export { RegisterPolisUcDef } from './polis/uc/register-polis.uc';
+/** Кто: транспорт. Зачем: сменить имя. */
+export { RenamePolisUcDef } from './polis/uc/rename-polis.uc';
 /** Кто: транспорт, процесс `membership`. Зачем: снять голос. */
 export { RevokeVoiceUcDef } from './polis/uc/revoke-voice.uc';
 /** Кто: транспорт. Зачем: записать, как получают голос. */

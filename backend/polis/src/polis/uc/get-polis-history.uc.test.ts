@@ -50,6 +50,19 @@ describe('GetPolisHistoryUc', () => {
     expect(await numbers(testUuid('stranger'))).toEqual([]);
   });
 
+  it('исправленное основание — с прежним и днём; у остальных поля нет', async () => {
+    const polis = stand.seedWithVera(false);
+    expectOk(polis.correctBasis({ record: 2, basis: 'ведёт стадию' }, T1));
+    stand.repo.seed(polis.snapshot());
+
+    const [registered, accepted] = expectOk(await history()).records;
+    expect(registered).not.toHaveProperty('previous');
+    expect(accepted).toMatchObject({
+      text: 'ведёт стадию',
+      previous: [{ text: 'дизайн', correctedAt: T1 }],
+    });
+  });
+
   it('опечатка в отборе — отказ, а не вся история', async () => {
     stand.seed();
     const res = await history(POLIS, { personID: VERA });

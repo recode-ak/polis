@@ -13,10 +13,10 @@ const nameFree = DomainRuleDef.define({
   name: 'nameFree',
   label: 'Имя свободно',
   description:
-    'Имени нет ни у одной другой компании; регистр и лишние пробелы не в счёт.',
+    'Имени нет и не было ни у одной другой компании; регистр и лишние пробелы не в счёт.',
   error: PolisErrors.NAME_TAKEN,
   check: ({ name, others }: PolisNameCtx) =>
-    others.some((polis) => polis.isNamed(name))
+    others.some((polis) => polis.hasHeldName(name))
       ? PolisErrors.NAME_TAKEN.err({ name })
       : ok(),
 });

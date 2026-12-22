@@ -23,11 +23,35 @@ const VoicePathVo = v.strictObject({
   text: TextFields.block('Как в компании получают голос'),
 });
 
+/** Новое имя: действует со дня записи, прежнее остаётся в своей. */
+const RenamedVo = v.strictObject({
+  kind: v.pipe(v.literal('renamed'), v.description('Вид: новое имя')),
+  ...RecordFields,
+  name: RegisteredVo.entries.name,
+});
+
+/** Прежняя редакция основания; исправляет всегда автор записи. */
+const BasisEditionVo = v.strictObject({
+  text: TextFields.line('Прежний текст'),
+  correctedAt: F.timestamp('исправления'),
+});
+
+/** Основание и что в нём стояло раньше. */
+const BasisFields = {
+  basis: TextFields.line('Основание'),
+  previousBasis: v.pipe(
+    v.optional(v.array(BasisEditionVo)),
+    v.description(
+      'Прежние редакции основания, от старой к новой; нет — не исправляли',
+    ),
+  ),
+};
+
 /** Поля записи о человеке: кого касается и за что. */
 const AboutPersonFields = {
   ...RecordFields,
   personId: F.uuid('человека, о котором запись'),
-  basis: TextFields.line('Основание'),
+  ...BasisFields,
 };
 
 /** Человек принят: член со дня записи. */
@@ -56,12 +80,14 @@ const ExcludedVo = v.strictObject({
 const LeftVo = v.strictObject({
   kind: v.pipe(v.literal('left'), v.description('Вид: выход')),
   ...RecordFields,
-  basis: v.optional(AboutPersonFields.basis),
+  ...BasisFields,
+  basis: v.optional(BasisFields.basis),
 });
 
 const PolisRecordVo = v.variant('kind', [
   RegisteredVo,
   VoicePathVo,
+  RenamedVo,
   AcceptedVo,
   VoiceGrantedVo,
   VoiceRevokedVo,
@@ -71,6 +97,8 @@ const PolisRecordVo = v.variant('kind', [
 
 export type PolisRecordVo = v.InferOutput<typeof PolisRecordVo>;
 
+const DescriptionField = TextFields.block('Описание компании');
+
 /**
  * Entity компании — единственное место структуры состояния. Имя, путь к
  * голосу и состав здесь не хранятся: они следуют из записей. Схема строгая:
@@ -78,11 +106,13 @@ export type PolisRecordVo = v.InferOutput<typeof PolisRecordVo>;
  */
 export const PolisState = v.strictObject({
   ...BaseEntityFields,
-  description: v.optional(TextFields.block('Описание компании')),
+  description: v.optional(DescriptionField),
   leaderId: F.uuid('руководителя'),
   records: v.pipe(
     v.tupleWithRest([RegisteredVo], PolisRecordVo),
-    v.description('История компании: записи только добавляются'),
+    v.description(
+      'История компании: записи только добавляются, исправить можно лишь основание — прежнее остаётся рядом',
+    ),
   ),
 });
 
@@ -91,10 +121,12 @@ export type PolisState = v.InferOutput<typeof PolisState>;
 /** Поля, которые человек вводит и читает, — для контрактов операций. */
 export const PolisFields = {
   name: RegisteredVo.entries.name,
+  description: DescriptionField,
   voicePath: VoicePathVo.entries.text,
   personId: AcceptedVo.entries.personId,
   voice: AcceptedVo.entries.voice,
-  basis: AcceptedVo.entries.basis,
+  recordNo: RecordFields.no,
+  ...BasisFields,
 };
 
 /** Вид записи истории — для контракта чтения. */
@@ -102,6 +134,7 @@ export const PolisRecordKind = F.picklist(
   [
     'registered',
     'voicePath',
+    'renamed',
     'accepted',
     'voiceGranted',
     'voiceRevoked',

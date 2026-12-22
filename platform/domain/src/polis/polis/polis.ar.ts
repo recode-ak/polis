@@ -9,6 +9,7 @@ import {
 } from 'dmg-core';
 import type {
   AcceptMember,
+  BasisCorrection,
   CreatePolis,
   MemberDecision,
   PolisDetails,
@@ -26,7 +27,7 @@ export const PolisArDef = AggregateDef.define({
   name: 'polis',
   label: 'Компания',
   description:
-    'Компания, её руководитель и история. Имя, путь к голосу и состав следуют из записей; записи только добавляются.',
+    'Компания, её руководитель и история. Имя, путь к голосу и состав следуют из записей; записи только добавляются, исправить можно лишь основание — прежнее остаётся рядом.',
   state: PolisState,
   events: PolisEvents,
   errors: PolisErrors,
@@ -39,6 +40,13 @@ type Unnumbered<R> = R extends unknown ? Omit<R, 'no' | 'at'> : never;
 /** Запись без номера и дня: их ставит агрегат. */
 type NewRecord = Unnumbered<PolisRecordVo>;
 
+type WithBasis = Extract<PolisRecordVo, { basis?: string }>;
+
+/** Основание записи и, если его исправляли, прежние редакции. */
+function basisOf({ basis, previousBasis }: WithBasis): PolisRecordContent {
+  return { text: basis, previous: previousBasis };
+}
+
 /** О ком запись и какими словами — у каждого вида своё. */
 function contentOf(record: PolisRecordVo): PolisRecordContent {
   switch (record.kind) {
@@ -46,14 +54,16 @@ function contentOf(record: PolisRecordVo): PolisRecordContent {
       return { personId: record.by, text: record.name };
     case 'voicePath':
       return { text: record.text };
+    case 'renamed':
+      return { text: record.name };
     case 'left':
-      return { personId: record.by, text: record.basis };
+      return { personId: record.by, ...basisOf(record) };
     case 'accepted': {
-      const { personId, voice, basis } = record;
-      return { personId, voice, text: basis };
+      const { personId, voice } = record;
+      return { personId, voice, ...basisOf(record) };
     }
     default:
-      return { personId: record.personId, text: record.basis };
+      return { personId: record.personId, ...basisOf(record) };
   }
 }
 
@@ -91,6 +101,48 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     return new PolisName(this.name()).isSame(name);
   }
 
+  /** Называется ли компания так или называлась раньше: имя остаётся за ней. */
+  hasHeldName(name: string): boolean {
+    const wanted = new PolisName(name);
+    return this.state.records.some(
+      (record) => 'name' in record && wanted.isSame(record.name),
+    );
+  }
+
+  hasRecord(no: number): boolean {
+    return this.state.records.some((record) => record.no === no);
+  }
+
+  isRecordedBy(no: number, personId: string): boolean {
+    return this.state.records.some(
+      (record) => record.no === no && record.by === personId,
+    );
+  }
+
+  /** Новое имя — новой записью: прежнее остаётся в истории. */
+  rename(
+    name: string,
+    by: string,
+    at: Timestamp,
+  ): Result<void, ErrorOf<typeof PolisErrors.NAME_SAME>> {
+    if (this.name() === name) return PolisErrors.NAME_SAME.err();
+    return this.append({ kind: 'renamed', by, name }, at);
+  }
+
+  /** Описание меняется без следа: прежнее не хранится. */
+  describe(
+    description: string,
+    at: Timestamp,
+  ): Result<void, ErrorOf<typeof PolisErrors.DESCRIPTION_SAME>> {
+    if (this.state.description === description) {
+      return PolisErrors.DESCRIPTION_SAME.err();
+    }
+    return this.change(at, (draft) => {
+      draft.description = description;
+      return ok();
+    });
+  }
+
   /**
    * Новая редакция пути к голосу — новой записью: действует с `at`, прежняя
    * остаётся в истории. Тот же текст ничего не меняет — отказ.
@@ -103,11 +155,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     if (this.voicePath()?.text === text) {
       return PolisErrors.VOICE_PATH_SAME.err();
     }
-    return this.change(at, (draft) => {
-      const no = draft.records.length + 1;
-      draft.records.push({ kind: 'voicePath', no, at, by, text });
-      return ok();
-    });
+    return this.append({ kind: 'voicePath', by, text }, at);
   }
 
   /** Новый член со дня `at`; вернувшийся — тоже, прежние записи остаются. */
@@ -119,8 +167,8 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     if (this.hasMember(personId)) return PolisErrors.ALREADY_MEMBER.err();
     return this.append(
       { kind: 'accepted', by, personId, voice, basis },
-      PolisEvents.memberAccepted.make({ polisId: this.uuid, personId, voice }),
       at,
+      PolisEvents.memberAccepted.make({ polisId: this.uuid, personId, voice }),
     );
   }
 
@@ -137,8 +185,8 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     if (members.hasVoice(personId)) return PolisErrors.VOICE_ALREADY.err();
     return this.append(
       { kind: 'voiceGranted', by, personId, basis },
-      PolisEvents.voiceGranted.make({ polisId: this.uuid, personId }),
       at,
+      PolisEvents.voiceGranted.make({ polisId: this.uuid, personId }),
     );
   }
 
@@ -161,8 +209,8 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     if (!members.hasVoice(personId)) return PolisErrors.VOICE_ABSENT.err();
     return this.append(
       { kind: 'voiceRevoked', by, personId, basis },
-      PolisEvents.voiceRevoked.make({ polisId: this.uuid, personId }),
       at,
+      PolisEvents.voiceRevoked.make({ polisId: this.uuid, personId }),
     );
   }
 
@@ -178,8 +226,8 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     if (!this.hasMember(personId)) return PolisErrors.NOT_MEMBER.err();
     return this.append(
       { kind: 'excluded', by, personId, basis },
-      PolisEvents.memberExcluded.make({ polisId: this.uuid, personId }),
       at,
+      PolisEvents.memberExcluded.make({ polisId: this.uuid, personId }),
     );
   }
 
@@ -192,9 +240,38 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     if (this.isLedBy(by)) return PolisErrors.LEADER_CANNOT_LEAVE.err();
     return this.append(
       { kind: 'left', by, basis },
-      PolisEvents.memberLeft.make({ polisId: this.uuid, personId: by }),
       at,
+      PolisEvents.memberLeft.make({ polisId: this.uuid, personId: by }),
     );
+  }
+
+  /**
+   * Новые слова в той же записи; прежние остаются рядом с днём исправления.
+   * Что исправляет автор, решает право `canCorrect`.
+   */
+  correctBasis(
+    { record: no, basis }: BasisCorrection,
+    at: Timestamp,
+  ): Result<
+    void,
+    ErrorOf<
+      | typeof PolisErrors.RECORD_NOT_FOUND
+      | typeof PolisErrors.BASIS_ABSENT
+      | typeof PolisErrors.BASIS_SAME
+    >
+  > {
+    return this.change(at, (draft) => {
+      const record = draft.records.find((r) => r.no === no);
+      if (!record) return PolisErrors.RECORD_NOT_FOUND.err({ record: no });
+      if (!('basis' in record) || record.basis === undefined) {
+        return PolisErrors.BASIS_ABSENT.err();
+      }
+      const { basis: text, previousBasis = [] } = record;
+      if (text === basis) return PolisErrors.BASIS_SAME.err();
+      record.previousBasis = [...previousBasis, { text, correctedAt: at }];
+      record.basis = basis;
+      return ok();
+    });
   }
 
   summary(): PolisSummary {
@@ -234,15 +311,15 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     );
   }
 
-  /** Запись о человеке — следующим номером, вместе со своим событием. */
+  /** Новая запись — следующим номером; `event` — если её ждут другие. */
   private append(
     record: NewRecord,
-    event: PolisEvent,
     at: Timestamp,
+    event?: PolisEvent,
   ): Result<void, never> {
     return this.change(at, (draft, emit) => {
       draft.records.push({ ...record, no: draft.records.length + 1, at });
-      emit(event);
+      if (event) emit(event);
       return ok();
     });
   }
@@ -257,7 +334,8 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   }
 
   private name(): string {
-    return this.state.records[0].name;
+    const { records } = this.state;
+    return (records.findLast((r) => r.kind === 'renamed') ?? records[0]).name;
   }
 
   private voicePath(): PolisDetails['voicePath'] {

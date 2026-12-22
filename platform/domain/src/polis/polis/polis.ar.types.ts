@@ -1,5 +1,6 @@
 import type { Timestamp } from 'dmg-core';
-import type { PolisRecordVo } from './polis.state';
+import type * as v from 'valibot';
+import type { PolisFields, PolisRecordVo } from './polis.state';
 
 /** Вход регистрации. */
 export type CreatePolis = {
@@ -18,6 +19,12 @@ export type MemberDecision = {
 
 /** Приём: сразу с голосом или без него. */
 export type AcceptMember = MemberDecision & { readonly voice: boolean };
+
+/** Исправление основания: номер записи и новые слова. */
+export type BasisCorrection = {
+  readonly record: number;
+  readonly basis: string;
+};
 
 /** Член компании: с какого дня и есть ли голос. */
 export type PolisMember = {
@@ -57,6 +64,8 @@ export type PolisRecordContent = {
   readonly voice?: boolean;
   /** Текст автора; нет — вышел, не назвав причины. */
   readonly text?: string;
+  /** Прежние редакции основания, от старой к новой; нет — не исправляли. */
+  readonly previous?: v.InferOutput<typeof PolisFields.previousBasis>;
 };
 
 /** Запись истории для чтения. */

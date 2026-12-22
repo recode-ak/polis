@@ -16,8 +16,35 @@ export const PolisErrors = ErrorDef.define('POLIS', {
     kind: 'conflict',
     label: 'Имя занято',
     description:
-      'Имя уже у другой компании; регистр и лишние пробелы не в счёт.',
+      'Имя стоит у другой компании или стояло раньше: оставленное имя остаётся за ней. Регистр и лишние пробелы не в счёт.',
     payload: v.object({ name: PolisFields.name }),
+  },
+  NAME_SAME: {
+    kind: 'conflict',
+    label: 'Имя уже такое',
+    description: 'Новое имя буква в букву совпадает с нынешним.',
+  },
+  DESCRIPTION_SAME: {
+    kind: 'conflict',
+    label: 'Описание уже такое',
+    description: 'Новое описание буква в букву совпадает с нынешним.',
+  },
+  RECORD_NOT_FOUND: {
+    kind: 'not_found',
+    label: 'Записи нет',
+    description: 'В истории компании нет записи с таким номером.',
+    payload: v.object({ record: PolisFields.recordNo }),
+  },
+  BASIS_ABSENT: {
+    kind: 'conflict',
+    label: 'У этой записи нет основания',
+    description:
+      'Исправлять нечего: основание есть у приёма, голоса и исключения, у выхода — если причина названа.',
+  },
+  BASIS_SAME: {
+    kind: 'conflict',
+    label: 'Основание уже такое',
+    description: 'Новый текст буква в букву совпадает с нынешним.',
   },
   PERSON_UNKNOWN: {
     kind: 'not_found',

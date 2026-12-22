@@ -312,7 +312,9 @@ describe('App: путь людей в компании', () => {
     await lead('acceptMember', day(1, 10), 'ведёт стадию 2', { voice: false });
     const second = { polisId, text: path };
     expectOk(await run('setVoicePath', second, USER, day(2, 1)));
-    await lead('grantVoice', day(3, 2), 'стадия 2 принята');
+    await lead('grantVoice', day(3, 2), 'стадия принята');
+    const third = { polisId, record: 5, basis: 'стадия 2 принята' };
+    expectOk(await run('correctBasis', third, USER, day(3, 3)));
     await lead('revokeVoice', day(3, 14), 'пауза по просьбе Веры');
 
     expect(await ask(ListPolisesUcDef, {})).toEqual([
@@ -358,6 +360,7 @@ describe('App: путь людей в компании', () => {
         by,
         person: vera,
         text: 'стадия 2 принята',
+        previous: [{ text: 'стадия принята', correctedAt: day(3, 3) }],
       },
       {
         no: 6,
@@ -395,6 +398,47 @@ describe('App: путь людей в компании', () => {
       [5, 'excluded', 'Нурболат', 'пропала'],
       [6, 'accepted', 'Нурболат', 'вернулась'],
       [7, 'left', 'Вера', undefined],
+    ]);
+  });
+
+  it('имя, описание, причина выхода исправлены — прежнее имя и причина на виду', async () => {
+    expectOk(
+      await run('renamePolis', { polisId, name: 'u7' }, USER, day(1, 1)),
+    );
+    const taken = await run(
+      'registerPolis',
+      { name: 'U7-dev' },
+      VERA,
+      day(1, 2),
+    );
+    expect(taken).toMatchObject({ error: { code: 'POLIS_NAME_TAKEN' } });
+    const description = 'Делаем приложения';
+    const described = { polisId, description };
+    expectOk(await run('describePolis', described, USER, day(1, 3)));
+    await lead('acceptMember', day(1, 4), 'дизайн', { voice: false });
+    const left = { polisId, basis: 'переезд' };
+    expectOk(await run('leavePolis', left, VERA, day(1, 5)));
+    const reason = { polisId, record: 4, basis: 'учёба' };
+    const foreign = await run('correctBasis', reason, USER, day(1, 6));
+    expect(foreign).toMatchObject({ error: { code: 'ACCESS_DENIED' } });
+    expectOk(await run('correctBasis', reason, VERA, day(1, 7)));
+
+    const polis = await ask(GetPolisUcDef, { name: 'u7' });
+    expect(polis).toMatchObject({ polisId, name: 'u7', description });
+    const old = GetPolisUcDef.command({ name: 'u7-dev' });
+    const gone = await makeApp().api.dispatch(
+      PolisModuleDef,
+      old,
+      new GuestCaller(),
+      CLI,
+    );
+    expectErr(gone, 'POLIS_NOT_FOUND');
+    const records = await history();
+    expect(records.map((r) => [r.kind, r.text, r.previous])).toEqual([
+      ['registered', 'u7-dev', undefined],
+      ['renamed', 'u7', undefined],
+      ['accepted', 'дизайн', undefined],
+      ['left', 'учёба', [{ text: 'переезд', correctedAt: day(1, 7) }]],
     ]);
   });
 });
