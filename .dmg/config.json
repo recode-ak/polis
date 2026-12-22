@@ -1,5 +1,4 @@
 {
-  "providers": ["dmg-ui"],
   "gen": {
     "domain": "platform/domain/src/{m}",
     "backend": "backend/{m}/src",
