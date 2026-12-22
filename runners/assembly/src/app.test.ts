@@ -335,7 +335,7 @@ describe('App: путь людей в компании', () => {
       leader,
       voicePath: { text: path, since: day(2, 1) },
       members: [
-        { person: leader, since: T0, voice: true },
+        { person: leader, since: T0, voice: true, voiceSince: T0 },
         { person: vera, since: day(1, 10), voice: false },
       ],
     });
@@ -373,6 +373,30 @@ describe('App: путь людей в компании', () => {
     ]);
   });
 
+  it('компания, записанная до дня голоса в ответе, читается с этим днём', async () => {
+    const about = { by: USER, personId: VERA, basis: 'дизайн' };
+    const row = {
+      uuid: polisId,
+      version: 1,
+      createdAt: T0,
+      updatedAt: day(1, 2),
+      leaderId: USER,
+      records: [
+        { kind: 'registered', no: 1, at: T0, by: USER, name: 'u7-dev' },
+        { kind: 'accepted', no: 2, at: day(1, 1), ...about, voice: false },
+        { kind: 'voiceGranted', no: 3, at: day(1, 2), ...about },
+      ],
+    };
+    await Bun.write(join(dir, 'polis.polis.json'), JSON.stringify([row]));
+
+    const { members } = await ask(GetPolisUcDef, { polisId });
+
+    expect(members).toEqual([
+      { person: leader, since: T0, voice: true, voiceSince: T0 },
+      { person: vera, since: day(1, 1), voice: true, voiceSince: day(1, 2) },
+    ]);
+  });
+
   it('приём, голос, снятие, исключение, снова приём, выход — состав и история', async () => {
     await lead('acceptMember', day(1, 1), 'дизайн', { voice: false });
     await lead('grantVoice', day(1, 2), 'сдала');
@@ -384,6 +408,7 @@ describe('App: путь людей в компании', () => {
       person: vera,
       since: day(1, 5),
       voice: true,
+      voiceSince: day(1, 5),
     });
 
     expectOk(await run('leavePolis', { polisId }, VERA, day(1, 6)));
@@ -425,14 +450,7 @@ describe('App: путь людей в компании', () => {
 
     const polis = await ask(GetPolisUcDef, { name: 'u7' });
     expect(polis).toMatchObject({ polisId, name: 'u7', description });
-    const old = GetPolisUcDef.command({ name: 'u7-dev' });
-    const gone = await makeApp().api.dispatch(
-      PolisModuleDef,
-      old,
-      new GuestCaller(),
-      CLI,
-    );
-    expectErr(gone, 'POLIS_NOT_FOUND');
+    expect(await ask(GetPolisUcDef, { name: 'u7-dev' })).toEqual(polis);
     const records = await history();
     expect(records.map((r) => [r.kind, r.text, r.previous])).toEqual([
       ['registered', 'u7-dev', undefined],

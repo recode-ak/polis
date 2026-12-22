@@ -1,3 +1,4 @@
+import { actionInput } from '@polis/kernel';
 import { UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { GetPeopleUcDef } from '../../../users/contract';
@@ -20,7 +21,7 @@ export const AcceptMemberUcDef = UseCaseDef.define({
   policy: PolisPolicy.rules.canLead,
   rules: [PolisRules.rules.personKnown],
   calls: [GetPeopleUcDef],
-  input: v.strictObject({
+  input: actionInput({
     polisId: PolisState.entries.uuid,
     personId: PolisFields.personId,
     voice: PolisFields.voice,

@@ -3,6 +3,7 @@ import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { CorrectBasisUc } from './correct-basis.uc';
 import {
   as,
+  BASIS_MISSING,
   LEADER,
   POLIS,
   PolisUcStand,
@@ -10,6 +11,7 @@ import {
   T0,
   T1,
   VERA,
+  withoutBasis,
 } from './polis-uc.fixture';
 
 let stand: PolisUcStand;
@@ -72,9 +74,22 @@ describe('CorrectBasisUc', () => {
 
   it('свой день или автор, плохое основание или номер — INPUT_VALIDATION', async () => {
     stand.seedWithVera(false);
-    for (const input of [...REJECTED_DECISIONS, { record: 1.5 }]) {
-      expectErr(await correct(LEADER, input), 'INPUT_VALIDATION');
+    for (const { extra, issue } of REJECTED_DECISIONS) {
+      const res = await correct(LEADER, extra);
+      expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
+        issue,
+      ]);
     }
+    expectErr(await correct(LEADER, { record: 1.5 }), 'INPUT_VALIDATION');
+    stand.expectNothingWritten();
+  });
+
+  it('основание не названо — отказ говорит, чего не хватает', async () => {
+    stand.seedWithVera(false);
+    const res = await uc.handle(withoutBasis(VALID), as(LEADER), TEST_TRACE);
+    expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
+      BASIS_MISSING,
+    ]);
     stand.expectNothingWritten();
   });
 

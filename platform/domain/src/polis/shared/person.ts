@@ -9,7 +9,9 @@ import * as v from 'valibot';
 export const PersonVo = v.pipe(
   v.object({
     personId: F.uuid('человека'),
-    name: v.optional(TextFields.line('Имя человека')),
+    name: v.optional(
+      TextFields.line('Имя человека; нет — справочник такого не знает'),
+    ),
   }),
   v.description('Человек'),
 );

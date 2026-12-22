@@ -31,7 +31,7 @@ describe('PolisAr.create', () => {
       since: T0,
       leaderId: LEADER,
       voicePath: undefined,
-      members: [{ personId: LEADER, since: T0, voice: true }],
+      members: [{ personId: LEADER, since: T0, voice: true, voiceSince: T0 }],
     });
     expect(polis.history()).toEqual([
       { ...REGISTERED, personId: LEADER, text: 'u7-dev' },
@@ -127,8 +127,13 @@ describe('PolisAr.accept', () => {
       expectOk(polis.accept(accepted, LEADER, T1));
 
       expect(polis.details().members).toEqual([
-        { personId: LEADER, since: T0, voice: true },
-        { personId: VERA, since: T1, voice },
+        { personId: LEADER, since: T0, voice: true, voiceSince: T0 },
+        {
+          personId: VERA,
+          since: T1,
+          voice,
+          voiceSince: voice ? T1 : undefined,
+        },
       ]);
       expect(polis.history().at(-1)).toEqual({
         no: 2,
@@ -168,6 +173,7 @@ describe('PolisAr.grantVoice, revokeVoice', () => {
       personId: VERA,
       since: T1,
       voice: true,
+      voiceSince: T2,
     });
     expect(polis.history().at(-1)).toEqual({
       no: 3,
@@ -191,6 +197,7 @@ describe('PolisAr.grantVoice, revokeVoice', () => {
       personId: VERA,
       since: T1,
       voice: false,
+      voiceSince: undefined,
     });
     expect(polis.history().at(-1)).toMatchObject({
       kind: 'voiceRevoked',
@@ -201,6 +208,16 @@ describe('PolisAr.grantVoice, revokeVoice', () => {
     expect(polis.pullEvents()).toEqual([
       { name: 'polis.polis.voiceRevoked', payload: VERA_REF },
     ]);
+  });
+
+  it('голос дан снова — день последнего, а не первого', () => {
+    const polis = withVera(true);
+    expectOk(polis.revokeVoice(about(VERA), LEADER, T1));
+    expectOk(polis.grantVoice(about(VERA), LEADER, T2));
+    expect(polis.details().members.at(-1)).toMatchObject({
+      since: T1,
+      voiceSince: T2,
+    });
   });
 
   it('голос уже есть — POLIS_VOICE_ALREADY, и у руководителя', () => {
@@ -300,9 +317,9 @@ describe('PolisAr: состав и история людей', () => {
     const polis = returned();
 
     expect(polis.details().members).toEqual([
-      { personId: LEADER, since: T0, voice: true },
-      { personId: OLEG, since: T1, voice: true },
-      { personId: VERA, since: T2, voice: false },
+      { personId: LEADER, since: T0, voice: true, voiceSince: T0 },
+      { personId: OLEG, since: T1, voice: true, voiceSince: T1 },
+      { personId: VERA, since: T2, voice: false, voiceSince: undefined },
     ]);
     expect(polis.summary()).toMatchObject({ withVoice: 2, withoutVoice: 1 });
     expect(polis.history().map((r) => r.kind)).toEqual([

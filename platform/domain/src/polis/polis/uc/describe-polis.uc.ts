@@ -1,3 +1,4 @@
+import { actionInput } from '@polis/kernel';
 import { UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { PolisArDef } from '../polis.ar';
@@ -15,7 +16,7 @@ export const DescribePolisUcDef = UseCaseDef.define({
   callers: ['user'],
   visible: true,
   policy: PolisPolicy.rules.canLead,
-  input: v.strictObject({
+  input: actionInput({
     polisId: PolisState.entries.uuid,
     description: PolisFields.description,
   }),

@@ -42,10 +42,21 @@ describe('LeavePolisUc', () => {
 
   it('свой день или автор, плохое основание — INPUT_VALIDATION', async () => {
     stand.seedWithVera(false);
-    for (const input of REJECTED_DECISIONS) {
-      expectErr(await leave(VERA, input), 'INPUT_VALIDATION');
+    for (const { extra, issue } of REJECTED_DECISIONS) {
+      const res = await leave(VERA, extra);
+      expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
+        issue,
+      ]);
     }
     stand.expectNothingWritten();
+  });
+
+  it('причину можно не называть', async () => {
+    stand.seedWithVera(false);
+    expectOk(await leave());
+    const last = stand.repo.restoredOrThrow(POLIS).history().at(-1);
+    expect(last).toMatchObject({ kind: 'left', by: VERA });
+    expect(last?.text).toBeUndefined();
   });
 
   it('нет компании — POLIS_NOT_FOUND', async () => {

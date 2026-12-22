@@ -1,3 +1,4 @@
+import { actionInput } from '@polis/kernel';
 import { UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { PolisArDef } from '../polis.ar';
@@ -10,13 +11,13 @@ export const ExcludeMemberUcDef = UseCaseDef.define({
   name: 'excludeMember',
   label: 'Исключить',
   description:
-    'Исключает члена компании вместе с голосом. Основание, день и автор видны всем и остаются в истории; принять снова можно.',
+    'Исключает члена компании вместе с голосом. Основание, день и автор видны всем и остаются в истории; принять снова можно. Приняли по ошибке — так и напиши в основании.',
   type: 'command',
   aggregate: PolisArDef,
   callers: ['user'],
   visible: true,
   policy: PolisPolicy.rules.canLead,
-  input: v.strictObject({
+  input: actionInput({
     polisId: PolisState.entries.uuid,
     personId: PolisFields.personId,
     basis: PolisFields.basis,

@@ -5,6 +5,6 @@ import type { Repository } from 'dmg-core/app';
 export type PolisRepo = Repository<PolisAr> & {
   findById(uuid: string): Promise<PolisAr | undefined>;
   findAll(): Promise<PolisAr[]>;
-  /** Компания, которая называется так сейчас; регистр и пробелы не в счёт. */
+  /** Компания, чьё это имя сейчас или было; регистр и пробелы не в счёт. */
   findByName(name: string): Promise<PolisAr | undefined>;
 };

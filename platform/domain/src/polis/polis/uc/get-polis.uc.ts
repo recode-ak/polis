@@ -1,3 +1,4 @@
+import { actionInput } from '@polis/kernel';
 import { allowAll, F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { GetPeopleUcDef } from '../../../users/contract';
@@ -11,7 +12,7 @@ export const GetPolisUcDef = UseCaseDef.define({
   name: 'getPolis',
   label: 'Компания',
   description:
-    'Компания сейчас: руководитель, путь к голосу и день, с которого он действует, члены.',
+    'Компания сейчас: руководитель, путь к голосу и день, с которого он действует, члены и день, с которого у них голос. Пути нет в ответе — компания его не записала. Находится и по прежнему имени.',
   type: 'query',
   aggregate: PolisArDef,
   callers: ['guest', 'user', 'system'],
@@ -20,8 +21,8 @@ export const GetPolisUcDef = UseCaseDef.define({
   calls: [GetPeopleUcDef],
   input: v.union(
     [
-      v.strictObject({ polisId: PolisState.entries.uuid }),
-      v.strictObject({ name: PolisFields.name }),
+      actionInput({ polisId: PolisState.entries.uuid }),
+      actionInput({ name: PolisFields.name }),
     ],
     'Нужно одно из двух: идентификатор компании или имя',
   ),
@@ -46,6 +47,10 @@ export const GetPolisUcDef = UseCaseDef.define({
           person: PersonVo,
           since: F.timestamp('вступления'),
           voice: F.boolean('Есть голос'),
+          voiceSince: v.pipe(
+            v.optional(F.timestamp('получения голоса')),
+            v.description('С какого дня голос; нет — голоса нет'),
+          ),
         }),
       ),
       v.description('Члены компании'),

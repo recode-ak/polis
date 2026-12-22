@@ -1,3 +1,4 @@
+import { actionInput } from '@polis/kernel';
 import { UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { PolisArDef } from '../polis.ar';
@@ -17,7 +18,7 @@ export const RenamePolisUcDef = UseCaseDef.define({
   visible: true,
   policy: PolisPolicy.rules.canLead,
   rules: [PolisRules.rules.nameFree],
-  input: v.strictObject({
+  input: actionInput({
     polisId: PolisState.entries.uuid,
     name: PolisFields.name,
   }),

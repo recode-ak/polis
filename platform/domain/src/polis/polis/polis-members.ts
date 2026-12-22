@@ -3,12 +3,13 @@ import type { PolisMember } from './polis.ar.types';
 import type { PolisRecordVo } from './polis.state';
 
 /**
- * Состав компании по её записям: кто член, с какого дня и у кого голос.
+ * Состав компании по её записям: кто член и с какого дня, у кого голос и с
+ * какого дня.
  * Вернувшийся — член со дня последнего приёма, прежний голос не возвращается.
  */
 export class PolisMembers {
   private readonly since = new Map<string, Timestamp>();
-  private readonly voices = new Set<string>();
+  private readonly voices = new Map<string, Timestamp>();
 
   constructor(records: readonly PolisRecordVo[]) {
     for (const record of records) this.apply(record);
@@ -28,6 +29,7 @@ export class PolisMembers {
       personId,
       since,
       voice: this.hasVoice(personId),
+      voiceSince: this.voices.get(personId),
     }));
   }
 
@@ -40,7 +42,7 @@ export class PolisMembers {
         this.join(record.personId, record.at, record.voice);
         break;
       case 'voiceGranted':
-        this.voices.add(record.personId);
+        this.voices.set(record.personId, record.at);
         break;
       case 'voiceRevoked':
         this.voices.delete(record.personId);
@@ -56,7 +58,7 @@ export class PolisMembers {
 
   private join(personId: string, at: Timestamp, voice: boolean): void {
     this.since.set(personId, at);
-    if (voice) this.voices.add(personId);
+    if (voice) this.voices.set(personId, at);
   }
 
   private part(personId: string): void {

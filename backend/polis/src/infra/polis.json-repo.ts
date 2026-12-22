@@ -32,7 +32,7 @@ export class PolisJsonRepo
   }
 
   async findByName(name: string): Promise<PolisAr | undefined> {
-    return (await this.findAll()).find((polis) => polis.isNamed(name));
+    return (await this.findAll()).find((polis) => polis.hasHeldName(name));
   }
 
   protected async stored(uuid: string): Promise<StoredRecord | undefined> {

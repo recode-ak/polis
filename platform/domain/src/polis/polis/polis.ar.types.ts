@@ -26,11 +26,13 @@ export type BasisCorrection = {
   readonly basis: string;
 };
 
-/** Член компании: с какого дня и есть ли голос. */
+/** Член компании: с какого дня, есть ли голос и с какого дня он. */
 export type PolisMember = {
   readonly personId: string;
   readonly since: Timestamp;
   readonly voice: boolean;
+  /** День последнего получения; нет — голоса нет. */
+  readonly voiceSince: Timestamp | undefined;
 };
 
 /** Компания в списке. */

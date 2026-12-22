@@ -1,3 +1,4 @@
+import { actionInput } from '@polis/kernel';
 import { allowAll, F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { GetPeopleUcDef } from '../../../users/contract';
@@ -11,14 +12,14 @@ export const GetPolisHistoryUcDef = UseCaseDef.define({
   name: 'getPolisHistory',
   label: 'История компании',
   description:
-    'Записи компании по порядку: что, когда, о ком, кто записал и какими словами; у исправленного основания — и прежние слова. Назван человек — только записи о нём.',
+    'Записи компании по порядку: что, когда, о ком, кто записал и какими словами; у исправленного основания — и прежние слова. Назван человек — только записи о нём. Исправляет основание только автор записи. Выход и исключение снимают и голос.',
   type: 'query',
   aggregate: PolisArDef,
   callers: ['guest', 'user', 'system'],
   visible: true,
   policy: allowAll,
   calls: [GetPeopleUcDef],
-  input: v.strictObject({
+  input: actionInput({
     polisId: PolisState.entries.uuid,
     personId: v.optional(PolisFields.personId),
   }),

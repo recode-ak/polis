@@ -51,13 +51,13 @@ new RepoContract<PolisAr, PolisRow, PolisRepo>({
       expect: [],
     },
     {
-      name: 'findByName: по прежнему имени не находит',
-      rows: [renamed.snapshot()],
+      name: 'findByName: по прежнему имени — та же; похожее имя новой не мешает',
+      rows: [create(U2, 'u7-dev 2').snapshot(), renamed.snapshot()],
       ask: async (repo) => {
-        const found = await repo.findByName('u7-dev');
+        const found = await repo.findByName(' U7-Dev ');
         return found ? [found] : [];
       },
-      expect: [],
+      expect: [U1],
     },
   ],
 }).describe();

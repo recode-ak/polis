@@ -97,12 +97,10 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     return this.members().has(personId);
   }
 
-  /** Так ли компания называется сейчас; регистр и пробелы не в счёт. */
-  isNamed(name: string): boolean {
-    return new PolisName(this.name()).isSame(name);
-  }
-
-  /** Называется ли компания так или называлась раньше: имя остаётся за ней. */
+  /**
+   * Называется ли компания так или называлась раньше: имя остаётся за ней.
+   * Регистр и пробелы не в счёт.
+   */
   hasHeldName(name: string): boolean {
     const wanted = new PolisName(name);
     return this.state.records.some(

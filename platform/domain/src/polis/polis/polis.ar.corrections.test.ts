@@ -69,18 +69,12 @@ describe('PolisAr.rename', () => {
     }
   });
 
-  it('isNamed — только нынешнее имя, hasHeldName — и все прежние', () => {
+  it('hasHeldName — нынешнее имя и все прежние', () => {
     const polis = create();
     expectOk(polis.rename('u7', LEADER, T1));
     expectOk(polis.rename('мастерская', LEADER, T2));
 
-    const names = ['U7-DEV', 'U7', 'Мастерская', 'чужое'];
-    expect(names.map((name) => polis.isNamed(name))).toEqual([
-      false,
-      false,
-      true,
-      false,
-    ]);
+    const names = ['U7-DEV', ' U7 ', 'Мастерская', 'чужое'];
     expect(names.map((name) => polis.hasHeldName(name))).toEqual([
       true,
       true,

@@ -1,3 +1,4 @@
+import { actionInput } from '@polis/kernel';
 import { UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { PolisArDef } from '../polis.ar';
@@ -17,7 +18,7 @@ export const LeavePolisUcDef = UseCaseDef.define({
   callers: ['user'],
   visible: true,
   policy: PolisPolicy.rules.canLeave,
-  input: v.strictObject({
+  input: actionInput({
     polisId: PolisState.entries.uuid,
     basis: v.optional(PolisFields.basis),
   }),

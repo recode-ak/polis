@@ -3,12 +3,14 @@ import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { ExcludeMemberUc } from './exclude-member.uc';
 import {
   as,
+  BASIS_MISSING,
   LEADER,
   POLIS,
   PolisUcStand,
   REJECTED_DECISIONS,
   T1,
   VERA,
+  withoutBasis,
 } from './polis-uc.fixture';
 
 let stand: PolisUcStand;
@@ -44,9 +46,21 @@ describe('ExcludeMemberUc', () => {
 
   it('свой день или автор, плохое основание — INPUT_VALIDATION', async () => {
     stand.seedWithVera(false);
-    for (const input of REJECTED_DECISIONS) {
-      expectErr(await exclude(LEADER, input), 'INPUT_VALIDATION');
+    for (const { extra, issue } of REJECTED_DECISIONS) {
+      const res = await exclude(LEADER, extra);
+      expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
+        issue,
+      ]);
     }
+    stand.expectNothingWritten();
+  });
+
+  it('основание не названо — отказ говорит, чего не хватает', async () => {
+    stand.seedWithVera(false);
+    const res = await uc.handle(withoutBasis(VALID), as(LEADER), TEST_TRACE);
+    expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
+      BASIS_MISSING,
+    ]);
     stand.expectNothingWritten();
   });
 

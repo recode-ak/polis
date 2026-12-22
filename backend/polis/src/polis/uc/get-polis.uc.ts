@@ -40,7 +40,8 @@ export class GetPolisUc extends UseCaseFromDef<
     caller: Caller<Identified>,
     trace: Trace,
   ) {
-    const personIds = [...polis.peopleIds()];
+    const { leaderId, members } = polis.details();
+    const personIds = [leaderId, ...members.map(({ personId }) => personId)];
     const res = await this.call(GetPeopleUcDef, { personIds }, caller, trace);
     return res.ok ? ok({ names: new PeopleNames(res.value) }) : res;
   }

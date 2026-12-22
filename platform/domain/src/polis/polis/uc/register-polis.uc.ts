@@ -1,3 +1,4 @@
+import { actionInput } from '@polis/kernel';
 import { allowAll, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { GetPeopleUcDef } from '../../../users/contract';
@@ -12,7 +13,7 @@ export const RegisterPolisUcDef = UseCaseDef.define({
   name: 'registerPolis',
   label: 'Зарегистрировать компанию',
   description:
-    'Заводит компанию: вызывающий становится руководителем и членом с голосом. Имена, даты и основания видны всем и остаются в истории.',
+    'Заводит компанию: вызывающий становится руководителем и членом с голосом. Имена, даты и основания видны всем и остаются в истории. Описание — нет: его меняют без следа.',
   type: 'command',
   aggregate: PolisArDef,
   callers: ['user'],
@@ -20,7 +21,7 @@ export const RegisterPolisUcDef = UseCaseDef.define({
   policy: allowAll,
   rules: [PolisRules.rules.personKnown, PolisRules.rules.nameFree],
   calls: [GetPeopleUcDef],
-  input: v.strictObject({
+  input: actionInput({
     name: PolisFields.name,
     description: PolisState.entries.description,
   }),

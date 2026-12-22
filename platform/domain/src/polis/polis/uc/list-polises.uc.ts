@@ -1,3 +1,4 @@
+import { actionInput } from '@polis/kernel';
 import { allowAll, F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { GetPeopleUcDef } from '../../../users/contract';
@@ -17,7 +18,7 @@ export const ListPolisesUcDef = UseCaseDef.define({
   visible: true,
   policy: allowAll,
   calls: [GetPeopleUcDef],
-  input: v.strictObject({}),
+  input: actionInput({}),
   output: v.array(
     v.object({
       polisId: PolisState.entries.uuid,
