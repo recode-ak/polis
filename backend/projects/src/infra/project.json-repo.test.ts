@@ -52,9 +52,23 @@ const dir = useTempDir('projects-repo-');
 const full = () => {
   const project = create(U1);
   const plan = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
+  const reason = 'так нужно';
   expectOk(project.addStage(plan, LEADER, T0));
+  expectOk(project.addStage(plan, LEADER, T0));
+  const split = { stage: 2, parts: [plan, plan], reason };
+  expectOk(project.splitStage(split, LEADER, T0));
+  expectOk(project.removeStage({ stage: 3, reason }, LEADER, T0));
+  const change = { stage: 1, name: 'Суть', reason };
+  expectOk(project.changeStage(change, LEADER, T0));
+  const move = { stage: 1, due: '2027-03-01', reason };
+  expectOk(project.moveStageDue(move, LEADER, T0));
+  expectOk(project.moveStageDue({ ...move, due: null }, LEADER, T0));
   expectOk(project.startStage(1, LEADER, T0));
   const done = { stage: 1, ready: 'Текст', where: 'docs/concept.md' };
+  expectOk(project.submitStage(done, LEADER, T0));
+  expectOk(project.returnStage({ stage: 1, words: 'нет' }, LEADER, T0));
+  const fixed = { record: 4, field: 'reason', text: 'иначе' } as const;
+  expectOk(project.correctWords(fixed, LEADER, T0));
   expectOk(project.submitStage(done, LEADER, T0));
   expectOk(project.acceptStage({ stage: 1, words: 'да' }, LEADER, T0));
   return project.snapshot();
@@ -67,7 +81,13 @@ it('незнакомый вид записи или поле — отказ чт
   await Bun.write(path, JSON.stringify([row]));
   expect(await repo.findById(U1)).toBeDefined();
 
-  const frozen = { kind: 'stageFrozen', no: 6, at: T0, by: LEADER, stage: 1 };
+  const frozen = {
+    kind: 'stageFrozen',
+    no: row.records.length + 1,
+    at: T0,
+    by: LEADER,
+    stage: 1,
+  };
   const changed = [
     [{ ...row, records: [...row.records, frozen] }, 'stageFrozen'],
     [{ ...row, percent: 90 }, 'percent'],

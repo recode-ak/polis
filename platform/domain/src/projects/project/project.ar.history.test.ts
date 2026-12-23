@@ -1,0 +1,178 @@
+import { describe, expect, it } from 'bun:test';
+import { expectOk, testUuid } from 'dmg-core/testing';
+import {
+  create,
+  LEADER,
+  stageInput,
+  submission,
+  T0,
+  T1,
+  T2,
+  T3,
+  T4,
+  VERA,
+  withDue,
+  withFirst,
+  withStages,
+} from './project.ar.fixture';
+
+const reason = 'Ждём тексты';
+const OLEG = testUuid('oleg');
+
+describe('ProjectAr.history', () => {
+  it('записи по порядку; слова — объектом, заказчик приёмки — на месте', () => {
+    const project = withFirst('accepted', { customer: 'Мастерские' });
+
+    const history = project.history();
+
+    expect(history.map(({ no, kind }) => [no, kind])).toEqual([
+      [1, 'created'],
+      [2, 'stageAdded'],
+      [3, 'stageAdded'],
+      [4, 'stageStarted'],
+      [5, 'stageSubmitted'],
+      [6, 'stageAccepted'],
+    ]);
+    const { ready, where } = submission(1);
+    expect(history[4]).toEqual({
+      kind: 'stageSubmitted',
+      no: 5,
+      at: T2,
+      by: VERA,
+      stage: 1,
+      ready: { text: ready, at: T2 },
+      where: { text: where, at: T2 },
+    });
+    expect(history[5]).toMatchObject({
+      words: { text: 'всё понятно', at: T3 },
+      customer: 'Мастерские',
+    });
+  });
+
+  it('перенос: было и стало; срока не было или его сняли — поля нет', () => {
+    const project = withStages(['Показ']);
+    for (const due of ['2027-02-15', '2027-03-01', null]) {
+      expectOk(project.moveStageDue({ stage: 1, due, reason }, VERA, T1));
+    }
+
+    const [named, moved, dropped] = project.history(T1);
+
+    expect(named).toEqual({
+      kind: 'stageDueMoved',
+      no: 3,
+      at: T1,
+      by: VERA,
+      stage: 1,
+      due: '2027-02-15',
+      reason: { text: reason, at: T1 },
+      was: {},
+    });
+    expect(moved).toMatchObject({
+      due: '2027-03-01',
+      was: { due: '2027-02-15' },
+    });
+    expect(dropped).toMatchObject({
+      due: undefined,
+      was: { due: '2027-03-01' },
+    });
+  });
+
+  it('правка текста: прежнее — только у того, что изменили', () => {
+    const project = withStages(['Замысел']);
+    const { result, check } = stageInput('Замысел');
+    const change = (said: object, at: number) =>
+      expectOk(project.changeStage({ stage: 1, ...said, reason }, VERA, at));
+    change({ name: 'Суть' }, T1);
+    change({ name: 'Смысл', result: 'Текст' }, T2);
+    change({ check: 'Прочесть' }, T3);
+
+    const was = project
+      .history(T1)
+      .map((record) => record.kind === 'stageChanged' && record.was);
+
+    expect(was).toEqual([
+      { name: 'Замысел' },
+      { name: 'Суть', result },
+      { check },
+    ]);
+  });
+
+  it('деление и удаление — с причиной, части — следом', () => {
+    const project = withDue('2027-02-15');
+    const parts = [stageInput('Макет'), stageInput('Запуск')];
+    expectOk(project.splitStage({ stage: 1, parts, reason }, VERA, T1));
+    expectOk(project.removeStage({ stage: 3, reason: 'лишняя' }, VERA, T2));
+
+    const part = { kind: 'stageAdded', splitFrom: 1, due: '2027-02-15' };
+    expect(project.history(T1)).toMatchObject([
+      { kind: 'stageSplit', stage: 1, reason: { text: reason, at: T1 } },
+      { ...part, ...parts[0], stage: 2 },
+      { ...part, ...parts[1], stage: 3 },
+      { kind: 'stageRemoved', stage: 3, reason: { text: 'лишняя', at: T2 } },
+    ]);
+  });
+
+  it('с названного мига — записи с него самого; прежнее видно и без старых', () => {
+    const project = withDue('2027-02-15');
+    const due = '2027-03-01';
+    expectOk(project.moveStageDue({ stage: 1, due, reason }, VERA, T2));
+
+    expect(project.history(T2 + 1)).toEqual([]);
+    expect(project.history(T2)).toMatchObject([
+      { no: 3, due, was: { due: '2027-02-15' } },
+    ]);
+    expect(project.history(T0)).toHaveLength(3);
+  });
+
+  it('исправление: у самой записи — обе редакции, у исправления — было и стало', () => {
+    const project = withFirst('submitted');
+    const returned = { stage: 1, words: 'Нет цен' };
+    expectOk(project.returnStage(returned, LEADER, T3));
+    const correct = (text: string, at: number) =>
+      expectOk(
+        project.correctWords({ record: 6, field: 'words', text }, LEADER, at),
+      );
+    correct('Нет цен и сроков', T4);
+    correct('Нет сроков', T4 + 1);
+
+    const [remark, first, second] = project.history(T3);
+
+    expect(remark).toMatchObject({
+      kind: 'stageReturned',
+      words: {
+        text: 'Нет сроков',
+        at: T4 + 1,
+        previous: [
+          { text: 'Нет цен', at: T3 },
+          { text: 'Нет цен и сроков', at: T4 },
+        ],
+      },
+    });
+    expect(first).toMatchObject({
+      kind: 'wordsCorrected',
+      record: 6,
+      field: 'words',
+      text: 'Нет цен и сроков',
+      was: { text: 'Нет цен' },
+    });
+    expect(second).toMatchObject({
+      text: 'Нет сроков',
+      was: { text: 'Нет цен и сроков' },
+    });
+  });
+});
+
+describe('ProjectAr.peopleIds: и те, кого в стадиях не видно', () => {
+  it('ведущий, который ничего не записал', () => {
+    const project = create();
+    expect(project.isRecordedBy(1, VERA)).toBe(false);
+    expect(project.peopleIds()).toContain(VERA);
+  });
+
+  it('автор возврата', () => {
+    const project = withFirst('submitted');
+    const returned = { stage: 1, words: 'Нет цен' };
+    expectOk(project.returnStage(returned, OLEG, T3));
+    expect(project.peopleIds()).toContain(OLEG);
+  });
+});

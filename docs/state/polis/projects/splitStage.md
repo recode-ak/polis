@@ -1,0 +1,37 @@
+<!-- dmg-core docs gen — не править -->
+
+# Разделить стадию
+
+Вид: UC (`useCase`) · id: `polis/projects/splitStage` · открыт человеку
+
+Делит стадию, пока она не сдана: прежняя уходит из плана с причиной, на её месте встают части — не начатые, с её первым и нынешним сроком. Другой срок части ставит только перенос. Видно, из чего части и сколько стадий разделили. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать. День последнего хода прежний.
+
+Код: `platform/domain/src/projects/project/uc/split-stage.uc.ts`, `backend/projects/src/project/uc/split-stage.uc.ts`
+
+## Связи
+
+- → Вызывает UC: [Компания](../polis/getPolis.md)
+- → Отказывает ошибкой: [Компании нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Стадии нет](errors.md#project/PROJECT_STAGE_NOT_FOUND), [Стадия не в том состоянии](errors.md#project/PROJECT_STAGE_WRONG_STATE)
+- → Работает с агрегатом: [Проект](project.md)
+- ← Выполняет: [Дальше по плану](../stage-acceptance/index.md#planned), [Идёт](../stage-acceptance/index.md#started)
+
+## Свойства
+
+- `type`: command
+- `callers`: user
+- `policy`: `canManage` — Руководитель компании или ведущий проекта: `canLead` — Руководитель компании или `isManager` — Ведущий проекта, пока он член компании; отказ: «Это может только руководитель или ведущий проекта.»
+
+### `input`
+
+| Поле | Тип | Обязательное | Описание |
+|---|---|---|---|
+| `projectId` | string (uuid) | да | Идентификатор сущности |
+| `stage` | integer | да | Номер стадии в проекте |
+| `parts` | object[] (поля — в Def) | да | Части по порядку, от двух; срока у части нет |
+| `reason` | string | да | Причина |
+
+### `output`
+
+| Поле | Тип | Обязательное | Описание |
+|---|---|---|---|
+| `stages` | integer[] | да | Номера частей по порядку |

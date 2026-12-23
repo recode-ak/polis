@@ -1,0 +1,34 @@
+<!-- dmg-core docs gen — не править -->
+
+# Убрать стадию
+
+Вид: UC (`useCase`) · id: `polis/projects/removeStage` · открыт человеку
+
+Убирает стадию из плана, пока она не сдана; сданную сначала возвращают, принятую не убрать. Причина обязательна. Убранная остаётся видна отдельным списком с автором, днём и причиной, их число — рядом с «принято». Номер другой стадии не достанется. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать. День последнего хода прежний.
+
+Код: `platform/domain/src/projects/project/uc/remove-stage.uc.ts`, `backend/projects/src/project/uc/remove-stage.uc.ts`
+
+## Связи
+
+- → Вызывает UC: [Компания](../polis/getPolis.md)
+- → Отказывает ошибкой: [Компании нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Стадии нет](errors.md#project/PROJECT_STAGE_NOT_FOUND), [Стадия не в том состоянии](errors.md#project/PROJECT_STAGE_WRONG_STATE)
+- → Работает с агрегатом: [Проект](project.md)
+- ← Выполняет: [Дальше по плану](../stage-acceptance/index.md#planned), [Идёт](../stage-acceptance/index.md#started)
+
+## Свойства
+
+- `type`: command
+- `callers`: user
+- `policy`: `canManage` — Руководитель компании или ведущий проекта: `canLead` — Руководитель компании или `isManager` — Ведущий проекта, пока он член компании; отказ: «Это может только руководитель или ведущий проекта.»
+
+### `input`
+
+| Поле | Тип | Обязательное | Описание |
+|---|---|---|---|
+| `projectId` | string (uuid) | да | Идентификатор сущности |
+| `stage` | integer | да | Номер стадии в проекте |
+| `reason` | string | да | Причина |
+
+### `output`
+
+_Полей нет._

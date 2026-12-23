@@ -10,7 +10,7 @@
 
 ## Связи
 
-- ← Работает с агрегатом: [Принять стадию](acceptStage.md), [Добавить стадию](addStage.md), [Завести проект](createProject.md), [Проект](getProject.md), [Начать стадию](startStage.md), [Сдать стадию](submitStage.md)
+- ← Работает с агрегатом: [Принять стадию](acceptStage.md), [Добавить стадию](addStage.md), [Изменить стадию](changeStage.md), [Исправить свои слова](correctWords.md), [Завести проект](createProject.md), [Проект](getProject.md), [История проекта](getProjectHistory.md), [Перенести срок стадии](moveStageDue.md), [Убрать стадию](removeStage.md), [Вернуть стадию](returnStage.md), [Разделить стадию](splitStage.md), [Начать стадию](startStage.md), [Сдать стадию](submitStage.md)
 
 ## Состав
 
@@ -18,7 +18,7 @@
 |---|---|
 | Доменное правило | 2 |
 | [Событие](events.md) | 1 |
-| [Ошибка](errors.md) | 5 |
+| [Ошибка](errors.md) | 8 |
 
 ## Доменное правило
 

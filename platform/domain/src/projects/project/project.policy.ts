@@ -10,6 +10,11 @@ export type ProjectCtx = CompanyCtx & {
   readonly project: ReadonlyAr<ProjectAr>;
 };
 
+/** Контекст права исправить слова: проект и номер записи. */
+export type ProjectRecordCtx = Pick<ProjectCtx, 'project'> & {
+  readonly record: number;
+};
+
 const canLead = Rule.of({
   name: 'canLead',
   label: 'Руководитель компании',
@@ -33,7 +38,7 @@ export const ProjectPolicy = PolicyDef.define({
   name: 'project',
   label: 'Права в проекте',
   description:
-    'Заводит проект и принимает стадии руководитель компании; план меняет, начинает и сдаёт стадии он же или ведущий проекта.',
+    'Заводит проект, принимает и возвращает стадии руководитель компании; план меняет, начинает и сдаёт стадии он же или ведущий проекта; слова записи исправляет только её автор.',
   rules: {
     canLead,
     canManage: Rule.anyOf(
@@ -45,5 +50,15 @@ export const ProjectPolicy = PolicyDef.define({
       canLead,
       isManager,
     ),
+    /** Членства не требует: свои слова исправит и вышедший из компании. */
+    canCorrect: Rule.of({
+      name: 'canCorrect',
+      label: 'Автор записи',
+      denyMessage: 'Исправить можно только свои слова.',
+      check: (
+        subject: { readonly uuid: string },
+        { project, record }: ProjectRecordCtx,
+      ) => project.isRecordedBy(record, subject.uuid),
+    }),
   },
 });

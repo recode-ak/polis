@@ -1,5 +1,6 @@
 import type { Timestamp } from 'dmg-core';
-import type { StageState } from './project.state';
+import type { ProjectRecordVo, StageState, WordsField } from './project.state';
+import type { Words } from './project-texts';
 
 /** Вход заведения проекта. */
 export type CreateProject = {
@@ -23,6 +24,33 @@ export type AddStage = {
   readonly before?: number;
 };
 
+/** Новый текст стадии: чего нет, то прежнее. */
+export type ChangeStage = {
+  readonly stage: number;
+  readonly name?: string;
+  readonly result?: string;
+  readonly check?: string;
+  readonly reason: string;
+};
+
+/** Новый срок стадии; `null` — снять. */
+export type MoveStageDue = {
+  readonly stage: number;
+  readonly due: string | null;
+  readonly reason: string;
+};
+
+/** Часть разделённой стадии: срок и место ей достаются от прежней. */
+export type StagePart = Pick<AddStage, 'name' | 'result' | 'check'>;
+
+export type SplitStage = {
+  readonly stage: number;
+  readonly parts: readonly StagePart[];
+  readonly reason: string;
+};
+
+export type RemoveStage = { readonly stage: number; readonly reason: string };
+
 /** Сдача: что готово и где посмотреть. */
 export type SubmitStage = {
   readonly stage: number;
@@ -33,8 +61,15 @@ export type SubmitStage = {
 /** Приёмка: какая стадия и с какими словами. */
 export type AcceptStage = { readonly stage: number; readonly words: string };
 
-/** Слова записи и день, когда их написали. */
-export type Words = { readonly text: string; readonly at: Timestamp };
+/** Возврат сданной: какая стадия и что доделать. */
+export type ReturnStage = { readonly stage: number; readonly words: string };
+
+/** Исправление: какая запись, какие её слова и новый текст. */
+export type CorrectWords = {
+  readonly record: number;
+  readonly field: WordsField;
+  readonly text: string;
+};
 
 export type StageSubmission = {
   readonly by: string;
@@ -53,24 +88,49 @@ export type StageAcceptance = {
   readonly customer: string | undefined;
 };
 
-/** Стадия сейчас. */
-export type ProjectStage = {
+/** Что стадия обещает и к какому дню: и у той, что в плане, и у ушедшей. */
+type StagePromise = {
   readonly stage: number;
   readonly name: string;
   readonly result: string;
   readonly check: string;
-  readonly state: StageState;
   readonly due: string | undefined;
+  /** Первый названный срок: остаётся, даже когда срок сняли. */
+  readonly firstDue: string | undefined;
+  /** День последней правки текста. */
+  readonly changedAt?: Timestamp;
+  /** Из какой стадии выделена. */
+  readonly splitFrom?: number;
+};
+
+/** Стадия сейчас. */
+export type ProjectStage = StagePromise & {
+  readonly state: StageState;
+  /** Есть, пока стадия сдана или принята; вернули — уходит. */
   readonly submission?: StageSubmission;
   readonly acceptance?: StageAcceptance;
 };
 
-/** Счёт стадий плана по состояниям. */
+/** Стадия, которая ушла из плана: кто, когда и почему. */
+export type DroppedStage = StagePromise & {
+  readonly state: 'removed' | 'split';
+  readonly by: string;
+  readonly at: Timestamp;
+  readonly reason: Words;
+};
+
+/** Счёт стадий плана по состояниям и счёт перемен плана. */
 export type ProjectProgress = {
   readonly accepted: number;
   readonly total: number;
   readonly submitted: number;
   readonly started: number;
+  /** Добавлено после начала первой стадии; части разделённых не в счёт. */
+  readonly addedAfterStart: number;
+  readonly removed: number;
+  readonly split: number;
+  /** Переносы срока у всех стадий, и ушедших из плана. */
+  readonly dueMoves: number;
 };
 
 /** Проект сейчас. */
@@ -87,4 +147,37 @@ export type ProjectDetails = {
   readonly lastMoveAt: Timestamp | undefined;
   readonly lastAcceptedAt: Timestamp | undefined;
   readonly stages: readonly ProjectStage[];
+  /** Ушедшие из плана, в порядке ухода. */
+  readonly dropped: readonly DroppedStage[];
 };
+
+type Recorded<K extends ProjectRecordVo['kind']> = Extract<
+  ProjectRecordVo,
+  { kind: K }
+>;
+
+/** Запись, где слова — с прежними редакциями. */
+type Worded<K extends ProjectRecordVo['kind'], F extends WordsField> = Omit<
+  Recorded<K>,
+  F
+> &
+  Record<F, Words>;
+
+/** Запись истории для чтения: слова — нынешние, рядом с переменой — `was`. */
+export type ProjectHistoryRecord =
+  | Recorded<'created'>
+  | Recorded<'stageAdded'>
+  | Recorded<'stageStarted'>
+  | (Worded<'stageChanged', 'reason'> & {
+      was: { name?: string; result?: string; check?: string };
+    })
+  | (Omit<Worded<'stageDueMoved', 'reason'>, 'due'> & {
+      due?: string;
+      was: { due?: string };
+    })
+  | Worded<'stageSplit', 'reason'>
+  | Worded<'stageRemoved', 'reason'>
+  | Worded<'stageSubmitted', 'ready' | 'where'>
+  | Worded<'stageAccepted', 'words'>
+  | Worded<'stageReturned', 'words'>
+  | (Recorded<'wordsCorrected'> & { was: { text: string } });

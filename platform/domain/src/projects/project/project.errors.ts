@@ -1,6 +1,11 @@
 import { ErrorDef, F } from 'dmg-core';
 import * as v from 'valibot';
-import { ProjectFields, StageFields, StageState } from './project.state';
+import {
+  ProjectFields,
+  StageFields,
+  StageState,
+  WordsFields,
+} from './project.state';
 
 export const ProjectErrors = ErrorDef.define('PROJECT', {
   NOT_FOUND: {
@@ -25,14 +30,37 @@ export const ProjectErrors = ErrorDef.define('PROJECT', {
   STAGE_NOT_FOUND: {
     kind: 'not_found',
     label: 'Стадии нет',
-    description: 'В плане проекта нет стадии с таким номером.',
+    description:
+      'В плане проекта нет стадии с таким номером: её не добавляли, убрали или разделили.',
     payload: v.object({ stage: StageFields.stage }),
   },
   STAGE_WRONG_STATE: {
     kind: 'conflict',
     label: 'Стадия не в том состоянии',
     description:
-      'Начинают ту, что дальше, сдают ту, что идёт, принимают сданную. Принятая не возвращается: доделка — новая стадия.',
+      'Начинают ту, что дальше, сдают ту, что идёт, принимают и возвращают сданную; меняют, переносят, делят и убирают, пока стадия не сдана. Принятая не возвращается: доделка — новая стадия.',
     payload: v.object({ stage: StageFields.stage, state: StageState }),
+  },
+  RECORD_NOT_FOUND: {
+    kind: 'not_found',
+    label: 'Записи нет',
+    description: 'В истории проекта нет записи с таким номером.',
+    payload: v.object({ record: WordsFields.record }),
+  },
+  WORDS_ABSENT: {
+    kind: 'conflict',
+    label: 'У этой записи нет таких слов',
+    description:
+      'Исправлять нечего: причина есть у перемены плана, «что готово» и «где посмотреть» — у сдачи, слова — у приёмки и возврата. Исправление исправляют в той же записи, что и в первый раз.',
+    payload: v.object({
+      record: WordsFields.record,
+      field: WordsFields.field,
+    }),
+  },
+  NOTHING_CHANGED: {
+    kind: 'conflict',
+    label: 'Ничего не меняется',
+    description:
+      'Названное буква в букву совпадает с нынешним, или менять нечего: записи не появилось.',
   },
 });

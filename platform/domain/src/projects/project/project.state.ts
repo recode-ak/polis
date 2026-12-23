@@ -24,6 +24,9 @@ const customer = v.pipe(
 /** Стадия внутри проекта: номер ей даёт план, и он не меняется. */
 const stage = F.int('Номер стадии в проекте');
 
+/** Зачем меняют план; исправляет только автор, прежнее остаётся. */
+const reason = TextFields.block('Причина');
+
 /** Проект заведён: с этой записи история начинается. */
 const CreatedVo = v.strictObject({
   kind: v.pipe(v.literal('created'), v.description('Вид: проект заведён')),
@@ -48,6 +51,62 @@ const StageAddedVo = v.strictObject({
     v.optional(F.int('Номер стадии')),
     v.description('Перед какой стадией поставить; нет — в конец плана'),
   ),
+  splitFrom: v.pipe(
+    v.optional(F.int('Номер стадии')),
+    v.description('Из какой стадии выделена; нет — добавлена сама'),
+  ),
+});
+
+/** Правка текста: в записи только то, что изменилось. */
+const StageChangedVo = v.strictObject({
+  kind: v.pipe(
+    v.literal('stageChanged'),
+    v.description('Вид: стадия изменена'),
+  ),
+  ...RecordFields,
+  stage,
+  name: v.pipe(
+    v.optional(StageAddedVo.entries.name),
+    v.description('Новое имя стадии; нет — прежнее'),
+  ),
+  result: v.pipe(
+    v.optional(StageAddedVo.entries.result),
+    v.description('Что теперь будет готово; нет — прежнее'),
+  ),
+  check: v.pipe(
+    v.optional(StageAddedVo.entries.check),
+    v.description('Как теперь проверить, что готово; нет — по-прежнему'),
+  ),
+  reason,
+});
+
+const StageDueMovedVo = v.strictObject({
+  kind: v.pipe(
+    v.literal('stageDueMoved'),
+    v.description('Вид: срок стадии назван, перенесён или снят'),
+  ),
+  ...RecordFields,
+  stage,
+  due: v.pipe(
+    v.nullable(DayFields.day('Срок')),
+    v.description('Новый срок, день в виде ГГГГ-ММ-ДД; null — снять срок'),
+  ),
+  reason,
+});
+
+/** Стадия ушла из плана; её части — следом, записями `stageAdded`. */
+const StageSplitVo = v.strictObject({
+  kind: v.pipe(v.literal('stageSplit'), v.description('Вид: стадия разделена')),
+  ...RecordFields,
+  stage,
+  reason,
+});
+
+const StageRemovedVo = v.strictObject({
+  kind: v.pipe(v.literal('stageRemoved'), v.description('Вид: стадия убрана')),
+  ...RecordFields,
+  stage,
+  reason,
 });
 
 const StageStartedVo = v.strictObject({
@@ -79,12 +138,61 @@ const StageAcceptedVo = v.strictObject({
   ),
 });
 
+const StageReturnedVo = v.strictObject({
+  kind: v.pipe(
+    v.literal('stageReturned'),
+    v.description('Вид: сданная стадия возвращена'),
+  ),
+  ...RecordFields,
+  stage,
+  words: TextFields.block('Что доделать'),
+});
+
+/** Какие слова записи исправляют. */
+const wordsField = F.picklist(
+  ['reason', 'ready', 'where', 'words'],
+  'Какие слова записи: причина, что готово, где посмотреть, слова приёмки или возврата',
+);
+
+/** Новая редакция слов другой записи: сама та запись не меняется. */
+const WordsCorrectedVo = v.strictObject({
+  kind: v.pipe(
+    v.literal('wordsCorrected'),
+    v.description('Вид: автор исправил свои слова'),
+  ),
+  ...RecordFields,
+  record: F.int('Номер записи, чьи слова исправлены'),
+  field: wordsField,
+  text: TextFields.block('Новые слова'),
+});
+
+/** Записи по видам — для схемы истории в ответе. */
+export const ProjectRecords = {
+  created: CreatedVo,
+  stageAdded: StageAddedVo,
+  stageChanged: StageChangedVo,
+  stageDueMoved: StageDueMovedVo,
+  stageSplit: StageSplitVo,
+  stageRemoved: StageRemovedVo,
+  stageStarted: StageStartedVo,
+  stageSubmitted: StageSubmittedVo,
+  stageAccepted: StageAcceptedVo,
+  stageReturned: StageReturnedVo,
+  wordsCorrected: WordsCorrectedVo,
+};
+
 const ProjectRecordVo = v.variant('kind', [
   CreatedVo,
   StageAddedVo,
+  StageChangedVo,
+  StageDueMovedVo,
+  StageSplitVo,
+  StageRemovedVo,
   StageStartedVo,
   StageSubmittedVo,
   StageAcceptedVo,
+  StageReturnedVo,
+  WordsCorrectedVo,
 ]);
 
 export type ProjectRecordVo = v.InferOutput<typeof ProjectRecordVo>;
@@ -122,11 +230,24 @@ export const StageFields = {
   check: StageAddedVo.entries.check,
   due,
   before: StageAddedVo.entries.before,
+  splitFrom: StageAddedVo.entries.splitFrom,
+  newDue: StageDueMovedVo.entries.due,
+  reason,
   ready: StageSubmittedVo.entries.ready,
   where: StageSubmittedVo.entries.where,
   words: StageAcceptedVo.entries.words,
   acceptedFor: StageAcceptedVo.entries.customer,
+  remark: StageReturnedVo.entries.words,
 };
+
+/** Поля исправления слов — для контрактов операций и отказов. */
+export const WordsFields = {
+  record: WordsCorrectedVo.entries.record,
+  field: wordsField,
+  text: WordsCorrectedVo.entries.text,
+};
+
+export type WordsField = v.InferOutput<typeof wordsField>;
 
 /** Состояние стадии — для контрактов чтения и отказов. */
 export const StageState = F.picklist(

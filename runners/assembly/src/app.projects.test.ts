@@ -120,7 +120,16 @@ describe('App: projects → polis, users', () => {
       manager: vera,
       managerLeft: false,
       due: '2027-06-01',
-      progress: { accepted: 1, total: 1, submitted: 0, started: 0 },
+      progress: {
+        accepted: 1,
+        total: 1,
+        submitted: 0,
+        started: 0,
+        addedAfterStart: 0,
+        removed: 0,
+        split: 0,
+        dueMoves: 0,
+      },
       lastMoveAt: day(1, 12),
       lastAcceptedAt: day(1, 12),
       stages: [
@@ -129,6 +138,7 @@ describe('App: projects → polis, users', () => {
           ...plan,
           state: 'accepted',
           due: '2027-01-15',
+          firstDue: '2027-01-15',
           submission: {
             by: vera,
             at: day(1, 11),
@@ -144,6 +154,7 @@ describe('App: projects → polis, users', () => {
           },
         },
       ],
+      dropped: [],
     });
   });
 

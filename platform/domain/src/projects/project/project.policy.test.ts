@@ -69,3 +69,19 @@ describe('ProjectPolicy.canManage', () => {
     ).toMatchObject({ allowed: false, rule: 'canManage' });
   });
 });
+
+describe('ProjectPolicy.canCorrect', () => {
+  const evaluate = (uuid: string, record: number) =>
+    ProjectPolicy.rules.canCorrect.evaluate({ uuid }, { project, record });
+
+  it('автор записи — можно; о компании право не спрашивает', () => {
+    expect(evaluate(LEADER, 1)).toEqual(allowed);
+  });
+
+  it('чужая запись — отказ, хоть проект и ведёшь', () => {
+    expect(evaluate(VERA, 1)).toMatchObject({
+      allowed: false,
+      rule: 'canCorrect',
+    });
+  });
+});

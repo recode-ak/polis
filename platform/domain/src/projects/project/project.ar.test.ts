@@ -1,32 +1,24 @@
 import { describe, expect, it } from 'bun:test';
 import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
-import { ProjectAr } from './project.ar';
-import type { StageState } from './project.state';
-
-const ID = testUuid('project');
-const POLIS = testUuid('polis');
-const LEADER = testUuid('nurbolat');
-const VERA = testUuid('vera');
-const T0 = Date.UTC(2026, 11, 23);
-const T1 = Date.UTC(2027, 0, 11);
-const T2 = Date.UTC(2027, 0, 12);
-const T3 = Date.UTC(2027, 1, 3);
-
-const create = (extra: { customer?: string; due?: string } = {}) =>
-  expectOk(
-    ProjectAr.create(
-      {
-        uuid: ID,
-        polisId: POLIS,
-        name: 'open-polis',
-        result: 'Любая компания живёт полисом',
-        managerId: VERA,
-        ...extra,
-      },
-      LEADER,
-      T0,
-    ),
-  );
+import type { ProjectAr } from './project.ar';
+import {
+  create,
+  expectUntouched,
+  ID,
+  LEADER,
+  NO_PROGRESS,
+  order,
+  POLIS,
+  stageInput,
+  submission,
+  T0,
+  T1,
+  T2,
+  T3,
+  VERA,
+  withFirst,
+  withStages,
+} from './project.ar.fixture';
 
 describe('ProjectAr.create', () => {
   it('проект с заказчиком и сроком: план пуст, хода не было, события нет', () => {
@@ -41,10 +33,11 @@ describe('ProjectAr.create', () => {
       customer: 'Мастерские',
       managerId: VERA,
       due: '2027-06-01',
-      progress: { accepted: 0, total: 0, submitted: 0, started: 0 },
+      progress: NO_PROGRESS,
       lastMoveAt: undefined,
       lastAcceptedAt: undefined,
       stages: [],
+      dropped: [],
     });
     expect(project.pullEvents()).toEqual([]);
   });
@@ -60,30 +53,6 @@ describe('ProjectAr.create', () => {
   });
 });
 
-const stageInput = (name: string) => ({
-  name,
-  result: `готово: ${name}`,
-  check: `открыть: ${name}`,
-});
-
-/** Проект со стадиями по порядку, каждая ещё впереди. */
-const withStages = (names: string[], extra = {}) => {
-  const project = create(extra);
-  for (const name of names) {
-    expectOk(project.addStage(stageInput(name), VERA, T0));
-  }
-  return project;
-};
-
-const order = (project: ProjectAr) =>
-  project.details().stages.map(({ stage, name }) => [stage, name]);
-
-/** Отказ ничего не оставил: ни записи, ни события. */
-function expectUntouched(project: ProjectAr, records: number) {
-  expect(project.snapshot().records).toHaveLength(records);
-  expect(project.pullEvents()).toEqual([]);
-}
-
 describe('ProjectAr.addStage', () => {
   it('стадия впереди, со сроком или без; номер — в ответе и в записи', () => {
     const project = create();
@@ -94,14 +63,18 @@ describe('ProjectAr.addStage', () => {
 
     const { stages, progress } = project.details();
     expect(stages).toEqual([
-      { stage: 1, state: 'next', ...input },
-      { stage: 2, state: 'next', ...stageInput('Показ'), due: undefined },
+      { stage: 1, state: 'next', ...input, firstDue: '2027-03-01' },
+      {
+        stage: 2,
+        state: 'next',
+        ...stageInput('Показ'),
+        due: undefined,
+        firstDue: undefined,
+      },
     ]);
     expect(progress).toEqual({
-      accepted: 0,
+      ...NO_PROGRESS,
       total: 2,
-      submitted: 0,
-      started: 0,
     });
     expect(project.snapshot().records.at(-1)).toMatchObject({
       kind: 'stageAdded',
@@ -150,26 +123,6 @@ describe('ProjectAr.addStage', () => {
   });
 });
 
-const submission = (stage: number) => ({
-  stage,
-  ready: 'Список проектов',
-  where: 'https://polis.example/projects',
-});
-
-/** Проект, где у первой стадии названное состояние. */
-const withFirst = (state: StageState, extra = {}) => {
-  const project = withStages(['Замысел', 'Показ'], extra);
-  if (state === 'next') return project;
-  expectOk(project.startStage(1, VERA, T1));
-  if (state === 'started') return project;
-  expectOk(project.submitStage(submission(1), VERA, T2));
-  if (state === 'submitted') return project;
-  const accepted = { stage: 1, words: 'всё понятно' };
-  expectOk(project.acceptStage(accepted, LEADER, T3));
-  project.pullEvents();
-  return project;
-};
-
 describe('ход стадии', () => {
   it('начата: идёт, это ход; записан автор и день', () => {
     const project = withFirst('started');
@@ -177,9 +130,8 @@ describe('ход стадии', () => {
     const { stages, progress, lastMoveAt, lastAcceptedAt } = project.details();
     expect(stages.map(({ state }) => state)).toEqual(['started', 'next']);
     expect(progress).toEqual({
-      accepted: 0,
+      ...NO_PROGRESS,
       total: 2,
-      submitted: 0,
       started: 1,
     });
     expect([lastMoveAt, lastAcceptedAt]).toEqual([T1, undefined]);
@@ -206,10 +158,9 @@ describe('ход стадии', () => {
       },
     });
     expect(progress).toEqual({
-      accepted: 0,
+      ...NO_PROGRESS,
       total: 2,
       submitted: 1,
-      started: 0,
     });
     expect([lastMoveAt, lastAcceptedAt]).toEqual([T2, undefined]);
   });
@@ -228,10 +179,9 @@ describe('ход стадии', () => {
       },
     });
     expect(progress).toEqual({
+      ...NO_PROGRESS,
       accepted: 1,
       total: 2,
-      submitted: 0,
-      started: 0,
     });
     expect([lastMoveAt, lastAcceptedAt]).toEqual([T3, T3]);
   });
@@ -313,6 +263,18 @@ const MOVES = {
     project.submitStage(submission(stage), VERA, T3),
   accept: (project: ProjectAr, stage: number) =>
     project.acceptStage({ stage, words: 'да' }, LEADER, T3),
+  return: (project: ProjectAr, stage: number) =>
+    project.returnStage({ stage, words: 'не то' }, LEADER, T3),
+  change: (project: ProjectAr, stage: number) =>
+    project.changeStage({ stage, name: 'Проба', reason: 'так' }, VERA, T3),
+  moveDue: (project: ProjectAr, stage: number) =>
+    project.moveStageDue({ stage, due: '2027-04-01', reason: 'так' }, VERA, T3),
+  split: (project: ProjectAr, stage: number) => {
+    const parts = [stageInput('Раз'), stageInput('Два')];
+    return project.splitStage({ stage, parts, reason: 'так' }, VERA, T3);
+  },
+  remove: (project: ProjectAr, stage: number) =>
+    project.removeStage({ stage, reason: 'так' }, VERA, T3),
 };
 
 describe('ход не по порядку', () => {
@@ -326,6 +288,17 @@ describe('ход не по порядку', () => {
     ['accept', 'next', 3],
     ['accept', 'started', 4],
     ['accept', 'accepted', 6],
+    ['return', 'next', 3],
+    ['return', 'started', 4],
+    ['return', 'accepted', 6],
+    ['change', 'submitted', 5],
+    ['change', 'accepted', 6],
+    ['moveDue', 'submitted', 5],
+    ['moveDue', 'accepted', 6],
+    ['split', 'submitted', 5],
+    ['split', 'accepted', 6],
+    ['remove', 'submitted', 5],
+    ['remove', 'accepted', 6],
   ] as const)(
     '%s, когда %s, — отказ с нынешним состоянием',
     (move, state, records) => {
@@ -341,17 +314,23 @@ describe('ход не по порядку', () => {
     },
   );
 
-  it.each(['start', 'submit', 'accept'] as const)(
-    '%s: такой стадии нет — PROJECT_STAGE_NOT_FOUND',
-    (move) => {
-      const project = withFirst('next');
+  it.each([
+    'start',
+    'submit',
+    'accept',
+    'return',
+    'change',
+    'moveDue',
+    'split',
+    'remove',
+  ] as const)('%s: такой стадии нет — PROJECT_STAGE_NOT_FOUND', (move) => {
+    const project = withFirst('next');
 
-      const res = MOVES[move](project, 3);
+    const res = MOVES[move](project, 3);
 
-      expect(expectErr(res, 'PROJECT_STAGE_NOT_FOUND').payload).toEqual({
-        stage: 3,
-      });
-      expectUntouched(project, 3);
-    },
-  );
+    expect(expectErr(res, 'PROJECT_STAGE_NOT_FOUND').payload).toEqual({
+      stage: 3,
+    });
+    expectUntouched(project, 3);
+  });
 });

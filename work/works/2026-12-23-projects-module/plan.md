@@ -55,6 +55,7 @@
 | `project.ar.ts` | команды: проверяют и добавляют запись |
 | `project-plan.ts` | записи → стадии по порядку, их состояние и сроки, счёт, дни хода |
 | `project-texts.ts` | слова записи: нынешние и прежние |
+| `project-history.ts` | записи для чтения; `was` — по плану до записи |
 | `repo-address.ts` | адрес репозитория в одном виде |
 | `project.policy.ts`, `project.rules.ts` | права и правила |
 
@@ -125,11 +126,13 @@
 | `correctWords` | `record`, `field` (`reason`, `ready`, `where`, `words`), `text` | |
 | `listProjects` | `polisId` | по проекту — сведения SC-4.1 |
 | `getProject` | `projectId` | ниже |
-| `getProjectHistory` | `projectId`, `since?` — миг: начало дня знает клиент | записи: номер, вид, время, автор, содержание; у `changed`, `managerAssigned`, `stageChanged`, `stageDueMoved` — `was`: что было, посчитано по прежним записям |
+| `getProjectHistory` | `projectId`, `since?` — миг: начало дня знает клиент | записи: номер, вид, время, автор, содержание; у `changed`, `managerAssigned`, `stageChanged`, `stageDueMoved`, `wordsCorrected` — `was`: что было, посчитано по прежним записям |
 
 **`getProject`:** `projectId`, компания, `name`, `result` и день его правки, `customer?` (нет — «для себя»), `manager` и `managerLeft`, `due?`, `firstDue?`, `state` (`open`, `completed`, `stopped`) и закрытие, `progress` (`accepted`, `total`, `submitted`, `started`, `addedAfterStart`, `removed`, `split`, `dueMoves`), `lastMoveAt?`, `lastAcceptedAt?`, `repos`, `stages`, `dropped`.
 
-**Стадия:** `stage`, `name`, `result`, `check`, `state` (`next`, `started`, `submitted`, `accepted`), `due?`, `firstDue?`, `changedAt?`, `splitFrom?`; `submission?` — кто, когда, `ready`, `where`; `acceptance?` — кто, когда, `words`, `basis` (`customer`, `own`), `customer?`.
+**Стадия:** `stage`, `name`, `result`, `check`, `state` (`next`, `started`, `submitted`, `accepted`), `due?`, `firstDue?`, `changedAt?`, `splitFrom?`; `submission?` — у сданной и принятой: кто, когда, `ready`, `where`; вернули — уходит до новой сдачи, замечание — в истории; `acceptance?` — кто, когда, `words`, `basis` (`customer`, `own`), `customer?`.
+
+**Убранная или разделённая** (`dropped`, в порядке ухода): `stage`, `name`, `result`, `check`, `due?`, `firstDue?`, `changedAt?`, `splitFrom?`, `state` (`removed`, `split`), `by`, `at`, `reason`.
 
 **Слова, которые можно исправить** (сдача, приёмка, возврат, причины), в ответе — объект `{ text, at, previous? }`, `previous` появляется в Ф2 вместе с `correctWords`: `at` — день этой редакции, `previous` — прежние от старой к новой, каждая `{ text, at }`. Остальные тексты — строки: их меняют `changeProject` и `changeStage`, прежнее видно в истории.
 
@@ -140,7 +143,7 @@
 По классу на операцию, хранилище `projects.project.json` в `APP_DATA_DIR`.
 
 - **Команда зовёт `getPolis` один раз,** в `load`; `correctWords` — ни разу. Членство сверено на этот миг: человек вышел через секунду — запись остаётся, она о том, что было.
-- Чтения зовут `getPolis` и `getPeople` по разу, в `fetch`: имена — от справочника, вышел ли ведущий — от «Полиса».
+- Чтения зовут `getPolis` и `getPeople` по разу, в `fetch`: имена — от справочника, вышел ли ведущий — от «Полиса». `getProjectHistory` — только `getPeople`: «Полис» спросить не о чем.
 
 ## Фазы
 

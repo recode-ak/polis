@@ -10,10 +10,24 @@ export { ProjectErrors } from './project/project.errors';
 export { AcceptStageUcDef } from './project/uc/accept-stage.uc';
 /** Кто: транспорт, процесс `stage-acceptance`. Зачем: добавить стадию. */
 export { AddStageUcDef } from './project/uc/add-stage.uc';
+/** Кто: транспорт. Зачем: изменить стадию. */
+export { ChangeStageUcDef } from './project/uc/change-stage.uc';
+/** Кто: транспорт. Зачем: исправить слова своей записи. */
+export { CorrectWordsUcDef } from './project/uc/correct-words.uc';
 /** Кто: транспорт. Зачем: завести проект. */
 export { CreateProjectUcDef } from './project/uc/create-project.uc';
 /** Кто: транспорт. Зачем: проект сейчас. */
 export { GetProjectUcDef } from './project/uc/get-project.uc';
+/** Кто: транспорт. Зачем: что менялось в проекте. */
+export { GetProjectHistoryUcDef } from './project/uc/get-project-history.uc';
+/** Кто: транспорт. Зачем: перенести срок стадии. */
+export { MoveStageDueUcDef } from './project/uc/move-stage-due.uc';
+/** Кто: транспорт, процесс `stage-acceptance`. Зачем: убрать стадию. */
+export { RemoveStageUcDef } from './project/uc/remove-stage.uc';
+/** Кто: транспорт, процесс `stage-acceptance`. Зачем: вернуть сданную стадию. */
+export { ReturnStageUcDef } from './project/uc/return-stage.uc';
+/** Кто: транспорт, процесс `stage-acceptance`. Зачем: разделить стадию. */
+export { SplitStageUcDef } from './project/uc/split-stage.uc';
 /** Кто: транспорт, процесс `stage-acceptance`. Зачем: начать стадию. */
 export { StartStageUcDef } from './project/uc/start-stage.uc';
 /** Кто: транспорт, процесс `stage-acceptance`. Зачем: сдать стадию. */

@@ -61,7 +61,8 @@ export class GetProjectUc extends UseCaseFromDef<
     _input: Input,
     { project, polisName, company, names }: Loaded & Fetched,
   ) {
-    const { polisId, managerId, stages, ...details } = project.details();
+    const { polisId, managerId, stages, dropped, ...details } =
+      project.details();
     const signed = <T extends { readonly by: string }>(record?: T) =>
       record && { ...record, by: names.person(record.by) };
     return ok({
@@ -73,6 +74,10 @@ export class GetProjectUc extends UseCaseFromDef<
         ...stage,
         submission: signed(submission),
         acceptance: signed(acceptance),
+      })),
+      dropped: dropped.map((stage) => ({
+        ...stage,
+        by: names.person(stage.by),
       })),
     });
   }

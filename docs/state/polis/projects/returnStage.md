@@ -1,0 +1,34 @@
+<!-- dmg-core docs gen — не править -->
+
+# Вернуть стадию
+
+Вид: UC (`useCase`) · id: `polis/projects/returnStage` · открыт человеку
+
+Возвращает сданную стадию с замечанием: она снова идёт, пока её не сдадут ещё раз. Это ход: его день виден в проекте; прежняя сдача и замечание остаются в истории. Принятую не вернуть. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.
+
+Код: `platform/domain/src/projects/project/uc/return-stage.uc.ts`, `backend/projects/src/project/uc/return-stage.uc.ts`
+
+## Связи
+
+- → Вызывает UC: [Компания](../polis/getPolis.md)
+- → Отказывает ошибкой: [Компании нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Стадии нет](errors.md#project/PROJECT_STAGE_NOT_FOUND), [Стадия не в том состоянии](errors.md#project/PROJECT_STAGE_WRONG_STATE)
+- → Работает с агрегатом: [Проект](project.md)
+- ← Выполняет: [Ждёт приёмки](../stage-acceptance/index.md#submitted)
+
+## Свойства
+
+- `type`: command
+- `callers`: user
+- `policy`: `canLead` — Руководитель компании; отказ: «Это может только руководитель.»
+
+### `input`
+
+| Поле | Тип | Обязательное | Описание |
+|---|---|---|---|
+| `projectId` | string (uuid) | да | Идентификатор сущности |
+| `stage` | integer | да | Номер стадии в проекте |
+| `words` | string | да | Что доделать |
+
+### `output`
+
+_Полей нет._

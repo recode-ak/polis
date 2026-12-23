@@ -13,7 +13,7 @@
 - → Вызывает UC: [Имена людей](../users/getPeople.md)
 - → Отказывает ошибкой: [Компании нет](errors.md#polis/POLIS_NOT_FOUND)
 - → Работает с агрегатом: [Компания](polis.md)
-- ← Вызывает UC: [Принять стадию](../projects/acceptStage.md), [Добавить стадию](../projects/addStage.md), [Завести проект](../projects/createProject.md), [Проект](../projects/getProject.md), [Начать стадию](../projects/startStage.md), [Сдать стадию](../projects/submitStage.md)
+- ← Вызывает UC: [Принять стадию](../projects/acceptStage.md), [Добавить стадию](../projects/addStage.md), [Изменить стадию](../projects/changeStage.md), [Завести проект](../projects/createProject.md), [Проект](../projects/getProject.md), [Перенести срок стадии](../projects/moveStageDue.md), [Убрать стадию](../projects/removeStage.md), [Вернуть стадию](../projects/returnStage.md), [Разделить стадию](../projects/splitStage.md), [Начать стадию](../projects/startStage.md), [Сдать стадию](../projects/submitStage.md)
 
 ## Свойства
 

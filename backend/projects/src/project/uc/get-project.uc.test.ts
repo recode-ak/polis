@@ -7,10 +7,12 @@ import { GetProjectUc } from './get-project.uc';
 import {
   LEADER,
   noField,
+  OLEG,
   POLIS,
   PROJECT,
   ProjectUcStand,
   T0,
+  T1,
   VERA,
 } from './project-uc.fixture';
 
@@ -40,7 +42,16 @@ describe('GetProjectUc', () => {
       customer: 'Мастерские',
       manager: vera,
       managerLeft: false,
-      progress: { accepted: 1, total: 1, submitted: 0, started: 0 },
+      progress: {
+        accepted: 1,
+        total: 1,
+        submitted: 0,
+        started: 0,
+        addedAfterStart: 0,
+        removed: 0,
+        split: 0,
+        dueMoves: 0,
+      },
       lastMoveAt: T0,
       lastAcceptedAt: T0,
       stages: [
@@ -65,6 +76,36 @@ describe('GetProjectUc', () => {
           },
         },
       ],
+      dropped: [],
+    });
+  });
+
+  it('убранная стадия — отдельно, с именем убравшего; исправленные слова — с прежними', async () => {
+    const project = stand.seed('submitted');
+    const extra = { name: 'Показ', result: 'Экран', check: 'Открыть' };
+    expectOk(project.addStage(extra, VERA, T0));
+    const removed = { stage: 2, reason: 'Не нужен' };
+    expectOk(project.removeStage(removed, OLEG, T1));
+    const where = { record: 4, field: 'where', text: 'docs/a.md' } as const;
+    expectOk(project.correctWords(where, VERA, T1));
+    stand.repo.seed(project.snapshot());
+
+    const { stages, dropped } = expectOk(await get());
+
+    expect(dropped).toEqual([
+      {
+        stage: 2,
+        ...extra,
+        state: 'removed',
+        by: { personId: OLEG, name: 'Олег' },
+        at: T1,
+        reason: { text: 'Не нужен', at: T1 },
+      },
+    ]);
+    expect(stages[0]?.submission?.where).toEqual({
+      text: 'docs/a.md',
+      at: T1,
+      previous: [{ text: 'docs/concept.md', at: T0 }],
     });
   });
 
@@ -73,7 +114,8 @@ describe('GetProjectUc', () => {
     const project = JSON.parse(JSON.stringify(expectOk(await get())));
     const own = ['due', 'customer', 'lastMoveAt', 'lastAcceptedAt'];
     for (const field of own) expect(project).not.toHaveProperty(field);
-    for (const field of ['due', 'submission', 'acceptance']) {
+    const ofStage = ['due', 'firstDue', 'changedAt', 'splitFrom'];
+    for (const field of [...ofStage, 'submission', 'acceptance']) {
       expect(project.stages[0]).not.toHaveProperty(field);
     }
   });
