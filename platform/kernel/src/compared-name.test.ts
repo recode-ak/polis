@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test';
-import { PolisName } from './polis-name';
+import { ComparedName } from './compared-name';
 
-const same = (a: string, b: string) => new PolisName(a).isSame(b);
+const same = (a: string, b: string) => new ComparedName(a).isSame(b);
 
-describe('PolisName.isSame', () => {
+describe('ComparedName.isSame', () => {
   it('регистр, лишние пробелы и невидимые знаки имён не различают', () => {
     expect(same('u7-dev', 'U7-DEV')).toBe(true);
     expect(same('Открытая школа', '  открытая   Школа ')).toBe(true);

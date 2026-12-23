@@ -1,9 +1,9 @@
-import { TextFields } from '@polis/kernel';
 import { F } from 'dmg-core';
 import * as v from 'valibot';
+import { TextFields } from './text-fields';
 
 /**
- * Человек в ответах модуля: идентификатор и имя, больше ничего. Имени нет —
+ * Человек в ответах операций: идентификатор и имя, больше ничего. Имени нет —
  * справочник такого человека не знает.
  */
 export const PersonVo = v.pipe(

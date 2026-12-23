@@ -1,11 +1,15 @@
-import type { PersonVo } from '@polis/domain/polis';
-import type { People } from '@polis/domain/users/contract';
+import type { PersonVo } from './person';
+
+/** Кого справочник людей знает: идентификатор и имя. */
+type KnownPeople = {
+  readonly people: readonly { readonly uuid: string; readonly name: string }[];
+};
 
 /** Имена из ответа справочника: ими чтения подписывают идентификаторы. */
 export class PeopleNames {
   private readonly names: ReadonlyMap<string, string>;
 
-  constructor({ people }: Pick<People, 'people'>) {
+  constructor({ people }: KnownPeople) {
     this.names = new Map(people.map(({ uuid, name }) => [uuid, name]));
   }
 

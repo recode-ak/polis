@@ -1,5 +1,9 @@
 /** Вход kernel приложения (D-53, D-106): типы и поля, общие для модулей и приложения. */
 export { actionInput } from './action-input';
 export type { AppUser } from './app-user';
+export { ComparedName } from './compared-name';
+export { DayFields } from './day-fields';
 export { InvisibleChars } from './invisible-chars';
+export { PeopleNames } from './people-names';
+export { PersonVo } from './person';
 export { TextFields } from './text-fields';

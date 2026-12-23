@@ -1,18 +1,18 @@
-import { InvisibleChars } from '@polis/kernel';
+import { InvisibleChars } from './invisible-chars';
 
 /**
- * Имя компании для сравнения: регистр, лишние пробелы, невидимые знаки и
+ * Имя для сравнения: регистр, лишние пробелы, невидимые знаки и
  * начертание букв имён не различают — человек прочёл бы их как одно.
  */
-export class PolisName {
+export class ComparedName {
   private readonly key: string;
 
   constructor(text: string) {
-    this.key = PolisName.keyOf(text);
+    this.key = ComparedName.keyOf(text);
   }
 
   isSame(text: string): boolean {
-    return this.key === PolisName.keyOf(text);
+    return this.key === ComparedName.keyOf(text);
   }
 
   private static keyOf(text: string): string {
