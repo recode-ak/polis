@@ -7,10 +7,10 @@ import type { EnvVars } from './runner-env.types';
 
 const DIR = '/tmp/app';
 
-const parse = (vars: EnvVars) => new RunnerEnv(vars).toAppEnv();
+const parse = (vars: EnvVars) => new RunnerEnv(vars, 'cli').toAppEnv();
 
 describe('RunnerEnv.toAppEnv', () => {
-  it('все переменные заданы: люди — из сервиса, копия — в каталоге данных', () => {
+  it('все переменные заданы: люди — из сервиса, имя всегда спрашивают, копия — на случай сбоя', () => {
     const vars = { APP_MODE: 'production', APP_DATA_DIR: DIR };
     expect(parse({ ...vars, USERS_URL: 'http://127.0.0.1:4100' })).toEqual({
       mode: 'production',
@@ -18,8 +18,16 @@ describe('RunnerEnv.toAppEnv', () => {
       users: {
         url: 'http://127.0.0.1:4100',
         app: 'polis',
-        copy: '/tmp/app/users-copy.json',
+        copy: '/tmp/app/users-copy-cli.json',
+        copyMaxAge: 0,
       },
+    });
+  });
+
+  it('копия людей у каждого раннера своя: файл — одному процессу', () => {
+    const vars = { APP_DATA_DIR: DIR, USERS_URL: 'http://127.0.0.1:4100' };
+    expect(new RunnerEnv(vars, 'service').toAppEnv().users).toMatchObject({
+      copy: '/tmp/app/users-copy-service.json',
     });
   });
 

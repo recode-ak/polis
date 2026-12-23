@@ -99,7 +99,7 @@ type Command = { readonly uc: string; readonly input: unknown };
 async function act(app: App, module: Module, command: Command, by = LEADER) {
   const at = trace();
   const caller = expectOk(await app.callers.resolve(by, at));
-  return app.api.dispatchByName(module.name, command, caller, at);
+  return app.dispatchByName(module.name, command, caller, at);
 }
 
 const accept = (polisId: string, personId: string) =>
@@ -128,7 +128,7 @@ async function live() {
 
 /** Все чтения, где называют людей, — от гостя. */
 async function readAll(
-  { api }: App,
+  app: App,
   { polisId, projectId }: Awaited<ReturnType<typeof live>>,
 ) {
   const reads: readonly (readonly [Module, Command])[] = [
@@ -143,7 +143,7 @@ async function readAll(
   for (const [module, command] of reads) {
     const guest = new GuestCaller();
     answers.push(
-      expectOk(await api.dispatchByName(module.name, command, guest, trace())),
+      expectOk(await app.dispatchByName(module.name, command, guest, trace())),
     );
   }
   return answers;

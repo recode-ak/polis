@@ -138,7 +138,7 @@ describe('App: polis → user', () => {
     input: object,
     caller: PersonCaller<AppUser> = user,
   ) =>
-    app.api.dispatchByName<typeof RegisterPolisUcDef>(
+    app.dispatchByName<typeof RegisterPolisUcDef>(
       PolisModuleDef.name,
       { uc: RegisterPolisUcDef.name, input: input as { name: string } },
       caller,
@@ -149,8 +149,8 @@ describe('App: polis → user', () => {
     const app = makeApp();
     expectOk(await register(app, { name: 'u7-dev' }));
 
-    const polis = await app.api.dispatch(
-      PolisModuleDef,
+    const polis = await app.dispatchByName(
+      PolisModuleDef.name,
       GetPolisUcDef.command({ name: 'u7-dev' }),
       guest,
       CLI,
@@ -191,19 +191,19 @@ describe('App: polis → user', () => {
     for (const text of ['Полгода в компании.', 'Сдать стадию.']) {
       const command = SetVoicePathUcDef.command({ polisId, text });
       expectOk(
-        await makeApp().api.dispatch(PolisModuleDef, command, user, CLI),
+        await makeApp().dispatchByName(PolisModuleDef.name, command, user, CLI),
       );
     }
 
-    const { api } = makeApp();
-    const polis = await api.dispatch(
-      PolisModuleDef,
+    const app = makeApp();
+    const polis = await app.dispatchByName(
+      PolisModuleDef.name,
       GetPolisUcDef.command({ polisId }),
       guest,
       CLI,
     );
-    const history = await api.dispatch(
-      PolisModuleDef,
+    const history = await app.dispatchByName(
+      PolisModuleDef.name,
       GetPolisHistoryUcDef.command({ polisId }),
       guest,
       CLI,
@@ -232,8 +232,8 @@ describe('App: polis → user', () => {
       expect(res).toMatchObject({ ok: false, error: { code } });
     }
 
-    const list = await app.api.dispatch(
-      PolisModuleDef,
+    const list = await app.dispatchByName(
+      PolisModuleDef.name,
       ListPolisesUcDef.command({}),
       guest,
       CLI,
@@ -257,7 +257,7 @@ describe('App: путь людей в компании', () => {
 
   /** Каждый шаг — новое приложение в свой день: данные — с диска. */
   const run = (uc: string, input: object, by: string, at: number) =>
-    makeApp(at).api.dispatchByName(
+    makeApp(at).dispatchByName(
       PolisModuleDef.name,
       { uc, input },
       new UserCaller({ uuid: by }),
@@ -275,7 +275,7 @@ describe('App: путь людей в компании', () => {
     input: object,
   ) =>
     expectOk(
-      await makeApp().api.dispatchByName<D>(
+      await makeApp().dispatchByName<D>(
         PolisModuleDef.name,
         { uc: def.name, input: input as never },
         new GuestCaller(),
@@ -285,8 +285,8 @@ describe('App: путь людей в компании', () => {
 
   const history = async (input: object = {}) =>
     expectOk(
-      await makeApp().api.dispatch(
-        PolisModuleDef,
+      await makeApp().dispatchByName(
+        PolisModuleDef.name,
         GetPolisHistoryUcDef.command({ polisId, ...input }),
         new GuestCaller(),
         CLI,

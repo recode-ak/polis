@@ -1,3 +1,5 @@
-/** Вход корня сборки: приложение и его типы — для раннеров. */
+/** Вход корня сборки: приложение, его типы и окружение — для раннеров. */
 export { App } from './app';
 export type { AppEnv, AppPorts, CallerResolver } from './app.types';
+export { EXIT_CONFIG, RunnerEnv, type RunnerName } from './runner-env';
+export type { EnvVars } from './runner-env.types';

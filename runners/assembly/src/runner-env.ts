@@ -1,8 +1,14 @@
 import { join } from 'node:path';
-import type { AppEnv } from '@polis/assembly';
 import type { AppMode } from 'dmg-core/app';
 import type { UsersSource } from 'open-users/connect';
+import type { AppEnv } from './app.types';
 import type { EnvVars } from './runner-env.types';
+
+/** Код выхода процесса при негодном окружении или данных: до работы не дошло. */
+export const EXIT_CONFIG = 3;
+
+/** Раннер, чьё это окружение: у каждого процесса — своя копия людей. */
+export type RunnerName = 'cli' | 'service';
 
 const MODES: readonly AppMode[] = ['test', 'development', 'production'];
 
@@ -11,24 +17,24 @@ const MODES: readonly AppMode[] = ['test', 'development', 'production'];
  * точка входа и передаёт сюда словарём). Переменные: `APP_MODE` (по
  * умолчанию `development`), `APP_DATA_DIR` (обязателен), `USERS_URL` — адрес
  * сервиса людей (обязателен в `production`; нет — люди из файла каталога
- * данных). Негодное значение — исключение (ошибка конфигурации, ERR-01).
+ * данных). Переменные одного раннера он разбирает сам. Негодное значение — исключение (ошибка конфигурации, ERR-01).
  */
 export class RunnerEnv {
-  constructor(private readonly vars: EnvVars) {}
+  constructor(
+    private readonly vars: EnvVars,
+    private readonly runner: RunnerName,
+  ) {}
 
   toAppEnv(): AppEnv {
     const mode = RunnerEnv.mode(this.vars.APP_MODE);
     const dataDir = RunnerEnv.dataDir(this.vars.APP_DATA_DIR);
-    const users = RunnerEnv.users(this.vars.USERS_URL, mode, dataDir);
+    const users = this.users(mode, dataDir);
     return { mode, dataDir, users };
   }
 
   /** Адрес проверен здесь: иначе упала бы сборка, мимо кода ошибки окружения. */
-  private static users(
-    url: string | undefined,
-    mode: AppMode,
-    dataDir: string,
-  ): UsersSource {
+  private users(mode: AppMode, dataDir: string): UsersSource {
+    const url = this.vars.USERS_URL;
     if (url === undefined || url === '') {
       if (mode === 'production') {
         throw new Error('USERS_URL: в production нужен адрес сервиса людей');
@@ -41,7 +47,10 @@ export class RunnerEnv {
         `USERS_URL: «${url}» — ожидается адрес http:// или https://`,
       );
     }
-    return { url, app: 'polis', copy: join(dataDir, 'users-copy.json') };
+    // Копия — только на случай сбоя: приложения спрашивают имя у того же
+    // сервиса, и из копии у компании стояло бы прежнее.
+    const copy = join(dataDir, `users-copy-${this.runner}.json`);
+    return { url, app: 'polis', copy, copyMaxAge: 0 };
   }
 
   private static dataDir(raw: string | undefined): string {

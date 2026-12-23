@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { EXIT_CONFIG } from './runner-cli';
+import { EXIT_CONFIG } from '@polis/assembly';
 
 // Точка входа целиком: окружение процесса → приложение → код выхода.
 // Каждый тест запускает процесс: под нагрузкой 5 с по умолчанию мало.

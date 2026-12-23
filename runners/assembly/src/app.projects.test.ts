@@ -46,7 +46,7 @@ const run = (
   by: string,
   at: number,
 ) =>
-  appAt(at).api.dispatchByName(
+  appAt(at).dispatchByName(
     module.name,
     { uc, input },
     new UserCaller({ uuid: by }),
@@ -106,8 +106,8 @@ describe('App: projects → polis, user', () => {
     );
     expectOk(await act('acceptStage', accepted, LEADER, day(1, 12)));
 
-    const project = await appAt(day(2, 1)).api.dispatch(
-      ProjectsModuleDef,
+    const project = await appAt(day(2, 1)).dispatchByName(
+      ProjectsModuleDef.name,
       GetProjectUcDef.command({ projectId }),
       new GuestCaller(),
       CLI,
@@ -195,8 +195,8 @@ describe('App: projects → polis, user', () => {
     expectOk(await act('stopProject', stop, LEADER, day(1, 6)));
     expectOk(await act('connectRepo', wanted, VERA, day(1, 7)));
 
-    const list = await appAt(day(2, 1)).api.dispatch(
-      ProjectsModuleDef,
+    const list = await appAt(day(2, 1)).dispatchByName(
+      ProjectsModuleDef.name,
       ListProjectsUcDef.command({ polisId }),
       new GuestCaller(),
       CLI,

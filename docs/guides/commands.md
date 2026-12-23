@@ -63,6 +63,8 @@ $P call projects.listProjects --input '{"polisId":"<polisId>"}'
 $P call projects.getProjectHistory --input '{"projectId":"<projectId>"}'
 ```
 
+Действия идут по одному на каталог данных: команда, пришедшая второй, ждёт первую и видит её запись. Ждёт дольше 10 секунд — отвечает `DATA_BUSY`: действие не исполнялось, повтори. Чтения не ждут. Держит очередь файл `.lock` в каталоге данных: удалять его не нужно, упавшая команда его отпускает.
+
 Ответы — JSON: человеку их показывает клиент API. Операции и их вход — [состояние](../state/index.md).
 
 ### Люди
@@ -72,7 +74,7 @@ $P call projects.getProjectHistory --input '{"projectId":"<projectId>"}'
 | `USERS_URL` | Люди |
 |---|---|
 | нет | файл `users.json` в `APP_DATA_DIR`, правится руками; в `production` — отказ запуска |
-| адрес `http(s)://…` | сервис `open-users`; виденных раньше polis помнит в `users-copy.json` там же |
+| адрес `http(s)://…` | сервис `open-users`: имя спрашивается каждый раз. Виденных раньше polis помнит на случай сбоя в `users-copy-cli.json` там же, у сервиса файл свой — `users-copy-service.json` |
 
 ```json
 [{ "uuid": "5e3d1c2b-7a6f-4e8d-b9c0-a1f2e3d4c5b6", "name": "Анна", "telegramId": 1001, "createdAt": 0 }]

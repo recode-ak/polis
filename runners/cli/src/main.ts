@@ -6,15 +6,14 @@
  *   APP_DATA_DIR=data bun runners/cli/src/main.ts whoami --user <uuid>
  */
 
-import { App, type AppEnv } from '@polis/assembly';
-import { EXIT_CONFIG, RunnerCli } from './runner-cli';
-import { RunnerEnv } from './runner-env';
+import { App, type AppEnv, EXIT_CONFIG, RunnerEnv } from '@polis/assembly';
+import { RunnerCli } from './runner-cli';
 
 // Ошибка окружения — ошибка конфигурации запуска: сообщение без стека и
 // EXIT_CONFIG. Прочие исключения не ловятся — это сбой, нужен стек.
 let env: AppEnv | undefined;
 try {
-  env = new RunnerEnv(process.env).toAppEnv();
+  env = new RunnerEnv(process.env, 'cli').toAppEnv();
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = EXIT_CONFIG;

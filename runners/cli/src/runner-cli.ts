@@ -13,7 +13,6 @@ import type { CliIo } from './runner-cli.types';
 export const EXIT_OK = 0;
 export const EXIT_USAGE = 1;
 export const EXIT_REJECTED = 2;
-export const EXIT_CONFIG = 3;
 
 export const USAGE = [
   'Использование: APP_DATA_DIR=data bun runners/cli/src/main.ts <команда>',
@@ -100,7 +99,7 @@ export class RunnerCli {
       io.out(JSON.stringify({ kind: caller.kind }));
       return EXIT_OK;
     }
-    const res = await this.app.api.dispatchByName(
+    const res = await this.app.dispatchByName(
       request.module,
       { uc: request.uc, input: request.input },
       caller,
