@@ -13,7 +13,8 @@
 
 - ручной ввод (сначала) (15);
 - основание к оплате из [agreements](agreements.md);
-- доли из [distribution](distribution.md) — для стратегий «по вкладу».
+- доли из [distribution](distribution.md) — для стратегий «по вкладу»;
+- вклад в проекты из [evaluation](evaluation.md) — для зарплат (направление, 126).
 
 ## Выход
 
