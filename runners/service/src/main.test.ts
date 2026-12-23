@@ -1,0 +1,263 @@
+import { Database } from 'bun:sqlite';
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { join } from 'node:path';
+import { App, EXIT_CONFIG } from '@polis/assembly';
+import { UserModuleDef } from '@polis/domain/user/contract';
+import { GuestCaller, type Identified, UserCaller } from 'dmg-core';
+import { ApiApp, CommandEndpoint, HttpCommandTransport } from 'dmg-core/app';
+import {
+  expectOk,
+  MemoryLogger,
+  testAppContext,
+  testTrace,
+  testUuid,
+  useTempDir,
+} from 'dmg-core/testing';
+import { person, users } from 'open-users/connect';
+
+// Сервис настоящим процессом: запуск, сигналы, команда рядом на тех же
+// данных. Под нагрузкой 5 с по умолчанию мало.
+
+const MAIN = join(import.meta.dir, 'main.ts');
+const CLI = join(import.meta.dir, '../../cli/src/main.ts');
+const LIMIT = 60_000;
+
+const ANNA = testUuid('anna');
+const people = [person({ uuid: ANNA, name: 'Анна', telegramId: 1 })];
+
+const dir = useTempDir('service-');
+const running: Bun.Subprocess[] = [];
+beforeEach(() =>
+  Bun.write(dir().file('users.json'), JSON.stringify(people)).then(() => {}),
+);
+afterEach(async () => {
+  for (const proc of running.splice(0)) {
+    proc.kill('SIGKILL');
+    await proc.exited;
+  }
+});
+
+type Vars = Record<string, string>;
+
+function spawn(args: string[], vars: Vars = {}) {
+  const { APP_MODE: _, USERS_URL: __, ...env } = process.env;
+  const data = { APP_DATA_DIR: dir().path, APP_MODE: 'development' };
+  const proc = Bun.spawn(['bun', ...args], {
+    env: { ...env, ...data, APP_PORT: '0', ...vars },
+    stdout: 'pipe',
+    stderr: 'pipe',
+  });
+  running.push(proc);
+  return proc;
+}
+
+/** Запущенный сервис: ждём строку с адресом. */
+async function start(vars: Vars = {}) {
+  const proc = spawn([MAIN], vars);
+  const { value } = await proc.stdout.getReader().read();
+  const line = new TextDecoder().decode(value);
+  return { proc, line, url: /http:\S+\d/.exec(line)?.[0] ?? '' };
+}
+
+/** Сервис, который не поднялся. */
+async function refused(vars: Vars) {
+  const proc = spawn([MAIN], vars);
+  const stderr = await new Response(proc.stderr).text();
+  return { code: await proc.exited, reason: stderr.trim() };
+}
+
+/** Действие в этом процессе — подготовить данные. */
+async function seed(module: string, uc: string, input: object) {
+  const app = new App(
+    { mode: 'test', dataDir: dir().path, users: { people } },
+    { logger: new MemoryLogger() },
+  );
+  const anna = new UserCaller<Identified>({ uuid: ANNA });
+  const command = { uc, input };
+  return expectOk(
+    await app.dispatchByName(module, command, anna, testTrace()),
+  ) as Record<string, string>;
+}
+
+/** Вопрос гостя сервису — тем же транспортом, что у подключения. */
+const ask = (url: string, uc: string, input: object) =>
+  new HttpCommandTransport({
+    url,
+    app: 'shop',
+    logger: new MemoryLogger(),
+    timeoutMs: 30_000,
+  }).send('polis', { uc, input }, new GuestCaller(), testTrace());
+const names = async (url: string) => {
+  const res = await ask(url, 'listPolises', {});
+  if (!res.ok) throw new Error(res.error.code);
+  return (res.value as { name: string }[]).map(({ name }) => name).sort();
+};
+
+describe('запуск и остановка', () => {
+  it.each(['SIGTERM', 'SIGINT'] as const)(
+    'адрес и число компаний; %s — код 0',
+    async (signal) => {
+      await seed('polis', 'registerPolis', { name: 'u7-dev' });
+      const { proc, line, url } = await start();
+
+      expect(line.trim()).toBe(`open-polis: ${url}, компаний — 1`);
+      expect(await names(url)).toEqual(['u7-dev']);
+      proc.kill(signal);
+      expect(await proc.exited).toBe(0);
+    },
+    LIMIT,
+  );
+
+  it(
+    'начатый запрос доработан: ответ пришёл, потом выход',
+    async () => {
+      const { polisId } = await seed('polis', 'registerPolis', { name: 'u7' });
+      const asked = Promise.withResolvers<void>();
+      const answer = Promise.withResolvers<void>();
+      const api = new ApiApp(testAppContext().app, [users({ people })]);
+      const entry = new CommandEndpoint(
+        api,
+        [UserModuleDef],
+        new MemoryLogger(),
+      );
+      const service = Bun.serve({
+        hostname: '127.0.0.1',
+        port: 0,
+        fetch: async (request) => {
+          asked.resolve();
+          await answer.promise;
+          return entry.handle(request);
+        },
+      });
+      try {
+        const { proc, url } = await start({
+          APP_MODE: 'production',
+          USERS_URL: `http://127.0.0.1:${service.port}`,
+        });
+        const res = ask(url, 'getPolis', { polisId });
+        await asked.promise;
+        proc.kill('SIGTERM');
+        await Bun.sleep(100);
+        expect(proc.exitCode).toBeNull();
+        answer.resolve();
+
+        expect(await res).toMatchObject({ ok: true, value: { polisId } });
+        expect(await proc.exited).toBe(0);
+      } finally {
+        await service.stop(true);
+      }
+    },
+    LIMIT,
+  );
+
+  it(
+    'негодная настройка или данные — код EXIT_CONFIG и причина одной строкой',
+    async () => {
+      const taken = Bun.serve({
+        hostname: '127.0.0.1',
+        port: 0,
+        fetch: () => new Response(),
+      });
+      const missing = dir().file('dtaa');
+      const broken = dir().file('broken');
+      await Bun.write(join(broken, 'polis.polis.json'), '[{');
+      try {
+        const cases: [Vars, string][] = [
+          [{ APP_PORT: '' }, 'APP_PORT: «»'],
+          [{ APP_MODE: '' }, 'USERS_URL: в production нужен адрес'],
+          [{ APP_DATA_DIR: missing }, `Каталога данных нет: ${missing}`],
+          [{ APP_DATA_DIR: broken }, `Файл компаний не читается: ${broken}`],
+          [{ APP_PORT: `${taken.port}` }, 'Failed to start server'],
+        ];
+        const results = await Promise.all(cases.map(([vars]) => refused(vars)));
+
+        for (const [i, { code, reason }] of results.entries()) {
+          expect(reason).toStartWith(cases[i]?.[1] ?? '—');
+          expect(reason).not.toContain('\n');
+          expect(code).toBe(EXIT_CONFIG);
+        }
+      } finally {
+        await taken.stop(true);
+      }
+    },
+    LIMIT,
+  );
+});
+
+describe('команда рядом с сервисом', () => {
+  const call = (address: string, input: object) => {
+    const args = [CLI, 'call', address, '--user', ANNA, '--input'];
+    return spawn([...args, JSON.stringify(input)]);
+  };
+  const outcome = async (proc: ReturnType<typeof call>) => {
+    const res = JSON.parse(await new Response(proc.stdout).text());
+    return { code: await proc.exited, error: res.error?.code };
+  };
+
+  it(
+    'команды разом: каждая видит запись прежней, сервис отвечает новое',
+    async () => {
+      const { polisId } = await seed('polis', 'registerPolis', {
+        name: 'u7-dev',
+      });
+      const project = { polisId, result: 'Работает', managerId: ANNA };
+      const made = [];
+      for (const name of ['Портал', 'Сайт']) {
+        const input = { ...project, name };
+        made.push(await seed('projects', 'createProject', input));
+      }
+      const { url } = await start();
+      const files = () =>
+        Promise.all(
+          ['polis.polis.json', 'projects.project.json'].map((name) =>
+            Bun.file(dir().file(name)).text(),
+          ),
+        );
+      const before = await files();
+
+      // Замок держит сам тест — иначе гонка была бы случаем.
+      const lock = new Database(dir().file('.lock'), { create: true });
+      lock.run('BEGIN EXCLUSIVE');
+      const same = (address: string, inputs: object[]) =>
+        inputs.map((input) => call(address, input));
+      const bakery = { name: 'Пекарня' };
+      const register = same('polis.registerPolis', [bakery, bakery]);
+      const till = { ...project, name: 'Касса' };
+      const create = same('projects.createProject', [till, till]);
+      const repo = 'https://github.com/recode-ak/polis';
+      const connect = same(
+        'projects.connectRepo',
+        made.map(({ projectId }) => ({ projectId, repo })),
+      );
+      const rename = call('polis.renamePolis', { polisId, name: 'u7' });
+      const actions = [...register, ...create, ...connect, rename];
+
+      // Чтения не ждут. Команда запущена последней: ответила она — успели бы и
+      // действия, не держи их замок.
+      const read = call('polis.listPolises', {});
+      expect(await outcome(read)).toEqual({ code: 0, error: undefined });
+      expect(await names(url)).toEqual(['u7-dev']);
+      expect(actions.map(({ exitCode }) => exitCode)).toEqual(
+        actions.map(() => null),
+      );
+      expect(await files()).toEqual(before);
+      lock.close();
+
+      const pairs = [
+        [register, 'POLIS_NAME_TAKEN'],
+        [create, 'PROJECT_NAME_TAKEN'],
+        [connect, 'PROJECT_REPO_TAKEN'],
+      ] as const;
+      for (const [pair, error] of pairs) {
+        const both = await Promise.all(pair.map(outcome));
+        expect(both.sort((a, b) => a.code - b.code)).toEqual([
+          { code: 0, error: undefined },
+          { code: 2, error },
+        ]);
+      }
+      expect((await outcome(rename)).code).toBe(0);
+      expect(await names(url)).toEqual(['u7', 'Пекарня']);
+    },
+    LIMIT,
+  );
+});

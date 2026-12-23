@@ -1,0 +1,230 @@
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { rmSync } from 'node:fs';
+import { networkInterfaces } from 'node:os';
+import { App } from '@polis/assembly';
+import {
+  ExternalGetPolisHistoryUcDef,
+  ExternalGetPolisUcDef,
+  ExternalListPolisesUcDef,
+  ExternalPolisModuleDef,
+} from '@polis/domain/polis/contract';
+import {
+  type Caller,
+  GuestCaller,
+  type Identified,
+  UserCaller,
+} from 'dmg-core';
+import { HttpCommandTransport, ModuleApi } from 'dmg-core/app';
+import {
+  expectErr,
+  expectOk,
+  MemoryLogger,
+  testTrace,
+  testUuid,
+  useTempDir,
+} from 'dmg-core/testing';
+import { person, type UsersSource } from 'open-users/connect';
+import { PolisServer } from './polis-server';
+
+// Сервис на настоящем HTTP. Процесс, сигналы и команда рядом — main.test.ts.
+
+const [ANNA, BORIS] = [testUuid('anna'), testUuid('boris')];
+const people = [
+  person({ uuid: ANNA, name: 'Анна', telegramId: 1 }),
+  person({ uuid: BORIS, name: 'Борис', telegramId: 2 }),
+];
+const guest = new GuestCaller<Identified>();
+
+const dir = useTempDir('polis-server-');
+const file = () => dir().file('polis.polis.json');
+
+const appOn = (users: UsersSource, logger = new MemoryLogger()) =>
+  new App({ mode: 'test', dataDir: dir().path, users }, { logger });
+
+let polisId: string;
+let server: PolisServer | undefined;
+beforeEach(async () => {
+  const app = appOn({ people });
+  const anna = new UserCaller<Identified>({ uuid: ANNA });
+  const act = async (uc: string, input: object) =>
+    expectOk(
+      await app.dispatchByName('polis', { uc, input }, anna, testTrace()),
+    );
+  const made = await act('registerPolis', { name: 'u7-dev' });
+  ({ polisId } = made as { polisId: string });
+  const member = { personId: BORIS, voice: false, basis: 'дизайн' };
+  await act('acceptMember', { polisId, ...member });
+});
+afterEach(async () => {
+  await server?.stop();
+  server = undefined;
+});
+
+/** Сервис и его клиент — то, на чём стоит подключение пакета. */
+function live(users: UsersSource = { people }) {
+  const logger = new MemoryLogger();
+  server = PolisServer.start(appOn(users, logger), 0, logger);
+  const { url } = server;
+  // Срок большой: проверяем сервис, а не терпение клиента.
+  const spec = { url, app: 'shop', logger, timeoutMs: 30_000 };
+  const transport = new HttpCommandTransport<Identified>(spec);
+  const api = new ModuleApi(ExternalPolisModuleDef, transport, logger);
+  return {
+    url,
+    logger,
+    polis: (
+      input: { polisId: string } | { name: string },
+      by: Caller<Identified> = guest,
+    ) => api.dispatch(ExternalGetPolisUcDef.command(input), by, testTrace()),
+    history: () =>
+      api.dispatch(
+        ExternalGetPolisHistoryUcDef.command({ polisId }),
+        guest,
+        testTrace(),
+      ),
+    list: () =>
+      api.dispatch(ExternalListPolisesUcDef.command({}), guest, testTrace()),
+    /** Команда как есть, мимо договора. */
+    raw: (module: string, uc: string, input: object) => {
+      const boris = new UserCaller<Identified>({ uuid: BORIS });
+      return transport.send(module, { uc, input }, boris, testTrace());
+    },
+  };
+}
+
+describe('чтения', () => {
+  it('гость и человек, по uuid и по имени — одна компания с именами людей', async () => {
+    const { polis } = live();
+
+    const answer = expectOk(await polis({ polisId }));
+
+    expect(answer).toMatchObject({
+      polisId,
+      name: 'u7-dev',
+      leader: { personId: ANNA, name: 'Анна' },
+      members: [
+        { person: { personId: ANNA, name: 'Анна' }, voice: true },
+        { person: { personId: BORIS, name: 'Борис' }, voice: false },
+      ],
+    });
+    const boris = new UserCaller<Identified>({ uuid: BORIS });
+    expect(expectOk(await polis({ name: 'U7-dev' }, boris))).toEqual(answer);
+  });
+
+  it('история и список; компании нет — POLIS_NOT_FOUND', async () => {
+    const { history, list, polis } = live();
+
+    const { records } = expectOk(await history());
+    expect(records.map(({ kind }) => kind)).toEqual(['registered', 'accepted']);
+    expect(expectOk(await list()).map(({ name }) => name)).toEqual(['u7-dev']);
+    expectErr(await polis({ polisId: ANNA }), 'POLIS_NOT_FOUND');
+  });
+});
+
+describe('сервис людей молчит — компания без имён', () => {
+  const nameless = {
+    leader: { personId: ANNA },
+    members: [{ person: { personId: ANNA } }, { person: { personId: BORIS } }],
+  };
+  /** Ответ с тем, чего в нём быть не должно, — именем — не пройдёт. */
+  const peopleOf = (answer: {
+    leader: unknown;
+    members: { person: unknown }[];
+  }) => ({
+    leader: answer.leader,
+    members: answer.members.map(({ person }) => ({ person })),
+  });
+
+  it('не слушает', async () => {
+    const closed = Bun.serve({ port: 0, fetch: () => new Response() });
+    const url = `http://127.0.0.1:${closed.port}`;
+    await closed.stop(true);
+
+    const { polis } = live({ url, app: 'polis' });
+
+    expect(peopleOf(expectOk(await polis({ polisId })))).toEqual(nameless);
+  });
+
+  it('завис: сервис ждёт его 3 с и отвечает', async () => {
+    const hung = Bun.serve({
+      hostname: '127.0.0.1',
+      port: 0,
+      fetch: () => new Promise<Response>(() => {}),
+    });
+    try {
+      const url = `http://127.0.0.1:${hung.port}`;
+      const { polis } = live({ url, app: 'polis' });
+
+      expect(peopleOf(expectOk(await polis({ polisId })))).toEqual(nameless);
+    } finally {
+      await hung.stop(true);
+    }
+  }, 30_000);
+});
+
+describe('не открыто', () => {
+  it.each([
+    ['запись', 'polis', 'registerPolis', { name: 'Чужая' }],
+    ['проекты', 'projects', 'listProjects', {}],
+    ['люди', 'user', 'getUsersByIds', { userIds: [ANNA] }],
+  ])('%s — OPERATION_NOT_FOUND, файл прежний', async (_, module, uc, input) => {
+    const before = await Bun.file(file()).text();
+
+    const res = await live().raw(module, uc, input);
+
+    expect(res).toMatchObject({
+      ok: false,
+      error: { code: 'OPERATION_NOT_FOUND', payload: { module, uc } },
+    });
+    expect(await Bun.file(file()).text()).toBe(before);
+  });
+});
+
+describe('где слушает', () => {
+  it('на 127.0.0.1 и ни на каком другом адресе машины', async () => {
+    const { url } = live();
+    const { port } = new URL(url);
+    const others = Object.values(networkInterfaces())
+      .flatMap((list) => list ?? [])
+      .filter(({ family, internal }) => family === 'IPv4' && !internal)
+      .map(({ address }) => address);
+
+    expect(url).toBe(`http://127.0.0.1:${port}`);
+    expect((await fetch(`${url}/health`)).status).toBe(200);
+    for (const address of ['127.0.0.2', ...others]) {
+      const signal = AbortSignal.timeout(2000);
+      const asked = fetch(`http://${address}:${port}/health`, { signal });
+      await expect(asked).rejects.toThrow();
+    }
+  });
+});
+
+describe('/health', () => {
+  const health = async (url: string) => {
+    const res = await fetch(`${url}/health`);
+    return [res.status, await res.text()];
+  };
+
+  it('данные читаются — 200 и число компаний; компаний ещё нет — 0', async () => {
+    const { url } = live();
+
+    expect(await health(url)).toEqual([200, 'компаний — 1']);
+    rmSync(file());
+    expect(await health(url)).toEqual([200, 'компаний — 0']);
+  });
+
+  it('файл испорчен, каталог пропал — 503, причина — в журнале; починили — 200', async () => {
+    const { url, logger } = live();
+    const good = await Bun.file(file()).text();
+    const reasons = () => logger.records.map(({ meta }) => meta?.message);
+
+    await Bun.write(file(), good.slice(0, -5));
+    expect(await health(url)).toEqual([503, 'данные не читаются']);
+    expect(reasons().at(-1)).toContain(file());
+    await Bun.write(file(), good);
+    expect((await health(url))[0]).toBe(200);
+    dir().dispose();
+    expect((await health(url))[0]).toBe(503);
+    expect(reasons().at(-1)).toBe(`Каталога данных нет: ${dir().path}`);
+  });
+});

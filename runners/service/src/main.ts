@@ -1,0 +1,40 @@
+#!/usr/bin/env bun
+/**
+ * Точка входа сервиса (D-50): окружение → данные читаются → порт; `process` —
+ * только здесь (ARC-09). Остановка — по сигналу, начатые запросы дорабатывают.
+ *
+ *   APP_DATA_DIR=data APP_PORT=4530 USERS_URL=http://127.0.0.1:4520 \
+ *     bun runners/service/src/main.ts
+ */
+
+import { App, EXIT_CONFIG } from '@polis/assembly';
+import { ConsoleLogger } from 'dmg-core/app';
+import { PolisServer } from './polis-server';
+import { ServiceEnv } from './service-env';
+
+async function start(): Promise<void> {
+  const vars = new ServiceEnv(process.env);
+  const env = vars.toAppEnv();
+  const port = vars.port();
+  const logger = new ConsoleLogger();
+  const app = new App(env, { logger });
+  const companies = await app.checkData();
+  const server = PolisServer.start(app, port, logger);
+  const unsubscribe = app.start();
+  const stop = async () => {
+    await server.stop();
+    unsubscribe();
+    process.exit(0);
+  };
+  process.once('SIGTERM', stop);
+  process.once('SIGINT', stop);
+  console.log(`open-polis: ${server.url}, компаний — ${companies}`);
+}
+
+// Не поднялся — причина в настройке или данных: сообщение без стека.
+try {
+  await start();
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = EXIT_CONFIG;
+}
