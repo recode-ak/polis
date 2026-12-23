@@ -1,0 +1,33 @@
+<!-- dmg-core docs gen — не править -->
+
+# Начать стадию
+
+Вид: UC (`useCase`) · id: `polis/projects/startStage` · открыт человеку
+
+Отмечает, что стадию взяли в работу; идти могут несколько сразу. День и автор видны всем и остаются в истории.
+
+Код: `platform/domain/src/projects/project/uc/start-stage.uc.ts`, `backend/projects/src/project/uc/start-stage.uc.ts`
+
+## Связи
+
+- → Вызывает UC: [Компания](../polis/getPolis.md)
+- → Отказывает ошибкой: [Компании нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Стадии нет](errors.md#project/PROJECT_STAGE_NOT_FOUND), [Стадия не в том состоянии](errors.md#project/PROJECT_STAGE_WRONG_STATE)
+- → Работает с агрегатом: [Проект](project.md)
+- ← Выполняет: [Дальше по плану](../stage-acceptance/index.md#planned)
+
+## Свойства
+
+- `type`: command
+- `callers`: user
+- `policy`: `canManage` — Руководитель компании или ведущий проекта: `canLead` — Руководитель компании или `isManager` — Ведущий проекта, пока он член компании; отказ: «Это может только руководитель или ведущий проекта.»
+
+### `input`
+
+| Поле | Тип | Обязательное | Описание |
+|---|---|---|---|
+| `projectId` | string (uuid) | да | Идентификатор сущности |
+| `stage` | integer | да | Номер стадии в проекте |
+
+### `output`
+
+_Полей нет._

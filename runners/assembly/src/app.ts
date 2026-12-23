@@ -1,7 +1,9 @@
 import { join } from 'node:path';
 import { createPolisModule, PolisJsonRepo } from '@polis/be-polis';
+import { createProjectsModule, ProjectJsonRepo } from '@polis/be-projects';
 import { createUsersModule, UserJsonRepo } from '@polis/be-users';
 import { PolisModuleDef } from '@polis/domain/polis/contract';
+import { ProjectsModuleDef } from '@polis/domain/projects/contract';
 import { UsersModuleDef } from '@polis/domain/users/contract';
 import type { AppUser } from '@polis/kernel';
 import {
@@ -52,6 +54,17 @@ export class App {
             ...deps,
             polisRepo: new PolisJsonRepo(join(env.dataDir, 'polis.polis.json')),
             // gen:repos:polis
+          }),
+      },
+      {
+        def: ProjectsModuleDef,
+        create: (deps) =>
+          createProjectsModule({
+            ...deps,
+            projectRepo: new ProjectJsonRepo(
+              join(env.dataDir, 'projects.project.json'),
+            ),
+            // gen:repos:projects
           }),
       },
       // gen:modules

@@ -1,0 +1,83 @@
+import { expect, it } from 'bun:test';
+import { ProjectAr, type ProjectArDef } from '@polis/domain/projects';
+import type { StateOf } from 'dmg-core';
+import { expectOk, RepoContract, testUuid, useTempDir } from 'dmg-core/testing';
+import type { ProjectRepo } from '../project/project.repo';
+import { ProjectRepoFake } from '../project/project.repo.fake';
+import { ProjectJsonRepo } from './project.json-repo';
+
+type ProjectRow = StateOf<typeof ProjectArDef>;
+
+const LEADER = testUuid('nurbolat');
+const T0 = Date.UTC(2026, 11, 23);
+const [U1, U2, U3] = [testUuid(1), testUuid(2), testUuid(3)];
+const [POLIS, OTHER] = [testUuid('polis'), testUuid('other')];
+
+const create = (uuid: string, polisId = POLIS) =>
+  expectOk(
+    ProjectAr.create(
+      {
+        uuid,
+        polisId,
+        name: 'open-polis',
+        result: 'Работает',
+        managerId: LEADER,
+      },
+      LEADER,
+      T0,
+    ),
+  );
+
+new RepoContract<ProjectAr, ProjectRow, ProjectRepo>({
+  name: 'ProjectJsonRepo',
+  real: (path) => new ProjectJsonRepo(path),
+  fake: () => new ProjectRepoFake(),
+  sample: (uuid) => create(uuid),
+  restore: ProjectAr.restore,
+  queries: [
+    {
+      name: 'findByPolis: только проекты этой компании',
+      rows: [create(U1), create(U2, OTHER), create(U3)].map((project) =>
+        project.snapshot(),
+      ),
+      ask: (repo) => repo.findByPolis(POLIS),
+      expect: [U1, U3],
+    },
+  ],
+}).describe();
+
+const dir = useTempDir('projects-repo-');
+
+/** Проект, где есть записи каждого вида. */
+const full = () => {
+  const project = create(U1);
+  const plan = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
+  expectOk(project.addStage(plan, LEADER, T0));
+  expectOk(project.startStage(1, LEADER, T0));
+  const done = { stage: 1, ready: 'Текст', where: 'docs/concept.md' };
+  expectOk(project.submitStage(done, LEADER, T0));
+  expectOk(project.acceptStage({ stage: 1, words: 'да' }, LEADER, T0));
+  return project.snapshot();
+};
+
+it('незнакомый вид записи или поле — отказ чтения, а не потеря', async () => {
+  const path = dir().file('projects.project.json');
+  const repo = new ProjectJsonRepo(path);
+  const row = full();
+  await Bun.write(path, JSON.stringify([row]));
+  expect(await repo.findById(U1)).toBeDefined();
+
+  const frozen = { kind: 'stageFrozen', no: 6, at: T0, by: LEADER, stage: 1 };
+  const changed = [
+    [{ ...row, records: [...row.records, frozen] }, 'stageFrozen'],
+    [{ ...row, percent: 90 }, 'percent'],
+    ...row.records.map((record, i) => {
+      const records = row.records.with(i, { ...record, ...{ percent: 90 } });
+      return [{ ...row, records }, 'percent'] as const;
+    }),
+  ] as const;
+  for (const [stored, named] of changed) {
+    await Bun.write(path, JSON.stringify([stored]));
+    await expect(repo.findById(U1)).rejects.toThrow(named);
+  }
+});

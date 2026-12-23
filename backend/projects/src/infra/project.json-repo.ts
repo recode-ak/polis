@@ -1,0 +1,50 @@
+import { ProjectAr, ProjectArDef } from '@polis/domain/projects';
+import { JsonFile, type StoredRecord, VersionedRepository } from 'dmg-core/app';
+import * as v from 'valibot';
+import type { ProjectRepo } from '../project/project.repo';
+
+const Rows = v.array(ProjectArDef.state);
+
+/**
+ * Проекты в JSON-файле: массив снапшотов вместе с историей. Разбирает схема
+ * Def: незнакомое поле или вид записи — отказ, а не стирание. Замок базы
+ * действует в одном процессе.
+ */
+export class ProjectJsonRepo
+  extends VersionedRepository<ProjectAr>
+  implements ProjectRepo
+{
+  readonly aggregate = ProjectArDef;
+  private readonly file: JsonFile;
+
+  constructor(filePath: string) {
+    super();
+    this.file = new JsonFile(filePath);
+  }
+
+  async findById(uuid: string): Promise<ProjectAr | undefined> {
+    const row = (await this.rows()).find((r) => r.uuid === uuid);
+    return row && ProjectAr.restore(row);
+  }
+
+  async findByPolis(polisId: string): Promise<ProjectAr[]> {
+    return (await this.rows())
+      .filter((r) => r.polisId === polisId)
+      .map(ProjectAr.restore);
+  }
+
+  protected async stored(uuid: string): Promise<StoredRecord | undefined> {
+    return (await this.rows()).find((r) => r.uuid === uuid);
+  }
+
+  protected async write(ar: ProjectAr): Promise<void> {
+    const next = (await this.rows()).filter((r) => r.uuid !== ar.uuid);
+    next.push(ar.snapshot());
+    await this.file.write(next);
+  }
+
+  private async rows() {
+    const raw = await this.file.read();
+    return raw === undefined ? [] : v.parse(Rows, raw);
+  }
+}
