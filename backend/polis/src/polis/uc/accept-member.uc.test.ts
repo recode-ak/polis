@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { GetPeopleUcDef } from '@polis/domain/users/contract';
+import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
 import { CoreErrors } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { AcceptMemberUc } from './accept-member.uc';
@@ -87,7 +87,7 @@ describe('AcceptMemberUc', () => {
     stand.expectNothingWritten();
   });
 
-  it('человека нет в справочнике — POLIS_PERSON_UNKNOWN', async () => {
+  it('сервис людей человека не знает — POLIS_PERSON_UNKNOWN', async () => {
     stand.seed();
     const personId = testUuid('stranger');
     const res = await accept(LEADER, { personId });
@@ -97,9 +97,19 @@ describe('AcceptMemberUc', () => {
     stand.expectNothingWritten();
   });
 
-  it('справочник не ответил — его отказ как есть', async () => {
+  it('сервис людей молчит — SERVICE_UNAVAILABLE, а не «человека нет»; не принят', async () => {
     stand.seed();
-    stand.users.answer(GetPeopleUcDef, () => CoreErrors.SERVER_INTERNAL.err());
+    stand.silence();
+    const error = expectErr(await accept(), 'SERVICE_UNAVAILABLE');
+    expect(error.payload).toEqual({ service: UserModuleDef.name });
+    stand.expectNothingWritten();
+  });
+
+  it('сервис людей сломался — его отказ как есть', async () => {
+    stand.seed();
+    stand.users.answer(GetUsersByIdsUcDef, () =>
+      CoreErrors.SERVER_INTERNAL.err(),
+    );
     expectErr(await accept(), 'SERVER_INTERNAL');
     stand.expectNothingWritten();
   });

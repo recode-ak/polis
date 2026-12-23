@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { GetPeopleUcDef } from '@polis/domain/users/contract';
+import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
 import { CoreErrors, GuestCaller, ok } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { GetProjectHistoryUc } from './get-project-history.uc';
@@ -116,10 +116,10 @@ describe('GetProjectHistoryUc', () => {
     ]);
   });
 
-  it('справочник спрошен один раз; кого он не знает — без имени', async () => {
+  it('людей спрашивает один раз; кого сервис не знает — без имени', async () => {
     stand.seed();
-    stand.users.answer(GetPeopleUcDef, ({ personIds }) =>
-      ok({ people: [], unknown: [...personIds] }),
+    stand.users.answer(GetUsersByIdsUcDef, () =>
+      ok({ users: [], unavailable: [] }),
     );
     const [created] = expectOk(await get()).records;
     expect(created).toMatchObject({
@@ -139,9 +139,19 @@ describe('GetProjectHistoryUc', () => {
     expect(rejected.payload.issues).toEqual([issue]);
   });
 
-  it('справочник не ответил — его отказ как есть', async () => {
+  it('сервис людей молчит — записи без имён, а не отказ', async () => {
     stand.seed();
-    stand.users.answer(GetPeopleUcDef, () => CoreErrors.SERVER_INTERNAL.err());
+    stand.silence();
+    const [created] = expectOk(await get()).records;
+    expect(created).toMatchObject({ kind: 'created', name: 'open-polis' });
+    expect(created?.by).toStrictEqual({ personId: LEADER });
+  });
+
+  it('сервис людей сломался — его отказ как есть', async () => {
+    stand.seed();
+    stand.users.answer(GetUsersByIdsUcDef, () =>
+      CoreErrors.SERVER_INTERNAL.err(),
+    );
     expectErr(await get(), 'SERVER_INTERNAL');
   });
 });

@@ -3,11 +3,9 @@ import {
   type PolisModuleDef,
   RegisterPolisUcDef,
 } from '@polis/domain/polis';
-import { GetPeopleUcDef, type People } from '@polis/domain/users/contract';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import {
   type ParsedInputOf,
-  type Trace,
   type UnitOfWork,
   UseCaseFromDef,
 } from 'dmg-core/app';
@@ -18,15 +16,10 @@ type Input = ParsedInputOf<typeof RegisterPolisUcDef>;
 /** Контекст правила `nameFree`. */
 type Loaded = { readonly name: string; readonly others: readonly PolisAr[] };
 
-/** Контекст правила `personKnown`: ответ справочника о вызывающем. */
-type Fetched = Pick<People, 'unknown'>;
-
 export class RegisterPolisUc extends UseCaseFromDef<
   typeof RegisterPolisUcDef,
   PolisDeps,
-  Loaded,
-  Identified,
-  Fetched
+  Loaded
 > {
   constructor(deps: PolisDeps, module: typeof PolisModuleDef) {
     super(RegisterPolisUcDef, deps, module);
@@ -36,20 +29,9 @@ export class RegisterPolisUc extends UseCaseFromDef<
     return ok({ name, others: await this.resolve.polisRepo.findAll() });
   }
 
-  protected override async fetch(
-    _input: Input,
-    _loaded: Loaded,
-    caller: Caller<Identified>,
-    trace: Trace,
-  ) {
-    const personIds = [this.subject(caller).uuid];
-    const res = await this.call(GetPeopleUcDef, { personIds }, caller, trace);
-    return res.ok ? ok({ unknown: res.value.unknown }) : res;
-  }
-
   protected async execute(
     { name, description }: Input,
-    _: Loaded & Fetched,
+    _: Loaded,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {

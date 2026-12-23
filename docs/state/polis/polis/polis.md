@@ -25,7 +25,7 @@
 | Узел | Описание | Свойства | Связи |
 |---|---|---|---|
 | <a id="nameFree"></a>Имя свободно `polis/polis/polis/nameFree` | Имени нет и не было ни у одной другой компании; регистр и лишние пробелы не в счёт. |  | → Отказывает ошибкой: [Имя занято](errors.md#polis/POLIS_NAME_TAKEN)<br>← Проверяет правило: [Зарегистрировать компанию](registerPolis.md), [Сменить имя компании](renamePolis.md) |
-| <a id="personKnown"></a>Человек есть в справочнике `polis/polis/polis/personKnown` | Действие касается только тех, кого справочник людей знает. |  | → Отказывает ошибкой: [Человек не найден](errors.md#polis/POLIS_PERSON_UNKNOWN)<br>← Проверяет правило: [Принять человека](acceptMember.md), [Зарегистрировать компанию](registerPolis.md) |
+| <a id="personKnown"></a>Человека знает сервис людей `polis/polis/polis/personKnown` | Действие касается только тех, кого сервис людей знает. |  | → Отказывает ошибкой: [Человек не найден](errors.md#polis/POLIS_PERSON_UNKNOWN)<br>← Проверяет правило: [Принять человека](acceptMember.md) |
 
 ## Свойства
 

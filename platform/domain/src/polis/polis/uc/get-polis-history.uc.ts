@@ -1,7 +1,7 @@
 import { actionInput, PersonVo } from '@polis/kernel';
 import { allowAll, F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
-import { GetPeopleUcDef } from '../../../users/contract';
+import { GetUsersByIdsUcDef } from '../../../user/contract';
 import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
 import { PolisFields, PolisRecordKind, PolisState } from '../polis.state';
@@ -17,7 +17,7 @@ export const GetPolisHistoryUcDef = UseCaseDef.define({
   callers: ['guest', 'user', 'system'],
   visible: true,
   policy: allowAll,
-  calls: [GetPeopleUcDef],
+  calls: [GetUsersByIdsUcDef],
   input: actionInput({
     polisId: PolisState.entries.uuid,
     personId: v.optional(PolisFields.personId),

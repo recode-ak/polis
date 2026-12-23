@@ -1,5 +1,4 @@
 import { DomainRuleDef, ok, type ReadonlyAr, RulesDef } from 'dmg-core';
-import type { People } from '../../users/contract';
 import type { PolisAr } from './polis.ar';
 import { PolisErrors } from './polis.errors';
 
@@ -21,13 +20,13 @@ const nameFree = DomainRuleDef.define({
       : ok(),
 });
 
-/** Ответ справочника о тех, кого касается действие. */
-export type PeopleKnownCtx = Pick<People, 'unknown'>;
+/** Кого из тех, кого касается действие, сервис людей не знает. */
+export type PeopleKnownCtx = { readonly unknown: string[] };
 
 const personKnown = DomainRuleDef.define({
   name: 'personKnown',
-  label: 'Человек есть в справочнике',
-  description: 'Действие касается только тех, кого справочник людей знает.',
+  label: 'Человека знает сервис людей',
+  description: 'Действие касается только тех, кого сервис людей знает.',
   error: PolisErrors.PERSON_UNKNOWN,
   check: ({ unknown }: PeopleKnownCtx) =>
     unknown.length > 0
@@ -39,6 +38,6 @@ export const PolisRules = RulesDef.define({
   name: 'polis',
   label: 'Правила компаний',
   description:
-    'Допустимость действий при нынешних компаниях и ответе справочника людей.',
+    'Допустимость действий при нынешних компаниях и ответе сервиса людей.',
   rules: { nameFree, personKnown },
 });

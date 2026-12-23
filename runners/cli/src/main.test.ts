@@ -64,3 +64,17 @@ it('ошибка окружения — код EXIT_CONFIG, сообщение �
   expect(res.stdout).toBe('');
   expect(res.stderr.trim()).toBe('APP_DATA_DIR: не задан каталог данных');
 }, 30_000);
+
+it('негодный USERS_URL и production без него — тоже EXIT_CONFIG, а не сбой сборки', () => {
+  for (const [mode, url] of [
+    ['development', 'localhost:4100'],
+    ['production', ''],
+  ] as const) {
+    const vars = { APP_DATA_DIR: dir, APP_MODE: mode, USERS_URL: url };
+    const res = run(vars, ['--help']);
+
+    expect(res).toMatchObject({ code: EXIT_CONFIG, stdout: '' });
+    expect(res.stderr).toStartWith('USERS_URL: ');
+    expect(res.stderr.trim()).not.toContain('\n');
+  }
+}, 30_000);

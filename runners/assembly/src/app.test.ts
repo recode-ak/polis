@@ -10,7 +10,8 @@ import {
   RegisterPolisUcDef,
   SetVoicePathUcDef,
 } from '@polis/domain/polis/contract';
-import { GuestCaller, UserCaller } from 'dmg-core';
+import type { AppUser } from '@polis/kernel';
+import { GuestCaller, type PersonCaller, UserCaller } from 'dmg-core';
 import { Trace } from 'dmg-core/app';
 import {
   AwaitingBus,
@@ -20,6 +21,7 @@ import {
   TestWorld,
   testUuid,
 } from 'dmg-core/testing';
+import { person } from 'open-users/connect';
 import { App } from './app';
 
 // Приложение целиком: окружение → контекст, резолвер Caller, запуск и
@@ -40,9 +42,15 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
+/** Кого знает сервис людей. */
+const people = [
+  person({ uuid: USER, name: 'Нурболат', telegramId: 1001 }),
+  person({ uuid: PRINCIPAL, name: 'Вера', telegramId: 1002 }),
+];
+
 function makeApp(at = T0): App {
   return new App(
-    { mode: 'test', dataDir: dir },
+    { mode: 'test', dataDir: dir, users: { people } },
     { bus: new AwaitingBus(), logger: new MemoryLogger(), clock: () => at },
   );
 }
@@ -64,23 +72,22 @@ describe('App.callers', () => {
     ).toBeInstanceOf(GuestCaller);
   });
 
-  it('модуля пользователей нет, канал cli — по uuid UserCaller без ролей', async () => {
-    const caller = expectOk(await makeApp().callers.resolve(USER, CLI));
-
-    expect(caller).toBeInstanceOf(UserCaller);
-    expect(caller.toLog()).toEqual({ kind: 'user', subjectId: USER });
-    expect(caller instanceof UserCaller && caller.user.hasRole('admin')).toBe(
-      false,
-    );
-  });
-
-  it('модуля пользователей нет, uuid не с канала cli — исключение конфигурации', async () => {
+  it('сервис людей знает — с любого канала UserCaller без ролей', async () => {
     const app = makeApp();
-    for (const trace of [REQ, HTTP]) {
-      await expect(app.callers.resolve(USER, trace)).rejects.toThrow(
-        'Резолвер Caller: uuid принимается только с канала cli',
+    for (const trace of [CLI, REQ, HTTP]) {
+      const caller = expectOk(await app.callers.resolve(USER, trace));
+
+      expect(caller).toBeInstanceOf(UserCaller);
+      expect(caller.toLog()).toEqual({ kind: 'user', subjectId: USER });
+      expect(caller instanceof UserCaller && caller.user.hasRole('admin')).toBe(
+        false,
       );
     }
+  });
+
+  it('сервис людей не знает — GuestCaller, а не человек на веру', async () => {
+    const res = await makeApp().callers.resolve(testUuid('stranger'), CLI);
+    expect(expectOk(res)).toBeInstanceOf(GuestCaller);
   });
 
   it('заявка на делегирование — DELEGATION_DENIED disabled, не UserCaller', async () => {
@@ -100,20 +107,23 @@ describe('App.callers', () => {
 
 describe('App на мире тестов', () => {
   it('сборка встаёт в мир: start и stop — через мир, человек по ключу — Caller резолвера', async () => {
+    const uuid = testUuid('olga');
+    const olga = person({ uuid, name: 'Ольга', telegramId: 1003 });
     const world = await TestWorld.create({
-      app: (ports) => new App({ mode: 'test', dataDir: dir }, ports),
+      app: (ports) =>
+        new App(
+          { mode: 'test', dataDir: dir, users: { people: [olga] } },
+          ports,
+        ),
       persons: { olga: {} },
       start: (app) => app.start(),
       caller: async (app, uuid) =>
         expectOk(await app.callers.resolve(uuid, CLI)),
     });
     try {
-      const olga = await world.as('olga');
+      const caller = await world.as('olga');
 
-      expect(olga.toLog()).toEqual({
-        kind: 'user',
-        subjectId: testUuid('olga'),
-      });
+      expect(caller.toLog()).toEqual({ kind: 'user', subjectId: uuid });
       expect(() => world.app.start()).toThrow();
     } finally {
       await world.stop();
@@ -122,11 +132,15 @@ describe('App на мире тестов', () => {
   });
 });
 
-describe('App: polis → users', () => {
+describe('App: polis → user', () => {
   const user = new UserCaller({ uuid: USER, hasRole: () => false });
   const guest = new GuestCaller();
 
-  const register = (app: App, input: object, caller = user) =>
+  const register = (
+    app: App,
+    input: object,
+    caller: PersonCaller<AppUser> = user,
+  ) =>
     app.api.dispatchByName<typeof RegisterPolisUcDef>(
       PolisModuleDef.name,
       { uc: RegisterPolisUcDef.name, input: input as { name: string } },
@@ -134,15 +148,7 @@ describe('App: polis → users', () => {
       CLI,
     );
 
-  /** Справочник людей — файл рядом с данными модулей. */
-  const know = (uuid: string) =>
-    Bun.write(
-      join(dir, 'users.user.json'),
-      JSON.stringify([{ uuid, name: 'Нурболат', createdAt: 0 }]),
-    );
-
-  it('регистрация спрашивает справочник; гость читает компанию с именем', async () => {
-    await know(USER);
+  it('гость читает компанию: руководитель — с именем из сервиса людей', async () => {
     const app = makeApp();
     expectOk(await register(app, { name: 'u7-dev' }));
 
@@ -160,7 +166,6 @@ describe('App: polis → users', () => {
   });
 
   it('операция пишется в лог — JSONL по дням в dataDir/oplog', async () => {
-    await know(USER);
     const { polisId } = expectOk(await register(makeApp(), { name: 'u7-dev' }));
 
     const records = readFileSync(join(dir, 'oplog', '2026-12-23.jsonl'), 'utf8')
@@ -184,7 +189,6 @@ describe('App: polis → users', () => {
   });
 
   it('регистрация, путь, новый путь — гость видит действующий и обе редакции', async () => {
-    await know(USER);
     const { polisId } = expectOk(await register(makeApp(), { name: 'u7-dev' }));
     // Каждый раз — новое приложение, как новый процесс: данные — с диска.
     for (const text of ['Полгода в компании.', 'Сдать стадию.']) {
@@ -217,20 +221,12 @@ describe('App: polis → users', () => {
     ]);
   });
 
-  it('нет в справочнике, гость, свой день или автор, имя в две строки — отказ, компании нет', async () => {
-    await know(PRINCIPAL);
+  it('сервис людей не знает, гость, свой день или автор, имя в две строки — отказ, компании нет', async () => {
     const app = makeApp();
+    const stranger = await app.callers.resolve(testUuid('stranger'), CLI);
     const rejected = [
-      [await register(app, { name: 'a' }), 'POLIS_PERSON_UNKNOWN'],
-      [
-        await app.api.dispatch(
-          PolisModuleDef,
-          RegisterPolisUcDef.command({ name: 'a' }),
-          guest,
-          CLI,
-        ),
-        'UNAUTHORIZED',
-      ],
+      [await register(app, { name: 'a' }, expectOk(stranger)), 'UNAUTHORIZED'],
+      [await register(app, { name: 'a' }, guest), 'UNAUTHORIZED'],
       [await register(app, { name: 'a', at: 0 }), 'INPUT_VALIDATION'],
       [await register(app, { name: 'a', by: USER }), 'INPUT_VALIDATION'],
       [await register(app, { name: 'a\n  2  b' }), 'INPUT_VALIDATION'],
@@ -257,11 +253,6 @@ describe('App: путь людей в компании', () => {
 
   let polisId: string;
   beforeEach(async () => {
-    const people = [
-      { uuid: USER, name: 'Нурболат', createdAt: 0 },
-      { uuid: VERA, name: 'Вера', createdAt: 0 },
-    ];
-    await Bun.write(join(dir, 'users.user.json'), JSON.stringify(people));
     const input = { name: 'u7-dev', description: 'Живём как полис' };
     const res = await run('registerPolis', input, USER, T0);
     polisId = (expectOk(res) as { polisId: string }).polisId;

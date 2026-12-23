@@ -9,6 +9,7 @@ import type {
   Logger,
   Trace,
 } from 'dmg-core/app';
+import type { UsersSource, UsersUnavailable } from 'open-users/connect';
 
 /**
  * Окружение приложения (D-50) — простые данные: раннер собирает их из
@@ -18,6 +19,8 @@ export type AppEnv = {
   readonly mode: AppMode;
   /** Каталог данных: лог операций — `oplog/`, хранилища модулей — рядом. */
   readonly dataDir: string;
+  /** Откуда люди: сервис с копией или список в памяти. */
+  readonly users: UsersSource;
 };
 
 /**
@@ -32,7 +35,8 @@ export type AppPorts = {
 
 /**
  * Резолвер `Caller` (D-89): идентичность из транспорта → человек на входе;
- * `trace` — для вызова модуля пользователей. Заявка `claim`: отказ —
+ * `trace` — для вопроса сервису людей. Сервис молчит и человека нет в копии —
+ * `SERVICE_UNAVAILABLE`, а не гость. Заявка `claim`: отказ —
  * `DELEGATION_DENIED` в `Result`, тихого входа «как сам себе» нет.
  */
 export type CallerResolver = {
@@ -40,5 +44,7 @@ export type CallerResolver = {
     uuid: string | undefined,
     trace: Trace,
     claim?: DelegationClaim,
-  ): Promise<Result<PersonCaller<AppUser>, DelegationDenied>>;
+  ): Promise<
+    Result<PersonCaller<AppUser>, DelegationDenied | UsersUnavailable>
+  >;
 };

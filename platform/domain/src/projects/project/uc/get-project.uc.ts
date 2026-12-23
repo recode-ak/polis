@@ -2,7 +2,7 @@ import { actionInput, PersonVo } from '@polis/kernel';
 import { allowAll, F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
-import { GetPeopleUcDef } from '../../../users/contract';
+import { GetUsersByIdsUcDef } from '../../../user/contract';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import {
@@ -127,7 +127,7 @@ export const GetProjectUcDef = UseCaseDef.define({
   callers: ['guest', 'user', 'system'],
   visible: true,
   policy: allowAll,
-  calls: [GetPolisUcDef, GetPeopleUcDef],
+  calls: [GetPolisUcDef, GetUsersByIdsUcDef],
   input: actionInput({ projectId: ProjectState.entries.uuid }),
   output: v.object({
     ...ProjectSummaryFields,

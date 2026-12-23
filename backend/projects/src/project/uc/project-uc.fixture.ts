@@ -5,12 +5,14 @@ import {
   ProjectsModuleDef,
   RepoAddress,
 } from '@polis/domain/projects';
+import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
 import {
-  GetPeopleUcDef,
-  type People,
-  UsersModuleDef,
-} from '@polis/domain/users/contract';
-import { type DomainError, ok, type Result, UserCaller } from 'dmg-core';
+  CoreErrors,
+  type DomainError,
+  ok,
+  type Result,
+  UserCaller,
+} from 'dmg-core';
 import { ModuleFacades } from 'dmg-core/app';
 import {
   expectOk,
@@ -80,7 +82,7 @@ export class ProjectUcStand {
   readonly module = ProjectsModuleDef;
   readonly repo = new ProjectRepoFake();
   readonly polis = new StubFacade(PolisModuleDef);
-  readonly users = new StubFacade(UsersModuleDef);
+  readonly users = new StubFacade(UserModuleDef);
   readonly ctx = testAppContext({ at: T1 });
   readonly deps: ProjectsDeps = {
     app: this.ctx.app,
@@ -90,16 +92,21 @@ export class ProjectUcStand {
 
   constructor() {
     this.members(LEADER, VERA, OLEG);
-    this.users.answer(GetPeopleUcDef, ({ personIds }) => {
-      const people: People['people'] = [];
-      const unknown: string[] = [];
-      for (const uuid of personIds) {
+    this.users.answer(GetUsersByIdsUcDef, ({ userIds }) => {
+      const users = userIds.flatMap((uuid, at) => {
         const name = NAMES[uuid];
-        if (name === undefined) unknown.push(uuid);
-        else people.push({ uuid, name });
-      }
-      return ok({ people, unknown });
+        const rest = { telegramId: 1001 + at, nick: 'nick', createdAt: 0 };
+        return name === undefined ? [] : [{ uuid, name, ...rest }];
+      });
+      return ok({ users, unavailable: [] });
     });
+  }
+
+  /** Сервис людей молчит, а в копии никого. */
+  silence(): void {
+    this.users.answer(GetUsersByIdsUcDef, () =>
+      CoreErrors.SERVICE_UNAVAILABLE.err({ service: 'user' }),
+    );
   }
 
   /** Кто сейчас в компании; руководит всегда Нурболат. */

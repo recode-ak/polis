@@ -49,11 +49,11 @@ export const PolisErrors = ErrorDef.define('POLIS', {
   PERSON_UNKNOWN: {
     kind: 'not_found',
     label: 'Человек не найден',
-    description: 'Справочник людей не знает такого человека.',
+    description: 'Сервис людей не знает такого человека.',
     payload: v.object({
       personIds: v.pipe(
         v.array(F.uuid('человека')),
-        v.description('Кого справочник не знает'),
+        v.description('Кого сервис людей не знает'),
       ),
     }),
   },

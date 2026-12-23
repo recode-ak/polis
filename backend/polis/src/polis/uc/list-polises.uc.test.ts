@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { GetPeopleUcDef } from '@polis/domain/users/contract';
+import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
 import { CoreErrors, GuestCaller } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { ListPolisesUc } from './list-polises.uc';
@@ -39,8 +39,17 @@ describe('ListPolisesUc', () => {
     expect(expectOk(await list())).toEqual([]);
   });
 
-  it('справочник не ответил — его отказ как есть', async () => {
-    stand.users.answer(GetPeopleUcDef, () => CoreErrors.SERVER_INTERNAL.err());
+  it('сервис людей молчит — список без имён, а не отказ', async () => {
+    stand.seed();
+    stand.silence();
+    const [polis] = expectOk(await list());
+    expect(polis?.leader).toStrictEqual({ personId: LEADER });
+  });
+
+  it('сервис людей сломался — его отказ как есть', async () => {
+    stand.users.answer(GetUsersByIdsUcDef, () =>
+      CoreErrors.SERVER_INTERNAL.err(),
+    );
     expectErr(await list(), 'SERVER_INTERNAL');
   });
 });

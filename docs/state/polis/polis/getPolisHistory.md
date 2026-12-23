@@ -10,7 +10,7 @@
 
 ## Связи
 
-- → Вызывает UC: [Имена людей](../users/getPeople.md)
+- → Вызывает UC: [Люди по списку uuid](../user/getUsersByIds.md) (внешний модуль)
 - → Отказывает ошибкой: [Компании нет](errors.md#polis/POLIS_NOT_FOUND)
 - → Работает с агрегатом: [Компания](polis.md)
 
