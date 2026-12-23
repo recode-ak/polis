@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import type { Result } from 'dmg-core';
 import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
 import type { ProjectAr } from './project.ar';
 import {
@@ -9,6 +10,7 @@ import {
   NO_PROGRESS,
   order,
   POLIS,
+  type ProjectError,
   stageInput,
   submission,
   T0,
@@ -34,6 +36,7 @@ describe('ProjectAr.create', () => {
       managerId: VERA,
       due: '2027-06-01',
       firstDue: '2027-06-01',
+      dueMoves: 0,
       resultChangedAt: undefined,
       repos: [],
       state: 'open',
@@ -197,7 +200,8 @@ describe('ход стадии', () => {
     expectOk(project.submitStage(submission(2), VERA, T2));
     expect(project.pullEvents()).toEqual([]);
 
-    expectOk(project.acceptStage({ stage: 2, words: 'да' }, LEADER, T3));
+    const said = { stage: 2, words: 'да', basis: 'own' } as const;
+    expectOk(project.acceptStage(said, LEADER, T3));
 
     expect(project.pullEvents()).toEqual([
       {
@@ -205,30 +209,6 @@ describe('ход стадии', () => {
         payload: { projectId: ID, stage: 2 },
       },
     ]);
-  });
-
-  it('у проекта есть заказчик — принята с его слов, нет — своими', () => {
-    const acceptance = (project: ProjectAr) =>
-      project.details().stages[0]?.acceptance;
-
-    expect(
-      acceptance(withFirst('accepted', { customer: 'Мастерские' })),
-    ).toMatchObject({ basis: 'customer', customer: 'Мастерские' });
-    const own = acceptance(withFirst('accepted'));
-    expect([own?.basis, own?.customer]).toEqual(['own', undefined]);
-  });
-
-  it('проект для себя, заказчика назвали позже — принята с его слов', () => {
-    const project = withFirst('submitted');
-    const named = { customer: 'Клиника', reason: 'нашёлся' };
-    expectOk(project.changeDetails(named, LEADER, T2));
-
-    expectOk(project.acceptStage({ stage: 1, words: 'да' }, LEADER, T3));
-
-    expect(project.details().stages[0]?.acceptance).toMatchObject({
-      basis: 'customer',
-      customer: 'Клиника',
-    });
   });
 
   it('идут несколько сразу', () => {
@@ -269,7 +249,8 @@ describe('ProjectAr.peopleIds', () => {
     expect(new Set(project.peopleIds())).toEqual(new Set([VERA, LEADER]));
 
     const oleg = testUuid('oleg');
-    expectOk(project.acceptStage({ stage: 2, words: 'да' }, oleg, T2));
+    const said = { stage: 2, words: 'да', basis: 'own' } as const;
+    expectOk(project.acceptStage(said, oleg, T2));
     expect(new Set(project.peopleIds())).toEqual(new Set([VERA, LEADER, oleg]));
   });
 });
@@ -279,8 +260,11 @@ const MOVES = {
     project.startStage(stage, VERA, T3),
   submit: (project: ProjectAr, stage: number) =>
     project.submitStage(submission(stage), VERA, T3),
-  accept: (project: ProjectAr, stage: number) =>
-    project.acceptStage({ stage, words: 'да' }, LEADER, T3),
+  // Заказчика у проекта нет: порядок и номер сверяют раньше, чем это.
+  accept: (project: ProjectAr, stage: number) => {
+    const said = { stage, words: 'да', basis: 'customer' } as const;
+    return project.acceptStage(said, LEADER, T3);
+  },
   return: (project: ProjectAr, stage: number) =>
     project.returnStage({ stage, words: 'не то' }, LEADER, T3),
   change: (project: ProjectAr, stage: number) =>
@@ -322,7 +306,7 @@ describe('ход не по порядку', () => {
     (move, state, records) => {
       const project = withFirst(state);
 
-      const res = MOVES[move](project, 1);
+      const res: Result<unknown, ProjectError> = MOVES[move](project, 1);
 
       expect(expectErr(res, 'PROJECT_STAGE_WRONG_STATE').payload).toEqual({
         stage: 1,
@@ -344,7 +328,7 @@ describe('ход не по порядку', () => {
   ] as const)('%s: такой стадии нет — PROJECT_STAGE_NOT_FOUND', (move) => {
     const project = withFirst('next');
 
-    const res = MOVES[move](project, 3);
+    const res: Result<unknown, ProjectError> = MOVES[move](project, 3);
 
     expect(expectErr(res, 'PROJECT_STAGE_NOT_FOUND').payload).toEqual({
       stage: 3,

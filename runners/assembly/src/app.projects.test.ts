@@ -98,7 +98,7 @@ describe('App: projects → polis, users', () => {
     expectOk(await act('submitStage', submitted, VERA, day(1, 11)));
 
     const words = 'Посмотрела, всё понятно';
-    const accepted = { ...first, words };
+    const accepted = { ...first, words, basis: 'customer' };
     expectErr(
       await act('acceptStage', accepted, VERA, day(1, 12)),
       'ACCESS_DENIED',
@@ -123,6 +123,7 @@ describe('App: projects → polis, users', () => {
       state: 'open',
       due: '2027-06-01',
       firstDue: '2027-06-01',
+      dueMoves: 0,
       repos: [],
       progress: {
         accepted: 1,
@@ -143,6 +144,7 @@ describe('App: projects → polis, users', () => {
           state: 'accepted',
           due: '2027-01-15',
           firstDue: '2027-01-15',
+          started: { by: vera, at: day(1, 4) },
           submission: {
             by: vera,
             at: day(1, 11),
@@ -205,6 +207,39 @@ describe('App: projects → polis, users', () => {
         closed: { by: leader, at: day(1, 6) },
       },
     ]);
+  });
+
+  it('руководитель другой компании — отказ говорит, чей руководитель нужен', async () => {
+    const own = { name: 'open-school' };
+    const at = day(1, 2);
+    expectOk(await run(PolisModuleDef, 'registerPolis', own, VERA, at));
+    const input = { polisId, name: 'Портал', result: 'Работает' };
+    const started = { ...input, managerId: LEADER };
+    const created = expectOk(await act('createProject', started, LEADER, at));
+    const { projectId } = created as { projectId: string };
+    const plan = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
+
+    const denied = [
+      await act('createProject', { ...started, name: 'Касса' }, VERA, at),
+      await run(
+        PolisModuleDef,
+        'renamePolis',
+        { polisId, name: 'u7' },
+        VERA,
+        at,
+      ),
+      await act('addStage', { projectId, ...plan }, VERA, at),
+    ].map((res) => expectErr(res, 'ACCESS_DENIED').payload);
+
+    const lead = {
+      denyMessage: 'Это может только руководитель этой компании.',
+    };
+    expect(denied[0]).toMatchObject(lead);
+    expect(denied[1]).toMatchObject(lead);
+    expect(denied[2]).toMatchObject({
+      denyMessage:
+        'Это может только руководитель этой компании или ведущий проекта.',
+    });
   });
 
   it('компании нет — отказ «Полиса» как есть, проекта на диске нет', async () => {

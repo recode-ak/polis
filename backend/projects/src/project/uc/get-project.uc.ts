@@ -72,13 +72,17 @@ export class GetProjectUc extends UseCaseFromDef<
       managerLeft: !company.hasMember(managerId),
       closed: signed(closed),
       repos: repos.map((repo) => ({ ...repo, by: names.person(repo.by) })),
-      stages: stages.map(({ submission, acceptance, ...stage }) => ({
+      stages: stages.map((stage) => ({
         ...stage,
-        submission: signed(submission),
-        acceptance: signed(acceptance),
+        started: signed(stage.started),
+        returned: signed(stage.returned),
+        submission: signed(stage.submission),
+        acceptance: signed(stage.acceptance),
       })),
       dropped: dropped.map((stage) => ({
         ...stage,
+        started: signed(stage.started),
+        returned: signed(stage.returned),
         by: names.person(stage.by),
       })),
     });

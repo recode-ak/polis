@@ -90,7 +90,7 @@ describe('CorrectWordsUc', () => {
     stand.expectNothingWritten();
   });
 
-  it('свой день, автор или процент; пустой текст; таких слов не бывает — отказ', async () => {
+  it('свой день, автор или процент; пустой текст — отказ', async () => {
     stand.seed('submitted');
     const rejected = [
       ...REJECTED_FIELDS,
@@ -103,7 +103,27 @@ describe('CorrectWordsUc', () => {
         issue,
       ]);
     }
-    expectErr(await correct(VERA, { field: 'name' }), 'INPUT_VALIDATION');
+    stand.expectNothingWritten();
+  });
+
+  it('каких слов у записей не бывает или не сказано, какие, — отказ по-русски', async () => {
+    stand.seed('submitted');
+    const other = await correct(VERA, { field: 'name' });
+    expect(expectErr(other, 'INPUT_VALIDATION').payload.issues).toEqual([
+      {
+        path: 'field',
+        message: 'Нужно одно из: reason, ready, where, words',
+      },
+    ]);
+    const { field: _, ...unsaid } = VALID;
+    const missing = await uc.handle(unsaid, as(VERA), TEST_TRACE);
+    expect(expectErr(missing, 'INPUT_VALIDATION').payload.issues).toEqual([
+      {
+        path: 'field',
+        message:
+          'Не заполнено: Какие слова записи: причина, что готово, где посмотреть, слова приёмки или возврата',
+      },
+    ]);
     stand.expectNothingWritten();
   });
 

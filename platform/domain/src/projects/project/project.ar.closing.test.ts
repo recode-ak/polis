@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { ErrorOf, Result } from 'dmg-core';
+import type { Result } from 'dmg-core';
 import { expectErr, expectOk } from 'dmg-core/testing';
 import type { ProjectAr } from './project.ar';
 import {
@@ -11,6 +11,7 @@ import {
   LEADER,
   lastRecord,
   OLEG,
+  type ProjectError,
   repo,
   stageInput,
   submission,
@@ -22,7 +23,6 @@ import {
   withFirst,
   withStages,
 } from './project.ar.fixture';
-import type { ProjectErrors } from './project.errors';
 
 const reason = 'Заказчик передумал';
 const REPO = repo('github.com/recode-ak/polis');
@@ -120,8 +120,6 @@ describe('ProjectAr.stop', () => {
   );
 });
 
-type ProjectError = ErrorOf<(typeof ProjectErrors)[keyof typeof ProjectErrors]>;
-
 /** Действие и проект, где оно проходит, пока тот открыт. */
 type Action = readonly [
   build: () => ProjectAr,
@@ -173,7 +171,7 @@ const ACTIONS: Readonly<Record<string, Action>> = {
   ],
   acceptStage: [
     submitted,
-    (p) => p.acceptStage({ stage, words: 'да' }, LEADER, T4),
+    (p) => p.acceptStage({ stage, words: 'да', basis: 'own' }, LEADER, T4),
   ],
   returnStage: [
     submitted,
@@ -203,10 +201,12 @@ describe('закрытый проект больше не меняется', () 
     },
   );
 
-  it('закрыт — раньше, чем «стадии нет» и «ничего не меняется»', () => {
-    const project = create();
+  it('закрыт — раньше, чем «стадии нет», «нет заказчика» и «ничего не меняется»', () => {
+    const project = withFirst('submitted');
     expectOk(project.stop(reason, LEADER, T4));
+    const said = { stage, words: 'да', basis: 'customer' } as const;
     const late: Result<unknown, ProjectError>[] = [
+      project.acceptStage(said, LEADER, T4),
       project.startStage(9, VERA, T4),
       project.addStage({ ...stageInput('Проба'), before: 9 }, VERA, T4),
       project.changeDetails({ name: 'open-polis', reason }, LEADER, T4),
@@ -218,7 +218,7 @@ describe('закрытый проект больше не меняется', () 
   });
 
   it('слова исправляют и в нём: приёмку выполненного, причину остановки', () => {
-    const completed = allAccepted({ customer: 'Мастерские' });
+    const completed = allAccepted({ customer: 'Мастерские' }, 'customer');
     expectOk(completed.complete(LEADER, T4));
     const words = { record: 5, field: 'words', text: 'принята' } as const;
     expectOk(completed.correctWords(words, LEADER, T4 + 1));
@@ -252,7 +252,7 @@ describe('закрытый проект больше не меняется', () 
 
   it('заказчик прежних приёмок остаётся, сменить заказчика уже нельзя', () => {
     const project = withStages(['А', 'Б'], { customer: 'Мастерские' });
-    accept(project, 1);
+    accept(project, 1, { basis: 'customer' });
     const changed = { customer: 'Клиника', reason };
     expectOk(project.changeDetails(changed, LEADER, T3));
     expectOk(project.stop(reason, LEADER, T4));

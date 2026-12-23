@@ -116,7 +116,7 @@ describe('ChangeProjectUc', () => {
     stand.seed();
     const res = await change(VERA);
     expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
-      denyMessage: 'Это может только руководитель.',
+      denyMessage: 'Это может только руководитель этой компании.',
     });
     stand.expectNothingWritten();
   });

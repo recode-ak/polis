@@ -45,6 +45,8 @@ const NO_PROGRESS = {
 describe('ListProjectsUc', () => {
   it('гость видит открытый и остановленный: ход, срок, кто ведёт и кто закрыл', async () => {
     stand.seed('started', { customer: 'Мастерские' });
+    // Проект переносят дважды, стадию — раз: счёт у каждого свой.
+    const again = { due: '2028-04-01', reason };
     for (const day of ['02-15', '03-01']) {
       const moved = { stage: 1, due: `2027-${day}`, reason };
       const changed = { due: `2028-${day}`, reason };
@@ -53,6 +55,7 @@ describe('ListProjectsUc', () => {
         (p) => p.changeDetails(changed, LEADER, T0),
       );
     }
+    stand.given((p) => p.changeDetails(again, LEADER, T0));
     stand.seedOther({ at: T0 + 1 }, (p) => p.stop('Нет денег', LEADER, T1));
 
     expect(expectOk(await list())).toEqual([
@@ -63,8 +66,9 @@ describe('ListProjectsUc', () => {
         manager: vera,
         managerLeft: false,
         state: 'open',
-        due: '2028-03-01',
+        due: '2028-04-01',
         firstDue: '2028-02-15',
+        dueMoves: 2,
         progress: { ...NO_PROGRESS, total: 1, started: 1, dueMoves: 1 },
         nextDue: {
           stage: 1,
@@ -81,6 +85,7 @@ describe('ListProjectsUc', () => {
         managerLeft: false,
         state: 'stopped',
         closed: { by: leader, at: T1, reason: { text: 'Нет денег', at: T1 } },
+        dueMoves: 0,
         progress: NO_PROGRESS,
       },
     ]);
@@ -98,6 +103,7 @@ describe('ListProjectsUc', () => {
     const [project] = expectOk(await list());
 
     expect(project?.closed).toEqual({ by: leader, at: T1 });
+    expect(project?.lastAcceptedAt).toBe(T0);
     expect(project?.progress).toEqual({
       ...NO_PROGRESS,
       accepted: 1,
@@ -127,6 +133,7 @@ describe('ListProjectsUc', () => {
         'manager',
         'managerLeft',
         'state',
+        'dueMoves',
         'progress',
       ].sort(),
     );

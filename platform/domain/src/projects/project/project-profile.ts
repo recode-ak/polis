@@ -25,6 +25,7 @@ export class ProjectProfile {
       managerId,
       due,
       firstDue: due,
+      dueMoves: 0,
       repos: [],
       state: 'open',
       closed: undefined,
@@ -75,9 +76,11 @@ export class ProjectProfile {
     }
   }
 
+  /** Назвать срок впервые — не перенос; снять названный — перенос. */
   private change(record: RecordOf<'changed'>): void {
-    const { name, result, resultChangedAt, customer, due, firstDue } =
+    const { name, result, resultChangedAt, customer, due, firstDue, dueMoves } =
       this.current;
+    const isDueMoved = record.due !== undefined && firstDue !== undefined;
     this.update({
       name: record.name ?? name,
       result: record.result ?? result,
@@ -86,6 +89,7 @@ export class ProjectProfile {
       customer: renewed(record.customer, customer),
       due: renewed(record.due, due),
       firstDue: firstDue ?? record.due ?? undefined,
+      dueMoves: isDueMoved ? dueMoves + 1 : dueMoves,
     });
   }
 

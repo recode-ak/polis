@@ -82,6 +82,12 @@ export const ProjectErrors = ErrorDef.define('PROJECT', {
       'Начинают ту, что дальше, сдают ту, что идёт, принимают и возвращают сданную; меняют, переносят, делят и убирают, пока стадия не сдана. Принятая не возвращается: доделка — новая стадия.',
     payload: v.object({ stage: StageFields.stage, state: StageState }),
   },
+  CUSTOMER_ABSENT: {
+    kind: 'conflict',
+    label: 'У проекта нет заказчика',
+    description:
+      'Проект для себя: со слов заказчика стадию не принять. Принять можно своими, или сначала назвать заказчика.',
+  },
   RECORD_NOT_FOUND: {
     kind: 'not_found',
     label: 'Записи нет',

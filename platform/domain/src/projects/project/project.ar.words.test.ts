@@ -70,7 +70,8 @@ describe('ProjectAr.correctWords', () => {
   });
 
   it('слова приёмки: с чьих слов и чьей она была, не меняется', () => {
-    const project = withFirst('accepted', { customer: 'Мастерские' });
+    const customer = { customer: 'Мастерские' };
+    const project = withFirst('accepted', customer, 'customer');
     expectOk(correct(project, 6, 'words', 'принята по ошибке'));
     expect(stageOf(project, 1)?.acceptance).toEqual({
       by: LEADER,
@@ -83,6 +84,11 @@ describe('ProjectAr.correctWords', () => {
       basis: 'customer',
       customer: 'Мастерские',
     });
+
+    const own = withFirst('accepted', customer, 'own');
+    expectOk(correct(own, 6, 'words', 'со слов Мастерских'));
+    const { basis, customer: named } = stageOf(own, 1)?.acceptance ?? {};
+    expect([basis, named]).toEqual(['own', undefined]);
   });
 
   it('причина ушедшей из плана', () => {

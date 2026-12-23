@@ -49,7 +49,8 @@ describe('createPolisModule', () => {
 
       expect(await issuesOf({ extra: 1 })).toContainEqual({
         path: 'extra',
-        message: 'Такого поля нет; день и автора записи ставит система',
+        message:
+          'Такого поля нет: какие есть, сказано в описании операции; день и автора записи ставит система',
       });
       expect(await issuesOf('u7-dev')).toEqual([
         { path: '', message: 'Нужен объект с полями действия' },

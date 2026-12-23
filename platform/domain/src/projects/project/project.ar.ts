@@ -351,15 +351,18 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     return this.append({ kind: 'stageSubmitted', by, ...input }, at);
   }
 
-  /** Принята насовсем; заказчика этого дня запоминает запись. */
+  /** Принята насовсем; со слов заказчика — запись помнит, кем он был. */
   acceptStage(
-    { stage, words }: AcceptStage,
+    { stage, words, basis }: AcceptStage,
     by: string,
     at: Timestamp,
-  ): Result<void, MoveError> {
+  ): Result<void, MoveError | ErrorOf<typeof ProjectErrors.CUSTOMER_ABSENT>> {
     const submitted = this.expectStage(stage, ['submitted']);
     if (!submitted.ok) return submitted;
-    const { customer } = this.profile();
+    const customer = basis === 'customer' ? this.profile().customer : undefined;
+    if (basis === 'customer' && customer === undefined) {
+      return ProjectErrors.CUSTOMER_ABSENT.err();
+    }
     return this.append(
       { kind: 'stageAccepted', by, stage, words, customer },
       at,
@@ -414,6 +417,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       progress: plan.progress(),
       nextDue: now.state === 'open' ? plan.nextDue() : undefined,
       lastMoveAt: plan.lastMoveAt(),
+      lastAcceptedAt: plan.lastAcceptedAt(),
     };
   }
 

@@ -1,7 +1,9 @@
 import { expect } from 'bun:test';
+import type { ErrorOf } from 'dmg-core';
 import { expectOk, testUuid } from 'dmg-core/testing';
 import { ProjectAr } from './project.ar';
-import type { StageState } from './project.state';
+import type { ProjectErrors } from './project.errors';
+import type { AcceptanceBasis, StageState } from './project.state';
 import { RepoAddress } from './repo-address';
 
 export const ID = testUuid('project');
@@ -17,6 +19,11 @@ export const T2 = Date.UTC(2027, 0, 12);
 export const T3 = Date.UTC(2027, 1, 3);
 /** После всего, что записал стенд. */
 export const T4 = Date.UTC(2027, 1, 5);
+
+/** Любой отказ проекта. */
+export type ProjectError = ErrorOf<
+  (typeof ProjectErrors)[keyof typeof ProjectErrors]
+>;
 
 /** Адрес, который разбирается. */
 export const repo = (said: string): RepoAddress => {
@@ -82,32 +89,43 @@ export const submission = (stage: number) => ({
 });
 
 /** Проект из двух стадий, где у первой названное состояние. */
-export const withFirst = (state: StageState, extra = {}) => {
+export const withFirst = (
+  state: StageState,
+  extra = {},
+  basis: AcceptanceBasis = 'own',
+) => {
   const project = withStages(['Замысел', 'Показ'], extra);
   if (state === 'next') return project;
   expectOk(project.startStage(1, VERA, T1));
   if (state === 'started') return project;
   expectOk(project.submitStage(submission(1), VERA, T2));
   if (state === 'submitted') return project;
-  const accepted = { stage: 1, words: 'всё понятно' };
+  const accepted = { stage: 1, words: 'всё понятно', basis };
   expectOk(project.acceptStage(accepted, LEADER, T3));
   project.pullEvents();
   return project;
 };
 
 /** Проект, где приняты все стадии: их одна. */
-export const allAccepted = (extra = {}) => {
+export const allAccepted = (extra = {}, basis: AcceptanceBasis = 'own') => {
   const project = withStages(['Замысел'], extra);
-  accept(project, 1);
+  accept(project, 1, { basis });
   project.pullEvents();
   return project;
 };
 
 /** Стадию начали, сдали и приняли. */
-export function accept(project: ProjectAr, stage: number, at = T3) {
+export function accept(
+  project: ProjectAr,
+  stage: number,
+  {
+    at = T3,
+    basis = 'own',
+  }: { readonly at?: number; readonly basis?: AcceptanceBasis } = {},
+) {
   expectOk(project.startStage(stage, VERA, at));
   expectOk(project.submitStage(submission(stage), VERA, at));
-  expectOk(project.acceptStage({ stage, words: 'да' }, LEADER, at));
+  expectOk(project.acceptStage({ stage, words: 'да', basis }, LEADER, at));
 }
 
 /** Номера и имена стадий в том порядке, в котором их делают. */

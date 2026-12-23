@@ -27,7 +27,11 @@ const VALID = {
   projectId: PROJECT,
   stage: 1,
   words: 'Всё понятно.\nДелаем дальше',
+  basis: 'own',
 };
+
+const BASIS =
+  'Как приняли: customer — со слов заказчика, own — проверили сами. Говорит принявший, система не проверяет';
 
 const accept = (by = LEADER, input: object = {}) =>
   uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
@@ -36,7 +40,8 @@ describe('AcceptStageUc', () => {
   it('принята со слов заказчика: слова, автор и день; событие', async () => {
     stand.seed('submitted', { customer: 'Мастерские' });
 
-    expect(expectOk(await accept())).toEqual({});
+    const said = { basis: 'customer' };
+    expect(expectOk(await accept(LEADER, said))).toEqual({});
 
     const project = stand.repo.restoredOrThrow(PROJECT);
     expect(project.snapshot().records.at(-1)).toMatchObject({
@@ -53,6 +58,41 @@ describe('AcceptStageUc', () => {
     expect(stand.polis.received.map(({ input }) => input)).toEqual([
       { polisId: POLIS },
     ]);
+  });
+
+  it('заказчик есть, а проверили сами — в записи его нет', async () => {
+    stand.seed('submitted', { customer: 'Мастерские' });
+
+    expectOk(await accept());
+
+    const project = stand.repo.restoredOrThrow(PROJECT);
+    expect(project.details().stages[0]?.acceptance).toMatchObject({
+      basis: 'own',
+      customer: undefined,
+    });
+  });
+
+  it('со слов заказчика, которого нет, — PROJECT_CUSTOMER_ABSENT', async () => {
+    stand.seed('submitted');
+    const res = await accept(LEADER, { basis: 'customer' });
+    expectErr(res, 'PROJECT_CUSTOMER_ABSENT');
+    stand.expectNothingWritten();
+  });
+
+  it('как приняли, не сказано или сказано иначе — отказ ввода', async () => {
+    stand.seed('submitted', { customer: 'Мастерские' });
+    const { basis: _, ...unsaid } = VALID;
+    const missing = await uc.handle(unsaid, as(LEADER), TEST_TRACE);
+    expect(expectErr(missing, 'INPUT_VALIDATION').payload.issues).toEqual([
+      { path: 'basis', message: `Не заполнено: ${BASIS}` },
+    ]);
+    for (const basis of ['leader', '', null]) {
+      const res = await accept(LEADER, { basis });
+      expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
+        { path: 'basis', message: 'Нужно одно из: customer, own' },
+      ]);
+    }
+    stand.expectNothingWritten();
   });
 
   it('свой день, автор, заказчик или процент; слов нет — отказ', async () => {
@@ -81,7 +121,7 @@ describe('AcceptStageUc', () => {
     stand.seed('submitted');
     const res = await accept(VERA);
     expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
-      denyMessage: 'Это может только руководитель.',
+      denyMessage: 'Это может только руководитель этой компании.',
     });
     stand.expectNothingWritten();
   });

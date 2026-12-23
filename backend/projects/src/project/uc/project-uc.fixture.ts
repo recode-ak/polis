@@ -43,7 +43,8 @@ const NAMES: Readonly<Record<string, string>> = {
   [OLEG]: 'Олег',
 };
 
-const NO_FIELD = 'Такого поля нет; день и автора записи ставит система';
+const NO_FIELD =
+  'Такого поля нет: какие есть, сказано в описании операции; день и автора записи ставит система';
 
 /** Поле, которого у действия нет, и ответ на него. */
 export const noField = (path: string) => ({
@@ -119,7 +120,11 @@ export class ProjectUcStand {
   }
 
   /** Проект Веры с одной стадией в названном состоянии — записан раньше. */
-  seed(state: Reached = 'next', extra: { customer?: string } = {}): ProjectAr {
+  seed(
+    state: Reached = 'next',
+    extra: { customer?: string } = {},
+    basis: 'customer' | 'own' = 'own',
+  ): ProjectAr {
     const input = {
       uuid: PROJECT,
       polisId: POLIS,
@@ -137,7 +142,8 @@ export class ProjectUcStand {
       expectOk(project.submitStage(done, VERA, T0));
     }
     if (state === 'accepted') {
-      expectOk(project.acceptStage({ stage: 1, words: 'да' }, LEADER, T0));
+      const accepted = { stage: 1, words: 'да', basis };
+      expectOk(project.acceptStage(accepted, LEADER, T0));
     }
     this.repo.seed(project.snapshot());
     return project;

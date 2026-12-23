@@ -18,7 +18,7 @@ export type ProjectRecordCtx = Pick<ProjectCtx, 'project'> & {
 const canLead = Rule.of({
   name: 'canLead',
   label: 'Руководитель компании',
-  denyMessage: 'Это может только руководитель.',
+  denyMessage: 'Это может только руководитель этой компании.',
   check: (subject: { readonly uuid: string }, { company }: CompanyCtx) =>
     company.isLedBy(subject.uuid),
 });
@@ -45,7 +45,8 @@ export const ProjectPolicy = PolicyDef.define({
       {
         name: 'canManage',
         label: 'Руководитель компании или ведущий проекта',
-        denyMessage: 'Это может только руководитель или ведущий проекта.',
+        denyMessage:
+          'Это может только руководитель этой компании или ведущий проекта.',
       },
       canLead,
       isManager,

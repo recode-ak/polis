@@ -16,6 +16,7 @@ const LEADER = testUuid('nurbolat');
 const T0 = Date.UTC(2026, 11, 23);
 const [U1, U2, U3] = [testUuid(1), testUuid(2), testUuid(3)];
 const [POLIS, OTHER] = [testUuid('polis'), testUuid('other')];
+const ACCEPTED = { stage: 1, words: 'да', basis: 'own' } as const;
 
 const create = (uuid: string, polisId = POLIS) =>
   expectOk(
@@ -82,7 +83,7 @@ const full = () => {
   const fixed = { record: 4, field: 'reason', text: 'иначе' } as const;
   expectOk(project.correctWords(fixed, LEADER, T0));
   expectOk(project.submitStage(done, LEADER, T0));
-  expectOk(project.acceptStage({ stage: 1, words: 'да' }, LEADER, T0));
+  expectOk(project.acceptStage(ACCEPTED, LEADER, T0));
   const cleared = { name: 'polis', customer: 'Мастерские', due: '2027-06-01' };
   expectOk(project.changeDetails({ ...cleared, reason }, LEADER, T0));
   const nobody = { customer: null, due: null, reason };
@@ -104,7 +105,7 @@ const completed = () => {
   expectOk(project.startStage(1, LEADER, T0));
   const done = { stage: 1, ready: 'Текст', where: 'docs/concept.md' };
   expectOk(project.submitStage(done, LEADER, T0));
-  expectOk(project.acceptStage({ stage: 1, words: 'да' }, LEADER, T0));
+  expectOk(project.acceptStage(ACCEPTED, LEADER, T0));
   expectOk(project.complete(LEADER, T0));
   return project.snapshot();
 };

@@ -54,14 +54,14 @@ $P call polis.describePolis --user $U --input '{"polisId":"<polisId>","descripti
 $P call polis.correctBasis --user $U --input '{"polisId":"<polisId>","record":3,"basis":"ведёт стадию 2 и дизайн"}'
 ```
 
-Проекты: ведёт любой член компании — `managerId`; заказчика и срока может не быть. Стадию называют номером из ответа `addStage`, запись истории — её `no`:
+Проекты: ведёт любой член компании — `managerId`; заказчика и срока может не быть. Стадию называют номером из ответа `addStage`, запись истории — её `no`. Как приняли, говорит руководитель, `basis`: `customer` — со слов заказчика, `own` — проверили сами:
 
 ```bash
 $P call projects.createProject --user $U --input "{\"polisId\":\"<polisId>\",\"name\":\"open-polis\",\"result\":\"Компания живёт по принципам полиса\",\"managerId\":\"$U\",\"customer\":\"частная клиника\",\"due\":\"2027-06-01\"}"   # ответ — projectId
 $P call projects.addStage --user $U --input '{"projectId":"<projectId>","name":"Замысел","result":"Описано, что строим","check":"Прочитать описание"}'
 $P call projects.startStage --user $U --input '{"projectId":"<projectId>","stage":1}'
 $P call projects.submitStage --user $U --input '{"projectId":"<projectId>","stage":1,"ready":"Описание готово","where":"docs/index.md"}'
-$P call projects.acceptStage --user $U --input '{"projectId":"<projectId>","stage":1,"words":"посмотрела, всё понятно"}'
+$P call projects.acceptStage --user $U --input '{"projectId":"<projectId>","stage":1,"basis":"customer","words":"посмотрела, всё понятно"}'
 $P call projects.getProject --input '{"projectId":"<projectId>"}'
 $P call projects.listProjects --input '{"polisId":"<polisId>"}'
 $P call projects.getProjectHistory --input '{"projectId":"<projectId>"}'

@@ -13,7 +13,8 @@ const issues = (input: unknown) =>
     .safeParse(schema, input)
     .issues?.map((issue) => [v.getDotPath(issue), issue.message]);
 
-const NO_FIELD = 'Такого поля нет; день и автора записи ставит система';
+const NO_FIELD =
+  'Такого поля нет: какие есть, сказано в описании операции; день и автора записи ставит система';
 
 describe('actionInput', () => {
   it('поля на месте, необязательное не названо — вход принят', () => {

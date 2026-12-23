@@ -98,7 +98,8 @@ describe('DisconnectRepoUc', () => {
     seed();
     const res = await disconnect(OLEG);
     expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
-      denyMessage: 'Это может только руководитель или ведущий проекта.',
+      denyMessage:
+        'Это может только руководитель этой компании или ведущий проекта.',
     });
     stand.expectNothingWritten();
   });

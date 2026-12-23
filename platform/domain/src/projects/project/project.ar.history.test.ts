@@ -24,7 +24,8 @@ const reason = 'Ждём тексты';
 
 describe('ProjectAr.history', () => {
   it('записи по порядку; слова — объектом, заказчик приёмки — на месте', () => {
-    const project = withFirst('accepted', { customer: 'Мастерские' });
+    const customer = { customer: 'Мастерские' };
+    const project = withFirst('accepted', customer, 'customer');
 
     const history = project.history();
 

@@ -42,7 +42,7 @@
   - подпись имён — `PeopleNames` из `backend/polis/src/polis/people-names.ts`, от формы `{ uuid, name }`, без импорта домена.
 - **Не выносим** исправление слов: в «Полисе» прежняя редакция лежит внутри записи, здесь — своей записью; совпадает только намерение.
 - **Образец** — модуль «Полис»; заготовки — `bunx dmg-core gen module|aggregate|uc`.
-- **Долг:** C-DEBT-2 (два процесса) распространяется на новое хранилище; D-DEBT-1 (длина текста) — на новые поля, его «Суть» дополняем. Триггеры не срабатывают.
+- **Долг:** C-DEBT-2 (два процесса) распространяется на новое хранилище; D-DEBT-1 (длина текста) — на новые поля, его «Суть» дополняем. Триггеры не срабатывают. Заведён этой работой C-DEBT-4: добавление записи в историю повторено в двух агрегатах.
 
 ## Устройство
 
@@ -60,6 +60,8 @@
 | `project-history.ts` | записи для чтения; `was` — по плану до записи |
 | `repo-address.ts` | адрес репозитория в одном виде |
 | `project.policy.ts`, `project.rules.ts` | права и правила |
+| `company.ts` | руководитель и члены по ответу «Полиса» |
+| `project.ar.types.ts` | формы входа и ответа агрегата |
 
 **Записи.** У каждой — `kind`, `no`, `at`, `by`.
 
@@ -74,7 +76,7 @@
 | `stageSplit`, `stageRemoved` | `stage`, `reason`; части разделённой — следом, записями `stageAdded` |
 | `stageStarted` | `stage` |
 | `stageSubmitted` | `stage`, `ready`, `where` |
-| `stageAccepted` | `stage`, `words`, `customer?` — имя заказчика на этот день; нет — «своими» |
+| `stageAccepted` | `stage`, `words`, `customer?` — имя заказчика на этот день, если приняли с его слов; нет — «своими» |
 | `stageReturned` | `stage`, `words` |
 | `repoConnected` | `repo` |
 | `repoDisconnected` | `repo`, `reason` |
@@ -84,7 +86,9 @@
 **Как считается.**
 
 - Перенос — смена срока у стадии, где он хоть раз был назван: убрать срок и назвать позже — два переноса, первый срок виден. Части берут оба срока у разделённой.
+- Перенос срока самого проекта — так же, по `changed`, где есть `due`; счёт у него свой.
 - «Добавлено после начала» — `stageAdded` без `splitFrom` после первой `stageStarted`.
+- Начало стадии — её `stageStarted`, возврат этого дня не меняет; возврат — последняя `stageReturned` и их число. Оба остаются у стадии и после новой сдачи, приёмки и ухода из плана.
 - Последний ход — последняя из начала, сдачи, приёмки, возврата.
 - Нынешние слова — последняя `wordsCorrected` этой записи и поля, нет — сама запись.
 
@@ -124,28 +128,32 @@
 | `splitStage` | `parts` — от двух: `name`, `result`, `check`; `reason` | `stages` |
 | `removeStage` | `reason` | |
 | `startStage`; `submitStage` | —; `ready`, `where` | |
-| `acceptStage`, `returnStage` | `words` | |
+| `acceptStage` | `basis` — `customer` (со слов заказчика) или `own` (проверили сами), обязательно: говорит принявший (154); `words` | |
+| `returnStage` | `words` | |
 | `connectRepo`; `disconnectRepo` | `repo`; `repo`, `reason` | |
 | `correctWords` | `record`, `field` (`reason`, `ready`, `where`, `words`), `text` | |
-| `listProjects` | `polisId` | массив в порядке заведения: `projectId`, `name`, `customer?`, `manager`, `managerLeft`, `state`, `closed?`, `due?`, `firstDue?`, `progress`, `nextDue?` (непринятая стадия с самым ранним сроком: `stage`, `name`, `due`, `firstDue`), `lastMoveAt?` |
+| `listProjects` | `polisId` | массив в порядке заведения: `projectId`, `name`, `customer?`, `manager`, `managerLeft`, `state`, `closed?`, `due?`, `firstDue?`, `dueMoves`, `progress`, `nextDue?` (непринятая стадия с самым ранним сроком: `stage`, `name`, `due`, `firstDue`; у закрытого проекта нет), `lastMoveAt?`, `lastAcceptedAt?` |
 | `getProject` | `projectId` | ниже |
-| `getProjectHistory` | `projectId`, `since?` — миг: начало дня знает клиент | записи: номер, вид, время, автор, содержание; у `changed`, `managerAssigned`, `stageChanged`, `stageDueMoved`, `wordsCorrected` — `was`: что было, посчитано по прежним записям; у `changed` заказчика или срока не было — `null`, нет поля — его не меняли |
+| `getProjectHistory` | `projectId`, `since?` — миг: начало дня знает клиент | `records` — записи: номер, вид, время, автор, содержание; у `changed`, `managerAssigned`, `stageChanged`, `stageDueMoved`, `wordsCorrected` — `was`: что было, посчитано по прежним записям; у `changed` заказчика или срока не было — `null`, нет поля — его не меняли. Срок сняли: у проекта `due` — `null`, у стадии поля `due` нет |
 
-**`getProject`:** `projectId`, компания, `name`, `result` и день его правки `resultChangedAt?`, `customer?` (нет — «для себя»), `manager` и `managerLeft`, `due?`, `firstDue?`, `state` (`open`, `completed`, `stopped`) и закрытие `closed?` (`by`, `at`, `reason?`), `progress` (`accepted`, `total`, `submitted`, `started`, `addedAfterStart`, `removed`, `split`, `dueMoves`), `lastMoveAt?`, `lastAcceptedAt?`, `repos` (`repo`, `by`, `at`), `stages`, `dropped`.
+**`getProject`:** `projectId`, компания, `since` — день заведения, `name`, `result` и день его правки `resultChangedAt?`, `customer?` (нет — «для себя»), `manager` и `managerLeft`, `due?`, `firstDue?`, `dueMoves` — сколько раз переносили или снимали срок самого проекта, от 0, `state` (`open`, `completed`, `stopped`) и закрытие `closed?` (`by`, `at`, `reason?`), `progress` (`accepted`, `total`, `submitted`, `started`, `addedAfterStart`, `removed`, `split`, `dueMoves` — только стадий), `lastMoveAt?`, `lastAcceptedAt?`, `repos` (`repo`, `by`, `at`; у закрытого — те, что были в день закрытия: они уже свободны), `stages`, `dropped`.
 
-**Стадия:** `stage`, `name`, `result`, `check`, `state` (`next`, `started`, `submitted`, `accepted`), `due?`, `firstDue?`, `changedAt?`, `splitFrom?`; `submission?` — у сданной и принятой: кто, когда, `ready`, `where`; вернули — уходит до новой сдачи, замечание — в истории; `acceptance?` — кто, когда, `words`, `basis` (`customer`, `own`), `customer?`.
+**Стадия:** `stage`, `name`, `result`, `check`, `state` (`next`, `started`, `submitted`, `accepted`), `due?`, `firstDue?`, `changedAt?`, `splitFrom?`; `started?` — кто и когда начал; `submission?` — у сданной и принятой: кто, когда, `ready`, `where`; вернули — уходит до новой сдачи, прежняя — в истории; `returned?` — `times`, сколько раз возвращали, и последний возврат: кто, когда, `words`; `acceptance?` — кто, когда, `words`, `basis` (`customer`, `own`) — как сказал принявший, `customer?` — с чьих слов, только при `customer`.
 
-**Убранная или разделённая** (`dropped`, в порядке ухода): `stage`, `name`, `result`, `check`, `due?`, `firstDue?`, `changedAt?`, `splitFrom?`, `state` (`removed`, `split`), `by`, `at`, `reason`.
+**Убранная или разделённая** (`dropped`, в порядке ухода): `stage`, `name`, `result`, `check`, `due?`, `firstDue?`, `changedAt?`, `splitFrom?`, `started?`, `returned?`, `state` (`removed`, `split`), `by`, `at`, `reason`.
 
 **Слова, которые можно исправить** (сдача, приёмка, возврат, причины), в ответе — объект `{ text, at, previous? }`, `previous` появляется в Ф2 вместе с `correctWords`: `at` — день этой редакции, `previous` — прежние от старой к новой, каждая `{ text, at }`. Остальные тексты — строки: их меняют `changeProject` и `changeStage`, прежнее видно в истории.
 
-**Отказы** — группа `PROJECT`: нет проекта, стадии, записи; имя или репозиторий занят; ведущий не член; стадия не в том состоянии (с нынешним); проект закрыт; приняты не все; ничего не меняется; у записи нет таких слов; адрес репозитория не разобрать; репозиторий у проекта не подключён. Отказ «Полиса» `POLIS_NOT_FOUND` проходит как есть, сбой — `SERVER_INTERNAL`; в обоих случаях ничего не записано.
+**Отказы** — группа `PROJECT`: нет проекта, стадии, записи; имя или репозиторий занят; ведущий не член; стадия не в том состоянии (с нынешним); проект закрыт; приняты не все; ничего не меняется; у записи нет таких слов; адрес репозитория не разобрать; репозиторий у проекта не подключён; принимают со слов заказчика, а его у проекта нет. Отказ «Полиса» `POLIS_NOT_FOUND` проходит как есть, сбой — `SERVER_INTERNAL`; в обоих случаях ничего не записано.
+
+**Порядок отказов:** право → адрес репозитория, занятое имя или репозиторий, членство ведущего → сам проект. Поэтому у закрытого проекта «закрыт» приходит после них. «Нет заказчика» — последним: после «закрыт» и состояния стадии.
 
 ### Прикладной слой — `backend/projects/`
 
 По классу на операцию, хранилище `projects.project.json` в `APP_DATA_DIR`.
 
 - **Команда зовёт `getPolis` один раз,** в `load`; `correctWords` — ни разу. Членство сверено на этот миг: человек вышел через секунду — запись остаётся, она о том, что было.
+- Общий контекст прав команд над проектом — `project-access.ts`.
 - Чтения зовут `getPolis` и `getPeople` по разу, в `fetch`: имена — от справочника, вышел ли ведущий — от «Полиса». `getProjectHistory` — только `getPeople`: «Полис» спросить не о чем.
 
 ## Фазы
@@ -199,6 +207,8 @@
 | день срока | строка `ГГГГ-ММ-ДД`, прошедший — можно | поле платформы, когда появится |
 | репозитории, разные только регистром или портом | считаем одним | различать у названных хостов |
 | одинаковые имена стадий | можно: стадию называет номер | правило в агрегате |
+| отказ у закрытого проекта, когда не годится и сам ввод | «закрыт» — последним: раньше «имя занято», «репозиторий занят», «адрес не разобрать», «новый ведущий не член» | правило «проект открыт» первым |
+| стадию вернули — что с прежней сдачей | уходит из ответа до новой сдачи, остаётся в истории; у стадии видны последний возврат и их число | убрать `returned` |
 
 ## Вердикты
 

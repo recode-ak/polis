@@ -1,5 +1,6 @@
 import type { Timestamp } from 'dmg-core';
 import type {
+  AcceptanceBasis,
   ProjectRecordVo,
   ProjectStanding,
   RecordOf,
@@ -84,8 +85,12 @@ export type SubmitStage = {
   readonly where: string;
 };
 
-/** Приёмка: какая стадия и с какими словами. */
-export type AcceptStage = { readonly stage: number; readonly words: string };
+/** Приёмка: какая стадия, с какими словами и с чьих слов. */
+export type AcceptStage = {
+  readonly stage: number;
+  readonly words: string;
+  readonly basis: AcceptanceBasis;
+};
 
 /** Возврат сданной: какая стадия и что доделать. */
 export type ReturnStage = { readonly stage: number; readonly words: string };
@@ -108,10 +113,30 @@ export type StageAcceptance = {
   readonly by: string;
   readonly at: Timestamp;
   readonly words: Words;
-  /** Со слов заказчика или своими. */
-  readonly basis: 'customer' | 'own';
-  /** Заказчик на день приёмки. */
+  /** Со слов заказчика или своими: так сказал принявший. */
+  readonly basis: AcceptanceBasis;
+  /** Заказчик на день приёмки; приняли своими — нет. */
   readonly customer: string | undefined;
+};
+
+/** Кто и когда начал стадию. */
+export type StageStart = { readonly by: string; readonly at: Timestamp };
+
+/** Последний возврат стадии и сколько их было. */
+export type StageReturn = {
+  readonly times: number;
+  readonly by: string;
+  readonly at: Timestamp;
+  /** Что доделать. */
+  readonly words: Words;
+};
+
+/** Кто начал и что вернули: и у той, что в плане, и у ушедшей. */
+type StagePath = {
+  /** Возврат его не меняет. */
+  readonly started?: StageStart;
+  /** Остаётся и после новой сдачи и приёмки. */
+  readonly returned?: StageReturn;
 };
 
 /** Что стадия обещает и к какому дню: и у той, что в плане, и у ушедшей. */
@@ -130,20 +155,22 @@ type StagePromise = {
 };
 
 /** Стадия сейчас. */
-export type ProjectStage = StagePromise & {
-  readonly state: StageState;
-  /** Есть, пока стадия сдана или принята; вернули — уходит. */
-  readonly submission?: StageSubmission;
-  readonly acceptance?: StageAcceptance;
-};
+export type ProjectStage = StagePromise &
+  StagePath & {
+    readonly state: StageState;
+    /** Есть, пока стадия сдана или принята; вернули — уходит. */
+    readonly submission?: StageSubmission;
+    readonly acceptance?: StageAcceptance;
+  };
 
 /** Стадия, которая ушла из плана: кто, когда и почему. */
-export type DroppedStage = StagePromise & {
-  readonly state: 'removed' | 'split';
-  readonly by: string;
-  readonly at: Timestamp;
-  readonly reason: Words;
-};
+export type DroppedStage = StagePromise &
+  StagePath & {
+    readonly state: 'removed' | 'split';
+    readonly by: string;
+    readonly at: Timestamp;
+    readonly reason: Words;
+  };
 
 /** Счёт стадий плана по состояниям и счёт перемен плана. */
 export type ProjectProgress = {
@@ -185,6 +212,8 @@ export type ProjectNow = {
   readonly due: string | undefined;
   /** Первый названный срок: остаётся, даже когда срок сняли. */
   readonly firstDue: string | undefined;
+  /** Переносы срока проекта; назвать впервые — не перенос. */
+  readonly dueMoves: number;
   readonly repos: readonly ConnectedRepo[];
   readonly state: ProjectStanding;
   readonly closed: ProjectClosing | undefined;
@@ -205,6 +234,7 @@ export type ProjectSummary = Omit<
   readonly progress: ProjectProgress;
   readonly nextDue: NextDue | undefined;
   readonly lastMoveAt: Timestamp | undefined;
+  readonly lastAcceptedAt: Timestamp | undefined;
 };
 
 /** Проект сейчас. */

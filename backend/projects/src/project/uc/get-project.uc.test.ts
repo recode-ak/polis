@@ -30,10 +30,11 @@ const get = (input: object = {}) =>
 
 const leader = { personId: LEADER, name: 'Нурболат' };
 const vera = { personId: VERA, name: 'Вера' };
+const oleg = { personId: OLEG, name: 'Олег' };
 
 describe('GetProjectUc', () => {
   it('гость видит проект целиком: люди — с именами, компания — тоже', async () => {
-    stand.seed('accepted', { customer: 'Мастерские' });
+    stand.seed('accepted', { customer: 'Мастерские' }, 'customer');
 
     expect(expectOk(await get())).toEqual({
       projectId: PROJECT,
@@ -45,6 +46,7 @@ describe('GetProjectUc', () => {
       manager: vera,
       managerLeft: false,
       state: 'open',
+      dueMoves: 0,
       repos: [],
       progress: {
         accepted: 1,
@@ -65,6 +67,7 @@ describe('GetProjectUc', () => {
           result: 'Текст',
           check: 'Прочесть',
           state: 'accepted',
+          started: { by: vera, at: T0 },
           submission: {
             by: vera,
             at: T0,
@@ -101,7 +104,7 @@ describe('GetProjectUc', () => {
         stage: 2,
         ...extra,
         state: 'removed',
-        by: { personId: OLEG, name: 'Олег' },
+        by: oleg,
         at: T1,
         reason: { text: 'Не нужен', at: T1 },
       },
@@ -113,6 +116,33 @@ describe('GetProjectUc', () => {
     });
   });
 
+  it('начал один, вернул другой — имена свои; у ушедшей из плана — тоже', async () => {
+    stand.seed('started');
+    const done = { stage: 1, ready: 'Текст', where: 'docs/a.md' };
+    const back = { stage: 1, words: 'Нет цен' };
+    stand.given(
+      (p) => p.submitStage(done, VERA, T0),
+      (p) => p.returnStage(back, OLEG, T1),
+    );
+    const path = {
+      started: { by: vera, at: T0 },
+      returned: {
+        times: 1,
+        by: oleg,
+        at: T1,
+        words: { text: 'Нет цен', at: T1 },
+      },
+    };
+
+    const [stage] = expectOk(await get()).stages;
+    expect(stage).toMatchObject({ state: 'started', ...path });
+
+    const removed = { stage: 1, reason: 'Не нужна' };
+    stand.given((p) => p.removeStage(removed, LEADER, T1));
+    const [gone] = expectOk(await get()).dropped;
+    expect(gone).toMatchObject({ state: 'removed', by: leader, ...path });
+  });
+
   it('чего нет, того нет и в ответе: срок, заказчик, ход, сдача', async () => {
     stand.seed();
     const project = JSON.parse(JSON.stringify(expectOk(await get())));
@@ -121,7 +151,8 @@ describe('GetProjectUc', () => {
       expect(project).not.toHaveProperty(field);
     }
     const ofStage = ['due', 'firstDue', 'changedAt', 'splitFrom'];
-    for (const field of [...ofStage, 'submission', 'acceptance']) {
+    const ofPath = ['started', 'returned', 'submission', 'acceptance'];
+    for (const field of [...ofStage, ...ofPath]) {
       expect(project.stages[0]).not.toHaveProperty(field);
     }
   });
@@ -142,7 +173,8 @@ describe('GetProjectUc', () => {
       resultChangedAt: T0,
       due: '2027-06-01',
       firstDue: '2027-05-01',
-      repos: [{ repo: REPO, by: { personId: OLEG, name: 'Олег' }, at: T0 }],
+      dueMoves: 1,
+      repos: [{ repo: REPO, by: oleg, at: T0 }],
       state: 'stopped',
       closed: { by: leader, at: T1, reason: { text: 'Нет денег', at: T1 } },
     });

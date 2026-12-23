@@ -66,7 +66,7 @@ describe('CompleteProjectUc', () => {
     stand.seed('accepted');
     const res = await complete(VERA);
     expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
-      denyMessage: 'Это может только руководитель.',
+      denyMessage: 'Это может только руководитель этой компании.',
     });
     stand.expectNothingWritten();
   });

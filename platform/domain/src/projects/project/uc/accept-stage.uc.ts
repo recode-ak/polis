@@ -6,13 +6,13 @@ import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
-import { ProjectState, StageFields } from '../project.state';
+import { AcceptanceBasis, ProjectState, StageFields } from '../project.state';
 
 export const AcceptStageUcDef = UseCaseDef.define({
   name: 'acceptStage',
   label: 'Принять стадию',
   description:
-    'Принимает сданную стадию насовсем: откатить нельзя, доделка — новая стадия. Со слов заказчика или своими, ставит система: есть у проекта заказчик в этот день — с его слов. Это заявляет руководитель, система слов не проверяет. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
+    'Принимает сданную стадию насовсем: откатить нельзя, доделка — новая стадия. Со слов заказчика или проверили сами — говорит руководитель, система слов не проверяет. Заказчик сказал раньше — об этом в словах: день приёмки — день записи. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
   type: 'command',
   aggregate: ProjectArDef,
   callers: ['user'],
@@ -23,6 +23,7 @@ export const AcceptStageUcDef = UseCaseDef.define({
     projectId: ProjectState.entries.uuid,
     stage: StageFields.stage,
     words: StageFields.words,
+    basis: AcceptanceBasis,
   }),
   output: v.object({}),
   errors: [
@@ -31,6 +32,7 @@ export const AcceptStageUcDef = UseCaseDef.define({
     ProjectErrors.CLOSED,
     ProjectErrors.STAGE_NOT_FOUND,
     ProjectErrors.STAGE_WRONG_STATE,
+    ProjectErrors.CUSTOMER_ABSENT,
   ],
   emits: [ProjectEvents.stageAccepted],
 });

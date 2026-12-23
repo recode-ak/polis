@@ -5,6 +5,7 @@ import type {
   ProjectProgress,
   ProjectStage,
   StageAcceptance,
+  StageReturn,
 } from './project.ar.types';
 import type { ProjectRecordVo, RecordOf, StageState } from './project.state';
 import { ProjectTexts } from './project-texts';
@@ -112,10 +113,12 @@ export class ProjectPlan {
       case 'stageRemoved':
         this.drop(record, 'removed');
         break;
-      case 'stageStarted':
+      case 'stageStarted': {
+        const { by, at } = record;
         this.begun = true;
-        this.move(record, { state: 'started' });
+        this.move(record, { state: 'started', started: { by, at } });
         break;
+      }
       case 'stageSubmitted': {
         const { by, at } = record;
         const ready = this.texts.words(record, 'ready');
@@ -132,7 +135,11 @@ export class ProjectPlan {
         this.acceptedAt = record.at;
         break;
       case 'stageReturned':
-        this.move(record, { state: 'started', submission: undefined });
+        this.move(record, {
+          state: 'started',
+          submission: undefined,
+          returned: this.returnOf(record),
+        });
         break;
     }
   }
@@ -143,6 +150,13 @@ export class ProjectPlan {
     const words = this.texts.words(record, 'words');
     const basis = customer === undefined ? 'own' : 'customer';
     return { by, at, words, basis, customer };
+  }
+
+  private returnOf(record: RecordOf<'stageReturned'>): StageReturn {
+    const { by, at } = record;
+    const words = this.texts.words(record, 'words');
+    const before = this.stage(record.stage)?.returned?.times ?? 0;
+    return { times: before + 1, by, at, words };
   }
 
   private move(mark: StageMark, change: Partial<ProjectStage>): void {
@@ -198,8 +212,8 @@ export class ProjectPlan {
     const reason = this.texts.words(record, 'reason');
     const stage = this.stage(record.stage);
     if (!stage) return;
-    const { submission: _, acceptance: __, ...promise } = stage;
-    this.gone = [...this.gone, { ...promise, state, by, at, reason }];
+    const { submission: _, acceptance: __, ...kept } = stage;
+    this.gone = [...this.gone, { ...kept, state, by, at, reason }];
     this.list = this.list.filter((next) => next !== stage);
   }
 }

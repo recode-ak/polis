@@ -22,7 +22,7 @@
 | UC | 34 |
 | Доменное правило | 5 |
 | Событие | 9 |
-| Ошибка | 28 |
+| Ошибка | 29 |
 | Процесс | 2 |
 | Этап процесса | 6 |
 
@@ -46,4 +46,4 @@
 | Модуль | Файлы |
 |---|---|
 | [Полис](polis/polis/index.md) | [events.md](polis/polis/events.md) 6 · [errors.md](polis/polis/errors.md) 15 |
-| [Проекты](polis/projects/index.md) | [events.md](polis/projects/events.md) 3 · [errors.md](polis/projects/errors.md) 13 |
+| [Проекты](polis/projects/index.md) | [events.md](polis/projects/events.md) 3 · [errors.md](polis/projects/errors.md) 14 |

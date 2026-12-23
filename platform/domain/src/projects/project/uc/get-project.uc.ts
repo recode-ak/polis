@@ -6,6 +6,7 @@ import { GetPeopleUcDef } from '../../../users/contract';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import {
+  AcceptanceBasis,
   ProjectFields,
   ProjectState,
   StageFields,
@@ -31,9 +32,11 @@ const AcceptanceVo = v.object({
   by: v.pipe(PersonVo, v.description('Кто принял')),
   at: F.timestamp('приёмки'),
   words: wordsVo(StageFields.words, 'Слова приёмки'),
-  basis: F.picklist(
-    ['customer', 'own'],
-    'Со слов заказчика или своими; что слова заказчика, заявил принявший',
+  basis: v.pipe(
+    AcceptanceBasis,
+    v.description(
+      'Со слов заказчика или своими: так сказал принявший, система слов не проверяет',
+    ),
   ),
   customer: StageFields.acceptedFor,
 });
@@ -60,13 +63,42 @@ const promise = {
   splitFrom: StageFields.splitFrom,
 };
 
+const StartVo = v.object({
+  by: v.pipe(PersonVo, v.description('Кто начал')),
+  at: F.timestamp('начала'),
+});
+
+const ReturnVo = v.object({
+  times: F.int('Сколько раз возвращали'),
+  by: v.pipe(PersonVo, v.description('Кто вернул')),
+  at: F.timestamp('возврата'),
+  words: wordsVo(StageFields.remark, 'Что доделать'),
+});
+
+/** Кто начал и что вернули: и у той, что в плане, и у ушедшей. */
+const path = {
+  started: v.pipe(
+    v.optional(StartVo),
+    v.description(
+      'Кто и когда начал стадию; нет — не начинали. Возврат этого дня не меняет',
+    ),
+  ),
+  returned: v.pipe(
+    v.optional(ReturnVo),
+    v.description(
+      'Последний возврат: кто, когда и что доделать; times — сколько раз возвращали. Остаётся и после новой сдачи и приёмки; нет — не возвращали',
+    ),
+  ),
+};
+
 const StageVo = v.object({
   ...promise,
+  ...path,
   state: StageState,
   submission: v.pipe(
     v.optional(SubmissionVo),
     v.description(
-      'Кто сдал, когда и что; нет — не сдана или возвращена: прежняя сдача и замечание — в истории',
+      'Кто сдал, когда и что; нет — не сдана или возвращена: прежняя сдача — в истории',
     ),
   ),
   acceptance: v.pipe(
@@ -77,6 +109,7 @@ const StageVo = v.object({
 
 const DroppedVo = v.object({
   ...promise,
+  ...path,
   state: F.picklist(['removed', 'split'], 'Убрана или разделена на части'),
   by: v.pipe(PersonVo, v.description('Кто убрал или разделил')),
   at: F.timestamp('ухода из плана'),
@@ -88,7 +121,7 @@ export const GetProjectUcDef = UseCaseDef.define({
   name: 'getProject',
   label: 'Проект',
   description:
-    'Проект сейчас: результат, кто ведёт, заказчик, срок, репозитории, открыт или чем закончен, стадии по порядку и сколько из них принято; рядом — сколько стадий добавили после начала, убрали и разделили и сколько раз переносили срок. Сдана и принята — разное: принимает руководитель. Процента готовности нет. Прошёл ли срок, решает клиент: день у каждого свой.',
+    'Проект сейчас: результат, кто ведёт, заказчик, срок, репозитории, открыт или чем закончен, стадии по порядку и сколько из них принято; рядом — сколько стадий добавили после начала, убрали и разделили и сколько раз переносили сроки стадий и самого проекта. Сдана и принята — разное: принимает руководитель. Процента готовности нет. Прошёл ли срок, решает клиент: день у каждого свой.',
   type: 'query',
   aggregate: ProjectArDef,
   callers: ['guest', 'user', 'system'],
@@ -118,10 +151,6 @@ export const GetProjectUcDef = UseCaseDef.define({
       v.description(
         'Репозитории в порядке подключения; у закрытого — те, что были в день закрытия: они уже свободны',
       ),
-    ),
-    lastAcceptedAt: v.pipe(
-      v.optional(F.timestamp('последней приёмки')),
-      v.description('Когда последний раз приняли стадию; нет — не принимали'),
     ),
     stages: v.pipe(
       v.array(StageVo),
