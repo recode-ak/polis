@@ -10,7 +10,7 @@ export const DescribePolisUcDef = UseCaseDef.define({
   name: 'describePolis',
   label: 'Изменить описание компании',
   description:
-    'Записывает новое описание вместо прежнего: прежнего не остаётся ни в компании, ни в её истории.',
+    'Записывает новое описание. Действует со дня записи; прежнее остаётся в истории и видно всем.',
   type: 'command',
   aggregate: PolisArDef,
   callers: ['user'],

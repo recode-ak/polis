@@ -10,10 +10,10 @@ const T0 = Date.UTC(2026, 11, 23);
 const T1 = Date.UTC(2027, 1, 1);
 const T2 = Date.UTC(2027, 2, 1);
 
-const create = () =>
+const create = (description?: string) =>
   expectOk(
     PolisAr.create(
-      { uuid: ID, name: 'u7-dev', description: 'Приложения', leaderId: LEADER },
+      { uuid: ID, name: 'u7-dev', description, leaderId: LEADER },
       T0,
     ),
   );
@@ -27,7 +27,7 @@ describe('PolisAr.create', () => {
     expect(polis.details()).toEqual({
       polisId: ID,
       name: 'u7-dev',
-      description: 'Приложения',
+      description: undefined,
       since: T0,
       leaderId: LEADER,
       voicePath: undefined,
@@ -42,6 +42,20 @@ describe('PolisAr.create', () => {
         payload: { polisId: ID, leaderId: LEADER },
       },
     ]);
+  });
+
+  it('с описанием — запись 2 того же дня и автора; событие одно', () => {
+    const polis = create('Приложения');
+
+    expect(polis.details().description).toEqual({
+      text: 'Приложения',
+      since: T0,
+    });
+    expect(polis.history()).toEqual([
+      { ...REGISTERED, personId: LEADER, text: 'u7-dev' },
+      { no: 2, kind: 'described', at: T0, by: LEADER, text: 'Приложения' },
+    ]);
+    expect(polis.pullEvents()).toHaveLength(1);
   });
 });
 
@@ -334,6 +348,7 @@ describe('PolisAr: состав и история людей', () => {
   it('история одного человека — записи о нём с прежними номерами', () => {
     const polis = returned();
     expectOk(polis.setVoicePath('Сдать стадию.', LEADER, T2));
+    expectOk(polis.describe('Приложения', LEADER, T2));
     const numbers = (id: string) => polis.history(id).map((r) => r.no);
 
     expect(numbers(VERA)).toEqual([2, 3, 5]);
@@ -360,6 +375,7 @@ describe('PolisAr: чужая запись в хранилище', () => {
   it('поле новой версии в записи любого вида — исключение', () => {
     const polis = withVera();
     expectOk(polis.setVoicePath('Полгода.', LEADER, T1));
+    expectOk(polis.describe('Приложения', LEADER, T1));
     expectOk(polis.grantVoice(about(VERA), LEADER, T1));
     expectOk(polis.revokeVoice(about(VERA), LEADER, T1));
     expectOk(polis.exclude(about(VERA), LEADER, T1));

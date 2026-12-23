@@ -16,15 +16,19 @@ const describePolis = (by = LEADER, input = {}) =>
   uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
 
 describe('DescribePolisUc', () => {
-  it('описание новое, день — часы; ни записи истории, ни события', async () => {
+  it('описание записано: автор — вызывающий, день — часы; события нет', async () => {
     stand.seed();
 
     expect(expectOk(await describePolis())).toEqual({});
 
     const polis = stand.repo.restoredOrThrow(POLIS);
-    expect(polis.details().description).toBe(VALID.description);
-    expect(polis.snapshot().updatedAt).toBe(T1);
-    expect(polis.history()).toHaveLength(1);
+    expect(polis.history().at(-1)).toEqual({
+      no: 2,
+      kind: 'described',
+      at: T1,
+      by: LEADER,
+      text: VALID.description,
+    });
     expect(stand.ctx.published).toEqual([]);
   });
 

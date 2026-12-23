@@ -18,7 +18,8 @@ const create = (description?: string) => {
 
 /**
  * Запись каждого вида: 1 регистрация, 2 путь, 3 имя, 4 приём, 5 голос дан,
- * 6 снят, 7 исключение, 8 приём, 9 выход с причиной, 10 приём, 11 выход без.
+ * 6 снят, 7 исключение, 8 приём, 9 выход с причиной, 10 приём, 11 выход без,
+ * 12 описание.
  */
 const eventful = () => {
   const polis = create();
@@ -33,6 +34,7 @@ const eventful = () => {
   expectOk(polis.leave('было', VERA, T1));
   expectOk(polis.accept({ ...vera, voice: true }, LEADER, T1));
   expectOk(polis.leave(undefined, VERA, T1));
+  expectOk(polis.describe('Приложения', LEADER, T1));
   polis.pullEvents();
   return polis;
 };
@@ -85,30 +87,71 @@ describe('PolisAr.rename', () => {
 });
 
 describe('PolisAr.describe', () => {
-  it.each(['Приложения', undefined])(
-    'описание новое, было: %p; в истории следа нет',
-    (before) => {
-      const polis = create(before);
-      const history = polis.history();
+  it('первое описание — запись с днём и автором, события нет', () => {
+    const polis = create();
 
-      expectOk(polis.describe('Живём как полис', T1));
+    // Кто вправе, решает политика: агрегат пишет того, кого назвали.
+    expectOk(polis.describe('Приложения', VERA, T1));
 
-      expect(polis.details().description).toBe('Живём как полис');
-      expect(polis.history()).toEqual(history);
-      expect(polis.pullEvents()).toEqual([]);
-    },
-  );
+    const text = 'Приложения';
+    expect(polis.details().description).toEqual({ text, since: T1 });
+    expect(polis.history().at(-1)).toEqual({
+      no: 2,
+      kind: 'described',
+      at: T1,
+      by: VERA,
+      text,
+    });
+    expect(polis.pullEvents()).toEqual([]);
+  });
 
-  it('описание то же — POLIS_DESCRIPTION_SAME', () => {
+  it('две замены: действует последнее, все тексты — в истории по порядку', () => {
     const polis = create('Приложения');
-    const res = polis.describe('Приложения', T1);
-    expectErr(res, 'POLIS_DESCRIPTION_SAME');
+    expectOk(polis.describe('Живём как полис', LEADER, T1));
+    expectOk(polis.describe('Мастерская', LEADER, T2));
+
+    expect(polis.details().description).toEqual({
+      text: 'Мастерская',
+      since: T2,
+    });
+    expect(polis.history().map((r) => [r.no, r.at, r.text])).toEqual([
+      [1, T0, 'u7-dev'],
+      [2, T0, 'Приложения'],
+      [3, T1, 'Живём как полис'],
+      [4, T2, 'Мастерская'],
+    ]);
+  });
+
+  it('описание то же — POLIS_DESCRIPTION_SAME без записи; вернуть прежнее можно', () => {
+    const polis = create('Приложения');
+    const same = polis.describe('Приложения', LEADER, T1);
+    expectErr(same, 'POLIS_DESCRIPTION_SAME');
+    expect(polis.history()).toHaveLength(2);
+
+    expectOk(polis.describe('Мастерская', LEADER, T1));
+    expectOk(polis.describe('Приложения', LEADER, T2));
+    expect(polis.history()).toHaveLength(4);
+    expect(polis.details().description?.since).toBe(T2);
   });
 
   it('сменить один лишь регистр описания можно', () => {
     const polis = create('Приложения');
-    expectOk(polis.describe('приложения', T1));
-    expect(polis.details().description).toBe('приложения');
+    expectOk(polis.describe('приложения', LEADER, T1));
+    expect(polis.details().description?.text).toBe('приложения');
+  });
+
+  it('описание, путь и имя друг друга не трогают, даже с одним текстом', () => {
+    const polis = create('Приложения');
+    expectOk(polis.setVoicePath('Приложения', LEADER, T1));
+    expectOk(polis.rename('u7', LEADER, T2));
+    expectOk(polis.describe('Мастерская', LEADER, T3));
+
+    expect(polis.details()).toMatchObject({
+      name: 'u7',
+      description: { text: 'Мастерская', since: T3 },
+      voicePath: { text: 'Приложения', since: T1 },
+    });
+    expect(polis.hasHeldName('Мастерская')).toBe(false);
   });
 });
 
@@ -174,8 +217,9 @@ describe('PolisAr.correctBasis', () => {
     [2, 'стало', 'POLIS_BASIS_ABSENT', 'путь к голосу'],
     [3, 'стало', 'POLIS_BASIS_ABSENT', 'имя'],
     [11, 'стало', 'POLIS_BASIS_ABSENT', 'выход без причины'],
+    [12, 'стало', 'POLIS_BASIS_ABSENT', 'описание'],
     [4, 'было', 'POLIS_BASIS_SAME', 'тот же текст'],
-    [12, 'стало', 'POLIS_RECORD_NOT_FOUND', 'номера ещё нет'],
+    [13, 'стало', 'POLIS_RECORD_NOT_FOUND', 'номера ещё нет'],
     [0, 'стало', 'POLIS_RECORD_NOT_FOUND', 'номера не бывает'],
   ] as const)('запись %i, «%s» — %s: %s', (record, basis, code) => {
     const polis = eventful();
@@ -190,7 +234,7 @@ describe('PolisAr.correctBasis', () => {
 describe('PolisAr: чья запись', () => {
   it('hasRecord — номера от первого до последнего', () => {
     const polis = eventful();
-    const known = [0, 1, 11, 12].map((no) => polis.hasRecord(no));
+    const known = [0, 1, 12, 13].map((no) => polis.hasRecord(no));
     expect(known).toEqual([false, true, true, false]);
   });
 });

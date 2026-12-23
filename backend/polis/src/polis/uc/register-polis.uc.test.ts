@@ -27,7 +27,7 @@ describe('RegisterPolisUc', () => {
     const polis = stand.repo.restoredOrThrow(polisId);
     expect(polis.details()).toMatchObject({
       name: 'u7-dev',
-      description: 'Приложения',
+      description: { text: 'Приложения', since: T1 },
       leaderId: LEADER,
       since: T1,
     });

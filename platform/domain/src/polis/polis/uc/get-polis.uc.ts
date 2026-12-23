@@ -12,7 +12,7 @@ export const GetPolisUcDef = UseCaseDef.define({
   name: 'getPolis',
   label: 'Компания',
   description:
-    'Компания сейчас: руководитель, путь к голосу и день, с которого он действует, члены и день, с которого у них голос. Пути нет в ответе — компания его не записала. Находится и по прежнему имени.',
+    'Компания сейчас: руководитель, описание и путь к голосу с днём, с которого действуют, члены и день, с которого у них голос. Описания или пути нет в ответе — компания их не записала. Находится и по прежнему имени.',
   type: 'query',
   aggregate: PolisArDef,
   callers: ['guest', 'user', 'system'],
@@ -29,7 +29,15 @@ export const GetPolisUcDef = UseCaseDef.define({
   output: v.object({
     polisId: PolisState.entries.uuid,
     name: PolisFields.name,
-    description: PolisState.entries.description,
+    description: v.pipe(
+      v.optional(
+        v.object({
+          text: PolisFields.description,
+          since: F.timestamp('начала действия'),
+        }),
+      ),
+      v.description('Описание компании; нет — не записано'),
+    ),
     since: F.timestamp('регистрации'),
     leader: PersonVo,
     voicePath: v.pipe(

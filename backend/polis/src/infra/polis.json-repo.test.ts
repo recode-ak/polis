@@ -1,3 +1,7 @@
+import { expect, it } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PolisAr, type PolisArDef } from '@polis/domain/polis';
 import type { StateOf } from 'dmg-core';
 import { expectOk, RepoContract, testUuid } from 'dmg-core/testing';
@@ -61,3 +65,20 @@ new RepoContract<PolisAr, PolisRow, PolisRepo>({
     },
   ],
 }).describe();
+
+it('описание прежнего формата, полем компании, — отказ чтения, а не потеря', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'polis-repo-'));
+  try {
+    const path = join(dir, 'polis.polis.json');
+    const repo = new PolisJsonRepo(path);
+    const row = create(U1).snapshot();
+    await Bun.write(path, JSON.stringify([row]));
+    expect(await repo.findAll()).toHaveLength(1);
+
+    const former = { ...row, description: 'Приложения' };
+    await Bun.write(path, JSON.stringify([former]));
+    await expect(repo.findAll()).rejects.toThrow('description');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

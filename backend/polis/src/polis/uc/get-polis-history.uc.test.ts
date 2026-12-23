@@ -20,6 +20,7 @@ describe('GetPolisHistoryUc', () => {
     const polis = stand.seedWithVera(true);
     expectOk(polis.setVoicePath('Сдать стадию.', LEADER, T1));
     expectOk(polis.leave(undefined, VERA, T1));
+    expectOk(polis.describe('Приложения', LEADER, T1));
     stand.repo.seed(polis.snapshot());
 
     const by = { personId: LEADER, name: 'Нурболат' };
@@ -38,6 +39,7 @@ describe('GetPolisHistoryUc', () => {
       },
       { no: 3, kind: 'voicePath', at: T1, by, text: path },
       { no: 4, kind: 'left', at: T1, by: vera, person: vera },
+      { no: 5, kind: 'described', at: T1, by, text: 'Приложения' },
     ]);
   });
 

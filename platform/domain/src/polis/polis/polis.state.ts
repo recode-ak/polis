@@ -16,6 +16,13 @@ const RegisteredVo = v.strictObject({
   name: TextFields.line('Имя компании'),
 });
 
+/** Описание целиком: действует со дня записи, прежнее остаётся в своей. */
+const DescribedVo = v.strictObject({
+  kind: v.pipe(v.literal('described'), v.description('Вид: описание')),
+  ...RecordFields,
+  text: TextFields.block('Описание компании'),
+});
+
 /** Редакция пути к голосу целиком: действует со дня записи. */
 const VoicePathVo = v.strictObject({
   kind: v.pipe(v.literal('voicePath'), v.description('Вид: путь к голосу')),
@@ -86,6 +93,7 @@ const LeftVo = v.strictObject({
 
 const PolisRecordVo = v.variant('kind', [
   RegisteredVo,
+  DescribedVo,
   VoicePathVo,
   RenamedVo,
   AcceptedVo,
@@ -97,16 +105,13 @@ const PolisRecordVo = v.variant('kind', [
 
 export type PolisRecordVo = v.InferOutput<typeof PolisRecordVo>;
 
-const DescriptionField = TextFields.block('Описание компании');
-
 /**
- * Entity компании — единственное место структуры состояния. Имя, путь к
- * голосу и состав здесь не хранятся: они следуют из записей. Схема строгая:
- * поле или вид записи новой версии — отказ, а не тихое стирание.
+ * Entity компании — единственное место структуры состояния. Имя, описание,
+ * путь к голосу и состав здесь не хранятся: они следуют из записей. Схема
+ * строгая: поле или вид записи другой версии — отказ, а не тихое стирание.
  */
 export const PolisState = v.strictObject({
   ...BaseEntityFields,
-  description: v.optional(DescriptionField),
   leaderId: F.uuid('руководителя'),
   records: v.pipe(
     v.tupleWithRest([RegisteredVo], PolisRecordVo),
@@ -121,7 +126,7 @@ export type PolisState = v.InferOutput<typeof PolisState>;
 /** Поля, которые человек вводит и читает, — для контрактов операций. */
 export const PolisFields = {
   name: RegisteredVo.entries.name,
-  description: DescriptionField,
+  description: DescribedVo.entries.text,
   voicePath: VoicePathVo.entries.text,
   personId: AcceptedVo.entries.personId,
   voice: AcceptedVo.entries.voice,
@@ -133,6 +138,7 @@ export const PolisFields = {
 export const PolisRecordKind = F.picklist(
   [
     'registered',
+    'described',
     'voicePath',
     'renamed',
     'accepted',

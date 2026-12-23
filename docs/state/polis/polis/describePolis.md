@@ -4,7 +4,7 @@
 
 Вид: UC (`useCase`) · id: `polis/polis/describePolis` · открыт человеку
 
-Записывает новое описание вместо прежнего: прежнего не остаётся ни в компании, ни в её истории.
+Записывает новое описание. Действует со дня записи; прежнее остаётся в истории и видно всем.
 
 Код: `platform/domain/src/polis/polis/uc/describe-polis.uc.ts`, `backend/polis/src/polis/uc/describe-polis.uc.ts`
 

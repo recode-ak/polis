@@ -40,7 +40,7 @@ export const GetPolisHistoryUcDef = UseCaseDef.define({
           ),
           text: v.optional(
             F.string(
-              'Что ввёл автор: имя компании, путь к голосу или основание; нет — вышел, не назвав причины',
+              'Что ввёл автор: имя компании, её описание, путь к голосу или основание; нет — вышел, не назвав причины',
             ),
           ),
           previous: PolisFields.previousBasis,

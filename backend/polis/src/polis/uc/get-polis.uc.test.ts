@@ -19,8 +19,9 @@ const get = (input: InputOf<typeof GetPolisUcDef>) =>
   uc.handle(input, new GuestCaller(), TEST_TRACE);
 
 describe('GetPolisUc', () => {
-  it('компания с именами людей и действующим путём', async () => {
+  it('компания с именами людей, действующими описанием и путём', async () => {
     const polis = stand.seedWithVera(false);
+    expectOk(polis.describe('Приложения', LEADER, T0));
     expectOk(polis.setVoicePath('Сдать стадию.', LEADER, T1));
     stand.repo.seed(polis.snapshot());
 
@@ -28,6 +29,7 @@ describe('GetPolisUc', () => {
     expect(expectOk(await get({ polisId: POLIS }))).toEqual({
       polisId: POLIS,
       name: 'u7-dev',
+      description: { text: 'Приложения', since: T0 },
       since: T0,
       leader,
       voicePath: { text: 'Сдать стадию.', since: T1 },

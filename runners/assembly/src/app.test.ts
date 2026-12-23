@@ -313,7 +313,7 @@ describe('App: путь людей в компании', () => {
     const second = { polisId, text: path };
     expectOk(await run('setVoicePath', second, USER, day(2, 1)));
     await lead('grantVoice', day(3, 2), 'стадия принята');
-    const third = { polisId, record: 5, basis: 'стадия 2 принята' };
+    const third = { polisId, record: 6, basis: 'стадия 2 принята' };
     expectOk(await run('correctBasis', third, USER, day(3, 3)));
     await lead('revokeVoice', day(3, 14), 'пауза по просьбе Веры');
 
@@ -330,7 +330,7 @@ describe('App: путь людей в компании', () => {
     expect(await ask(GetPolisUcDef, { polisId })).toEqual({
       polisId,
       name: 'u7-dev',
-      description: 'Живём как полис',
+      description: { text: 'Живём как полис', since: T0 },
       since: T0,
       leader,
       voicePath: { text: path, since: day(2, 1) },
@@ -342,9 +342,10 @@ describe('App: путь людей в компании', () => {
     const by = leader;
     expect(await history()).toEqual([
       { no: 1, kind: 'registered', at: T0, by, person: leader, text: 'u7-dev' },
-      { no: 2, kind: 'voicePath', at: T0, by, text: before },
+      { no: 2, kind: 'described', at: T0, by, text: 'Живём как полис' },
+      { no: 3, kind: 'voicePath', at: T0, by, text: before },
       {
-        no: 3,
+        no: 4,
         kind: 'accepted',
         at: day(1, 10),
         by,
@@ -352,9 +353,9 @@ describe('App: путь людей в компании', () => {
         voice: false,
         text: 'ведёт стадию 2',
       },
-      { no: 4, kind: 'voicePath', at: day(2, 1), by, text: path },
+      { no: 5, kind: 'voicePath', at: day(2, 1), by, text: path },
       {
-        no: 5,
+        no: 6,
         kind: 'voiceGranted',
         at: day(3, 2),
         by,
@@ -363,7 +364,7 @@ describe('App: путь людей в компании', () => {
         previous: [{ text: 'стадия принята', correctedAt: day(3, 3) }],
       },
       {
-        no: 6,
+        no: 7,
         kind: 'voiceRevoked',
         at: day(3, 14),
         by,
@@ -417,16 +418,16 @@ describe('App: путь людей в компании', () => {
     expect(after.members.map((m) => m.person)).toEqual([leader]);
     const records = await history({ personId: VERA });
     expect(records.map((r) => [r.no, r.kind, r.by.name, r.text])).toEqual([
-      [2, 'accepted', 'Нурболат', 'дизайн'],
-      [3, 'voiceGranted', 'Нурболат', 'сдала'],
-      [4, 'voiceRevoked', 'Нурболат', 'пауза'],
-      [5, 'excluded', 'Нурболат', 'пропала'],
-      [6, 'accepted', 'Нурболат', 'вернулась'],
-      [7, 'left', 'Вера', undefined],
+      [3, 'accepted', 'Нурболат', 'дизайн'],
+      [4, 'voiceGranted', 'Нурболат', 'сдала'],
+      [5, 'voiceRevoked', 'Нурболат', 'пауза'],
+      [6, 'excluded', 'Нурболат', 'пропала'],
+      [7, 'accepted', 'Нурболат', 'вернулась'],
+      [8, 'left', 'Вера', undefined],
     ]);
   });
 
-  it('имя, описание, причина выхода исправлены — прежнее имя и причина на виду', async () => {
+  it('имя, описание, причина выхода исправлены — прежние на виду', async () => {
     expectOk(
       await run('renamePolis', { polisId, name: 'u7' }, USER, day(1, 1)),
     );
@@ -443,18 +444,24 @@ describe('App: путь людей в компании', () => {
     await lead('acceptMember', day(1, 4), 'дизайн', { voice: false });
     const left = { polisId, basis: 'переезд' };
     expectOk(await run('leavePolis', left, VERA, day(1, 5)));
-    const reason = { polisId, record: 4, basis: 'учёба' };
+    const reason = { polisId, record: 6, basis: 'учёба' };
     const foreign = await run('correctBasis', reason, USER, day(1, 6));
     expect(foreign).toMatchObject({ error: { code: 'ACCESS_DENIED' } });
     expectOk(await run('correctBasis', reason, VERA, day(1, 7)));
 
     const polis = await ask(GetPolisUcDef, { name: 'u7' });
-    expect(polis).toMatchObject({ polisId, name: 'u7', description });
+    expect(polis).toMatchObject({
+      polisId,
+      name: 'u7',
+      description: { text: description, since: day(1, 3) },
+    });
     expect(await ask(GetPolisUcDef, { name: 'u7-dev' })).toEqual(polis);
     const records = await history();
     expect(records.map((r) => [r.kind, r.text, r.previous])).toEqual([
       ['registered', 'u7-dev', undefined],
+      ['described', 'Живём как полис', undefined],
       ['renamed', 'u7', undefined],
+      ['described', description, undefined],
       ['accepted', 'дизайн', undefined],
       ['left', 'учёба', [{ text: 'переезд', correctedAt: day(1, 7) }]],
     ]);

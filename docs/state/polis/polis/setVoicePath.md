@@ -4,7 +4,7 @@
 
 Вид: UC (`useCase`) · id: `polis/polis/setVoicePath` · открыт человеку
 
-Записывает, как в компании получают голос. Действует со дня записи; прежняя редакция остаётся в истории.
+Записывает, как в компании получают голос. Действует со дня записи; прежняя редакция остаётся в истории и видна всем.
 
 Код: `platform/domain/src/polis/polis/uc/set-voice-path.uc.ts`, `backend/polis/src/polis/uc/set-voice-path.uc.ts`
 

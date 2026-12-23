@@ -4,7 +4,7 @@ import {
   PolisErrors,
   type PolisModuleDef,
 } from '@polis/domain/polis';
-import { ok } from 'dmg-core';
+import { type Caller, type Identified, ok } from 'dmg-core';
 import {
   type ParsedInputOf,
   type UnitOfWork,
@@ -35,8 +35,10 @@ export class DescribePolisUc extends UseCaseFromDef<
     { description }: Input,
     { polis }: Loaded,
     uow: UnitOfWork,
+    caller: Caller<Identified>,
   ) {
-    const res = polis.describe(description, this.now());
+    const by = this.subject(caller).uuid;
+    const res = polis.describe(description, by, this.now());
     if (!res.ok) return res;
     uow.register(polis, this.resolve.polisRepo);
     return ok({});

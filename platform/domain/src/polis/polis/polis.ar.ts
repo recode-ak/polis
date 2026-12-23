@@ -13,6 +13,7 @@ import type {
   CreatePolis,
   MemberDecision,
   PolisDetails,
+  PolisEdition,
   PolisHistoryRecord,
   PolisRecordContent,
   PolisSummary,
@@ -27,7 +28,7 @@ export const PolisArDef = AggregateDef.define({
   name: 'polis',
   label: 'Компания',
   description:
-    'Компания, её руководитель и история. Имя, путь к голосу и состав следуют из записей; записи только добавляются, исправить можно лишь основание — прежнее остаётся рядом.',
+    'Компания, её руководитель и история. Имя, описание, путь к голосу и состав следуют из записей; записи только добавляются, исправить можно лишь основание — прежнее остаётся рядом.',
   state: PolisState,
   events: PolisEvents,
   errors: PolisErrors,
@@ -53,6 +54,7 @@ function contentOf(record: PolisRecordVo): PolisRecordContent {
   switch (record.kind) {
     case 'registered':
       return { personId: record.by, text: record.name };
+    case 'described':
     case 'voicePath':
       return { text: record.text };
     case 'renamed':
@@ -75,11 +77,22 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
 
   static create(input: CreatePolis, at: Timestamp): Result<PolisAr, never> {
     const { uuid, name, description, leaderId } = input;
+    const records: PolisState['records'] = [
+      { kind: 'registered', no: 1, at, by: leaderId, name },
+    ];
+    if (description !== undefined) {
+      records.push({
+        kind: 'described',
+        no: 2,
+        at,
+        by: leaderId,
+        text: description,
+      });
+    }
     const state: PolisState = {
       ...PolisAr.newState(uuid, at),
-      description,
       leaderId,
-      records: [{ kind: 'registered', no: 1, at, by: leaderId, name }],
+      records,
     };
     const registered = PolisEvents.registered.make({ polisId: uuid, leaderId });
     return ok(new PolisAr(state, [registered]));
@@ -128,18 +141,16 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     return this.append({ kind: 'renamed', by, name }, at);
   }
 
-  /** Прежнего описания не остаётся ни в компании, ни в её истории. */
+  /** Новое описание — новой записью: прежнее остаётся в истории. */
   describe(
-    description: string,
+    text: string,
+    by: string,
     at: Timestamp,
   ): Result<void, ErrorOf<typeof PolisErrors.DESCRIPTION_SAME>> {
-    if (this.state.description === description) {
+    if (this.description()?.text === text) {
       return PolisErrors.DESCRIPTION_SAME.err();
     }
-    return this.change(at, (draft) => {
-      draft.description = description;
-      return ok();
-    });
+    return this.append({ kind: 'described', by, text }, at);
   }
 
   /**
@@ -286,7 +297,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   details(): PolisDetails {
     return {
       ...this.heading(),
-      description: this.state.description,
+      description: this.description(),
       voicePath: this.voicePath(),
       members: this.members().list(),
     };
@@ -337,7 +348,12 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     return (records.findLast((r) => r.kind === 'renamed') ?? records[0]).name;
   }
 
-  private voicePath(): PolisDetails['voicePath'] {
+  private description(): PolisEdition | undefined {
+    const last = this.state.records.findLast((r) => r.kind === 'described');
+    return last && { text: last.text, since: last.at };
+  }
+
+  private voicePath(): PolisEdition | undefined {
     const last = this.state.records.findLast((r) => r.kind === 'voicePath');
     return last && { text: last.text, since: last.at };
   }

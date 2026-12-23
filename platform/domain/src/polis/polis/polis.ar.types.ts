@@ -45,16 +45,17 @@ export type PolisSummary = {
   readonly withoutVoice: number;
 };
 
+/** Действующее описание или путь к голосу: текст и с какого дня. */
+export type PolisEdition = { readonly text: string; readonly since: Timestamp };
+
 /** Компания сейчас: что действует и кто в ней. */
 export type PolisDetails = {
   readonly polisId: string;
   readonly name: string;
-  readonly description: string | undefined;
+  readonly description: PolisEdition | undefined;
   readonly since: Timestamp;
   readonly leaderId: string;
-  readonly voicePath:
-    | { readonly text: string; readonly since: Timestamp }
-    | undefined;
+  readonly voicePath: PolisEdition | undefined;
   readonly members: readonly PolisMember[];
 };
 

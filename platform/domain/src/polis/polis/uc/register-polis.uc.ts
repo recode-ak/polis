@@ -13,7 +13,7 @@ export const RegisterPolisUcDef = UseCaseDef.define({
   name: 'registerPolis',
   label: 'Зарегистрировать компанию',
   description:
-    'Заводит компанию: вызывающий становится руководителем и членом с голосом. Имена, даты и основания видны всем и остаются в истории. Описание тоже видно всем, но прежнего в истории не остаётся.',
+    'Заводит компанию: вызывающий становится руководителем и членом с голосом. Имена, описание, даты и основания видны всем и остаются в истории.',
   type: 'command',
   aggregate: PolisArDef,
   callers: ['user'],
@@ -23,7 +23,7 @@ export const RegisterPolisUcDef = UseCaseDef.define({
   calls: [GetPeopleUcDef],
   input: actionInput({
     name: PolisFields.name,
-    description: PolisState.entries.description,
+    description: v.optional(PolisFields.description),
   }),
   output: v.object({ polisId: PolisState.entries.uuid }),
   errors: [PolisErrors.PERSON_UNKNOWN, PolisErrors.NAME_TAKEN],
