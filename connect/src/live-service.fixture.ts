@@ -8,12 +8,8 @@ import { ApiApp, CommandEndpoint, type OperationRecord } from 'dmg-core/app';
 import { expectOk, testAppContext, testTrace } from 'dmg-core/testing';
 import { type UsersSource, users } from 'open-users/connect';
 
-type Around = (run: () => Promise<Response>) => Promise<Response>;
-
 /** Сервис polis за настоящим HTTP: компании заводят операциями, как команда. */
 export class LiveService {
-  /** Вмешаться в ответ: задержать. */
-  around: Around = (run) => run();
   /** Журнал операций сервиса. */
   readonly operations: readonly OperationRecord[];
   private readonly api: ApiApp<Identified>;
@@ -38,7 +34,7 @@ export class LiveService {
     this.server = Bun.serve({
       hostname: '127.0.0.1',
       port: 0,
-      fetch: (request) => this.around(() => endpoint.handle(request)),
+      fetch: endpoint.handle,
     });
   }
 

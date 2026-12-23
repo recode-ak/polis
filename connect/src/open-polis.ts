@@ -9,6 +9,7 @@ import {
   remoteModule,
 } from 'dmg-core/app';
 import { CompaniesTransport } from './companies-transport';
+import { PausedTransport } from './paused-transport';
 
 /** Живой сервис. */
 export type ServiceSource = {
@@ -64,10 +65,11 @@ function transportOf<U extends Identified>(
   { app }: ModuleDeps,
 ) {
   if ('companies' in source) return new CompaniesTransport<U>(source, app);
-  return new HttpCommandTransport<U>({
+  const service = new HttpCommandTransport<U>({
     url: source.url,
     app: source.app,
     logger: app.logger,
     timeoutMs: PATIENCE,
   });
+  return new PausedTransport<U>(service, app.clock);
 }

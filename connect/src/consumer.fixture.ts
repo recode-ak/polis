@@ -13,11 +13,12 @@ const guest = new GuestCaller<Identified>();
 
 /** Приложение-потребитель: спрашивает компанию гостем, как бот. */
 export function consumer(source: OpenPolisSource, mode: AppMode = 'test') {
-  const { app, logs, oplog } = testAppContext({ mode });
+  const { app, logs, oplog, setNow } = testAppContext({ mode });
   const api = new ApiApp<Identified>(app, [polis(source)]);
   return {
     logs,
     operations: oplog.records,
+    setNow,
     polis: (input: { polisId: string } | { name: string }) =>
       api.dispatch(
         PolisModuleDef,

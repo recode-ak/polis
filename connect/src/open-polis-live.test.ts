@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import {
   expectErr,
   expectOk,
@@ -80,12 +80,60 @@ describe('polis({ url, app }) — живой сервис', () => {
     expectErr(await app.polis({ polisId }), 'SERVICE_UNAVAILABLE');
   });
 
-  // Сервис сам ждёт людей до 3 с и отвечает без имён: клиент ждёт дольше.
-  it('ответ через 3,5 с принят', async () => {
-    service.around = async (run) => {
-      await Bun.sleep(3500);
-      return run();
-    };
-    expectOk(await live().polis({ polisId }));
-  }, 10_000);
+  // Сроки сравниваются, а не ждутся: `AbortSignal.timeout` — свой.
+  describe('сроки', () => {
+    let waits: number[];
+    /** Срок вышел: часы приложения ушли на него, а ждать не пришлось. */
+    let expired: ((ms: number) => void) | undefined;
+    let timeout: ReturnType<typeof spyOn<typeof AbortSignal, 'timeout'>>;
+    beforeEach(() => {
+      waits = [];
+      expired = undefined;
+      timeout = spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+        waits.push(ms);
+        if (expired === undefined) return new AbortController().signal;
+        expired(ms);
+        return AbortSignal.abort(new DOMException('срок', 'TimeoutError'));
+      });
+    });
+    afterEach(() => timeout.mockRestore());
+
+    // Сервис людей завис — polis отдаёт компанию без имён, но не раньше их
+    // срока: приложению, которое ждёт столько же, досталось бы «недоступен».
+    it('приложение ждёт polis дольше, чем polis — людей', async () => {
+      const people = { url: 'http://127.0.0.1:1', app: 'polis' };
+      const nameless = new LiveService(dir().file('polis.polis.json'), people);
+      try {
+        const app = consumer({ url: nameless.url, app: 'shop' });
+        const { leader } = expectOk(await app.polis({ polisId }));
+        expect(leader).toEqual({ personId: ANNA });
+      } finally {
+        await nameless.down();
+      }
+
+      const [forPolis = 0, forPeople = 0] = waits;
+      expect(waits).toHaveLength(2);
+      expect(forPolis - forPeople).toBeGreaterThanOrEqual(1000);
+    });
+
+    it('чтение дождалось срока — следующие к сервису не идут, через 10 с идут', async () => {
+      const app = live();
+      let now = TEST_NOW;
+      expired = (ms) => {
+        now += ms;
+        app.setNow(now);
+      };
+      expectErr(await app.polis({ polisId }), 'SERVICE_UNAVAILABLE');
+      expired = undefined;
+
+      const { payload } = expectErr(await app.list(), 'SERVICE_UNAVAILABLE');
+      expect(payload).toEqual({ service: 'polis' });
+      expectErr(await app.history(polisId), 'SERVICE_UNAVAILABLE');
+      expect(waits).toHaveLength(1);
+
+      app.setNow(now + 10_000);
+      expectOk(await app.polis({ polisId }));
+      expectOk(await app.list());
+    });
+  });
 });
