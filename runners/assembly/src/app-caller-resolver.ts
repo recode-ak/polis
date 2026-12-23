@@ -19,7 +19,7 @@ export class AppCallerResolver implements CallerResolver {
   constructor(spec: Pick<VisitorsSpec<AppUser>, 'api' | 'logger'>) {
     this.visitors = new Visitors<AppUser>({
       ...spec,
-      subject: ({ uuid }) => ({ uuid, hasRole: () => false }),
+      subject: ({ uuid }) => ({ uuid }),
     });
   }
 

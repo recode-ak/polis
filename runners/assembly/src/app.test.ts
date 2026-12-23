@@ -72,16 +72,13 @@ describe('App.callers', () => {
     ).toBeInstanceOf(GuestCaller);
   });
 
-  it('сервис людей знает — с любого канала UserCaller без ролей', async () => {
+  it('сервис людей знает — с любого канала UserCaller', async () => {
     const app = makeApp();
     for (const trace of [CLI, REQ, HTTP]) {
       const caller = expectOk(await app.callers.resolve(USER, trace));
 
       expect(caller).toBeInstanceOf(UserCaller);
       expect(caller.toLog()).toEqual({ kind: 'user', subjectId: USER });
-      expect(caller instanceof UserCaller && caller.user.hasRole('admin')).toBe(
-        false,
-      );
     }
   });
 
@@ -133,7 +130,7 @@ describe('App на мире тестов', () => {
 });
 
 describe('App: polis → user', () => {
-  const user = new UserCaller({ uuid: USER, hasRole: () => false });
+  const user = new UserCaller({ uuid: USER });
   const guest = new GuestCaller();
 
   const register = (
@@ -263,7 +260,7 @@ describe('App: путь людей в компании', () => {
     makeApp(at).api.dispatchByName(
       PolisModuleDef.name,
       { uc, input },
-      new UserCaller({ uuid: by, hasRole: () => false }),
+      new UserCaller({ uuid: by }),
       CLI,
     );
 

@@ -49,7 +49,7 @@ const run = (
   appAt(at).api.dispatchByName(
     module.name,
     { uc, input },
-    new UserCaller({ uuid: by, hasRole: () => false }),
+    new UserCaller({ uuid: by }),
     CLI,
   );
 
