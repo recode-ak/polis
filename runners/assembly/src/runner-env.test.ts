@@ -56,8 +56,9 @@ describe('RunnerEnv.toAppEnv', () => {
     ).toMatchObject(users);
   });
 
-  it('по умолчанию — development', () => {
+  it('по умолчанию (или пусто) — development', () => {
     expect(parse({ APP_DATA_DIR: DIR }).mode).toBe('development');
+    expect(parse({ APP_DATA_DIR: DIR, APP_MODE: '' }).mode).toBe('development');
   });
 
   it('нет APP_DATA_DIR (или пустой) — исключение конфигурации', () => {

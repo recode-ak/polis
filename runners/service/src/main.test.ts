@@ -1,7 +1,7 @@
 import { Database } from 'bun:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { join } from 'node:path';
-import { App, EXIT_CONFIG } from '@polis/assembly';
+import { App } from '@polis/assembly';
 import { UserModuleDef } from '@polis/domain/user/contract';
 import { GuestCaller, type Identified, UserCaller } from 'dmg-core';
 import { ApiApp, CommandEndpoint, HttpCommandTransport } from 'dmg-core/app';
@@ -109,7 +109,7 @@ describe('запуск и остановка', () => {
   );
 
   it(
-    'начатый запрос доработан: ответ пришёл, потом выход',
+    'начатый запрос доработан: ответ пришёл, потом выход; копия людей — своя',
     async () => {
       const { polisId } = await seed('polis', 'registerPolis', { name: 'u7' });
       const asked = Promise.withResolvers<void>();
@@ -130,10 +130,11 @@ describe('запуск и остановка', () => {
         },
       });
       try {
-        const { proc, url } = await start({
+        const vars = {
           APP_MODE: 'production',
           USERS_URL: `http://127.0.0.1:${service.port}`,
-        });
+        };
+        const { proc, url } = await start(vars);
         const res = ask(url, 'getPolis', { polisId });
         await asked.promise;
         proc.kill('SIGTERM');
@@ -143,6 +144,15 @@ describe('запуск и остановка', () => {
 
         expect(await res).toMatchObject({ ok: true, value: { polisId } });
         expect(await proc.exited).toBe(0);
+
+        // Команда с тем же сервисом людей: копия у неё своя.
+        const read = [CLI, 'call', 'polis.listPolises'];
+        await spawn(read, vars).exited;
+        const copies = new Bun.Glob('users-copy*').scan(dir().path);
+        expect((await Array.fromAsync(copies)).sort()).toEqual([
+          'users-copy-cli.json',
+          'users-copy-service.json',
+        ]);
       } finally {
         await service.stop(true);
       }
@@ -151,7 +161,7 @@ describe('запуск и остановка', () => {
   );
 
   it(
-    'негодная настройка или данные — код EXIT_CONFIG и причина одной строкой',
+    'негодная настройка или данные — код 3 и причина одной строкой',
     async () => {
       const taken = Bun.serve({
         hostname: '127.0.0.1',
@@ -174,7 +184,7 @@ describe('запуск и остановка', () => {
         for (const [i, { code, reason }] of results.entries()) {
           expect(reason).toStartWith(cases[i]?.[1] ?? '—');
           expect(reason).not.toContain('\n');
-          expect(code).toBe(EXIT_CONFIG);
+          expect(code).toBe(3);
         }
       } finally {
         await taken.stop(true);

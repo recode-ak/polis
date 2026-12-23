@@ -76,11 +76,14 @@ it('каталога нет — создаёт, как и запись', async (
 });
 
 it('замок не взять по другой причине — исключение с путём, а не ожидание', async () => {
-  mkdirSync(dir().file('.lock'));
+  const [folder, garbage] = [dir().file('a'), dir().file('b')];
+  mkdirSync(join(folder, '.lock'), { recursive: true });
+  await Bun.write(join(garbage, '.lock'), 'не замок '.repeat(100));
 
-  const res = new DataLock(dir().path).run(async () => ok(1));
-
-  await expect(res).rejects.toThrow(`Каталог данных не занять: ${dir().path}`);
+  for (const path of [folder, garbage]) {
+    const res = new DataLock(path).run(async () => ok(1));
+    await expect(res).rejects.toThrow(`Каталог данных не занять: ${path}`);
+  }
 });
 
 const HOLDER = `

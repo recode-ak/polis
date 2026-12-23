@@ -72,6 +72,8 @@ it.each([
     const probe = send();
     expect(await send()).toEqual(silence());
     expect(asked).toHaveLength(2);
+    // Долгий ответ — не сбой: polis сам ждёт людей до 3 с.
+    wait(3000);
     asked[1]?.(answer);
     expect(await probe).toEqual(answer);
 
