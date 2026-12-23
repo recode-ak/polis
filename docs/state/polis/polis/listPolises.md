@@ -34,6 +34,6 @@ _Полей нет._
 | `polisId` | string (uuid) | да | Идентификатор сущности |
 | `name` | string | да | Имя компании |
 | `since` | integer | да | Время регистрации |
-| `leader` | object (поля — в Def, отпечаток 9a98) | да | Человек |
+| `leader` | object (поля — в Def, отпечаток 9a36) | да | Человек |
 | `withVoice` | integer | да | Сколько членов с голосом |
 | `withoutVoice` | integer | да | Сколько членов без голоса |

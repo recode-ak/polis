@@ -9,29 +9,16 @@ const [VERA, OLEG, RENAT] = [
   testUuid('renat'),
 ];
 
-type Person = {
-  readonly uuid: string;
-  readonly name: string;
-  readonly nameSource?: 'default' | 'given';
-  readonly telegramId: number;
-  readonly nick: string;
-};
-
 /** Человек, как его отдаёт сервис: целиком. */
-const vera: Person = {
-  uuid: VERA,
-  name: 'Вера',
-  telegramId: 1001,
-  nick: 'vera',
-};
+const vera = { uuid: VERA, name: 'Вера', telegramId: 1001, nick: 'vera' };
 
 type Answer = Result<
-  { readonly users: Person[]; readonly unavailable: string[] },
+  { readonly users: (typeof vera)[]; readonly unavailable: string[] },
   | ReturnType<typeof CoreErrors.SERVICE_UNAVAILABLE.make>
   | ReturnType<typeof CoreErrors.SERVER_INTERNAL.make>
 >;
 
-const answer = (users: Person[], unavailable: string[] = []): Answer =>
+const answer = (users: (typeof vera)[], unavailable: string[] = []): Answer =>
   ok({ users, unavailable });
 const silent = (): Answer =>
   CoreErrors.SERVICE_UNAVAILABLE.err({ service: 'user' });
@@ -44,24 +31,6 @@ describe('PeopleAnswer.names', () => {
     expect(names.person(VERA)).toStrictEqual({ personId: VERA, name: 'Вера' });
     expect(names.person(OLEG)).toStrictEqual({ personId: OLEG });
     expect(names.person(RENAT)).toStrictEqual({ personId: RENAT });
-  });
-
-  it('не назвался — без имени, а не заглушкой; назвался сам — с именем', () => {
-    const unnamed: Person = {
-      ...vera,
-      name: 'Без имени',
-      nameSource: 'default',
-    };
-    const oleg: Person = {
-      ...vera,
-      uuid: OLEG,
-      name: 'Олег',
-      nameSource: 'given',
-    };
-    const { names } = expectOk(PeopleAnswer.names(answer([unnamed, oleg])));
-
-    expect(names.person(VERA)).toStrictEqual({ personId: VERA });
-    expect(names.person(OLEG)).toStrictEqual({ personId: OLEG, name: 'Олег' });
   });
 
   it('сервис молчит — не отказ: все без имени', () => {
