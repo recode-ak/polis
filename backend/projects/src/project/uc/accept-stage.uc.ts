@@ -1,9 +1,6 @@
 import { GetPolisUcDef } from '@polis/domain/polis/contract';
 import {
   AcceptStageUcDef,
-  Company,
-  type ProjectAr,
-  ProjectErrors,
   type ProjectsModuleDef,
 } from '@polis/domain/projects';
 import { type Caller, type Identified, ok } from 'dmg-core';
@@ -14,16 +11,14 @@ import {
   UseCaseFromDef,
 } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
+import { type ProjectAccess, projectAccess } from '../project-access';
 
 type Input = ParsedInputOf<typeof AcceptStageUcDef>;
-
-/** Контекст права `canLead`. */
-type Loaded = { readonly project: ProjectAr; readonly company: Company };
 
 export class AcceptStageUc extends UseCaseFromDef<
   typeof AcceptStageUcDef,
   ProjectsDeps,
-  Loaded
+  ProjectAccess
 > {
   constructor(deps: ProjectsDeps, module: typeof ProjectsModuleDef) {
     super(AcceptStageUcDef, deps, module);
@@ -34,19 +29,15 @@ export class AcceptStageUc extends UseCaseFromDef<
     caller: Caller<Identified>,
     trace: Trace,
   ) {
-    const project = await this.resolve.projectRepo.findById(projectId);
-    if (!project) return ProjectErrors.NOT_FOUND.err({ projectId });
-    const { polisId } = project;
-    // biome-ignore lint/plugin: API-07 — кто руководит компанией, нужно праву
-    const polis = await this.call(GetPolisUcDef, { polisId }, caller, trace);
-    return polis.ok
-      ? ok({ project, company: new Company(polis.value) })
-      : polis;
+    return projectAccess(this.resolve.projectRepo, projectId, (input) =>
+      // biome-ignore lint/plugin: API-07 — кто руководит компанией, нужно праву
+      this.call(GetPolisUcDef, input, caller, trace),
+    );
   }
 
   protected async execute(
     { stage, words }: Input,
-    { project }: Loaded,
+    { project }: ProjectAccess,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {

@@ -52,6 +52,14 @@ describe('CreateProjectUc', () => {
     ]);
   });
 
+  it('у каждого проекта компании свой projectId, не polisId', async () => {
+    const first = expectOk(await create());
+    const second = expectOk(await create(LEADER, { name: 'Касса' }));
+
+    expect(first.projectId).not.toBe(second.projectId);
+    expect([first.projectId, second.projectId]).not.toContain(POLIS);
+  });
+
   it('заказчик и срок не названы — проект заведён без них', async () => {
     const empty = { customer: undefined, due: undefined };
     const { projectId } = expectOk(await create(LEADER, empty));

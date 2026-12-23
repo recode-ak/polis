@@ -124,6 +124,17 @@ describe('ProjectAr.addStage', () => {
       [3, 'Проба'],
       [2, 'Показ'],
     ]);
+
+    // Номера идут уже не подряд: место ищется по номеру, а не по порядку.
+    const next = { ...stageInput('Макет'), before: 2 };
+    expect(expectOk(project.addStage(next, VERA, T1))).toBe(4);
+
+    expect(order(project)).toEqual([
+      [1, 'Замысел'],
+      [3, 'Проба'],
+      [4, 'Макет'],
+      [2, 'Показ'],
+    ]);
   });
 
   it('названной нет — PROJECT_STAGE_NOT_FOUND', () => {
@@ -225,16 +236,18 @@ describe('ход стадии', () => {
     expect([lastMoveAt, lastAcceptedAt]).toEqual([T3, T3]);
   });
 
-  it('событие — только у приёмки', () => {
-    const project = withFirst('submitted');
+  it('событие — только у приёмки, с номером принятой стадии', () => {
+    const project = withFirst('next');
+    expectOk(project.startStage(2, VERA, T1));
+    expectOk(project.submitStage(submission(2), VERA, T2));
     expect(project.pullEvents()).toEqual([]);
 
-    expectOk(project.acceptStage({ stage: 1, words: 'да' }, LEADER, T3));
+    expectOk(project.acceptStage({ stage: 2, words: 'да' }, LEADER, T3));
 
     expect(project.pullEvents()).toEqual([
       {
         name: 'projects.project.stageAccepted',
-        payload: { projectId: ID, stage: 1 },
+        payload: { projectId: ID, stage: 2 },
       },
     ]);
   });

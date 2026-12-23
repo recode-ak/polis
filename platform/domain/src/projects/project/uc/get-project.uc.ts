@@ -20,14 +20,14 @@ const words = (text: typeof StageFields.words, label: string) =>
   );
 
 const SubmissionVo = v.object({
-  by: PersonVo,
+  by: v.pipe(PersonVo, v.description('Кто сдал')),
   at: F.timestamp('сдачи'),
   ready: words(StageFields.ready, 'Что готово'),
   where: words(StageFields.where, 'Где посмотреть'),
 });
 
 const AcceptanceVo = v.object({
-  by: PersonVo,
+  by: v.pipe(PersonVo, v.description('Кто принял')),
   at: F.timestamp('приёмки'),
   words: words(StageFields.words, 'Слова приёмки'),
   basis: F.picklist(
@@ -80,7 +80,7 @@ export const GetProjectUcDef = UseCaseDef.define({
     result: ProjectFields.result,
     since: F.timestamp('заведения проекта'),
     customer: ProjectFields.customer,
-    manager: PersonVo,
+    manager: v.pipe(PersonVo, v.description('Ведущий проекта')),
     managerLeft: F.boolean(
       'Ведущий вышел из компании: менять проект он уже не может',
     ),
