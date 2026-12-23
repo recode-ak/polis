@@ -15,5 +15,11 @@
     "noImplicitOverride": true,
     "types": ["bun"]
   },
-  "include": ["platform/*/src", "backend/*/src", "runners/*/src", "scripts"]
+  "include": [
+    "platform/*/src",
+    "backend/*/src",
+    "runners/*/src",
+    "connect/src",
+    "scripts"
+  ]
 }

@@ -1,0 +1,18 @@
+{
+  "name": "@polis/connect",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./polis": "./src/polis.ts",
+    "./connect": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "bun test --pass-with-no-tests"
+  },
+  "dependencies": {
+    "@polis/be-polis": "workspace:*",
+    "@polis/domain": "workspace:*",
+    "dmg-core": "^0.28.0",
+    "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.1"
+  }
+}

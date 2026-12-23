@@ -1,0 +1,152 @@
+import { describe, expect, it } from 'bun:test';
+import { testUuid } from 'dmg-core/testing';
+import { type CompanyExample, CompanyExamples } from './company-example';
+
+const POLIS = testUuid('polis');
+const [ANNA, BORIS, VERA] = [testUuid(1), testUuid(2), testUuid(3)];
+const NOW = Date.UTC(2027, 0, 1);
+const SINCE = Date.UTC(2026, 5, 1);
+
+const minimal: CompanyExample = {
+  polisId: POLIS,
+  name: 'Мастерская',
+  leader: { personId: ANNA, name: 'Анна' },
+};
+const read = (...examples: CompanyExample[]) =>
+  new CompanyExamples(examples, NOW);
+
+describe('CompanyExamples: пример → компания', () => {
+  it('задано всё — компания и её история целиком, день один', () => {
+    const { companies } = read({
+      ...minimal,
+      description: 'Чиним мебель',
+      voicePath: 'Сделать дело.\nРешает руководитель.',
+      members: [
+        { personId: BORIS, name: 'Борис', voice: true },
+        { personId: VERA, voice: false },
+      ],
+      since: SINCE,
+    });
+
+    expect(companies.map((polis) => polis.details())).toEqual([
+      {
+        polisId: POLIS,
+        name: 'Мастерская',
+        since: SINCE,
+        leaderId: ANNA,
+        description: { text: 'Чиним мебель', since: SINCE },
+        voicePath: {
+          text: 'Сделать дело.\nРешает руководитель.',
+          since: SINCE,
+        },
+        members: [
+          { personId: ANNA, since: SINCE, voice: true, voiceSince: SINCE },
+          { personId: BORIS, since: SINCE, voice: true, voiceSince: SINCE },
+          {
+            personId: VERA,
+            since: SINCE,
+            voice: false,
+            voiceSince: undefined,
+          },
+        ],
+      },
+    ]);
+    const records = companies[0]?.history() ?? [];
+    expect(records.map(({ kind, by, text }) => [kind, by, text])).toEqual([
+      ['registered', ANNA, 'Мастерская'],
+      ['described', ANNA, 'Чиним мебель'],
+      ['voicePath', ANNA, 'Сделать дело.\nРешает руководитель.'],
+      ['accepted', ANNA, 'Пример'],
+      ['accepted', ANNA, 'Пример'],
+    ]);
+  });
+
+  it('только обязательное — руководитель один, день — сейчас, лишних записей нет', () => {
+    const [polis] = read(minimal).companies;
+
+    expect(polis?.summary()).toMatchObject({ since: NOW, withVoice: 1 });
+    expect(polis?.history()).toHaveLength(1);
+  });
+
+  it('люди: кого назвали хоть раз, известен; по одному разу; без имени — нет', () => {
+    const { people } = read(
+      {
+        ...minimal,
+        members: [
+          { personId: BORIS, voice: true },
+          { personId: VERA, voice: false },
+        ],
+      },
+      {
+        polisId: testUuid('other'),
+        name: 'Пекарня',
+        leader: { personId: BORIS, name: ' Борис ' },
+        members: [{ personId: ANNA, name: 'Анна', voice: false }],
+      },
+    );
+
+    expect(people).toEqual([
+      { uuid: ANNA, name: 'Анна' },
+      { uuid: BORIS, name: 'Борис' },
+    ]);
+  });
+});
+
+describe('CompanyExamples: негодный пример — исключение с компанией и полем', () => {
+  const boris = { personId: BORIS, voice: true };
+
+  it.each([
+    ['uuid', { polisId: 'x' }, 'polisId — '],
+    ['пустой текст', { description: ' ' }, 'description — Нужен текст'],
+    [
+      'имя в две строки',
+      { leader: { personId: ANNA, name: 'Анна\nБорис' } },
+      'leader.name — Текст в одну строку',
+    ],
+    [
+      'нет обязательного',
+      { members: [{ personId: BORIS }] },
+      'members.0.voice — поля нет либо оно лишнее',
+    ],
+    ['лишнее поле', { tgId: 1 }, 'tgId — поля нет либо оно лишнее'],
+    [
+      'лишнее поле у человека',
+      { leader: { personId: ANNA, voice: true } },
+      'leader.voice — поля нет либо оно лишнее',
+    ],
+    [
+      'человек дважды',
+      { members: [boris, boris] },
+      'members.1.personId — POLIS_ALREADY_MEMBER',
+    ],
+    [
+      'руководитель среди членов',
+      { members: [{ personId: ANNA, voice: true }] },
+      'members.0.personId — POLIS_ALREADY_MEMBER',
+    ],
+  ])('%s', (_title, wrong, reason) => {
+    const example = { ...minimal, ...wrong } as CompanyExample;
+    expect(() => read(example)).toThrow(
+      `open-polis: негодный пример «Мастерская»: ${reason}`,
+    );
+  });
+
+  it('названы все причины сразу', () => {
+    const example = { ...minimal, polisId: 'x', description: '' };
+    expect(() => read(example)).toThrow(/polisId — .*; description — /);
+  });
+
+  const other = { ...minimal, polisId: testUuid('other'), name: 'Пекарня' };
+
+  it.each([
+    ['тот же uuid', { polisId: POLIS }, '«Пекарня»: polisId — '],
+    ['имя занято', { name: 'мастерская' }, 'name — POLIS_NAME_TAKEN'],
+    [
+      'человек назван по-разному',
+      { leader: { personId: ANNA, name: 'Аня' } },
+      `«Пекарня»: человек ${ANNA} назван и «Анна», и «Аня»`,
+    ],
+  ])('две компании: %s', (_title, wrong, reason) => {
+    expect(() => read(minimal, { ...other, ...wrong })).toThrow(reason);
+  });
+});

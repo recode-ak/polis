@@ -15,7 +15,8 @@
   "workspaces": [
     "platform/*",
     "backend/*",
-    "runners/*"
+    "runners/*",
+    "connect"
   ],
   "scripts": {
     "arch:check": "bun scripts/arch-check.ts",

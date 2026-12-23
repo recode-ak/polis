@@ -7,7 +7,7 @@ import { PolisErrors } from '../polis.errors';
 import { PolisFields, PolisState } from '../polis.state';
 
 /** Открыто всем, и гостю. Компанию называют идентификатором или именем. */
-export const GetPolisUcDef = UseCaseDef.define({
+const GET_POLIS = {
   name: 'getPolis',
   label: 'Компания',
   description:
@@ -17,7 +17,6 @@ export const GetPolisUcDef = UseCaseDef.define({
   callers: ['guest', 'user', 'system'],
   visible: true,
   policy: allowAll,
-  calls: [GetUsersByIdsUcDef],
   input: v.union(
     [
       actionInput({ polisId: PolisState.entries.uuid }),
@@ -64,4 +63,12 @@ export const GetPolisUcDef = UseCaseDef.define({
     ),
   }),
   errors: [PolisErrors.NOT_FOUND],
+} as const;
+
+export const GetPolisUcDef = UseCaseDef.define({
+  ...GET_POLIS,
+  calls: [GetUsersByIdsUcDef],
 });
+
+/** Та же операция в договоре для других приложений: о людях он не знает. */
+export const ExternalGetPolisUcDef = UseCaseDef.define(GET_POLIS);

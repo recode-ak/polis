@@ -7,7 +7,7 @@ import { PolisErrors } from '../polis.errors';
 import { PolisFields, PolisRecordKind, PolisState } from '../polis.state';
 
 /** Открыто всем, и гостю: историю видят все и всегда. */
-export const GetPolisHistoryUcDef = UseCaseDef.define({
+const GET_POLIS_HISTORY = {
   name: 'getPolisHistory',
   label: 'История компании',
   description:
@@ -15,9 +15,7 @@ export const GetPolisHistoryUcDef = UseCaseDef.define({
   type: 'query',
   aggregate: PolisArDef,
   callers: ['guest', 'user', 'system'],
-  visible: true,
   policy: allowAll,
-  calls: [GetUsersByIdsUcDef],
   input: actionInput({
     polisId: PolisState.entries.uuid,
     personId: v.optional(PolisFields.personId),
@@ -49,4 +47,19 @@ export const GetPolisHistoryUcDef = UseCaseDef.define({
     ),
   }),
   errors: [PolisErrors.NOT_FOUND],
+} as const;
+
+export const GetPolisHistoryUcDef = UseCaseDef.define({
+  ...GET_POLIS_HISTORY,
+  visible: true,
+  calls: [GetUsersByIdsUcDef],
+});
+
+/**
+ * Та же операция в договоре для других приложений. `visible` — по их просьбе:
+ * видимую, которую не зовёт ни один экран, красит UI-11.
+ */
+export const ExternalGetPolisHistoryUcDef = UseCaseDef.define({
+  ...GET_POLIS_HISTORY,
+  visible: false,
 });

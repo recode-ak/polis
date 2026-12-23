@@ -6,7 +6,7 @@ import { PolisArDef } from '../polis.ar';
 import { PolisFields, PolisState } from '../polis.state';
 
 /** Открыто всем, и гостю: компания и её люди не скрываются. */
-export const ListPolisesUcDef = UseCaseDef.define({
+const LIST_POLISES = {
   name: 'listPolises',
   label: 'Список компаний',
   description:
@@ -14,9 +14,7 @@ export const ListPolisesUcDef = UseCaseDef.define({
   type: 'query',
   aggregate: PolisArDef,
   callers: ['guest', 'user', 'system'],
-  visible: true,
   policy: allowAll,
-  calls: [GetUsersByIdsUcDef],
   input: actionInput({}),
   output: v.array(
     v.object({
@@ -29,4 +27,19 @@ export const ListPolisesUcDef = UseCaseDef.define({
     }),
   ),
   errors: [],
+} as const;
+
+export const ListPolisesUcDef = UseCaseDef.define({
+  ...LIST_POLISES,
+  visible: true,
+  calls: [GetUsersByIdsUcDef],
+});
+
+/**
+ * Та же операция в договоре для других приложений. `visible` — по их просьбе:
+ * видимую, которую не зовёт ни один экран, красит UI-11.
+ */
+export const ExternalListPolisesUcDef = UseCaseDef.define({
+  ...LIST_POLISES,
+  visible: false,
 });

@@ -5,11 +5,17 @@ import { AcceptMemberUcDef } from './polis/uc/accept-member.uc';
 import { CorrectBasisUcDef } from './polis/uc/correct-basis.uc';
 import { DescribePolisUcDef } from './polis/uc/describe-polis.uc';
 import { ExcludeMemberUcDef } from './polis/uc/exclude-member.uc';
-import { GetPolisUcDef } from './polis/uc/get-polis.uc';
-import { GetPolisHistoryUcDef } from './polis/uc/get-polis-history.uc';
+import { ExternalGetPolisUcDef, GetPolisUcDef } from './polis/uc/get-polis.uc';
+import {
+  ExternalGetPolisHistoryUcDef,
+  GetPolisHistoryUcDef,
+} from './polis/uc/get-polis-history.uc';
 import { GrantVoiceUcDef } from './polis/uc/grant-voice.uc';
 import { LeavePolisUcDef } from './polis/uc/leave-polis.uc';
-import { ListPolisesUcDef } from './polis/uc/list-polises.uc';
+import {
+  ExternalListPolisesUcDef,
+  ListPolisesUcDef,
+} from './polis/uc/list-polises.uc';
 import { RegisterPolisUcDef } from './polis/uc/register-polis.uc';
 import { RenamePolisUcDef } from './polis/uc/rename-polis.uc';
 import { RevokeVoiceUcDef } from './polis/uc/revoke-voice.uc';
@@ -51,4 +57,25 @@ export const PolisModuleDef = ModuleDef.define({
   jobs: [
     // gen:defs:jobs
   ],
+});
+
+/**
+ * Договор модуля для других приложений: только чтение. Подпись называет
+ * продукт — граф приложения пишет лишь «внешний модуль».
+ */
+export const ExternalPolisModuleDef = ModuleDef.define({
+  name: PolisModuleDef.name,
+  label: 'Полис (open-polis)',
+  description:
+    'Компания, её руководитель, члены, голос, путь к нему и история — для чтения. Заводят и правят компании в open-polis.',
+  external: true,
+  dependsOn: [],
+  aggregates: [PolisArDef],
+  useCases: [
+    ExternalGetPolisUcDef,
+    ExternalGetPolisHistoryUcDef,
+    ExternalListPolisesUcDef,
+  ],
+  reactions: [],
+  jobs: [],
 });

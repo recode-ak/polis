@@ -33,7 +33,11 @@ const app: ArchApp = {
 
 const DEBT_MD = 'docs/roadmap/debt.md';
 const DEBT_LAYOUT: DebtLayout = {
-  code: ['{platform,backend,runners}/*/src/**/*.ts', 'scripts/**/*.ts'],
+  code: [
+    '{platform,backend,runners}/*/src/**/*.ts',
+    'connect/src/**/*.ts',
+    'scripts/**/*.ts',
+  ],
   registries: { code: DEBT_MD, tests: DEBT_MD, product: DEBT_MD },
 };
 
