@@ -35,6 +35,10 @@ describe('RepoAddress.parse: другие хосты', () => {
     ['git@git.example.com:app', 'git.example.com/app'],
     ['https://git.example.com:8443/~vera/a_b.c', 'git.example.com/~vera/a_b.c'],
     ['ssh.gitlab.com/team/app', 'ssh.gitlab.com/team/app'],
+    [
+      'https://github.com/recode-ak/recode-ak.github.io.git',
+      'github.com/recode-ak/recode-ak.github.io',
+    ],
   ])(
     '%s — путь любой длины; показанный адрес разбирается в себя',
     (said, text) => {

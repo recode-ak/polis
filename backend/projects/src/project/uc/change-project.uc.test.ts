@@ -121,12 +121,15 @@ describe('ChangeProjectUc', () => {
     stand.expectNothingWritten();
   });
 
-  it('имя у другого проекта компании, и прежнее, — PROJECT_NAME_TAKEN', async () => {
+  it('имя у другого проекта компании, прежнее и закрытого, — PROJECT_NAME_TAKEN', async () => {
     stand.seed();
     stand.seedOther({ name: 'Полис' }, (p) =>
       p.changeDetails({ name: 'Витрина', reason: 'так' }, LEADER, T0),
     );
-    for (const name of ['полис', 'Витрина']) {
+    stand.seedOther({ uuid: testUuid('closed'), name: 'Касса' }, (p) =>
+      p.stop('так', LEADER, T0),
+    );
+    for (const name of ['полис', 'Витрина', 'касса']) {
       const res = await change(LEADER, { name });
       expect(expectErr(res, 'PROJECT_NAME_TAKEN').payload).toEqual({ name });
     }

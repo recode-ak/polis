@@ -272,6 +272,7 @@ describe('ProjectAr.history: дела проекта', () => {
     change(project, { customer: 'Клиника', due: '2027-06-01' }, T1);
     change(project, { customer: null, due: '2027-07-01', name: 'A' }, T2);
     change(project, { customer: 'Мастерские', name: 'B', result: 'Р' }, T3);
+    change(project, { due: '2027-08-01' }, T4);
 
     const was = project
       .history(T1)
@@ -281,6 +282,7 @@ describe('ProjectAr.history: дела проекта', () => {
       { customer: null, due: null },
       { customer: 'Клиника', due: '2027-06-01', name: 'open-polis' },
       { customer: null, name: 'A', result: 'Любая компания живёт полисом' },
+      { due: '2027-07-01' },
     ]);
   });
 

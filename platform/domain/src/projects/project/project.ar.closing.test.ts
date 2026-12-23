@@ -28,14 +28,16 @@ const reason = 'Заказчик передумал';
 const REPO = repo('github.com/recode-ak/polis');
 
 describe('ProjectAr.complete', () => {
-  it('приняты все — выполнен: кто и когда; событие своё, одно', () => {
+  it('приняты все — выполнен: кто и когда; дни хода прежние; событие одно', () => {
     const project = allAccepted();
 
     expectOk(project.complete(LEADER, T4));
 
-    const { state, closed } = project.details();
+    const { state, closed, lastMoveAt, lastAcceptedAt } = project.details();
     expect(state).toBe('completed');
     expect(closed).toEqual({ by: LEADER, at: T4 });
+    expect(lastMoveAt).toBe(T3);
+    expect(lastAcceptedAt).toBe(T3);
     expect(lastRecord(project)).toEqual({
       kind: 'completed',
       no: 6,

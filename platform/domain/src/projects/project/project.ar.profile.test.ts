@@ -9,6 +9,7 @@ import {
   lastRecord,
   OLEG,
   repo,
+  submission,
   T0,
   T1,
   T2,
@@ -35,6 +36,7 @@ describe('ProjectAr.changeDetails', () => {
 
   it.each([
     ['имя', { name: 'polis' }],
+    ['регистр имени', { name: 'Open-Polis' }],
     ['результат', { result: 'Работает' }],
     ['заказчик', { customer: 'Клиника' }],
     ['срок', { due: '2027-07-01' }],
@@ -50,6 +52,22 @@ describe('ProjectAr.changeDetails', () => {
     expect([kind, no, at, by]).toEqual(['changed', 2, T1, LEADER]);
     expect(JSON.parse(JSON.stringify(own))).toEqual({ ...said, reason });
     expect(project.pullEvents()).toEqual([]);
+  });
+
+  it.each([
+    ['результат', 'result', 'Работает', 'Любая компания живёт полисом'],
+    ['заказчик', 'customer', 'Клиника', 'Мастерские'],
+    ['срок', 'due', '2027-07-01', '2027-06-01'],
+  ])('%s: вернуть прежнее можно, и это видно', (_, field, next, first) => {
+    const project = create(before);
+    expectOk(change(project, { [field]: next }, T1));
+
+    expectOk(change(project, { [field]: first }, T2));
+
+    expect(project.details()).toHaveProperty(field, first);
+    expect(lastRecord(project)).toHaveProperty(field, first);
+    const [back] = project.history(T2);
+    expect(back?.kind === 'changed' && back.was).toHaveProperty(field, next);
   });
 
   it('всё сразу, а часть — прежняя: в записи только новое', () => {
@@ -129,10 +147,14 @@ describe('ProjectAr.changeDetails', () => {
     expect(project.details().firstDue).toBe('2027-06-01');
   });
 
-  it('правка проекта — не ход и не перенос срока стадии', () => {
+  it('правка проекта, смена ведущего и репозитории — не ход и не перенос', () => {
     const project = withFirst('accepted', before);
     const { lastMoveAt, lastAcceptedAt, progress } = project.details();
+    const address = repo(POLIS_REPO);
     expectOk(change(project, { name: 'polis', due: '2027-07-01' }, T4));
+    expectOk(assign(project, OLEG, T4));
+    expectOk(project.connectRepo(address, OLEG, T4));
+    expectOk(project.disconnectRepo({ repo: address, reason }, LEADER, T4));
     expect(project.details()).toMatchObject({
       lastMoveAt,
       lastAcceptedAt,
@@ -238,6 +260,17 @@ describe('репозитории проекта', () => {
       { repo: 'gitlab.com/team/app', by: LEADER, at: T2 },
     ]);
     expect(project.pullEvents()).toEqual([]);
+  });
+
+  it('ведущего сменили — подключившим остаётся прежний', () => {
+    const project = create();
+    expectOk(connect(project, POLIS_REPO));
+
+    expectOk(assign(project, OLEG, T2));
+
+    expect(project.details().repos).toEqual([
+      { repo: POLIS_REPO, by: VERA, at: T1 },
+    ]);
   });
 
   it('уже подключён, хоть и записан иначе, — PROJECT_NOTHING_CHANGED', () => {
@@ -347,6 +380,18 @@ describe('ProjectAr.summary', () => {
     expect(project.summary().nextDue?.stage).toBe(3);
     expectOk(project.moveStageDue({ stage: 3, due: null, reason }, VERA, T2));
     expect(project.summary().nextDue?.stage).toBe(2);
+    expectOk(project.startStage(2, VERA, T3));
+    expectOk(project.submitStage(submission(2), VERA, T3));
+    expect(project.summary().nextDue?.stage).toBe(2);
+  });
+
+  it('день хода в списке — последнего хода, а не приёмки', () => {
+    const project = withFirst('accepted');
+
+    expectOk(project.startStage(2, VERA, T4));
+
+    expect(project.summary().lastMoveAt).toBe(T4);
+    expect(project.details().lastAcceptedAt).toBe(T3);
   });
 
   it('сроки равны — та, что раньше в плане', () => {

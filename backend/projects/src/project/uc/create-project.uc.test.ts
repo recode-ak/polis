@@ -99,10 +99,13 @@ describe('CreateProjectUc', () => {
     stand.expectNothingWritten();
   });
 
-  it('имя у другого проекта компании — PROJECT_NAME_TAKEN', async () => {
+  it('имя у другого проекта компании, и у закрытого, — PROJECT_NAME_TAKEN', async () => {
     stand.seed();
-    const res = await create(LEADER, { name: 'Open-Polis' });
-    expectErr(res, 'PROJECT_NAME_TAKEN');
+    stand.seedOther({ name: 'Касса' }, (p) => p.stop('так', LEADER, T1));
+    for (const name of ['Open-Polis', 'касса']) {
+      const res = await create(LEADER, { name });
+      expect(expectErr(res, 'PROJECT_NAME_TAKEN').payload).toEqual({ name });
+    }
     stand.expectNothingWritten();
   });
 

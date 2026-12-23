@@ -107,9 +107,11 @@ describe('ListProjectsUc', () => {
     });
   });
 
-  it('порядок — по заведению, хоть записали их и не по порядку', async () => {
+  it('порядок — по заведению, хоть записали их не по порядку и в первый писали позже', async () => {
     stand.seedOther({ uuid: testUuid('c'), name: 'В', at: T0 + 2 });
-    stand.seedOther({ uuid: testUuid('a'), name: 'А', at: T0 });
+    stand.seedOther({ uuid: testUuid('a'), name: 'А', at: T0 }, (p) =>
+      p.assignManager({ managerId: VERA, reason }, LEADER, T1),
+    );
     stand.seedOther({ uuid: testUuid('b'), name: 'Б', at: T0 + 1 });
     const names = expectOk(await list()).map(({ name }) => name);
     expect(names).toEqual(['А', 'Б', 'В']);

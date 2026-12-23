@@ -218,6 +218,19 @@ describe('ход стадии', () => {
     expect([own?.basis, own?.customer]).toEqual(['own', undefined]);
   });
 
+  it('проект для себя, заказчика назвали позже — принята с его слов', () => {
+    const project = withFirst('submitted');
+    const named = { customer: 'Клиника', reason: 'нашёлся' };
+    expectOk(project.changeDetails(named, LEADER, T2));
+
+    expectOk(project.acceptStage({ stage: 1, words: 'да' }, LEADER, T3));
+
+    expect(project.details().stages[0]?.acceptance).toMatchObject({
+      basis: 'customer',
+      customer: 'Клиника',
+    });
+  });
+
   it('идут несколько сразу', () => {
     const project = withFirst('started');
     expectOk(project.startStage(2, VERA, T2));
