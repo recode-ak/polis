@@ -1,5 +1,5 @@
 import { ModuleDef } from 'dmg-core';
-import { UsersModuleDef } from '../users/contract';
+import { UserModuleDef } from '../user/contract';
 import { PolisArDef } from './polis/polis.ar';
 import { AcceptMemberUcDef } from './polis/uc/accept-member.uc';
 import { CorrectBasisUcDef } from './polis/uc/correct-basis.uc';
@@ -22,7 +22,7 @@ export const PolisModuleDef = ModuleDef.define({
   description:
     'Компания, её руководитель, члены, голос, путь к нему и история, которую нельзя подчистить. О долях и проектах не знает.',
   dependsOn: [
-    UsersModuleDef,
+    UserModuleDef,
     // gen:defs:dependsOn
   ],
   aggregates: [

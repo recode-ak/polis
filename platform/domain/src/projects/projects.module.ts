@@ -1,6 +1,6 @@
 import { ModuleDef } from 'dmg-core';
 import { PolisModuleDef } from '../polis/contract';
-import { UsersModuleDef } from '../users/contract';
+import { UserModuleDef } from '../user/contract';
 import { ProjectArDef } from './project/project.ar';
 import { AcceptStageUcDef } from './project/uc/accept-stage.uc';
 import { AddStageUcDef } from './project/uc/add-stage.uc';
@@ -30,7 +30,7 @@ export const ProjectsModuleDef = ModuleDef.define({
   description:
     'Проекты компании, их стадии и приёмка с историей, которую нельзя подчистить. Кто руководит и кто член компании, спрашивает у «Полиса»; состава людей не хранит.',
   dependsOn: [
-    UsersModuleDef,
+    UserModuleDef,
     PolisModuleDef,
     // gen:defs:dependsOn
   ],

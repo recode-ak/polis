@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import { GetPolisUcDef, PolisErrors } from '@polis/domain/polis/contract';
-import { GetPeopleUcDef } from '@polis/domain/users/contract';
+import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
 import { CoreErrors, GuestCaller, ok } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { ListProjectsUc } from './list-projects.uc';
@@ -161,9 +161,9 @@ describe('ListProjectsUc', () => {
     stand.seed();
     stand.seedOther({}, (p) => p.stop(reason, LEADER, T1));
     const asked: string[] = [];
-    stand.users.answer(GetPeopleUcDef, ({ personIds }) => {
-      asked.push(...personIds);
-      return ok({ people: [], unknown: [...personIds] });
+    stand.users.answer(GetUsersByIdsUcDef, ({ userIds }) => {
+      asked.push(...userIds);
+      return ok({ users: [], unavailable: [] });
     });
 
     expectOk(await list());
@@ -181,10 +181,18 @@ describe('ListProjectsUc', () => {
     expect(rejected.payload.issues).toEqual([issue]);
   });
 
-  it('компании нет, «Полис» или справочник не ответил — отказ как есть', async () => {
+  it('сервис людей молчит — список без имён, а не отказ', async () => {
+    stand.seed();
+    stand.silence();
+    const [project] = expectOk(await list());
+    expect(project?.manager).toStrictEqual({ personId: VERA });
+    expect(project?.managerLeft).toBe(false);
+  });
+
+  it('компании нет, «Полис» или сервис людей сломался — отказ как есть', async () => {
     stand.seed();
     const failed = () => CoreErrors.SERVER_INTERNAL.err();
-    stand.users.answer(GetPeopleUcDef, failed);
+    stand.users.answer(GetUsersByIdsUcDef, failed);
     expectErr(await list(), 'SERVER_INTERNAL');
     stand.polis.answer(GetPolisUcDef, failed);
     expectErr(await list(), 'SERVER_INTERNAL');

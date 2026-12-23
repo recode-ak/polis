@@ -21,14 +21,10 @@
 
 ## Попробовать у себя
 
-Данные — каталог `APP_DATA_DIR`; пробуй на временном, а не на `data/`. Людей пока заводят руками — файл `users.user.json` в этом каталоге; день создания — миллисекунды. Файл читается целиком: одна неверная запись (uuid, пустое имя) останавливает все операции, которые называют людей, — и чтение компаний тоже:
-
-```json
-[{ "uuid": "5e3d1c2b-7a6f-4e8d-b9c0-a1f2e3d4c5b6", "name": "Нурболат", "createdAt": 0 }]
-```
+Данные — каталог `APP_DATA_DIR`; пробуй на временном, а не на `data/`. Людей клади туда же — [ниже](#люди): без них можно только читать гостем.
 
 ```bash
-export APP_DATA_DIR=$(mktemp -d)   # сюда же — users.user.json
+export APP_DATA_DIR=$(mktemp -d)   # сюда же — users.json
 P="bun runners/cli/src/main.ts"; U=5e3d1c2b-7a6f-4e8d-b9c0-a1f2e3d4c5b6
 $P call polis.registerPolis --user $U --input '{"name":"u7-dev"}'   # ответ — polisId
 $P call polis.setVoicePath --user $U --input '{"polisId":"<polisId>","text":"Сдать стадию."}'
@@ -37,7 +33,7 @@ $P call polis.getPolis --input '{"name":"u7-dev"}'
 $P call polis.getPolisHistory --input '{"polisId":"<polisId>"}'
 ```
 
-Люди и голос: второй человек — ещё одна запись в `users.user.json`, `V` — его uuid. Голос снимает `revokeVoice`, исключает `excludeMember` — вход тот же, что у `grantVoice`; выходит человек сам, от своего имени:
+Люди и голос: второй человек — ещё одна запись в `users.json`, `V` — его uuid. Голос снимает `revokeVoice`, исключает `excludeMember` — вход тот же, что у `grantVoice`; выходит человек сам, от своего имени:
 
 ```bash
 $P call polis.acceptMember --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"voice\":false,\"basis\":\"ведёт стадию 2\"}"
@@ -69,6 +65,26 @@ $P call projects.getProjectHistory --input '{"projectId":"<projectId>"}'
 
 Ответы — JSON: человеку их показывает клиент API. Операции и их вход — [состояние](../state/index.md).
 
+### Люди
+
+Откуда люди, решает `USERS_URL`:
+
+| `USERS_URL` | Люди |
+|---|---|
+| нет | файл `users.json` в `APP_DATA_DIR`, правится руками; в `production` — отказ запуска |
+| адрес `http(s)://…` | сервис `open-users`; виденных раньше polis помнит в `users-copy.json` там же |
+
+```json
+[{ "uuid": "5e3d1c2b-7a6f-4e8d-b9c0-a1f2e3d4c5b6", "name": "Анна", "telegramId": 1001, "createdAt": 0 }]
+```
+
+- **Все четыре поля обязательны,** имя — в одну строку, `telegramId` — положительный и у каждого свой, `createdAt` — миллисекунды. Прежний `users.user.json` не читается.
+- **Файл читается целиком:** одна неверная запись — и `SERVER_INTERNAL` отвечает каждое чтение, где называют людей, а любой вызов с `--user` падает. Какое поле не так — в строке `[error] getUsersByIds`.
+- **`--user` с uuid, которого в людях нет, — гость:** читает, а действие отвечает `UNAUTHORIZED`. Проверить себя — `$P whoami --user $U`.
+- **`SERVICE_UNAVAILABLE`** — сервис по `USERS_URL` не ответил, а человека нет и в копии.
+- **Копию не удаляй:** по ней отвечаем, пока сервис молчит. Испорченная отвечает так же, как испорченный `users.json`.
+- **Номера Telegram** лежат в обоих файлах и в журнале `oplog/`: каталог данных — вне git.
+
 ## Свежая копия
 
 `bun install`, затем `bun run check`.
@@ -80,3 +96,7 @@ $P call projects.getProjectHistory --input '{"projectId":"<projectId>"}'
 3. `bun install`, `bun run docs:gen`, `bun run check`; `package.json` и `bun.lock` — одним коммитом.
 
 В `package.json` пакетов (`platform/*`, `backend/*`, `runners/*`) стоит диапазон `^0.28.0`, а версию для всех задаёт `overrides` корня: при подъёме их не трогают. `gen module` пишет в новый пакет адрес из корня вместе с тегом — замени его на диапазон, как у соседей.
+
+## Подъём `open-users`
+
+Тег стоит в трёх `package.json` — `platform/domain`, `runners/assembly`, `runners/cli`: меняй во всех сразу, `overrides` для него нет. Сначала `CHANGELOG.md` пакета, затем `bun install`, `bun run docs:gen`, `bun run check`; `package.json`, `bun.lock` и состояние — одним коммитом.

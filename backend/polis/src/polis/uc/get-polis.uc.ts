@@ -4,8 +4,8 @@ import {
   PolisErrors,
   type PolisModuleDef,
 } from '@polis/domain/polis';
-import { GetPeopleUcDef } from '@polis/domain/users/contract';
-import { PeopleNames } from '@polis/kernel';
+import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
+import { PeopleAnswer, type PeopleNames } from '@polis/kernel';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import { type ParsedInputOf, type Trace, UseCaseFromDef } from 'dmg-core/app';
 import type { PolisDeps } from '../../polis.module';
@@ -41,9 +41,9 @@ export class GetPolisUc extends UseCaseFromDef<
     trace: Trace,
   ) {
     const { leaderId, members } = polis.details();
-    const personIds = [leaderId, ...members.map(({ personId }) => personId)];
-    const res = await this.call(GetPeopleUcDef, { personIds }, caller, trace);
-    return res.ok ? ok({ names: new PeopleNames(res.value) }) : res;
+    const userIds = [leaderId, ...members.map(({ personId }) => personId)];
+    const res = await this.call(GetUsersByIdsUcDef, { userIds }, caller, trace);
+    return PeopleAnswer.names(res);
   }
 
   protected async execute(_input: Input, { polis, names }: Loaded & Fetched) {

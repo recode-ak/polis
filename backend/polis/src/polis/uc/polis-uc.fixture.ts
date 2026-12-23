@@ -1,11 +1,7 @@
 import { expect } from 'bun:test';
 import { PolisAr, PolisModuleDef } from '@polis/domain/polis';
-import {
-  GetPeopleUcDef,
-  type People,
-  UsersModuleDef,
-} from '@polis/domain/users/contract';
-import { ok, UserCaller } from 'dmg-core';
+import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
+import { CoreErrors, ok, UserCaller } from 'dmg-core';
 import { ModuleFacades } from 'dmg-core/app';
 import {
   expectOk,
@@ -57,11 +53,11 @@ export const BASIS_MISSING = {
 
 export const as = (uuid: string) => new UserCaller({ uuid });
 
-/** Стенд операций модуля: справочник знает Нурболата и Веру. */
+/** Стенд операций модуля: сервис людей знает Нурболата и Веру. */
 export class PolisUcStand {
   readonly module = PolisModuleDef;
   readonly repo = new PolisRepoFake();
-  readonly users = new StubFacade(UsersModuleDef);
+  readonly users = new StubFacade(UserModuleDef);
   readonly ctx = testAppContext({ at: T1 });
   readonly deps: PolisDeps = {
     app: this.ctx.app,
@@ -73,18 +69,23 @@ export class PolisUcStand {
     this.know({ [LEADER]: 'Нурболат', [VERA]: 'Вера' });
   }
 
-  /** Кого знает справочник: uuid → имя. */
+  /** Кого знает сервис людей: uuid → имя. */
   know(names: Readonly<Record<string, string>>): void {
-    this.users.answer(GetPeopleUcDef, ({ personIds }) => {
-      const people: People['people'] = [];
-      const unknown: string[] = [];
-      for (const uuid of personIds) {
+    this.users.answer(GetUsersByIdsUcDef, ({ userIds }) => {
+      const users = userIds.flatMap((uuid, at) => {
         const name = names[uuid];
-        if (name === undefined) unknown.push(uuid);
-        else people.push({ uuid, name });
-      }
-      return ok({ people, unknown });
+        const rest = { telegramId: 1001 + at, nick: 'nick', createdAt: 0 };
+        return name === undefined ? [] : [{ uuid, name, ...rest }];
+      });
+      return ok({ users, unavailable: [] });
     });
+  }
+
+  /** Сервис людей молчит, а в копии никого. */
+  silence(): void {
+    this.users.answer(GetUsersByIdsUcDef, () =>
+      CoreErrors.SERVICE_UNAVAILABLE.err({ service: 'user' }),
+    );
   }
 
   /** Компания Нурболата, записанная раньше. */

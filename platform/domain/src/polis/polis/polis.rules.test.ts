@@ -34,7 +34,7 @@ describe('PolisRules.nameFree', () => {
 });
 
 describe('PolisRules.personKnown', () => {
-  it('справочник знает всех — можно', () => {
+  it('сервис людей знает всех — можно', () => {
     expectOk(personKnown.check({ unknown: [] }));
   });
 

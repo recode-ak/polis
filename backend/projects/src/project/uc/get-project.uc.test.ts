@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import { GetPolisUcDef } from '@polis/domain/polis/contract';
-import { GetPeopleUcDef } from '@polis/domain/users/contract';
+import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
 import { CoreErrors, GuestCaller, ok } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { GetProjectUc } from './get-project.uc';
@@ -230,9 +230,9 @@ describe('GetProjectUc', () => {
   it('соседей спрашивает по разу: о компании проекта и о тех, кого назовёт', async () => {
     stand.seed('accepted');
     const asked: string[] = [];
-    stand.users.answer(GetPeopleUcDef, ({ personIds }) => {
-      asked.push(...personIds);
-      return ok({ people: [], unknown: [...personIds] });
+    stand.users.answer(GetUsersByIdsUcDef, ({ userIds }) => {
+      asked.push(...userIds);
+      return ok({ users: [], unavailable: [] });
     });
 
     const { manager } = expectOk(await get());
@@ -254,10 +254,19 @@ describe('GetProjectUc', () => {
     expect(rejected.payload.issues).toEqual([issue]);
   });
 
-  it('«Полис» или справочник не ответил — его отказ как есть', async () => {
+  it('сервис людей молчит — проект без имён, а не отказ', async () => {
+    stand.seed('accepted');
+    stand.silence();
+    const { polis, manager, stages } = expectOk(await get());
+    expect(polis).toEqual({ polisId: POLIS, name: 'u7-dev' });
+    expect(manager).toStrictEqual({ personId: VERA });
+    expect(stages[0]?.acceptance?.by).toStrictEqual({ personId: LEADER });
+  });
+
+  it('«Полис» или сервис людей сломался — его отказ как есть', async () => {
     const failed = () => CoreErrors.SERVER_INTERNAL.err();
     stand.seed();
-    stand.users.answer(GetPeopleUcDef, failed);
+    stand.users.answer(GetUsersByIdsUcDef, failed);
     expectErr(await get(), 'SERVER_INTERNAL');
     stand = new ProjectUcStand();
     stand.seed();

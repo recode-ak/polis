@@ -3,7 +3,7 @@ import { PolisModuleDef } from './polis/contract';
 import { MembershipProcessDef } from './processes/membership.process';
 import { StageAcceptanceProcessDef } from './processes/stage-acceptance.process';
 import { ProjectsModuleDef } from './projects/contract';
-import { UsersModuleDef } from './users/contract';
+import { UserModuleDef } from './user/contract';
 // gen:imports
 
 /** Манифест приложения: полный состав модулей (MAN-15). */
@@ -13,7 +13,7 @@ export const PolisAppDef = AppDef.define({
   description:
     'Инструмент сообщества: вклад даёт признание, признание — полномочия',
   modules: [
-    UsersModuleDef,
+    UserModuleDef,
     PolisModuleDef,
     ProjectsModuleDef,
     // gen:modules

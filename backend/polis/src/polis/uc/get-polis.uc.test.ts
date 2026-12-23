@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import type { GetPolisUcDef } from '@polis/domain/polis';
-import { GetPeopleUcDef } from '@polis/domain/users/contract';
+import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
 import { CoreErrors, GuestCaller, type InputOf, ok } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { GetPolisUc } from './get-polis.uc';
@@ -61,9 +61,9 @@ describe('GetPolisUc', () => {
     expectOk(polis.leave(undefined, VERA, T1));
     stand.repo.seed(polis.snapshot());
     const asked: string[] = [];
-    stand.users.answer(GetPeopleUcDef, ({ personIds }) => {
-      asked.push(...personIds);
-      return ok({ people: [], unknown: [...personIds] });
+    stand.users.answer(GetUsersByIdsUcDef, ({ userIds }) => {
+      asked.push(...userIds);
+      return ok({ users: [], unavailable: [] });
     });
 
     expectOk(await get({ polisId: POLIS }));
@@ -80,11 +80,16 @@ describe('GetPolisUc', () => {
     }
   });
 
-  it('справочник человека не знает — без имени, а не отказ', async () => {
+  it('сервис людей человека не знает или молчит — без имени, а не отказ', async () => {
     stand.seed();
     stand.know({});
-    const { leader } = expectOk(await get({ polisId: POLIS }));
-    expect(leader).toEqual({ personId: LEADER });
+    const unknown = expectOk(await get({ polisId: POLIS }));
+    stand.silence();
+    const silent = expectOk(await get({ polisId: POLIS }));
+    for (const { leader, members } of [unknown, silent]) {
+      expect(leader).toStrictEqual({ personId: LEADER });
+      expect(members[0]?.person).toStrictEqual({ personId: LEADER });
+    }
   });
 
   it('нет компании — POLIS_NOT_FOUND с тем, что искали', async () => {
@@ -112,9 +117,11 @@ describe('GetPolisUc', () => {
     }
   });
 
-  it('справочник не ответил — его отказ как есть', async () => {
+  it('сервис людей сломался — его отказ как есть', async () => {
     stand.seed();
-    stand.users.answer(GetPeopleUcDef, () => CoreErrors.SERVER_INTERNAL.err());
+    stand.users.answer(GetUsersByIdsUcDef, () =>
+      CoreErrors.SERVER_INTERNAL.err(),
+    );
     expectErr(await get({ polisId: POLIS }), 'SERVER_INTERNAL');
   });
 });

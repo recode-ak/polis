@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { App } from '@polis/assembly';
-import { MemoryLogger } from 'dmg-core/testing';
+import { MemoryLogger, testUuid } from 'dmg-core/testing';
+import { person, type UsersSource } from 'open-users/connect';
 import { RunnerCli, USAGE } from './runner-cli';
 import type { CliIo } from './runner-cli.types';
 
@@ -31,10 +32,14 @@ class BufferIo implements CliIo {
   }
 }
 
-async function run(...argv: string[]) {
+const people = [person({ uuid: USER, name: 'Вера', telegramId: 1001 })];
+
+const run = (...argv: string[]) => runWith({ people }, ...argv);
+
+async function runWith(users: UsersSource, ...argv: string[]) {
   const io = new BufferIo();
   const app = new App(
-    { mode: 'test', dataDir: dir },
+    { mode: 'test', dataDir: dir, users },
     { logger: new MemoryLogger() },
   );
   const code = await new RunnerCli(app).run(argv, io);
@@ -49,11 +54,28 @@ describe('RunnerCli: whoami', () => {
     expect(res.io.stdout).toEqual(['{"kind":"guest"}']);
   });
 
-  it('--user — пользователь (резолвер без модуля пользователей), код 0', async () => {
-    const res = await run('whoami', '--user', USER);
+  it('--user, которого сервис людей знает, — пользователь, не знает — гость; код 0', async () => {
+    const known = await run('whoami', '--user', USER);
+    const stranger = await run('whoami', '--user', testUuid('stranger'));
 
-    expect(res.code).toBe(0);
-    expect(res.io.stdout).toEqual(['{"kind":"user"}']);
+    expect([known.code, stranger.code]).toEqual([0, 0]);
+    expect(known.io.stdout).toEqual(['{"kind":"user"}']);
+    expect(stranger.io.stdout).toEqual(['{"kind":"guest"}']);
+  });
+
+  it('--user, а сервис людей молчит — SERVICE_UNAVAILABLE в stdout, код 2', async () => {
+    const closed = Bun.serve({ port: 0, fetch: () => new Response() });
+    const url = `http://127.0.0.1:${closed.port}`;
+    await closed.stop(true);
+
+    const res = await runWith({ url, app: 'polis' }, 'whoami', '--user', USER);
+
+    expect(res.code).toBe(2);
+    expect(res.io.stderr).toEqual([]);
+    expect(JSON.parse(res.io.stdout.join(''))).toMatchObject({
+      ok: false,
+      error: { code: 'SERVICE_UNAVAILABLE', payload: { service: 'user' } },
+    });
   });
 
   it('--user без значения — ошибка ввода, код 1', async () => {
@@ -73,7 +95,7 @@ describe('RunnerCli: whoami', () => {
 });
 
 describe('RunnerCli: делегирование', () => {
-  it('заявка при заглушке резолвера — DELEGATION_DENIED disabled в stdout, код 2', async () => {
+  it('заявка — DELEGATION_DENIED disabled в stdout, код 2', async () => {
     const res = await run(
       'whoami',
       '--user',

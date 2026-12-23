@@ -4,8 +4,8 @@ import {
   ProjectErrors,
   type ProjectsModuleDef,
 } from '@polis/domain/projects';
-import { GetPeopleUcDef } from '@polis/domain/users/contract';
-import { PeopleNames } from '@polis/kernel';
+import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
+import { PeopleAnswer, type PeopleNames } from '@polis/kernel';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import { type ParsedInputOf, type Trace, UseCaseFromDef } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
@@ -38,9 +38,9 @@ export class GetProjectHistoryUc extends UseCaseFromDef<
     caller: Caller<Identified>,
     trace: Trace,
   ) {
-    const personIds = [...project.peopleIds()];
-    const res = await this.call(GetPeopleUcDef, { personIds }, caller, trace);
-    return res.ok ? ok({ names: new PeopleNames(res.value) }) : res;
+    const userIds = [...project.peopleIds()];
+    const res = await this.call(GetUsersByIdsUcDef, { userIds }, caller, trace);
+    return PeopleAnswer.names(res);
   }
 
   protected async execute(

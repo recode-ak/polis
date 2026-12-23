@@ -4,7 +4,8 @@ import {
   PolisErrors,
   type PolisModuleDef,
 } from '@polis/domain/polis';
-import { GetPeopleUcDef, type People } from '@polis/domain/users/contract';
+import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
+import { PeopleAnswer } from '@polis/kernel';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import {
   type ParsedInputOf,
@@ -19,8 +20,8 @@ type Input = ParsedInputOf<typeof AcceptMemberUcDef>;
 /** Контекст права `canLead`. */
 type Loaded = { readonly polis: PolisAr };
 
-/** Контекст правила `personKnown`: ответ справочника о том, кого принимают. */
-type Fetched = Pick<People, 'unknown'>;
+/** Контекст правила `personKnown`: незнакомый сервису людей, если он такой. */
+type Fetched = { readonly unknown: string[] };
 
 export class AcceptMemberUc extends UseCaseFromDef<
   typeof AcceptMemberUcDef,
@@ -44,9 +45,9 @@ export class AcceptMemberUc extends UseCaseFromDef<
     caller: Caller<Identified>,
     trace: Trace,
   ) {
-    const personIds = [personId];
-    const res = await this.call(GetPeopleUcDef, { personIds }, caller, trace);
-    return res.ok ? ok({ unknown: res.value.unknown }) : res;
+    const userIds = [personId];
+    const res = await this.call(GetUsersByIdsUcDef, { userIds }, caller, trace);
+    return PeopleAnswer.unknown(userIds, res);
   }
 
   protected async execute(

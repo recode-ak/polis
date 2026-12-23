@@ -10,7 +10,7 @@
 
 ## Связи
 
-- → Вызывает UC: [Имена людей](../users/getPeople.md)
+- → Вызывает UC: [Люди по списку uuid](../user/getUsersByIds.md) (внешний модуль)
 - → Отказывает ошибкой: [Проекта нет](errors.md#project/PROJECT_NOT_FOUND)
 - → Работает с агрегатом: [Проект](project.md)
 

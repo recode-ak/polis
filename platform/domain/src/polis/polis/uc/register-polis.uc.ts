@@ -1,14 +1,16 @@
 import { actionInput } from '@polis/kernel';
 import { allowAll, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
-import { GetPeopleUcDef } from '../../../users/contract';
 import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
 import { PolisEvents } from '../polis.events';
 import { PolisRules } from '../polis.rules';
 import { PolisFields, PolisState } from '../polis.state';
 
-/** Руководитель — вызывающий, день — часы: во входе их нет (строгая схема). */
+/**
+ * Руководитель — вызывающий, день — часы: во входе их нет (строгая схема).
+ * Людей не спрашивает: вызывающего уже узнал вход.
+ */
 export const RegisterPolisUcDef = UseCaseDef.define({
   name: 'registerPolis',
   label: 'Зарегистрировать компанию',
@@ -19,13 +21,12 @@ export const RegisterPolisUcDef = UseCaseDef.define({
   callers: ['user'],
   visible: true,
   policy: allowAll,
-  rules: [PolisRules.rules.personKnown, PolisRules.rules.nameFree],
-  calls: [GetPeopleUcDef],
+  rules: [PolisRules.rules.nameFree],
   input: actionInput({
     name: PolisFields.name,
     description: v.optional(PolisFields.description),
   }),
   output: v.object({ polisId: PolisState.entries.uuid }),
-  errors: [PolisErrors.PERSON_UNKNOWN, PolisErrors.NAME_TAKEN],
+  errors: [PolisErrors.NAME_TAKEN],
   emits: [PolisEvents.registered],
 });

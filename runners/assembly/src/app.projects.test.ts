@@ -15,9 +15,10 @@ import {
   testUuid,
   useTempDir,
 } from 'dmg-core/testing';
+import { person } from 'open-users/connect';
 import { App } from './app';
 
-// Проект через всё приложение: «Проекты» спрашивают «Полис» и «Людей», данные
+// Проект через всё приложение: «Проекты» спрашивают «Полис» и людей, данные
 // — с диска. Каждый шаг — новое приложение в свой день, как новый процесс.
 
 const LEADER = testUuid('nurbolat');
@@ -27,9 +28,14 @@ const day = (month: number, date: number) => Date.UTC(2027, month - 1, date);
 
 const dir = useTempDir('app-projects-');
 
+const people = [
+  person({ uuid: LEADER, name: 'Нурболат', telegramId: 1001 }),
+  person({ uuid: VERA, name: 'Вера', telegramId: 1002 }),
+];
+
 const appAt = (at: number) =>
   new App(
-    { mode: 'test', dataDir: dir().path },
+    { mode: 'test', dataDir: dir().path, users: { people } },
     { bus: new AwaitingBus(), logger: new MemoryLogger(), clock: () => at },
   );
 
@@ -47,17 +53,12 @@ const run = (
     CLI,
   );
 
-describe('App: projects → polis, users', () => {
+describe('App: projects → polis, user', () => {
   const leader = { personId: LEADER, name: 'Нурболат' };
   const vera = { personId: VERA, name: 'Вера' };
 
   let polisId: string;
   beforeEach(async () => {
-    const people = [
-      { uuid: LEADER, name: 'Нурболат', createdAt: 0 },
-      { uuid: VERA, name: 'Вера', createdAt: 0 },
-    ];
-    await Bun.write(dir().file('users.user.json'), JSON.stringify(people));
     const lead = async (uc: string, input: object) =>
       expectOk(await run(PolisModuleDef, uc, input, LEADER, day(1, 1)));
     ({ polisId } = (await lead('registerPolis', { name: 'u7-dev' })) as {

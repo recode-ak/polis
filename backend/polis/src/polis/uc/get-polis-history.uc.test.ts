@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { GetPeopleUcDef } from '@polis/domain/users/contract';
+import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
 import { CoreErrors, GuestCaller } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { GetPolisHistoryUc } from './get-polis-history.uc';
@@ -77,9 +77,20 @@ describe('GetPolisHistoryUc', () => {
     expect(error.payload).toEqual({ polisId });
   });
 
-  it('справочник не ответил — его отказ как есть', async () => {
+  it('сервис людей молчит — записи без имён, а не отказ', async () => {
+    stand.seedWithVera(false);
+    stand.silence();
+    const [, accepted] = expectOk(await history()).records;
+    expect(accepted).toMatchObject({ no: 2, text: 'дизайн' });
+    expect(accepted?.by).toStrictEqual({ personId: LEADER });
+    expect(accepted?.person).toStrictEqual({ personId: VERA });
+  });
+
+  it('сервис людей сломался — его отказ как есть', async () => {
     stand.seed();
-    stand.users.answer(GetPeopleUcDef, () => CoreErrors.SERVER_INTERNAL.err());
+    stand.users.answer(GetUsersByIdsUcDef, () =>
+      CoreErrors.SERVER_INTERNAL.err(),
+    );
     expectErr(await history(), 'SERVER_INTERNAL');
   });
 });
