@@ -14,6 +14,7 @@
 | `bun run test` | тесты |
 | `bun run graph` | граф приложения в `.dmg/graph.json` |
 | `bunx dmg-core gen` | заготовки модуля, операции, события |
+| `bunx dmg-core mutate` | ловят ли тесты изменённые строки — перед сдачей фазы; тест берёт, если тот импортирует файл сам или через один модуль, дальше — назови его: `--tests <тест>` |
 | `bunx dmg-core launch --check` | готов ли проект и описан ли продукт |
 
 Проверок сверх гейта нет.
@@ -53,6 +54,19 @@ $P call polis.describePolis --user $U --input '{"polisId":"<polisId>","descripti
 $P call polis.correctBasis --user $U --input '{"polisId":"<polisId>","record":3,"basis":"ведёт стадию 2 и дизайн"}'
 ```
 
+Проекты: ведёт любой член компании — `managerId`; заказчика и срока может не быть. Стадию называют номером из ответа `addStage`, запись истории — её `no`:
+
+```bash
+$P call projects.createProject --user $U --input "{\"polisId\":\"<polisId>\",\"name\":\"open-polis\",\"result\":\"Компания живёт по принципам полиса\",\"managerId\":\"$U\",\"customer\":\"частная клиника\",\"due\":\"2027-06-01\"}"   # ответ — projectId
+$P call projects.addStage --user $U --input '{"projectId":"<projectId>","name":"Замысел","result":"Описано, что строим","check":"Прочитать описание"}'
+$P call projects.startStage --user $U --input '{"projectId":"<projectId>","stage":1}'
+$P call projects.submitStage --user $U --input '{"projectId":"<projectId>","stage":1,"ready":"Описание готово","where":"docs/index.md"}'
+$P call projects.acceptStage --user $U --input '{"projectId":"<projectId>","stage":1,"words":"посмотрела, всё понятно"}'
+$P call projects.getProject --input '{"projectId":"<projectId>"}'
+$P call projects.listProjects --input '{"polisId":"<polisId>"}'
+$P call projects.getProjectHistory --input '{"projectId":"<projectId>"}'
+```
+
 Ответы — JSON: человеку их показывает клиент API. Операции и их вход — [состояние](../state/index.md).
 
 ## Свежая копия
@@ -64,3 +78,5 @@ $P call polis.correctBasis --user $U --input '{"polisId":"<polisId>","record":3,
 1. `CHANGELOG.md` пакета — от новой версии до своей; у «Ломает» — «Что сломано» и «Подъём» решения (`bunx dmg-core docs show D-<n>`).
 2. Новый тег — в корневом `package.json`: зависимость и `overrides`.
 3. `bun install`, `bun run docs:gen`, `bun run check`; `package.json` и `bun.lock` — одним коммитом.
+
+В `package.json` пакетов (`platform/*`, `backend/*`, `runners/*`) стоит диапазон `^0.28.0`, а версию для всех задаёт `overrides` корня: при подъёме их не трогают. `gen module` пишет в новый пакет адрес из корня вместе с тегом — замени его на диапазон, как у соседей.
