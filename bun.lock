@@ -3,14 +3,23 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "@polis/polis",
+      "name": "open-polis",
+      "dependencies": {
+        "@polis/be-polis": "file:./backend/polis",
+        "@polis/domain": "file:./platform/domain",
+        "@polis/kernel": "file:./platform/kernel",
+        "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.1",
+      },
       "devDependencies": {
         "@biomejs/biome": "2.5.13",
-        "@polis/domain": "workspace:*",
         "@types/bun": "latest",
         "@valibot/to-json-schema": "^1.8.0",
         "dmg-core": "git+ssh://git@github.com/recode-ak/dmg-core.git#v0.30.0",
         "typescript": "^7.0.2",
+        "valibot": "^1.5.0",
+      },
+      "peerDependencies": {
+        "dmg-core": ">=0.30.0",
         "valibot": "^1.5.0",
       },
     },

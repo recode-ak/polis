@@ -1,6 +1,6 @@
 # Команды и гейт
 
-**Назначение:** какой командой что проверяется в проекте, как подготовить свежую копию репозитория и поднять пакет платформы.
+**Назначение:** какой командой что проверяется в проекте, как подготовить свежую копию репозитория, поднять чужой пакет и выпустить свой.
 
 | Команда | Что делает |
 |---|---|
@@ -95,8 +95,19 @@ $P call projects.getProjectHistory --input '{"projectId":"<projectId>"}'
 2. Новый тег — в корневом `package.json`: зависимость и `overrides`.
 3. `bun install`, `bun run docs:gen`, `bun run check`; `package.json` и `bun.lock` — одним коммитом.
 
-В `package.json` пакетов (`platform/*`, `backend/*`, `runners/*`) стоит диапазон `^0.28.0`, а версию для всех задаёт `overrides` корня: при подъёме их не трогают. `gen module` пишет в новый пакет адрес из корня вместе с тегом — замени его на диапазон, как у соседей.
+В `package.json` пакетов (`platform/*`, `backend/*`, `runners/*`, `connect`) стоит диапазон `^0.28.0`, а версию для всех задаёт `overrides` корня: при подъёме их не трогают. `gen module` пишет в новый пакет адрес из корня вместе с тегом — замени его на диапазон, как у соседей.
 
 ## Подъём `open-users`
 
-Тег стоит в трёх `package.json` — `platform/domain`, `runners/assembly`, `runners/cli`: меняй во всех сразу, `overrides` для него нет. Сначала `CHANGELOG.md` пакета, затем `bun install`, `bun run docs:gen`, `bun run check`; `package.json`, `bun.lock` и состояние — одним коммитом.
+Тег стоит в пяти `package.json` — корень, `platform/domain`, `runners/assembly`, `runners/cli`, `connect`: меняй во всех сразу, `overrides` для него нет. Сначала `CHANGELOG.md` пакета, затем `bun install`, `bun run docs:gen`, `bun run check`; `package.json`, `bun.lock` и состояние — одним коммитом.
+
+## Выпуск пакета `open-polis`
+
+Пакет — сам репозиторий (D-PL-28): приложения ставят его по тегу и подключают по [гайду](./connect.md). Тег и push — с «да» Нурболата; выкатка сервиса — другой шаг.
+
+1. `version` в корневом `package.json`; раздел версии в `CHANGELOG.md` из «Готовится»; `bun run check`; коммит в `main`.
+2. `bunx dmg-core release-tree --branch release <sha>` печатает коммит выпуска, `bunx dmg-core release-tree --verify <коммит выпуска>` его сверяет.
+3. **Проба установки — каждый раз:** внутренние пакеты приложению отдаёт ссылка `file:`, а её держит только Bun. Тег — в своей временной копии репо, адрес — `git+file://<копия>#vX.Y.Z`. Ставить в чистые `dmg-core init` `single` и `monorepo` со своей операцией, которая зовёт `getPolis`, и в копию приложения с экранами: у всех `bun run check` зелёный. Забытый в `files` каталог видно только здесь.
+4. `git tag vX.Y.Z <коммит выпуска>`, `git push origin main release vX.Y.Z`; установка по тегу с GitHub.
+
+Отправленный тег не двигается: сломался — новая версия. Состав пакета — `files` корневого `package.json`; новый модуль — ещё и вход в `exports`.

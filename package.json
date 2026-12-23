@@ -1,14 +1,23 @@
 {
-  "name": "@polis/polis",
+  "name": "open-polis",
   "private": true,
+  "dependencies": {
+    "@polis/kernel": "file:./platform/kernel",
+    "@polis/domain": "file:./platform/domain",
+    "@polis/be-polis": "file:./backend/polis",
+    "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.1"
+  },
+  "peerDependencies": {
+    "dmg-core": ">=0.30.0",
+    "valibot": "^1.5.0"
+  },
   "devDependencies": {
     "dmg-core": "git+ssh://git@github.com/recode-ak/dmg-core.git#v0.30.0",
     "valibot": "^1.5.0",
     "@valibot/to-json-schema": "^1.8.0",
     "@biomejs/biome": "2.5.13",
     "typescript": "^7.0.2",
-    "@types/bun": "latest",
-    "@polis/domain": "workspace:*"
+    "@types/bun": "latest"
   },
   "version": "0.1.0",
   "type": "module",
@@ -17,6 +26,25 @@
     "backend/*",
     "runners/*",
     "connect"
+  ],
+  "exports": {
+    "./polis": "./connect/src/polis.ts",
+    "./connect": "./connect/src/index.ts"
+  },
+  "files": [
+    "connect/src",
+    "platform/kernel/src",
+    "platform/kernel/package.json",
+    "platform/domain/src/polis",
+    "platform/domain/src/user",
+    "platform/domain/package.json",
+    "backend/polis/src",
+    "backend/polis/package.json",
+    "docs/guides/connect.md",
+    "CHANGELOG.md",
+    "!**/*.test.ts",
+    "!**/*.fixture.ts",
+    "!**/*.fake.ts"
   ],
   "scripts": {
     "arch:check": "bun scripts/arch-check.ts",
