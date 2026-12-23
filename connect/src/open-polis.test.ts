@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { expectErr, expectOk, TEST_NOW, testUuid } from 'dmg-core/testing';
 import { consumer } from './consumer.fixture';
-import { company } from './index';
+import { type CompaniesSource, company } from './index';
 
 // Приложение на компании в памяти. Что пример значит — тесты примеров в
 // `backend/polis`, поведение операций — там же.
@@ -81,7 +81,7 @@ describe('polis({ companies }) — компания в памяти', () => {
   });
 
   it('down — «недоступен» на каждое чтение; починили — отвечает', async () => {
-    const source = { companies, down: true };
+    const source: CompaniesSource = { companies, down: true };
     const app = consumer(source);
 
     for (const res of [
