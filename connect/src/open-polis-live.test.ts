@@ -70,9 +70,10 @@ describe('polis({ url, app }) — живой сервис', () => {
     expect(await answers(memory)).toStrictEqual(await answers(live()));
   });
 
-  it('компании нет — POLIS_NOT_FOUND; связи нет — «недоступен»', async () => {
+  it('компании нет — POLIS_NOT_FOUND, в журнале — имя приложения; связи нет — «недоступен»', async () => {
     const app = live();
     expectErr(await app.polis({ polisId: STRANGER }), 'POLIS_NOT_FOUND');
+    expect(service.operations.at(-1)?.trace.channel?.name).toBe('shop');
 
     await service.down();
 

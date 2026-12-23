@@ -4,7 +4,7 @@ import {
   PolisModuleDef,
 } from '@polis/domain/polis/contract';
 import { type Identified, UserCaller } from 'dmg-core';
-import { ApiApp, CommandEndpoint } from 'dmg-core/app';
+import { ApiApp, CommandEndpoint, type OperationRecord } from 'dmg-core/app';
 import { expectOk, testAppContext, testTrace } from 'dmg-core/testing';
 import { type UsersSource, users } from 'open-users/connect';
 
@@ -14,11 +14,14 @@ type Around = (run: () => Promise<Response>) => Promise<Response>;
 export class LiveService {
   /** Вмешаться в ответ: задержать. */
   around: Around = (run) => run();
+  /** Журнал операций сервиса. */
+  readonly operations: readonly OperationRecord[];
   private readonly api: ApiApp<Identified>;
   private readonly server: ReturnType<typeof Bun.serve>;
 
   constructor(file: string, people: UsersSource) {
-    const { app } = testAppContext();
+    const { app, oplog } = testAppContext();
+    this.operations = oplog.records;
     this.api = new ApiApp<Identified>(app, [
       users(people),
       {

@@ -9,8 +9,6 @@ import {
   type Command,
   CoreErrors,
   type DomainError,
-  ErrorDef,
-  err,
   type Identified,
   type Result,
   type SerializedResult,
@@ -66,8 +64,7 @@ export class CompaniesTransport<U extends Identified>
     const res: Result<unknown, DomainError> = this.source.down
       ? CoreErrors.SERVICE_UNAVAILABLE.err({ service: module })
       : await this.service.dispatchByName(module, command, caller, trace);
-    const wire = res.ok ? res : err(ErrorDef.serialize(res.error));
     // Как по сети: полей со значением `undefined` в ответе живого сервиса нет.
-    return JSON.parse(JSON.stringify(wire));
+    return JSON.parse(JSON.stringify(res));
   }
 }

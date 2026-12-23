@@ -55,6 +55,7 @@ describe('polis({ companies }) — компания в памяти', () => {
     });
     expect(expectOk(await app.polis({ name: 'мастерская' }))).toEqual(polis);
     expect(app.logs).toEqual([]);
+    expect(app.operations).toEqual([]);
   });
 
   it('история и список — тоже: список по дню регистрации', async () => {
@@ -98,7 +99,7 @@ describe('polis({ companies }) — компания в памяти', () => {
 
   it('production и негодный пример — отказ сборки', () => {
     expect(() => consumer({ companies }, 'production')).toThrow(
-      'нужен адрес сервиса',
+      'open-polis: компании в памяти — не для production',
     );
     const twins = { companies: [workshop, workshop] };
     expect(() => consumer(twins)).toThrow('open-polis: негодный пример');
