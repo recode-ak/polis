@@ -53,7 +53,7 @@
 - [x] приёмка глазами персон и product: [итог](./acceptance.md)
 - [x] итог против плана: [отчёт](./reviews/4-against-plan.md)
 - [x] правки по приёмке: [бриф](./briefs/4-acceptance.md)
-- [ ] ревью правок отдельной комнатой
+- [x] ревью правок отдельной комнатой: [отчёт](./reviews/5-acceptance-fixes.md)
 - [x] spec, план и концепция приведены к сделанному
 - [x] знание осело: `platform/domain/docs/projects.md`, `docs/guides/commands.md`; модуль снят с дорожной карты
 - [x] «Чужой репозиторий» из spec — в реестр долга: D-DEBT-4
