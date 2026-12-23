@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@polis/be-polis": "workspace:*",
+    "@polis/be-projects": "workspace:*",
     "@polis/be-users": "workspace:*",
     "@polis/domain": "workspace:*",
     "@polis/kernel": "workspace:*",

@@ -1,3 +1,4 @@
+import { ComparedName } from '@polis/kernel';
 import {
   Aggregate,
   AggregateDef,
@@ -22,7 +23,6 @@ import { PolisErrors } from './polis.errors';
 import { PolisEvents } from './polis.events';
 import { type PolisRecordVo, PolisState } from './polis.state';
 import { PolisMembers } from './polis-members';
-import { PolisName } from './polis-name';
 
 export const PolisArDef = AggregateDef.define({
   name: 'polis',
@@ -115,7 +115,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
    * Регистр и пробелы не в счёт.
    */
   hasHeldName(name: string): boolean {
-    const wanted = new PolisName(name);
+    const wanted = new ComparedName(name);
     return this.state.records.some(
       (record) => 'name' in record && wanted.isSame(record.name),
     );

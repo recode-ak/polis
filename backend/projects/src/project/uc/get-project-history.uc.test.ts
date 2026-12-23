@@ -1,0 +1,147 @@
+import { beforeEach, describe, expect, it } from 'bun:test';
+import { GetPeopleUcDef } from '@polis/domain/users/contract';
+import { CoreErrors, GuestCaller, ok } from 'dmg-core';
+import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
+import { GetProjectHistoryUc } from './get-project-history.uc';
+import {
+  LEADER,
+  noField,
+  OLEG,
+  PROJECT,
+  ProjectUcStand,
+  T0,
+  T1,
+  VERA,
+} from './project-uc.fixture';
+
+let stand: ProjectUcStand;
+let uc: GetProjectHistoryUc;
+beforeEach(() => {
+  stand = new ProjectUcStand();
+  uc = new GetProjectHistoryUc(stand.deps, stand.module);
+});
+
+const get = (input: object = {}) =>
+  uc.handle({ projectId: PROJECT, ...input }, new GuestCaller(), TEST_TRACE);
+
+const leader = { personId: LEADER, name: 'Нурболат' };
+const vera = { personId: VERA, name: 'Вера' };
+
+/** Проект, где в день T1 у стадии назван срок. */
+function seedMoved() {
+  const project = stand.seed();
+  const due = '2027-03-01';
+  expectOk(
+    project.moveStageDue({ stage: 1, due, reason: 'Готовы' }, LEADER, T1),
+  );
+  stand.repo.seed(project.snapshot());
+}
+
+describe('GetProjectHistoryUc', () => {
+  it('гость видит записи по порядку: люди — с именами, ведущий — тоже', async () => {
+    stand.seed();
+
+    expect(expectOk(await get()).records).toEqual([
+      {
+        kind: 'created',
+        no: 1,
+        at: T0,
+        by: leader,
+        name: 'open-polis',
+        result: 'Любая компания живёт полисом',
+        manager: vera,
+      },
+      {
+        kind: 'stageAdded',
+        no: 2,
+        at: T0,
+        by: vera,
+        stage: 1,
+        name: 'Замысел',
+        result: 'Текст',
+        check: 'Прочесть',
+      },
+    ]);
+  });
+
+  it('смена ведущего: новый и прежний — с именами; правка — было и стало', async () => {
+    stand.seed();
+    const said = { reason: 'так' };
+    stand.given(
+      (p) => p.assignManager({ managerId: OLEG, ...said }, LEADER, T1),
+      (p) => p.changeDetails({ customer: 'Клиника', ...said }, LEADER, T1),
+    );
+
+    const { records } = expectOk(await get({ since: T1 }));
+
+    const reason = { text: 'так', at: T1 };
+    expect(records).toEqual([
+      {
+        kind: 'managerAssigned',
+        no: 3,
+        at: T1,
+        by: leader,
+        manager: { personId: OLEG, name: 'Олег' },
+        reason,
+        was: { manager: vera },
+      },
+      {
+        kind: 'changed',
+        no: 4,
+        at: T1,
+        by: leader,
+        customer: 'Клиника',
+        reason,
+        was: { customer: null },
+      },
+    ]);
+  });
+
+  it('с названного мига — только записи с него; чего не было, того нет', async () => {
+    seedMoved();
+
+    const { records } = expectOk(await get({ since: T1 }));
+
+    expect(JSON.parse(JSON.stringify(records))).toEqual([
+      {
+        kind: 'stageDueMoved',
+        no: 3,
+        at: T1,
+        by: leader,
+        stage: 1,
+        due: '2027-03-01',
+        reason: { text: 'Готовы', at: T1 },
+        was: {},
+      },
+    ]);
+  });
+
+  it('справочник спрошен один раз; кого он не знает — без имени', async () => {
+    stand.seed();
+    stand.users.answer(GetPeopleUcDef, ({ personIds }) =>
+      ok({ people: [], unknown: [...personIds] }),
+    );
+    const [created] = expectOk(await get()).records;
+    expect(created).toMatchObject({
+      by: { personId: LEADER },
+      manager: { personId: VERA },
+    });
+    expect(stand.users.received).toHaveLength(1);
+    expect(stand.polis.received).toEqual([]);
+  });
+
+  it('нет проекта — PROJECT_NOT_FOUND; лишнее поле — отказ', async () => {
+    const projectId = testUuid('missing');
+    const missing = expectErr(await get({ projectId }), 'PROJECT_NOT_FOUND');
+    expect(missing.payload).toEqual({ projectId });
+    const { extra, issue } = noField('at');
+    const rejected = expectErr(await get(extra), 'INPUT_VALIDATION');
+    expect(rejected.payload.issues).toEqual([issue]);
+  });
+
+  it('справочник не ответил — его отказ как есть', async () => {
+    stand.seed();
+    stand.users.answer(GetPeopleUcDef, () => CoreErrors.SERVER_INTERNAL.err());
+    expectErr(await get(), 'SERVER_INTERNAL');
+  });
+});

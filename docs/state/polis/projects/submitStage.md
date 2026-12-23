@@ -1,0 +1,35 @@
+<!-- dmg-core docs gen — не править -->
+
+# Сдать стадию
+
+Вид: UC (`useCase`) · id: `polis/projects/submitStage` · открыт человеку
+
+Сдаёт стадию на приёмку: что готово и где посмотреть. Сдана — ещё не принята: принимает руководитель. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.
+
+Код: `platform/domain/src/projects/project/uc/submit-stage.uc.ts`, `backend/projects/src/project/uc/submit-stage.uc.ts`
+
+## Связи
+
+- → Вызывает UC: [Компания](../polis/getPolis.md)
+- → Отказывает ошибкой: [Компании нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Стадии нет](errors.md#project/PROJECT_STAGE_NOT_FOUND), [Стадия не в том состоянии](errors.md#project/PROJECT_STAGE_WRONG_STATE)
+- → Работает с агрегатом: [Проект](project.md)
+- ← Выполняет: [Идёт](../stage-acceptance/index.md#started)
+
+## Свойства
+
+- `type`: command
+- `callers`: user
+- `policy`: `canManage` — Руководитель компании или ведущий проекта: `canLead` — Руководитель компании или `isManager` — Ведущий проекта, пока он член компании; отказ: «Это может только руководитель этой компании или ведущий проекта.»
+
+### `input`
+
+| Поле | Тип | Обязательное | Описание |
+|---|---|---|---|
+| `projectId` | string (uuid) | да | Идентификатор сущности |
+| `stage` | integer | да | Номер стадии в проекте |
+| `ready` | string | да | Что готово |
+| `where` | string | да | Где посмотреть |
+
+### `output`
+
+_Полей нет._

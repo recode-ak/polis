@@ -4,10 +4,10 @@ import {
   type PolisModuleDef,
 } from '@polis/domain/polis';
 import { GetPeopleUcDef } from '@polis/domain/users/contract';
+import { PeopleNames } from '@polis/kernel';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import { type Trace, UseCaseFromDef } from 'dmg-core/app';
 import type { PolisDeps } from '../../polis.module';
-import { PeopleNames } from '../people-names';
 
 type Loaded = { readonly polises: readonly PolisAr[] };
 type Fetched = { readonly names: PeopleNames };

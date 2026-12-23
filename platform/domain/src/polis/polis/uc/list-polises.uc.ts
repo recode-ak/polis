@@ -1,8 +1,7 @@
-import { actionInput } from '@polis/kernel';
+import { actionInput, PersonVo } from '@polis/kernel';
 import { allowAll, F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { GetPeopleUcDef } from '../../../users/contract';
-import { PersonVo } from '../../shared/person';
 import { PolisArDef } from '../polis.ar';
 import { PolisFields, PolisState } from '../polis.state';
 

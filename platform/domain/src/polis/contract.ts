@@ -34,5 +34,3 @@ export { RevokeVoiceUcDef } from './polis/uc/revoke-voice.uc';
 export { SetVoicePathUcDef } from './polis/uc/set-voice-path.uc';
 /** Кто: сборка приложения и `dependsOn` других модулей. Зачем: паспорт модуля. */
 export { PolisModuleDef } from './polis.module';
-/** Кто: транспорт. Зачем: человек в ответах — идентификатор и имя. */
-export type { PersonVo } from './shared/person';

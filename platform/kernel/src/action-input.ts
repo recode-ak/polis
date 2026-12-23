@@ -12,6 +12,6 @@ export function actionInput<const E extends v.ObjectEntries>(entries: E) {
     const field = fields.get(String(path[0].key));
     return field
       ? `Не заполнено: ${v.getDescription(field)}`
-      : 'Такого поля нет; день и автора записи ставит система';
+      : 'Такого поля нет: какие есть, сказано в описании операции; день и автора записи ставит система';
   });
 }

@@ -18,6 +18,16 @@
       "name": "@polis/be-polis",
       "dependencies": {
         "@polis/domain": "workspace:*",
+        "@polis/kernel": "workspace:*",
+        "dmg-core": "^0.28.0",
+        "valibot": "^1.5.0",
+      },
+    },
+    "backend/projects": {
+      "name": "@polis/be-projects",
+      "dependencies": {
+        "@polis/domain": "workspace:*",
+        "@polis/kernel": "workspace:*",
         "dmg-core": "^0.28.0",
         "valibot": "^1.5.0",
       },
@@ -49,6 +59,7 @@
       "name": "@polis/assembly",
       "dependencies": {
         "@polis/be-polis": "workspace:*",
+        "@polis/be-projects": "workspace:*",
         "@polis/be-users": "workspace:*",
         "@polis/domain": "workspace:*",
         "@polis/kernel": "workspace:*",
@@ -90,6 +101,8 @@
     "@polis/assembly": ["@polis/assembly@workspace:runners/assembly"],
 
     "@polis/be-polis": ["@polis/be-polis@workspace:backend/polis"],
+
+    "@polis/be-projects": ["@polis/be-projects@workspace:backend/projects"],
 
     "@polis/be-users": ["@polis/be-users@workspace:backend/users"],
 

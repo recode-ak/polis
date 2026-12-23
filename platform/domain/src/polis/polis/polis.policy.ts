@@ -16,7 +16,7 @@ export const PolisPolicy = PolicyDef.define({
     canLead: Rule.of({
       name: 'canLead',
       label: 'Руководитель компании',
-      denyMessage: 'Это может только руководитель.',
+      denyMessage: 'Это может только руководитель этой компании.',
       check: (subject: { readonly uuid: string }, { polis }: PolisCtx) =>
         polis.isLedBy(subject.uuid),
     }),
