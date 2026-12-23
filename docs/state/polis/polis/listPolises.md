@@ -4,7 +4,7 @@
 
 Вид: UC (`useCase`) · id: `polis/polis/listPolises` · открыт человеку
 
-Все компании: имя, день регистрации, руководитель, сколько членов с голосом и без.
+Все компании в порядке регистрации: имя, день регистрации, руководитель, сколько членов с голосом и без.
 
 Код: `platform/domain/src/polis/polis/uc/list-polises.uc.ts`, `backend/polis/src/polis/uc/list-polises.uc.ts`
 

@@ -37,7 +37,7 @@
       "dependencies": {
         "@polis/kernel": "workspace:*",
         "dmg-core": "^0.28.0",
-        "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.1.1",
+        "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.1",
         "valibot": "^1.5.0",
       },
     },
@@ -56,7 +56,7 @@
         "@polis/domain": "workspace:*",
         "@polis/kernel": "workspace:*",
         "dmg-core": "^0.28.0",
-        "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.1.1",
+        "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.1",
       },
     },
     "runners/cli": {
@@ -65,7 +65,7 @@
         "@polis/assembly": "workspace:*",
         "@polis/domain": "workspace:*",
         "dmg-core": "^0.28.0",
-        "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.1.1",
+        "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.1",
         "valibot": "^1.5.0",
       },
     },
@@ -156,7 +156,7 @@
 
     "dmg-core": ["dmg-core@git+ssh://git@github.com/recode-ak/dmg-core.git#263291f4047079da429d7735b42a96b33d2ba5db", { "peerDependencies": { "@valibot/to-json-schema": "^1.8.0", "valibot": "^1.5.0" }, "hasInstallScript": true, "bin": { "dmg-core": "src/cli/main.ts" } }, "263291f4047079da429d7735b42a96b33d2ba5db"],
 
-    "open-users": ["open-users@git+ssh://git@github.com/recode-ak/open-users.git#9b83c6da9ad000e866607628925a4cbaa04fad77", { "peerDependencies": { "dmg-core": ">=0.30.0", "valibot": "^1.5.0" } }, "9b83c6da9ad000e866607628925a4cbaa04fad77"],
+    "open-users": ["open-users@git+ssh://git@github.com/recode-ak/open-users.git#1ba865239cbbee828212eb1dd8bdd7e8a2b74150", { "peerDependencies": { "dmg-core": ">=0.30.0", "valibot": "^1.5.0" } }, "1ba865239cbbee828212eb1dd8bdd7e8a2b74150"],
 
     "typescript": ["typescript@7.1.2", "", { "optionalDependencies": { "@typescript/typescript-aix-ppc64": "7.1.2", "@typescript/typescript-android-arm64": "7.1.2", "@typescript/typescript-darwin-arm64": "7.1.2", "@typescript/typescript-darwin-x64": "7.1.2", "@typescript/typescript-freebsd-arm64": "7.1.2", "@typescript/typescript-freebsd-x64": "7.1.2", "@typescript/typescript-linux-arm": "7.1.2", "@typescript/typescript-linux-arm64": "7.1.2", "@typescript/typescript-linux-loong64": "7.1.2", "@typescript/typescript-linux-mips64el": "7.1.2", "@typescript/typescript-linux-ppc64": "7.1.2", "@typescript/typescript-linux-riscv64": "7.1.2", "@typescript/typescript-linux-s390x": "7.1.2", "@typescript/typescript-linux-x64": "7.1.2", "@typescript/typescript-netbsd-arm64": "7.1.2", "@typescript/typescript-netbsd-x64": "7.1.2", "@typescript/typescript-openbsd-arm64": "7.1.2", "@typescript/typescript-openbsd-x64": "7.1.2", "@typescript/typescript-sunos-x64": "7.1.2", "@typescript/typescript-win32-arm64": "7.1.2", "@typescript/typescript-win32-x64": "7.1.2" }, "bin": { "tsc": "bin/tsc" } }, "sha512-cdQgy9zeZD9/O33DgeCRmRCC2Krndfwy28I/iE3smiIe94nXIxVHOHTWDa/uVFOXVjsUlc6IWAgtn7cGAVIEog=="],
 

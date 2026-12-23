@@ -38,15 +38,19 @@ export class ListPolisesUc extends UseCaseFromDef<
     return PeopleAnswer.names(res);
   }
 
+  /** В хранилище записанная компания уходит в конец: порядок — по дню. */
   protected async execute(
     _input: unknown,
     { polises, names }: Loaded & Fetched,
   ) {
     return ok(
-      polises.map((polis) => {
-        const { leaderId, ...summary } = polis.summary();
-        return { ...summary, leader: names.person(leaderId) };
-      }),
+      polises
+        .map((polis) => polis.summary())
+        .toSorted((a, b) => a.since - b.since)
+        .map(({ leaderId, ...summary }) => ({
+          ...summary,
+          leader: names.person(leaderId),
+        })),
     );
   }
 }

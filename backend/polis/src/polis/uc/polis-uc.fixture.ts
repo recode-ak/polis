@@ -89,9 +89,9 @@ export class PolisUcStand {
   }
 
   /** Компания Нурболата, записанная раньше. */
-  seed(name = 'u7-dev', uuid = POLIS): PolisAr {
+  seed(name = 'u7-dev', uuid = POLIS, at = T0): PolisAr {
     const polis = expectOk(
-      PolisAr.create({ uuid, name, leaderId: LEADER }, T0),
+      PolisAr.create({ uuid, name, leaderId: LEADER }, at),
     );
     this.repo.seed(polis.snapshot());
     return polis;

@@ -3,7 +3,7 @@ import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
 import { CoreErrors, GuestCaller } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { ListPolisesUc } from './list-polises.uc';
-import { LEADER, POLIS, PolisUcStand, T0 } from './polis-uc.fixture';
+import { LEADER, POLIS, PolisUcStand, T0, T1 } from './polis-uc.fixture';
 
 let stand: PolisUcStand;
 let uc: ListPolisesUc;
@@ -33,6 +33,19 @@ describe('ListPolisesUc', () => {
       withVoice: 1,
       withoutVoice: 0,
     });
+  });
+
+  it('порядок — по дню регистрации, а не по месту в хранилище', async () => {
+    // Записанная компания уходит в хранилище последней: первая — в конце.
+    stand.seed('gis-expert', testUuid('gis'), T1);
+    stand.seed();
+
+    const polises = expectOk(await list());
+
+    expect(polises.map((polis) => polis.name)).toEqual([
+      'u7-dev',
+      'gis-expert',
+    ]);
   });
 
   it('компаний нет — пустой список', async () => {

@@ -10,7 +10,7 @@ export const ListPolisesUcDef = UseCaseDef.define({
   name: 'listPolises',
   label: 'Список компаний',
   description:
-    'Все компании: имя, день регистрации, руководитель, сколько членов с голосом и без.',
+    'Все компании в порядке регистрации: имя, день регистрации, руководитель, сколько членов с голосом и без.',
   type: 'query',
   aggregate: PolisArDef,
   callers: ['guest', 'user', 'system'],
