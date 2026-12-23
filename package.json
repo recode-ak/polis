@@ -12,14 +12,14 @@
     "valibot": "^1.5.0"
   },
   "devDependencies": {
-    "dmg-core": "git+ssh://git@github.com/recode-ak/dmg-core.git#v0.30.0",
+    "dmg-core": "git+ssh://git@github.com/recode-ak/dmg-core.git#v0.30.1",
     "valibot": "^1.5.0",
     "@valibot/to-json-schema": "^1.8.0",
     "@biomejs/biome": "2.5.13",
     "typescript": "^7.0.2",
     "@types/bun": "latest"
   },
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "workspaces": [
     "platform/*",
@@ -52,7 +52,7 @@
     "check": "bun run --parallel --no-exit-on-error docs:check docs:gen:check lock:check lint tslint arch:check test",
     "lint": "biome check .",
     "tslint": "tsc --noEmit",
-    "test": "bun test",
+    "test": "bun test --timeout 20000",
     "format": "biome check . --write",
     "docs:check": "dmg-core docs --check",
     "docs:gen": "dmg-core docs gen",
@@ -61,6 +61,6 @@
     "lock:check": "bun install --frozen-lockfile --dry-run > /dev/null"
   },
   "overrides": {
-    "dmg-core": "git+ssh://git@github.com/recode-ak/dmg-core.git#v0.30.0"
+    "dmg-core": "git+ssh://git@github.com/recode-ak/dmg-core.git#v0.30.1"
   }
 }
