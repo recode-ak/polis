@@ -44,24 +44,11 @@ const DEBT_LAYOUT: DebtLayout = {
 /** Нарушения учёта долга строками отчёта. */
 async function debtReport(): Promise<string[]> {
   const input = await DebtChecker.read(root, DEBT_LAYOUT);
-  // Реестры долга — разделы одного файла, а проверка ждёт текст каждого
-  // отдельно. Раздела нет — пустой текст: проверка назовёт его нарушением.
-  const sections = (input.registries.code ?? '').split(/^## /m);
-  const section = (series: string) =>
-    sections.find((text) => text.includes(`**Серия:** \`${series}-<n>\``)) ??
-    '';
   return new DebtChecker({
     idPrefix: 'C-DEBT',
     tempMarkers: { skip: ['scripts/**'] },
     registryPaths: DEBT_LAYOUT.registries,
-  }).report({
-    ...input,
-    registries: {
-      code: section('C-DEBT'),
-      tests: section('T-DEBT'),
-      product: section('D-DEBT'),
-    },
-  });
+  }).report(input);
 }
 
 // Незаполненные TODO в Def — предупреждения; --strict делает их нарушениями.

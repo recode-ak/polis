@@ -120,7 +120,8 @@ export class RunnerCli {
     const args = command === 'call' ? rest.slice(1) : rest;
     const parsed = RunnerCli.options(command, args);
     if (!parsed.ok) return parsed;
-    const { input, user } = parsed.value;
+    const { input } = parsed.value;
+    const user = parsed.value.user?.toLowerCase();
     if (user !== undefined && !v.is(USER_ID, user)) {
       return err(`--user: не uuid — ${user}`);
     }
@@ -134,7 +135,7 @@ export class RunnerCli {
   private static claim(
     options: CliOptions,
   ): Result<DelegationClaim | undefined, string> {
-    const principalId = options['on-behalf'];
+    const principalId = options['on-behalf']?.toLowerCase();
     const delegationId = options.delegation;
     if (principalId === undefined && delegationId === undefined) {
       return ok(undefined);
@@ -146,7 +147,8 @@ export class RunnerCli {
       return err(`--on-behalf: не uuid — ${principalId}`);
     }
     // Без `--user` заявка заведомо отклоняется резолвером (заместитель не назван).
-    return ok({ principalId, actorId: options.user ?? '', delegationId });
+    const actorId = options.user?.toLowerCase() ?? '';
+    return ok({ principalId, actorId, delegationId });
   }
 
   /** Адрес `<module>.<operation>` и JSON входа → запрос `call`. */

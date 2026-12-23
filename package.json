@@ -12,7 +12,7 @@
     "valibot": "^1.5.0"
   },
   "devDependencies": {
-    "dmg-core": "git+ssh://git@github.com/recode-ak/dmg-core.git#v0.30.0",
+    "dmg-core": "git+ssh://git@github.com/recode-ak/dmg-core.git#v0.30.1",
     "valibot": "^1.5.0",
     "@valibot/to-json-schema": "^1.8.0",
     "@biomejs/biome": "2.5.13",
@@ -61,6 +61,6 @@
     "lock:check": "bun install --frozen-lockfile --dry-run > /dev/null"
   },
   "overrides": {
-    "dmg-core": "git+ssh://git@github.com/recode-ak/dmg-core.git#v0.30.0"
+    "dmg-core": "git+ssh://git@github.com/recode-ak/dmg-core.git#v0.30.1"
   }
 }
