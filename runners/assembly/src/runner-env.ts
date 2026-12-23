@@ -7,7 +7,7 @@ import type { EnvVars } from './runner-env.types';
 /** Код выхода процесса при негодном окружении или данных: до работы не дошло. */
 export const EXIT_CONFIG = 3;
 
-/** Раннер, чьё это окружение: у каждого процесса — своя копия людей. */
+/** Раннер, чьё это окружение: копия людей — своя у раннера, одна на все команды. */
 export type RunnerName = 'cli' | 'service';
 
 const MODES: readonly AppMode[] = ['test', 'development', 'production'];

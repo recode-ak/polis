@@ -6,6 +6,7 @@ import {
   testUuid,
   useTempDir,
 } from 'dmg-core/testing';
+import { USER_NAME_DEFAULT } from 'open-users';
 import { person } from 'open-users/connect';
 import { consumer } from './consumer.fixture';
 import { LiveService } from './live-service.fixture';
@@ -13,7 +14,7 @@ import { LiveService } from './live-service.fixture';
 // Приложение на живом сервисе: настоящий HTTP на этой же машине.
 
 const [ANNA, BORIS, VERA] = [testUuid(1), testUuid(2), testUuid(3)];
-const STRANGER = testUuid(9);
+const [STRANGER, UNNAMED] = [testUuid(9), testUuid(4)];
 
 const dir = useTempDir('open-polis-');
 let service: LiveService;
@@ -25,6 +26,12 @@ beforeEach(async () => {
       person({ uuid: ANNA, name: 'Анна', telegramId: 1 }),
       person({ uuid: BORIS, name: 'Борис', telegramId: 2 }),
       person({ uuid: VERA, name: 'Вера', telegramId: 3 }),
+      person({
+        uuid: UNNAMED,
+        name: USER_NAME_DEFAULT,
+        nameSource: 'default',
+        telegramId: 4,
+      }),
     ],
   });
   const input = { name: 'Мастерская', description: 'Чиним мебель' };
@@ -68,6 +75,16 @@ describe('polis({ url, app }) — живой сервис', () => {
     ];
 
     expect(await answers(memory)).toStrictEqual(await answers(live()));
+  });
+
+  it('человек не назвался — без имени, а не заглушкой сервиса людей', async () => {
+    const input = { polisId, personId: UNNAMED, basis: 'Дело', voice: false };
+    await service.act(ANNA, 'acceptMember', input);
+
+    const { members } = expectOk(await live().polis({ polisId }));
+
+    const people = members.map(({ person: who }) => who);
+    expect(people).toContainEqual({ personId: UNNAMED });
   });
 
   it('компании нет — POLIS_NOT_FOUND, в журнале — имя приложения; связи нет — «недоступен»', async () => {
