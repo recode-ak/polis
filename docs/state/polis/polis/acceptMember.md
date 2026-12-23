@@ -1,0 +1,37 @@
+<!-- dmg-core docs gen — не править -->
+
+# Принять человека
+
+Вид: UC (`useCase`) · id: `polis/polis/acceptMember` · открыт человеку
+
+Принимает человека в компанию, сразу с голосом или без него; основание говорит, за что. Имя, день, автор и основание видны всем и остаются в истории, даже когда человек уйдёт.
+
+Код: `platform/domain/src/polis/polis/uc/accept-member.uc.ts`, `backend/polis/src/polis/uc/accept-member.uc.ts`
+
+## Связи
+
+- → Вызывает UC: [Имена людей](../users/getPeople.md)
+- → Проверяет правило: [Человек есть в справочнике](polis.md#personKnown)
+- → Публикует: [Человек принят](events.md#polis/memberAccepted)
+- → Отказывает ошибкой: [Уже член компании](errors.md#polis/POLIS_ALREADY_MEMBER), [Компании нет](errors.md#polis/POLIS_NOT_FOUND), [Человек не найден](errors.md#polis/POLIS_PERSON_UNKNOWN)
+- → Работает с агрегатом: [Компания](polis.md)
+- ← Выполняет: [Зовут в компанию](../membership/index.md#invited)
+
+## Свойства
+
+- `type`: command
+- `callers`: user
+- `policy`: `canLead` — Руководитель компании; отказ: «Это может только руководитель.»
+
+### `input`
+
+| Поле | Тип | Обязательное | Описание |
+|---|---|---|---|
+| `polisId` | string (uuid) | да | Идентификатор сущности |
+| `personId` | string (uuid) | да | Идентификатор человека, о котором запись |
+| `voice` | boolean | да | Принят сразу с голосом |
+| `basis` | string | да | Основание |
+
+### `output`
+
+_Полей нет._

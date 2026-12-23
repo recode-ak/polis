@@ -1,0 +1,6 @@
+// API домена модуля polis для своего пакета реализации (включая контракт).
+
+export * from './contract';
+export { PolisAr, PolisArDef } from './polis/polis.ar';
+export type { CreatePolis } from './polis/polis.ar.types';
+// gen:exports

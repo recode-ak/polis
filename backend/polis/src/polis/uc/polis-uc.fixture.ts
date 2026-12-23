@@ -1,0 +1,112 @@
+import { expect } from 'bun:test';
+import { PolisAr, PolisModuleDef } from '@polis/domain/polis';
+import {
+  GetPeopleUcDef,
+  type People,
+  UsersModuleDef,
+} from '@polis/domain/users/contract';
+import { ok, UserCaller } from 'dmg-core';
+import { ModuleFacades } from 'dmg-core/app';
+import {
+  expectOk,
+  StubFacade,
+  testAppContext,
+  testUuid,
+} from 'dmg-core/testing';
+import type { PolisDeps } from '../../polis.module';
+import { PolisRepoFake } from '../polis.repo.fake';
+
+export const LEADER = testUuid('nurbolat');
+export const VERA = testUuid('vera');
+export const POLIS = testUuid('polis');
+export const T0 = Date.UTC(2026, 11, 23);
+export const T1 = Date.UTC(2027, 1, 1);
+
+const NO_FIELD = 'Такого поля нет; день и автора записи ставит система';
+const NO_TEXT = 'Нужен текст: пустое не подходит';
+const ONE_LINE = 'Текст в одну строку, без табуляции и служебных знаков';
+
+/** Чем нельзя дополнить вход команды о человеке и что она на это ответит. */
+export const REJECTED_DECISIONS = [
+  { extra: { at: 0 }, issue: { path: 'at', message: NO_FIELD } },
+  { extra: { by: VERA }, issue: { path: 'by', message: NO_FIELD } },
+  { extra: { basis: '' }, issue: { path: 'basis', message: NO_TEXT } },
+  { extra: { basis: '   ' }, issue: { path: 'basis', message: NO_TEXT } },
+  { extra: { basis: 5 }, issue: { path: 'basis', message: NO_TEXT } },
+  {
+    extra: { basis: 'причина\n  7  чужая строка' },
+    issue: { path: 'basis', message: ONE_LINE },
+  },
+] as const;
+
+/** Тот же вход, где основание не названо вовсе: типы такого не пропустят. */
+export function withoutBasis<I extends { readonly basis: string }>(
+  input: I,
+): I {
+  const rest = { ...input };
+  Reflect.deleteProperty(rest, 'basis');
+  return rest;
+}
+
+/** Ответ команде, во входе которой основание не названо. */
+export const BASIS_MISSING = {
+  path: 'basis',
+  message: 'Не заполнено: Основание',
+} as const;
+
+export const as = (uuid: string) => new UserCaller({ uuid });
+
+/** Стенд операций модуля: справочник знает Нурболата и Веру. */
+export class PolisUcStand {
+  readonly module = PolisModuleDef;
+  readonly repo = new PolisRepoFake();
+  readonly users = new StubFacade(UsersModuleDef);
+  readonly ctx = testAppContext({ at: T1 });
+  readonly deps: PolisDeps = {
+    app: this.ctx.app,
+    facades: new ModuleFacades([this.users]),
+    polisRepo: this.repo,
+  };
+
+  constructor() {
+    this.know({ [LEADER]: 'Нурболат', [VERA]: 'Вера' });
+  }
+
+  /** Кого знает справочник: uuid → имя. */
+  know(names: Readonly<Record<string, string>>): void {
+    this.users.answer(GetPeopleUcDef, ({ personIds }) => {
+      const people: People['people'] = [];
+      const unknown: string[] = [];
+      for (const uuid of personIds) {
+        const name = names[uuid];
+        if (name === undefined) unknown.push(uuid);
+        else people.push({ uuid, name });
+      }
+      return ok({ people, unknown });
+    });
+  }
+
+  /** Компания Нурболата, записанная раньше. */
+  seed(name = 'u7-dev', uuid = POLIS): PolisAr {
+    const polis = expectOk(
+      PolisAr.create({ uuid, name, leaderId: LEADER }, T0),
+    );
+    this.repo.seed(polis.snapshot());
+    return polis;
+  }
+
+  /** Компания, куда Вера уже принята, — записанная раньше. */
+  seedWithVera(voice: boolean): PolisAr {
+    const polis = this.seed();
+    const vera = { personId: VERA, voice, basis: 'дизайн' };
+    expectOk(polis.accept(vera, LEADER, T0));
+    this.repo.seed(polis.snapshot());
+    return polis;
+  }
+
+  /** Отказ ничего не оставил: ни записи компании, ни события. */
+  expectNothingWritten(): void {
+    expect(this.repo.saved).toEqual([]);
+    expect(this.ctx.published).toEqual([]);
+  }
+}

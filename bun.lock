@@ -14,9 +14,26 @@
         "valibot": "^1.5.0",
       },
     },
+    "backend/polis": {
+      "name": "@polis/be-polis",
+      "dependencies": {
+        "@polis/domain": "workspace:*",
+        "dmg-core": "^0.28.0",
+        "valibot": "^1.5.0",
+      },
+    },
+    "backend/users": {
+      "name": "@polis/be-users",
+      "dependencies": {
+        "@polis/domain": "workspace:*",
+        "dmg-core": "^0.28.0",
+        "valibot": "^1.5.0",
+      },
+    },
     "platform/domain": {
       "name": "@polis/domain",
       "dependencies": {
+        "@polis/kernel": "workspace:*",
         "dmg-core": "^0.28.0",
         "valibot": "^1.5.0",
       },
@@ -31,6 +48,8 @@
     "runners/assembly": {
       "name": "@polis/assembly",
       "dependencies": {
+        "@polis/be-polis": "workspace:*",
+        "@polis/be-users": "workspace:*",
         "@polis/domain": "workspace:*",
         "@polis/kernel": "workspace:*",
         "dmg-core": "^0.28.0",
@@ -69,6 +88,10 @@
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.5.13", "", { "os": "win32", "cpu": "x64" }, "sha512-VOofU/nW761XWzUeUNE8zzYNyPrxuMuNFMizL0qz7J75yeV8N7WFheUlk1/K6dOkaFpH9wJ+lDKlwjAbw0346w=="],
 
     "@polis/assembly": ["@polis/assembly@workspace:runners/assembly"],
+
+    "@polis/be-polis": ["@polis/be-polis@workspace:backend/polis"],
+
+    "@polis/be-users": ["@polis/be-users@workspace:backend/users"],
 
     "@polis/cli": ["@polis/cli@workspace:runners/cli"],
 

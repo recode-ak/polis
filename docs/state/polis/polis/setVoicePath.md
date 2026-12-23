@@ -1,0 +1,31 @@
+<!-- dmg-core docs gen — не править -->
+
+# Записать путь к голосу
+
+Вид: UC (`useCase`) · id: `polis/polis/setVoicePath` · открыт человеку
+
+Записывает, как в компании получают голос. Действует со дня записи; прежняя редакция остаётся в истории и видна всем.
+
+Код: `platform/domain/src/polis/polis/uc/set-voice-path.uc.ts`, `backend/polis/src/polis/uc/set-voice-path.uc.ts`
+
+## Связи
+
+- → Отказывает ошибкой: [Компании нет](errors.md#polis/POLIS_NOT_FOUND), [Путь к голосу уже такой](errors.md#polis/POLIS_VOICE_PATH_SAME)
+- → Работает с агрегатом: [Компания](polis.md)
+
+## Свойства
+
+- `type`: command
+- `callers`: user
+- `policy`: `canLead` — Руководитель компании; отказ: «Это может только руководитель.»
+
+### `input`
+
+| Поле | Тип | Обязательное | Описание |
+|---|---|---|---|
+| `polisId` | string (uuid) | да | Идентификатор сущности |
+| `text` | string | да | Как в компании получают голос |
+
+### `output`
+
+_Полей нет._

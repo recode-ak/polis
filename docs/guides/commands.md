@@ -10,13 +10,50 @@
 | `bun run lock:check` | `bun.lock` сходится с `package.json` |
 | `bun run lint`, `bun run format` | biome: проверка; автофикс |
 | `bun run tslint` | типы |
-| `bun run arch:check` | правила раскладки и зависимостей; `--strict` — заглушки `TODO` в манифестах тоже нарушения |
+| `bun run arch:check` | правила раскладки и зависимостей, учёт долга; `--strict` — заглушки `TODO` в манифестах тоже нарушения |
 | `bun run test` | тесты |
 | `bun run graph` | граф приложения в `.dmg/graph.json` |
 | `bunx dmg-core gen` | заготовки модуля, операции, события |
 | `bunx dmg-core launch --check` | готов ли проект и описан ли продукт |
 
 Проверок сверх гейта нет.
+
+## Попробовать у себя
+
+Данные — каталог `APP_DATA_DIR`; пробуй на временном, а не на `data/`. Людей пока заводят руками — файл `users.user.json` в этом каталоге; день создания — миллисекунды. Файл читается целиком: одна неверная запись (uuid, пустое имя) останавливает все операции, которые называют людей, — и чтение компаний тоже:
+
+```json
+[{ "uuid": "5e3d1c2b-7a6f-4e8d-b9c0-a1f2e3d4c5b6", "name": "Нурболат", "createdAt": 0 }]
+```
+
+```bash
+export APP_DATA_DIR=$(mktemp -d)   # сюда же — users.user.json
+P="bun runners/cli/src/main.ts"; U=5e3d1c2b-7a6f-4e8d-b9c0-a1f2e3d4c5b6
+$P call polis.registerPolis --user $U --input '{"name":"u7-dev"}'   # ответ — polisId
+$P call polis.setVoicePath --user $U --input '{"polisId":"<polisId>","text":"Сдать стадию."}'
+$P call polis.listPolises
+$P call polis.getPolis --input '{"name":"u7-dev"}'
+$P call polis.getPolisHistory --input '{"polisId":"<polisId>"}'
+```
+
+Люди и голос: второй человек — ещё одна запись в `users.user.json`, `V` — его uuid. Голос снимает `revokeVoice`, исключает `excludeMember` — вход тот же, что у `grantVoice`; выходит человек сам, от своего имени:
+
+```bash
+$P call polis.acceptMember --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"voice\":false,\"basis\":\"ведёт стадию 2\"}"
+$P call polis.grantVoice --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"стадия 2 принята\"}"
+$P call polis.leavePolis --user $V --input '{"polisId":"<polisId>"}'
+$P call polis.getPolisHistory --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\"}"
+```
+
+Исправления: имя и описание меняет руководитель, основание — автор записи; `record` — номер записи из истории. Прежние имя, описание и основание остаются в истории:
+
+```bash
+$P call polis.renamePolis --user $U --input '{"polisId":"<polisId>","name":"u7"}'
+$P call polis.describePolis --user $U --input '{"polisId":"<polisId>","description":"Живём как полис"}'
+$P call polis.correctBasis --user $U --input '{"polisId":"<polisId>","record":3,"basis":"ведёт стадию 2 и дизайн"}'
+```
+
+Ответы — JSON: человеку их показывает клиент API. Операции и их вход — [состояние](../state/index.md).
 
 ## Свежая копия
 

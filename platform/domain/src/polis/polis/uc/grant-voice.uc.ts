@@ -1,0 +1,32 @@
+import { actionInput } from '@polis/kernel';
+import { UseCaseDef } from 'dmg-core';
+import * as v from 'valibot';
+import { PolisArDef } from '../polis.ar';
+import { PolisErrors } from '../polis.errors';
+import { PolisEvents } from '../polis.events';
+import { PolisPolicy } from '../polis.policy';
+import { PolisFields, PolisState } from '../polis.state';
+
+export const GrantVoiceUcDef = UseCaseDef.define({
+  name: 'grantVoice',
+  label: 'Дать голос',
+  description:
+    'Даёт голос члену компании; основание говорит, за что. День и автор записи — от системы, запись видна всем и остаётся в истории.',
+  type: 'command',
+  aggregate: PolisArDef,
+  callers: ['user'],
+  visible: true,
+  policy: PolisPolicy.rules.canLead,
+  input: actionInput({
+    polisId: PolisState.entries.uuid,
+    personId: PolisFields.personId,
+    basis: PolisFields.basis,
+  }),
+  output: v.object({}),
+  errors: [
+    PolisErrors.NOT_FOUND,
+    PolisErrors.NOT_MEMBER,
+    PolisErrors.VOICE_ALREADY,
+  ],
+  emits: [PolisEvents.voiceGranted],
+});

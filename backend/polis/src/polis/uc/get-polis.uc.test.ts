@@ -1,0 +1,120 @@
+import { beforeEach, describe, expect, it } from 'bun:test';
+import type { GetPolisUcDef } from '@polis/domain/polis';
+import { GetPeopleUcDef } from '@polis/domain/users/contract';
+import { CoreErrors, GuestCaller, type InputOf, ok } from 'dmg-core';
+import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
+import { GetPolisUc } from './get-polis.uc';
+import { LEADER, POLIS, PolisUcStand, T0, T1, VERA } from './polis-uc.fixture';
+
+const OLEG = testUuid('oleg');
+
+let stand: PolisUcStand;
+let uc: GetPolisUc;
+beforeEach(() => {
+  stand = new PolisUcStand();
+  uc = new GetPolisUc(stand.deps, stand.module);
+});
+
+const get = (input: InputOf<typeof GetPolisUcDef>) =>
+  uc.handle(input, new GuestCaller(), TEST_TRACE);
+
+describe('GetPolisUc', () => {
+  it('компания с именами людей, действующими описанием и путём', async () => {
+    const polis = stand.seedWithVera(false);
+    expectOk(polis.describe('Приложения', LEADER, T0));
+    expectOk(polis.setVoicePath('Сдать стадию.', LEADER, T1));
+    stand.repo.seed(polis.snapshot());
+
+    const leader = { personId: LEADER, name: 'Нурболат' };
+    expect(expectOk(await get({ polisId: POLIS }))).toEqual({
+      polisId: POLIS,
+      name: 'u7-dev',
+      description: { text: 'Приложения', since: T0 },
+      since: T0,
+      leader,
+      voicePath: { text: 'Сдать стадию.', since: T1 },
+      members: [
+        { person: leader, since: T0, voice: true, voiceSince: T0 },
+        { person: { personId: VERA, name: 'Вера' }, since: T0, voice: false },
+      ],
+    });
+  });
+
+  it('по имени — без регистра и лишних пробелов', async () => {
+    stand.seed('gis-expert', testUuid('gis'));
+    stand.seed();
+    expect(expectOk(await get({ name: ' U7-Dev ' })).polisId).toBe(POLIS);
+  });
+
+  it('по прежнему имени — та же компания с нынешним', async () => {
+    const polis = stand.seed();
+    expectOk(polis.rename('u7', LEADER, T1));
+    stand.repo.seed(polis.snapshot());
+    const found = expectOk(await get({ name: ' U7-Dev ' }));
+    expect(found).toMatchObject({ polisId: POLIS, name: 'u7' });
+  });
+
+  it('имена спрашивает о руководителе и нынешних членах, о вышедшем — нет', async () => {
+    const polis = stand.seedWithVera(false);
+    const oleg = { personId: OLEG, voice: false, basis: 'код' };
+    expectOk(polis.accept(oleg, LEADER, T1));
+    expectOk(polis.leave(undefined, VERA, T1));
+    stand.repo.seed(polis.snapshot());
+    const asked: string[] = [];
+    stand.users.answer(GetPeopleUcDef, ({ personIds }) => {
+      asked.push(...personIds);
+      return ok({ people: [], unknown: [...personIds] });
+    });
+
+    expectOk(await get({ polisId: POLIS }));
+
+    expect(new Set(asked)).toEqual(new Set([LEADER, OLEG]));
+  });
+
+  it('пустое имя — нужен текст', async () => {
+    for (const name of ['', '   ']) {
+      const res = await get({ name });
+      expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
+        { path: 'name', message: 'Нужен текст: пустое не подходит' },
+      ]);
+    }
+  });
+
+  it('справочник человека не знает — без имени, а не отказ', async () => {
+    stand.seed();
+    stand.know({});
+    const { leader } = expectOk(await get({ polisId: POLIS }));
+    expect(leader).toEqual({ personId: LEADER });
+  });
+
+  it('нет компании — POLIS_NOT_FOUND с тем, что искали', async () => {
+    for (const input of [{ polisId: testUuid('missing') }, { name: 'нет' }]) {
+      const error = expectErr(await get(input), 'POLIS_NOT_FOUND');
+      expect(error.payload).toEqual(input);
+    }
+  });
+
+  it('оба поля, ни одного, лишнее, опечатка, не объект — отказ говорит, что нужно одно', async () => {
+    const both = { polisId: POLIS, name: 'u7-dev' };
+    const extra = { name: 'u7-dev', at: 0 };
+    for (const input of [both, extra, {}, { nmae: 'u7-dev' }, 'u7-dev']) {
+      const res = await uc.handle(
+        input as { name: string },
+        new GuestCaller(),
+        TEST_TRACE,
+      );
+      expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
+        {
+          path: '',
+          message: 'Нужно одно из двух: идентификатор компании или имя',
+        },
+      ]);
+    }
+  });
+
+  it('справочник не ответил — его отказ как есть', async () => {
+    stand.seed();
+    stand.users.answer(GetPeopleUcDef, () => CoreErrors.SERVER_INTERNAL.err());
+    expectErr(await get({ polisId: POLIS }), 'SERVER_INTERNAL');
+  });
+});

@@ -9,6 +9,8 @@
     "test": "bun test --pass-with-no-tests"
   },
   "dependencies": {
+    "@polis/be-polis": "workspace:*",
+    "@polis/be-users": "workspace:*",
     "@polis/domain": "workspace:*",
     "@polis/kernel": "workspace:*",
     "dmg-core": "^0.28.0"

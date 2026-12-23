@@ -1,4 +1,8 @@
 import { join } from 'node:path';
+import { createPolisModule, PolisJsonRepo } from '@polis/be-polis';
+import { createUsersModule, UserJsonRepo } from '@polis/be-users';
+import { PolisModuleDef } from '@polis/domain/polis/contract';
+import { UsersModuleDef } from '@polis/domain/users/contract';
 import type { AppUser } from '@polis/kernel';
 import {
   ApiApp,
@@ -32,6 +36,24 @@ export class App {
     // с замыканием на репозитории. Вставляет `dmg-core gen module`
     // (Def — и в состав `AppDef`, `gen.appDef`), репозитории — `gen aggregate`.
     const modules: ModuleFactory<AppUser>[] = [
+      {
+        def: UsersModuleDef,
+        create: (deps) =>
+          createUsersModule({
+            ...deps,
+            userRepo: new UserJsonRepo(join(env.dataDir, 'users.user.json')),
+            // gen:repos:users
+          }),
+      },
+      {
+        def: PolisModuleDef,
+        create: (deps) =>
+          createPolisModule({
+            ...deps,
+            polisRepo: new PolisJsonRepo(join(env.dataDir, 'polis.polis.json')),
+            // gen:repos:polis
+          }),
+      },
       // gen:modules
     ];
     this.api = new ApiApp(context, modules);
