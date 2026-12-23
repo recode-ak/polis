@@ -85,6 +85,27 @@ describe('кто начал и что вернули', () => {
     expect(stageOf(project, 1)?.submission?.at).toBe(day(6));
   });
 
+  it.each([
+    [
+      'обещанное переписали',
+      (p: ProjectAr, at: number) =>
+        p.changeStage({ stage: 1, result: 'Меньше', reason }, LEADER, at),
+    ],
+    [
+      'срок назвали',
+      (p: ProjectAr, at: number) =>
+        p.moveStageDue({ stage: 1, due: '2027-03-01', reason }, LEADER, at),
+    ],
+  ] as const)('после возврата %s — начало и возврат прежние', (_, act) => {
+    const started = withFirst('started');
+    expectOk(act(started, day(6)));
+    expect(path(started)).toEqual([STARTED, undefined]);
+
+    const returned = thrice();
+    expectOk(act(returned, day(6)));
+    expect(path(returned)).toEqual([STARTED, THIRD]);
+  });
+
   it('возвращённую разделили — возврат у неё, у частей его нет', () => {
     const project = thrice();
     const parts = [stageInput('Раз'), stageInput('Два')];

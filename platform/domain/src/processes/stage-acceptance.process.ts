@@ -67,7 +67,7 @@ export const StageAcceptanceProcessDef = ProcessDef.define({
     submitted: {
       label: 'Ждёт приёмки',
       description:
-        'Руководитель смотрит сам или показывает заказчику и записывает слова приёмки или что доделать.',
+        'Руководитель смотрит сам или показывает заказчику. Принимает — записывает слова приёмки и называет, с чьих слов принял: заказчика или своих; возвращает — записывает, что доделать.',
       who: ['leader'],
       operations: [AcceptStageUcDef, ReturnStageUcDef, StopProjectUcDef],
       next: [

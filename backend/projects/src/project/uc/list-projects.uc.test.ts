@@ -92,18 +92,23 @@ describe('ListProjectsUc', () => {
   });
 
   it('добавил мелочь, убрал трудное, закрыл выполненным — в списке это видно', async () => {
-    stand.seed('accepted');
+    stand.seed('submitted');
     const hard = { name: 'Трудное', result: 'Р', check: 'П' };
+    const accepted = { stage: 1, words: 'да', basis: 'own' } as const;
+    // Заведён, принята, последний ход и закрыт — в разные дни.
     stand.given(
-      (p) => p.addStage(hard, VERA, T0),
-      (p) => p.removeStage({ stage: 2, reason }, VERA, T0),
+      (p) => p.acceptStage(accepted, LEADER, T0 + 1),
+      (p) => p.addStage(hard, VERA, T0 + 1),
+      (p) => p.startStage(2, VERA, T0 + 2),
+      (p) => p.removeStage({ stage: 2, reason }, VERA, T0 + 3),
       (p) => p.complete(LEADER, T1),
     );
 
     const [project] = expectOk(await list());
 
     expect(project?.closed).toEqual({ by: leader, at: T1 });
-    expect(project?.lastAcceptedAt).toBe(T0);
+    expect(project?.lastAcceptedAt).toBe(T0 + 1);
+    expect(project?.lastMoveAt).toBe(T0 + 2);
     expect(project?.progress).toEqual({
       ...NO_PROGRESS,
       accepted: 1,

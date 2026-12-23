@@ -143,6 +143,46 @@ describe('GetProjectUc', () => {
     expect(gone).toMatchObject({ state: 'removed', by: leader, ...path });
   });
 
+  it('начал не ведущий, вернул один, принял другой — всё на виду и после приёмки', async () => {
+    stand.seed();
+    const done = { stage: 1, ready: 'Текст', where: 'docs/a.md' };
+    const [stage, reason] = [1, 'так'];
+    const fixed = { record: 7, field: 'words', text: 'Нет сроков' } as const;
+    stand.given(
+      (p) => p.startStage(stage, OLEG, T0 + 1),
+      (p) => p.moveStageDue({ stage, due: '2027-02-15', reason }, VERA, T0 + 2),
+      (p) => p.moveStageDue({ stage, due: '2027-03-01', reason }, VERA, T0 + 3),
+      (p) => p.submitStage(done, VERA, T0 + 4),
+      (p) => p.returnStage({ stage, words: 'Нет цен' }, LEADER, T0 + 5),
+      (p) => p.correctWords(fixed, LEADER, T0 + 6),
+      (p) => p.submitStage(done, OLEG, T0 + 7),
+      (p) => p.acceptStage({ stage, words: 'да', basis: 'own' }, VERA, T0 + 8),
+    );
+
+    const { stages, progress, dueMoves } = expectOk(await get());
+
+    expect(stages[0]).toMatchObject({
+      state: 'accepted',
+      firstDue: '2027-02-15',
+      due: '2027-03-01',
+      submission: { by: oleg, at: T0 + 7 },
+      acceptance: { by: vera, at: T0 + 8 },
+    });
+    expect(stages[0]?.started).toEqual({ by: oleg, at: T0 + 1 });
+    expect(stages[0]?.returned).toEqual({
+      times: 1,
+      by: leader,
+      at: T0 + 5,
+      words: {
+        text: 'Нет сроков',
+        at: T0 + 6,
+        previous: [{ text: 'Нет цен', at: T0 + 5 }],
+      },
+    });
+    // Перенос стадии: у самого проекта срока и не было.
+    expect([progress.dueMoves, dueMoves]).toEqual([1, 0]);
+  });
+
   it('чего нет, того нет и в ответе: срок, заказчик, ход, сдача', async () => {
     stand.seed();
     const project = JSON.parse(JSON.stringify(expectOk(await get())));

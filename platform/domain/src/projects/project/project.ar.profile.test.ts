@@ -3,6 +3,7 @@ import { expectErr, expectOk } from 'dmg-core/testing';
 import type { ProjectAr } from './project.ar';
 import {
   accept,
+  allAccepted,
   create,
   expectUntouched,
   LEADER,
@@ -30,6 +31,12 @@ const assign = (project: ProjectAr, managerId: string, at = T1) =>
   project.assignManager({ managerId, reason }, LEADER, at);
 
 const POLIS_REPO = 'github.com/recode-ak/polis';
+
+/** Переносы срока проекта: в нём самом и в списке. */
+const moves = (project: ProjectAr) => [
+  project.details().dueMoves,
+  project.summary().dueMoves,
+];
 
 describe('ProjectAr.changeDetails', () => {
   const before = { customer: 'Мастерские', due: '2027-06-01' };
@@ -156,15 +163,15 @@ describe('ProjectAr.changeDetails', () => {
     ['сдвинут и возвращён', before, ['2027-07-01', before.due], 2],
     ['снят и назван', before, [null, '2027-07-01'], 2],
     ['снят и назван прежним', before, [null, before.due], 2],
-  ])('переносы срока проекта: %s', (_, extra, dues, moves) => {
+  ])('переносы срока проекта: %s', (_, extra, dues, count) => {
     const project = create(extra);
     for (const due of dues) expectOk(change(project, { due }));
 
     const { dueMoves, firstDue, due, progress } = project.details();
 
-    expect(dueMoves).toBe(moves);
+    expect(dueMoves).toBe(count);
     expect([firstDue, due]).toEqual(['2027-06-01', dues.at(-1) ?? before.due]);
-    expect(project.summary().dueMoves).toBe(moves);
+    expect(project.summary().dueMoves).toBe(count);
     // Срок стадий — свой счёт.
     expect(progress.dueMoves).toBe(0);
   });
@@ -182,6 +189,38 @@ describe('ProjectAr.changeDetails', () => {
     expectOk(project.stop(reason, LEADER, T4));
 
     expect([dueMoves(), project.summary().dueMoves]).toEqual([1, 1]);
+  });
+
+  it.each([
+    ['имя', { name: 'А' }],
+    ['результат', { result: 'Р' }],
+    ['заказчик', { customer: 'Клиника' }],
+    ['заказчик снят', { customer: null }],
+  ])(
+    'новый срок одной правкой с другим (%s) — всё равно перенос',
+    (_, said) => {
+      const project = create(before);
+      expectOk(change(project, { ...said, due: '2027-07-01' }));
+      expect(moves(project)).toEqual([1, 1]);
+    },
+  );
+
+  it('ведущий, репозиторий, выполнение — счёт переносов прежний', () => {
+    const project = allAccepted(before);
+    const address = repo(POLIS_REPO);
+    expectOk(change(project, { due: '2027-07-01' }));
+    expectOk(change(project, { due: before.due }));
+    const acts = {
+      ведущий: () => assign(project, OLEG, T4),
+      подключён: () => project.connectRepo(address, OLEG, T4),
+      отключён: () =>
+        project.disconnectRepo({ repo: address, reason }, LEADER, T4),
+      выполнен: () => project.complete(LEADER, T4),
+    };
+    for (const [name, act] of Object.entries(acts)) {
+      expect(act().ok).toBe(true);
+      expect([name, ...moves(project)]).toEqual([name, 2, 2]);
+    }
   });
 
   it('срока нет, правят имя — не перенос; назвали потом — всё ещё впервые', () => {
