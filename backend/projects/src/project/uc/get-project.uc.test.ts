@@ -11,6 +11,8 @@ import {
   POLIS,
   PROJECT,
   ProjectUcStand,
+  REPO,
+  repo,
   T0,
   T1,
   VERA,
@@ -42,6 +44,8 @@ describe('GetProjectUc', () => {
       customer: 'Мастерские',
       manager: vera,
       managerLeft: false,
+      state: 'open',
+      repos: [],
       progress: {
         accepted: 1,
         total: 1,
@@ -112,12 +116,36 @@ describe('GetProjectUc', () => {
   it('чего нет, того нет и в ответе: срок, заказчик, ход, сдача', async () => {
     stand.seed();
     const project = JSON.parse(JSON.stringify(expectOk(await get())));
-    const own = ['due', 'customer', 'lastMoveAt', 'lastAcceptedAt'];
-    for (const field of own) expect(project).not.toHaveProperty(field);
+    const own = ['due', 'firstDue', 'customer', 'closed', 'resultChangedAt'];
+    for (const field of [...own, 'lastMoveAt', 'lastAcceptedAt']) {
+      expect(project).not.toHaveProperty(field);
+    }
     const ofStage = ['due', 'firstDue', 'changedAt', 'splitFrom'];
     for (const field of [...ofStage, 'submission', 'acceptance']) {
       expect(project.stages[0]).not.toHaveProperty(field);
     }
+  });
+
+  it('правленый и остановленный: первый срок, репозитории, кто закрыл и почему', async () => {
+    stand.seed();
+    for (const due of ['2027-05-01', '2027-06-01']) {
+      const said = { due, result: `К ${due}`, reason: 'так' };
+      stand.given((p) => p.changeDetails(said, LEADER, T0));
+    }
+    stand.given(
+      (p) => p.connectRepo(repo(), OLEG, T0),
+      (p) => p.stop('Нет денег', LEADER, T1),
+    );
+
+    expect(expectOk(await get())).toMatchObject({
+      result: 'К 2027-06-01',
+      resultChangedAt: T0,
+      due: '2027-06-01',
+      firstDue: '2027-05-01',
+      repos: [{ repo: REPO, by: { personId: OLEG, name: 'Олег' }, at: T0 }],
+      state: 'stopped',
+      closed: { by: leader, at: T1, reason: { text: 'Нет денег', at: T1 } },
+    });
   });
 
   it('ведущий вышел из компании — это видно', async () => {

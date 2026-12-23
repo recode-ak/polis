@@ -2,17 +2,28 @@ import { expect } from 'bun:test';
 import { expectOk, testUuid } from 'dmg-core/testing';
 import { ProjectAr } from './project.ar';
 import type { StageState } from './project.state';
+import { RepoAddress } from './repo-address';
 
 export const ID = testUuid('project');
 export const POLIS = testUuid('polis');
 export const LEADER = testUuid('nurbolat');
+/** Ведёт проект. */
 export const VERA = testUuid('vera');
+/** Проекта не ведёт. */
+export const OLEG = testUuid('oleg');
 export const T0 = Date.UTC(2026, 11, 23);
 export const T1 = Date.UTC(2027, 0, 11);
 export const T2 = Date.UTC(2027, 0, 12);
 export const T3 = Date.UTC(2027, 1, 3);
 /** После всего, что записал стенд. */
 export const T4 = Date.UTC(2027, 1, 5);
+
+/** Адрес, который разбирается. */
+export const repo = (said: string): RepoAddress => {
+  const address = RepoAddress.parse(said);
+  if (!address) throw new Error(`адрес не разобран: ${said}`);
+  return address;
+};
 
 /** Счёт проекта, где ещё ничего не случилось. */
 export const NO_PROGRESS = {
@@ -83,6 +94,21 @@ export const withFirst = (state: StageState, extra = {}) => {
   project.pullEvents();
   return project;
 };
+
+/** Проект, где приняты все стадии: их одна. */
+export const allAccepted = (extra = {}) => {
+  const project = withStages(['Замысел'], extra);
+  accept(project, 1);
+  project.pullEvents();
+  return project;
+};
+
+/** Стадию начали, сдали и приняли. */
+export function accept(project: ProjectAr, stage: number, at = T3) {
+  expectOk(project.startStage(stage, VERA, at));
+  expectOk(project.submitStage(submission(stage), VERA, at));
+  expectOk(project.acceptStage({ stage, words: 'да' }, LEADER, at));
+}
 
 /** Номера и имена стадий в том порядке, в котором их делают. */
 export const order = (project: ProjectAr) =>

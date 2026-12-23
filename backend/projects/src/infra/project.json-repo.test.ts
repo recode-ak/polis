@@ -1,5 +1,9 @@
 import { expect, it } from 'bun:test';
-import { ProjectAr, type ProjectArDef } from '@polis/domain/projects';
+import {
+  ProjectAr,
+  type ProjectArDef,
+  RepoAddress,
+} from '@polis/domain/projects';
 import type { StateOf } from 'dmg-core';
 import { expectOk, RepoContract, testUuid, useTempDir } from 'dmg-core/testing';
 import type { ProjectRepo } from '../project/project.repo';
@@ -36,6 +40,14 @@ new RepoContract<ProjectAr, ProjectRow, ProjectRepo>({
   restore: ProjectAr.restore,
   queries: [
     {
+      name: 'findAll: проекты всех компаний',
+      rows: [create(U1), create(U2, OTHER)].map((project) =>
+        project.snapshot(),
+      ),
+      ask: (repo) => repo.findAll(),
+      expect: [U1, U2],
+    },
+    {
       name: 'findByPolis: только проекты этой компании',
       rows: [create(U1), create(U2, OTHER), create(U3)].map((project) =>
         project.snapshot(),
@@ -48,7 +60,7 @@ new RepoContract<ProjectAr, ProjectRow, ProjectRepo>({
 
 const dir = useTempDir('projects-repo-');
 
-/** Проект, где есть записи каждого вида. */
+/** Проект, где есть записи каждого вида, кроме «выполнен». */
 const full = () => {
   const project = create(U1);
   const plan = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
@@ -71,6 +83,29 @@ const full = () => {
   expectOk(project.correctWords(fixed, LEADER, T0));
   expectOk(project.submitStage(done, LEADER, T0));
   expectOk(project.acceptStage({ stage: 1, words: 'да' }, LEADER, T0));
+  const cleared = { name: 'polis', customer: 'Мастерские', due: '2027-06-01' };
+  expectOk(project.changeDetails({ ...cleared, reason }, LEADER, T0));
+  const nobody = { customer: null, due: null, reason };
+  expectOk(project.changeDetails(nobody, LEADER, T0));
+  const managerId = testUuid('vera');
+  expectOk(project.assignManager({ managerId, reason }, LEADER, T0));
+  const repo = RepoAddress.parse('github.com/recode-ak/polis') as RepoAddress;
+  expectOk(project.connectRepo(repo, LEADER, T0));
+  expectOk(project.disconnectRepo({ repo, reason }, LEADER, T0));
+  expectOk(project.stop(reason, LEADER, T0));
+  return project.snapshot();
+};
+
+/** Выполненный проект: последняя запись — «выполнен». */
+const completed = () => {
+  const project = create(U1);
+  const plan = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
+  expectOk(project.addStage(plan, LEADER, T0));
+  expectOk(project.startStage(1, LEADER, T0));
+  const done = { stage: 1, ready: 'Текст', where: 'docs/concept.md' };
+  expectOk(project.submitStage(done, LEADER, T0));
+  expectOk(project.acceptStage({ stage: 1, words: 'да' }, LEADER, T0));
+  expectOk(project.complete(LEADER, T0));
   return project.snapshot();
 };
 
@@ -78,8 +113,11 @@ it('незнакомый вид записи или поле — отказ чт
   const path = dir().file('projects.project.json');
   const repo = new ProjectJsonRepo(path);
   const row = full();
-  await Bun.write(path, JSON.stringify([row]));
-  expect(await repo.findById(U1)).toBeDefined();
+  const done = completed();
+  for (const stored of [row, done]) {
+    await Bun.write(path, JSON.stringify([stored]));
+    expect((await repo.findById(U1))?.snapshot()).toEqual(stored);
+  }
 
   const frozen = {
     kind: 'stageFrozen',
@@ -95,6 +133,16 @@ it('незнакомый вид записи или поле — отказ чт
       const records = row.records.with(i, { ...record, ...{ percent: 90 } });
       return [{ ...row, records }, 'percent'] as const;
     }),
+    [
+      {
+        ...done,
+        records: done.records.with(-1, {
+          ...done.records[5],
+          ...{ percent: 90 },
+        } as (typeof done.records)[number]),
+      },
+      'percent',
+    ],
   ] as const;
   for (const [stored, named] of changed) {
     await Bun.write(path, JSON.stringify([stored]));

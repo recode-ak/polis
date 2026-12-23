@@ -12,4 +12,16 @@ export const ProjectEvents = EventDef.define('projects.project', {
       stage: StageFields.stage,
     }),
   },
+  completed: {
+    label: 'Проект выполнен',
+    description:
+      'Руководитель закрыл проект: приняты все стадии плана. Закрытый не открывается, репозитории свободны.',
+    payload: v.object({ projectId: F.uuid('проекта') }),
+  },
+  stopped: {
+    label: 'Проект остановлен',
+    description:
+      'Руководитель остановил проект; причина — в истории. Закрытый не открывается, репозитории свободны.',
+    payload: v.object({ projectId: F.uuid('проекта') }),
+  },
 });

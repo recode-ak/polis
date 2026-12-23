@@ -11,13 +11,18 @@ import {
 import type {
   AcceptStage,
   AddStage,
+  AssignManager,
+  ChangeProject,
   ChangeStage,
   CorrectWords,
   CreateProject,
+  DisconnectRepo,
   MoveStageDue,
   ProjectDetails,
   ProjectHistoryRecord,
+  ProjectNow,
   ProjectStage,
+  ProjectSummary,
   RemoveStage,
   ReturnStage,
   SplitStage,
@@ -32,13 +37,15 @@ import {
 } from './project.state';
 import { ProjectHistory } from './project-history';
 import { ProjectPlan } from './project-plan';
+import { ProjectProfile } from './project-profile';
 import { ProjectTexts } from './project-texts';
+import type { RepoAddress } from './repo-address';
 
 export const ProjectArDef = AggregateDef.define({
   name: 'project',
   label: 'Проект',
   description:
-    'Дело компании: результат, кто ведёт, стадии и их приёмка. Всё следует из записей истории; записи только добавляются, ни проект, ни стадия не удаляются.',
+    'Дело компании: результат, кто ведёт, репозитории, стадии и их приёмка, чем закончено. Всё следует из записей истории; записи только добавляются, ни проект, ни стадия не удаляются.',
   state: ProjectState,
   events: ProjectEvents,
   errors: ProjectErrors,
@@ -51,13 +58,22 @@ type Unnumbered<R> = R extends unknown ? Omit<R, 'no' | 'at'> : never;
 /** Запись без номера и дня: их ставит агрегат. */
 type NewRecord = Unnumbered<ProjectRecordVo>;
 
+/** Проект выполнен или остановлен: он больше не меняется. */
+type ClosedError = ErrorOf<typeof ProjectErrors.CLOSED>;
+
 /** Ход не по порядку: стадии нет или она не в том состоянии. */
-type MoveError = ErrorOf<
-  typeof ProjectErrors.STAGE_NOT_FOUND | typeof ProjectErrors.STAGE_WRONG_STATE
->;
+type MoveError =
+  | ClosedError
+  | ErrorOf<
+      | typeof ProjectErrors.STAGE_NOT_FOUND
+      | typeof ProjectErrors.STAGE_WRONG_STATE
+    >;
+
+/** Действие ничего не меняет. */
+type SameError = ErrorOf<typeof ProjectErrors.NOTHING_CHANGED>;
 
 /** Перемена плана невозможна или ничего не меняет. */
-type ChangeError = MoveError | ErrorOf<typeof ProjectErrors.NOTHING_CHANGED>;
+type ChangeError = MoveError | SameError;
 
 /** Пока стадия не сдана, её меняют, делят и убирают. */
 const OPEN: readonly StageState[] = ['next', 'started'];
@@ -89,13 +105,30 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     return this.state.polisId;
   }
 
-  isManagedBy(personId: string): boolean {
-    return this.state.records[0].managerId === personId;
+  /** Имя сейчас. */
+  get name(): string {
+    return this.profile().name;
   }
 
-  /** Называется ли проект так: регистр и лишние пробелы не в счёт. */
+  /** Ведёт ли человек проект сейчас; прежний ведущий — уже нет. */
+  isManagedBy(personId: string): boolean {
+    return this.profile().managerId === personId;
+  }
+
+  /** Называется или назывался ли проект так: регистр и пробелы не в счёт. */
   hasHeldName(name: string): boolean {
-    return new ComparedName(name).isSame(this.state.records[0].name);
+    const wanted = new ComparedName(name);
+    return this.state.records.some(
+      (record) =>
+        (record.kind === 'created' || record.kind === 'changed') &&
+        record.name !== undefined &&
+        wanted.isSame(record.name),
+    );
+  }
+
+  /** Занят ли репозиторий этим проектом: у закрытого он свободен. */
+  occupies(repo: RepoAddress): boolean {
+    return this.profile().state === 'open' && this.isConnected(repo);
   }
 
   hasRecord(no: number): boolean {
@@ -108,12 +141,118 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     );
   }
 
+  /** Новые имя, результат, заказчик и срок; в запись — только новое. */
+  changeDetails(
+    { name, result, customer, due, reason }: ChangeProject,
+    by: string,
+    at: Timestamp,
+  ): Result<void, ClosedError | SameError> {
+    const open = this.expectOpen();
+    if (!open.ok) return open;
+    const now = open.value;
+    const changed = {
+      name: name === now.name ? undefined : name,
+      result: result === now.result ? undefined : result,
+      customer: customer === (now.customer ?? null) ? undefined : customer,
+      due: due === (now.due ?? null) ? undefined : due,
+    };
+    if (Object.values(changed).every((said) => said === undefined)) {
+      return ProjectErrors.NOTHING_CHANGED.err();
+    }
+    return this.append({ kind: 'changed', by, ...changed, reason }, at);
+  }
+
+  /** Вести проект будет другой; член ли он компании, сверяет правило. */
+  assignManager(
+    { managerId, reason }: AssignManager,
+    by: string,
+    at: Timestamp,
+  ): Result<void, ClosedError | SameError> {
+    const open = this.expectOpen();
+    if (!open.ok) return open;
+    if (open.value.managerId === managerId) {
+      return ProjectErrors.NOTHING_CHANGED.err();
+    }
+    return this.append({ kind: 'managerAssigned', by, managerId, reason }, at);
+  }
+
+  /** Свободен ли репозиторий у других проектов, сверяет правило. */
+  connectRepo(
+    repo: RepoAddress,
+    by: string,
+    at: Timestamp,
+  ): Result<void, ClosedError | SameError> {
+    const open = this.expectOpen();
+    if (!open.ok) return open;
+    if (this.isConnected(repo)) {
+      return ProjectErrors.NOTHING_CHANGED.err();
+    }
+    return this.append({ kind: 'repoConnected', by, repo: repo.text }, at);
+  }
+
+  disconnectRepo(
+    { repo, reason }: DisconnectRepo,
+    by: string,
+    at: Timestamp,
+  ): Result<
+    void,
+    ClosedError | ErrorOf<typeof ProjectErrors.REPO_NOT_CONNECTED>
+  > {
+    const open = this.expectOpen();
+    if (!open.ok) return open;
+    const { text } = repo;
+    if (!this.isConnected(repo)) {
+      return ProjectErrors.REPO_NOT_CONNECTED.err({ repo: text });
+    }
+    return this.append(
+      { kind: 'repoDisconnected', by, repo: text, reason },
+      at,
+    );
+  }
+
+  /** Выполнен: в плане есть стадии, и приняты все. */
+  complete(
+    by: string,
+    at: Timestamp,
+  ): Result<
+    void,
+    ClosedError | ErrorOf<typeof ProjectErrors.STAGES_NOT_ACCEPTED>
+  > {
+    const open = this.expectOpen();
+    if (!open.ok) return open;
+    const { accepted, total } = this.plan().progress();
+    if (total === 0 || accepted < total) {
+      return ProjectErrors.STAGES_NOT_ACCEPTED.err({ accepted, total });
+    }
+    return this.append(
+      { kind: 'completed', by },
+      at,
+      ProjectEvents.completed.make({ projectId: this.uuid }),
+    );
+  }
+
+  /** Остановлен, сколько бы стадий ни приняли: принятое остаётся видно. */
+  stop(reason: string, by: string, at: Timestamp): Result<void, ClosedError> {
+    const open = this.expectOpen();
+    if (!open.ok) return open;
+    return this.append(
+      { kind: 'stopped', by, reason },
+      at,
+      ProjectEvents.stopped.make({ projectId: this.uuid }),
+    );
+  }
+
   /** Новая стадия плана; возвращает её номер: он дан раз и навсегда. */
   addStage(
     input: AddStage,
     by: string,
     at: Timestamp,
-  ): Result<number, ErrorOf<typeof ProjectErrors.STAGE_NOT_FOUND>> {
+  ): Result<
+    number,
+    ClosedError | ErrorOf<typeof ProjectErrors.STAGE_NOT_FOUND>
+  > {
+    const open = this.expectOpen();
+    if (!open.ok) return open;
     const { before } = input;
     if (before !== undefined && !this.plan().stage(before)) {
       return ProjectErrors.STAGE_NOT_FOUND.err({ stage: before });
@@ -220,7 +359,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   ): Result<void, MoveError> {
     const submitted = this.expectStage(stage, ['submitted']);
     if (!submitted.ok) return submitted;
-    const { customer } = this.state.records[0];
+    const { customer } = this.profile();
     return this.append(
       { kind: 'stageAccepted', by, stage, words, customer },
       at,
@@ -264,20 +403,29 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     return this.append({ kind: 'wordsCorrected', by, record, field, text }, at);
   }
 
+  /** Проект строкой списка: счёт и сроки без самих стадий. */
+  summary(): ProjectSummary {
+    const { result, resultChangedAt, repos, ...now } = this.profile();
+    const plan = this.plan();
+    return {
+      projectId: this.uuid,
+      since: this.state.records[0].at,
+      ...now,
+      progress: plan.progress(),
+      nextDue: now.state === 'open' ? plan.nextDue() : undefined,
+      lastMoveAt: plan.lastMoveAt(),
+    };
+  }
+
   /** Проект сейчас: чем он занят и как идёт план. */
   details(): ProjectDetails {
     const { polisId, records } = this.state;
-    const { name, result, at, customer, managerId, due } = records[0];
     const plan = this.plan();
     return {
       projectId: this.uuid,
       polisId,
-      name,
-      result,
-      since: at,
-      customer,
-      managerId,
-      due,
+      since: records[0].at,
+      ...this.profile(),
       progress: plan.progress(),
       lastMoveAt: plan.lastMoveAt(),
       lastAcceptedAt: plan.lastAcceptedAt(),
@@ -293,8 +441,21 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
 
   /** Все, кого называют проект и его история; повторы возможны. */
   peopleIds(): readonly string[] {
-    const { records } = this.state;
-    return [records[0].managerId, ...records.map(({ by }) => by)];
+    return this.state.records.flatMap((record) =>
+      'managerId' in record ? [record.managerId, record.by] : [record.by],
+    );
+  }
+
+  private isConnected({ text }: RepoAddress): boolean {
+    return this.profile().repos.some(({ repo }) => repo === text);
+  }
+
+  /** Проект сейчас, если он открыт: закрытый больше не меняется. */
+  private expectOpen(): Result<ProjectNow, ClosedError> {
+    const now = this.profile();
+    return now.state === 'open'
+      ? ok(now)
+      : ProjectErrors.CLOSED.err({ state: now.state });
   }
 
   /** Стадия плана, если она в одном из состояний, где действие возможно. */
@@ -302,6 +463,8 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     no: number,
     states: readonly StageState[],
   ): Result<ProjectStage, MoveError> {
+    const open = this.expectOpen();
+    if (!open.ok) return open;
     const found = this.plan().stage(no);
     if (!found) return ProjectErrors.STAGE_NOT_FOUND.err({ stage: no });
     return states.includes(found.state)
@@ -335,6 +498,10 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       if (event) emit(event);
       return ok();
     });
+  }
+
+  private profile(): ProjectNow {
+    return ProjectProfile.of(this.state.records);
   }
 
   private plan(): ProjectPlan {

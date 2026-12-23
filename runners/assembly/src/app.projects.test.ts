@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'bun:test';
 import { PolisModuleDef } from '@polis/domain/polis/contract';
 import {
   GetProjectUcDef,
+  ListProjectsUcDef,
   ProjectsModuleDef,
 } from '@polis/domain/projects/contract';
 import { GuestCaller, UserCaller } from 'dmg-core';
@@ -119,7 +120,10 @@ describe('App: projects → polis, users', () => {
       customer: 'Городские мастерские',
       manager: vera,
       managerLeft: false,
+      state: 'open',
       due: '2027-06-01',
+      firstDue: '2027-06-01',
+      repos: [],
       progress: {
         accepted: 1,
         total: 1,
@@ -156,6 +160,51 @@ describe('App: projects → polis, users', () => {
       ],
       dropped: [],
     });
+  });
+
+  it('репозиторий занят проектом другой компании; остановили — свободен, гость это видит', async () => {
+    const other = await run(
+      PolisModuleDef,
+      'registerPolis',
+      { name: 'open-school' },
+      VERA,
+      day(1, 1),
+    );
+    const school = expectOk(other) as { polisId: string };
+    const start = async (of: string, name: string, by: string, at: number) => {
+      const input = { polisId: of, name, result: 'Работает', managerId: by };
+      const created = expectOk(await act('createProject', input, by, at));
+      return (created as { projectId: string }).projectId;
+    };
+    const holder = await start(polisId, 'open-polis', LEADER, day(1, 2));
+    const projectId = await start(school.polisId, 'Портал', VERA, day(1, 3));
+    const repo = 'git@github.com:recode-ak/polis.git';
+    const held = { projectId: holder, repo };
+    expectOk(await act('connectRepo', held, LEADER, day(1, 4)));
+
+    const wanted = { projectId, repo: 'https://github.com/Recode-AK/polis' };
+    const res = await act('connectRepo', wanted, VERA, day(1, 5));
+    expect(expectErr(res, 'PROJECT_REPO_TAKEN').payload).toMatchObject({
+      projectId: holder,
+      name: 'open-polis',
+    });
+    const stop = { projectId: holder, reason: 'Начнём заново' };
+    expectOk(await act('stopProject', stop, LEADER, day(1, 6)));
+    expectOk(await act('connectRepo', wanted, VERA, day(1, 7)));
+
+    const list = await appAt(day(2, 1)).api.dispatch(
+      ProjectsModuleDef,
+      ListProjectsUcDef.command({ polisId }),
+      new GuestCaller(),
+      CLI,
+    );
+    expect(expectOk(list)).toMatchObject([
+      {
+        name: 'open-polis',
+        state: 'stopped',
+        closed: { by: leader, at: day(1, 6) },
+      },
+    ]);
   });
 
   it('компании нет — отказ «Полиса» как есть, проекта на диске нет', async () => {

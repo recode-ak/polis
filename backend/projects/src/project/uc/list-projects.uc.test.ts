@@ -1,0 +1,182 @@
+import { beforeEach, describe, expect, it } from 'bun:test';
+import { GetPolisUcDef, PolisErrors } from '@polis/domain/polis/contract';
+import { GetPeopleUcDef } from '@polis/domain/users/contract';
+import { CoreErrors, GuestCaller, ok } from 'dmg-core';
+import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
+import { ListProjectsUc } from './list-projects.uc';
+import {
+  LEADER,
+  noField,
+  OLEG,
+  POLIS,
+  PROJECT,
+  ProjectUcStand,
+  T0,
+  T1,
+  VERA,
+} from './project-uc.fixture';
+
+let stand: ProjectUcStand;
+let uc: ListProjectsUc;
+beforeEach(() => {
+  stand = new ProjectUcStand();
+  uc = new ListProjectsUc(stand.deps, stand.module);
+});
+
+const list = (input: object = {}) =>
+  uc.handle({ polisId: POLIS, ...input }, new GuestCaller(), TEST_TRACE);
+
+const leader = { personId: LEADER, name: 'Нурболат' };
+const vera = { personId: VERA, name: 'Вера' };
+const oleg = { personId: OLEG, name: 'Олег' };
+const reason = 'так';
+
+const NO_PROGRESS = {
+  accepted: 0,
+  total: 0,
+  submitted: 0,
+  started: 0,
+  addedAfterStart: 0,
+  removed: 0,
+  split: 0,
+  dueMoves: 0,
+};
+
+describe('ListProjectsUc', () => {
+  it('гость видит открытый и остановленный: ход, срок, кто ведёт и кто закрыл', async () => {
+    stand.seed('started', { customer: 'Мастерские' });
+    for (const day of ['02-15', '03-01']) {
+      const moved = { stage: 1, due: `2027-${day}`, reason };
+      const changed = { due: `2028-${day}`, reason };
+      stand.given(
+        (p) => p.moveStageDue(moved, VERA, T0),
+        (p) => p.changeDetails(changed, LEADER, T0),
+      );
+    }
+    stand.seedOther({ at: T0 + 1 }, (p) => p.stop('Нет денег', LEADER, T1));
+
+    expect(expectOk(await list())).toEqual([
+      {
+        projectId: PROJECT,
+        name: 'open-polis',
+        customer: 'Мастерские',
+        manager: vera,
+        managerLeft: false,
+        state: 'open',
+        due: '2028-03-01',
+        firstDue: '2028-02-15',
+        progress: { ...NO_PROGRESS, total: 1, started: 1, dueMoves: 1 },
+        nextDue: {
+          stage: 1,
+          name: 'Замысел',
+          due: '2027-03-01',
+          firstDue: '2027-02-15',
+        },
+        lastMoveAt: T0,
+      },
+      {
+        projectId: testUuid('other-project'),
+        name: 'open-school',
+        manager: oleg,
+        managerLeft: false,
+        state: 'stopped',
+        closed: { by: leader, at: T1, reason: { text: 'Нет денег', at: T1 } },
+        progress: NO_PROGRESS,
+      },
+    ]);
+  });
+
+  it('добавил мелочь, убрал трудное, закрыл выполненным — в списке это видно', async () => {
+    stand.seed('accepted');
+    const hard = { name: 'Трудное', result: 'Р', check: 'П' };
+    stand.given(
+      (p) => p.addStage(hard, VERA, T0),
+      (p) => p.removeStage({ stage: 2, reason }, VERA, T0),
+      (p) => p.complete(LEADER, T1),
+    );
+
+    const [project] = expectOk(await list());
+
+    expect(project?.closed).toEqual({ by: leader, at: T1 });
+    expect(project?.progress).toEqual({
+      ...NO_PROGRESS,
+      accepted: 1,
+      total: 1,
+      removed: 1,
+      addedAfterStart: 1,
+    });
+  });
+
+  it('порядок — по заведению, хоть записали их и не по порядку', async () => {
+    stand.seedOther({ uuid: testUuid('c'), name: 'В', at: T0 + 2 });
+    stand.seedOther({ uuid: testUuid('a'), name: 'А', at: T0 });
+    stand.seedOther({ uuid: testUuid('b'), name: 'Б', at: T0 + 1 });
+    const names = expectOk(await list()).map(({ name }) => name);
+    expect(names).toEqual(['А', 'Б', 'В']);
+  });
+
+  it('чего нет, того нет и в ответе', async () => {
+    stand.seed();
+    const [project] = JSON.parse(JSON.stringify(expectOk(await list())));
+    expect(Object.keys(project).sort()).toEqual(
+      [
+        'projectId',
+        'name',
+        'manager',
+        'managerLeft',
+        'state',
+        'progress',
+      ].sort(),
+    );
+  });
+
+  it('ведущий вышел из компании — это видно', async () => {
+    stand.seed();
+    stand.members(LEADER);
+    const [project] = expectOk(await list());
+    expect([project?.manager, project?.managerLeft]).toEqual([vera, true]);
+  });
+
+  it('проектов нет или они чужие — список пуст', async () => {
+    expect(expectOk(await list())).toEqual([]);
+    stand.seedOther({ polisId: testUuid('other') });
+    expect(expectOk(await list())).toEqual([]);
+  });
+
+  it('соседей спрашивает по разу: о компании и о тех, кого назовёт', async () => {
+    stand.seed();
+    stand.seedOther({}, (p) => p.stop(reason, LEADER, T1));
+    const asked: string[] = [];
+    stand.users.answer(GetPeopleUcDef, ({ personIds }) => {
+      asked.push(...personIds);
+      return ok({ people: [], unknown: [...personIds] });
+    });
+
+    expectOk(await list());
+
+    expect(new Set(asked)).toEqual(new Set([VERA, OLEG, LEADER]));
+    expect(stand.users.received).toHaveLength(1);
+    expect(stand.polis.received.map(({ input }) => input)).toEqual([
+      { polisId: POLIS },
+    ]);
+  });
+
+  it('лишнее поле — отказ', async () => {
+    const { extra, issue } = noField('at');
+    const rejected = expectErr(await list(extra), 'INPUT_VALIDATION');
+    expect(rejected.payload.issues).toEqual([issue]);
+  });
+
+  it('компании нет, «Полис» или справочник не ответил — отказ как есть', async () => {
+    stand.seed();
+    const failed = () => CoreErrors.SERVER_INTERNAL.err();
+    stand.users.answer(GetPeopleUcDef, failed);
+    expectErr(await list(), 'SERVER_INTERNAL');
+    stand.polis.answer(GetPolisUcDef, failed);
+    expectErr(await list(), 'SERVER_INTERNAL');
+    stand.polis.answer(GetPolisUcDef, () =>
+      PolisErrors.NOT_FOUND.err({ polisId: POLIS }),
+    );
+    expectErr(await list(), 'POLIS_NOT_FOUND');
+  });
+});

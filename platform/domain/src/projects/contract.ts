@@ -10,16 +10,28 @@ export { ProjectErrors } from './project/project.errors';
 export { AcceptStageUcDef } from './project/uc/accept-stage.uc';
 /** Кто: транспорт, процесс `stage-acceptance`. Зачем: добавить стадию. */
 export { AddStageUcDef } from './project/uc/add-stage.uc';
+/** Кто: транспорт. Зачем: сменить ведущего. */
+export { AssignManagerUcDef } from './project/uc/assign-manager.uc';
+/** Кто: транспорт. Зачем: изменить проект. */
+export { ChangeProjectUcDef } from './project/uc/change-project.uc';
 /** Кто: транспорт. Зачем: изменить стадию. */
 export { ChangeStageUcDef } from './project/uc/change-stage.uc';
+/** Кто: транспорт. Зачем: закрыть проект выполненным. */
+export { CompleteProjectUcDef } from './project/uc/complete-project.uc';
+/** Кто: транспорт. Зачем: подключить репозиторий. */
+export { ConnectRepoUcDef } from './project/uc/connect-repo.uc';
 /** Кто: транспорт. Зачем: исправить слова своей записи. */
 export { CorrectWordsUcDef } from './project/uc/correct-words.uc';
 /** Кто: транспорт. Зачем: завести проект. */
 export { CreateProjectUcDef } from './project/uc/create-project.uc';
+/** Кто: транспорт. Зачем: отключить репозиторий. */
+export { DisconnectRepoUcDef } from './project/uc/disconnect-repo.uc';
 /** Кто: транспорт. Зачем: проект сейчас. */
 export { GetProjectUcDef } from './project/uc/get-project.uc';
 /** Кто: транспорт. Зачем: что менялось в проекте. */
 export { GetProjectHistoryUcDef } from './project/uc/get-project-history.uc';
+/** Кто: транспорт. Зачем: проекты компании. */
+export { ListProjectsUcDef } from './project/uc/list-projects.uc';
 /** Кто: транспорт. Зачем: перенести срок стадии. */
 export { MoveStageDueUcDef } from './project/uc/move-stage-due.uc';
 /** Кто: транспорт, процесс `stage-acceptance`. Зачем: убрать стадию. */
@@ -30,6 +42,8 @@ export { ReturnStageUcDef } from './project/uc/return-stage.uc';
 export { SplitStageUcDef } from './project/uc/split-stage.uc';
 /** Кто: транспорт, процесс `stage-acceptance`. Зачем: начать стадию. */
 export { StartStageUcDef } from './project/uc/start-stage.uc';
+/** Кто: транспорт, процесс `stage-acceptance`. Зачем: остановить проект. */
+export { StopProjectUcDef } from './project/uc/stop-project.uc';
 /** Кто: транспорт, процесс `stage-acceptance`. Зачем: сдать стадию. */
 export { SubmitStageUcDef } from './project/uc/submit-stage.uc';
 /** Кто: сборка приложения и `dependsOn` других модулей. Зачем: паспорт модуля. */

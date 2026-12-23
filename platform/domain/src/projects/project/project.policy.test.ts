@@ -70,6 +70,61 @@ describe('ProjectPolicy.canManage', () => {
   });
 });
 
+describe('права после смены ведущего', () => {
+  const ALIEN = testUuid('stranger');
+  const SAULE = testUuid('saule');
+  /** Вела Вера, теперь ведёт Олег; запись 2 — Веры, запись 3 — о смене. */
+  const handed = expectOk(
+    ProjectAr.create(
+      {
+        uuid: testUuid('handed'),
+        polisId: testUuid('polis'),
+        name: 'open-school',
+        result: 'Работает',
+        managerId: VERA,
+      },
+      LEADER,
+      0,
+    ),
+  );
+  const stage = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
+  expectOk(handed.addStage(stage, VERA, 1));
+  const change = { managerId: OLEG, reason: 'так' };
+  expectOk(handed.assignManager(change, LEADER, 2));
+  const all = company(VERA, OLEG, SAULE);
+
+  it.each([
+    ['руководитель', LEADER, all, true, true],
+    ['ведущий', OLEG, all, false, true],
+    ['бывший ведущий', VERA, all, false, false],
+    ['член компании', SAULE, all, false, false],
+    ['посторонний', ALIEN, all, false, false],
+    ['ведущий, который вышел', OLEG, company(VERA, SAULE), false, false],
+  ])('%s', (_, uuid, of, lead, manage) => {
+    const ctx = { company: of, project: handed };
+    expect(canLead.evaluate({ uuid }, ctx).allowed).toBe(lead);
+    expect(canManage.evaluate({ uuid }, ctx).allowed).toBe(manage);
+  });
+
+  it('свою запись исправит и бывший ведущий, новый прежнюю — нет', () => {
+    const may = (uuid: string, record: number) =>
+      ProjectPolicy.rules.canCorrect.evaluate(
+        { uuid },
+        { project: handed, record },
+      ).allowed;
+    expect([VERA, OLEG, LEADER].map((uuid) => may(uuid, 2))).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    expect([VERA, OLEG, LEADER].map((uuid) => may(uuid, 3))).toEqual([
+      false,
+      false,
+      true,
+    ]);
+  });
+});
+
 describe('ProjectPolicy.canCorrect', () => {
   const evaluate = (uuid: string, record: number) =>
     ProjectPolicy.rules.canCorrect.evaluate({ uuid }, { project, record });

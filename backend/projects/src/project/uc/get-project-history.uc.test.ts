@@ -6,6 +6,7 @@ import { GetProjectHistoryUc } from './get-project-history.uc';
 import {
   LEADER,
   noField,
+  OLEG,
   PROJECT,
   ProjectUcStand,
   T0,
@@ -59,6 +60,39 @@ describe('GetProjectHistoryUc', () => {
         name: 'Замысел',
         result: 'Текст',
         check: 'Прочесть',
+      },
+    ]);
+  });
+
+  it('смена ведущего: новый и прежний — с именами; правка — было и стало', async () => {
+    stand.seed();
+    const said = { reason: 'так' };
+    stand.given(
+      (p) => p.assignManager({ managerId: OLEG, ...said }, LEADER, T1),
+      (p) => p.changeDetails({ customer: 'Клиника', ...said }, LEADER, T1),
+    );
+
+    const { records } = expectOk(await get({ since: T1 }));
+
+    const reason = { text: 'так', at: T1 };
+    expect(records).toEqual([
+      {
+        kind: 'managerAssigned',
+        no: 3,
+        at: T1,
+        by: leader,
+        manager: { personId: OLEG, name: 'Олег' },
+        reason,
+        was: { manager: vera },
+      },
+      {
+        kind: 'changed',
+        no: 4,
+        at: T1,
+        by: leader,
+        customer: 'Клиника',
+        reason,
+        was: { customer: null },
       },
     ]);
   });

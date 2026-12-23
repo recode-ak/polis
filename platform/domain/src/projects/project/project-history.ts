@@ -1,25 +1,31 @@
 import type { Timestamp } from 'dmg-core';
-import type { ProjectHistoryRecord } from './project.ar.types';
-import type { ProjectRecordVo } from './project.state';
+import type { ProjectHistoryRecord, ProjectNow } from './project.ar.types';
+import type { ProjectRecordVo, ProjectState } from './project.state';
 import { ProjectPlan } from './project-plan';
+import { ProjectProfile } from './project-profile';
 import { ProjectTexts } from './project-texts';
 
 /** История для чтения: слова — нынешние, у перемены — что было до неё. */
 export class ProjectHistory {
   private readonly texts: ProjectTexts;
 
-  constructor(private readonly records: readonly ProjectRecordVo[]) {
+  constructor(private readonly records: ProjectState['records']) {
     this.texts = new ProjectTexts(records);
   }
 
   /** Записи с мига `since`, включая его; не назван — все. */
   list(since: Timestamp = 0): readonly ProjectHistoryRecord[] {
-    // План идёт вместе с чтением: у записи он такой, каким был до неё.
-    // Пропущенные из-за `since` записи его тоже меняют.
+    // План и проект идут вместе с чтением: у записи они такие, какими были до
+    // неё. Пропущенные из-за `since` записи их тоже меняют.
     const plan = new ProjectPlan(this.texts);
+    const profile = new ProjectProfile(this.records[0], this.texts);
     return this.records.flatMap((record, index) => {
-      const read = record.at >= since ? [this.read(record, index, plan)] : [];
+      const read =
+        record.at >= since
+          ? [this.read(record, index, plan, profile.now())]
+          : [];
       plan.apply(record);
+      profile.apply(record);
       return read;
     });
   }
@@ -28,9 +34,30 @@ export class ProjectHistory {
     record: ProjectRecordVo,
     index: number,
     plan: ProjectPlan,
+    project: ProjectNow,
   ): ProjectHistoryRecord {
     const { texts } = this;
     switch (record.kind) {
+      case 'changed': {
+        const { name, result, customer, due } = record;
+        return {
+          ...record,
+          reason: texts.words(record, 'reason'),
+          was: {
+            name: name && project.name,
+            result: result && project.result,
+            customer:
+              customer === undefined ? undefined : (project.customer ?? null),
+            due: due === undefined ? undefined : (project.due ?? null),
+          },
+        };
+      }
+      case 'managerAssigned':
+        return {
+          ...record,
+          reason: texts.words(record, 'reason'),
+          was: { managerId: project.managerId },
+        };
       case 'stageChanged': {
         const { name, result, check } = record;
         const stage = plan.stage(record.stage);
@@ -55,6 +82,8 @@ export class ProjectHistory {
       }
       case 'stageSplit':
       case 'stageRemoved':
+      case 'repoDisconnected':
+      case 'stopped':
         return { ...record, reason: texts.words(record, 'reason') };
       case 'stageSubmitted':
         return {

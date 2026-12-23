@@ -24,7 +24,7 @@ const customer = v.pipe(
 /** Стадия внутри проекта: номер ей даёт план, и он не меняется. */
 const stage = F.int('Номер стадии в проекте');
 
-/** Зачем меняют план; исправляет только автор, прежнее остаётся. */
+/** Зачем меняют план или проект; исправляет только автор, прежнее остаётся. */
 const reason = TextFields.block('Причина');
 
 /** Проект заведён: с этой записи история начинается. */
@@ -36,6 +36,75 @@ const CreatedVo = v.strictObject({
   managerId: F.uuid('ведущего проекта'),
   customer,
   due,
+});
+
+/** Правка проекта: в записи только то, что изменилось. */
+const ChangedVo = v.strictObject({
+  kind: v.pipe(v.literal('changed'), v.description('Вид: проект изменён')),
+  ...RecordFields,
+  name: v.pipe(
+    v.optional(CreatedVo.entries.name),
+    v.description('Новое имя проекта; нет — прежнее'),
+  ),
+  result: v.pipe(
+    v.optional(CreatedVo.entries.result),
+    v.description('Новый результат проекта; нет — прежний'),
+  ),
+  customer: v.pipe(
+    v.optional(v.nullable(customerName)),
+    v.description('Новый заказчик; null — проект для себя; нет — прежний'),
+  ),
+  due: v.pipe(
+    v.optional(v.nullable(DayFields.day('Срок'))),
+    v.description(
+      'Новый срок проекта, день в виде ГГГГ-ММ-ДД; null — снять срок; нет — прежний',
+    ),
+  ),
+  reason,
+});
+
+const ManagerAssignedVo = v.strictObject({
+  kind: v.pipe(
+    v.literal('managerAssigned'),
+    v.description('Вид: ведущего сменили'),
+  ),
+  ...RecordFields,
+  managerId: CreatedVo.entries.managerId,
+  reason,
+});
+
+/** Адрес — в одном виде: его даёт `RepoAddress`. */
+const repo = TextFields.line('Репозиторий');
+
+const RepoConnectedVo = v.strictObject({
+  kind: v.pipe(
+    v.literal('repoConnected'),
+    v.description('Вид: репозиторий подключён'),
+  ),
+  ...RecordFields,
+  repo,
+});
+
+const RepoDisconnectedVo = v.strictObject({
+  kind: v.pipe(
+    v.literal('repoDisconnected'),
+    v.description('Вид: репозиторий отключён'),
+  ),
+  ...RecordFields,
+  repo,
+  reason,
+});
+
+/** Закрыт насовсем: после этой записи — только исправления слов. */
+const CompletedVo = v.strictObject({
+  kind: v.pipe(v.literal('completed'), v.description('Вид: проект выполнен')),
+  ...RecordFields,
+});
+
+const StoppedVo = v.strictObject({
+  kind: v.pipe(v.literal('stopped'), v.description('Вид: проект остановлен')),
+  ...RecordFields,
+  reason,
 });
 
 /** Стадия добавлена в план: в конец или перед названной. */
@@ -169,6 +238,8 @@ const WordsCorrectedVo = v.strictObject({
 /** Записи по видам — для схемы истории в ответе. */
 export const ProjectRecords = {
   created: CreatedVo,
+  changed: ChangedVo,
+  managerAssigned: ManagerAssignedVo,
   stageAdded: StageAddedVo,
   stageChanged: StageChangedVo,
   stageDueMoved: StageDueMovedVo,
@@ -178,11 +249,17 @@ export const ProjectRecords = {
   stageSubmitted: StageSubmittedVo,
   stageAccepted: StageAcceptedVo,
   stageReturned: StageReturnedVo,
+  repoConnected: RepoConnectedVo,
+  repoDisconnected: RepoDisconnectedVo,
+  completed: CompletedVo,
+  stopped: StoppedVo,
   wordsCorrected: WordsCorrectedVo,
 };
 
 const ProjectRecordVo = v.variant('kind', [
   CreatedVo,
+  ChangedVo,
+  ManagerAssignedVo,
   StageAddedVo,
   StageChangedVo,
   StageDueMovedVo,
@@ -192,10 +269,20 @@ const ProjectRecordVo = v.variant('kind', [
   StageSubmittedVo,
   StageAcceptedVo,
   StageReturnedVo,
+  RepoConnectedVo,
+  RepoDisconnectedVo,
+  CompletedVo,
+  StoppedVo,
   WordsCorrectedVo,
 ]);
 
 export type ProjectRecordVo = v.InferOutput<typeof ProjectRecordVo>;
+
+/** Запись одного вида. */
+export type RecordOf<K extends ProjectRecordVo['kind']> = Extract<
+  ProjectRecordVo,
+  { kind: K }
+>;
 
 /**
  * Entity проекта — единственное место структуры состояния. Стадии, их
@@ -220,6 +307,12 @@ export const ProjectFields = {
   managerId: CreatedVo.entries.managerId,
   customer,
   due,
+  newName: ChangedVo.entries.name,
+  newResult: ChangedVo.entries.result,
+  newCustomer: ChangedVo.entries.customer,
+  newDue: ChangedVo.entries.due,
+  repo,
+  reason,
 };
 
 /** Поля стадии — для контрактов операций. */
@@ -248,6 +341,14 @@ export const WordsFields = {
 };
 
 export type WordsField = v.InferOutput<typeof wordsField>;
+
+/** Открыт ли проект и чем закончен — для контрактов чтения и отказов. */
+export const ProjectStanding = F.picklist(
+  ['open', 'completed', 'stopped'],
+  'Состояние проекта: открыт, выполнен, остановлен',
+);
+
+export type ProjectStanding = v.InferOutput<typeof ProjectStanding>;
 
 /** Состояние стадии — для контрактов чтения и отказов. */
 export const StageState = F.picklist(

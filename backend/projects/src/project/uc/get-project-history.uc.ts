@@ -49,9 +49,20 @@ export class GetProjectHistoryUc extends UseCaseFromDef<
   ) {
     const records = project.history(since).map((record) => {
       const by = names.person(record.by);
-      if (record.kind !== 'created') return { ...record, by };
-      const { managerId, ...created } = record;
-      return { ...created, by, manager: names.person(managerId) };
+      switch (record.kind) {
+        case 'created': {
+          const { managerId, ...created } = record;
+          return { ...created, by, manager: names.person(managerId) };
+        }
+        case 'managerAssigned': {
+          const { managerId, was, ...assigned } = record;
+          const manager = names.person(managerId);
+          const before = { manager: names.person(was.managerId) };
+          return { ...assigned, by, manager, was: before };
+        }
+        default:
+          return { ...record, by };
+      }
     });
     return ok({ records });
   }

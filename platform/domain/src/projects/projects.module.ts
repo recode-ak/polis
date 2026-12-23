@@ -4,16 +4,23 @@ import { UsersModuleDef } from '../users/contract';
 import { ProjectArDef } from './project/project.ar';
 import { AcceptStageUcDef } from './project/uc/accept-stage.uc';
 import { AddStageUcDef } from './project/uc/add-stage.uc';
+import { AssignManagerUcDef } from './project/uc/assign-manager.uc';
+import { ChangeProjectUcDef } from './project/uc/change-project.uc';
 import { ChangeStageUcDef } from './project/uc/change-stage.uc';
+import { CompleteProjectUcDef } from './project/uc/complete-project.uc';
+import { ConnectRepoUcDef } from './project/uc/connect-repo.uc';
 import { CorrectWordsUcDef } from './project/uc/correct-words.uc';
 import { CreateProjectUcDef } from './project/uc/create-project.uc';
+import { DisconnectRepoUcDef } from './project/uc/disconnect-repo.uc';
 import { GetProjectUcDef } from './project/uc/get-project.uc';
 import { GetProjectHistoryUcDef } from './project/uc/get-project-history.uc';
+import { ListProjectsUcDef } from './project/uc/list-projects.uc';
 import { MoveStageDueUcDef } from './project/uc/move-stage-due.uc';
 import { RemoveStageUcDef } from './project/uc/remove-stage.uc';
 import { ReturnStageUcDef } from './project/uc/return-stage.uc';
 import { SplitStageUcDef } from './project/uc/split-stage.uc';
 import { StartStageUcDef } from './project/uc/start-stage.uc';
+import { StopProjectUcDef } from './project/uc/stop-project.uc';
 import { SubmitStageUcDef } from './project/uc/submit-stage.uc';
 // gen:defs:imports
 
@@ -33,6 +40,12 @@ export const ProjectsModuleDef = ModuleDef.define({
   ],
   useCases: [
     CreateProjectUcDef,
+    ChangeProjectUcDef,
+    AssignManagerUcDef,
+    ConnectRepoUcDef,
+    DisconnectRepoUcDef,
+    CompleteProjectUcDef,
+    StopProjectUcDef,
     AddStageUcDef,
     StartStageUcDef,
     SubmitStageUcDef,
@@ -43,6 +56,7 @@ export const ProjectsModuleDef = ModuleDef.define({
     SplitStageUcDef,
     RemoveStageUcDef,
     CorrectWordsUcDef,
+    ListProjectsUcDef,
     GetProjectUcDef,
     GetProjectHistoryUcDef,
     // gen:defs:useCases

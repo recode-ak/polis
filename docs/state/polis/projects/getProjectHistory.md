@@ -31,4 +31,4 @@
 
 | Поле | Тип | Обязательное | Описание |
 |---|---|---|---|
-| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] | да | Записи по порядку; номера — из полной истории |
+| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] | да | Записи по порядку; номера — из полной истории |

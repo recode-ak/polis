@@ -28,6 +28,7 @@ export const MoveStageDueUcDef = UseCaseDef.define({
   errors: [
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
+    ProjectErrors.CLOSED,
     ProjectErrors.STAGE_NOT_FOUND,
     ProjectErrors.STAGE_WRONG_STATE,
     ProjectErrors.NOTHING_CHANGED,

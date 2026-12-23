@@ -1,6 +1,13 @@
 import type { Timestamp } from 'dmg-core';
-import type { ProjectRecordVo, StageState, WordsField } from './project.state';
+import type {
+  ProjectRecordVo,
+  ProjectStanding,
+  RecordOf,
+  StageState,
+  WordsField,
+} from './project.state';
 import type { Words } from './project-texts';
+import type { RepoAddress } from './repo-address';
 
 /** Вход заведения проекта. */
 export type CreateProject = {
@@ -12,6 +19,25 @@ export type CreateProject = {
   /** Нет — проект для себя. */
   readonly customer?: string;
   readonly due?: string;
+};
+
+/** Правка проекта: чего нет, то прежнее; `null` — для себя, срок снять. */
+export type ChangeProject = {
+  readonly name?: string;
+  readonly result?: string;
+  readonly customer?: string | null;
+  readonly due?: string | null;
+  readonly reason: string;
+};
+
+export type AssignManager = {
+  readonly managerId: string;
+  readonly reason: string;
+};
+
+export type DisconnectRepo = {
+  readonly repo: RepoAddress;
+  readonly reason: string;
 };
 
 /** Новая стадия: что будет готово и где она в плане. */
@@ -133,16 +159,59 @@ export type ProjectProgress = {
   readonly dueMoves: number;
 };
 
-/** Проект сейчас. */
-export type ProjectDetails = {
-  readonly projectId: string;
-  readonly polisId: string;
+/** Репозиторий проекта: кто его подключил и когда. */
+export type ConnectedRepo = {
+  readonly repo: string;
+  readonly by: string;
+  readonly at: Timestamp;
+};
+
+/** Кто и когда закрыл проект; причина — у остановленного. */
+export type ProjectClosing = {
+  readonly by: string;
+  readonly at: Timestamp;
+  readonly reason?: Words;
+};
+
+/** Проект без плана: то, что говорят о нём записи не о стадиях. */
+export type ProjectNow = {
   readonly name: string;
   readonly result: string;
-  readonly since: Timestamp;
+  /** День последней правки результата; имя и срок не в счёт. */
+  readonly resultChangedAt: Timestamp | undefined;
+  /** Нет — проект для себя. */
   readonly customer: string | undefined;
   readonly managerId: string;
   readonly due: string | undefined;
+  /** Первый названный срок: остаётся, даже когда срок сняли. */
+  readonly firstDue: string | undefined;
+  readonly repos: readonly ConnectedRepo[];
+  readonly state: ProjectStanding;
+  readonly closed: ProjectClosing | undefined;
+};
+
+/** Ближайший срок среди стадий, которые ещё не приняты. */
+export type NextDue = Pick<StagePromise, 'stage' | 'name' | 'firstDue'> & {
+  readonly due: string;
+};
+
+/** Проект строкой списка. */
+export type ProjectSummary = Omit<
+  ProjectNow,
+  'result' | 'resultChangedAt' | 'repos'
+> & {
+  readonly projectId: string;
+  readonly since: Timestamp;
+  readonly progress: ProjectProgress;
+  readonly nextDue: NextDue | undefined;
+  readonly lastMoveAt: Timestamp | undefined;
+};
+
+/** Проект сейчас. */
+export type ProjectDetails = ProjectNow & {
+  readonly projectId: string;
+  readonly polisId: string;
+  readonly since: Timestamp;
   readonly progress: ProjectProgress;
   readonly lastMoveAt: Timestamp | undefined;
   readonly lastAcceptedAt: Timestamp | undefined;
@@ -151,23 +220,22 @@ export type ProjectDetails = {
   readonly dropped: readonly DroppedStage[];
 };
 
-type Recorded<K extends ProjectRecordVo['kind']> = Extract<
-  ProjectRecordVo,
-  { kind: K }
->;
-
 /** Запись, где слова — с прежними редакциями. */
 type Worded<K extends ProjectRecordVo['kind'], F extends WordsField> = Omit<
-  Recorded<K>,
+  RecordOf<K>,
   F
 > &
   Record<F, Words>;
 
 /** Запись истории для чтения: слова — нынешние, рядом с переменой — `was`. */
 export type ProjectHistoryRecord =
-  | Recorded<'created'>
-  | Recorded<'stageAdded'>
-  | Recorded<'stageStarted'>
+  | RecordOf<'created'>
+  | (Worded<'changed', 'reason'> & {
+      was: Pick<RecordOf<'changed'>, 'name' | 'result' | 'customer' | 'due'>;
+    })
+  | (Worded<'managerAssigned', 'reason'> & { was: { managerId: string } })
+  | RecordOf<'stageAdded'>
+  | RecordOf<'stageStarted'>
   | (Worded<'stageChanged', 'reason'> & {
       was: { name?: string; result?: string; check?: string };
     })
@@ -180,4 +248,8 @@ export type ProjectHistoryRecord =
   | Worded<'stageSubmitted', 'ready' | 'where'>
   | Worded<'stageAccepted', 'words'>
   | Worded<'stageReturned', 'words'>
-  | (Recorded<'wordsCorrected'> & { was: { text: string } });
+  | RecordOf<'repoConnected'>
+  | Worded<'repoDisconnected', 'reason'>
+  | RecordOf<'completed'>
+  | Worded<'stopped', 'reason'>
+  | (RecordOf<'wordsCorrected'> & { was: { text: string } });

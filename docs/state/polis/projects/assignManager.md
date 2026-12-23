@@ -1,0 +1,34 @@
+<!-- dmg-core docs gen — не править -->
+
+# Сменить ведущего
+
+Вид: UC (`useCase`) · id: `polis/projects/assignManager` · открыт человеку
+
+Ставит проекту другого ведущего: любого члена компании. Прежний, если он не руководитель, менять проект больше не может, но виден в истории и свои слова исправит. Причина обязательна. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.
+
+Код: `platform/domain/src/projects/project/uc/assign-manager.uc.ts`, `backend/projects/src/project/uc/assign-manager.uc.ts`
+
+## Связи
+
+- → Вызывает UC: [Компания](../polis/getPolis.md)
+- → Проверяет правило: [Ведущий — член компании](project.md#managerIsMember)
+- → Отказывает ошибкой: [Компании нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [Вести проект может только член компании](errors.md#project/PROJECT_MANAGER_NOT_MEMBER), [Ничего не меняется](errors.md#project/PROJECT_NOTHING_CHANGED), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND)
+- → Работает с агрегатом: [Проект](project.md)
+
+## Свойства
+
+- `type`: command
+- `callers`: user
+- `policy`: `canLead` — Руководитель компании; отказ: «Это может только руководитель.»
+
+### `input`
+
+| Поле | Тип | Обязательное | Описание |
+|---|---|---|---|
+| `projectId` | string (uuid) | да | Идентификатор сущности |
+| `managerId` | string (uuid) | да | Идентификатор ведущего проекта |
+| `reason` | string | да | Причина |
+
+### `output`
+
+_Полей нет._

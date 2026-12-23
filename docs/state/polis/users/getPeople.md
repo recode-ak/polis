@@ -11,7 +11,7 @@
 ## Связи
 
 - → Работает с агрегатом: [Человек](user.md)
-- ← Вызывает UC: [Принять человека](../polis/acceptMember.md), [Компания](../polis/getPolis.md), [История компании](../polis/getPolisHistory.md), [Список компаний](../polis/listPolises.md), [Зарегистрировать компанию](../polis/registerPolis.md), [Проект](../projects/getProject.md), [История проекта](../projects/getProjectHistory.md)
+- ← Вызывает UC: [Принять человека](../polis/acceptMember.md), [Компания](../polis/getPolis.md), [История компании](../polis/getPolisHistory.md), [Список компаний](../polis/listPolises.md), [Зарегистрировать компанию](../polis/registerPolis.md), [Проект](../projects/getProject.md), [История проекта](../projects/getProjectHistory.md), [Проекты компании](../projects/listProjects.md)
 
 ## Свойства
 

@@ -1,17 +1,13 @@
 import type { Timestamp } from 'dmg-core';
 import type {
   DroppedStage,
+  NextDue,
   ProjectProgress,
   ProjectStage,
   StageAcceptance,
 } from './project.ar.types';
-import type { ProjectRecordVo, StageState } from './project.state';
+import type { ProjectRecordVo, RecordOf, StageState } from './project.state';
 import { ProjectTexts } from './project-texts';
-
-type RecordOf<K extends ProjectRecordVo['kind']> = Extract<
-  ProjectRecordVo,
-  { kind: K }
->;
 
 /** Запись о стадии: о какой и когда. */
 type StageMark = { readonly stage: number; readonly at: Timestamp };
@@ -78,6 +74,16 @@ export class ProjectPlan {
 
   lastAcceptedAt(): Timestamp | undefined {
     return this.acceptedAt;
+  }
+
+  /** Непринятая стадия с самым ранним сроком; из равных — первая в плане. */
+  nextDue(): NextDue | undefined {
+    let next: NextDue | undefined;
+    for (const { stage, name, state, due, firstDue } of this.list) {
+      if (state === 'accepted' || due === undefined) continue;
+      if (!next || due < next.due) next = { stage, name, due, firstDue };
+    }
+    return next;
   }
 
   private count(state: StageState): number {

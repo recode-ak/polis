@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'bun:test';
-import { expectOk, testUuid } from 'dmg-core/testing';
+import { expectOk } from 'dmg-core/testing';
 import type { ProjectAr } from './project.ar';
 import {
   create,
   LEADER,
+  OLEG,
+  repo,
   stageInput,
   submission,
   T0,
@@ -19,7 +21,6 @@ import {
 import type { WordsField } from './project.state';
 
 const reason = 'Ждём тексты';
-const OLEG = testUuid('oleg');
 
 describe('ProjectAr.history', () => {
   it('записи по порядку; слова — объектом, заказчик приёмки — на месте', () => {
@@ -184,6 +185,27 @@ describe('ProjectAr.history: исправленные слова у записи
     expectOk(p.splitStage({ stage, parts, reason }, VERA, T3));
   });
   const removed = changed((p) => p.removeStage({ stage, reason }, VERA, T3));
+  /** Проект и перемена в нём — запись 2. */
+  const affair = (act: (p: ProjectAr) => unknown) => () => {
+    const project = create();
+    act(project);
+    return project;
+  };
+  const renamed = affair((p) =>
+    p.changeDetails({ name: 'polis', reason }, LEADER, T3),
+  );
+  const handed = affair((p) =>
+    p.assignManager({ managerId: OLEG, reason }, LEADER, T3),
+  );
+  const stopped = affair((p) => p.stop(reason, LEADER, T3));
+  const disconnected = () => {
+    const project = create();
+    const address = repo('github.com/recode-ak/polis');
+    expectOk(project.connectRepo(address, VERA, T2));
+    const input = { repo: address, reason };
+    expectOk(project.disconnectRepo(input, VERA, T3));
+    return project;
+  };
   const submitted = () => withFirst('submitted');
   const accepted = () => withFirst('accepted');
 
@@ -192,6 +214,10 @@ describe('ProjectAr.history: исправленные слова у записи
     ['причина переноса', moved, 4, 'reason', reason, T3],
     ['причина деления', split, 4, 'reason', reason, T3],
     ['причина удаления', removed, 4, 'reason', reason, T3],
+    ['причина правки проекта', renamed, 2, 'reason', reason, T3],
+    ['причина смены ведущего', handed, 2, 'reason', reason, T3],
+    ['причина отключения', disconnected, 3, 'reason', reason, T3],
+    ['причина остановки', stopped, 2, 'reason', reason, T3],
     ['что готово в сдаче', submitted, 5, 'ready', ready, T2],
     ['где посмотреть сдачу', submitted, 5, 'where', where, T2],
     ['слова приёмки', accepted, 6, 'words', 'всё понятно', T3],
@@ -210,11 +236,121 @@ describe('ProjectAr.history: исправленные слова у записи
   });
 });
 
+describe('ProjectAr.history: дела проекта', () => {
+  const change = (project: ProjectAr, said: object, at: number) =>
+    expectOk(project.changeDetails({ ...said, reason }, LEADER, at));
+
+  it.each([
+    ['имя', { name: 'polis' }, { name: 'open-polis' }],
+    ['результат', { result: 'Р' }, { result: 'Любая компания живёт полисом' }],
+    ['заказчик', { customer: 'Клиника' }, { customer: 'Мастерские' }],
+    ['заказчик снят', { customer: null }, { customer: 'Мастерские' }],
+    ['срок', { due: '2027-07-01' }, { due: '2027-06-01' }],
+    ['срок снят', { due: null }, { due: '2027-06-01' }],
+  ])(
+    'правка, %s: стало и было — только у того, что изменили',
+    (_, said, was) => {
+      const project = create({ customer: 'Мастерские', due: '2027-06-01' });
+      change(project, said, T1);
+
+      const [record] = project.history(T1);
+
+      expect(JSON.parse(JSON.stringify(record))).toEqual({
+        kind: 'changed',
+        no: 2,
+        at: T1,
+        by: LEADER,
+        ...said,
+        reason: { text: reason, at: T1 },
+        was,
+      });
+    },
+  );
+
+  it('заказчика и срока не было — было null; дальше было — прежняя правка', () => {
+    const project = create();
+    change(project, { customer: 'Клиника', due: '2027-06-01' }, T1);
+    change(project, { customer: null, due: '2027-07-01', name: 'A' }, T2);
+    change(project, { customer: 'Мастерские', name: 'B', result: 'Р' }, T3);
+
+    const was = project
+      .history(T1)
+      .map((record) => record.kind === 'changed' && record.was);
+
+    expect(was).toEqual([
+      { customer: null, due: null },
+      { customer: 'Клиника', due: '2027-06-01', name: 'open-polis' },
+      { customer: null, name: 'A', result: 'Любая компания живёт полисом' },
+    ]);
+  });
+
+  it('смена ведущего: кого поставили и кто вёл до него, и без старых записей', () => {
+    const project = create();
+    const assign = (managerId: string, at: number) =>
+      expectOk(project.assignManager({ managerId, reason }, LEADER, at));
+    assign(OLEG, T1);
+    assign(LEADER, T2);
+
+    expect(project.history(T1)).toEqual([
+      {
+        kind: 'managerAssigned',
+        no: 2,
+        at: T1,
+        by: LEADER,
+        managerId: OLEG,
+        reason: { text: reason, at: T1 },
+        was: { managerId: VERA },
+      },
+      {
+        kind: 'managerAssigned',
+        no: 3,
+        at: T2,
+        by: LEADER,
+        managerId: LEADER,
+        reason: { text: reason, at: T2 },
+        was: { managerId: OLEG },
+      },
+    ]);
+    expect(project.history(T2)).toMatchObject([{ was: { managerId: OLEG } }]);
+  });
+
+  it('репозиторий подключили и отключили, проект выполнен', () => {
+    const project = withFirst('accepted');
+    expectOk(project.removeStage({ stage: 2, reason }, VERA, T3));
+    const address = repo('https://github.com/Recode-AK/polis.git');
+    expectOk(project.connectRepo(address, VERA, T4));
+    expectOk(project.disconnectRepo({ repo: address, reason }, LEADER, T4));
+    expectOk(project.complete(LEADER, T4));
+
+    const text = 'github.com/recode-ak/polis';
+    expect(project.history(T4)).toEqual([
+      { kind: 'repoConnected', no: 8, at: T4, by: VERA, repo: text },
+      {
+        kind: 'repoDisconnected',
+        no: 9,
+        at: T4,
+        by: LEADER,
+        repo: text,
+        reason: { text: reason, at: T4 },
+      },
+      { kind: 'completed', no: 10, at: T4, by: LEADER },
+    ]);
+  });
+});
+
 describe('ProjectAr.peopleIds: и те, кого в стадиях не видно', () => {
   it('ведущий, который ничего не записал', () => {
     const project = create();
     expect(project.isRecordedBy(1, VERA)).toBe(false);
     expect(project.peopleIds()).toContain(VERA);
+  });
+
+  it('прежний ведущий и новый, которые ничего не записали', () => {
+    const project = create();
+    for (const managerId of [OLEG, LEADER]) {
+      expectOk(project.assignManager({ managerId, reason }, LEADER, T1));
+    }
+    expect(new Set(project.peopleIds())).toEqual(new Set([VERA, OLEG, LEADER]));
   });
 
   it('автор возврата', () => {

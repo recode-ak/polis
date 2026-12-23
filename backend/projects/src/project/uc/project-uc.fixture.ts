@@ -1,12 +1,16 @@
 import { expect } from 'bun:test';
 import { GetPolisUcDef, PolisModuleDef } from '@polis/domain/polis/contract';
-import { ProjectAr, ProjectsModuleDef } from '@polis/domain/projects';
+import {
+  ProjectAr,
+  ProjectsModuleDef,
+  RepoAddress,
+} from '@polis/domain/projects';
 import {
   GetPeopleUcDef,
   type People,
   UsersModuleDef,
 } from '@polis/domain/users/contract';
-import { ok, UserCaller } from 'dmg-core';
+import { type DomainError, ok, type Result, UserCaller } from 'dmg-core';
 import { ModuleFacades } from 'dmg-core/app';
 import {
   expectOk,
@@ -22,10 +26,16 @@ export const LEADER = testUuid('nurbolat');
 export const VERA = testUuid('vera');
 /** Член компании, проекта не ведёт. */
 export const OLEG = testUuid('oleg');
+/** В компании не состоит. */
+export const ALIEN = testUuid('stranger');
 export const POLIS = testUuid('polis');
 export const PROJECT = testUuid('project');
 export const T0 = Date.UTC(2026, 11, 23);
 export const T1 = Date.UTC(2027, 1, 1);
+
+/** Адрес в одном виде. */
+export const REPO = 'github.com/recode-ak/polis';
+export const repo = (said = REPO) => RepoAddress.parse(said) as RepoAddress;
 
 const NAMES: Readonly<Record<string, string>> = {
   [LEADER]: 'Нурболат',
@@ -60,6 +70,9 @@ export const as = (uuid: string) => new UserCaller({ uuid });
 
 /** Состояния стадии 1, до которых стенд доводит проект. */
 type Reached = 'next' | 'started' | 'submitted' | 'accepted';
+
+/** Шаг, который был до проверяемого; отказ — ошибка стенда. */
+type Act = (project: ProjectAr) => Result<unknown, DomainError>;
 
 /** Стенд операций модуля: компания Нурболата, в ней Вера и Олег. */
 export class ProjectUcStand {
@@ -128,6 +141,33 @@ export class ProjectUcStand {
     }
     this.repo.seed(project.snapshot());
     return project;
+  }
+
+  /** Другой проект; `acts` — что с ним успели сделать. */
+  seedOther(
+    input: { uuid?: string; polisId?: string; name?: string; at?: number } = {},
+    ...acts: readonly Act[]
+  ): ProjectAr {
+    const { at = T0, ...said } = input;
+    const other = {
+      uuid: testUuid('other-project'),
+      polisId: POLIS,
+      name: 'open-school',
+      result: 'Школа работает',
+      managerId: OLEG,
+      ...said,
+    };
+    const project = expectOk(ProjectAr.create(other, LEADER, at));
+    for (const act of acts) expectOk(act(project));
+    this.repo.seed(project.snapshot());
+    return project;
+  }
+
+  /** Меняет записанный проект так, будто это было раньше. */
+  given(...acts: readonly Act[]): void {
+    const project = this.repo.restoredOrThrow(PROJECT);
+    for (const act of acts) expectOk(act(project));
+    this.repo.seed(project.snapshot());
   }
 
   /** Отказ ничего не оставил: ни записи проекта, ни события. */

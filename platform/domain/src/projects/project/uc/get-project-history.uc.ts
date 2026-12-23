@@ -20,6 +20,8 @@ const was = <E extends v.ObjectEntries>(entries: E) =>
   v.pipe(v.object(entries), v.description('Что было до этой записи'));
 
 const { managerId: _, ...created } = ProjectRecords.created.entries;
+const { managerId: __, ...assigned } = ProjectRecords.managerAssigned.entries;
+const project = ProjectRecords.changed.entries;
 const changed = ProjectRecords.stageChanged.entries;
 
 /** Запись каждого вида — со своими полями. */
@@ -28,6 +30,40 @@ const HistoryRecordVo = v.variant('kind', [
     ...created,
     by,
     manager: v.pipe(PersonVo, v.description('Кого поставили вести проект')),
+  }),
+  v.object({
+    ...project,
+    by,
+    reason,
+    was: was({
+      name: v.pipe(
+        project.name,
+        v.description('Прежнее имя; нет — имя не меняли'),
+      ),
+      result: v.pipe(
+        project.result,
+        v.description('Прежний результат; нет — не меняли'),
+      ),
+      customer: v.pipe(
+        project.customer,
+        v.description(
+          'Прежний заказчик; null — проект был для себя; нет — не меняли',
+        ),
+      ),
+      due: v.pipe(
+        project.due,
+        v.description('Прежний срок; null — не был назван; нет — не меняли'),
+      ),
+    }),
+  }),
+  v.object({
+    ...assigned,
+    by,
+    manager: v.pipe(PersonVo, v.description('Кто теперь ведёт проект')),
+    reason,
+    was: was({
+      manager: v.pipe(PersonVo, v.description('Кто вёл проект раньше')),
+    }),
   }),
   v.object({ ...ProjectRecords.stageAdded.entries, by }),
   v.object({
@@ -80,6 +116,10 @@ const HistoryRecordVo = v.variant('kind', [
     by,
     words: wordsVo(StageFields.remark, 'Что доделать'),
   }),
+  v.object({ ...ProjectRecords.repoConnected.entries, by }),
+  v.object({ ...ProjectRecords.repoDisconnected.entries, by, reason }),
+  v.object({ ...ProjectRecords.completed.entries, by }),
+  v.object({ ...ProjectRecords.stopped.entries, by, reason }),
   v.object({
     ...ProjectRecords.wordsCorrected.entries,
     by,

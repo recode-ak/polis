@@ -27,6 +27,10 @@ export class ProjectJsonRepo
     return row && ProjectAr.restore(row);
   }
 
+  async findAll(): Promise<ProjectAr[]> {
+    return (await this.rows()).map(ProjectAr.restore);
+  }
+
   async findByPolis(polisId: string): Promise<ProjectAr[]> {
     return (await this.rows())
       .filter((r) => r.polisId === polisId)
