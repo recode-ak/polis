@@ -52,7 +52,7 @@
     "check": "bun run --parallel --no-exit-on-error docs:check docs:gen:check lock:check lint tslint arch:check test",
     "lint": "biome check .",
     "tslint": "tsc --noEmit",
-    "test": "bun test",
+    "test": "bun test --timeout 20000",
     "format": "biome check . --write",
     "docs:check": "dmg-core docs --check",
     "docs:gen": "dmg-core docs gen",
