@@ -14,17 +14,26 @@ export class ProjectHistory {
 
   /** Записи с мига `since`, включая его; не назван — все. */
   list(since: Timestamp = 0): readonly ProjectHistoryRecord[] {
-    return this.records.flatMap((record, index) =>
-      record.at >= since ? [this.read(record, index)] : [],
-    );
+    // План идёт вместе с чтением: у записи он такой, каким был до неё.
+    // Пропущенные из-за `since` записи его тоже меняют.
+    const plan = new ProjectPlan(this.texts);
+    return this.records.flatMap((record, index) => {
+      const read = record.at >= since ? [this.read(record, index, plan)] : [];
+      plan.apply(record);
+      return read;
+    });
   }
 
-  private read(record: ProjectRecordVo, index: number): ProjectHistoryRecord {
+  private read(
+    record: ProjectRecordVo,
+    index: number,
+    plan: ProjectPlan,
+  ): ProjectHistoryRecord {
     const { texts } = this;
     switch (record.kind) {
       case 'stageChanged': {
         const { name, result, check } = record;
-        const stage = this.planBefore(index).stage(record.stage);
+        const stage = plan.stage(record.stage);
         return {
           ...record,
           reason: texts.words(record, 'reason'),
@@ -36,7 +45,7 @@ export class ProjectHistory {
         };
       }
       case 'stageDueMoved': {
-        const stage = this.planBefore(index).stage(record.stage);
+        const stage = plan.stage(record.stage);
         return {
           ...record,
           due: record.due ?? undefined,
@@ -64,9 +73,5 @@ export class ProjectHistory {
       default:
         return { ...record };
     }
-  }
-
-  private planBefore(index: number): ProjectPlan {
-    return new ProjectPlan(this.records.slice(0, index));
   }
 }

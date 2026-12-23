@@ -18,7 +18,6 @@ type StageMark = { readonly stage: number; readonly at: Timestamp };
 
 /** План проекта по его записям: стадии по порядку, ход по ним и перемены. */
 export class ProjectPlan {
-  private readonly texts: ProjectTexts;
   private list: readonly ProjectStage[] = [];
   private gone: readonly DroppedStage[] = [];
   private movedAt: Timestamp | undefined;
@@ -27,9 +26,14 @@ export class ProjectPlan {
   private addedAfterStart = 0;
   private dueMoves = 0;
 
-  constructor(records: readonly ProjectRecordVo[]) {
-    this.texts = new ProjectTexts(records);
-    for (const record of records) this.apply(record);
+  /** План пустой; `texts` — слова тех записей, что к нему применят. */
+  constructor(private readonly texts: ProjectTexts) {}
+
+  /** План после всех записей. */
+  static of(records: readonly ProjectRecordVo[]): ProjectPlan {
+    const plan = new ProjectPlan(new ProjectTexts(records));
+    for (const record of records) plan.apply(record);
+    return plan;
   }
 
   /** Стадия плана по номеру; ушедшей из плана здесь нет. */
@@ -84,7 +88,8 @@ export class ProjectPlan {
     return this.gone.filter((stage) => stage.state === state).length;
   }
 
-  private apply(record: ProjectRecordVo): void {
+  /** Следующая запись по порядку; её перемена ложится на план. */
+  apply(record: ProjectRecordVo): void {
     switch (record.kind) {
       case 'stageAdded':
         this.add(record);

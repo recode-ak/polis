@@ -176,6 +176,38 @@ describe('ProjectAr.changeStage', () => {
   });
 });
 
+describe('сданную не меняют, даже если менять нечего', () => {
+  it.each([
+    [
+      'прежний текст',
+      (p: ProjectAr) =>
+        p.changeStage({ stage: 1, ...stageInput('Замысел'), reason }, VERA, T3),
+    ],
+    ['снять неназванный срок', (p: ProjectAr) => move(p, null, 1, T3)],
+  ] as const)('%s — PROJECT_STAGE_WRONG_STATE', (_, act) => {
+    const project = withFirst('submitted');
+    expectErr(act(project), 'PROJECT_STAGE_WRONG_STATE');
+    expectUntouched(project, 5);
+  });
+});
+
+describe('день правки', () => {
+  it('правили дважды — день второй; у убранной он остаётся', () => {
+    const project = withStages(['Замысел']);
+    for (const [name, at] of [
+      ['Суть', T1],
+      ['Смысл', T2],
+    ] as const) {
+      expectOk(project.changeStage({ stage: 1, name, reason }, VERA, at));
+    }
+    expect(stageOf(project, 1)?.changedAt).toBe(T2);
+
+    expectOk(remove(project, 1, T3));
+
+    expect(project.details().dropped[0]?.changedAt).toBe(T2);
+  });
+});
+
 describe('ProjectAr.removeStage', () => {
   it('ушла из плана и видна отдельно: кто, когда, почему и с каким сроком', () => {
     const project = withDue('2027-02-15');
@@ -332,6 +364,16 @@ describe('добавлено после начала', () => {
     expectOk(remove(project, 3));
 
     expect(added(project)).toBe(2);
+  });
+
+  it('начатую убрали — новая всё равно добавлена после начала', () => {
+    const project = withStages(['Замысел']);
+    expectOk(project.startStage(1, VERA, T1));
+    expectOk(remove(project, 1));
+
+    expectOk(project.addStage(stageInput('Проба'), VERA, T2));
+
+    expect(added(project)).toBe(1);
   });
 
   it('части разделённой — не добавленные', () => {

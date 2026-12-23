@@ -56,6 +56,20 @@ describe('CorrectWordsUc', () => {
     expect(stand.ctx.published).toEqual([]);
   });
 
+  it('руководитель, не ведущий, исправил свою приёмку: автор записи — он', async () => {
+    stand.seed('accepted');
+
+    const own = { record: 5, field: 'words', text: 'да, принято' };
+    expectOk(await correct(LEADER, own));
+
+    const project = stand.repo.restoredOrThrow(PROJECT);
+    expect(project.snapshot().records.at(-1)).toMatchObject({
+      kind: 'wordsCorrected',
+      by: LEADER,
+      record: 5,
+    });
+  });
+
   it('вышедший из компании свои слова исправит', async () => {
     stand.seed('submitted');
     stand.members(LEADER, OLEG);

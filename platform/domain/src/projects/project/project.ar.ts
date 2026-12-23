@@ -338,6 +338,6 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   }
 
   private plan(): ProjectPlan {
-    return new ProjectPlan(this.state.records);
+    return ProjectPlan.of(this.state.records);
   }
 }

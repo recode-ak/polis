@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { expectOk, testUuid } from 'dmg-core/testing';
+import type { ProjectAr } from './project.ar';
 import {
   create,
   LEADER,
@@ -15,6 +16,7 @@ import {
   withFirst,
   withStages,
 } from './project.ar.fixture';
+import type { WordsField } from './project.state';
 
 const reason = 'Ждём тексты';
 const OLEG = testUuid('oleg');
@@ -158,6 +160,52 @@ describe('ProjectAr.history', () => {
     expect(second).toMatchObject({
       text: 'Нет сроков',
       was: { text: 'Нет цен и сроков' },
+    });
+  });
+});
+
+describe('ProjectAr.history: исправленные слова у записи каждого вида', () => {
+  const stage = 1;
+  const { ready, where } = submission(stage);
+  /** Две стадии и перемена первой из них — запись 4. */
+  const changed = (act: (p: ProjectAr) => unknown) => () => {
+    const project = withStages(['Замысел', 'Показ']);
+    act(project);
+    return project;
+  };
+  const edit = changed((p) =>
+    p.changeStage({ stage, name: 'Суть', reason }, VERA, T3),
+  );
+  const moved = changed((p) =>
+    p.moveStageDue({ stage, due: '2027-03-01', reason }, VERA, T3),
+  );
+  const split = changed((p) => {
+    const parts = [stageInput('Макет'), stageInput('Запуск')];
+    expectOk(p.splitStage({ stage, parts, reason }, VERA, T3));
+  });
+  const removed = changed((p) => p.removeStage({ stage, reason }, VERA, T3));
+  const submitted = () => withFirst('submitted');
+  const accepted = () => withFirst('accepted');
+
+  it.each<[string, () => ProjectAr, number, WordsField, string, number]>([
+    ['причина правки', edit, 4, 'reason', reason, T3],
+    ['причина переноса', moved, 4, 'reason', reason, T3],
+    ['причина деления', split, 4, 'reason', reason, T3],
+    ['причина удаления', removed, 4, 'reason', reason, T3],
+    ['что готово в сдаче', submitted, 5, 'ready', ready, T2],
+    ['где посмотреть сдачу', submitted, 5, 'where', where, T2],
+    ['слова приёмки', accepted, 6, 'words', 'всё понятно', T3],
+  ])('%s', (_, build, record, field, original, at) => {
+    const project = build();
+    const text = 'исправлено';
+    expectOk(project.correctWords({ record, field, text }, VERA, T4));
+
+    const found = project.history().find(({ no }) => no === record);
+
+    expect(found).toHaveProperty(field, {
+      text,
+      at: T4,
+      previous: [{ text: original, at }],
     });
   });
 });
