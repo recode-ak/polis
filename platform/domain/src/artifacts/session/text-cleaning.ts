@@ -163,7 +163,12 @@ const SECRETS: readonly Secret[] = [
  * узнаёт.
  */
 export class TextCleaning {
-  private readonly counts = new Map<CutKind, number>();
+  private readonly counts: Map<CutKind, number>;
+
+  /** `before` — что из этих же слов вырезано раньше. */
+  constructor(before: readonly CutVo[] = []) {
+    this.counts = new Map(before.map(({ what, count }) => [what, count]));
+  }
 
   /** Текст без секретов: на месте каждого — «[вырезано: …]». */
   clean(text: string): string {

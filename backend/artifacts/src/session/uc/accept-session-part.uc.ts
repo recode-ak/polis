@@ -51,12 +51,12 @@ export class AcceptSessionPartUc extends UseCaseFromDef<
   }
 
   protected async execute(
-    { agent, session, file, from, text, repos }: Input,
+    { agent, session, file, head, from, text, repos }: Input,
     { known, projects }: Loaded & Fetched,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
-    const { sessionRepo, readers } = this.resolve;
+    const { sessionRepo, readers, openTurns } = this.resolve;
     const personId = this.subject(caller).uuid;
     const created = SessionAr.create(
       { uuid: crypto.randomUUID(), personId, agent, session },
@@ -65,14 +65,17 @@ export class AcceptSessionPartUc extends UseCaseFromDef<
     if (!created.ok) return created;
     const ar = known ?? created.value;
 
-    const read = readers[agent].read(text);
+    const open = openTurns.find(ar.source, file, ar.keptOf(file));
+    const read = readers[agent].read(text, head);
     const paths = new RepoPaths(repos, projects);
-    const part = new SessionPart({ agent, file, from, read, paths });
+    const part = new SessionPart({ agent, file, from, read, paths, open });
     const holders = await sessionRepo.findByTurns(part.turnKeys());
 
     const res = ar.accept(part, holders, this.now());
     if (!res.ok) return res;
     uow.register(ar, sessionRepo);
+    // До записи: сорвётся она — `kept` разойдутся, и память сама станет ничьей.
+    openTurns.keep(ar.source, file, part.rest(res.value.kept));
     return res;
   }
 }

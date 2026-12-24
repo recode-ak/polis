@@ -13,6 +13,7 @@ import {
   testAppContext,
   testUuid,
 } from 'dmg-core/testing';
+import { MemoryOpenTurns } from '../../infra/memory-open-turns';
 import { sessionReaders } from '../../infra/session-readers';
 import { noModel, sessionRow } from '../session.fixture';
 import { SessionRepoFake } from '../session.repo.fake';
@@ -35,6 +36,7 @@ const setup = () => {
   const facades = new ModuleFacades();
   const deps = {
     ...{ app, facades, readers: sessionReaders },
+    openTurns: new MemoryOpenTurns(),
     sessionRepo: repo,
     model: noModel,
   };

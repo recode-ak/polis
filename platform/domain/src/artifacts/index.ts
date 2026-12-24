@@ -7,7 +7,7 @@ export {
   SessionAr,
   SessionArDef,
 } from './session/session.ar';
-export { SessionPart } from './session/session-part';
+export { type OpenTurn, SessionPart } from './session/session-part';
 export type {
   PathAction,
   ReadPart,

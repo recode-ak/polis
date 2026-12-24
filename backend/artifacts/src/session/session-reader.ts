@@ -5,7 +5,8 @@ import type { ReadPart, SessionSource } from '@polis/domain/artifacts';
  * ушёл бы в лог вместе со словами сессии.
  */
 export type SessionReader = {
-  read(text: string): ReadPart;
+  /** `head` — первая строка файла, если её прислали. */
+  read(text: string, head?: string): ReadPart;
 };
 
 /** Читатель на каждого агента. */

@@ -16,13 +16,13 @@ import {
   type WorkTextVo,
 } from './session.state';
 import {
+  cleanWords,
   type PlacedTurn,
   QUIET_MS,
   type SessionPart,
   turnKey,
 } from './session-part';
 import type { SessionSource } from './session-part.types';
-import { TextCleaning } from './text-cleaning';
 import { WorkTalk } from './work-talk';
 
 export const SessionArDef = AggregateDef.define({
@@ -80,10 +80,16 @@ export class SessionAr extends Aggregate<typeof SessionArDef> {
     return turns.map((turn) => turnKey(agent, turn));
   }
 
+  /** Докуда файл записан; незнакомый — ни байта. */
+  keptOf(file: string): number {
+    return this.state.files.find((known) => known.file === file)?.kept ?? 0;
+  }
+
   /**
    * Берёт законченные ходы части. Последний закончен, если файл затих: часть
-   * пришла без прибавки, а прошлая была 15 минут назад. `holders` — сессии,
-   * где эти ходы, может быть, уже есть. Нового нет — ничего не меняется.
+   * дошла до прежнего конца файла и не дальше, а прошлая прибавка была 15 минут
+   * назад. `holders` — сессии, где эти ходы, может быть, уже есть. Нового нет —
+   * ничего не меняется. Остаток части помнит тот, кто зовёт: `part.rest`.
    */
   accept(
     part: SessionPart,
@@ -91,12 +97,13 @@ export class SessionAr extends Aggregate<typeof SessionArDef> {
     at: Timestamp,
   ): Result<AcceptedPart, ErrorOf<typeof SessionErrors.WRONG_FROM>> {
     const was = this.state.files.find(({ file }) => file === part.file);
-    const start = was?.kept ?? 0;
-    if (part.from !== start) {
-      return SessionErrors.WRONG_FROM.err({ kept: start, next: start });
+    const start = this.keptOf(part.file);
+    if (part.start !== start) {
+      const next = part.nextAfter(start);
+      return SessionErrors.WRONG_FROM.err({ kept: start, next });
     }
     const grown = !was || part.end > was.seen.to;
-    const quiet = !grown && at - was.seen.at >= QUIET_MS;
+    const quiet = part.end === was?.seen.to && at - was.seen.at >= QUIET_MS;
     const { turns, kept, broken } = part.finished(quiet, was?.projectId);
 
     const held = new Set(holders.flatMap((session) => session.turnKeys()));
@@ -106,11 +113,12 @@ export class SessionAr extends Aggregate<typeof SessionArDef> {
       .map(cleaned);
 
     if (grown || kept !== start) {
+      const before = start === 0 ? part.launchProjectId : was?.projectId;
       const file = {
         file: part.file,
         kept,
         seen: grown ? { to: part.end, at } : was.seen,
-        projectId: turns.length > 0 ? turns.at(-1)?.projectId : was?.projectId,
+        projectId: turns.length > 0 ? turns.at(-1)?.projectId : before,
       };
       this.change(at, (draft) => {
         draft.files = [
@@ -123,7 +131,7 @@ export class SessionAr extends Aggregate<typeof SessionArDef> {
     }
     return ok({
       kept,
-      next: kept,
+      next: part.end,
       turns: countByProject(taken),
       dropped: {
         outside: turns.length - ours.length,
@@ -304,8 +312,6 @@ const isOurs = (placed: PlacedTurn): placed is OurTurn =>
 
 /** Ход, каким он ляжет на диск: слова — только через чистку. */
 function cleaned({ turn, projectId, touched }: OurTurn): TurnVo {
-  const cleaning = new TextCleaning();
-  const { reply } = turn;
   return {
     line: turn.line,
     projectId,
@@ -313,12 +319,7 @@ function cleaned({ turn, projectId, touched }: OurTurn): TurnVo {
     endedAt: turn.endedAt,
     nextReplyAt: turn.nextReplyAt,
     touched,
-    reply: reply && {
-      source: reply.source,
-      text: cleaning.clean(reply.text),
-    },
-    answers: turn.answers.map((answer) => cleaning.clean(answer)),
-    cut: cleaning.cut(),
+    ...cleanWords(turn),
   };
 }
 
