@@ -113,11 +113,10 @@ export class PolisClient {
     /** Прошлый ответ: не с того байта. */
     let missed = false;
     for (;;) {
-      const text = await linesFrom(source.path, mark.next);
-      if (text === undefined) {
-        log(`${file}: строка длиннее предела`);
-        break;
-      }
+      const lines = await linesFrom(source.path, mark.next);
+      if (lines === undefined) log(`${file}: строка длиннее предела`);
+      // Дальше длинной строки не уйти, но ход перед ней закрыть надо.
+      const text = lines ?? '';
       // Новых строк нет: напоминаем раз, и только пока ход не закрыт.
       if (!text && (parts > 0 || mark.idle || mark.kept >= mark.next)) break;
       const reply = await this.send(source, mark.next, text, repos);

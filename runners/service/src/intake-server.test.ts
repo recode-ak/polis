@@ -199,6 +199,27 @@ describe('отказ до тела', () => {
     });
   const SIZE = `Content-Length: ${10 * MB}`;
 
+  it('негодный Host без ключа — 404, а не страница разработчика с путями и кодом', async () => {
+    const said = await new Promise<string>((resolve, reject) => {
+      let text = '';
+      const { port } = new URL(server.url);
+      const request = 'POST /session-parts HTTP/1.1\r\nHost: [';
+      const socket = connect(Number(port), '127.0.0.1', () =>
+        socket.write(
+          `${request}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`,
+        ),
+      );
+      socket.on('data', (data) => {
+        text += data;
+      });
+      socket.on('error', reject);
+      socket.on('close', () => resolve(text));
+    });
+
+    expect(said).toStartWith('HTTP/1.1 404 ');
+    expect(said).toEndWith('нет такого адреса');
+  });
+
   it.each([
     ['ключа нет', []],
     ['чужой ключ', [`Authorization: Bearer ${'x'.repeat(43)}`]],

@@ -589,6 +589,21 @@ describe('большие файлы', () => {
       'отдано: файлов 1, частей 1',
     ]);
   });
+
+  it('ход перед такой строкой закрывается напоминанием, запись есть', async () => {
+    await pass();
+    const turn = human(0, 'сделай') + work(1, 'готово');
+    write(`${CLAUDE}/s-1.jsonl`, `${turn}${'x'.repeat(LIMIT)}\n`);
+
+    await pass();
+    const reminders = await later();
+    expect(reminders.map(({ from, text }) => [from, text])).toEqual([
+      [size(turn), ''],
+    ]);
+    await settle();
+
+    expect(await works()).toMatchObject([{ startedAt: START }]);
+  });
 });
 
 it('файл сессии не прочесть — строка в журнал, другие файлы ушли', async () => {

@@ -83,7 +83,8 @@ export class IntakeServer {
   }
 
   private async handle(request: Request): Promise<Response> {
-    const { pathname } = new URL(request.url);
+    // Негодный `Host` — не адрес: исключение ушло бы страницей с кодом.
+    const pathname = URL.parse(request.url)?.pathname;
     if (request.method !== 'POST' || pathname !== PATH) {
       return new Response('нет такого адреса', { status: 404 });
     }
