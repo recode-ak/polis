@@ -62,10 +62,10 @@ beforeEach(() => {
   artifacts.answer(GetLiveWorkUcDef, () => ok({ running: false }));
 });
 
-const ask = (input: object = {}) =>
+const ask = (input: object = {}, at?: number) =>
   new GetProjectWorkUc(
     {
-      app: testAppContext().app,
+      app: testAppContext({ at }).app,
       facades: new ModuleFacades([projects, users, artifacts]),
       workRepo: repo,
     },
@@ -139,6 +139,16 @@ describe('GetProjectWorkUc', () => {
     expect(artifacts.received[0]?.input).toEqual({ projectId: PROJECT });
     repo = new WorkRepoFake();
     expect(expectOk(await ask()).movedAt).toBe(T0);
+  });
+
+  it('идёт и по записанному: 15 минут от конца последней работы', async () => {
+    const running = async (ms: number) =>
+      expectOk(await ask({}, T0 + 61 * MINUTE + ms)).running;
+    expect(await running(4 * MINUTE)).toBe(true);
+    expect(await running(15 * MINUTE)).toBe(true);
+    expect(await running(15 * MINUTE + 1)).toBe(false);
+    // Часы машины человека спешат на минуту.
+    expect(await running(-MINUTE)).toBe(true);
   });
 
   it('записей ещё нет — пусто, движения нет', async () => {

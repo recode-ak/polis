@@ -69,6 +69,79 @@ describe('PiReader: реплика', () => {
   });
 });
 
+describe('PiReader: вложенное в реплику', () => {
+  const file = (name: string, body: string) =>
+    `<file name="/w/alien/${name}">\n${body}\n</file>\n`;
+  const replies = (...words: string[]) =>
+    read(...words.map((said, i) => user(i + 1, said))).lines.map(
+      ({ reply }) => reply?.text,
+    );
+
+  it('файл из `pi @файл` — до `[файл]`: ни содержимого, ни пути', () => {
+    const image = '<file name="/w/alien/a.png"></file>\n';
+    expect(
+      replies(
+        `${file('secret.ts', 'тайный код')}почини`,
+        `глянь\n${file('a.ts', 'раз')}${image}${file('b.ts', 'два')}и всё`,
+        image,
+      ),
+    ).toEqual(['[файл]\nпочини', 'глянь\n[файл]\nи всё', '[файл]\n']);
+  });
+
+  it('`</file>` внутри файла его хвоста не оставляет', () => {
+    const body = 'до\n</file>\nтайный хвост\n<file name="x">\nещё';
+    expect(replies(`${file('a.xml', body)}почини`)).toEqual(['[файл]\nпочини']);
+  });
+
+  it('`</skill>` внутри навыка его хвоста не оставляет', () => {
+    const skill =
+      '<skill name="a" location="/s/a">\nпиши </skill> так\nхвост\n</skill>';
+    expect(replies(`${skill}\n\nдавай`)).toEqual(['[скил a]\n\nдавай']);
+  });
+
+  it('незакрытые блоки на 500 КБ — доли секунды, слова как есть', () => {
+    const long = [
+      '<skill name="a">'.repeat(32_000),
+      '<skill name="a" location="/s">\n'.repeat(17_000),
+      '<skill name="a" location="'.repeat(20_000),
+      '<file name="a">'.repeat(34_000),
+      `</file>${'<file name="a">'.repeat(34_000)}`,
+    ];
+    const started = performance.now();
+    expect(replies(...long)).toEqual(long);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+});
+
+describe('PiReader: копия сессии', () => {
+  const older = (row: object) => ({ ...row, timestamp: iso(4) });
+  const born = { ...header(), timestamp: iso(5) };
+  const history = [
+    older(user(1, 'прежняя')),
+    older(agent(2, said('прежний ответ'))),
+  ];
+  const own = [user(5, 'в тот же миг'), user(6, 'новая')];
+  const replies = (content: string, head?: string) => {
+    const { lines, broken } = new PiReader().read(content, head);
+    expect(broken).toEqual([]);
+    return lines.map(({ reply }) => reply?.text);
+  };
+
+  it('строки старше заголовка — не ходы; с его моментом и позже — ходы', () => {
+    const expected = ['в тот же миг', 'новая'];
+    expect(replies(text(born, ...history, ...own))).toEqual(expected);
+    // Заголовок в следующих частях приходит в `head`.
+    expect(replies(text(...history, ...own), text(born))).toEqual(expected);
+  });
+
+  it('времени у заголовка нет или оно негодно — строки все', () => {
+    for (const timestamp of [undefined, 'вчера']) {
+      const rows = text({ ...born, timestamp }, ...history);
+      expect(replies(rows)).toHaveLength(2);
+    }
+  });
+});
+
 describe('PiReader: работа агента', () => {
   it('слова — только текст ответа: ни размышлений, ни вызова, ни вывода', () => {
     const found = read(
@@ -115,6 +188,30 @@ describe('PiReader: работа агента', () => {
       { path: '/home/ann/c.ts', kind: 'edit' },
       { path: '/w/chron', kind: 'shell' },
       { path: CWD, kind: 'shell' },
+    ]);
+  });
+});
+
+describe('PiReader: `@` перед путём', () => {
+  it('снимается один, как делает pi, — до дома и каталога запуска', () => {
+    const { lines } = read(
+      header(),
+      agent(
+        1,
+        tool('edit', { path: '@/w/alien/a.ts' }),
+        tool('edit', { path: '@polis/a.ts' }),
+        tool('read', { path: '@@b.ts' }),
+        tool('read', { path: '@~/c.ts' }),
+        tool('read', { path: 'd@e.ts' }),
+        tool('read', { path: '@' }),
+      ),
+    );
+    expect(lines[0]?.actions.map(({ path }) => path)).toEqual([
+      '/w/alien/a.ts',
+      `${CWD}/polis/a.ts`,
+      `${CWD}/@b.ts`,
+      '/home/ann/c.ts',
+      `${CWD}/d@e.ts`,
     ]);
   });
 });
