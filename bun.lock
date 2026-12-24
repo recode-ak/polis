@@ -8,7 +8,7 @@
         "@polis/be-polis": "file:./backend/polis",
         "@polis/domain": "file:./platform/domain",
         "@polis/kernel": "file:./platform/kernel",
-        "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.1",
+        "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.2",
       },
       "devDependencies": {
         "@biomejs/biome": "2.5.13",
@@ -47,7 +47,7 @@
         "@polis/be-polis": "workspace:*",
         "@polis/domain": "workspace:*",
         "dmg-core": "^0.28.0",
-        "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.1",
+        "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.2",
       },
     },
     "platform/domain": {
@@ -55,7 +55,7 @@
       "dependencies": {
         "@polis/kernel": "workspace:*",
         "dmg-core": "^0.28.0",
-        "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.1",
+        "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.2",
         "valibot": "^1.5.0",
       },
     },
@@ -74,7 +74,7 @@
         "@polis/domain": "workspace:*",
         "@polis/kernel": "workspace:*",
         "dmg-core": "^0.28.0",
-        "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.1",
+        "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.2",
       },
     },
     "runners/cli": {
@@ -83,7 +83,7 @@
         "@polis/assembly": "workspace:*",
         "@polis/domain": "workspace:*",
         "dmg-core": "^0.28.0",
-        "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.1",
+        "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.2",
         "valibot": "^1.5.0",
       },
     },
@@ -93,7 +93,7 @@
         "@polis/assembly": "workspace:*",
         "@polis/domain": "workspace:*",
         "dmg-core": "^0.28.0",
-        "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.1",
+        "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.2",
       },
     },
   },
@@ -187,7 +187,7 @@
 
     "dmg-core": ["dmg-core@git+ssh://git@github.com/recode-ak/dmg-core.git#a40184642e0f05278c4cf9dd3e6a2de1ba25d0a6", { "peerDependencies": { "@valibot/to-json-schema": "^1.8.0", "valibot": "^1.5.0" }, "hasInstallScript": true, "bin": { "dmg-core": "src/cli/main.ts" } }, "a40184642e0f05278c4cf9dd3e6a2de1ba25d0a6"],
 
-    "open-users": ["open-users@git+ssh://git@github.com/recode-ak/open-users.git#1ba865239cbbee828212eb1dd8bdd7e8a2b74150", { "peerDependencies": { "dmg-core": ">=0.30.0", "valibot": "^1.5.0" } }, "1ba865239cbbee828212eb1dd8bdd7e8a2b74150"],
+    "open-users": ["open-users@git+ssh://git@github.com/recode-ak/open-users.git#1a998f36c4474f9f40aa87b5b0f59dba1be72724", { "peerDependencies": { "dmg-core": ">=0.30.0", "valibot": "^1.5.0" } }, "1a998f36c4474f9f40aa87b5b0f59dba1be72724"],
 
     "typescript": ["typescript@7.1.2", "", { "optionalDependencies": { "@typescript/typescript-aix-ppc64": "7.1.2", "@typescript/typescript-android-arm64": "7.1.2", "@typescript/typescript-darwin-arm64": "7.1.2", "@typescript/typescript-darwin-x64": "7.1.2", "@typescript/typescript-freebsd-arm64": "7.1.2", "@typescript/typescript-freebsd-x64": "7.1.2", "@typescript/typescript-linux-arm": "7.1.2", "@typescript/typescript-linux-arm64": "7.1.2", "@typescript/typescript-linux-loong64": "7.1.2", "@typescript/typescript-linux-mips64el": "7.1.2", "@typescript/typescript-linux-ppc64": "7.1.2", "@typescript/typescript-linux-riscv64": "7.1.2", "@typescript/typescript-linux-s390x": "7.1.2", "@typescript/typescript-linux-x64": "7.1.2", "@typescript/typescript-netbsd-arm64": "7.1.2", "@typescript/typescript-netbsd-x64": "7.1.2", "@typescript/typescript-openbsd-arm64": "7.1.2", "@typescript/typescript-openbsd-x64": "7.1.2", "@typescript/typescript-sunos-x64": "7.1.2", "@typescript/typescript-win32-arm64": "7.1.2", "@typescript/typescript-win32-x64": "7.1.2" }, "bin": { "tsc": "bin/tsc" } }, "sha512-cdQgy9zeZD9/O33DgeCRmRCC2Krndfwy28I/iE3smiIe94nXIxVHOHTWDa/uVFOXVjsUlc6IWAgtn7cGAVIEog=="],
 

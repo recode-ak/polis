@@ -13,6 +13,6 @@
     "@polis/be-polis": "workspace:*",
     "@polis/domain": "workspace:*",
     "dmg-core": "^0.28.0",
-    "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.1"
+    "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.2"
   }
 }

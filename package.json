@@ -5,7 +5,7 @@
     "@polis/kernel": "file:./platform/kernel",
     "@polis/domain": "file:./platform/domain",
     "@polis/be-polis": "file:./backend/polis",
-    "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.1"
+    "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.2"
   },
   "peerDependencies": {
     "dmg-core": ">=0.30.0",
