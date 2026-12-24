@@ -64,6 +64,8 @@ const PLACES = [
 
 export class PolisClient {
   private readonly marksPath: string;
+  /** Чем оказался хост адреса: на имя — один вопрос за запуск. */
+  private readonly hosts: Record<string, Promise<string | undefined>> = {};
 
   constructor(
     private readonly spec: {
@@ -239,8 +241,35 @@ export class PolisClient {
       },
     );
     const said = await git.stdout.text();
-    const repo = cleanOrigin(said.trim());
+    const repo = await this.realHost(cleanOrigin(said.trim()));
     return repo.length > MAX_ADDRESS ? '' : repo;
+  }
+
+  /**
+   * Псевдоним из настройки ssh — его хостом: имя этой машины polis чужое. У
+   * вида scp без логина логин — `git`, как и у остальных.
+   */
+  private async realHost(repo: string): Promise<string> {
+    const [, start = '', name, rest = ''] =
+      /^(ssh:\/\/|git@|(?=[^/:]+:(?!\/\/)))(\w[\w.-]*)(.*)$/s.exec(repo) ?? [];
+    if (!name) return repo;
+    this.hosts[name] ??= this.sshHost(name);
+    return `${start || 'git@'}${(await this.hosts[name]) || name}${rest}`;
+  }
+
+  /** `ssh -G` только читает настройку, в сеть не ходит. Нет ssh — пусто. */
+  private async sshHost(name: string): Promise<string | undefined> {
+    const config = join(this.spec.home, '.ssh/config');
+    if (!(await Bun.file(config).exists())) return undefined;
+    try {
+      const ssh = Bun.spawn(['ssh', '-G', '-F', config, '--', name], {
+        stdout: 'pipe',
+        stderr: 'ignore',
+      });
+      return /^hostname (.+)$/m.exec(await ssh.stdout.text())?.[1];
+    } catch {
+      return undefined;
+    }
   }
 
   private async load(): Promise<Marks> {
