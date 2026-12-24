@@ -27,19 +27,13 @@ const LIST_POLISES = {
     }),
   ),
   errors: [],
+  visible: true,
 } as const;
 
 export const ListPolisesUcDef = UseCaseDef.define({
   ...LIST_POLISES,
-  visible: true,
   calls: [GetUsersByIdsUcDef],
 });
 
-/**
- * Та же операция в договоре для других приложений. `visible` — по их просьбе:
- * видимую, которую не зовёт ни один экран, красит UI-11.
- */
-export const ExternalListPolisesUcDef = UseCaseDef.define({
-  ...LIST_POLISES,
-  visible: false,
-});
+/** Та же операция в договоре для других приложений: соседей он не знает. */
+export const ExternalListPolisesUcDef = UseCaseDef.define(LIST_POLISES);

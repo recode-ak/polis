@@ -76,7 +76,7 @@ describe('open-polis/projects и open-polis/labor — договоры', () => {
       reads: ['getProjectWork', 'listWork', 'getWork'],
     },
   ])(
-    'внешний модуль: только чтения, никого не зовёт, не с экрана — $needs',
+    'внешний модуль: только чтения, никого не зовёт, с экрана — $needs',
     ({ def, needs, reads: names }) => {
       const { external, dependsOn, useCases, jobs, reactions } = def;
 
@@ -95,7 +95,7 @@ describe('open-polis/projects и open-polis/labor — договоры', () => {
       }));
       expect(open.map(({ name }) => String(name))).toEqual([...names]);
       for (const uc of open) {
-        expect(uc).toMatchObject({ type: 'query', visible: false, calls: [] });
+        expect(uc).toMatchObject({ type: 'query', visible: true, calls: [] });
       }
     },
   );

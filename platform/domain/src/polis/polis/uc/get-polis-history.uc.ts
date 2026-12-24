@@ -47,19 +47,14 @@ const GET_POLIS_HISTORY = {
     ),
   }),
   errors: [PolisErrors.NOT_FOUND],
+  visible: true,
 } as const;
 
 export const GetPolisHistoryUcDef = UseCaseDef.define({
   ...GET_POLIS_HISTORY,
-  visible: true,
   calls: [GetUsersByIdsUcDef],
 });
 
-/**
- * Та же операция в договоре для других приложений. `visible` — по их просьбе:
- * видимую, которую не зовёт ни один экран, красит UI-11.
- */
-export const ExternalGetPolisHistoryUcDef = UseCaseDef.define({
-  ...GET_POLIS_HISTORY,
-  visible: false,
-});
+/** Та же операция в договоре для других приложений: соседей он не знает. */
+export const ExternalGetPolisHistoryUcDef =
+  UseCaseDef.define(GET_POLIS_HISTORY);
