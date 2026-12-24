@@ -24,6 +24,7 @@ import {
   type AnyUseCaseDef,
   type Caller,
   type Command,
+  type DomainError,
   err,
   type OutputOf,
   type Result,
@@ -46,7 +47,7 @@ import {
 import { users } from 'open-users/connect';
 import type { AppEnv, AppPorts, CallerResolver } from './app.types';
 import { AppCallerResolver } from './app-caller-resolver';
-import { type DataBusy, DataLock } from './data-lock';
+import { type DataBusy, DataErrors, DataLock } from './data-lock';
 import { loggableInput } from './secret-input';
 
 // gen:imports
@@ -163,7 +164,8 @@ export class App {
     const known = { ...command, input } as Command<D>;
     const run = () => this.api.dispatchByName(module, known, caller, trace);
     // Чтение данных не меняет.
-    return def?.type === 'command' ? this.lock.run(run) : run();
+    if (def?.type !== 'command') return run();
+    return this.locked(`${module}.${command.uc}`, run);
   }
 
   /**
@@ -230,6 +232,23 @@ export class App {
         Trace.forJob(record),
       ),
     };
+  }
+
+  /** Не дождалось — строка в логе: звать мог и не человек (D-PL-31). */
+  private async locked<T, E extends DomainError>(
+    action: string,
+    run: () => Promise<Result<T, E>>,
+  ): Promise<Result<T, E | DataBusy>> {
+    const since = performance.now();
+    const res = await this.lock.run(run);
+    if (!res.ok && res.error.code === DataErrors.BUSY.code) {
+      const waitedMs = Math.round(performance.now() - since);
+      const { logger } = this.context;
+      logger.warn(action, 'Данные заняты: действие не исполнялось', {
+        waitedMs,
+      });
+    }
+    return res;
   }
 
   private scheduler(module: AnyModuleDef): InProcJobScheduler {

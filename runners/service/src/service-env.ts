@@ -1,7 +1,13 @@
 import { type AppEnv, type EnvVars, RunnerEnv } from '@polis/assembly';
+import { IntakeKeys } from './intake-keys';
+import type { IntakeSpec } from './intake-server';
+
+/** Что сказать, когда приёма из сети нет. */
+export const INTAKE_OFF =
+  'Приём сессий по сети не включён: не задан INTAKE_PORT';
 
 /**
- * Окружение сервиса: то же, что у команды, и `APP_PORT`. Режим не задан —
+ * Окружение сервиса: то же, что у команды, `APP_PORT` и `INTAKE_*`. Режим не задан —
  * `production`: забытая настройка даёт отказ запуска, а не людей из файла.
  */
 export class ServiceEnv {
@@ -15,10 +21,25 @@ export class ServiceEnv {
 
   /** 0 — любой свободный: для проб. */
   port(): number {
-    const raw = this.vars.APP_PORT ?? '';
+    return this.portOf('APP_PORT');
+  }
+
+  /** Приём из сети; `INTAKE_PORT` не назван — выключен. */
+  intake(): IntakeSpec | undefined {
+    const { INTAKE_PORT, INTAKE_KEYS } = this.vars;
+    if (!INTAKE_PORT) return undefined;
+    const port = this.portOf('INTAKE_PORT');
+    if (!INTAKE_KEYS) {
+      throw new Error('INTAKE_KEYS: не заданы, а INTAKE_PORT назван');
+    }
+    return { port, keys: IntakeKeys.parse(INTAKE_KEYS) };
+  }
+
+  private portOf(name: string): number {
+    const raw = this.vars[name] ?? '';
     const port = Number(raw);
     if (!/^\d+$/.test(raw) || port > 65_535) {
-      throw new Error(`APP_PORT: «${raw}» — ожидается номер порта`);
+      throw new Error(`${name}: «${raw}» — ожидается номер порта`);
     }
     return port;
   }
