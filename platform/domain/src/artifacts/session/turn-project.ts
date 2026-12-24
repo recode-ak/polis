@@ -15,9 +15,9 @@ const WEIGHTS: Record<PathAction['kind'], number> = {
 /**
  * Место каждого хода — где у него наибольший вес действий. Без действий в
  * репозиториях — место прошлого хода, у первого — `before`; поровну — тоже
- * прошлое, если оно среди равных. Поровну, а прошлое — вне проектов: ход тоже
- * вне. Чужое место между частями файла не хранится, и иначе исход зависел бы
- * от того, где файл разрезан. Перенесено из chronicle
+ * прошлое, если оно среди равных, иначе — первое в ходе. Поровну с чужим, а
+ * прошлое — вне проектов: ход тоже вне. Чужое место между частями файла не
+ * хранится, и иначе исход зависел бы от того, где файл разрезан. Перенесено из chronicle
  * (`src/domain/turn-project.ts`), кроме последнего правила.
  */
 export function turnPlaces(
@@ -33,7 +33,7 @@ export function turnPlaces(
       return last;
     }
     const isOutside = last === null || !isProject(last);
-    last = leaders.length > 1 && isOutside ? null : first;
+    last = isOutside && !leaders.every(isProject) ? null : first;
     return last;
   });
 }

@@ -138,6 +138,23 @@ describe('TextCleaning', () => {
     });
   });
 
+  it.each([
+    'Authorization: Basic @',
+    '**Authorization:** Basic @',
+    "curl -H 'authorization: basic @' https://api.test",
+    '{"Authorization":"Basic @","n":1}',
+    String.raw`{\"Authorization\": \"Basic @\"}`,
+    "headers['Authorization'] = 'Basic @';",
+  ])('логин с паролем в заголовке: %s', (header) => {
+    // Выдуманные «vera:hunter» и «a:b»: со знаком «=» в конце и без цифр.
+    for (const pair of ['vera:hunter', 'a:b', 'vera:x9y8z']) {
+      expect(clean(header.replace('@', btoa(pair)))).toEqual({
+        text: header.replace('@', '[вырезано: пароль]'),
+        cut: [{ what: 'password', count: 1 }],
+      });
+    }
+  });
+
   it('закрытый ключ — целиком; оборванный — до конца текста', () => {
     expect(clean(`до ${KEY} после`)).toEqual({
       text: 'до [вырезано: ключ] после',
@@ -186,6 +203,8 @@ describe('TextCleaning', () => {
   it.each([
     'поле password: string, поле token: строка',
     'Пароль: придумай сам',
+    'Authorization: Basic authentication, как в Basic Internationalization2',
+    'Authorization: Basic <base64>',
     'пароль рядом с именем: `ИМЯ=…`',
     '**Пароль:** придумай сам',
     '**Token:** expires soon',
@@ -270,6 +289,7 @@ describe('TextCleaning', () => {
     '-----BEGIN PRIVATE KEY',
     'sk-ghp_AKIA',
     'bearer ',
+    'authorization: basic ',
     '://a:',
     '://aaaa',
     'token=',
