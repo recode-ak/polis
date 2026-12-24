@@ -82,7 +82,7 @@ export class GetProjectWorkUc extends UseCaseFromDef<
         })),
       })),
       people: summary.people.map((personId) => names.person(personId)),
-      running: live.running,
+      running: ProjectWork.isRunning(last, live, this.now()),
       movedAt: ProjectWork.movedAt(last, live),
       waiting: live.waiting,
     });

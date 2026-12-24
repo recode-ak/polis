@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { testUuid } from 'dmg-core/testing';
+import { expectOk, testUuid } from 'dmg-core/testing';
 import type { WorkAr } from './work.ar';
 import { at, HOUR, MINUTE, OLEG, said, turn, work } from './work.ar.fixture';
 import { type Period, WorkTime } from './work-time';
@@ -97,6 +97,13 @@ describe('WorkTime: два проекта', () => {
     const theirs = work('b', [said(5, 6)], other);
     expect(minutes([mine], [theirs])).toMatchObject({ human: 15, shared: 10 });
     expect(minutes([theirs], [mine])).toMatchObject({ human: 15, shared: 10 });
+  });
+
+  it('скрытая запись другого проекта — тоже общее время', () => {
+    const mine = work('a', [said(0, 3)]);
+    const secret = work('b', [said(5, 6)], other);
+    expectOk(secret.hide(at(30)));
+    expect(minutes([mine], [secret]).shared).toBe(10);
   });
 
   it('чужое время, работа агента и единственная реплика — не общее', () => {

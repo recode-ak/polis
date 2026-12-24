@@ -1,9 +1,13 @@
 import { ComparedName } from '@polis/kernel';
 import type { Timestamp } from 'dmg-core';
+import { Spans } from './spans';
 import type { WorkAr } from './work.ar';
 import { type Period, WorkTime } from './work-time';
 
 type Told = NonNullable<ReturnType<WorkAr['told']>>;
+
+/** Движение не старше этого — работа идёт. */
+const RUNNING_MS = 15 * 60_000;
 
 /** Тема: имя и затор — от последней записи, записи — новые сверху. */
 export type ProjectTopic = Pick<Told, 'topic' | 'blocker'> & {
@@ -11,15 +15,32 @@ export type ProjectTopic = Pick<Told, 'topic' | 'blocker'> & {
 };
 
 /**
- * Работа проекта за промежуток. `works` — записи, чьё время в него попало,
+ * У записи в промежутке есть время или конец. Охватить его краями мало: после
+ * дней без сети один кусок покрывает и пустой день.
+ */
+const isWithin = (
+  work: WorkAr,
+  { from = 0, to = Number.POSITIVE_INFINITY }: Period,
+) => {
+  const busy = Spans.of([...work.turns(), ...work.replies()]);
+  const isEnded = work.endedAt >= from && work.endedAt < to;
+  return isEnded || busy.within(Spans.of([{ from, to }])).total > 0;
+};
+
+/**
+ * Работа проекта за промежуток. `found` — записи, чей охват его касается,
  * новые сверху; `elsewhere` — записи тех же людей в других проектах.
  */
 export class ProjectWork {
+  private readonly works: readonly WorkAr[];
+
   constructor(
-    private readonly works: readonly WorkAr[],
+    found: readonly WorkAr[],
     private readonly elsewhere: readonly WorkAr[],
     private readonly period: Period,
-  ) {}
+  ) {
+    this.works = found.filter((work) => isWithin(work, period));
+  }
 
   /** Всё, что сводка знает из записей; `people` — номера людей. */
   summary() {
@@ -49,6 +70,19 @@ export class ProjectWork {
       (at) => at !== undefined,
     );
     return moves.length > 0 ? Math.max(...moves) : undefined;
+  }
+
+  /**
+   * Идёт ли: движение видят «Артефакты», или записанная работа кончилась не
+   * дальше 15 минут от `at`. В обе стороны: её конец — по часам машины.
+   */
+  static isRunning(
+    last: WorkAr | undefined,
+    live: { readonly running: boolean },
+    at: Timestamp,
+  ): boolean {
+    if (live.running) return true;
+    return last !== undefined && Math.abs(at - last.endedAt) <= RUNNING_MS;
   }
 
   private timeOf(works: readonly WorkAr[]) {

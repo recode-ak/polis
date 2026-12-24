@@ -218,6 +218,24 @@ describe('приём любой сессии', () => {
     expect(await works()).toMatchObject([work]);
   });
 
+  it('копия чужой сессии pi в каталог проекта: чужих ходов и слов нет', async () => {
+    const words = 'чужая-история-7d3';
+    const history =
+      piHuman(0, words) + piEdit(1, 'src/a.ts') + piHuman(2, words);
+    // Заголовок копии моложе истории, а каталог в нём — уже проекта.
+    const header = JSON.parse(piHead('p-9'));
+    const timestamp = new Date(START + 9 * MINUTE).toISOString();
+    const head = JSON.stringify({ ...header, timestamp, cwd: '/w/polis' });
+    const copy = new Client('p-9', 'p-9.jsonl', 'pi', `${head}\n`);
+    const taken = await copy.send(`${head}\n${history}`);
+    expect(taken).toMatchObject({ turns: [], dropped: { known: 0 } });
+    now += 30 * MINUTE;
+    await copy.send();
+    await app.runJobs();
+    expect(await works()).toEqual([]);
+    expect(JSON.stringify(saved())).not.toContain(words);
+  });
+
   it('ход на 40 МБ частями до 8 МБ — один ход', async () => {
     const client = new Client('s-1');
     await client.send(human(0, 'начни') + agent(1, 'первое'));
@@ -332,7 +350,10 @@ describe('приём любой сессии', () => {
 
   it('незаконченного хода нет ни в базе, ни в журнале, ни в логе, а движение видно', async () => {
     const words = 'слова-ничейного-хода-4c7';
-    const client = new Client('s-1');
+    // У pi в `head` — полный путь каталога: в журнал не идёт и он.
+    const launch = '/w/каталог-из-head-9b2';
+    const head = JSON.stringify({ type: 'session', cwd: launch });
+    const client = new Client('s-1', 's-1.jsonl', 'claude-code', head);
     const { next } = await client.send(human(0, words) + agent(1, words));
     now += 5 * MINUTE;
     const more = await client.send(agent(2, words, 'alien'));
@@ -364,8 +385,9 @@ describe('приём любой сессии', () => {
     ].join('\n');
     // Поиск видит то, что быть должно.
     expect(places).toContain('acceptSessionPart');
-    for (const word of [words, Buffer.from(words).toString('latin1')]) {
+    for (const word of [words, launch]) {
       expect(places).not.toContain(word);
+      expect(places).not.toContain(Buffer.from(word).toString('latin1'));
     }
   });
 });

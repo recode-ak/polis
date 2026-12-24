@@ -13,6 +13,8 @@ import {
   work,
 } from './work.ar.fixture';
 
+type Turns = Parameters<typeof work>[1][number][];
+
 const text = (topic: string, phrase: string, blocker?: string) => ({
   text: { topic, phrase, ...(blocker && { blocker }) },
 });
@@ -114,5 +116,52 @@ describe('ProjectWork: остальное', () => {
     ];
     expect(new ProjectWork(works, [], { to }).summary().late).toBe(2);
     expect(new ProjectWork(works, [], {}).summary().late).toBe(0);
+  });
+});
+
+describe('ProjectWork: чьи записи в промежутке', () => {
+  const asked = (
+    from: number,
+    to: number,
+    works: ReturnType<typeof work>[],
+  ) => {
+    const period = { from: at(from), to: at(to) };
+    return new ProjectWork(works, [], period).summary();
+  };
+
+  it('охватывает промежуток краями: ни людей, ни late, ни скрытого', () => {
+    const around = work('a', [said(0, 1, { next: 40 }), said(40, 41)]);
+    const hidden = work('h', [turn(0, 1), turn(40, 41)], { personId: OLEG });
+    expectOk(hidden.hide(at(50)));
+    // И ровно в конец часа: реплика на нулевой минуте кончается на 15-й.
+    for (const [from, to] of [
+      [20, 30],
+      [15, 40],
+    ] as const) {
+      expect(asked(from, to, [around, hidden])).toMatchObject({
+        topics: [],
+        people: [],
+        hidden: undefined,
+        late: 0,
+      });
+    }
+  });
+
+  it('есть время или конец в промежутке — запись считается', () => {
+    const people = (from: number, to: number, ...turns: Turns) =>
+      asked(from, to, [work('a', turns)]).people;
+    // Только час человека: ход кончился раньше, конец записи — позже.
+    expect(people(5, 10, said(0, 1, { next: 40 }), said(40, 41))).toEqual([
+      ANN,
+    ]);
+    // Только работа агента.
+    expect(people(5, 10, turn(0, 7), turn(40, 41))).toEqual([ANN]);
+    // Кончилась ровно в `from`: времени нет, фраза — здесь.
+    expect(people(7, 10, turn(0, 7))).toEqual([ANN]);
+    expect(people(7, 10, turn(0, 1), turn(7, 7))).toEqual([ANN]);
+    expect(people(0, 7, turn(7, 9))).toEqual([]);
+    // Конец в `to` не входит; кончилась раньше, а час доходит ровно до `from`.
+    expect(people(3, 7, turn(0, 1), turn(7, 7))).toEqual([]);
+    expect(people(15, 20, said(0, 1))).toEqual([]);
   });
 });
