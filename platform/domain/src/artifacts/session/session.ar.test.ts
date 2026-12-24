@@ -380,13 +380,34 @@ describe('SessionAr.accept: поровну', () => {
     for (const dirs of [
       ['polis', 'alien'],
       ['alien', 'polis'],
-      ['polis', 'school'],
     ] as const) {
       const rows = [said(0), work(1, 'alien'), ...both(2, ...dirs), said(4)];
       const [one, many] = cuts(rows);
       expect(one).toEqual([]);
       expect(many).toEqual([]);
     }
+  });
+
+  it('одни проекты после чужого хода — первый из них, как ни режь файл', () => {
+    for (const [dirs, owner] of [
+      [['polis', 'school'], POLIS],
+      [['school', 'polis'], SCHOOL],
+    ] as const) {
+      const rows = [said(0), work(1, 'alien'), ...both(2, ...dirs), said(4)];
+      const [one, many] = cuts(rows);
+      expect(one?.[0]).toEqual(['l2', owner]);
+      expect(many).toEqual(one as never);
+    }
+  });
+
+  it('первый ход, запуск вне проектов: свои поровну — первый, с чужим — вне', () => {
+    const taken = (...dirs: ('polis' | 'school' | 'alien')[]) =>
+      take(
+        newSession(),
+        new SampleFile([...both(0, ...dirs), said(4)], '/tmp').part(),
+      ).turns;
+    expect(taken('school', 'polis')).toEqual([{ projectId: SCHOOL, count: 1 }]);
+    expect(taken('polis', 'alien')).toEqual([]);
   });
 
   it('после хода проекта — его же, как ни режь файл', () => {

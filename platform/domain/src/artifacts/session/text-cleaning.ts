@@ -97,6 +97,12 @@ const SECRETS: readonly Secret[] = [
     pattern: /(bearer\s{1,3})[\w.~+/=-]{16,}/gi,
   },
   {
+    // Логин с паролем в base64; слово строчными — речь: «Basic authentication».
+    what: 'password',
+    pattern: /(authorization[^\w\n]{1,10}basic\s{1,3})[\w+/-]{4,}={0,2}/gi,
+    unless: /^[a-z]+$/,
+  },
+  {
     what: 'password',
     pattern: /(:\/\/[^\s/:@]{0,100}:)[^\s/@]{1,200}(?=@)/g,
   },

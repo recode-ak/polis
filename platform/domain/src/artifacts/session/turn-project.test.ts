@@ -43,14 +43,22 @@ describe('turnPlaces', () => {
     expect(places([both], 'c')).toEqual(['a']);
   });
 
-  it('поровну после чужого или ниоткуда — вне проектов', () => {
-    const both = [act('a', 'read'), act('b', 'read')];
+  it('поровну с чужим после чужого или ниоткуда — вне проектов', () => {
     const mixed = [act('a', 'read'), act('x', 'read')];
-    expect(places([both, mixed], null)).toEqual([null, null]);
-    expect(places([both, mixed], 'y')).toEqual([null, null]);
+    const three = [act('b', 'read'), ...mixed];
+    expect(places([mixed, three], null)).toEqual([null, null]);
+    expect(places([mixed, three], 'y')).toEqual([null, null]);
     expect(places([mixed], 'x')).toEqual(['x']);
     // Одно место тяжелее — прошлое не важно.
     expect(places([[act('a', 'edit'), act('x', 'read')]], 'x')).toEqual(['a']);
     expect(places([mixed], 'a')).toEqual(['a']);
+  });
+
+  it('поровну одни проекты после чужого или ниоткуда — первый в ходе', () => {
+    const [a, b] = [act('a', 'read'), act('b', 'read')];
+    for (const before of ['x', null]) {
+      expect(places([[a, b]], before)).toEqual(['a']);
+      expect(places([[b, a]], before)).toEqual(['b']);
+    }
   });
 });
