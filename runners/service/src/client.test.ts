@@ -659,6 +659,38 @@ describe('репозитории машины', () => {
     expect(await works()).toMatchObject([{ startedAt: START }]);
   });
 
+  it('псевдоним ssh — настоящим хостом; незнакомое имя остаётся', async () => {
+    write(
+      '.ssh/config',
+      [
+        'Host work github.com-work',
+        '  HostName host.test',
+        '  User someone',
+        'Host *',
+        '  Port 2222',
+      ].join('\n'),
+    );
+    init('a', 'work:recode/a.git');
+    init('b', 'git@github.com-work:recode/b.git');
+    init('c', 'ssh://git@work/recode/c.git');
+    init('d', 'git@other.test:recode/d.git');
+    init('e', 'https://work/recode/e.git');
+    init('f', 'other.test:recode/f.git');
+    await pass();
+    write(S1, human(0, 'раз'));
+
+    await pass({ repos: ['a', 'b', 'c', 'd', 'e', 'f'].map(repo) });
+
+    expect(sent[0]?.repos.map((pair) => pair.repo)).toEqual([
+      'git@host.test:recode/a.git',
+      'git@host.test:recode/b.git',
+      'ssh://host.test/recode/c.git',
+      'git@other.test:recode/d.git',
+      'https://work/recode/e.git',
+      'git@other.test:recode/f.git',
+    ]);
+  });
+
   it('больше двухсот — первые двести по пути и строка в журнал', async () => {
     const name = (i: number) => String(i).padStart(3, '0');
     for (let i = 200; i >= 0; i--) {

@@ -229,6 +229,54 @@ describe('SessionSqliteRepo: на диске', () => {
   });
 });
 
+describe('SessionSqliteRepo: проверка всех записей', () => {
+  /** Две записи; вторую подменяют: проверка должна дойти и до неё. */
+  const two = async (state?: Uint8Array) => {
+    const repo = new SessionSqliteRepo(file());
+    await repo.save(accept(fresh(U1), 'a'));
+    await repo.save(accept(fresh(U2), 'b'));
+    if (state) {
+      new Database(file()).run('UPDATE session SET state = ? WHERE uuid = ?', [
+        state,
+        U2,
+      ]);
+    }
+    return repo;
+  };
+  const failure = (repo: SessionSqliteRepo) =>
+    repo.checkRecords().then(
+      () => 'прочлись',
+      (reason: Error) => Bun.inspect(reason),
+    );
+
+  it('база есть — прочитаны все записи', async () => {
+    await two();
+    expect(await new SessionSqliteRepo(file()).checkRecords()).toBe(2);
+  });
+
+  it('базы нет — ноль, и она не появляется', async () => {
+    const repo = new SessionSqliteRepo(file());
+    expect(await repo.checkRecords()).toBe(0);
+    expect(existsSync(file())).toBe(false);
+  });
+
+  it('запись повреждена — отказ называет её, но не слова', async () => {
+    const said = await failure(await two(Buffer.from(WORDS)));
+    expect(said).toContain(U2);
+    expect(said).toContain('запись повреждена');
+    expect(said).not.toContain(WORDS);
+  });
+
+  it('запись не по схеме — отказ называет поле, но не слова', async () => {
+    const row = { ...accept(fresh(U2), 'b').snapshot(), files: WORDS };
+    const state = Bun.zstdCompressSync(JSON.stringify(row));
+    const said = await failure(await two(state));
+    expect(said).toContain(U2);
+    expect(said).toContain('не по схеме — files');
+    expect(said).not.toContain(WORDS);
+  });
+});
+
 describe.each([
   ['настоящий', () => new SessionSqliteRepo(file())],
   ['фейк', () => new SessionRepoFake()],

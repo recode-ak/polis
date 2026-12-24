@@ -51,13 +51,18 @@ dependencies() {
   "$BUN" install --frozen-lockfile
 }
 
-# Прежний код не читает новых видов записей. О проектах /health не скажет.
+# Прежний код не читает новых видов записей. О проектах и базах /health не
+# скажет. Базы — по записи: за год их в память не взять.
 readable() {
   "$BUN" -e '
+import { SessionSqliteRepo } from "./backend/artifacts/src/index.ts";
+import { WorkSqliteRepo } from "./backend/labor/src/index.ts";
 import { PolisJsonRepo } from "./backend/polis/src/index.ts";
 import { ProjectJsonRepo } from "./backend/projects/src/index.ts";
 await new PolisJsonRepo("data/polis.polis.json").findAll();
-await new ProjectJsonRepo("data/projects.project.json").findAll();'
+await new ProjectJsonRepo("data/projects.project.json").findAll();
+await new SessionSqliteRepo("data/artifacts.db").checkRecords();
+await new WorkSqliteRepo("data/labor.db").checkRecords();'
 }
 
 # Не «кто-то ответил на порту», а «порт держит наш процесс, и компании — из
@@ -108,7 +113,7 @@ install() {
   local previous="$1"
   # Отдельным процессом: внутри `||` bash не остановился бы на первой ошибке.
   bash scripts/deploy.sh --dependencies || give_back "$previous" "зависимости не встали"
-  readable || give_back "$previous" "эта версия не читает данные: она старее их или файл испорчен (docs/guides/deploy.md, «Данных не стало»)"
+  readable || give_back "$previous" "эта версия не читает данные: она старее их или файл испорчен (docs/guides/deploy.md, «Данных не стало»; назван номер сессии или записи работы — sessions.md, «Разбор»)"
   mkdir -p data
   pm2 startOrRestart pm2.config.cjs --update-env >/dev/null || give_back "$previous" "pm2 не запустил сервис"
   for _ in 1 2 3 4 5 6 7 8 9 10; do

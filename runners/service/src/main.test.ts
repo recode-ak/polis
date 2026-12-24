@@ -225,7 +225,7 @@ describe('запуск и остановка', () => {
       await Bun.write(join(broken, 'polis.polis.json'), '[{');
       try {
         const cases: [Vars, string][] = [
-          [{ APP_PORT: '' }, 'APP_PORT: «»'],
+          [{ APP_PORT: '' }, 'APP_PORT: ожидается номер порта'],
           [{ APP_MODE: '' }, 'USERS_URL: в production нужен адрес'],
           [{ APP_DATA_DIR: missing }, `Каталога данных нет: ${missing}`],
           [{ APP_DATA_DIR: broken }, `Файл компаний не читается: ${broken}`],

@@ -46,6 +46,24 @@ export abstract class SqliteRepo<
     return this.found('WHERE uuid = ?', uuid)[0];
   }
 
+  /**
+   * Все записи по одной проходят распаковку и схему; ответ — сколько их. Так
+   * выкатка узнаёт, читает ли эта версия лежащее, не держа его в памяти.
+   * Базы нет — 0, и она не появляется.
+   */
+  async checkRecords(): Promise<number> {
+    if (this.absent()) return 0;
+    const rows = this.open()
+      .query<Row, []>(`SELECT uuid, state FROM ${this.aggregate.name}`)
+      .iterate();
+    let checked = 0;
+    for (const row of rows) {
+      this.restored(row);
+      checked++;
+    }
+    return checked;
+  }
+
   /** Столбцы записи, кроме `uuid`, `version` и `state`. */
   protected abstract columns(ar: A): SqliteColumns;
 
@@ -73,13 +91,17 @@ export abstract class SqliteRepo<
 
   /** Агрегаты по условию; базы ещё нет — и их нет, заводить её незачем. */
   protected found(where: string, ...params: SQLQueryBindings[]): A[] {
-    if (this.filePath !== MEMORY && !existsSync(this.filePath)) return [];
+    if (this.absent()) return [];
     return this.open()
       .query<Row, SQLQueryBindings[]>(
         `SELECT uuid, state FROM ${this.aggregate.name} ${where}`,
       )
       .all(...params)
       .map((row) => this.restored(row));
+  }
+
+  private absent(): boolean {
+    return this.filePath !== MEMORY && !existsSync(this.filePath);
   }
 
   /** Сколько строк записано: ни одной — версия не та или место занято. */

@@ -38,7 +38,7 @@ describe('ServiceEnv', () => {
     'порт %p — отказ настройки',
     (raw) => {
       expect(() => new ServiceEnv({ APP_PORT: raw }).port()).toThrow(
-        `APP_PORT: «${raw ?? ''}» — ожидается номер порта`,
+        'APP_PORT: ожидается номер порта',
       );
     },
   );
@@ -58,7 +58,7 @@ describe('ServiceEnv', () => {
 
     it('порт негодный или ключей нет — отказ настройки', () => {
       expect(() => intake({ INTAKE_PORT: 'x', INTAKE_KEYS: KEYS })).toThrow(
-        'INTAKE_PORT: «x» — ожидается номер порта',
+        'INTAKE_PORT: ожидается номер порта',
       );
       for (const vars of [{}, { INTAKE_KEYS: '' }]) {
         expect(() => intake({ INTAKE_PORT: '4531', ...vars })).toThrow(
