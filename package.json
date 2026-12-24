@@ -4,8 +4,12 @@
   "dependencies": {
     "@polis/kernel": "file:./platform/kernel",
     "@polis/domain": "file:./platform/domain",
+    "@polis/be-app": "file:./backend/app",
     "@polis/be-polis": "file:./backend/polis",
-    "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.1"
+    "@polis/be-projects": "file:./backend/projects",
+    "@polis/be-artifacts": "file:./backend/artifacts",
+    "@polis/be-labor": "file:./backend/labor",
+    "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.2"
   },
   "peerDependencies": {
     "dmg-core": ">=0.30.0",
@@ -19,7 +23,7 @@
     "typescript": "^7.0.2",
     "@types/bun": "latest"
   },
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "workspaces": [
     "platform/*",
@@ -29,6 +33,8 @@
   ],
   "exports": {
     "./polis": "./connect/src/polis.ts",
+    "./projects": "./connect/src/projects.ts",
+    "./labor": "./connect/src/labor.ts",
     "./connect": "./connect/src/index.ts"
   },
   "files": [
@@ -37,9 +43,20 @@
     "platform/kernel/package.json",
     "platform/domain/src/polis",
     "platform/domain/src/user",
+    "platform/domain/src/projects",
+    "platform/domain/src/artifacts",
+    "platform/domain/src/labor",
     "platform/domain/package.json",
+    "backend/app/src",
+    "backend/app/package.json",
     "backend/polis/src",
     "backend/polis/package.json",
+    "backend/projects/src",
+    "backend/projects/package.json",
+    "backend/artifacts/src",
+    "backend/artifacts/package.json",
+    "backend/labor/src",
+    "backend/labor/package.json",
     "docs/guides/connect.md",
     "CHANGELOG.md",
     "!**/*.test.ts",

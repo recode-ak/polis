@@ -1,0 +1,74 @@
+import { PersonVo } from '@polis/kernel';
+import { F } from 'dmg-core';
+import * as v from 'valibot';
+import {
+  ProjectFields,
+  ProjectStanding,
+  ProjectState,
+  StageFields,
+} from './project.state';
+import { wordsVo } from './project-texts';
+
+const ClosingVo = v.object({
+  by: v.pipe(PersonVo, v.description('Кто закрыл')),
+  at: F.timestamp('закрытия'),
+  reason: v.pipe(
+    v.optional(wordsVo(ProjectFields.reason, 'Почему остановили')),
+    v.description('Почему остановили; нет — проект выполнен'),
+  ),
+});
+
+const ProgressVo = v.object({
+  accepted: F.int('Сколько стадий принято'),
+  total: F.int('Сколько стадий в плане'),
+  submitted: F.int('Сколько сдано и ждёт приёмки'),
+  started: F.int('Сколько идёт'),
+  addedAfterStart: F.int(
+    'Сколько стадий добавили после начала первой, считая убранные; части разделённых не в счёт',
+  ),
+  removed: F.int('Сколько стадий убрали из плана'),
+  split: F.int('Сколько стадий разделили на части'),
+  dueMoves: F.int(
+    'Сколько раз переносили или снимали срок у всех стадий, и у ушедших; назвать впервые — не перенос; срок самого проекта — отдельно',
+  ),
+});
+
+/** Что о проекте говорят и список, и он сам. */
+export const ProjectSummaryFields = {
+  projectId: ProjectState.entries.uuid,
+  name: ProjectFields.name,
+  customer: ProjectFields.customer,
+  manager: v.pipe(PersonVo, v.description('Ведущий проекта')),
+  managerLeft: F.boolean(
+    'Ведущий вышел из компании: менять проект он уже не может',
+  ),
+  state: ProjectStanding,
+  closed: v.pipe(
+    v.optional(ClosingVo),
+    v.description('Кто и когда закрыл проект; нет — открыт'),
+  ),
+  due: ProjectFields.due,
+  firstDue: v.pipe(
+    StageFields.due,
+    v.description(
+      'Первый названный срок проекта; остаётся, даже когда срок сняли; нет — срок не называли',
+    ),
+  ),
+  dueMoves: F.int(
+    'Сколько раз переносили или снимали срок самого проекта; назвать впервые — не перенос. Кто и почему — в истории',
+  ),
+  progress: v.pipe(
+    ProgressVo,
+    v.description('Счёт стадий: принято из скольких — и перемен плана'),
+  ),
+  lastMoveAt: v.pipe(
+    v.optional(F.timestamp('последнего хода')),
+    v.description(
+      'Когда последний раз начали, сдали, вернули или приняли стадию; нет — хода не было. Правка плана не в счёт, работу внутри стадии не показывает',
+    ),
+  ),
+  lastAcceptedAt: v.pipe(
+    v.optional(F.timestamp('последней приёмки')),
+    v.description('Когда последний раз приняли стадию; нет — не принимали'),
+  ),
+};
