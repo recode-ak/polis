@@ -1,4 +1,12 @@
-import { beforeEach, describe, expect, it } from 'bun:test';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+  spyOn,
+} from 'bun:test';
 import { PolisModuleDef } from '@polis/domain/polis/contract';
 import { ProjectsModuleDef } from '@polis/domain/projects/contract';
 import { GuestCaller, UserCaller } from 'dmg-core';
@@ -22,11 +30,12 @@ const LEADER = testUuid('nurbolat');
 const people = [person({ uuid: LEADER, name: 'Нурболат', telegramId: 1001 })];
 
 const dir = useTempDir('app-lock-');
-const newApp = () =>
+const newApp = (logger = new MemoryLogger()) =>
   new App(
     { mode: 'test', dataDir: dir().path, users: { people } },
-    { bus: new AwaitingBus(), logger: new MemoryLogger() },
+    { bus: new AwaitingBus(), logger },
   );
+afterEach(() => jest.restoreAllMocks());
 
 type Module = typeof PolisModuleDef | typeof ProjectsModuleDef;
 
@@ -75,6 +84,40 @@ describe('каталог занят другим', () => {
     expectOk(await second);
     expect(await list(app)).toEqual(['dev', 'u7']);
   });
+});
+
+it('не дождалось — DATA_BUSY, в логе какое действие и сколько ждало; прошло — строки нет', async () => {
+  const logger = new MemoryLogger();
+  const app = newApp(logger);
+  const register = (name: string) =>
+    act(app, PolisModuleDef, 'registerPolis', { name });
+  expectOk(await register('u7'));
+  expectErr(await register('u7'), 'POLIS_NAME_TAKEN');
+  expect(logger.records).toEqual([]);
+
+  const finish = Promise.withResolvers<void>();
+  const other = new DataLock(dir().path).run(async () => {
+    await finish.promise;
+    return { ok: true, value: undefined };
+  });
+  // Срок замка — 10 с: часы идут по 6 с за взгляд.
+  let now = 0;
+  spyOn(performance, 'now').mockImplementation(() => {
+    now += 6000;
+    return now;
+  });
+  expectErr(await register('dev'), 'DATA_BUSY');
+  finish.resolve();
+  await other;
+
+  const [said, ...others] = logger.records;
+  expect(others).toEqual([]);
+  expect(said).toMatchObject({
+    level: 'warn',
+    source: 'polis.registerPolis',
+    message: 'Данные заняты: действие не исполнялось',
+  });
+  expect(said?.meta?.waitedMs).toBeGreaterThanOrEqual(10_000);
 });
 
 describe('два действия разом', () => {
