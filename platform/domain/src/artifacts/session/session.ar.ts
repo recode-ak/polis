@@ -6,6 +6,8 @@ import {
   type Result,
   type Timestamp,
 } from 'dmg-core';
+import { type LiveProject, liveProjects } from './live-work';
+import type { ToldTopic } from './past-topics';
 import type { AcceptedPart, ParsedWork } from './session.ar.types';
 import { SessionErrors } from './session.errors';
 import {
@@ -22,6 +24,8 @@ import {
   turnKey,
 } from './session-part';
 import type { SessionSource } from './session-part.types';
+import { onlyReply, takeTurns } from './session-replies';
+import { eraseWords, hasWords } from './session-words';
 import { TextCleaning } from './text-cleaning';
 import { WorkTalk } from './work-talk';
 
@@ -110,14 +114,17 @@ export class SessionAr extends Aggregate<typeof SessionArDef> {
         file: part.file,
         kept,
         seen: grown ? { to: part.end, at } : was.seen,
-        projectId: turns.length > 0 ? turns.at(-1)?.projectId : was?.projectId,
+        projectId:
+          turns.length > 0
+            ? turns.at(-1)?.projectId
+            : part.projectBefore(was?.projectId),
       };
       this.change(at, (draft) => {
         draft.files = [
           ...draft.files.filter((other) => other.file !== part.file),
           file,
         ];
-        draft.turns.push(...taken);
+        takeTurns(draft, turns, taken);
         return ok();
       });
     }
@@ -202,9 +209,35 @@ export class SessionAr extends Aggregate<typeof SessionArDef> {
     });
   }
 
+  /** Темы, которые назвала модель, и когда. */
+  told(): readonly ToldTopic[] {
+    return this.state.chunks.flatMap(({ projectId, parsed }) =>
+      parsed?.text
+        ? [{ projectId, topic: parsed.text.topic, at: parsed.at }]
+        : [],
+    );
+  }
+
+  /** Где работа ещё идёт или ждёт записи. */
+  inFlight(): readonly LiveProject[] {
+    return liveProjects(this.state);
+  }
+
+  /** Стирает слова куска: реплики, ответы, итог разбора. Время остаётся. */
+  erased(chunkId: string, at: Timestamp): ChunkResult {
+    const chunk = this.state.chunks.find(({ uuid }) => uuid === chunkId);
+    if (!chunk) return SessionErrors.CHUNK_NOT_FOUND.err({ workId: chunkId });
+    if (!hasWords(this.state, chunk)) return ok();
+    return this.change(at, (draft) => {
+      eraseWords(draft, chunkId);
+      return ok();
+    });
+  }
+
   /** Разобранное, которого «Труд» ещё не записал. */
   unrecorded(): readonly ParsedWork[] {
     const { uuid: sessionId, personId, agent, chunks } = this.state;
+    const only = onlyReply(this.state);
     return chunks.flatMap((chunk) => {
       const { uuid: workId, projectId, parsed, recordedAt } = chunk;
       if (!parsed || recordedAt !== undefined) return [];
@@ -213,11 +246,12 @@ export class SessionAr extends Aggregate<typeof SessionArDef> {
       return [
         {
           ...{ sessionId, workId, personId, projectId, agent },
-          turns: turns.map(({ startedAt, endedAt, nextReplyAt, reply }) => ({
-            startedAt,
-            endedAt,
-            nextReplyAt,
-            reply: reply?.source,
+          turns: turns.map((turn) => ({
+            startedAt: turn.startedAt,
+            endedAt: turn.endedAt,
+            nextReplyAt: turn.nextReplyAt,
+            reply: turn.reply?.source,
+            ...(turn === only && { onlyReply: true as const }),
           })),
           parsedAt,
           ...result,

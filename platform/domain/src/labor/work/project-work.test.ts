@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'bun:test';
+import { expectOk, testUuid } from 'dmg-core/testing';
+import { ProjectWork } from './project-work';
+import {
+  ANN,
+  at,
+  HOUR,
+  MINUTE,
+  OLEG,
+  said,
+  T0,
+  turn,
+  work,
+} from './work.ar.fixture';
+
+const text = (topic: string, phrase: string, blocker?: string) => ({
+  text: { topic, phrase, ...(blocker && { blocker }) },
+});
+
+describe('ProjectWork: темы', () => {
+  const works = [
+    work('d', [turn(40, 50)], { ...text('Меню', 'короче'), stage: 2 }),
+    work('c', [turn(30, 35)], text(' вход ', 'войти можно')),
+    work('b', [turn(20, 25)], { text: undefined }),
+    work('a', [turn(0, 10)], text('Вход', 'нашли причину', 'ждём адрес')),
+  ];
+
+  it('по темам, новые сверху; имя и затор — от последней записи темы', () => {
+    const { topics } = new ProjectWork(works, [], {}).summary();
+    expect(topics).toEqual([
+      {
+        topic: 'Меню',
+        blocker: undefined,
+        works: [
+          {
+            workId: testUuid('d'),
+            endedAt: at(50),
+            phrase: 'короче',
+            stage: 2,
+          },
+        ],
+      },
+      {
+        topic: ' вход ',
+        blocker: undefined,
+        works: [
+          {
+            workId: testUuid('c'),
+            endedAt: at(35),
+            phrase: 'войти можно',
+            stage: undefined,
+          },
+          {
+            workId: testUuid('a'),
+            endedAt: at(10),
+            phrase: 'нашли причину',
+            stage: undefined,
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('затор последней виден; решённый раньше — нет', () => {
+    const [, , , first] = works;
+    if (!first) throw new Error('нет записи');
+    const { topics } = new ProjectWork([first], [], {}).summary();
+    expect(topics[0]?.blocker).toBe('ждём адрес');
+  });
+
+  it('фраза — в промежутке, где работа кончилась; время — и в другом', () => {
+    const one = (from: number, to: number) => {
+      const period = { from: at(from), to: at(to) };
+      const found = new ProjectWork([works[0] as never], [], period).summary();
+      return [found.topics.length, found.time.agents / MINUTE];
+    };
+    expect(one(0, 50)).toEqual([0, 10]);
+    expect(one(45, 51)).toEqual([1, 5]);
+    expect(one(50, 60)).toEqual([1, 0]);
+  });
+});
+
+describe('ProjectWork: остальное', () => {
+  const secret = work('h', [said(20, 60), turn(80, 90)], { personId: OLEG });
+  expectOk(secret.hide(at(100)));
+
+  it('скрытое — отдельно: сколько записей и времени; в общем оно тоже', () => {
+    const [open, more] = [work('a', [said(0, 3)]), work('b', [turn(0, 3)])];
+    const summary = new ProjectWork([secret, open, more], [], {}).summary();
+    expect(summary.topics.map(({ topic }) => topic)).toEqual(['Вход']);
+    expect(summary.hidden).toEqual({
+      works: 1,
+      time: {
+        human: 15 * MINUTE,
+        replies: 1,
+        remote: 0,
+        shared: 0,
+        agents: 35 * MINUTE,
+      },
+    });
+    expect(summary.time.human).toBe(30 * MINUTE);
+    expect(summary.people).toEqual([OLEG, ANN]);
+    expect(new ProjectWork([open], [], {}).summary().hidden).toBeUndefined();
+  });
+
+  it('записано или поправлено не раньше конца промежутка — названо числом', () => {
+    const to = T0 + 2 * HOUR;
+    const retimed = work('c', [said(0, 3)]);
+    expectOk(retimed.retimed([said(0, 3, { next: 9 })], to));
+    const works = [
+      retimed,
+      work('b', [turn(0, 9)], {}, to),
+      work('a', [turn(0, 9)], {}, to - 1),
+    ];
+    expect(new ProjectWork(works, [], { to }).summary().late).toBe(2);
+    expect(new ProjectWork(works, [], {}).summary().late).toBe(0);
+  });
+});

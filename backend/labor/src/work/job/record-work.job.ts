@@ -4,9 +4,11 @@ import {
 } from '@polis/domain/artifacts/contract';
 import {
   type LaborModuleDef,
+  ProjectStages,
   RecordWorkJobDef,
   WorkAr,
 } from '@polis/domain/labor';
+import { GetProjectUcDef } from '@polis/domain/projects/contract';
 import { type OutputOf, ok, type Trace } from 'dmg-core';
 import {
   JobFromDef,
@@ -37,7 +39,7 @@ export class RecordWorkJob extends JobFromDef<
       throw new Error(`Разобранное не прочесть: ${parsed.error.code}`);
     }
     const recorded = await job.forEach(parsed.value, (work, uow) =>
-      this.record(work, uow),
+      this.record(work, uow, trace),
     );
     const confirmed = await job.forEach(parsed.value, (work) =>
       this.confirm(work, trace),
@@ -48,11 +50,30 @@ export class RecordWorkJob extends JobFromDef<
     };
   }
 
-  /** Запись уже есть — прошлый проход не успел подтвердить. */
-  private async record({ workId, ...work }: Parsed, uow: UnitOfWork) {
+  /**
+   * Запись уже есть — прошлый проход не успел подтвердить или поправилось
+   * время ходов: меняется только оно.
+   */
+  private async record(
+    { workId, ...work }: Parsed,
+    uow: UnitOfWork,
+    trace: Trace,
+  ) {
     const { workRepo } = this.resolve;
-    if (await workRepo.findById(workId)) return ok();
-    const created = WorkAr.create({ uuid: workId, ...work }, this.now());
+    const known = await workRepo.findById(workId);
+    if (known) {
+      const res = known.retimed(work.turns, this.now());
+      if (!res.ok) return res;
+      uow.register(known, workRepo);
+      return ok();
+    }
+    const { projectId } = work;
+    const asked = { projectId };
+    const project = await this.call(GetProjectUcDef, asked, this.caller, trace);
+    if (!project.ok) return project;
+    const stage = new ProjectStages(project.value).forWork(work.turns);
+    const input = { uuid: workId, ...work, stage };
+    const created = WorkAr.create(input, this.now());
     if (!created.ok) return created;
     uow.register(created.value, workRepo);
     return ok();

@@ -6,7 +6,12 @@ export const MAX_TALK = 200_000;
 const CUT = ' […] ';
 
 /** Чей это разговор: по этому модель понимает, о каком деле речь. */
-export type TalkProject = { readonly name: string; readonly result: string };
+export type TalkProject = {
+  readonly name: string;
+  readonly result: string;
+  /** Прежние темы, новые сверху: то же дело модель зовёт так же. */
+  readonly topics?: readonly string[];
+};
 
 /** Слова куска — то, что прочтёт модель. */
 export class WorkTalk {
@@ -23,10 +28,16 @@ export class WorkTalk {
     return this.lay(project, this.ceiling(room));
   }
 
-  private lay({ name, result }: TalkProject, ceiling: number): string {
+  private lay(
+    { name, result, topics = [] }: TalkProject,
+    ceiling: number,
+  ): string {
     return [
       `Проект: ${name}`,
       `Что он обещает: ${result}`,
+      ...(topics.length > 0
+        ? [['Прежние темы проекта:', ...topics].join('\n- ')]
+        : []),
       ...this.turns.flatMap(({ reply, answers }) => [
         ...(reply ? [`Человек: ${reply.text}`] : []),
         ...answers.map((answer) => `Агент: ${shorten(answer, ceiling)}`),

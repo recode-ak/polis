@@ -29,12 +29,15 @@ let users: StubFacade<typeof UserModuleDef>;
 beforeEach(() => {
   repo = new WorkRepoFake().seed(
     workRow('a', T0 + 10),
-    workRow('b', T0 + 20, { personId: OLEG, text }),
+    workRow('b', T0 + 20, { personId: OLEG, text, stage: 4 }),
     workRow('c', T0 + 30, { text: undefined }),
     workRow('d', T0 + 40, { projectId: testUuid('other') }),
   );
   projects = new StubFacade(ProjectsModuleDef);
-  projects.answer(GetProjectUcDef, () => ok({}) as never);
+  projects.answer(
+    GetProjectUcDef,
+    () => ok({ stages: [{ stage: 4, name: 'Меню' }], dropped: [] }) as never,
+  );
   users = new StubFacade(UserModuleDef);
   users.answer(
     GetUsersByIdsUcDef,
@@ -83,6 +86,18 @@ describe('ListWorkUc', () => {
       cut: [],
       recordedAt: T0 + 11,
     });
+  });
+
+  it('стадия — с именем; скрытая — без слов, с днём скрытия, и по теме не находится', async () => {
+    repo.seed(workRow('e', T0 + 50, { text: undefined, hiddenAt: T0 + 60 }));
+    const works = expectOk(await list());
+    expect(works.map(({ stage, hiddenAt }) => [stage, hiddenAt])).toEqual([
+      [undefined, T0 + 60],
+      [undefined, undefined],
+      [{ stage: 4, name: 'Меню' }, undefined],
+      [undefined, undefined],
+    ]);
+    expect(await ids({ topic: '' })).toEqual([]);
   });
 
   it('промежуток и тема; ничего не подошло — пусто', async () => {

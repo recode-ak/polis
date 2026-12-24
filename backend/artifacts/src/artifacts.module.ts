@@ -7,6 +7,8 @@ import type { SessionRepo } from './session/session.repo';
 import type { SessionReaders } from './session/session-reader';
 import { AcceptSessionPartUc } from './session/uc/accept-session-part.uc';
 import { ConfirmRecordedUc } from './session/uc/confirm-recorded.uc';
+import { EraseWordsUc } from './session/uc/erase-words.uc';
+import { GetLiveWorkUc } from './session/uc/get-live-work.uc';
 import { ListParsedWorkUc } from './session/uc/list-parsed-work.uc';
 // gen:defs:imports
 
@@ -25,6 +27,8 @@ export const artifactsMap = {
     acceptSessionPart: AcceptSessionPartUc,
     listParsedWork: ListParsedWorkUc,
     confirmRecorded: ConfirmRecordedUc,
+    getLiveWork: GetLiveWorkUc,
+    eraseWords: EraseWordsUc,
     // gen:defs:useCases
   },
   reactions: {

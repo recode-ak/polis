@@ -116,7 +116,7 @@ export const ParsedFields = {
   text: v.pipe(
     v.optional(WorkTextVo),
     v.description(
-      'Что сделано, словами модели. Нет — файлов проекта в этой работе не касались: известно только время',
+      'Что сделано, словами модели. Нет — файлов проекта в этой работе не касались или автор её скрыл: известно только время',
     ),
   ),
 };
@@ -172,7 +172,7 @@ const FileVo = v.strictObject({
   projectId: v.pipe(
     v.optional(F.uuid('проекта')),
     v.description(
-      'Проект последнего записанного хода: ход без файлов ляжет туда же. Нет — тот ход был вне проектов polis',
+      'Проект последнего записанного хода: ход без файлов ляжет туда же; пока такого хода нет — проект каталога запуска. Нет — вне проектов polis',
     ),
   ),
 });
@@ -198,6 +198,12 @@ export const SessionState = v.strictObject({
     v.array(ChunkVo),
     v.description('Куски, на которые ходы поделены для разбора'),
   ),
+  repliedElsewhere: v.pipe(
+    v.optional(v.literal(true)),
+    v.description(
+      'Человек говорил в этой сессии и вне её ходов: о работе вне проектов polis или в разговоре, чьей копией она началась. Нет — не говорил',
+    ),
+  ),
 });
 
 export type SessionState = v.InferOutput<typeof SessionState>;
@@ -219,6 +225,12 @@ export const WorkFields = {
           v.optional(ReplyVo.entries.source),
           v.description(
             'Откуда реплика, с которой ход начался: с клавиатуры или через канал связи; нет — агент работал сам',
+          ),
+        ),
+        onlyReply: v.pipe(
+          v.optional(v.literal(true)),
+          v.description(
+            'Эта реплика — единственная в сессии: так выглядит и окно, которое открыл агент, поэтому времени человека она не даёт. Нет — есть и другая',
           ),
         ),
       }),

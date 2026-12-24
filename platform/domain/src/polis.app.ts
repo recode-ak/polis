@@ -4,6 +4,7 @@ import { LaborModuleDef } from './labor/contract';
 import { PolisModuleDef } from './polis/contract';
 import { MembershipProcessDef } from './processes/membership.process';
 import { StageAcceptanceProcessDef } from './processes/stage-acceptance.process';
+import { WorkRecordProcessDef } from './processes/work-record.process';
 import { ProjectsModuleDef } from './projects/contract';
 import { UserModuleDef } from './user/contract';
 // gen:imports
@@ -22,5 +23,9 @@ export const PolisAppDef = AppDef.define({
     LaborModuleDef,
     // gen:modules
   ],
-  processes: [MembershipProcessDef, StageAcceptanceProcessDef],
+  processes: [
+    MembershipProcessDef,
+    StageAcceptanceProcessDef,
+    WorkRecordProcessDef,
+  ],
 });

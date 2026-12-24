@@ -1,6 +1,8 @@
 // API домена модуля artifacts для своего пакета реализации (включая контракт).
 
 export * from './contract';
+export { type LiveWork, liveWork } from './session/live-work';
+export { pastTopics, TOPICS_MS } from './session/past-topics';
 export { RepoPaths } from './session/repo-paths';
 export {
   type CreateSession,

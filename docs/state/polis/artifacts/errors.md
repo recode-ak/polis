@@ -6,5 +6,5 @@
 
 | Узел | Описание | Свойства | Связи |
 |---|---|---|---|
-| <a id="session/SESSION_CHUNK_NOT_FOUND"></a>Куска нет `polis/artifacts/session/SESSION_CHUNK_NOT_FOUND` | В этой сессии нет куска с таким номером. | kind: not_found; payload: { workId: string (uuid) — Идентификатор куска } | ← Отказывает ошибкой: [Подтвердить запись](confirmRecorded.md) |
+| <a id="session/SESSION_CHUNK_NOT_FOUND"></a>Куска нет `polis/artifacts/session/SESSION_CHUNK_NOT_FOUND` | В этой сессии нет куска с таким номером. | kind: not_found; payload: { workId: string (uuid) — Идентификатор куска } | ← Отказывает ошибкой: [Подтвердить запись](confirmRecorded.md), [Стереть слова куска](eraseWords.md), [Скрыть запись](../labor/hideWork.md) |
 | <a id="session/SESSION_WRONG_FROM"></a>Часть не с того места `polis/artifacts/session/SESSION_WRONG_FROM` | Файл записан не до этого места: часть не взята, ничего не изменилось. Шлите с байта next; у файла, которого polis не знает, это 0. | kind: conflict; payload: { kept: integer — Докуда файл записан, байт от начала. Меньше длины файла — последний ход ещё идёт или слать есть что; next: integer — С какого байта слать следующую часть } | ← Отказывает ошибкой: [Принять часть сессии](acceptSessionPart.md) |

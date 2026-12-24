@@ -4,7 +4,7 @@
 
 Вид: UC (`useCase`) · id: `polis/artifacts/confirmRecorded`
 
-Кусок записан в «Труд» — больше его не отдавать. Звать после записи: подтверждённое раньше потерялось бы. Второй раз ничего не меняет.
+Кусок записан в «Труд» — больше его не отдавать, пока не поправится время его ходов. Звать после записи: подтверждённое раньше потерялось бы. Второй раз ничего не меняет.
 
 Код: `platform/domain/src/artifacts/session/uc/confirm-recorded.uc.ts`, `backend/artifacts/src/session/uc/confirm-recorded.uc.ts`
 

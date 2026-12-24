@@ -9,6 +9,7 @@ import {
 } from '@polis/domain/artifacts';
 import { VersionConflict } from 'dmg-core/app';
 import { expectOk, testUuid, useTempDir } from 'dmg-core/testing';
+import { sessionRow } from '../session/session.fixture';
 import type { SessionRepo } from '../session/session.repo';
 import { SessionRepoFake } from '../session/session.repo.fake';
 import { SessionSqliteRepo } from './session.sqlite-repo';
@@ -173,6 +174,8 @@ describe('SessionSqliteRepo: на диске', () => {
     expect(await repo.findByTurns([key('a')])).toEqual([]);
     expect(await repo.findToParse(T0)).toEqual([]);
     expect(await repo.findUnrecorded()).toEqual([]);
+    expect(await repo.findInFlight(U1)).toEqual([]);
+    expect(await repo.findTold(U1, T0)).toEqual([]);
     expect(existsSync(dir().file('нет'))).toBe(false);
   });
 
@@ -289,5 +292,54 @@ describe.each([
     expect(await ask(quiet * 2)).toEqual([[], [U1]]);
     await step((ar) => ar.recorded(chunk, quiet));
     expect(await ask(quiet * 2)).toEqual([[], []]);
+  });
+
+  it('findInFlight, findTold: по проекту — где идёт или ждёт и где модель назвала тему', async () => {
+    const repo: SessionRepo = create();
+    const [project, other] = [testUuid('project'), testUuid('other')];
+    const save = async (name: string, projectId: string) => {
+      const { uuid, files, turns, chunks } = sessionRow(name);
+      const ar = fresh(uuid, { session: name });
+      await repo.save(ar);
+      const own = <T extends object>(items: T[]) =>
+        items.map((item) => ({ ...item, projectId }));
+      const [ours, parsed] = [own(turns), own(chunks)];
+      await repo.save(
+        SessionAr.restore({
+          ...{ ...ar.snapshot(), files },
+          ...{ turns: ours, chunks: parsed },
+        }),
+      );
+    };
+    await save('s', project);
+    await save('t', other);
+    const told = sessionRow('s').chunks[0]?.parsed?.at ?? 0;
+    const ask = async (projectId = project, since = told) => [
+      (await repo.findInFlight(projectId)).map(({ uuid }) => uuid),
+      (await repo.findTold(projectId, since)).map(({ uuid }) => uuid),
+    ];
+    const [s, t] = [testUuid('s'), testUuid('t')];
+    expect(await ask()).toEqual([[s], [s]]);
+    expect(await ask(project, told + 1)).toEqual([[s], []]);
+    expect(await ask(other)).toEqual([[t], [t]]);
+
+    // Тема, названная раньше, поздней не заслоняет.
+    const both = await read(repo, t);
+    const [chunk] = both.snapshot().chunks;
+    const older = { ...chunk, uuid: U2, parsed: { ...chunk?.parsed, at: 1 } };
+    const chunks = [chunk, older] as never;
+    await repo.save(SessionAr.restore({ ...both.snapshot(), chunks }));
+    expect(await ask(other)).toEqual([[t], [t]]);
+
+    const step = async (change: (ar: SessionAr) => unknown) => {
+      const ar = await read(repo, s);
+      change(ar);
+      await repo.save(ar);
+    };
+    await step((ar) => ar.recorded(testUuid('s-work'), T0));
+    expect(await ask()).toEqual([[], [s]]);
+    await step((ar) => ar.erased(testUuid('s-work'), T0));
+    expect(await ask()).toEqual([[], []]);
+    expect(await ask(other)).toEqual([[t], [t]]);
   });
 });

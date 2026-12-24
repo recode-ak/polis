@@ -37,6 +37,25 @@ describe('WorkTalk.text', () => {
     );
   });
 
+  it('прежние темы — после обещанного; длинный разговор режется и с ними', () => {
+    const topics = ['Меню', 'Вход на сайт'];
+    const say = (answer: string) =>
+      new WorkTalk(POLIS, [turn(human('да'), answer)]).text({
+        ...project,
+        topics,
+      });
+    expect(say('готово')).toBe(
+      [
+        'Проект: Портал',
+        'Что он обещает: Заявки идут сами',
+        'Прежние темы проекта:\n- Меню\n- Вход на сайт',
+        'Человек: да',
+        'Агент: готово',
+      ].join('\n\n'),
+    );
+    expect(say('о'.repeat(2 * MAX_TALK))).toHaveLength(MAX_TALK);
+  });
+
   it('ровно предел — цело', () => {
     const rest = text(turn(human('да'), '')).length;
     const whole = text(turn(human('да'), 'о'.repeat(MAX_TALK - rest)));

@@ -1,7 +1,9 @@
 import {
   type ArtifactsModuleDef,
   ParseQuietSessionsJobDef,
+  pastTopics,
   SessionErrors,
+  TOPICS_MS,
   WorkText,
 } from '@polis/domain/artifacts';
 import { GetProjectUcDef } from '@polis/domain/projects/contract';
@@ -87,17 +89,20 @@ export class ParseQuietSessionsJob extends JobFromDef<
 
   /** Ответ модели или причина, почему его нет; снаружи — отказ соседа. */
   private async ask({ sessionId, chunkId }: Waiting, trace: Trace) {
-    const session = await this.resolve.sessionRepo.findById(sessionId);
+    const { sessionRepo, model } = this.resolve;
+    const session = await sessionRepo.findById(sessionId);
     const talk = session?.talkOf(chunkId);
     if (!talk) return missing(chunkId);
     const { projectId } = talk;
     const asked = { projectId };
     const project = await this.call(GetProjectUcDef, asked, this.caller, trace);
     if (!project.ok) return project;
-    const said = await this.resolve.model.askJson(
-      WORK_INSTRUCTIONS,
-      talk.text(project.value),
-    );
+    const { name, result } = project.value;
+    const since = this.now() - TOPICS_MS;
+    const told = await sessionRepo.findTold(projectId, since);
+    const topics = pastTopics(told, projectId, since);
+    const text = talk.text({ name, result, topics });
+    const said = await model.askJson(WORK_INSTRUCTIONS, text);
     return ok(said.ok ? WorkText.from(said.value) : said);
   }
 }

@@ -13,4 +13,8 @@ export type SessionRepo = Repository<SessionAr> & {
   findToParse(at: Timestamp): Promise<SessionAr[]>;
   /** Сессии, где есть разобранное, но не записанное «Трудом». */
   findUnrecorded(): Promise<SessionAr[]>;
+  /** Сессии, где работа проекта ещё идёт или ждёт записи. */
+  findInFlight(projectId: string): Promise<SessionAr[]>;
+  /** Сессии, где модель назвала тему проекта в этот момент или позже. */
+  findTold(projectId: string, since: Timestamp): Promise<SessionAr[]>;
 };

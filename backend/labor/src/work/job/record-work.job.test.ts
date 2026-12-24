@@ -5,6 +5,11 @@ import {
   ListParsedWorkUcDef,
 } from '@polis/domain/artifacts/contract';
 import { LaborModuleDef, RecordWorkJobDef } from '@polis/domain/labor';
+import {
+  GetProjectUcDef,
+  ProjectErrors,
+  ProjectsModuleDef,
+} from '@polis/domain/projects/contract';
 import { CoreErrors, type OutputOf, ok } from 'dmg-core';
 import { ModuleFacades, Trace } from 'dmg-core/app';
 import {
@@ -14,7 +19,7 @@ import {
   testAppContext,
   testUuid,
 } from 'dmg-core/testing';
-import { T0, workRow } from '../work.fixture';
+import { PROJECT, T0, workRow } from '../work.fixture';
 import { WorkRepoFake } from '../work.repo.fake';
 import { RecordWorkJob } from './record-work.job';
 
@@ -35,6 +40,7 @@ const [A, B] = [testUuid('a'), testUuid('b')];
 
 let repo: WorkRepoFake;
 let artifacts: StubFacade<typeof ArtifactsModuleDef>;
+let projects: StubFacade<typeof ProjectsModuleDef>;
 /** Чего «Труд» ещё не подтвердил. */
 let left: Parsed[];
 /** Подтверждения: номер куска и была ли уже запись. */
@@ -43,6 +49,8 @@ beforeEach(() => {
   repo = new WorkRepoFake();
   left = [parsed('a'), parsed('b')];
   confirmed = [];
+  projects = new StubFacade(ProjectsModuleDef);
+  projects.answer(GetProjectUcDef, () => ok({ stages: [] }) as never);
   artifacts = new StubFacade(ArtifactsModuleDef);
   artifacts.answer(ListParsedWorkUcDef, () => ok(left));
   artifacts.answer(ConfirmRecordedUcDef, ({ sessionId, workId }) => {
@@ -57,7 +65,7 @@ const run = () =>
   new RecordWorkJob(
     {
       app: testAppContext({ at: T0 + 5 }).app,
-      facades: new ModuleFacades([artifacts]),
+      facades: new ModuleFacades([artifacts, projects]),
       workRepo: repo,
     },
     LaborModuleDef,
@@ -103,6 +111,51 @@ describe('RecordWorkJob', () => {
     expect(expectOk(await run()).failed).toBe(0);
     expect(repo.saved).toHaveLength(2);
     expect(left).toEqual([]);
+  });
+
+  it('запись ложится в единственную идущую стадию, начатую раньше неё', async () => {
+    const stage = (at: number) => ({
+      stage: 3,
+      state: 'started',
+      started: { at },
+    });
+    projects.answer(
+      GetProjectUcDef,
+      () => ok({ stages: [stage(T0 - 60_001)] }) as never,
+    );
+    expectOk(await run());
+    expect(repo.saved.map((work) => work.stage)).toEqual([3, 3]);
+    expect(projects.received[0]?.input).toEqual({ projectId: PROJECT });
+  });
+
+  it('проект не прочёлся — не записано и не подтверждено; прочёлся — записано', async () => {
+    projects.answer(GetProjectUcDef, ({ projectId }) =>
+      ProjectErrors.NOT_FOUND.err({ projectId }),
+    );
+    expect(expectOk(await run()).failed).toBe(2);
+    expect([repo.saved, confirmed]).toEqual([[], []]);
+    projects.answer(GetProjectUcDef, () => ok({ stages: [] }) as never);
+    expect(expectOk(await run()).failed).toBe(0);
+    expect(repo.saved).toHaveLength(2);
+  });
+
+  it('кусок отдан ещё раз — меняется время, а текст и стадия прежние, и у скрытой', async () => {
+    const was = { stage: 3, createdAt: T0, updatedAt: T0 };
+    const hidden = { ...was, text: undefined, hiddenAt: T0 + 1 };
+    repo.seed(workRow('a', T0, was), workRow('b', T0, hidden));
+    const turns = [
+      { startedAt: T0 - 60_000, endedAt: T0, reply: 'human' as const },
+    ];
+    const other = { topic: 'Другое', phrase: 'Другое' };
+    left = ['a', 'b'].map((name) => ({ ...parsed(name), turns, text: other }));
+    expectOk(await run());
+    const retimed = { turns, retimedAt: T0 + 5, updatedAt: T0 + 5, version: 1 };
+    expect(repo.saved).toEqual([
+      { ...workRow('a', T0, was), ...retimed },
+      { ...workRow('b', T0, hidden), ...retimed },
+    ]);
+    expect(confirmed.map(([id]) => id)).toEqual([A, B]);
+    expect(projects.received).toEqual([]);
   });
 
   it('«Артефакты» не ответили — прогон сорван, ничего не записано', async () => {

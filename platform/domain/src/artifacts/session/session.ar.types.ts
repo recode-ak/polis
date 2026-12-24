@@ -31,6 +31,7 @@ export type ParsedWork = {
     readonly endedAt: number;
     readonly nextReplyAt?: number;
     readonly reply?: ReplyVo['source'];
+    readonly onlyReply?: true;
   }[];
   readonly parsedAt: number;
   readonly model?: string;

@@ -10,7 +10,9 @@ import type { SessionRepo } from '../session/session.repo';
 
 /**
  * Ключи ходов — своей таблицей: по ним узнают ход, пришедший в копии сессии.
- * `parse_at` — когда разбору есть что делать; пусто — нечего.
+ * `parse_at` — когда разбору есть что делать; пусто — нечего. По проектам
+ * сессии: `in_flight` — работа идёт или ждёт записи, `told_at` — когда модель
+ * последний раз назвала тему.
  */
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS session (
@@ -30,6 +32,15 @@ const SCHEMA = `
     key TEXT PRIMARY KEY,
     session TEXT NOT NULL
   ) STRICT, WITHOUT ROWID;
+  CREATE TABLE IF NOT EXISTS session_project (
+    session TEXT NOT NULL,
+    project TEXT NOT NULL,
+    in_flight INTEGER NOT NULL,
+    told_at INTEGER,
+    PRIMARY KEY (session, project)
+  ) STRICT, WITHOUT ROWID;
+  CREATE INDEX IF NOT EXISTS session_project_project
+    ON session_project (project);
 `;
 
 /** Сессии — `artifacts.db`. */
@@ -65,6 +76,14 @@ export class SessionSqliteRepo
     return this.found('WHERE unrecorded = 1');
   }
 
+  async findInFlight(projectId: string): Promise<SessionAr[]> {
+    return this.found(ofProject('in_flight = 1'), projectId);
+  }
+
+  async findTold(projectId: string, since: Timestamp): Promise<SessionAr[]> {
+    return this.found(ofProject('told_at >= ?'), projectId, since);
+  }
+
   protected columns(ar: SessionAr): SqliteColumns {
     const { personId, agent, session } = ar.source;
     return {
@@ -79,5 +98,22 @@ export class SessionSqliteRepo
   protected override writeBeside(db: Database, ar: SessionAr): void {
     const turn = db.query('INSERT OR IGNORE INTO turn VALUES (?, ?)');
     for (const key of ar.turnKeys()) turn.run(key, ar.uuid);
+
+    db.run('DELETE FROM session_project WHERE session = ?', [ar.uuid]);
+    const inFlight = new Set(ar.inFlight().map(({ projectId }) => projectId));
+    const told = Map.groupBy(ar.told(), ({ projectId }) => projectId);
+    const row = db.query('INSERT INTO session_project VALUES (?, ?, ?, ?)');
+    for (const project of new Set([...inFlight, ...told.keys()])) {
+      const moments = told.get(project)?.map(({ at }) => at);
+      row.run(
+        ar.uuid,
+        project,
+        inFlight.has(project) ? 1 : 0,
+        moments ? Math.max(...moments) : null,
+      );
+    }
   }
 }
+
+const ofProject = (condition: string) =>
+  `WHERE uuid IN (SELECT session FROM session_project WHERE project = ? AND ${condition})`;

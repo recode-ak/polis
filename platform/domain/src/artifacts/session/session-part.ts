@@ -70,6 +70,16 @@ export class SessionPart {
     return this.spec.from + this.spec.read.end;
   }
 
+  /**
+   * Чьей считать часть, пока её первый ход не закончен: проект прошлого хода,
+   * у начала файла — каталога запуска. Ходов нет — сессию только открыли.
+   */
+  projectBefore(lastProjectId: string | undefined): string | undefined {
+    const { from, paths, read } = this.spec;
+    if (from > 0 || this.turns.length === 0) return lastProjectId;
+    return paths.projectOf(paths.placeOf(read.launch ?? ''));
+  }
+
   /** Ключи всех ходов части: по ним ищут уже принятые. */
   turnKeys(): readonly string[] {
     return this.turns.map((turn) => turnKey(this.spec.agent, turn));

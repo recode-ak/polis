@@ -21,6 +21,7 @@ import {
 } from 'dmg-core/testing';
 import { sessionReaders } from '../../infra/session-readers';
 import type { LanguageModel } from '../language-model';
+import { sessionRow } from '../session.fixture';
 import { SessionRepoFake } from '../session.repo.fake';
 import { ParseQuietSessionsJob } from './parse-quiet-sessions.job';
 
@@ -142,6 +143,31 @@ describe('ParseQuietSessionsJob', () => {
       ]),
     );
     expect(new Set(stored().map(({ uuid }) => uuid)).size).toBe(2);
+  });
+
+  it('модель видит темы этого проекта за 14 дней — и из других сессий', async () => {
+    const told = (name: string, topic: string, at: number) => {
+      const state = sessionRow(name);
+      const chunks = state.chunks.map((chunk) => ({
+        ...chunk,
+        projectId: name === 'alien' ? SCHOOL : POLIS,
+        parsed: { at, model: 'm', text: { topic, phrase: 'Готово' } },
+      }));
+      return { ...state, chunks };
+    };
+    const fortnight = 14 * 24 * 60 * MINUTE;
+    repo.seed(
+      session('s', 'polis').snapshot(),
+      told('new', 'Меню', NOW - 1),
+      told('edge', 'Выкатка', NOW - fortnight),
+      told('old', 'Забытое', NOW - fortnight - 1),
+      told('alien', 'Уроки', NOW - 1),
+    );
+    await run();
+    expect(asked[0]?.text).toContain(
+      'Прежние темы проекта:\n- Меню\n- Выкатка\n\nЧеловек: ',
+    );
+    expect(asked[0]?.text).not.toMatch(/Забытое|Уроки/);
   });
 
   it('всё разобрано или ещё идёт — прогон пуст', async () => {

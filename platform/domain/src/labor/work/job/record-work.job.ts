@@ -3,6 +3,7 @@ import {
   ConfirmRecordedUcDef,
   ListParsedWorkUcDef,
 } from '../../../artifacts/contract';
+import { GetProjectUcDef } from '../../../projects/contract';
 import { WorkArDef } from '../work.ar';
 
 /**
@@ -15,9 +16,9 @@ export const RecordWorkJobDef = JobDef.define({
   name: 'recordWork',
   label: 'Записать работу',
   description:
-    'Раз в пять минут забирает у «Артефактов» разобранное и заводит по записи на кусок, затем подтверждает записанное. Сбой посередине лечит следующий проход: номер записи равен номеру куска, поэтому второй записи не будет.',
+    'Раз в пять минут забирает у «Артефактов» разобранное и заводит по записи на кусок — в стадии проекта, если идёт ровно одна и начата раньше этой работы, — затем подтверждает записанное. Запись уже есть, а время её ходов поправлено — меняет время, слова и стадия прежние. Сбой посередине лечит следующий проход: номер записи равен номеру куска, поэтому второй записи не будет.',
   schedule: { kind: 'interval', intervalMs: RECORD_WORK_INTERVAL_MS },
   scans: [WorkArDef],
-  calls: [ListParsedWorkUcDef, ConfirmRecordedUcDef],
+  calls: [ListParsedWorkUcDef, GetProjectUcDef, ConfirmRecordedUcDef],
   emits: [],
 });

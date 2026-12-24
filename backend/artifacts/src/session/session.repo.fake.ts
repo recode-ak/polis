@@ -39,4 +39,16 @@ export class SessionRepoFake
 
   findUnrecorded = async () =>
     this.where(() => true).filter((session) => session.unrecorded().length > 0);
+
+  findInFlight = async (projectId: string) =>
+    this.where(() => true).filter((session) =>
+      session.inFlight().some((work) => work.projectId === projectId),
+    );
+
+  findTold = async (projectId: string, since: Timestamp) =>
+    this.where(() => true).filter((session) =>
+      session
+        .told()
+        .some((topic) => topic.projectId === projectId && topic.at >= since),
+    );
 }
