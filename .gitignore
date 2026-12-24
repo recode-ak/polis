@@ -4,3 +4,8 @@ data/
 .cache/
 *.tsbuildinfo
 .env*
+db-backups/
+.tools/
+# Отложенные при откате и восстановлении.
+data.*/
+db-backups.*/
