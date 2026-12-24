@@ -114,6 +114,11 @@ const SECRETS: readonly Secret[] = [
     ),
   },
   {
+    // `PASS=` и `DBPASS=`: только заглавными и с «=», иначе это `bypass` и речь.
+    what: 'password',
+    pattern: new RegExp(`(PASS${EQUALS})${NOT_CUT}(?:${QUOTED}|${BARE})`, 'g'),
+  },
+  {
     what: 'password',
     pattern: new RegExp(
       String.raw`(--(?:password|passphrase|token|secret|api-key)\s{1,3})${NOT_CUT}(?:${QUOTED}|${BARE})`,

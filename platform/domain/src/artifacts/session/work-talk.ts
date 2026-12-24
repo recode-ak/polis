@@ -31,7 +31,9 @@ export class WorkTalk {
         ...(reply ? [`Человек: ${reply.text}`] : []),
         ...answers.map((answer) => `Агент: ${shorten(answer, ceiling)}`),
       ]),
-    ].join('\n\n');
+    ]
+      .join('\n\n')
+      .toWellFormed(); // разрез мог пройти внутри эмодзи
   }
 
   /** Потолок длины ответа, с которым все вместе займут `room`. */

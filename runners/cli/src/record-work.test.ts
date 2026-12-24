@@ -30,7 +30,11 @@ const BODY = 'тело-отказа-модели-5a2';
 const FORBIDDEN = [TOKEN, OUTPUT, ALIEN, 'alien-shop', KEY, BODY];
 /** Слова своих проектов: лежат в базе, но не в журнале и не в логе. */
 const OURS = 'починил-вход-на-главной-8d4';
+/** Четыре поля ответа модели — у каждого своё приметное слово. */
+const TOPIC = 'вход-на-сайт-4a1';
 const PHRASE = 'войти-снова-можно-6e9';
+const BLOCKER = 'ждём-поддомен-9c3';
+const DETAILS = 'искали-причину-2f8';
 
 const dir = useTempDir('record-work-');
 let logger: MemoryLogger;
@@ -44,10 +48,10 @@ class ModelServer {
   readonly asked: Asked[] = [];
   answer: (body: string) => Response | Promise<Response> = (body) =>
     ModelServer.says({
-      topic: body.includes('Проект: school') ? 'Меню' : 'Вход',
+      topic: body.includes('Проект: school') ? 'Меню' : TOPIC,
       phrase: PHRASE,
-      blocker: null,
-      details: 'искали-причину-2f8',
+      blocker: BLOCKER,
+      details: DETAILS,
     });
   private readonly server = Bun.serve({
     hostname: '127.0.0.1',
@@ -225,7 +229,7 @@ describe('сессия становится записью', () => {
       agent: 'claude-code',
       startedAt: START,
       endedAt: START + 2 * MINUTE,
-      text: { topic: 'Вход', phrase: PHRASE },
+      text: { topic: TOPIC, phrase: PHRASE, blocker: BLOCKER },
       cut: [{ what: 'token', count: 1 }],
       recordedAt: now,
     });
@@ -254,7 +258,8 @@ describe('сессия становится записью', () => {
     const log = JSON.stringify(logger.records);
     // Поиск видит то, что быть должно.
     expect(sessions).toContain(OURS);
-    expect(records).toContain(PHRASE);
+    const answered = [TOPIC, PHRASE, BLOCKER, DETAILS];
+    for (const word of answered) expect(records).toContain(word);
     for (const op of ['parseQuietSessions', 'recordWork', 'confirmRecorded']) {
       expect(oplog).toContain(`"op":"${op}"`);
     }
@@ -262,7 +267,7 @@ describe('сессия становится записью', () => {
       for (const word of FORBIDDEN) expect(place).not.toContain(word);
     }
     for (const place of [oplog, log]) {
-      for (const word of [OURS, PHRASE, 'искали-причину', 'поправил меню']) {
+      for (const word of [OURS, ...answered, 'поправил меню']) {
         expect(place).not.toContain(word);
       }
     }

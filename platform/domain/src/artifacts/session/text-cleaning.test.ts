@@ -56,6 +56,8 @@ const TOKEN_IN = [
 const PASSWORD_IN = [
   ['.env', 'DB_PASSWORD=@', 'DB_PASSWORD=#'],
   ['.env, pass', 'export SMTP_PASS=@', 'export SMTP_PASS=#'],
+  ['.env, одно PASS', 'PASS=@ ./run', 'PASS=# ./run'],
+  ['.env, PASS слитно', 'export DBPASS=@', 'export DBPASS=#'],
   ['.env, кавычки', 'API_KEY="@"\nPORT=1', 'API_KEY=#\nPORT=1'],
   ['.env, пробелы', 'PASSWORD = @\nPORT = 1', 'PASSWORD = #\nPORT = 1'],
   ['.env, пробел слева', 'PASSWORD =@', 'PASSWORD =#'],
@@ -217,6 +219,13 @@ describe('TextCleaning', () => {
     'compass = north, compass: north1',
     'pass: 12345 и bypass=12345',
     'tests_passed = 12345',
+    // PASS в начале имени — только заглавными и с «=».
+    'bypass=1, bypass=hunter, pass=hunter',
+    'compass = north',
+    'pass: true, PASS: hunter',
+    '1314 pass, 0 fail',
+    'PASS src/x.test.ts',
+    'if (PASS==hunter)',
   ])('разговор — не пароль: %s', (text) => {
     expect(clean(text)).toEqual({ text, cut: [] });
   });
@@ -309,6 +318,7 @@ describe('TextCleaning', () => {
     'пароль: ',
     'пароль="',
     '_pass',
+    'PASS=',
   ])('длинный текст из «%s» не задерживает', (piece) => {
     const text = piece.repeat(Math.ceil(300_000 / piece.length));
     const started = performance.now();

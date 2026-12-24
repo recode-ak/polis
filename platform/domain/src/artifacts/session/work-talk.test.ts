@@ -57,6 +57,21 @@ describe('WorkTalk.text', () => {
     expect(said.match(/ \[…\] /g)).toHaveLength(2);
   });
 
+  it('обрезка не рвёт эмодзи пополам', () => {
+    // Сдвиг на знак в начале и в конце: хоть один разрез падает внутрь пары.
+    for (const [head, tail] of [
+      ['', ''],
+      ['x', ''],
+      ['', 'x'],
+      ['x', 'x'],
+    ]) {
+      const long = `${head}${'🙂'.repeat(150_000)}${tail}`;
+      const said = text(turn(human('да'), long));
+      expect(said).toContain('[…]');
+      expect(said.isWellFormed()).toBe(true);
+    }
+  });
+
   it('одни реплики длиннее предела — они целы, ответов нет', () => {
     const reply = 'р'.repeat(MAX_TALK + 1);
     const said = text(turn(human(reply), 'ответ'));
