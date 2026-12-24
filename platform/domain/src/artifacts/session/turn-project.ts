@@ -15,20 +15,26 @@ const WEIGHTS: Record<PathAction['kind'], number> = {
 /**
  * Место каждого хода — где у него наибольший вес действий. Без действий в
  * репозиториях — место прошлого хода, у первого — `before`; поровну — тоже
- * прошлое, если оно среди равных. Перенесено из chronicle
- * (`src/domain/turn-project.ts`).
+ * прошлое, если оно среди равных, иначе — первое в ходе. Поровну с чужим, а
+ * прошлое — вне проектов: ход тоже вне. Чужое место между частями файла не
+ * хранится, и иначе исход зависел бы от того, где файл разрезан. Перенесено из chronicle
+ * (`src/domain/turn-project.ts`), кроме последнего правила.
  */
 export function turnPlaces(
   turns: readonly (readonly TurnAction[])[],
   before: string | null,
+  isProject: (place: string) => boolean,
 ): (string | null)[] {
   let last = before;
   return turns.map((actions) => {
     const leaders = heaviest(actions);
     const [first] = leaders;
-    if (first !== undefined && (last === null || !leaders.includes(last))) {
-      last = first;
+    if (first === undefined || (last !== null && leaders.includes(last))) {
+      return last;
     }
+    const isOutside = last === null || !isProject(last);
+    const isTiedWithAlien = leaders.length > 1 && !leaders.every(isProject);
+    last = isOutside && isTiedWithAlien ? null : first;
     return last;
   });
 }

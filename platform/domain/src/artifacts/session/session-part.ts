@@ -113,7 +113,8 @@ export class SessionPart {
     );
     const before =
       from === 0 ? paths.placeOf(read.launch ?? '') : (lastProjectId ?? null);
-    return turnPlaces(actions, before).map((place, i) => ({
+    const isProject = (place: string) => paths.projectOf(place) !== undefined;
+    return turnPlaces(actions, before, isProject).map((place, i) => ({
       turn: turns[i] as RawTurn,
       projectId: paths.projectOf(place),
       touched: (actions[i] ?? []).some((action) => action.place === place),
@@ -126,7 +127,6 @@ function split(lines: readonly SessionLine[]): readonly RawTurn[] {
   for (const line of lines) {
     const last = turns.at(-1);
     const paused = !last || line.at - last.endedAt > QUIET_MS;
-    if (last && !paused && isSameReply(last.reply, line.reply)) continue;
     if (last && !paused && !line.reply) {
       last.endedAt = Math.max(last.endedAt, line.at);
       last.answers.push(...line.answers);
@@ -145,16 +145,4 @@ function split(lines: readonly SessionLine[]): readonly RawTurn[] {
     });
   }
   return turns;
-}
-
-/**
- * Одна и та же реплика, записанная двумя видами. Двумя одинаковыми человек
- * отвечает и сам: «да» и ещё раз «да» — это две.
- */
-function isSameReply(
-  first: SaidReply | undefined,
-  second: SaidReply | undefined,
-): boolean {
-  if (!first || !second || first.queued === second.queued) return false;
-  return first.text.trim() === second.text.trim();
 }

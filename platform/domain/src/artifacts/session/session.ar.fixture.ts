@@ -39,7 +39,7 @@ export const said = (
   reply: Partial<SaidReply> = {},
 ): Row => ({
   at: T0 + minute * MINUTE,
-  reply: { source: 'human', text, queued: false, ...reply },
+  reply: { source: 'human', text, ...reply },
   answers: [],
   actions: [],
 });

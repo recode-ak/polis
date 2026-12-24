@@ -15,10 +15,7 @@ export type PathAction = {
 };
 
 /** Реплика, как она лежит в файле, — ещё не очищенная. */
-export type SaidReply = ReplyVo & {
-  /** Послана, пока агент работал: такую агент пишет иначе, а бывает — дважды. */
-  readonly queued: boolean;
-};
+export type SaidReply = ReplyVo;
 
 /** Строка файла, которая двигает ход; прочие до домена не доходят. */
 export type SessionLine = {

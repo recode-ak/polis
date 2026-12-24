@@ -42,7 +42,7 @@ const accept = (session: SessionAr, ...names: string[]) => {
     offset,
     line,
     at: T0,
-    reply: { source: 'human', text: WORDS, queued: false } as const,
+    reply: { source: 'human', text: WORDS } as const,
     answers: [],
     actions: [{ path: '/w/a.ts', kind: 'edit' } as const],
   }));

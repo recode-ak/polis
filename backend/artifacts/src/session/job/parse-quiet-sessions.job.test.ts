@@ -48,7 +48,7 @@ const part = (file: string, ...dirs: string[]) => {
     offset,
     line: `${file}-${offset}`,
     at: T0 + offset * MINUTE,
-    reply: { source: 'human', text: `поправь ${dir}`, queued: false } as const,
+    reply: { source: 'human', text: `поправь ${dir}` } as const,
     answers: [`готово ${dir}`],
     actions: [{ path: `/w/${dir}/a.ts`, kind: 'edit' } as const],
   }));

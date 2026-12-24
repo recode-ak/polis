@@ -277,7 +277,9 @@ export const PartFields = {
           dir: v.pipe(
             v.string(),
             v.regex(/^\//),
-            v.description('Полный путь каталога репозитория'),
+            v.description(
+              'Полный путь каталога репозитория; рабочая копия (`git worktree`) — своей парой',
+            ),
           ),
           repo: v.pipe(
             v.string(),

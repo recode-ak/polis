@@ -63,16 +63,7 @@ $P call projects.listProjects --input '{"polisId":"<polisId>"}'
 $P call projects.getProjectHistory --input '{"projectId":"<projectId>"}'
 ```
 
-Сессия агента: чьи репозитории на машине — `repos`, у проекта они должны быть подключены (`projects.connectRepo`). Вход идёт файлом: аргументом проходит до 128 КБ. Сейчас принимаются сессии Claude Code:
-
-```bash
-$P call projects.connectRepo --user $U --input '{"projectId":"<projectId>","repo":"github.com/recode-ak/polis"}'
-S=~/.claude/projects/<каталог>/<сессия>.jsonl; PART=$(mktemp)
-jq -Rs --arg s "$(basename $S .jsonl)" --arg dir "$PWD" '{agent:"claude-code", session:$s, file:($s+".jsonl"), from:0, text:., repos:[{dir:$dir, repo:"github.com/recode-ak/polis"}]}' $S > $PART
-$P call artifacts.acceptSessionPart --user $U --input-file $PART; rm $PART   # в файле — вся сессия, с выводом и секретами
-```
-
-В ответе — сколько ходов взято каждому проекту, что отброшено и вырезано. Последний ход ждёт: пришлите файл с байта `next` ещё раз через 15 минут. Записанное — в `artifacts.db`, состояние там сжато; операции, которая отдаёт сырьё, нет.
+Сессия агента и её разбор — [приём и разбор сессий](./sessions.md).
 
 Действия идут по одному на каталог данных: команда, пришедшая второй, ждёт первую и видит её запись. Ждёт дольше 10 секунд — отвечает `DATA_BUSY`: действие не исполнялось, повтори. Чтения не ждут. Держит очередь файл `.lock` в каталоге данных: удалять его не нужно, упавшая команда его отпускает.
 

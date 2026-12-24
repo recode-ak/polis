@@ -77,11 +77,11 @@ export class ClaudeCodeReader implements SessionReader {
       // Результат инструмента пишется как `user`, но это работа агента; самого
       // вывода не берём.
       const isResult = blocks(content).some((b) => b.type === 'tool_result');
-      return isResult ? NOTHING : ClaudeCodeReader.reply(row, content, false);
+      return isResult ? NOTHING : ClaudeCodeReader.reply(row, content);
     }
     const attached = json(row.attachment);
     return row.type === 'attachment' && attached.type === 'queued_command'
-      ? ClaudeCodeReader.reply(attached, attached.prompt, true)
+      ? ClaudeCodeReader.reply(attached, attached.prompt)
       : undefined;
   }
 
@@ -89,17 +89,12 @@ export class ClaudeCodeReader implements SessionReader {
    * Реплика человека — с клавиатуры или через канал. Другой агент,
    * уведомление, команда окна и сжатая история названы иначе или никак.
    */
-  private static reply(
-    { origin }: Json,
-    content: unknown,
-    queued: boolean,
-  ): Said | undefined {
+  private static reply({ origin }: Json, content: unknown): Said | undefined {
     const source = json(origin).kind;
     if (source !== 'human' && source !== 'channel') return undefined;
     const reply: SaidReply = {
       source,
       text: texts(content).join('\n'),
-      queued,
     };
     return { ...NOTHING, reply };
   }
