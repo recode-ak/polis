@@ -33,6 +33,15 @@ def count(path):
 print(*(count(os.path.join(sys.argv[1], name)) for name in sys.argv[2:]))' "$1" "$POLIS" "$PROJECTS" 2>/dev/null
 }
 
+# Сколько записей первого каталога нет во втором: «<компаний> <проектов>».
+lost() {
+  python3 -c 'import json, os, sys
+def ids(root, name):
+    path = os.path.join(root, name)
+    return {row["uuid"] for row in json.load(open(path))} if os.path.exists(path) else set()
+print(*(len(ids(sys.argv[1], name) - ids(sys.argv[2], name)) for name in sys.argv[3:]))' "$1" "$2" "$POLIS" "$PROJECTS"
+}
+
 # Последний снимок, который читается; имена каталогов — по времени.
 latest() {
   local manifest snap
@@ -82,14 +91,14 @@ for file in "$PROJECTS" "$POLIS"; do
   if [ -e "$file" ]; then cp -p "$file" "$SNAP/data/"; fi
 done
 
-# Компании и проекты не удаляют: меньше прежнего — потеря, и снимок с неё
-# вытеснил бы целые.
+# Компании и проекты не удаляют: нет прежней записи — потеря, даже если вместо
+# неё завели новую. Снимок с потерей вытеснил бы целые.
 LOST="docs/guides/deploy.md, «Данных не стало»"
 NOW="$(counts "$SNAP")" || fail "файл компаний или проектов не читается — $LOST"
-BEFORE="0 0"
-if [ -n "$LAST" ]; then BEFORE="$(counts "$LAST")"; fi
-if [ "${NOW% *}" -lt "${BEFORE% *}" ] || [ "${NOW#* }" -lt "${BEFORE#* }" ]; then
-  fail "компаний и проектов — $NOW, в последнем снимке — $BEFORE. $LOST"
+GONE="0 0"
+if [ -n "$LAST" ]; then GONE="$(lost "$LAST" "$SNAP")" || fail "записи без uuid — $LOST"; fi
+if [ "$GONE" != "0 0" ]; then
+  fail "пропали записи снимка $LAST: компаний — ${GONE% *}, проектов — ${GONE#* }. $LOST"
 fi
 if [ "${NOW% *}" = 0 ] && made polis registerPolis; then
   fail "компании здесь заводили, а их нет — $LOST"

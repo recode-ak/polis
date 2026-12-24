@@ -24,7 +24,10 @@ fail() {
 checkout() {
   local commit="$1" previous
   [[ "$commit" =~ ^[0-9a-f]{7,40}$ ]] || fail "нужен хеш коммита main: «$commit»"
-  git fetch origin main
+  command -v pm2 >/dev/null || fail "pm2 не найден в PATH — выкатка не начата, сервис не тронут"
+  # Известный коммит ставится и без GitHub: возврат не должен от него зависеть.
+  git merge-base --is-ancestor "$commit" origin/main 2>/dev/null || git fetch origin main ||
+    fail "GitHub не ответил, а коммита здесь нет: $commit — выкатка не начата, сервис не тронут"
   git merge-base --is-ancestor "$commit" origin/main || fail "коммит не из main: $commit"
   # Он же сверяет, все ли данные на месте; 10 — снимать нечего.
   bash scripts/backup.sh pre-deploy || [ $? = 10 ] || fail "снимка нет — выкатка не начата, сервис не тронут"
@@ -107,7 +110,7 @@ install() {
   bash scripts/deploy.sh --dependencies || give_back "$previous" "зависимости не встали"
   readable || give_back "$previous" "эта версия не читает данные: она старее их или файл испорчен (docs/guides/deploy.md, «Данных не стало»)"
   mkdir -p data
-  pm2 startOrRestart pm2.config.cjs --update-env >/dev/null
+  pm2 startOrRestart pm2.config.cjs --update-env >/dev/null || give_back "$previous" "pm2 не запустил сервис"
   for _ in 1 2 3 4 5 6 7 8 9 10; do
     sleep 1
     if healthy; then
