@@ -1,41 +1,56 @@
 import { describe, expect, it } from 'bun:test';
 import { type TurnAction, turnPlaces } from './turn-project';
 
-// Перенесено из chronicle, src/domain/turn-project.test.ts.
+// Перенесено из chronicle, src/domain/turn-project.test.ts; случаи с чужим — свои.
 
 const act = (place: string | null, kind: TurnAction['kind']) => ({
   place,
   kind,
 });
 
+/** Все места — проекты, кроме `x` и `y`. */
+const places = (turns: readonly TurnAction[][], before: string | null) =>
+  turnPlaces(turns, before, (place) => place !== 'x' && place !== 'y');
+
 describe('turnPlaces', () => {
   it('побеждает место с наибольшим весом: правка важнее двух чтений', () => {
     const turn = [act('a', 'read'), act('a', 'read'), act('b', 'edit')];
-    expect(turnPlaces([turn], 'a')).toEqual(['b']);
+    expect(places([turn], 'a')).toEqual(['b']);
   });
 
   it('правка перевешивает команду, команда — чтение, а две команды — правку', () => {
     const [read, shell] = [act('a', 'read'), act('b', 'shell')];
-    expect(turnPlaces([[read, shell]], null)).toEqual(['b']);
+    expect(places([[read, shell]], null)).toEqual(['b']);
     const edit = act('c', 'edit');
-    expect(turnPlaces([[shell, edit]], null)).toEqual(['c']);
-    expect(turnPlaces([[edit, shell, shell]], null)).toEqual(['b']);
+    expect(places([[shell, edit]], null)).toEqual(['c']);
+    expect(places([[edit, shell, shell]], null)).toEqual(['b']);
   });
 
   it('ход без путей — в месте прошлого, первый — где запустили', () => {
     const turns = [[], [act('b', 'edit')], []];
-    expect(turnPlaces(turns, 'a')).toEqual(['a', 'b', 'b']);
+    expect(places(turns, 'a')).toEqual(['a', 'b', 'b']);
   });
 
   it('путь вне репозиториев не считается: остаётся прошлое место или никакого', () => {
     const turns = [[act(null, 'edit')]];
-    expect(turnPlaces(turns, null)).toEqual([null]);
-    expect(turnPlaces(turns, 'a')).toEqual(['a']);
+    expect(places(turns, null)).toEqual([null]);
+    expect(places(turns, 'a')).toEqual(['a']);
   });
 
   it('поровну — место прошлого хода, а нет его среди них — первое', () => {
     const both = [act('a', 'read'), act('b', 'read')];
-    expect(turnPlaces([[act('b', 'read')], both], 'a')).toEqual(['b', 'b']);
-    expect(turnPlaces([both], 'c')).toEqual(['a']);
+    expect(places([[act('b', 'read')], both], 'a')).toEqual(['b', 'b']);
+    expect(places([both], 'c')).toEqual(['a']);
+  });
+
+  it('поровну после чужого или ниоткуда — вне проектов', () => {
+    const both = [act('a', 'read'), act('b', 'read')];
+    const mixed = [act('a', 'read'), act('x', 'read')];
+    expect(places([both, mixed], null)).toEqual([null, null]);
+    expect(places([both, mixed], 'y')).toEqual([null, null]);
+    expect(places([mixed], 'x')).toEqual(['x']);
+    // Одно место тяжелее — прошлое не важно.
+    expect(places([[act('a', 'edit'), act('x', 'read')]], 'x')).toEqual(['a']);
+    expect(places([mixed], 'a')).toEqual(['a']);
   });
 });

@@ -50,9 +50,9 @@ describe('ClaudeCodeReader: реплика', () => {
       ]),
     );
     expect(lines.map(({ line, at, reply }) => [line, at, reply])).toEqual([
-      ['u0', at(0), { source: 'human', text: 'привет', queued: false }],
-      ['u1', at(1), { source: 'channel', text: 'с телефона', queued: false }],
-      ['u2', at(2), { source: 'human', text: 'раз\nдва', queued: false }],
+      ['u0', at(0), { source: 'human', text: 'привет' }],
+      ['u1', at(1), { source: 'channel', text: 'с телефона' }],
+      ['u2', at(2), { source: 'human', text: 'раз\nдва' }],
     ]);
   });
 
@@ -62,8 +62,8 @@ describe('ClaudeCodeReader: реплика', () => {
       queued(1, 'channel', [{ type: 'text', text: 'и линтер' }]),
     );
     expect(lines.map(({ reply }) => reply)).toEqual([
-      { source: 'human', text: 'и тесты', queued: true },
-      { source: 'channel', text: 'и линтер', queued: true },
+      { source: 'human', text: 'и тесты' },
+      { source: 'channel', text: 'и линтер' },
     ]);
   });
 

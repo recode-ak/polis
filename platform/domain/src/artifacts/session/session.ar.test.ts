@@ -103,36 +103,18 @@ describe('SessionAr.accept: границы хода', () => {
     });
   });
 
-  it('реплика записана обоими видами — одна, в любом порядке', () => {
-    const queued = { queued: true };
-    for (const [first, second] of [
-      [queued, {}],
-      [{}, queued],
-    ]) {
-      const file = new SampleFile([
-        said(0),
-        work(1, 'polis'),
-        said(2, 'и тесты', first),
-        work(3, undefined, ['да']),
-        said(4, ' и тесты\n', second),
-        work(5, undefined, ['готово']),
-      ]);
-      const { session } = whole(file);
-      expect(turns(session).map((t) => [t.reply?.text, t.answers])).toEqual([
-        ['сделай', []],
-        ['и тесты', ['да', 'готово']],
-      ]);
-    }
-  });
-
-  it('человек повторил то же слово — это вторая реплика', () => {
-    const twice = whole(new SampleFile([said(0, 'да'), said(1, 'да')]));
-    expect(turns(twice.session)).toHaveLength(2);
-    // Между двумя видами прошла другая реплика или пауза.
-    const apart = [said(0, 'да', { queued: true }), said(1), said(2, 'да')];
-    expect(turns(whole(new SampleFile(apart)).session)).toHaveLength(3);
-    const late = [said(0, 'да', { queued: true }), said(16, 'да')];
-    expect(turns(whole(new SampleFile(late)).session)).toHaveLength(2);
+  it('человек повторил то же слово — это вторая реплика, ответы не слиты', () => {
+    const file = new SampleFile([
+      said(0, 'да'),
+      work(1, 'polis', ['раз']),
+      said(2, 'да'),
+      work(3, 'polis', ['два']),
+    ]);
+    const { session } = whole(file);
+    expect(turns(session).map((t) => [t.reply?.text, t.answers])).toEqual([
+      ['да', ['раз']],
+      ['да', ['два']],
+    ]);
   });
 });
 
@@ -358,7 +340,7 @@ describe('SessionAr.accept: докуда принят файл', () => {
     const long = new SampleFile([
       said(0),
       work(1, 'polis', ['а']),
-      said(3, 'и', { queued: true }),
+      said(3, 'и'),
       work(20, 'school', ['б']),
       'broken',
       said(30, 'и'),
@@ -371,6 +353,50 @@ describe('SessionAr.accept: докуда принят файл', () => {
     }
     take(session, long.part(kept / STEP), LATER);
     expect(turns(session)).toEqual(turns(whole(long).session));
+  });
+});
+
+describe('SessionAr.accept: поровну', () => {
+  /** Ход, где два репозитория трогали одинаково. */
+  const both = (minute: number, ...dirs: ('polis' | 'school' | 'alien')[]) => [
+    said(minute),
+    ...dirs.map((dir) => work(minute + 1, dir)),
+  ];
+  /** Файл целиком и с границей части перед каждым ходом. */
+  const cuts = (rows: ConstructorParameters<typeof SampleFile>[0]) => {
+    const file = new SampleFile(rows);
+    const sliced = newSession();
+    let kept = 0;
+    for (let to = 1; to <= rows.length; to++) {
+      ({ kept } = take(sliced, file.part(kept / STEP, to)));
+    }
+    take(sliced, file.part(kept / STEP), LATER);
+    return [whole(file).session, sliced].map((session) =>
+      turns(session).map((t) => [t.line, t.projectId]),
+    );
+  };
+
+  it('после хода вне проектов — тоже вне, как ни режь файл', () => {
+    for (const dirs of [
+      ['polis', 'alien'],
+      ['alien', 'polis'],
+      ['polis', 'school'],
+    ] as const) {
+      const rows = [said(0), work(1, 'alien'), ...both(2, ...dirs), said(4)];
+      const [one, many] = cuts(rows);
+      expect(one).toEqual([]);
+      expect(many).toEqual([]);
+    }
+  });
+
+  it('после хода проекта — его же, как ни режь файл', () => {
+    const rows = [said(0), work(1, 'polis'), ...both(2, 'alien', 'polis')];
+    const [one, many] = cuts(rows);
+    expect(one).toEqual([
+      ['l0', POLIS],
+      ['l2', POLIS],
+    ]);
+    expect(many).toEqual(one as never);
   });
 });
 

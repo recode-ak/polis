@@ -153,7 +153,6 @@ const session = () =>
     '{"type":"assistant","message":\n',
     queued(3, 'и тесты допиши'),
     agent(4, 'polis', 'пишу'),
-    human(5, 'и тесты допиши'),
     human(5, 'готово, передаю', 'peer'),
     human(5, 'задача кончилась', 'task-notification'),
     row(5, {

@@ -67,12 +67,14 @@ $P call projects.getProjectHistory --input '{"projectId":"<projectId>"}'
 
 ```bash
 $P call projects.connectRepo --user $U --input '{"projectId":"<projectId>","repo":"github.com/recode-ak/polis"}'
-S=~/.claude/projects/<каталог>/<сессия>.jsonl; PART=$(mktemp)
-jq -Rs --arg s "$(basename $S .jsonl)" --arg dir "$PWD" '{agent:"claude-code", session:$s, file:($s+".jsonl"), from:0, text:., repos:[{dir:$dir, repo:"github.com/recode-ak/polis"}]}' $S > $PART
-$P call artifacts.acceptSessionPart --user $U --input-file $PART; rm $PART   # в файле — вся сессия, с выводом и секретами
+S=~/.claude/projects/<каталог>/<сессия>.jsonl
+send() { PART=$(mktemp); tail -c +$(($1 + 1)) $S | jq -Rs --argjson from $1 --arg s "$(basename $S .jsonl)" --arg dir "$PWD" '{agent:"claude-code", session:$s, file:($s+".jsonl"), from:$from, text:., repos:[{dir:$dir, repo:"github.com/recode-ak/polis"}]}' > $PART
+  $P call artifacts.acceptSessionPart --user $U --input-file $PART; rm $PART; }   # в PART — вся сессия, с выводом и секретами
+send 0        # первая подача, с начала файла: в ответе next
+send <next>   # вторая, через 15 минут или с новыми строками
 ```
 
-В ответе — сколько ходов взято каждому проекту, что отброшено и вырезано. Последний ход ждёт: пришлите файл с байта `next` ещё раз через 15 минут. Записанное — в `artifacts.db`, состояние там сжато; операции, которая отдаёт сырьё, нет.
+В ответе — сколько ходов взято каждому проекту, что отброшено и вырезано. Последний ход ждёт: его закроет вторая подача — следующей репликой, а без новых строк — не раньше чем через 15 минут после первой. С другого байта — отказ `SESSION_WRONG_FROM`, верный `next` в нём. Записанное — в `artifacts.db`, состояние там сжато; операции, которая отдаёт сырьё, нет.
 
 Действия идут по одному на каталог данных: команда, пришедшая второй, ждёт первую и видит её запись. Ждёт дольше 10 секунд — отвечает `DATA_BUSY`: действие не исполнялось, повтори. Чтения не ждут. Держит очередь файл `.lock` в каталоге данных: удалять его не нужно, упавшая команда его отпускает.
 
