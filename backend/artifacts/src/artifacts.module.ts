@@ -3,6 +3,7 @@ import type { Identified } from 'dmg-core';
 import { type ModuleDeps, ModuleFromDef, type ModuleMap } from 'dmg-core/app';
 import { ParseQuietSessionsJob } from './session/job/parse-quiet-sessions.job';
 import type { LanguageModel } from './session/language-model';
+import type { OpenTurns } from './session/open-turns';
 import type { SessionRepo } from './session/session.repo';
 import type { SessionReaders } from './session/session-reader';
 import { AcceptSessionPartUc } from './session/uc/accept-session-part.uc';
@@ -16,6 +17,7 @@ import { ListParsedWorkUc } from './session/uc/list-parsed-work.uc';
 export type ArtifactsDeps = ModuleDeps & {
   readonly sessionRepo: SessionRepo;
   readonly readers: SessionReaders;
+  readonly openTurns: OpenTurns;
   /** Кто говорит, что сделано. */
   readonly model: LanguageModel;
   // gen:deps

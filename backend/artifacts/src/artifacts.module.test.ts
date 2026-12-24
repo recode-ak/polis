@@ -15,6 +15,7 @@ import {
   useTempDir,
 } from 'dmg-core/testing';
 import { createArtifactsModule } from './artifacts.module';
+import { MemoryOpenTurns } from './infra/memory-open-turns';
 import { SessionSqliteRepo } from './infra/session.sqlite-repo';
 import { sessionReaders } from './infra/session-readers';
 import { noModel } from './session/session.fixture';
@@ -31,6 +32,7 @@ it('createArtifactsModule: команда пишет сессию на диск'
     facades: new ModuleFacades([projects]),
     sessionRepo: new SessionSqliteRepo(file),
     readers: sessionReaders,
+    openTurns: new MemoryOpenTurns(),
     model: noModel,
   });
   const personId = testUuid('ann');

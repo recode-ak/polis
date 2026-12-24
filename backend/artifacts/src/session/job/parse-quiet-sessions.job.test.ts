@@ -19,6 +19,7 @@ import {
   testAppContext,
   testUuid,
 } from 'dmg-core/testing';
+import { MemoryOpenTurns } from '../../infra/memory-open-turns';
 import { sessionReaders } from '../../infra/session-readers';
 import type { LanguageModel } from '../language-model';
 import { sessionRow } from '../session.fixture';
@@ -114,6 +115,7 @@ const run = async (at = NOW) => {
       facades: new ModuleFacades([projects]),
       sessionRepo: repo,
       readers: sessionReaders,
+      openTurns: new MemoryOpenTurns(),
       model,
     },
     ArtifactsModuleDef,

@@ -1,11 +1,12 @@
 import type { RepoPaths } from './repo-paths';
-import type { SessionAgent } from './session.state';
+import type { CutVo, SessionAgent, TurnVo } from './session.state';
 import type {
   PathAction,
   ReadPart,
   SaidReply,
   SessionLine,
 } from './session-part.types';
+import { TextCleaning } from './text-cleaning';
 import { turnPlaces } from './turn-project';
 
 /** Дольше этого молчат — ход кончился, а файл затих. */
@@ -13,6 +14,7 @@ export const QUIET_MS = 15 * 60_000;
 
 /** Ход, как он лежит в файле: слова не очищены, проект не назван. */
 export type RawTurn = {
+  /** Байт файла, с которого ход начинается. */
   readonly offset: number;
   readonly line: string;
   readonly startedAt: number;
@@ -21,6 +23,25 @@ export type RawTurn = {
   readonly actions: PathAction[];
   endedAt: number;
   nextReplyAt?: number;
+  /** Ход пришёл в прошлых частях: реплика и первые ответы уже очищены. */
+  readonly clean?: { readonly answers: number; readonly cut: CutVo[] };
+};
+
+/**
+ * Незаконченный ход файла — то, что сервер помнит между частями, чтобы его не
+ * слали заново. Чей он, ещё неизвестно, поэтому слова уже очищены, а на диск
+ * он не попадает.
+ */
+export type OpenTurn = {
+  /** Байт, докуда файл записан: отсюда ход перечитают, если память потеряна. */
+  readonly kept: number;
+  /** Байт, докуда файл прочитан: отсюда ждём следующую часть. */
+  readonly next: number;
+  readonly launch?: string;
+  /** Сколько битых строк между `kept` и `next`. */
+  readonly broken: number;
+  /** Нет — в этих строках ход ещё не начался. */
+  readonly turn?: RawTurn;
 };
 
 /** Ход и его проект; `undefined` — он вне открытых проектов polis. */
@@ -44,25 +65,32 @@ type PartSpec = {
   readonly from: number;
   readonly read: ReadPart;
   readonly paths: RepoPaths;
+  /** Что сервер помнит о незаконченном ходе этого файла. */
+  readonly open?: OpenTurn;
 };
 
 /**
  * Часть файла сессии, поделённая на ходы. Ход кончает следующая реплика или
- * пауза; чем кончится последний, эта часть ещё не знает.
+ * пауза; чем кончится последний, эта часть ещё не знает. Начинается там, где
+ * кончается память сервера, — продолжает незаконченный ход.
  */
 export class SessionPart {
   private readonly turns: readonly RawTurn[];
+  private readonly resumed: OpenTurn | undefined;
 
   constructor(private readonly spec: PartSpec) {
-    this.turns = split(spec.read.lines);
+    const { open, from, read } = spec;
+    this.resumed = open?.next === from ? open : undefined;
+    this.turns = split(read.lines, from, this.resumed?.turn);
   }
 
   get file(): string {
     return this.spec.file;
   }
 
-  get from(): number {
-    return this.spec.from;
+  /** Байт файла, с которого часть начинается вместе с тем, что помнит сервер. */
+  get start(): number {
+    return this.resumed?.kept ?? this.spec.from;
   }
 
   /** Байт файла, где часть кончилась. */
@@ -71,13 +99,39 @@ export class SessionPart {
   }
 
   /**
-   * Чьей считать часть, пока её первый ход не закончен: проект прошлого хода,
-   * у начала файла — каталога запуска. Ходов нет — сессию только открыли.
+   * Чьим считать файл, записанный до `kept`, пока законченного хода в нём нет:
+   * проект прошлого хода, у начала файла — каталога запуска. Ни хода, ни
+   * записанного — сессию только открыли, и она ничья.
    */
-  projectBefore(lastProjectId: string | undefined): string | undefined {
-    const { from, paths, read } = this.spec;
-    if (from > 0 || this.turns.length === 0) return lastProjectId;
-    return paths.projectOf(paths.placeOf(read.launch ?? ''));
+  projectBefore(
+    kept: number,
+    lastProjectId: string | undefined,
+  ): string | undefined {
+    const isOpened = this.turns.length > 0 || kept > 0;
+    if (this.start > 0 || !isOpened) return lastProjectId;
+    return this.spec.paths.projectOf(this.launchPlace());
+  }
+
+  /** Откуда слать дальше, если файл записан до `kept`. */
+  nextAfter(kept: number): number {
+    const { open } = this.spec;
+    return open?.kept === kept ? open.next : kept;
+  }
+
+  /**
+   * Что помнить до следующей части, если файл записан до `kept`; `undefined` —
+   * записано всё.
+   */
+  rest(kept: number): OpenTurn | undefined {
+    if (kept === this.end) return undefined;
+    const turn = this.turns.at(-1);
+    return {
+      kept,
+      next: this.end,
+      launch: this.launch,
+      broken: this.brokenIn(kept, this.end),
+      turn: turn && remembered(turn),
+    };
   }
 
   /** Ключи всех ходов части: по ним ищут уже принятые. */
@@ -87,8 +141,9 @@ export class SessionPart {
 
   /**
    * Законченные ходы; `quiet` — файл затих, и последний закончен тоже.
-   * `kept` — докуда файл этим принят: нет законченных — он на месте, чтобы
-   * каталог запуска пришёл вместе с первым ходом.
+   * `kept` — докуда файл этим принят. Ходов нет вовсе — тишина принимает и
+   * такие строки, но не раньше, чем назван каталог запуска: он нужен первому
+   * ходу.
    */
   finished(
     quiet: boolean,
@@ -98,23 +153,43 @@ export class SessionPart {
     readonly kept: number;
     readonly broken: number;
   } {
-    const count = quiet ? this.turns.length : this.turns.length - 1;
-    const done = this.turns.slice(0, Math.max(count, 0));
-    if (done.length === 0) return { turns: [], kept: this.from, broken: 0 };
-    const { read } = this.spec;
-    const left = this.turns[done.length]?.offset ?? read.end;
+    const { start } = this;
+    const done = quiet ? this.turns : this.turns.slice(0, -1);
+    const isPlaced = start > 0 || this.launch !== undefined;
+    if (done.length === 0 && !(quiet && isPlaced)) {
+      return { turns: [], kept: start, broken: 0 };
+    }
+    const kept = this.turns[done.length]?.offset ?? this.end;
     return {
       turns: this.placed(done, lastProjectId),
-      kept: this.from + left,
-      broken: read.broken.filter((offset) => offset < left).length,
+      kept,
+      broken: this.brokenIn(start, kept),
     };
+  }
+
+  private get launch(): string | undefined {
+    return this.resumed?.launch ?? this.spec.read.launch;
+  }
+
+  private launchPlace(): string | null {
+    return this.spec.paths.placeOf(this.launch ?? '');
+  }
+
+  /** Сколько строк не разобрать от байта `from` до `to`. */
+  private brokenIn(from: number, to: number): number {
+    const { read, from: base } = this.spec;
+    const fresh = read.broken.filter(
+      (offset) => base + offset >= from && base + offset < to,
+    );
+    const isOld = this.resumed?.kept === from;
+    return fresh.length + (isOld ? (this.resumed?.broken ?? 0) : 0);
   }
 
   private placed(
     turns: readonly RawTurn[],
     lastProjectId: string | undefined,
   ): readonly PlacedTurn[] {
-    const { from, paths, read } = this.spec;
+    const { paths } = this.spec;
     const actions = turns.map((turn) =>
       turn.actions.map(({ path, kind }) => ({
         place: paths.placeOf(path),
@@ -122,7 +197,7 @@ export class SessionPart {
       })),
     );
     const before =
-      from === 0 ? paths.placeOf(read.launch ?? '') : (lastProjectId ?? null);
+      this.start === 0 ? this.launchPlace() : (lastProjectId ?? null);
     const isProject = (place: string) => paths.projectOf(place) !== undefined;
     return turnPlaces(actions, before, isProject).map((place, i) => ({
       turn: turns[i] as RawTurn,
@@ -132,8 +207,40 @@ export class SessionPart {
   }
 }
 
-function split(lines: readonly SessionLine[]): readonly RawTurn[] {
-  const turns: RawTurn[] = [];
+/** Слова хода, какими они лягут на диск, и сколько чего вырезано. */
+export function cleanWords(
+  turn: RawTurn,
+): Pick<TurnVo, 'reply' | 'answers' | 'cut'> {
+  const { reply, answers, clean } = turn;
+  const cleaning = new TextCleaning(clean?.cut);
+  return {
+    reply:
+      reply && !clean
+        ? { source: reply.source, text: cleaning.clean(reply.text) }
+        : reply,
+    answers: answers.map((answer, i) =>
+      i < (clean?.answers ?? 0) ? answer : cleaning.clean(answer),
+    ),
+    cut: cleaning.cut(),
+  };
+}
+
+/** Ход, каким его помнит сервер: сырых слов в нём нет. */
+function remembered(turn: RawTurn): RawTurn {
+  const { reply, answers, cut } = cleanWords(turn);
+  return { ...turn, reply, answers, clean: { answers: answers.length, cut } };
+}
+
+/** `open` — ход, начатый в прошлых частях; `from` — байт, где часть начата. */
+function split(
+  lines: readonly SessionLine[],
+  from: number,
+  open: RawTurn | undefined,
+): readonly RawTurn[] {
+  // Копией: часть могут не принять, и помнить надо прежнее.
+  const turns: RawTurn[] = open
+    ? [{ ...open, answers: [...open.answers], actions: [...open.actions] }]
+    : [];
   for (const line of lines) {
     const last = turns.at(-1);
     const paused = !last || line.at - last.endedAt > QUIET_MS;
@@ -145,7 +252,7 @@ function split(lines: readonly SessionLine[]): readonly RawTurn[] {
     }
     if (last && !paused) last.nextReplyAt = line.at;
     turns.push({
-      offset: line.offset,
+      offset: from + line.offset,
       line: line.line,
       startedAt: line.at,
       endedAt: line.at,

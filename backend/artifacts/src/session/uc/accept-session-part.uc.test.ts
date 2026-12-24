@@ -14,6 +14,7 @@ import {
   testAppContext,
   testUuid,
 } from 'dmg-core/testing';
+import { MemoryOpenTurns } from '../../infra/memory-open-turns';
 import { sessionReaders } from '../../infra/session-readers';
 import { noModel } from '../session.fixture';
 import { SessionRepoFake } from '../session.repo.fake';
@@ -36,7 +37,11 @@ const human = (minute: number) =>
 let repo: SessionRepoFake;
 let projects: StubFacade<typeof ProjectsModuleDef>;
 let uc: AcceptSessionPartUc;
+/** Первые строки, какие видел читатель. */
+let heads: (string | undefined)[];
 beforeEach(() => {
+  heads = [];
+  const reader = sessionReaders['claude-code'];
   repo = new SessionRepoFake();
   projects = new StubFacade(ProjectsModuleDef);
   projects.answer(FindProjectsByReposUcDef, ({ repos }) =>
@@ -52,7 +57,16 @@ beforeEach(() => {
       app,
       facades: new ModuleFacades([projects]),
       sessionRepo: repo,
-      readers: sessionReaders,
+      readers: {
+        ...sessionReaders,
+        'claude-code': {
+          read: (text, head) => {
+            heads.push(head);
+            return reader.read(text, head);
+          },
+        },
+      },
+      openTurns: new MemoryOpenTurns(),
       model: noModel,
     },
     ArtifactsModuleDef,
@@ -82,9 +96,8 @@ const accept = (part: object = {}, by = ANN) =>
 describe('AcceptSessionPartUc', () => {
   it('сессия — того, кто зовёт; следующая часть ложится в неё же', async () => {
     const { next } = expectOk(await accept());
-    const last = human(3);
-    expect(next).toBe(Buffer.byteLength(input.text) - Buffer.byteLength(last));
-    expectOk(await accept({ from: next, text: last + human(4) }));
+    expect(next).toBe(Buffer.byteLength(input.text));
+    expectOk(await accept({ from: next, text: human(4) }));
 
     expect(repo.saved.map(({ uuid }) => uuid)).toEqual([
       repo.saved[0]?.uuid as string,
@@ -103,6 +116,23 @@ describe('AcceptSessionPartUc', () => {
     const res = expectOk(await accept({}, OLEG));
     expect(res).toMatchObject({ turns: [], dropped: { known: 2 } });
     expect(repo.saved.map(({ personId }) => personId)).toEqual([ANN, OLEG]);
+  });
+
+  it('незаконченный ход помнится у своего файла: чужая часть с того же байта — отказ', async () => {
+    const { kept, next } = expectOk(await accept());
+    const more = { from: next, text: human(4) };
+    for (const part of [{ session: 's-2' }, { file: 'agent-1.jsonl' }]) {
+      const wrong = await accept({ ...more, ...part });
+      expect(expectErr(wrong, 'SESSION_WRONG_FROM').payload.next).toBe(0);
+    }
+    expectErr(await accept(more, OLEG), 'SESSION_WRONG_FROM');
+    expect(expectOk(await accept(more)).kept).toBe(next);
+    expect(kept).toBeLessThan(next);
+  });
+
+  it('первая строка файла доходит до читателя', async () => {
+    expectOk(await accept({ head: '{"cwd":"/w/polis"}' }));
+    expect(heads).toEqual(['{"cwd":"/w/polis"}']);
   });
 
   it('спрашивает о каждом адресе один раз', async () => {

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import {
   createArtifactsModule,
   type LanguageModel,
+  MemoryOpenTurns,
   OpenAiModel,
   SessionSqliteRepo,
   sessionReaders,
@@ -116,6 +117,7 @@ export class App {
               join(env.dataDir, 'artifacts.db'),
             ),
             readers: sessionReaders,
+            openTurns: new MemoryOpenTurns(),
             model: env.model ? new OpenAiModel(env.model) : NO_MODEL,
             // gen:repos:artifacts
           }),

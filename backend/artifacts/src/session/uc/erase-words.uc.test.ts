@@ -9,6 +9,7 @@ import {
   testAppContext,
   testUuid,
 } from 'dmg-core/testing';
+import { MemoryOpenTurns } from '../../infra/memory-open-turns';
 import { sessionReaders } from '../../infra/session-readers';
 import { noModel, sessionRow } from '../session.fixture';
 import { SessionRepoFake } from '../session.repo.fake';
@@ -34,6 +35,7 @@ const erase = (sessionId = S, workId = WORK, caller: unknown = LABOR) =>
       facades: new ModuleFacades(),
       sessionRepo: repo,
       readers: sessionReaders,
+      openTurns: new MemoryOpenTurns(),
       model: noModel,
     },
     ArtifactsModuleDef,

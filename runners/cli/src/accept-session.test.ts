@@ -224,7 +224,7 @@ describe('приём сессии через call', () => {
       ok: true,
       value: {
         kept,
-        next: kept,
+        next: Buffer.byteLength(text),
         turns: [
           { projectId: polis, count: 2 },
           { projectId: school, count: 1 },
@@ -335,13 +335,14 @@ describe('приём сессии через call', () => {
 
     now += MINUTE;
     const again = await accept(part(text));
-    const { kept, next } = first.value;
+    // У каждой команды память своя: незаконченный ход шлют заново, с kept.
+    const { kept } = first.value;
     expect(again.error).toMatchObject({
       code: 'SESSION_WRONG_FROM',
-      payload: { kept, next },
+      payload: { kept, next: kept },
     });
-    const tail = Buffer.from(text).subarray(next).toString();
-    const rest = { from: next, text: tail };
+    const tail = Buffer.from(text).subarray(kept).toString();
+    const rest = { from: kept, text: tail };
     expect((await accept(part(text, rest))).value).toMatchObject({
       kept,
       turns: [],

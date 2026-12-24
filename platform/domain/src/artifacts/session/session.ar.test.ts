@@ -135,7 +135,7 @@ describe('SessionAr.accept: чей ход', () => {
 
     expect(take(session, file.part())).toEqual({
       kept: 8 * STEP,
-      next: 8 * STEP,
+      next: 9 * STEP,
       turns: [
         { projectId: POLIS, count: 1 },
         { projectId: SCHOOL, count: 2 },
@@ -262,7 +262,7 @@ describe('SessionAr.accept: докуда принят файл', () => {
   it('последний ход открыт: kept — на его начале, битая до него посчитана', () => {
     const session = newSession();
     const res = take(session, file.part());
-    expect(res).toMatchObject({ kept: 3 * STEP, next: 3 * STEP });
+    expect(res).toMatchObject({ kept: 3 * STEP, next: 6 * STEP });
     expect(res.dropped.broken).toBe(1);
     expect(session.snapshot().files).toEqual([
       {

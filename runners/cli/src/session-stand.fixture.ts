@@ -67,11 +67,12 @@ export const agent = (minute: number, repo: string, text = 'готово') => {
 
 /**
  * polis на временном каталоге: каждая команда — новый процесс, часы — свои,
- * сессию подаёт как клиент — с того байта, который назвал прошлый ответ.
+ * сессию подаёт с `kept` прошлого ответа: память о незаконченном ходе — одна
+ * на процесс.
  */
 export class SessionStand {
   readonly logger = new MemoryLogger();
-  private readonly next = new Map<string, number>();
+  private readonly kept = new Map<string, number>();
 
   constructor(
     private readonly dataDir: string,
@@ -120,7 +121,7 @@ export class SessionStand {
 
   /** Подаёт файл сессии до конца `text` — от места, где он принят. */
   async send(session: string, text: string, by = ANN) {
-    const from = this.next.get(session) ?? 0;
+    const from = this.kept.get(session) ?? 0;
     const input = {
       ...{ agent: 'claude-code', session, file: `${session}.jsonl`, from },
       text: Buffer.from(text).subarray(from).toString(),
@@ -130,7 +131,7 @@ export class SessionStand {
       })),
     };
     const res = done(await this.call('artifacts.acceptSessionPart', input, by));
-    this.next.set(session, res.next);
+    this.kept.set(session, res.kept);
   }
 
   /** Сессия подана, затихла, разобрана и записана. */

@@ -1,7 +1,7 @@
 import { testUuid } from 'dmg-core/testing';
 import { RepoPaths } from './repo-paths';
 import { SessionAr } from './session.ar';
-import { SessionPart } from './session-part';
+import { type OpenTurn, SessionPart } from './session-part';
 import type {
   PathAction,
   ReadPart,
@@ -62,7 +62,7 @@ export class SampleFile {
 
   constructor(
     private readonly rows: readonly (Row | 'broken')[],
-    private readonly launch = '/w/polis',
+    private readonly launch: string | null = '/w/polis',
     private readonly owners = paths,
   ) {
     this.broken = rows.flatMap((row, i) => (row === 'broken' ? [i] : []));
@@ -73,8 +73,16 @@ export class SampleFile {
     return new SampleFile(this.rows, this.launch, new RepoPaths(REPOS, []));
   }
 
-  /** Строки с `from` по `to`, не включая: номера считаются в строках. */
-  part(from = 0, to = this.rows.length, file = FILE): SessionPart {
+  /**
+   * Строки с `from` по `to`, не включая: номера считаются в строках. `open` —
+   * что о незаконченном ходе помнит сервер.
+   */
+  part(
+    from = 0,
+    to = this.rows.length,
+    file = FILE,
+    open?: OpenTurn,
+  ): SessionPart {
     const lines = this.rows.flatMap((row, i): SessionLine[] =>
       row === 'broken' || i < from || i >= to
         ? []
@@ -86,7 +94,7 @@ export class SampleFile {
       broken: this.broken
         .filter((i) => i >= from && i < to)
         .map((i) => (i - from) * STEP),
-      launch: this.launch,
+      ...(this.launch !== null && { launch: this.launch }),
     };
     return new SessionPart({
       agent: 'claude-code',
@@ -94,6 +102,7 @@ export class SampleFile {
       from: from * STEP,
       read,
       paths: this.owners,
+      open,
     });
   }
 }
