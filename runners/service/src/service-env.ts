@@ -39,7 +39,8 @@ export class ServiceEnv {
     const raw = this.vars[name] ?? '';
     const port = Number(raw);
     if (!/^\d+$/.test(raw) || port > 65_535) {
-      throw new Error(`${name}: «${raw}» — ожидается номер порта`);
+      // Без значения: ключ легко вставить не в ту строку.
+      throw new Error(`${name}: ожидается номер порта`);
     }
     return port;
   }

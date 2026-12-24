@@ -257,7 +257,7 @@ export class PolisClient {
     return `${start || 'git@'}${(await this.hosts[name]) || name}${rest}`;
   }
 
-  /** `ssh -G` только читает настройку, в сеть не ходит. Нет ssh — пусто. */
+  /** `ssh -G` читает настройку, как при подключении, но в сеть не ходит. Нет ssh — пусто. */
   private async sshHost(name: string): Promise<string | undefined> {
     const config = join(this.spec.home, '.ssh/config');
     if (!(await Bun.file(config).exists())) return undefined;
