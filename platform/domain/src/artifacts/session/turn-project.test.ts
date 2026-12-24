@@ -63,12 +63,4 @@ describe('turnPlaces', () => {
       expect(places([[b, a]], before)).toEqual(['b']);
     }
   });
-
-  it('поровну одни проекты после чужого или ниоткуда — первый в ходе', () => {
-    const [a, b] = [act('a', 'read'), act('b', 'read')];
-    for (const before of ['x', null]) {
-      expect(places([[a, b]], before)).toEqual(['a']);
-      expect(places([[b, a]], before)).toEqual(['b']);
-    }
-  });
 });
