@@ -21,6 +21,9 @@ it('MemoryOpenTurns: ход — у своего человека, сессии �
     const found = turns.find({ ...source, ...other }, 'a.jsonl', 10);
     expect(found).toBeUndefined();
   }
+  // Имена не слипаются: `s-1` и `a.jsonl` — не `s-1a` и `.jsonl`.
+  const merged = { ...source, session: 's-1a' };
+  expect(turns.find(merged, '.jsonl', 10)).toBeUndefined();
 
   turns.keep(source, 'a.jsonl', undefined);
   expect(turns.find(source, 'a.jsonl', 10)).toBeUndefined();

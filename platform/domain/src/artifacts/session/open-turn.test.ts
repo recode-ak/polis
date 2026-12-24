@@ -224,6 +224,23 @@ describe('незаконченный ход: память потеряна', () 
     });
   });
 
+  it('приём сорвался на полпути — память прежняя: повтор не удвоил ни ответов, ни веса файлов', () => {
+    const torn = new SampleFile([
+      said(0),
+      work(1, 'polis', ['правил']),
+      work(2, 'school', ['читал'], 'read'),
+      work(3, 'school', ['дочитал'], 'read'),
+    ]);
+    const server = new Server(torn);
+    server.send(2);
+    torn.part(2, 4, FILE, server.open);
+    server.send(4);
+    server.send(4, LATER);
+    expect(server.turns).toMatchObject([
+      { projectId: POLIS, answers: ['правил', 'читал', 'дочитал'] },
+    ]);
+  });
+
   it('прислано с kept, а сервер ход помнит — читает заново, ответы не удвоены', () => {
     const server = new Server(file);
     server.send(4);
@@ -234,17 +251,21 @@ describe('незаконченный ход: память потеряна', () 
 });
 
 describe('до первого хода', () => {
-  it('каталог запуска назван в прошлой части — первый ход лёг туда', () => {
-    const early = new SampleFile(['broken', said(1), said(2)], '/w/school');
-    const late = new SampleFile(['broken', said(1), said(2)], '/w/polis');
+  it('каталог запуска — из первой части, где он назван, а не из последней', () => {
+    const rows = ['broken', 'broken', said(1), said(2)] as const;
+    const [early, late] = [
+      new SampleFile(rows, '/w/school'),
+      new SampleFile(rows, '/w/polis'),
+    ];
     const session = newSession();
     const first = early.part(0, 1);
-    const { kept } = expectOk(session.accept(first, [], NOW));
-    expect(kept).toBe(0);
-    const second = late.part(1, 3, FILE, first.rest(kept));
-    expect(expectOk(session.accept(second, [], NOW))).toMatchObject({
+    expect(expectOk(session.accept(first, [], NOW)).kept).toBe(0);
+    const second = late.part(1, 2, FILE, first.rest(0));
+    expect(expectOk(session.accept(second, [], NOW)).kept).toBe(0);
+    const third = late.part(2, 4, FILE, second.rest(0));
+    expect(expectOk(session.accept(third, [], NOW))).toMatchObject({
       turns: [{ projectId: SCHOOL, count: 1 }],
-      dropped: { broken: 1 },
+      dropped: { broken: 2 },
     });
   });
 
