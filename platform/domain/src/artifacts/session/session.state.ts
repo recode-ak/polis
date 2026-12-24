@@ -13,8 +13,8 @@ const name = (label: string) =>
   );
 
 const agent = v.pipe(
-  v.picklist(['claude-code'], 'Нужно одно из: claude-code'),
-  v.description('Какой агент вёл сессию: claude-code — Claude Code'),
+  v.picklist(['claude-code', 'pi'], 'Нужно одно из: claude-code, pi'),
+  v.description('Какой агент вёл сессию: claude-code — Claude Code, pi — pi'),
 );
 
 export type SessionAgent = v.InferOutput<typeof agent>;
@@ -261,7 +261,7 @@ export const PartFields = {
     v.pipe(
       v.optional(v.pipe(v.string(), v.maxLength(MAX_TEXT))),
       v.description(
-        'Первая строка файла. Claude Code она не нужна, можно не слать',
+        'Первая строка файла. У pi в ней каталог запуска — слать с каждой частью; Claude Code она не нужна, можно не слать',
       ),
     ),
   ),
