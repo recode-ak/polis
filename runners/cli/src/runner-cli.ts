@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { App } from '@polis/assembly';
 import { err, F, ok, type Result } from 'dmg-core';
 import { type DelegationClaim, Trace } from 'dmg-core/app';
@@ -17,6 +18,7 @@ export const EXIT_REJECTED = 2;
 export const USAGE = [
   'Использование: APP_DATA_DIR=data bun runners/cli/src/main.ts <команда>',
   "  call <module>.<operation> [--input '<json>'] [--user <uuid>] — вызов UC",
+  '    --input-file <путь> — вход из файла с JSON вместо --input: аргументом проходит до 128 КБ',
   '  whoami [--user <uuid>] — вид вызывающего',
   '  Делегирование: --user — заместитель, плюс --on-behalf <uuid> --delegation <id> (вместе).',
 ].join('\n');
@@ -26,6 +28,7 @@ type CliCommand = 'call' | 'whoami';
 /** Значения опций `--<имя> <значение>` любой команды. */
 type CliOptions = {
   input?: string;
+  'input-file'?: string;
   user?: string;
   'on-behalf'?: string;
   delegation?: string;
@@ -37,7 +40,7 @@ type CliOptions = {
  * делегирование (D-89), вместе.
  */
 const OPTIONS: Record<CliCommand, readonly (keyof CliOptions)[]> = {
-  call: ['input', 'user', 'on-behalf', 'delegation'],
+  call: ['input', 'input-file', 'user', 'on-behalf', 'delegation'],
   whoami: ['user', 'on-behalf', 'delegation'],
 };
 
@@ -60,9 +63,9 @@ type CliRequest =
     };
 
 /**
- * CLI-раннер — транспорт: argv → `Trace` (канал `cli`, новый `requestId`)
+ * CLI-раннер — транспорт: argv → `Trace` (канал `cli`, без ключа повтора)
  * → `Caller` от резолвера по `--user` → печать результата. `call
- * <module>.<operation>` — любой UC (`--input` — JSON входа), `whoami` —
+ * <module>.<operation>` — любой UC (`--input` или `--input-file` — JSON входа), `whoami` —
  * вид вызывающего. Своя команда — по образцу учебного раннера dmg-core.
  */
 export class RunnerCli {
@@ -81,10 +84,9 @@ export class RunnerCli {
       return EXIT_USAGE;
     }
     const request = parsed.value;
-    const trace = Trace.fromRequest({
-      requestId: crypto.randomUUID(),
-      channel: { name: 'cli' },
-    });
+    // Ключа повтора у команды нет: свой у каждого запуска ничего не отсеял бы,
+    // а вход с ключом платформа сутки держит в памяти.
+    const trace = Trace.fromRequest({ channel: { name: 'cli' } }, () => {});
     const resolved = await this.app.callers.resolve(
       request.user,
       trace,
@@ -119,7 +121,6 @@ export class RunnerCli {
     const args = command === 'call' ? rest.slice(1) : rest;
     const parsed = RunnerCli.options(command, args);
     if (!parsed.ok) return parsed;
-    const { input } = parsed.value;
     const user = parsed.value.user?.toLowerCase();
     if (user !== undefined && !v.is(USER_ID, user)) {
       return err(`--user: не uuid — ${user}`);
@@ -127,7 +128,9 @@ export class RunnerCli {
     const claim = RunnerCli.claim(parsed.value);
     if (!claim.ok) return claim;
     if (command === 'whoami') return ok({ command, user, claim: claim.value });
-    return RunnerCli.call(address, input, user, claim.value);
+    const input = RunnerCli.input(parsed.value);
+    if (!input.ok) return input;
+    return RunnerCli.call(address, input.value, user, claim.value);
   }
 
   /** `--on-behalf` и `--delegation` — обе или ни одной; заместитель — `--user`. */
@@ -150,10 +153,40 @@ export class RunnerCli {
     return ok({ principalId, actorId, delegationId });
   }
 
-  /** Адрес `<module>.<operation>` и JSON входа → запрос `call`. */
+  /** JSON входа — аргументом или файлом; не назван — пустой объект. */
+  private static input(options: CliOptions): Result<unknown, string> {
+    const { input: raw, 'input-file': path } = options;
+    if (path !== undefined) {
+      if (raw === undefined) return RunnerCli.inputFile(path);
+      return err('call: --input и --input-file вместе не задаются');
+    }
+    try {
+      return ok(raw === undefined ? {} : JSON.parse(raw));
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      return err(`call: --input — не JSON: ${reason}`);
+    }
+  }
+
+  /** Причину разбора не называем: в ней бывает кусок файла. */
+  private static inputFile(path: string): Result<unknown, string> {
+    let text: string;
+    try {
+      text = readFileSync(path, 'utf8');
+    } catch {
+      return err(`call: --input-file — не прочесть: ${path}`);
+    }
+    try {
+      return ok(JSON.parse(text));
+    } catch {
+      return err(`call: --input-file — в файле не JSON: ${path}`);
+    }
+  }
+
+  /** Адрес `<module>.<operation>` и вход → запрос `call`. */
   private static call(
     address: string | undefined,
-    raw: string | undefined,
+    input: unknown,
     user: string | undefined,
     claim: DelegationClaim | undefined,
   ): Result<CliRequest, string> {
@@ -163,15 +196,6 @@ export class RunnerCli {
     const [module, uc, ...extra] = address.split('.');
     if (!module || !uc || extra.length > 0) {
       return err(`call: адрес «${address}» — ожидается <module>.<operation>`);
-    }
-    let input: unknown = {};
-    if (raw !== undefined) {
-      try {
-        input = JSON.parse(raw);
-      } catch (error) {
-        const reason = error instanceof Error ? error.message : String(error);
-        return err(`call: --input — не JSON: ${reason}`);
-      }
     }
     return ok({ command: 'call', module, uc, input, user, claim });
   }

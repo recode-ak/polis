@@ -1,7 +1,13 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import {
+  createArtifactsModule,
+  SessionSqliteRepo,
+  sessionReaders,
+} from '@polis/be-artifacts';
 import { createPolisModule, PolisJsonRepo } from '@polis/be-polis';
 import { createProjectsModule, ProjectJsonRepo } from '@polis/be-projects';
+import { ArtifactsModuleDef } from '@polis/domain/artifacts/contract';
 import { PolisModuleDef } from '@polis/domain/polis/contract';
 import { ProjectsModuleDef } from '@polis/domain/projects/contract';
 import type { AppUser } from '@polis/kernel';
@@ -30,6 +36,7 @@ import { users } from 'open-users/connect';
 import type { AppEnv, AppPorts, CallerResolver } from './app.types';
 import { AppCallerResolver } from './app-caller-resolver';
 import { type DataBusy, DataLock } from './data-lock';
+import { loggableInput } from './secret-input';
 // gen:imports
 
 /**
@@ -45,8 +52,8 @@ export class App {
   private readonly lock: DataLock;
   private readonly polisRepo: PolisJsonRepo;
   private readonly polisFile: string;
-  /** Адреса действий: всё прочее данных не меняет. */
-  private readonly actions: ReadonlySet<string>;
+  /** Операции по адресу `<module>.<operation>`. */
+  private readonly operations: ReadonlyMap<string, AnyUseCaseDef>;
 
   constructor(
     private readonly env: AppEnv,
@@ -81,14 +88,24 @@ export class App {
             // gen:repos:projects
           }),
       },
+      {
+        def: ArtifactsModuleDef,
+        create: (deps) =>
+          createArtifactsModule({
+            ...deps,
+            sessionRepo: new SessionSqliteRepo(
+              join(env.dataDir, 'artifacts.db'),
+            ),
+            readers: sessionReaders,
+            // gen:repos:artifacts
+          }),
+      },
       // gen:modules
     ];
     this.api = new ApiApp(context, modules);
-    this.actions = new Set(
+    this.operations = new Map(
       modules.flatMap(({ def }) =>
-        def.useCases
-          .filter(({ type }) => type === 'command')
-          .map(({ name }) => `${def.name}.${name}`),
+        def.useCases.map((uc) => [`${def.name}.${uc.name}`, uc] as const),
       ),
     );
     this.callers = new AppCallerResolver({
@@ -102,7 +119,7 @@ export class App {
    * целиком. Действие — целиком под замком каталога, от чтения чужих имён до
    * записи; каталог занят слишком долго — `DATA_BUSY`. Реакция на событие
    * исполняется после ответа, то есть вне замка: появится пишущая — решать с
-   * ней.
+   * ней. Вход с `F.secret` прежде очищается от того, что метка не прячет.
    */
   dispatchByName<D extends AnyUseCaseDef = AnyUseCaseDef>(
     module: string,
@@ -110,10 +127,12 @@ export class App {
     caller: Caller<AppUser>,
     trace: Trace,
   ): Promise<Result<OutputOf<D>, UseCaseErrorOf<D> | DataBusy>> {
-    const run = () => this.api.dispatchByName(module, command, caller, trace);
-    return this.actions.has(`${module}.${command.uc}`)
-      ? this.lock.run(run)
-      : run();
+    const def = this.operations.get(`${module}.${command.uc}`);
+    const input = def ? loggableInput(def, command.input) : command.input;
+    const known = { ...command, input } as Command<D>;
+    const run = () => this.api.dispatchByName(module, known, caller, trace);
+    // Чтение данных не меняет.
+    return def?.type === 'command' ? this.lock.run(run) : run();
   }
 
   /**

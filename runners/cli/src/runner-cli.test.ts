@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { App } from '@polis/assembly';
@@ -174,6 +174,40 @@ describe('RunnerCli: call', () => {
     expect(res.code).toBe(1);
     expect(res.io.stdout).toEqual([]);
     expect(res.io.stderr[0]).toStartWith('call: --input — не JSON');
+  });
+
+  it('--input-file — вход из файла: ответ тот же, что у --input', async () => {
+    const path = join(dir, 'input.json');
+    const input = JSON.stringify({ name: 'u7-dev' });
+    writeFileSync(path, input);
+    const call = ['call', 'polis.registerPolis', '--user', USER];
+
+    const res = await run(...call, '--input-file', path);
+
+    expect(res.code).toBe(0);
+    const again = await run(...call, '--input', input);
+    expect(again.io.stdout.join('')).toContain('POLIS_NAME_TAKEN');
+  });
+
+  it('--input-file: файла нет, не JSON, рядом --input — ошибка ввода без содержимого файла', async () => {
+    const path = join(dir, 'input.json');
+    writeFileSync(path, 'тайна из файла');
+    const call = ['call', 'polis.registerPolis', '--input-file'];
+    const absent = join(dir, 'нет.json');
+
+    const cases = [
+      [[absent], `call: --input-file — не прочесть: ${absent}`],
+      [[path], `call: --input-file — в файле не JSON: ${path}`],
+      [
+        [path, '--input', '{}'],
+        'call: --input и --input-file вместе не задаются',
+      ],
+    ] as const;
+    for (const [args, message] of cases) {
+      const res = await run(...call, ...args);
+      expect(res.code).toBe(1);
+      expect(res.io.stderr).toEqual([message, USAGE]);
+    }
   });
 
   it('неизвестная или повторная опция — ошибка ввода, код 1', async () => {

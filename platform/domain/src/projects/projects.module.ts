@@ -12,6 +12,7 @@ import { ConnectRepoUcDef } from './project/uc/connect-repo.uc';
 import { CorrectWordsUcDef } from './project/uc/correct-words.uc';
 import { CreateProjectUcDef } from './project/uc/create-project.uc';
 import { DisconnectRepoUcDef } from './project/uc/disconnect-repo.uc';
+import { FindProjectsByReposUcDef } from './project/uc/find-projects-by-repos.uc';
 import { GetProjectUcDef } from './project/uc/get-project.uc';
 import { GetProjectHistoryUcDef } from './project/uc/get-project-history.uc';
 import { ListProjectsUcDef } from './project/uc/list-projects.uc';
@@ -59,6 +60,7 @@ export const ProjectsModuleDef = ModuleDef.define({
     ListProjectsUcDef,
     GetProjectUcDef,
     GetProjectHistoryUcDef,
+    FindProjectsByReposUcDef,
     // gen:defs:useCases
   ],
   reactions: [

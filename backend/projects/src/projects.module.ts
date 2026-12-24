@@ -12,6 +12,7 @@ import { ConnectRepoUc } from './project/uc/connect-repo.uc';
 import { CorrectWordsUc } from './project/uc/correct-words.uc';
 import { CreateProjectUc } from './project/uc/create-project.uc';
 import { DisconnectRepoUc } from './project/uc/disconnect-repo.uc';
+import { FindProjectsByReposUc } from './project/uc/find-projects-by-repos.uc';
 import { GetProjectUc } from './project/uc/get-project.uc';
 import { GetProjectHistoryUc } from './project/uc/get-project-history.uc';
 import { ListProjectsUc } from './project/uc/list-projects.uc';
@@ -53,6 +54,7 @@ export const projectsMap = {
     listProjects: ListProjectsUc,
     getProject: GetProjectUc,
     getProjectHistory: GetProjectHistoryUc,
+    findProjectsByRepos: FindProjectsByReposUc,
     // gen:defs:useCases
   },
   reactions: {

@@ -1,0 +1,33 @@
+import {
+  SessionAr,
+  SessionArDef,
+  type SessionSource,
+} from '@polis/domain/artifacts';
+import type { StateOf } from 'dmg-core';
+import { MemoryRepo } from 'dmg-core/testing';
+import type { SessionRepo } from './session.repo';
+
+/** Фейк порта `SessionRepo`; выборки сверяет тест настоящего хранилища. */
+export class SessionRepoFake
+  extends MemoryRepo<SessionAr, StateOf<typeof SessionArDef>>
+  implements SessionRepo
+{
+  constructor() {
+    super(SessionArDef, SessionAr.restore);
+  }
+
+  findById = async (uuid: string) => this.restored(uuid);
+
+  findBySource = async ({ personId, agent, session }: SessionSource) =>
+    this.where(
+      (row) =>
+        row.personId === personId &&
+        row.agent === agent &&
+        row.session === session,
+    )[0];
+
+  findByTurns = async (keys: readonly string[]) =>
+    this.where(() => true).filter((session) =>
+      session.turnKeys().some((key) => keys.includes(key)),
+    );
+}

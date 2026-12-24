@@ -23,6 +23,14 @@
         "valibot": "^1.5.0",
       },
     },
+    "backend/artifacts": {
+      "name": "@polis/be-artifacts",
+      "dependencies": {
+        "@polis/domain": "workspace:*",
+        "dmg-core": "^0.28.0",
+        "valibot": "^1.5.0",
+      },
+    },
     "backend/polis": {
       "name": "@polis/be-polis",
       "dependencies": {
@@ -69,12 +77,14 @@
     "runners/assembly": {
       "name": "@polis/assembly",
       "dependencies": {
+        "@polis/be-artifacts": "workspace:*",
         "@polis/be-polis": "workspace:*",
         "@polis/be-projects": "workspace:*",
         "@polis/domain": "workspace:*",
         "@polis/kernel": "workspace:*",
         "dmg-core": "^0.28.0",
         "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.2",
+        "valibot": "^1.5.0",
       },
     },
     "runners/cli": {
@@ -120,6 +130,8 @@
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.5.13", "", { "os": "win32", "cpu": "x64" }, "sha512-VOofU/nW761XWzUeUNE8zzYNyPrxuMuNFMizL0qz7J75yeV8N7WFheUlk1/K6dOkaFpH9wJ+lDKlwjAbw0346w=="],
 
     "@polis/assembly": ["@polis/assembly@workspace:runners/assembly"],
+
+    "@polis/be-artifacts": ["@polis/be-artifacts@workspace:backend/artifacts"],
 
     "@polis/be-polis": ["@polis/be-polis@workspace:backend/polis"],
 

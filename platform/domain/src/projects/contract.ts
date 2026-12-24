@@ -26,6 +26,8 @@ export { CorrectWordsUcDef } from './project/uc/correct-words.uc';
 export { CreateProjectUcDef } from './project/uc/create-project.uc';
 /** Кто: транспорт. Зачем: отключить репозиторий. */
 export { DisconnectRepoUcDef } from './project/uc/disconnect-repo.uc';
+/** Кто: «Артефакты». Зачем: к какому проекту отнести работу в репозитории. */
+export { FindProjectsByReposUcDef } from './project/uc/find-projects-by-repos.uc';
 /** Кто: транспорт. Зачем: проект сейчас. */
 export { GetProjectUcDef } from './project/uc/get-project.uc';
 /** Кто: транспорт. Зачем: что менялось в проекте. */
