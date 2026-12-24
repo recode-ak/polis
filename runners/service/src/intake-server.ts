@@ -1,0 +1,152 @@
+import { promisify } from 'node:util';
+import { gunzip } from 'node:zlib';
+import type { App } from '@polis/assembly';
+import {
+  AcceptSessionPartUcDef,
+  ArtifactsModuleDef,
+} from '@polis/domain/artifacts/contract';
+import {
+  CoreErrors,
+  type DomainError,
+  ErrorDef,
+  type ErrorKind,
+  err,
+  type Result,
+  serializeError,
+} from 'dmg-core';
+import { type Logger, Trace } from 'dmg-core/app';
+import type { IntakeKeys } from './intake-keys';
+
+/** Наружу приём выводит nginx той же машины. */
+const HOSTNAME = '127.0.0.1';
+const PATH = '/session-parts';
+
+/**
+ * Предел тела, и сжатого, и распакованного: 8 МБ строк в JSON занимают до 16,
+ * остальное — адреса репозиториев и первая строка файла.
+ */
+const MAX_BODY_BYTES = 20 * 1024 * 1024;
+
+/** Как у входа платформы (`transport.md` § 2): свою таблицу он не отдаёт. */
+const STATUS: Record<ErrorKind, number> = {
+  validation: 422,
+  unauthorized: 401,
+  access: 403,
+  not_found: 404,
+  conflict: 409,
+  internal: 500,
+};
+
+/** Что приёму нужно от приложения. */
+export type IntakeApp = Pick<App, 'callers' | 'dispatchByName'>;
+
+export type IntakeSpec = {
+  /** 0 — любой свободный. */
+  readonly port: number;
+  readonly keys: IntakeKeys;
+};
+
+/**
+ * Приём сессий из сети (D-PL-31): один путь, одна операция. Кто отдаёт,
+ * говорит ключ, а не тело или заголовок; без ключа тело не читается. Причина
+ * отказа — без ключа и без слов части: они осели бы в логе.
+ * @see docs/guides/sessions.md
+ */
+export class IntakeServer {
+  private readonly server: Bun.Server<undefined>;
+
+  private constructor(
+    private readonly app: IntakeApp,
+    private readonly spec: IntakeSpec,
+    private readonly logger: Logger,
+  ) {
+    this.server = Bun.serve({
+      hostname: HOSTNAME,
+      port: spec.port,
+      maxRequestBodySize: MAX_BODY_BYTES,
+      fetch: (request) => this.handle(request),
+    });
+  }
+
+  /** Порт занят — исключение. */
+  static start(app: IntakeApp, spec: IntakeSpec, logger: Logger): IntakeServer {
+    return new IntakeServer(app, spec, logger);
+  }
+
+  get url(): string {
+    return `http://${HOSTNAME}:${this.server.port}`;
+  }
+
+  /** Новых подач не берёт, начатые дорабатывает. */
+  async stop(): Promise<void> {
+    await this.server.stop();
+  }
+
+  private async handle(request: Request): Promise<Response> {
+    // Негодный `Host` — не адрес: исключение ушло бы страницей с кодом.
+    const pathname = URL.parse(request.url)?.pathname;
+    if (request.method !== 'POST' || pathname !== PATH) {
+      return new Response('нет такого адреса', { status: 404 });
+    }
+    const { keys } = this.spec;
+    const personId = keys.personOf(request.headers.get('authorization'));
+    if (!personId) return this.refuse(401, 'ключ неизвестен');
+    const body = await unpacked(request);
+    if ('status' in body) return this.refuse(body.status, body.reason);
+    try {
+      return respond(await this.accept(personId, body.input));
+    } catch (error) {
+      this.logger.error('intake', 'Непредвиденный сбой', serializeError(error));
+      return respond(CoreErrors.SERVER_INTERNAL.err());
+    }
+  }
+
+  private async accept(
+    personId: string,
+    input: unknown,
+  ): Promise<Result<unknown, DomainError>> {
+    // Без id клиента: команду с ним отсев повторов держал бы в памяти сутки.
+    const trace = Trace.fromRequest({ channel: { name: 'intake' } }, () => {});
+    const who = await this.app.callers.resolve(personId, trace);
+    if (!who.ok) return who;
+    const command = { uc: AcceptSessionPartUcDef.name, input };
+    const { name } = ArtifactsModuleDef;
+    return this.app.dispatchByName(name, command, who.value, trace);
+  }
+
+  private refuse(status: number, reason: string): Response {
+    this.logger.warn('intake', `Отказ ${status}: ${reason}`);
+    return new Response(reason, { status });
+  }
+}
+
+type Refusal = { readonly status: number; readonly reason: string };
+
+/** Тело: gzip, в нём JSON. Распаковка обрывается на пределе. */
+async function unpacked(
+  request: Request,
+): Promise<{ readonly input: unknown } | Refusal> {
+  try {
+    const packed = await request.bytes();
+    const body = await promisify(gunzip)(packed, {
+      maxOutputLength: MAX_BODY_BYTES,
+    });
+    return { input: JSON.parse(body.toString()) };
+  } catch (error) {
+    // Сам текст исключения не берём: у JSON.parse в нём кусок тела.
+    const isLarge =
+      error instanceof Error &&
+      'code' in error &&
+      error.code === 'ERR_BUFFER_TOO_LARGE';
+    return isLarge
+      ? { status: 413, reason: 'больше предела' }
+      : { status: 400, reason: 'не gzip или не JSON' };
+  }
+}
+
+function respond(res: Result<unknown, DomainError>): Response {
+  if (res.ok) return Response.json(res);
+  return Response.json(err(ErrorDef.serialize(res.error)), {
+    status: STATUS[res.error.kind],
+  });
+}

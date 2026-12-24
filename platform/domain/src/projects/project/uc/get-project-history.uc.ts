@@ -130,7 +130,7 @@ const HistoryRecordVo = v.variant('kind', [
 ]);
 
 /** Открыто всем, и гостю: историю видят все и всегда. */
-export const GetProjectHistoryUcDef = UseCaseDef.define({
+const GET_PROJECT_HISTORY = {
   name: 'getProjectHistory',
   label: 'История проекта',
   description:
@@ -138,9 +138,7 @@ export const GetProjectHistoryUcDef = UseCaseDef.define({
   type: 'query',
   aggregate: ProjectArDef,
   callers: ['guest', 'user', 'system'],
-  visible: true,
   policy: allowAll,
-  calls: [GetUsersByIdsUcDef],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     since: v.pipe(
@@ -155,4 +153,17 @@ export const GetProjectHistoryUcDef = UseCaseDef.define({
     ),
   }),
   errors: [ProjectErrors.NOT_FOUND],
+} as const;
+
+export const GetProjectHistoryUcDef = UseCaseDef.define({
+  ...GET_PROJECT_HISTORY,
+  visible: true,
+  calls: [GetUsersByIdsUcDef],
 });
+
+/**
+ * Та же операция в договоре для других приложений: соседей он не знает. С
+ * экрана — по просьбе: видимую, которую никто не зовёт, красит UI-11.
+ */
+export const ExternalGetProjectHistoryUcDef =
+  UseCaseDef.define(GET_PROJECT_HISTORY);

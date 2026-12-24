@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import type { EnvVars } from '@polis/assembly';
 import { ServiceEnv } from './service-env';
 
 const DIR = '/tmp/app';
@@ -41,4 +42,29 @@ describe('ServiceEnv', () => {
       );
     },
   );
+
+  describe('приём из сети', () => {
+    const KEYS = `${'k'.repeat(43)}:5e3d1c2b-7a6f-4e8d-b9c0-a1f2e3d4c5b6`;
+    const intake = (vars: EnvVars) => new ServiceEnv(vars).intake();
+
+    it('порт и ключи названы — приём есть; порта нет или пусто — выключен', () => {
+      const on = intake({ INTAKE_PORT: '4531', INTAKE_KEYS: KEYS });
+      expect([on?.port, on?.keys.size]).toEqual([4531, 1]);
+      for (const vars of [{}, { INTAKE_PORT: '' }]) {
+        expect(intake(vars)).toBeUndefined();
+        expect(intake({ ...vars, INTAKE_KEYS: KEYS })).toBeUndefined();
+      }
+    });
+
+    it('порт негодный или ключей нет — отказ настройки', () => {
+      expect(() => intake({ INTAKE_PORT: 'x', INTAKE_KEYS: KEYS })).toThrow(
+        'INTAKE_PORT: «x» — ожидается номер порта',
+      );
+      for (const vars of [{}, { INTAKE_KEYS: '' }]) {
+        expect(() => intake({ INTAKE_PORT: '4531', ...vars })).toThrow(
+          'INTAKE_KEYS: не заданы, а INTAKE_PORT назван',
+        );
+      }
+    });
+  });
 });

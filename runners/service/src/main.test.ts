@@ -40,7 +40,16 @@ afterEach(async () => {
 type Vars = Record<string, string>;
 
 function spawn(args: string[], vars: Vars = {}) {
-  const { APP_MODE: _, USERS_URL: __, ...env } = process.env;
+  const {
+    APP_MODE: _,
+    USERS_URL: __,
+    MODEL_URL: ___,
+    MODEL_NAME: ____,
+    MODEL_KEY: _____,
+    INTAKE_PORT: ______,
+    INTAKE_KEYS: _______,
+    ...env
+  } = process.env;
   const data = { APP_DATA_DIR: dir().path, APP_MODE: 'development' };
   const proc = Bun.spawn(['bun', ...args], {
     env: { ...env, ...data, APP_PORT: '0', ...vars },
@@ -59,11 +68,40 @@ async function start(vars: Vars = {}) {
   return { proc, line, url: /http:\S+\d/.exec(line)?.[0] ?? '' };
 }
 
+/** Адрес приёма — второй строкой запуска. */
+async function intakeUrl(proc: Bun.Subprocess<'ignore', 'pipe', 'pipe'>) {
+  let out = '';
+  for await (const text of proc.stdout.pipeThrough(new TextDecoderStream())) {
+    out += text;
+    const said = /^приём сессий: (http:\S+\d), ключей — 1$/m.exec(out);
+    if (said?.[1]) return said[1];
+  }
+  throw new Error(`приём не поднялся: ${out}`);
+}
+
 /** Сервис, который не поднялся. */
 async function refused(vars: Vars) {
   const proc = spawn([MAIN], vars);
   const stderr = await new Response(proc.stderr).text();
   return { code: await proc.exited, reason: stderr.trim() };
+}
+
+/** Сервис людей, который отвечает, когда велит тест. */
+function slowPeople() {
+  const asked = Promise.withResolvers<void>();
+  const answer = Promise.withResolvers<void>();
+  const api = new ApiApp(testAppContext().app, [users({ people })]);
+  const entry = new CommandEndpoint(api, [UserModuleDef], new MemoryLogger());
+  const service = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: async (request) => {
+      asked.resolve();
+      await answer.promise;
+      return entry.handle(request);
+    },
+  });
+  return { service, asked, answer };
 }
 
 /** Действие в этом процессе — подготовить данные. */
@@ -109,26 +147,40 @@ describe('запуск и остановка', () => {
   );
 
   it(
+    'модель не названа — строка об этом в stderr; названа — оба задания в расписании, остановка с кодом 0',
+    async () => {
+      const off = await start();
+      off.proc.kill('SIGTERM');
+      const said = await new Response(off.proc.stderr).text();
+      expect(said).toContain('Разбор сессий выключен');
+      expect(said).toContain('MODEL_URL, MODEL_NAME, MODEL_KEY');
+
+      const proc = spawn([MAIN], {
+        MODEL_URL: 'http://127.0.0.1:9/v1',
+        MODEL_NAME: 'm-1',
+        MODEL_KEY: 'key-that-nobody-prints',
+      });
+      let out = '';
+      const lines = proc.stdout.pipeThrough(new TextDecoderStream());
+      for await (const text of lines) {
+        out += text;
+        if (out.includes("'recordWork'")) break;
+      }
+      proc.kill('SIGTERM');
+      expect(await proc.exited).toBe(0);
+      out += await new Response(proc.stderr).text();
+      expect(out).toStartWith('open-polis: ');
+      expect(out).toContain("'parseQuietSessions'");
+      expect(out).not.toMatch(/выключен|nobody/);
+    },
+    LIMIT,
+  );
+
+  it(
     'начатый запрос доработан: ответ пришёл, потом выход; копия людей — своя',
     async () => {
       const { polisId } = await seed('polis', 'registerPolis', { name: 'u7' });
-      const asked = Promise.withResolvers<void>();
-      const answer = Promise.withResolvers<void>();
-      const api = new ApiApp(testAppContext().app, [users({ people })]);
-      const entry = new CommandEndpoint(
-        api,
-        [UserModuleDef],
-        new MemoryLogger(),
-      );
-      const service = Bun.serve({
-        hostname: '127.0.0.1',
-        port: 0,
-        fetch: async (request) => {
-          asked.resolve();
-          await answer.promise;
-          return entry.handle(request);
-        },
-      });
+      const { service, asked, answer } = slowPeople();
       try {
         const vars = {
           APP_MODE: 'production',
@@ -184,6 +236,91 @@ describe('запуск и остановка', () => {
         for (const [i, { code, reason }] of results.entries()) {
           expect(reason).toStartWith(cases[i]?.[1] ?? '—');
           expect(reason).not.toContain('\n');
+          expect(code).toBe(3);
+        }
+      } finally {
+        await taken.stop(true);
+      }
+    },
+    LIMIT,
+  );
+});
+
+describe('приём из сети', () => {
+  const key = 'k'.repeat(43);
+  const on = { INTAKE_PORT: '0', INTAKE_KEYS: `${key}:${ANNA}` };
+
+  it(
+    'порта нет — строка об этом, сервис работает; есть — адрес и число ключей, без самих ключей',
+    async () => {
+      const off = await start();
+      expect(await names(off.url)).toEqual([]);
+      off.proc.kill('SIGTERM');
+      const said = await new Response(off.proc.stderr).text();
+      expect(said).toContain(
+        'Приём сессий по сети не включён: не задан INTAKE_PORT',
+      );
+      expect(await off.proc.exited).toBe(0);
+
+      const proc = spawn([MAIN], on);
+      const url = await intakeUrl(proc);
+      expect((await fetch(url)).status).toBe(404);
+      proc.kill('SIGTERM');
+      expect(await proc.exited).toBe(0);
+      const err = await new Response(proc.stderr).text();
+      expect(err).not.toMatch(/не включён|kkk/);
+    },
+    LIMIT,
+  );
+
+  it(
+    'начатая подача доработана: ответ пришёл, потом выход',
+    async () => {
+      const { service, asked, answer } = slowPeople();
+      try {
+        const USERS_URL = `http://127.0.0.1:${service.port}`;
+        const proc = spawn([MAIN], { ...on, USERS_URL });
+        const url = await intakeUrl(proc);
+        const row = { file: 's-1.jsonl', from: 0, text: '{}\n', repos: [] };
+        const part = { agent: 'claude-code', session: 's-1', ...row };
+        const res = fetch(`${url}/session-parts`, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${key}` },
+          body: Bun.gzipSync(Buffer.from(JSON.stringify(part))),
+        });
+        await asked.promise;
+        proc.kill('SIGTERM');
+        await Bun.sleep(100);
+        expect(proc.exitCode).toBeNull();
+        answer.resolve();
+
+        const taken = { ok: true, value: { kept: 0, next: 3 } };
+        expect(await (await res).json()).toMatchObject(taken);
+        expect(await proc.exited).toBe(0);
+      } finally {
+        await service.stop(true);
+      }
+    },
+    LIMIT,
+  );
+
+  it(
+    'порт занят или ключи негодны — код 3 и причина без ключа, процесс не висит',
+    async () => {
+      const taken = Bun.serve({
+        hostname: '127.0.0.1',
+        port: 0,
+        fetch: () => new Response(),
+      });
+      try {
+        const cases: [Vars, string][] = [
+          [{ ...on, INTAKE_PORT: `${taken.port}` }, 'Failed to start server'],
+          [{ ...on, INTAKE_KEYS: `${key}:anna` }, 'INTAKE_KEYS: запись 1'],
+        ];
+        for (const [vars, expected] of cases) {
+          const { code, reason } = await refused(vars);
+          expect(reason).toStartWith(expected);
+          expect(reason).not.toMatch(/\n|kkk/);
           expect(code).toBe(3);
         }
       } finally {

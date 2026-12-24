@@ -8,7 +8,8 @@ import {
 } from 'dmg-core/testing';
 import { person } from 'open-users/connect';
 import { consumer } from './consumer.fixture';
-import { LiveService } from './live-service.fixture';
+import { project } from './index';
+import { LiveService, TOLD } from './live-service.fixture';
 
 // Приложение на живом сервисе: настоящий HTTP на этой же машине.
 
@@ -20,7 +21,7 @@ let service: LiveService;
 let polisId: string;
 
 beforeEach(async () => {
-  service = new LiveService(dir().file('polis.polis.json'), {
+  service = new LiveService(dir().path, {
     people: [
       person({ uuid: ANNA, name: 'Анна', telegramId: 1 }),
       person({ uuid: BORIS, name: 'Борис', telegramId: 2 }),
@@ -70,6 +71,147 @@ describe('polis({ url, app }) — живой сервис', () => {
     expect(await answers(memory)).toStrictEqual(await answers(live()));
   });
 
+  it('проекты и работа: заведённые у сервиса и те же в памяти отвечают одинаково', async () => {
+    const lead = (uc: string, input: object, module = 'projects') =>
+      service.act(ANNA, uc, input, module);
+    /** Ведущий: план и ход стадий — его. */
+    const work = (uc: string, input: object) =>
+      service.act(BORIS, uc, input, 'projects');
+    const member = { polisId, personId: BORIS, voice: false, basis: 'Пример' };
+    await lead('acceptMember', member, 'polis');
+    const plan = {
+      polisId,
+      name: 'Сайт',
+      result: 'Заказы приходят с сайта',
+      managerId: BORIS,
+      customer: 'Частная клиника',
+    };
+    const made = await lead('createProject', plan);
+    const { projectId } = made as { projectId: string };
+    const stage = { result: 'Готово', check: 'Посмотреть' };
+    for (const name of ['Замысел', 'Форма']) {
+      await work('addStage', { projectId, name, ...stage });
+    }
+    const first = { projectId, stage: 1 };
+    await work('startStage', first);
+    const submitted = { ...first, ready: 'Пример', where: 'Пример' };
+    await work('submitStage', submitted);
+    await lead('acceptStage', { ...first, words: 'Пример', basis: 'own' });
+    await work('startStage', { projectId, stage: 2 });
+
+    // Репозиторий нужен приёму; в примере их нет — последней записью.
+    const repo = 'host.test/u7/site';
+    await lead('connectRepo', { projectId, repo });
+    const minute = (n: number) => TEST_NOW + n * 60_000;
+    const row = (at: number, fields: object) =>
+      `${JSON.stringify({
+        uuid: `строка-${at}`,
+        timestamp: new Date(at).toISOString(),
+        cwd: '/w/site',
+        ...fields,
+      })}\n`;
+    const human = (at: number, content: string) =>
+      row(at, {
+        type: 'user',
+        origin: { kind: 'human' },
+        message: { content },
+      });
+    const edit = (at: number, dir: string) => {
+      const input = { file_path: `/w/${dir}/a.ts` };
+      const content = [{ type: 'tool_use', name: 'Edit', input }];
+      return row(at, { type: 'assistant', message: { content } });
+    };
+    // Второй ход — чужой: от него остаётся только момент реплики.
+    const text = [
+      human(minute(1), 'сделай форму'),
+      edit(minute(11), 'site'),
+      human(minute(60), 'спасибо'),
+      edit(minute(61), 'alien'),
+    ].join('');
+    const part = {
+      ...{ agent: 'claude-code', session: 's-1', file: 's-1.jsonl' },
+      ...{ from: 0, text },
+      repos: [
+        { dir: '/w/site', repo },
+        { dir: '/w/alien', repo: 'host.test/other/alien' },
+      ],
+    };
+    const send = (sent: object) =>
+      service.act(BORIS, 'acceptSessionPart', sent, 'artifacts');
+    const { next } = (await send(part)) as { next: number };
+    const now = minute(180);
+    service.setNow(now);
+    // Напоминание клиента: тишина закрывает незаконченный ход.
+    await send({ ...part, from: next, text: '' });
+    await service.recordWork();
+    const [recorded] = expectOk(await live().works(projectId));
+    const workId = recorded?.workId ?? '';
+
+    const memory = consumer({
+      companies: [
+        {
+          polisId,
+          name: 'Мастерская',
+          description: 'Чиним мебель',
+          leader: { personId: ANNA, name: 'Анна' },
+          members: [{ personId: BORIS, name: 'Борис', voice: false }],
+          since: TEST_NOW,
+        },
+      ],
+      projects: [
+        project({
+          projectId,
+          polisId,
+          name: 'Сайт',
+          result: 'Заказы приходят с сайта',
+          manager: BORIS,
+          customer: 'Частная клиника',
+          since: TEST_NOW,
+          stages: [
+            { name: 'Замысел', ...stage, state: 'accepted' },
+            { name: 'Форма', ...stage, state: 'started' },
+          ],
+          work: [
+            {
+              workId,
+              person: BORIS,
+              at: minute(1),
+              minutes: 10,
+              ...TOLD,
+              stage: 2,
+            },
+          ],
+        }),
+      ],
+    });
+    memory.setNow(now);
+    // В примере нет репозиториев и того, когда и чем разобрано.
+    const theirs = ['repos', 'recordedAt', 'parsedAt', 'model'];
+    const answers = async (app: typeof memory) => {
+      const history = expectOk(await app.projectHistory(projectId));
+      const all = [
+        expectOk(await app.project(projectId)),
+        expectOk(await app.projects(polisId)),
+        history.records.filter(({ kind }) => kind !== 'repoConnected'),
+        expectOk(await app.projectWork(projectId)),
+        expectOk(await app.works(projectId)),
+        expectOk(await app.work(workId)),
+      ];
+      return JSON.parse(
+        JSON.stringify(all, (key, value) =>
+          theirs.includes(key) ? undefined : value,
+        ),
+      );
+    };
+
+    const served = await answers(live());
+    expect(served[3]).toMatchObject({
+      topics: [{ works: [{ workId, stage: { stage: 2 } }] }],
+      time: { human: 15 * 60_000 },
+    });
+    expect(await answers(memory)).toStrictEqual(served);
+  });
+
   it('компании нет — POLIS_NOT_FOUND, в журнале — имя приложения; связи нет — «недоступен»', async () => {
     const app = live();
     expectErr(await app.polis({ polisId: STRANGER }), 'POLIS_NOT_FOUND');
@@ -102,7 +244,7 @@ describe('polis({ url, app }) — живой сервис', () => {
     // срока: приложению, которое ждёт столько же, досталось бы «недоступен».
     it('приложение ждёт polis дольше, чем polis — людей', async () => {
       const people = { url: 'http://127.0.0.1:1', app: 'polis' };
-      const nameless = new LiveService(dir().file('polis.polis.json'), people);
+      const nameless = new LiveService(dir().path, people);
       try {
         const app = consumer({ url: nameless.url, app: 'shop' });
         const { leader } = expectOk(await app.polis({ polisId }));

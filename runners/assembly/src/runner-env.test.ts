@@ -71,4 +71,45 @@ describe('RunnerEnv.toAppEnv', () => {
       'APP_MODE: «prod» — ожидается test | development | production',
     );
   });
+
+  describe('модель разбора', () => {
+    const model = {
+      MODEL_URL: 'https://model.example/v1',
+      MODEL_NAME: 'm-1',
+      MODEL_KEY: 'key-that-nobody-prints',
+    };
+    const parsed = (vars: EnvVars) =>
+      parse({ APP_DATA_DIR: DIR, ...vars }).model;
+
+    it('названа целиком — в окружении приложения; не названа или пусто — нет', () => {
+      expect(parsed(model)).toEqual({
+        url: 'https://model.example/v1',
+        name: 'm-1',
+        key: 'key-that-nobody-prints',
+      });
+      expect(parsed({})).toBeUndefined();
+      const empty = { MODEL_URL: '', MODEL_NAME: '', MODEL_KEY: '' };
+      expect(parsed(empty)).toBeUndefined();
+    });
+
+    it('названа не вся — исключение говорит, чего нет', () => {
+      expect(() => parsed({ ...model, MODEL_KEY: '' })).toThrow(
+        'MODEL_KEY: не задано, а модель разбора названа',
+      );
+      expect(() => parsed({ MODEL_KEY: model.MODEL_KEY })).toThrow(
+        'MODEL_URL, MODEL_NAME: не задано, а модель разбора названа',
+      );
+      for (const [name, value] of Object.entries(model)) {
+        expect(() => parsed({ [name]: value })).toThrow('не задано');
+      }
+    });
+
+    it('адрес не http(s) — исключение без самого значения', () => {
+      for (const url of [model.MODEL_KEY, 'ftp://model.example']) {
+        expect(() => parsed({ ...model, MODEL_URL: url })).toThrow(
+          /^MODEL_URL: ожидается адрес http:\/\/ или https:\/\/$/,
+        );
+      }
+    });
+  });
 });

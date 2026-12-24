@@ -5,6 +5,9 @@ import type { ProjectRepo } from '../project/project.repo';
 
 const Rows = v.array(ProjectArDef.state);
 
+/** Где лежат строки: файл или, без сервиса, память. */
+type RowsFile = Pick<JsonFile, 'read' | 'write'>;
+
 /**
  * Проекты в JSON-файле: массив снапшотов вместе с историей. Разбирает схема
  * Def: незнакомое поле или вид записи — отказ, а не стирание. Замок базы
@@ -16,11 +19,11 @@ export class ProjectJsonRepo
   implements ProjectRepo
 {
   readonly aggregate = ProjectArDef;
-  private readonly file: JsonFile;
+  private readonly file: RowsFile;
 
-  constructor(filePath: string) {
+  constructor(file: string | RowsFile) {
     super();
-    this.file = new JsonFile(filePath);
+    this.file = typeof file === 'string' ? new JsonFile(file) : file;
   }
 
   async findById(uuid: string): Promise<ProjectAr | undefined> {

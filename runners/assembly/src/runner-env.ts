@@ -10,6 +10,12 @@ export const EXIT_CONFIG = 3;
 /** Раннер, чьё это окружение: копия людей — своя у раннера, одна на все команды. */
 export type RunnerName = 'cli' | 'service';
 
+/** Модель разбора сессий: все три или ни одной. */
+export const MODEL_VARS = ['MODEL_URL', 'MODEL_NAME', 'MODEL_KEY'] as const;
+
+/** Что сказать, когда модели нет. */
+export const MODEL_OFF = `Разбор сессий выключен: не заданы ${MODEL_VARS.join(', ')}`;
+
 const MODES: readonly AppMode[] = ['test', 'development', 'production'];
 
 /**
@@ -17,7 +23,7 @@ const MODES: readonly AppMode[] = ['test', 'development', 'production'];
  * точка входа и передаёт сюда словарём). Переменные: `APP_MODE` (по
  * умолчанию `development`), `APP_DATA_DIR` (обязателен), `USERS_URL` — адрес
  * сервиса людей (обязателен в `production`; нет — люди из файла каталога
- * данных). Переменные одного раннера он разбирает сам. Негодное значение — исключение (ошибка конфигурации, ERR-01).
+ * данных), `MODEL_URL`, `MODEL_NAME`, `MODEL_KEY` — модель разбора. Переменные одного раннера он разбирает сам. Негодное значение — исключение (ошибка конфигурации, ERR-01).
  */
 export class RunnerEnv {
   constructor(
@@ -29,7 +35,26 @@ export class RunnerEnv {
     const mode = RunnerEnv.mode(this.vars.APP_MODE);
     const dataDir = RunnerEnv.dataDir(this.vars.APP_DATA_DIR);
     const users = this.users(mode, dataDir);
-    return { mode, dataDir, users };
+    return { mode, dataDir, users, model: this.model() };
+  }
+
+  /**
+   * Модель разбора: названа целиком или не названа вовсе. Значений в отказе
+   * нет: ключ легко вставить не в ту строку.
+   */
+  private model(): AppEnv['model'] {
+    const { MODEL_URL: url, MODEL_NAME: name, MODEL_KEY: key } = this.vars;
+    if (!url && !name && !key) return undefined;
+    if (!url || !name || !key) {
+      const missing = MODEL_VARS.filter((variable) => !this.vars[variable]);
+      throw new Error(
+        `${missing.join(', ')}: не задано, а модель разбора названа`,
+      );
+    }
+    if (!RunnerEnv.isHttp(url)) {
+      throw new Error('MODEL_URL: ожидается адрес http:// или https://');
+    }
+    return { url, name, key };
   }
 
   /** Адрес проверен здесь: иначе упала бы сборка, мимо кода ошибки окружения. */
@@ -41,8 +66,7 @@ export class RunnerEnv {
       }
       return { people: [], file: join(dataDir, 'users.json') };
     }
-    const protocol = URL.canParse(url) ? new URL(url).protocol : undefined;
-    if (protocol !== 'http:' && protocol !== 'https:') {
+    if (!RunnerEnv.isHttp(url)) {
       throw new Error(
         `USERS_URL: «${url}» — ожидается адрес http:// или https://`,
       );
@@ -51,6 +75,12 @@ export class RunnerEnv {
     // сервиса, и из копии у компании стояло бы прежнее.
     const copy = join(dataDir, `users-copy-${this.runner}.json`);
     return { url, app: 'polis', copy, copyMaxAge: 0 };
+  }
+
+  private static isHttp(url: string): boolean {
+    return (
+      URL.canParse(url) && ['http:', 'https:'].includes(new URL(url).protocol)
+    );
   }
 
   private static dataDir(raw: string | undefined): string {

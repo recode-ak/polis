@@ -1,18 +1,35 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import {
+  createArtifactsModule,
+  type LanguageModel,
+  MemoryOpenTurns,
+  OpenAiModel,
+  SessionSqliteRepo,
+  sessionReaders,
+} from '@polis/be-artifacts';
+import { createLaborModule, WorkSqliteRepo } from '@polis/be-labor';
 import { createPolisModule, PolisJsonRepo } from '@polis/be-polis';
 import { createProjectsModule, ProjectJsonRepo } from '@polis/be-projects';
+import {
+  ArtifactsModuleDef,
+  ParseQuietSessionsJobDef,
+} from '@polis/domain/artifacts/contract';
+import { LaborModuleDef, RecordWorkJobDef } from '@polis/domain/labor/contract';
 import { PolisModuleDef } from '@polis/domain/polis/contract';
 import { ProjectsModuleDef } from '@polis/domain/projects/contract';
 import type { AppUser } from '@polis/kernel';
-import type {
-  AnyUseCaseDef,
-  Caller,
-  Command,
-  OutputOf,
-  Result,
+import {
+  type AnyModuleDef,
+  type AnyUseCaseDef,
+  type Caller,
+  type Command,
+  type DomainError,
+  err,
+  type OutputOf,
+  type Result,
   Trace,
-  UseCaseErrorOf,
+  type UseCaseErrorOf,
 } from 'dmg-core';
 import {
   ApiApp,
@@ -20,6 +37,7 @@ import {
   ConsoleLogger,
   InProcEventBus,
   InProcInbox,
+  InProcJobScheduler,
   InProcOutbox,
   InProcReplayStore,
   JsonlOperationLog,
@@ -29,8 +47,16 @@ import {
 import { users } from 'open-users/connect';
 import type { AppEnv, AppPorts, CallerResolver } from './app.types';
 import { AppCallerResolver } from './app-caller-resolver';
-import { type DataBusy, DataLock } from './data-lock';
+import { type DataBusy, DataErrors, DataLock } from './data-lock';
+import { loggableInput } from './secret-input';
+
 // gen:imports
+
+/** Модели нет: заданий тогда не запускают, поэтому её и не спросят. */
+const NO_MODEL: LanguageModel = {
+  name: '',
+  askJson: async () => err('модель не названа'),
+};
 
 /**
  * Приложение — корень сборки (D-50): по окружению строит контекст и модули
@@ -45,8 +71,9 @@ export class App {
   private readonly lock: DataLock;
   private readonly polisRepo: PolisJsonRepo;
   private readonly polisFile: string;
-  /** Адреса действий: всё прочее данных не меняет. */
-  private readonly actions: ReadonlySet<string>;
+  private readonly context: AppContext;
+  /** Операции по адресу `<module>.<operation>`. */
+  private readonly operations: ReadonlyMap<string, AnyUseCaseDef>;
 
   constructor(
     private readonly env: AppEnv,
@@ -56,6 +83,7 @@ export class App {
     this.polisFile = join(env.dataDir, 'polis.polis.json');
     this.polisRepo = new PolisJsonRepo(this.polisFile);
     const context = App.context(env, ports);
+    this.context = context;
     // Фабрики модулей — из входа пакета реализации @polis/be-<m> (backend/<m>/src/index.ts)
     // с замыканием на репозитории. Вставляет `dmg-core gen module`
     // (Def — и в состав `AppDef`, `gen.appDef`), репозитории — `gen aggregate`.
@@ -81,14 +109,35 @@ export class App {
             // gen:repos:projects
           }),
       },
+      {
+        def: ArtifactsModuleDef,
+        create: (deps) =>
+          createArtifactsModule({
+            ...deps,
+            sessionRepo: new SessionSqliteRepo(
+              join(env.dataDir, 'artifacts.db'),
+            ),
+            readers: sessionReaders,
+            openTurns: new MemoryOpenTurns(),
+            model: env.model ? new OpenAiModel(env.model) : NO_MODEL,
+            // gen:repos:artifacts
+          }),
+      },
+      {
+        def: LaborModuleDef,
+        create: (deps) =>
+          createLaborModule({
+            ...deps,
+            workRepo: new WorkSqliteRepo(join(env.dataDir, 'labor.db')),
+            // gen:repos:labor
+          }),
+      },
       // gen:modules
     ];
     this.api = new ApiApp(context, modules);
-    this.actions = new Set(
+    this.operations = new Map(
       modules.flatMap(({ def }) =>
-        def.useCases
-          .filter(({ type }) => type === 'command')
-          .map(({ name }) => `${def.name}.${name}`),
+        def.useCases.map((uc) => [`${def.name}.${uc.name}`, uc] as const),
       ),
     );
     this.callers = new AppCallerResolver({
@@ -102,7 +151,7 @@ export class App {
    * целиком. Действие — целиком под замком каталога, от чтения чужих имён до
    * записи; каталог занят слишком долго — `DATA_BUSY`. Реакция на событие
    * исполняется после ответа, то есть вне замка: появится пишущая — решать с
-   * ней.
+   * ней. Вход с `F.secret` прежде очищается от того, что метка не прячет.
    */
   dispatchByName<D extends AnyUseCaseDef = AnyUseCaseDef>(
     module: string,
@@ -110,10 +159,13 @@ export class App {
     caller: Caller<AppUser>,
     trace: Trace,
   ): Promise<Result<OutputOf<D>, UseCaseErrorOf<D> | DataBusy>> {
-    const run = () => this.api.dispatchByName(module, command, caller, trace);
-    return this.actions.has(`${module}.${command.uc}`)
-      ? this.lock.run(run)
-      : run();
+    const def = this.operations.get(`${module}.${command.uc}`);
+    const input = def ? loggableInput(def, command.input) : command.input;
+    const known = { ...command, input } as Command<D>;
+    const run = () => this.api.dispatchByName(module, known, caller, trace);
+    // Чтение данных не меняет.
+    if (def?.type !== 'command') return run();
+    return this.locked(`${module}.${command.uc}`, run);
   }
 
   /**
@@ -137,6 +189,76 @@ export class App {
   /** Подписывает реакции всех модулей; возвращает остановку. */
   start(): () => void {
     return this.api.subscribe();
+  }
+
+  /** Названа ли модель разбора; нет — заданий не запускают. */
+  get hasModel(): boolean {
+    return this.env.model !== undefined;
+  }
+
+  /**
+   * Запускает задания по расписанию; возвращает остановку. Разбор и запись —
+   * в разных планировщиках: прогоны одного идут по очереди, и запись ждала бы
+   * модель. Замок каталога заданиям не нужен (D-PL-30). Остановка ждёт только
+   * запись: модель отвечает до минуты, а прерванный вызов повторит следующий
+   * запуск — кусок так и ждёт.
+   */
+  startJobs(): () => Promise<void> {
+    const [parsing, recording] = [
+      this.scheduler(ArtifactsModuleDef),
+      this.scheduler(LaborModuleDef),
+    ];
+    parsing.start();
+    recording.start();
+    return () => {
+      void parsing.stop();
+      return recording.stop();
+    };
+  }
+
+  /** Задания по одному разу, по порядку: разобрать, затем записать. */
+  async runJobs() {
+    const parse = ParseQuietSessionsJobDef;
+    const record = RecordWorkJobDef;
+    return {
+      [parse.name]: await this.api.runJob(
+        ArtifactsModuleDef,
+        parse,
+        Trace.forJob(parse),
+      ),
+      [record.name]: await this.api.runJob(
+        LaborModuleDef,
+        record,
+        Trace.forJob(record),
+      ),
+    };
+  }
+
+  /** Не дождалось — строка в логе: звать мог и не человек (D-PL-31). */
+  private async locked<T, E extends DomainError>(
+    action: string,
+    run: () => Promise<Result<T, E>>,
+  ): Promise<Result<T, E | DataBusy>> {
+    const since = performance.now();
+    const res = await this.lock.run(run);
+    if (!res.ok && res.error.code === DataErrors.BUSY.code) {
+      const waitedMs = Math.round(performance.now() - since);
+      const { logger } = this.context;
+      logger.warn(action, 'Данные заняты: действие не исполнялось', {
+        waitedMs,
+      });
+    }
+    return res;
+  }
+
+  private scheduler(module: AnyModuleDef): InProcJobScheduler {
+    const { clock, logger } = this.context;
+    return new InProcJobScheduler({
+      api: this.api,
+      modules: [module],
+      clock,
+      logger,
+    });
   }
 
   private static context(env: AppEnv, ports: AppPorts): AppContext {
