@@ -29,7 +29,7 @@
 | `updatedAt` | integer | да | Время изменения |  |
 | `version` | integer | нет | Версия сущности (оптимистичная блокировка) |  |
 | `personId` | string (uuid) | да | Идентификатор человека, чья это сессия |  |
-| `agent` | "claude-code" | да | Какой агент вёл сессию: claude-code — Claude Code |  |
+| `agent` | "claude-code" \| "pi" | да | Какой агент вёл сессию: claude-code — Claude Code, pi — pi |  |
 | `session` | string | да | Имя сессии у агента |  |
 | `files` | object[] (поля — в Def, отпечаток 4ee8) | да | Файлы сессии и докуда каждый принят |  |
 | `turns` | object[] (поля — в Def, отпечаток dde3) | да | Очищенные ходы проектов polis в порядке приёма | внутри: секрет |

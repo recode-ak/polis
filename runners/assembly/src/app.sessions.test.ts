@@ -90,6 +90,27 @@ const agent = (minute: number, text: string, repo = 'polis') => {
   const content = [{ type: 'text', text }, edit];
   return row(minute, { type: 'assistant', message: { content } });
 };
+/** Заголовок pi: каталог запуска — над репозиторием, проект виден по пути. */
+const piHead = (session: string) => {
+  const timestamp = new Date(START).toISOString();
+  const header = { type: 'session', version: 3, id: session, timestamp };
+  return `${JSON.stringify({ ...header, cwd: '/w' })}\n`;
+};
+const piRow = (minute: number, role: string, content: object[]) =>
+  `${JSON.stringify({
+    type: 'message',
+    id: `pi-${rows++}`,
+    parentId: null,
+    timestamp: new Date(START + minute * MINUTE).toISOString(),
+    message: { role, content },
+  })}\n`;
+const piHuman = (minute: number, text: string) =>
+  piRow(minute, 'user', [{ type: 'text', text }]);
+const piEdit = (minute: number, path: string) => {
+  const call = { type: 'toolCall', name: 'edit', arguments: { path } };
+  return piRow(minute, 'assistant', [call]);
+};
+
 /** Вывод инструмента: столько мегабайт. */
 const output = (minute: number, size: number) => {
   const content = [{ type: 'tool_result', content: 'я'.repeat(size * MB) }];
@@ -106,6 +127,8 @@ class Client {
   constructor(
     readonly session: string,
     readonly file = `${session}.jsonl`,
+    readonly agent = 'claude-code',
+    readonly head?: string,
   ) {}
 
   part(text: string, from = this.next) {
@@ -113,9 +136,9 @@ class Client {
       { dir: '/w/polis', repo: REPO },
       { dir: '/w/alien', repo: 'host.test/other/alien' },
     ];
-    const { session, file } = this;
+    const { agent, session, file, head } = this;
     return send('artifacts', 'acceptSessionPart', {
-      ...{ agent: 'claude-code', session, file, from, text, repos },
+      ...{ agent, session, file, head, from, text, repos },
     });
   }
 
@@ -174,6 +197,25 @@ describe('приём любой сессии', () => {
     const [last, ...others] = await works();
     expect(others).toHaveLength(1);
     expect(last?.startedAt).toBe(START + 4 * MINUTE);
+  });
+
+  it('сессия pi — одна запись; копия с новым заголовком второй не даёт', async () => {
+    const client = new Client('p-1', 'p-1.jsonl', 'pi', piHead('p-1'));
+    const history = piHuman(0, 'почини вход') + piEdit(1, 'polis/a.ts');
+    await client.send(piHead('p-1') + history);
+    const thanks = piHuman(2, 'спасибо');
+    await client.send(thanks);
+    now += 30 * MINUTE;
+    await app.runJobs();
+    const work = { agent: 'pi', startedAt: START, endedAt: START + MINUTE };
+    expect(await works()).toMatchObject([work]);
+
+    const copy = new Client('p-2', 'p-2.jsonl', 'pi', piHead('p-2'));
+    const taken = await copy.send(piHead('p-2') + history + thanks);
+    expect(taken).toMatchObject({ turns: [], dropped: { known: 1 } });
+    now += 30 * MINUTE;
+    await app.runJobs();
+    expect(await works()).toMatchObject([work]);
   });
 
   it('ход на 40 МБ частями до 8 МБ — один ход', async () => {

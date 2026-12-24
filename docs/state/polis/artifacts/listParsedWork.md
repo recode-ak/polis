@@ -35,7 +35,7 @@ _Полей нет._
 | `workId` | string (uuid) | да | Идентификатор куска; у записи «Труда» он тот же |  |
 | `personId` | string (uuid) | да | Идентификатор человека, чья это сессия |  |
 | `projectId` | string (uuid) | да | Идентификатор проекта |  |
-| `agent` | "claude-code" | да | Какой агент вёл сессию: claude-code — Claude Code |  |
+| `agent` | "claude-code" \| "pi" | да | Какой агент вёл сессию: claude-code — Claude Code, pi — pi |  |
 | `turns` | object[] (поля — в Def, отпечаток 3c72) | да | Ходы по времени начала; слов сессии здесь нет |  |
 | `parsedAt` | integer | да | Время разбора |  |
 | `model` | string | нет | Какая модель разбирала; нет — разбирать было нечего |  |
