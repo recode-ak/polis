@@ -1,7 +1,10 @@
 import { ModuleDef } from 'dmg-core';
 import { ArtifactsModuleDef } from '../artifacts/contract';
-import { PolisModuleDef } from '../polis/contract';
-import { ProjectsModuleDef } from '../projects/contract';
+import { ExternalPolisModuleDef, PolisModuleDef } from '../polis/contract';
+import {
+  ExternalProjectsModuleDef,
+  ProjectsModuleDef,
+} from '../projects/contract';
 import { UserModuleDef } from '../user/contract';
 import { RecordWorkJobDef } from './work/job/record-work.job';
 import {
@@ -56,7 +59,7 @@ export const ExternalLaborModuleDef = ModuleDef.define({
   description:
     'Что сделано по проекту: сводка, записи работы, время людей и агентов — для чтения. Записи появляются в open-polis сами, по сессиям агентов.',
   external: true,
-  dependsOn: [],
+  dependsOn: [ExternalPolisModuleDef, ExternalProjectsModuleDef],
   aggregates: [WorkArDef],
   useCases: [
     ExternalGetProjectWorkUcDef,

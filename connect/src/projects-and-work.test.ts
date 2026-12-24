@@ -65,16 +65,25 @@ const stageOne = { stage: 1, name: 'Форма заказа' };
 
 describe('open-polis/projects и open-polis/labor — договоры', () => {
   it.each([
-    [ProjectsModuleDef, ['getProject', 'listProjects', 'getProjectHistory']],
-    [LaborModuleDef, ['getProjectWork', 'listWork', 'getWork']],
+    {
+      def: ProjectsModuleDef,
+      needs: ['polis'],
+      reads: ['getProject', 'listProjects', 'getProjectHistory'],
+    },
+    {
+      def: LaborModuleDef,
+      needs: ['polis', 'projects'],
+      reads: ['getProjectWork', 'listWork', 'getWork'],
+    },
   ])(
-    'внешний модуль $name: только чтения, никого не зовёт, не с экрана',
-    (def, names) => {
+    'внешний модуль: только чтения, никого не зовёт, не с экрана — $needs',
+    ({ def, needs, reads: names }) => {
       const { external, dependsOn, useCases, jobs, reactions } = def;
 
-      expect({ external, dependsOn, jobs, reactions }).toEqual({
+      // Отказы соседа называют его в `dependsOn`: иначе ARC-04 у приложения.
+      expect(dependsOn.map(({ name }) => String(name))).toEqual([...needs]);
+      expect({ external, jobs, reactions }).toEqual({
         external: true,
-        dependsOn: [],
         jobs: [],
         reactions: [],
       });
@@ -84,7 +93,7 @@ describe('open-polis/projects и open-polis/labor — договоры', () => {
         visible,
         calls,
       }));
-      expect(open.map(({ name }) => String(name))).toEqual(names);
+      expect(open.map(({ name }) => String(name))).toEqual([...names]);
       for (const uc of open) {
         expect(uc).toMatchObject({ type: 'query', visible: false, calls: [] });
       }

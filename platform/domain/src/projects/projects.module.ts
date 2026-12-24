@@ -1,5 +1,5 @@
 import { ModuleDef } from 'dmg-core';
-import { PolisModuleDef } from '../polis/contract';
+import { ExternalPolisModuleDef, PolisModuleDef } from '../polis/contract';
 import { UserModuleDef } from '../user/contract';
 import { ProjectArDef } from './project/project.ar';
 import { AcceptStageUcDef } from './project/uc/accept-stage.uc';
@@ -90,7 +90,7 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
   description:
     'Проекты компании, их стадии, приёмка и история — для чтения. Всё заведённое сейчас — цели: ими управляет руководитель компании. Проект как автономная команда появится позже новыми необязательными полями. Заводят и ведут их в open-polis.',
   external: true,
-  dependsOn: [],
+  dependsOn: [ExternalPolisModuleDef],
   aggregates: [ProjectArDef],
   useCases: [
     ExternalGetProjectUcDef,

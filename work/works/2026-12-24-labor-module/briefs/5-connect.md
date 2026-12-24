@@ -30,7 +30,7 @@
 
 **Входы пакета.** `open-polis/projects`: `ProjectsModuleDef`, `GetProjectUcDef`, `ListProjectsUcDef`, `GetProjectHistoryUcDef`, `ProjectErrors`, `PolisErrors`. `open-polis/labor`: `LaborModuleDef`, `GetProjectWorkUcDef`, `ListWorkUcDef`, `GetWorkUcDef`, `WorkErrors`, `ProjectErrors`, `PolisErrors`.
 
-**Договоры** — `ExternalProjectsModuleDef`, `ExternalLaborModuleDef`: `external`, без `dependsOn`, `calls`, ER и Job; операции `visible: false` (иначе UI-11 у приложения с экранами). Описание «Проектов» говорит: всё заведённое — цели; проект как автономная команда появится позже новыми необязательными полями (176–178).
+**Договоры** — `ExternalProjectsModuleDef`, `ExternalLaborModuleDef`: `external`, без `calls`, ER и Job; `dependsOn` — те, чьи отказы договор отдаёт: у «Проектов» «Полис», у «Труда» оба (ARC-04 у приложения); операции `visible: false` (иначе UI-11 у приложения с экранами). Описание «Проектов» говорит: всё заведённое — цели; проект как автономная команда появится позже новыми необязательными полями (176–178).
 
 **Подключение** (`open-polis/connect`): `projects(source)`, `labor(source)` рядом с `polis(source)`; `source` — тот же `OpenPolisSource`. В память добавлено `projects?: readonly ProjectExample[]`; помощник `project({ … })`. `down` действует на все три. Пауза после сбоя — своя у каждого модуля.
 
