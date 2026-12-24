@@ -13,7 +13,7 @@ import { TimeVo } from '../work-time';
 const { projectId, model, parsedAt, retimedAt } = WorkState.entries;
 
 /** Открыто всем, и гостю: ход проектов не скрывается. */
-export const GetWorkUcDef = UseCaseDef.define({
+const GET_WORK = {
   name: 'getWork',
   label: 'Запись работы',
   description:
@@ -21,9 +21,7 @@ export const GetWorkUcDef = UseCaseDef.define({
   type: 'query',
   aggregate: WorkArDef,
   callers: ['guest', 'user', 'system'],
-  visible: true,
   policy: allowAll,
-  calls: [GetProjectUcDef, GetUsersByIdsUcDef],
   input: actionInput({ workId: WorkSummaryFields.workId }),
   output: v.object({
     ...WorkSummaryFields,
@@ -42,4 +40,16 @@ export const GetWorkUcDef = UseCaseDef.define({
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
   ],
+} as const;
+
+export const GetWorkUcDef = UseCaseDef.define({
+  ...GET_WORK,
+  visible: true,
+  calls: [GetProjectUcDef, GetUsersByIdsUcDef],
 });
+
+/**
+ * Та же операция в договоре для других приложений: соседей он не знает. С
+ * экрана — по просьбе: видимую, которую никто не зовёт, красит UI-11.
+ */
+export const ExternalGetWorkUcDef = UseCaseDef.define(GET_WORK);

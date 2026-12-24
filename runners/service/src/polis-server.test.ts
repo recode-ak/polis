@@ -3,11 +3,23 @@ import { rmSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { App } from '@polis/assembly';
 import {
+  ExternalGetProjectWorkUcDef,
+  ExternalGetWorkUcDef,
+  ExternalLaborModuleDef,
+  ExternalListWorkUcDef,
+} from '@polis/domain/labor/contract';
+import {
   ExternalGetPolisHistoryUcDef,
   ExternalGetPolisUcDef,
   ExternalListPolisesUcDef,
   ExternalPolisModuleDef,
 } from '@polis/domain/polis/contract';
+import {
+  ExternalGetProjectHistoryUcDef,
+  ExternalGetProjectUcDef,
+  ExternalListProjectsUcDef,
+  ExternalProjectsModuleDef,
+} from '@polis/domain/projects/contract';
 import {
   type Caller,
   GuestCaller,
@@ -42,18 +54,22 @@ const appOn = (users: UsersSource, logger = new MemoryLogger()) =>
   new App({ mode: 'test', dataDir: dir().path, users }, { logger });
 
 let polisId: string;
+let projectId: string;
 let server: PolisServer | undefined;
 beforeEach(async () => {
   const app = appOn({ people });
   const anna = new UserCaller<Identified>({ uuid: ANNA });
-  const act = async (uc: string, input: object) =>
+  const act = async (module: string, uc: string, input: object) =>
     expectOk(
-      await app.dispatchByName('polis', { uc, input }, anna, testTrace()),
+      await app.dispatchByName(module, { uc, input }, anna, testTrace()),
     );
-  const made = await act('registerPolis', { name: 'u7-dev' });
+  const made = await act('polis', 'registerPolis', { name: 'u7-dev' });
   ({ polisId } = made as { polisId: string });
   const member = { personId: BORIS, voice: false, basis: 'дизайн' };
-  await act('acceptMember', { polisId, ...member });
+  await act('polis', 'acceptMember', { polisId, ...member });
+  const plan = { polisId, name: 'Сайт', result: 'Есть', managerId: BORIS };
+  const project = await act('projects', 'createProject', plan);
+  ({ projectId } = project as { projectId: string });
 });
 afterEach(async () => {
   await server?.stop();
@@ -69,9 +85,13 @@ function live(users: UsersSource = { people }) {
   const spec = { url, app: 'shop', logger, timeoutMs: 30_000 };
   const transport = new HttpCommandTransport<Identified>(spec);
   const api = new ModuleApi(ExternalPolisModuleDef, transport, logger);
+  const projects = new ModuleApi(ExternalProjectsModuleDef, transport, logger);
+  const labor = new ModuleApi(ExternalLaborModuleDef, transport, logger);
   return {
     url,
     logger,
+    projects,
+    labor,
     polis: (
       input: { polisId: string } | { name: string },
       by: Caller<Identified> = guest,
@@ -121,6 +141,61 @@ describe('чтения', () => {
   });
 });
 
+describe('чтения проектов и работы', () => {
+  const manager = { personId: BORIS, name: 'Борис' };
+  const ask = () => testTrace();
+
+  it('проект, список и история — гостю, с именами людей', async () => {
+    const { projects } = live();
+
+    const project = await projects.dispatch(
+      ExternalGetProjectUcDef.command({ projectId }),
+      guest,
+      ask(),
+    );
+    const list = await projects.dispatch(
+      ExternalListProjectsUcDef.command({ polisId }),
+      guest,
+      ask(),
+    );
+    const history = await projects.dispatch(
+      ExternalGetProjectHistoryUcDef.command({ projectId }),
+      guest,
+      ask(),
+    );
+
+    expect(expectOk(project)).toMatchObject({ name: 'Сайт', manager });
+    expect(expectOk(list)).toMatchObject([{ projectId, manager }]);
+    expect(expectOk(history).records).toMatchObject([
+      { kind: 'created', manager },
+    ]);
+  });
+
+  it('сводка и записи — тоже; записи нет — WORK_NOT_FOUND', async () => {
+    const { labor } = live();
+
+    const summary = await labor.dispatch(
+      ExternalGetProjectWorkUcDef.command({ projectId }),
+      guest,
+      ask(),
+    );
+    const list = await labor.dispatch(
+      ExternalListWorkUcDef.command({ projectId }),
+      guest,
+      ask(),
+    );
+    const missing = await labor.dispatch(
+      ExternalGetWorkUcDef.command({ workId: testUuid('missing') }),
+      guest,
+      ask(),
+    );
+
+    expect(expectOk(summary)).toMatchObject({ topics: [], running: false });
+    expect(expectOk(list)).toEqual([]);
+    expectErr(missing, 'WORK_NOT_FOUND');
+  });
+});
+
 describe('сервис людей молчит — компания без имён', () => {
   const nameless = {
     leader: { personId: ANNA },
@@ -165,7 +240,14 @@ describe('сервис людей молчит — компания без им�
 describe('не открыто', () => {
   it.each([
     ['запись', 'polis', 'registerPolis', { name: 'Чужая' }],
-    ['проекты', 'projects', 'listProjects', {}],
+    ['новый проект', 'projects', 'createProject', {}],
+    ['чей репозиторий', 'projects', 'findProjectsByRepos', { repos: [] }],
+    ['скрыть запись', 'labor', 'hideWork', {}],
+    ['приём сессии', 'artifacts', 'acceptSessionPart', {}],
+    ['разобранное', 'artifacts', 'listParsedWork', {}],
+    ['подтвердить', 'artifacts', 'confirmRecorded', {}],
+    ['что идёт', 'artifacts', 'getLiveWork', {}],
+    ['стереть слова', 'artifacts', 'eraseWords', {}],
     ['люди', 'user', 'getUsersByIds', { userIds: [ANNA] }],
   ])('%s — OPERATION_NOT_FOUND, файл прежний', async (_, module, uc, input) => {
     const before = await Bun.file(file()).text();

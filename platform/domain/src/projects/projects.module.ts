@@ -13,9 +13,18 @@ import { CorrectWordsUcDef } from './project/uc/correct-words.uc';
 import { CreateProjectUcDef } from './project/uc/create-project.uc';
 import { DisconnectRepoUcDef } from './project/uc/disconnect-repo.uc';
 import { FindProjectsByReposUcDef } from './project/uc/find-projects-by-repos.uc';
-import { GetProjectUcDef } from './project/uc/get-project.uc';
-import { GetProjectHistoryUcDef } from './project/uc/get-project-history.uc';
-import { ListProjectsUcDef } from './project/uc/list-projects.uc';
+import {
+  ExternalGetProjectUcDef,
+  GetProjectUcDef,
+} from './project/uc/get-project.uc';
+import {
+  ExternalGetProjectHistoryUcDef,
+  GetProjectHistoryUcDef,
+} from './project/uc/get-project-history.uc';
+import {
+  ExternalListProjectsUcDef,
+  ListProjectsUcDef,
+} from './project/uc/list-projects.uc';
 import { MoveStageDueUcDef } from './project/uc/move-stage-due.uc';
 import { RemoveStageUcDef } from './project/uc/remove-stage.uc';
 import { ReturnStageUcDef } from './project/uc/return-stage.uc';
@@ -69,4 +78,25 @@ export const ProjectsModuleDef = ModuleDef.define({
   jobs: [
     // gen:defs:jobs
   ],
+});
+
+/**
+ * Договор модуля для других приложений: только чтение. Подпись называет
+ * продукт — граф приложения пишет лишь «внешний модуль».
+ */
+export const ExternalProjectsModuleDef = ModuleDef.define({
+  name: ProjectsModuleDef.name,
+  label: 'Проекты (open-polis)',
+  description:
+    'Проекты компании, их стадии, приёмка и история — для чтения. Всё заведённое сейчас — цели: ими управляет руководитель компании. Проект как автономная команда появится позже новыми необязательными полями. Заводят и ведут их в open-polis.',
+  external: true,
+  dependsOn: [],
+  aggregates: [ProjectArDef],
+  useCases: [
+    ExternalGetProjectUcDef,
+    ExternalListProjectsUcDef,
+    ExternalGetProjectHistoryUcDef,
+  ],
+  reactions: [],
+  jobs: [],
 });

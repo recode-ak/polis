@@ -1,6 +1,8 @@
 import type { CompanyExample } from '@polis/be-polis';
+import { ExternalLaborModuleDef } from '@polis/domain/labor/contract';
 import { ExternalPolisModuleDef } from '@polis/domain/polis/contract';
-import type { Identified } from 'dmg-core';
+import { ExternalProjectsModuleDef } from '@polis/domain/projects/contract';
+import type { AnyModuleDef, Identified } from 'dmg-core';
 import {
   HttpCommandTransport,
   ModuleApi,
@@ -9,6 +11,7 @@ import {
   remoteModule,
 } from 'dmg-core/app';
 import { CompaniesTransport } from './companies-transport';
+import type { ProjectExample } from './examples';
 import { PausedTransport } from './paused-transport';
 
 /** Живой сервис. */
@@ -19,10 +22,14 @@ export type ServiceSource = {
   readonly app: string;
 };
 
+export type { ProjectExample };
+
 /** Без сервиса: компании в памяти приложения. Не для production. */
 export type CompaniesSource = {
   /** Свои примеры, `company({ … })`. */
   readonly companies: readonly CompanyExample[];
+  /** Их проекты с записями работы, `project({ … })`; нет — проектов нет. */
+  readonly projects?: readonly ProjectExample[];
   /**
    * Сервис «недоступен»: каждый вызов отвечает `SERVICE_UNAVAILABLE`. Читается
    * при каждом вызове — тест ломает и чинит его посреди сценария.
@@ -30,11 +37,14 @@ export type CompaniesSource = {
   down?: boolean;
 };
 
-/** Откуда компании: смена источника кода приложения не меняет. */
+/** Откуда компании, их проекты и работа: смена источника кода не меняет. */
 export type OpenPolisSource = ServiceSource | CompaniesSource;
 
 /** Компания для `companies`: типы подсказывают поля там, где пишется пример. */
 export const company = (example: CompanyExample): CompanyExample => example;
+
+/** Проект для `projects` — так же. */
+export const project = (example: ProjectExample): ProjectExample => example;
 
 /**
  * Сколько ждать ответа, мс. Сервис сам ждёт людей до 3 с и отдаёт компанию без
@@ -46,14 +56,35 @@ const PATIENCE = 5000;
 export function polis<U extends Identified>(
   source: OpenPolisSource,
 ): ModuleFactory<U> {
+  return external(ExternalPolisModuleDef, source);
+}
+
+/** Модуль «Проекты» — так же: только чтения. */
+export function projects<U extends Identified>(
+  source: OpenPolisSource,
+): ModuleFactory<U> {
+  return external(ExternalProjectsModuleDef, source);
+}
+
+/** Модуль «Труд» — так же: только чтения. */
+export function labor<U extends Identified>(
+  source: OpenPolisSource,
+): ModuleFactory<U> {
+  return external(ExternalLaborModuleDef, source);
+}
+
+function external<M extends AnyModuleDef, U extends Identified>(
+  def: M,
+  source: OpenPolisSource,
+): ModuleFactory<U> {
   return {
-    def: ExternalPolisModuleDef,
+    def,
     create: (deps) => {
       const { logger } = deps.app;
       const transport = transportOf<U>(source, deps);
-      return remoteModule<typeof ExternalPolisModuleDef, U>(
-        ExternalPolisModuleDef,
-        new ModuleApi(ExternalPolisModuleDef, transport, logger),
+      return remoteModule<M, U>(
+        def,
+        new ModuleApi(def, transport, logger),
         deps,
       );
     },

@@ -11,6 +11,9 @@ import * as v from 'valibot';
 /** Сколько ждать соседний процесс, мс: по умолчанию SQLite не ждёт вовсе. */
 const PATIENCE = 5_000;
 
+/** Путь базы, которая живёт в памяти процесса: файла у неё нет. */
+const MEMORY = ':memory:';
+
 /** Значения столбцов, по которым ищут, — в порядке таблицы. */
 export type SqliteColumns = Readonly<Record<string, SQLQueryBindings>>;
 
@@ -70,7 +73,7 @@ export abstract class SqliteRepo<
 
   /** Агрегаты по условию; базы ещё нет — и их нет, заводить её незачем. */
   protected found(where: string, ...params: SQLQueryBindings[]): A[] {
-    if (!existsSync(this.filePath)) return [];
+    if (this.filePath !== MEMORY && !existsSync(this.filePath)) return [];
     return this.open()
       .query<Row, SQLQueryBindings[]>(
         `SELECT uuid, state FROM ${this.aggregate.name} ${where}`,

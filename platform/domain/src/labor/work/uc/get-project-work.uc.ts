@@ -39,7 +39,7 @@ const HiddenVo = v.object({
 });
 
 /** Открыто всем, и гостю: ход проектов не скрывается. */
-export const GetProjectWorkUcDef = UseCaseDef.define({
+const GET_PROJECT_WORK = {
   name: 'getProjectWork',
   label: 'Что сделано по проекту',
   description:
@@ -47,9 +47,7 @@ export const GetProjectWorkUcDef = UseCaseDef.define({
   type: 'query',
   aggregate: WorkArDef,
   callers: ['guest', 'user', 'system'],
-  visible: true,
   policy: allowAll,
-  calls: [GetProjectUcDef, GetLiveWorkUcDef, GetUsersByIdsUcDef],
   input: actionInput({
     projectId: WorkState.entries.projectId,
     ...PeriodFields,
@@ -85,4 +83,16 @@ export const GetProjectWorkUcDef = UseCaseDef.define({
     ),
   }),
   errors: [ProjectErrors.NOT_FOUND, PolisErrors.NOT_FOUND],
+} as const;
+
+export const GetProjectWorkUcDef = UseCaseDef.define({
+  ...GET_PROJECT_WORK,
+  visible: true,
+  calls: [GetProjectUcDef, GetLiveWorkUcDef, GetUsersByIdsUcDef],
 });
+
+/**
+ * Та же операция в договоре для других приложений: соседей он не знает. С
+ * экрана — по просьбе: видимую, которую никто не зовёт, красит UI-11.
+ */
+export const ExternalGetProjectWorkUcDef = UseCaseDef.define(GET_PROJECT_WORK);

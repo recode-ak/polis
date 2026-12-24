@@ -4,10 +4,13 @@ import { PolisModuleDef } from '../polis/contract';
 import { ProjectsModuleDef } from '../projects/contract';
 import { UserModuleDef } from '../user/contract';
 import { RecordWorkJobDef } from './work/job/record-work.job';
-import { GetProjectWorkUcDef } from './work/uc/get-project-work.uc';
-import { GetWorkUcDef } from './work/uc/get-work.uc';
+import {
+  ExternalGetProjectWorkUcDef,
+  GetProjectWorkUcDef,
+} from './work/uc/get-project-work.uc';
+import { ExternalGetWorkUcDef, GetWorkUcDef } from './work/uc/get-work.uc';
 import { HideWorkUcDef } from './work/uc/hide-work.uc';
-import { ListWorkUcDef } from './work/uc/list-work.uc';
+import { ExternalListWorkUcDef, ListWorkUcDef } from './work/uc/list-work.uc';
 import { WorkArDef } from './work/work.ar';
 // gen:defs:imports
 
@@ -41,4 +44,25 @@ export const LaborModuleDef = ModuleDef.define({
     RecordWorkJobDef,
     // gen:defs:jobs
   ],
+});
+
+/**
+ * Договор модуля для других приложений: только чтение. Подпись называет
+ * продукт — граф приложения пишет лишь «внешний модуль».
+ */
+export const ExternalLaborModuleDef = ModuleDef.define({
+  name: LaborModuleDef.name,
+  label: 'Труд (open-polis)',
+  description:
+    'Что сделано по проекту: сводка, записи работы, время людей и агентов — для чтения. Записи появляются в open-polis сами, по сессиям агентов.',
+  external: true,
+  dependsOn: [],
+  aggregates: [WorkArDef],
+  useCases: [
+    ExternalGetProjectWorkUcDef,
+    ExternalListWorkUcDef,
+    ExternalGetWorkUcDef,
+  ],
+  reactions: [],
+  jobs: [],
 });
