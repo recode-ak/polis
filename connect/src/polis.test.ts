@@ -3,7 +3,7 @@ import { PolisModuleDef } from './polis';
 
 // Состояние polis внешний модуль не показывает: он описан для чужих сборок.
 
-it('договор: внешний модуль, три чтения, никого не зовёт; с экрана — только getPolis', () => {
+it('договор: внешний модуль, три чтения, никого не зовёт; все — с экрана', () => {
   const { external, dependsOn, useCases } = PolisModuleDef;
 
   expect({ external, dependsOn }).toEqual({ external: true, dependsOn: [] });
@@ -16,7 +16,7 @@ it('договор: внешний модуль, три чтения, никог
     })),
   ).toEqual([
     { name: 'getPolis', type: 'query', visible: true, calls: [] },
-    { name: 'getPolisHistory', type: 'query', visible: false, calls: [] },
-    { name: 'listPolises', type: 'query', visible: false, calls: [] },
+    { name: 'getPolisHistory', type: 'query', visible: true, calls: [] },
+    { name: 'listPolises', type: 'query', visible: true, calls: [] },
   ]);
 });

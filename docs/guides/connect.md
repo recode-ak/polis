@@ -115,7 +115,7 @@ const res = await this.call(GetProjectUcDef, { projectId }, caller, trace);
 if (!res.ok) return res; // PROJECT_NOT_FOUND и POLIS_NOT_FOUND — в `errors` своей операции
 ```
 
-Из раннера — `api.dispatch(LaborModuleDef, GetProjectWorkUcDef.command({ projectId }), caller, trace)`. С экрана `dmg-ui` — `getPolis` напрямую.
+Из раннера — `api.dispatch(LaborModuleDef, GetProjectWorkUcDef.command({ projectId }), caller, trace)`. С экрана `dmg-ui` — любое чтение напрямую.
 
 ## Сбой
 
@@ -139,7 +139,7 @@ if (!res.ok) return res; // PROJECT_NOT_FOUND и POLIS_NOT_FOUND — в `errors`
 
 ## Ловушки
 
-- **`dmg-ui`, UI-12 и UI-11.** На экран открыт только `getPolis`: экран, который зовёт любое другое чтение, даст UI-12 — попроси открыть. И наоборот: `getPolis` подключён, а ни один экран его не зовёт — красный UI-11.
+- **`dmg-ui` — не ниже `0.57.0`.** Все чтения открыты экранам; прежний `dmg-ui` красит UI-11 каждое, которое ни один экран не зовёт.
 - **`HTTP_PROXY`** в окружении уводит и запрос на `127.0.0.1` — задай `NO_PROXY=127.0.0.1`.
 - **События компании** видны в графе вместе с ней, но подписаться нельзя: между приложениями они не доставляются.
 - **`polis`, `projects`, `labor` — занятые имена** у подключённых модулей: своего модуля с таким именем рядом быть не может.

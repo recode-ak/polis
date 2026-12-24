@@ -30,16 +30,13 @@ const LIST_WORK = {
   }),
   output: v.array(v.object(WorkSummaryFields)),
   errors: [ProjectErrors.NOT_FOUND, PolisErrors.NOT_FOUND],
+  visible: true,
 } as const;
 
 export const ListWorkUcDef = UseCaseDef.define({
   ...LIST_WORK,
-  visible: true,
   calls: [GetProjectUcDef, GetUsersByIdsUcDef],
 });
 
-/**
- * Та же операция в договоре для других приложений: соседей он не знает. С
- * экрана — по просьбе: видимую, которую никто не зовёт, красит UI-11.
- */
+/** Та же операция в договоре для других приложений: соседей он не знает. */
 export const ExternalListWorkUcDef = UseCaseDef.define(LIST_WORK);

@@ -162,16 +162,13 @@ const GET_PROJECT = {
     ),
   }),
   errors: [ProjectErrors.NOT_FOUND, PolisErrors.NOT_FOUND],
+  visible: true,
 } as const;
 
 export const GetProjectUcDef = UseCaseDef.define({
   ...GET_PROJECT,
-  visible: true,
   calls: [GetPolisUcDef, GetUsersByIdsUcDef],
 });
 
-/**
- * Та же операция в договоре для других приложений: соседей он не знает. С
- * экрана — по просьбе: видимую, которую никто не зовёт, красит UI-11.
- */
+/** Та же операция в договоре для других приложений: соседей он не знает. */
 export const ExternalGetProjectUcDef = UseCaseDef.define(GET_PROJECT);
