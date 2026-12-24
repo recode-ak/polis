@@ -51,13 +51,18 @@ dependencies() {
   "$BUN" install --frozen-lockfile
 }
 
-# Прежний код не читает новых видов записей. О проектах /health не скажет.
+# Прежний код не читает новых видов записей. О проектах и базах /health не
+# скажет. Базы — по записи: за год их в память не взять.
 readable() {
   "$BUN" -e '
+import { SessionSqliteRepo } from "./backend/artifacts/src/index.ts";
+import { WorkSqliteRepo } from "./backend/labor/src/index.ts";
 import { PolisJsonRepo } from "./backend/polis/src/index.ts";
 import { ProjectJsonRepo } from "./backend/projects/src/index.ts";
 await new PolisJsonRepo("data/polis.polis.json").findAll();
-await new ProjectJsonRepo("data/projects.project.json").findAll();'
+await new ProjectJsonRepo("data/projects.project.json").findAll();
+await new SessionSqliteRepo("data/artifacts.db").checkRecords();
+await new WorkSqliteRepo("data/labor.db").checkRecords();'
 }
 
 # Не «кто-то ответил на порту», а «порт держит наш процесс, и компании — из

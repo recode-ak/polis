@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Снимок компаний и проектов — контракт бэкапа (backup.contract), SDK — server-ops.
+# Снимок компаний, проектов, сессий и записей работы — контракт бэкапа
+# (backup.contract), SDK — server-ops.
 #
-# Файлы данных заменяются целиком (rename), поэтому копия при работающих
-# сервисе и команде — всегда целый файл. Копии людей и журнал операций не входят.
+# Файлы JSON заменяются целиком (rename), а базы пишут на месте, поэтому базу
+# копирует сам SQLite (VACUUM INTO): копия при работающих сервисе и команде —
+# всегда целая. Копии людей и журнал операций не входят.
 #
 #   bash scripts/backup.sh [причина]          # scheduled, pre-deploy, manual…
 #   bash scripts/backup.sh --verify <снимок>
@@ -17,29 +19,55 @@ source "${BACKUP_SDK_DIR:-${HOME}/server-ops}/lib/backup-contract.sh"
 
 POLIS="data/polis.polis.json"
 PROJECTS="data/projects.project.json"
+SESSIONS="data/artifacts.db"
+WORKS="data/labor.db"
+LOST="docs/guides/deploy.md, «Данных не стало»"
 
 fail() {
   echo "❌ $*" >&2
   exit 1
 }
 
-# «<компаний> <проектов>» в каталоге; файла нет — 0, не список — ошибка.
+# rows(путь) — записи файла данных, у базы — только их номера; файла нет —
+# пусто. Не список или база не цела — ошибка.
+ROWS='import json, os, pathlib, sqlite3, sys
+def rows(path):
+    if not os.path.exists(path):
+        return []
+    if not path.endswith(".db"):
+        found = json.load(open(path))
+        assert isinstance(found, list)
+        return found
+    db = sqlite3.connect(pathlib.Path(path).absolute().as_uri() + "?mode=ro", uri=True)
+    assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+    table = "session" if path.endswith("artifacts.db") else "work"
+    return [{"uuid": uuid} for (uuid,) in db.execute(f"SELECT uuid FROM {table}")]
+'
+
+# «<компаний> <проектов> <сессий> <записей работы>» в каталоге.
 counts() {
-  python3 -c 'import json, os, sys
-def count(path):
-    rows = json.load(open(path)) if os.path.exists(path) else []
-    assert isinstance(rows, list)
-    return len(rows)
-print(*(count(os.path.join(sys.argv[1], name)) for name in sys.argv[2:]))' "$1" "$POLIS" "$PROJECTS" 2>/dev/null
+  python3 -c "$ROWS"'print(*(len(rows(os.path.join(sys.argv[1], name))) for name in sys.argv[2:]))' \
+    "$1" "$POLIS" "$PROJECTS" "$SESSIONS" "$WORKS" 2>/dev/null
 }
 
-# Сколько записей первого каталога нет во втором: «<компаний> <проектов>».
+# Сколько записей первого каталога нет во втором, в том же порядке.
 lost() {
-  python3 -c 'import json, os, sys
+  python3 -c "$ROWS"'
 def ids(root, name):
-    path = os.path.join(root, name)
-    return {row["uuid"] for row in json.load(open(path))} if os.path.exists(path) else set()
-print(*(len(ids(sys.argv[1], name) - ids(sys.argv[2], name)) for name in sys.argv[3:]))' "$1" "$2" "$POLIS" "$PROJECTS"
+    return {row["uuid"] for row in rows(os.path.join(root, name))}
+print(*(len(ids(sys.argv[1], name) - ids(sys.argv[2], name)) for name in sys.argv[3:]))' \
+    "$1" "$2" "$POLIS" "$PROJECTS" "$SESSIONS" "$WORKS"
+}
+
+# Копию базы делает SQLite и при этом ждёт соседнюю запись. `mode=rw` базу не
+# создаёт и не меняет, а прерванную запись, в отличие от `ro`, откатит сам.
+copy_db() {
+  python3 -c 'import pathlib, sqlite3, sys
+source = pathlib.Path(sys.argv[1]).absolute().as_uri() + "?mode=rw"
+try:
+    sqlite3.connect(source, uri=True).execute("VACUUM INTO ?", (sys.argv[2],))
+except sqlite3.Error as error:
+    sys.exit(f"{sys.argv[1]}: {error}")' "$1" "$2"
 }
 
 # Последний снимок, который читается; имена каталогов — по времени.
@@ -55,7 +83,7 @@ latest() {
 }
 
 verify() {
-  local snap="${1%/}" now
+  local snap="${1%/}" now companies projects sessions works
   # На битом манифесте SDK отвечает «цел».
   python3 -c 'import json, sys
 files = json.load(open(sys.argv[1] + "/manifest.json"))["files"]
@@ -63,7 +91,8 @@ assert any(f["path"] == sys.argv[2] for f in files)' "$snap" "$POLIS" 2>/dev/nul
     fail "манифест не читается или без компаний: $snap"
   bc_verify_snapshot "$snap" || fail "снимок повреждён: $snap"
   now="$(counts "$snap")" || fail "данные в снимке не читаются: $snap"
-  echo "Снимок цел: компаний — ${now% *}, проектов — ${now#* }"
+  read -r companies projects sessions works <<<"$now"
+  echo "Снимок цел: компаний — $companies, проектов — $projects, сессий — $sessions, записей работы — $works"
 }
 
 case "${1:-}" in
@@ -74,29 +103,38 @@ case "${1:-}" in
   -*) fail "неизвестная опция: $1" ;;
 esac
 
-# Менялись ли данные, решаем сами: SDK следит за одним файлом, а их два.
+# Менялись ли данные, решаем сами: SDK следит за одним файлом, а их несколько.
 bc_begin --service open-polis --type files --backup-dir db-backups \
   --reason "${1:-manual}" --trigger "${BC_TRIGGER:-service}"
 LAST="$(latest)"
 SNAP="$(bc_new_snapshot)"
 # Недоделанный снимок не остаётся: его приняли бы за настоящий.
 trap 'rm -rf "${SNAP:?}"' EXIT
-# Сначала проекты: проект заводят после его компании, значит, она в снимке будет.
+# Сначала то, что ссылается, потом то, на что: кусок сессии подтверждают после
+# записи работы, работу пишут после проекта, проект заводят после компании.
+for db in "$SESSIONS" "$WORKS"; do
+  if [ -e "$db" ]; then copy_db "$db" "$SNAP/$db" || fail "база не скопирована — $LOST"; fi
+done
 for file in "$PROJECTS" "$POLIS"; do
   if [ -e "$file" ]; then cp -p "$file" "$SNAP/data/"; fi
 done
 
-# Компании и проекты не удаляют: нет прежней записи — потеря, даже если вместо
-# неё завели новую. Снимок с потерей вытеснил бы целые.
-LOST="docs/guides/deploy.md, «Данных не стало»"
-NOW="$(counts "$SNAP")" || fail "файл компаний или проектов не читается — $LOST"
-GONE="0 0"
+# Записи не удаляют: нет прежней — потеря, даже если вместо неё завели новую.
+# Снимок с потерей вытеснил бы целые. Пропавшая база — потеря и пустая.
+for db in "$SESSIONS" "$WORKS"; do
+  if [ -n "$LAST" ] && [ -e "$LAST/$db" ] && [ ! -e "$SNAP/$db" ]; then
+    fail "пропал $db, а в снимке $LAST он есть. $LOST"
+  fi
+done
+NOW="$(counts "$SNAP")" || fail "файл данных не читается — $LOST"
+GONE="0 0 0 0"
 if [ -n "$LAST" ]; then GONE="$(lost "$LAST" "$SNAP")" || fail "записи без uuid — $LOST"; fi
-if [ "$GONE" != "0 0" ]; then
-  fail "пропали записи снимка $LAST: компаний — ${GONE% *}, проектов — ${GONE#* }. $LOST"
+if [ "$GONE" != "0 0 0 0" ]; then
+  read -r companies projects sessions works <<<"$GONE"
+  fail "пропали записи снимка $LAST: компаний — $companies, проектов — $projects, сессий — $sessions, записей работы — $works. $LOST"
 fi
 
-if [ "$NOW" = "0 0" ]; then
+if [ "$NOW" = "0 0 0 0" ]; then
   echo "⏭️  Компаний ещё не заводили"
   exit 10
 fi
