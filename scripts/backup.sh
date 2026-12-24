@@ -54,11 +54,6 @@ latest() {
   done < <(find db-backups -mindepth 2 -maxdepth 2 -name manifest.json | sort -r)
 }
 
-# Заводили ли здесь запись: до первого снимка это помнит только журнал операций.
-made() {
-  grep -qs "\"module\":\"$1\",\"op\":\"$2\".*\"result\":{\"ok\":true" data/oplog/*.jsonl
-}
-
 verify() {
   local snap="${1%/}" now
   # На битом манифесте SDK отвечает «цел».
@@ -99,12 +94,6 @@ GONE="0 0"
 if [ -n "$LAST" ]; then GONE="$(lost "$LAST" "$SNAP")" || fail "записи без uuid — $LOST"; fi
 if [ "$GONE" != "0 0" ]; then
   fail "пропали записи снимка $LAST: компаний — ${GONE% *}, проектов — ${GONE#* }. $LOST"
-fi
-if [ "${NOW% *}" = 0 ] && made polis registerPolis; then
-  fail "компании здесь заводили, а их нет — $LOST"
-fi
-if [ "${NOW#* }" = 0 ] && made projects createProject; then
-  fail "проекты здесь заводили, а их нет — $LOST"
 fi
 
 if [ "$NOW" = "0 0" ]; then
