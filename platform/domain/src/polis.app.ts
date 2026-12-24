@@ -1,5 +1,6 @@
 import { AppDef } from 'dmg-core';
 import { ArtifactsModuleDef } from './artifacts/contract';
+import { LaborModuleDef } from './labor/contract';
 import { PolisModuleDef } from './polis/contract';
 import { MembershipProcessDef } from './processes/membership.process';
 import { StageAcceptanceProcessDef } from './processes/stage-acceptance.process';
@@ -18,6 +19,7 @@ export const PolisAppDef = AppDef.define({
     PolisModuleDef,
     ProjectsModuleDef,
     ArtifactsModuleDef,
+    LaborModuleDef,
     // gen:modules
   ],
   processes: [MembershipProcessDef, StageAcceptanceProcessDef],

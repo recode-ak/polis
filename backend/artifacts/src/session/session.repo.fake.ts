@@ -3,7 +3,7 @@ import {
   SessionArDef,
   type SessionSource,
 } from '@polis/domain/artifacts';
-import type { StateOf } from 'dmg-core';
+import type { StateOf, Timestamp } from 'dmg-core';
 import { MemoryRepo } from 'dmg-core/testing';
 import type { SessionRepo } from './session.repo';
 
@@ -30,4 +30,13 @@ export class SessionRepoFake
     this.where(() => true).filter((session) =>
       session.turnKeys().some((key) => keys.includes(key)),
     );
+
+  findToParse = async (at: Timestamp) =>
+    this.where(() => true).filter((session) => {
+      const next = session.nextParseAt();
+      return next !== undefined && next <= at;
+    });
+
+  findUnrecorded = async () =>
+    this.where(() => true).filter((session) => session.unrecorded().length > 0);
 }

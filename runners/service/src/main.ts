@@ -7,7 +7,7 @@
  *     bun runners/service/src/main.ts
  */
 
-import { App, EXIT_CONFIG } from '@polis/assembly';
+import { App, EXIT_CONFIG, MODEL_OFF } from '@polis/assembly';
 import { ConsoleLogger } from 'dmg-core/app';
 import { PolisServer } from './polis-server';
 import { ServiceEnv } from './service-env';
@@ -23,12 +23,15 @@ async function start(): Promise<void> {
   const unsubscribe = app.start();
   const stop = async () => {
     await server.stop();
+    await stopJobs?.();
     unsubscribe();
     process.exit(0);
   };
   process.once('SIGTERM', stop);
   process.once('SIGINT', stop);
   console.log(`open-polis: ${server.url}, компаний — ${companies}`);
+  const stopJobs = app.hasModel ? app.startJobs() : undefined;
+  if (!stopJobs) logger.warn('jobs', MODEL_OFF);
 }
 
 // Не поднялся — причина в настройке или данных: сообщение без стека.

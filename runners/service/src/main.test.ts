@@ -40,7 +40,14 @@ afterEach(async () => {
 type Vars = Record<string, string>;
 
 function spawn(args: string[], vars: Vars = {}) {
-  const { APP_MODE: _, USERS_URL: __, ...env } = process.env;
+  const {
+    APP_MODE: _,
+    USERS_URL: __,
+    MODEL_URL: ___,
+    MODEL_NAME: ____,
+    MODEL_KEY: _____,
+    ...env
+  } = process.env;
   const data = { APP_DATA_DIR: dir().path, APP_MODE: 'development' };
   const proc = Bun.spawn(['bun', ...args], {
     env: { ...env, ...data, APP_PORT: '0', ...vars },
@@ -104,6 +111,36 @@ describe('запуск и остановка', () => {
       expect(await names(url)).toEqual(['u7-dev']);
       proc.kill(signal);
       expect(await proc.exited).toBe(0);
+    },
+    LIMIT,
+  );
+
+  it(
+    'модель не названа — строка об этом в stderr; названа — оба задания в расписании, остановка с кодом 0',
+    async () => {
+      const off = await start();
+      off.proc.kill('SIGTERM');
+      const said = await new Response(off.proc.stderr).text();
+      expect(said).toContain('Разбор сессий выключен');
+      expect(said).toContain('MODEL_URL, MODEL_NAME, MODEL_KEY');
+
+      const proc = spawn([MAIN], {
+        MODEL_URL: 'http://127.0.0.1:9/v1',
+        MODEL_NAME: 'm-1',
+        MODEL_KEY: 'key-that-nobody-prints',
+      });
+      let out = '';
+      const lines = proc.stdout.pipeThrough(new TextDecoderStream());
+      for await (const text of lines) {
+        out += text;
+        if (out.includes("'recordWork'")) break;
+      }
+      proc.kill('SIGTERM');
+      expect(await proc.exited).toBe(0);
+      out += await new Response(proc.stderr).text();
+      expect(out).toStartWith('open-polis: ');
+      expect(out).toContain("'parseQuietSessions'");
+      expect(out).not.toMatch(/выключен|nobody/);
     },
     LIMIT,
   );

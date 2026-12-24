@@ -15,6 +15,7 @@ import {
   testUuid,
 } from 'dmg-core/testing';
 import { sessionReaders } from '../../infra/session-readers';
+import { noModel } from '../session.fixture';
 import { SessionRepoFake } from '../session.repo.fake';
 import { AcceptSessionPartUc } from './accept-session-part.uc';
 
@@ -52,6 +53,7 @@ beforeEach(() => {
       facades: new ModuleFacades([projects]),
       sessionRepo: repo,
       readers: sessionReaders,
+      model: noModel,
     },
     ArtifactsModuleDef,
   );

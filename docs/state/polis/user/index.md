@@ -10,7 +10,7 @@
 
 ## Связи
 
-- ← Зависит от: [Полис](../polis/index.md), [Проекты](../projects/index.md)
+- ← Зависит от: [Труд](../labor/index.md), [Полис](../polis/index.md), [Проекты](../projects/index.md)
 
 ## Состав
 

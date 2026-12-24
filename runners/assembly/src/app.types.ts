@@ -1,3 +1,4 @@
+import type { OpenAiModelSpec } from '@polis/be-artifacts';
 import type { AppUser } from '@polis/kernel';
 import type { PersonCaller, Result } from 'dmg-core';
 import type {
@@ -21,6 +22,8 @@ export type AppEnv = {
   readonly dataDir: string;
   /** Откуда люди: сервис с копией или список в памяти. */
   readonly users: UsersSource;
+  /** Чем разбирать сессии; нет — разбор и запись работы выключены. */
+  readonly model?: OpenAiModelSpec;
 };
 
 /**

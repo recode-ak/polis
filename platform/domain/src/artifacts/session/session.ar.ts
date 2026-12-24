@@ -6,9 +6,15 @@ import {
   type Result,
   type Timestamp,
 } from 'dmg-core';
-import type { AcceptedPart } from './session.ar.types';
+import type { AcceptedPart, ParsedWork } from './session.ar.types';
 import { SessionErrors } from './session.errors';
-import { type CutVo, SessionState, type TurnVo } from './session.state';
+import {
+  type ChunkVo,
+  type CutVo,
+  SessionState,
+  type TurnVo,
+  type WorkTextVo,
+} from './session.state';
 import {
   type PlacedTurn,
   QUIET_MS,
@@ -17,6 +23,7 @@ import {
 } from './session-part';
 import type { SessionSource } from './session-part.types';
 import { TextCleaning } from './text-cleaning';
+import { WorkTalk } from './work-talk';
 
 export const SessionArDef = AggregateDef.define({
   name: 'session',
@@ -27,6 +34,14 @@ export const SessionArDef = AggregateDef.define({
   events: {},
   errors: SessionErrors,
 });
+
+/** Дольше этого работа проекта тишины не ждёт. */
+const LONG_MS = 4 * 60 * 60_000;
+/** Пауза перед повтором: первая и самая длинная. */
+const RETRY_MS = 60_000;
+const MAX_RETRY_MS = 60 * 60_000;
+
+type ChunkResult = Result<void, ErrorOf<typeof SessionErrors.CHUNK_NOT_FOUND>>;
 
 /** Кто уже держит ходы: другая сессия или эта же. */
 type TurnHolder = { turnKeys(): readonly string[] };
@@ -45,6 +60,7 @@ export class SessionAr extends Aggregate<typeof SessionArDef> {
       ...source,
       files: [],
       turns: [],
+      chunks: [],
     };
     return ok(new SessionAr(state));
   }
@@ -117,7 +133,169 @@ export class SessionAr extends Aggregate<typeof SessionArDef> {
       cut: sumCuts(taken),
     });
   }
+
+  /**
+   * С какого момента с сессией есть что делать: резать накопленное или
+   * спрашивать модель. Нет — ждать нечего.
+   */
+  nextParseAt(): Timestamp | undefined {
+    const moments = [
+      ...this.uncut().map((part) => this.ripeAt(part)),
+      ...this.state.chunks.filter(isWaiting).map(({ retry }) => retry?.at ?? 0),
+    ];
+    return moments.length > 0 ? Math.min(...moments) : undefined;
+  }
+
+  /**
+   * Режет накопленное на куски, по одному на проект: сессия затихла или
+   * работа тянется дольше четырёх часов. Файлов проекта не касались —
+   * разбирать нечего, кусок готов сразу. `newId` даёт номера.
+   */
+  cutChunks(newId: () => string, at: Timestamp): Result<void, never> {
+    const ripe = this.uncut().filter((part) => this.ripeAt(part) <= at);
+    if (ripe.length === 0) return ok();
+    return this.change(at, (draft) => {
+      draft.chunks.push(
+        ...ripe.map(({ projectId, turns }) => ({
+          uuid: newId(),
+          projectId,
+          turns: turns.map((turn) => turnKey(draft.agent, turn)),
+          ...(!turns.some(({ touched }) => touched) && { parsed: { at } }),
+        })),
+      );
+      return ok();
+    });
+  }
+
+  /** Куски, о которых пора спросить модель. */
+  waiting(at: Timestamp): readonly string[] {
+    return this.state.chunks
+      .filter((chunk) => isWaiting(chunk) && (chunk.retry?.at ?? 0) <= at)
+      .map(({ uuid }) => uuid);
+  }
+
+  /** Слова куска для модели. */
+  talkOf(chunkId: string): WorkTalk | undefined {
+    const chunk = this.state.chunks.find(({ uuid }) => uuid === chunkId);
+    return chunk && new WorkTalk(chunk.projectId, this.turnsOf(chunk));
+  }
+
+  /** Модель ответила. Кусок уже разобран — остаётся первый ответ. */
+  parsed(
+    chunkId: string,
+    text: WorkTextVo,
+    model: string,
+    at: Timestamp,
+  ): ChunkResult {
+    return this.changeChunk(chunkId, at, isWaiting, (chunk) => {
+      chunk.parsed = { at, model, text };
+      delete chunk.retry;
+    });
+  }
+
+  /** Модель не разобрала: спросить снова через минуту, две, четыре… час. */
+  postponed(chunkId: string, at: Timestamp): ChunkResult {
+    return this.changeChunk(chunkId, at, isWaiting, (chunk) => {
+      const tries = (chunk.retry?.tries ?? 0) + 1;
+      const pause = Math.min(RETRY_MS * 2 ** (tries - 1), MAX_RETRY_MS);
+      chunk.retry = { tries, at: at + pause };
+    });
+  }
+
+  /** Разобранное, которого «Труд» ещё не записал. */
+  unrecorded(): readonly ParsedWork[] {
+    const { uuid: sessionId, personId, agent, chunks } = this.state;
+    return chunks.flatMap((chunk) => {
+      const { uuid: workId, projectId, parsed, recordedAt } = chunk;
+      if (!parsed || recordedAt !== undefined) return [];
+      const turns = this.turnsOf(chunk);
+      const { at: parsedAt, ...result } = parsed;
+      return [
+        {
+          ...{ sessionId, workId, personId, projectId, agent },
+          turns: turns.map(({ startedAt, endedAt, nextReplyAt, reply }) => ({
+            startedAt,
+            endedAt,
+            nextReplyAt,
+            reply: reply?.source,
+          })),
+          parsedAt,
+          ...result,
+          cut: sumCuts(turns),
+        },
+      ];
+    });
+  }
+
+  /** «Труд» записал кусок: больше его не отдавать. */
+  recorded(chunkId: string, at: Timestamp): ChunkResult {
+    const isNew = ({ recordedAt }: ChunkVo) => recordedAt === undefined;
+    return this.changeChunk(chunkId, at, isNew, (chunk) => {
+      chunk.recordedAt = at;
+    });
+  }
+
+  /** Ходы, которых нет ни в одном куске, — по проектам. */
+  private uncut(): readonly ProjectTurns[] {
+    const { agent, chunks } = this.state;
+    const taken = new Set(chunks.flatMap(({ turns }) => turns));
+    const left = this.state.turns.filter(
+      (turn) => !taken.has(turnKey(agent, turn)),
+    );
+    return [...Map.groupBy(left, ({ projectId }) => projectId)].map(
+      ([projectId, turns]) => ({ projectId, turns }),
+    );
+  }
+
+  /**
+   * Когда накопленное пора резать. Последний ход ещё не принят — ждём вдвое
+   * дольше: клиент закроет его пустой частью, и он не ляжет отдельно.
+   */
+  private ripeAt({ turns }: ProjectTurns): Timestamp {
+    const from = Math.min(...turns.map(({ startedAt }) => startedAt));
+    const to = Math.max(...turns.map(({ endedAt }) => endedAt));
+    if (to - from > LONG_MS) return to;
+    return Math.max(
+      ...this.state.files.map(
+        ({ kept, seen }) => seen.at + (kept < seen.to ? 2 : 1) * QUIET_MS,
+      ),
+    );
+  }
+
+  private turnsOf(chunk: ChunkVo): readonly TurnVo[] {
+    const { agent, turns } = this.state;
+    const keys = new Set(chunk.turns);
+    return turns
+      .filter((turn) => keys.has(turnKey(agent, turn)))
+      .toSorted((a, b) => a.startedAt - b.startedAt);
+  }
+
+  /** Меняет кусок, если он ещё `open`; иначе это повтор — всё как было. */
+  private changeChunk(
+    chunkId: string,
+    at: Timestamp,
+    open: (chunk: ChunkVo) => boolean,
+    edit: (draft: ChunkVo) => void,
+  ): ChunkResult {
+    const index = this.state.chunks.findIndex(({ uuid }) => uuid === chunkId);
+    const chunk = this.state.chunks[index];
+    if (!chunk) return SessionErrors.CHUNK_NOT_FOUND.err({ workId: chunkId });
+    if (!open(chunk)) return ok();
+    return this.change(at, (draft) => {
+      const changed = draft.chunks[index];
+      if (changed) edit(changed);
+      return ok();
+    });
+  }
 }
+
+/** Накопленные ходы одного проекта; хоть один есть всегда. */
+type ProjectTurns = {
+  readonly projectId: string;
+  readonly turns: readonly TurnVo[];
+};
+
+const isWaiting = ({ parsed }: ChunkVo) => parsed === undefined;
 
 type OurTurn = PlacedTurn & { readonly projectId: string };
 

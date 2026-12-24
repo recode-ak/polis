@@ -82,6 +82,83 @@ export const TurnVo = v.strictObject({
 
 export type TurnVo = v.InferOutput<typeof TurnVo>;
 
+/** Что сделано — словами модели. Читают все, поэтому сказано, чего ждать. */
+export const WorkTextVo = v.strictObject({
+  topic: words(
+    'О чём работа: короткое имя дела, до 60 знаков. Называет модель',
+  ),
+  phrase: words(
+    'Что изменилось, одной фразой простыми словами, до 200 знаков. Пересказ модели по словам сессии, никем не проверен',
+  ),
+  blocker: v.pipe(
+    v.optional(words('Что мешает, до 200 знаков')),
+    v.description(
+      'Что мешает продолжать; только названное в сессии, до 200 знаков. Нет — о заторе не говорили',
+    ),
+  ),
+  details: v.pipe(
+    v.optional(words('Подробности, до 1000 знаков')),
+    v.description(
+      'Что искали, что отбросили и в чём была причина, до 1000 знаков. Нет — добавить к фразе нечего',
+    ),
+  ),
+});
+
+export type WorkTextVo = v.InferOutput<typeof WorkTextVo>;
+
+/** Каким видят разобранный кусок и сессия, и «Труд». */
+export const ParsedFields = {
+  parsedAt: F.timestamp('разбора'),
+  model: v.pipe(
+    v.optional(F.string('Имя модели')),
+    v.description('Какая модель разбирала; нет — разбирать было нечего'),
+  ),
+  text: v.pipe(
+    v.optional(WorkTextVo),
+    v.description(
+      'Что сделано, словами модели. Нет — файлов проекта в этой работе не касались: известно только время',
+    ),
+  ),
+};
+
+/**
+ * Кусок: ходы одного проекта с прошлого разбора. Станет одной записью
+ * «Труда» с тем же номером. Не разобран — ждёт модели, не записан — «Труда».
+ */
+const ChunkVo = v.strictObject({
+  uuid: F.uuid('куска; у записи «Труда» он тот же'),
+  projectId: F.uuid('проекта'),
+  turns: v.pipe(
+    v.array(F.string('Ключ хода')),
+    v.description('Ключи ходов куска'),
+  ),
+  retry: v.pipe(
+    v.optional(
+      v.strictObject({
+        tries: F.int('Сколько раз не вышло'),
+        at: F.timestamp('следующей попытки'),
+      }),
+    ),
+    v.description('Модель не разобрала: когда спросить снова'),
+  ),
+  parsed: v.pipe(
+    v.optional(
+      v.strictObject({
+        at: ParsedFields.parsedAt,
+        model: ParsedFields.model,
+        text: ParsedFields.text,
+      }),
+    ),
+    v.description('Итог разбора; нет — ещё ждёт'),
+  ),
+  recordedAt: v.pipe(
+    v.optional(F.timestamp('записи в «Труд»')),
+    v.description('Когда «Труд» подтвердил запись; нет — ещё не подтвердил'),
+  ),
+});
+
+export type ChunkVo = v.InferOutput<typeof ChunkVo>;
+
 const FileVo = v.strictObject({
   file: name('Имя файла без каталога'),
   kept: F.int('Докуда файл записан, байт от начала'),
@@ -117,9 +194,45 @@ export const SessionState = v.strictObject({
     v.array(TurnVo),
     v.description('Очищенные ходы проектов polis в порядке приёма'),
   ),
+  chunks: v.pipe(
+    v.array(ChunkVo),
+    v.description('Куски, на которые ходы поделены для разбора'),
+  ),
 });
 
 export type SessionState = v.InferOutput<typeof SessionState>;
+
+/** Поля хода и куска без слов сессии — для чтения «Трудом». */
+export const WorkFields = {
+  sessionId: F.uuid('сессии в «Артефактах»'),
+  workId: ChunkVo.entries.uuid,
+  personId: SessionState.entries.personId,
+  projectId: ChunkVo.entries.projectId,
+  agent,
+  turns: v.pipe(
+    v.array(
+      v.strictObject({
+        startedAt: TurnVo.entries.startedAt,
+        endedAt: TurnVo.entries.endedAt,
+        nextReplyAt: TurnVo.entries.nextReplyAt,
+        reply: v.pipe(
+          v.optional(ReplyVo.entries.source),
+          v.description(
+            'Откуда реплика, с которой ход начался: с клавиатуры или через канал связи; нет — агент работал сам',
+          ),
+        ),
+      }),
+    ),
+    v.description('Ходы по времени начала; слов сессии здесь нет'),
+  ),
+  ...ParsedFields,
+  cut: v.pipe(
+    v.array(CutVo),
+    v.description(
+      'Сколько и чего вырезано из слов этой работы до разбора; пусто — ничего не нашлось',
+    ),
+  ),
+};
 
 const MAX_REPOS = 200;
 const MAX_ADDRESS = 300;

@@ -17,4 +17,10 @@ export const SessionErrors = ErrorDef.define('SESSION', {
       'Файл записан не до этого места: часть не взята, ничего не изменилось. Шлите с байта next; у файла, которого polis не знает, это 0.',
     payload: v.object(MarkFields),
   },
+  CHUNK_NOT_FOUND: {
+    kind: 'not_found',
+    label: 'Куска нет',
+    description: 'В этой сессии нет куска с таким номером.',
+    payload: v.object({ workId: F.uuid('куска') }),
+  },
 });

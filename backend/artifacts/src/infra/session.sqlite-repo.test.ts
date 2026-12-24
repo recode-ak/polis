@@ -44,7 +44,7 @@ const accept = (session: SessionAr, ...names: string[]) => {
     at: T0,
     reply: { source: 'human', text: WORDS, queued: false } as const,
     answers: [],
-    actions: [],
+    actions: [{ path: '/w/a.ts', kind: 'edit' } as const],
   }));
   const read = { lines, end: lines.length, broken: [], launch: '/w' };
   const part = new SessionPart({
@@ -171,6 +171,8 @@ describe('SessionSqliteRepo: на диске', () => {
     const repo = new SessionSqliteRepo(dir().file('нет/artifacts.db'));
     expect(await repo.findById(U1)).toBeUndefined();
     expect(await repo.findByTurns([key('a')])).toEqual([]);
+    expect(await repo.findToParse(T0)).toEqual([]);
+    expect(await repo.findUnrecorded()).toEqual([]);
     expect(existsSync(dir().file('нет'))).toBe(false);
   });
 
@@ -256,5 +258,36 @@ describe.each([
     expect((await ask('b', 'c')).toSorted()).toEqual([U1, U2].toSorted());
     expect(await ask('x')).toEqual([]);
     expect(await ask()).toEqual([]);
+  });
+
+  it('findToParse, findUnrecorded: по тому, чего сессия ждёт сейчас', async () => {
+    const repo: SessionRepo = create();
+    const quiet = T0 + 30 * 60_000;
+    await repo.save(fresh(U2));
+    await repo.save(accept(fresh(U1), 'a'));
+    const ask = async (at = quiet) => [
+      (await repo.findToParse(at)).map(({ uuid }) => uuid),
+      (await repo.findUnrecorded()).map(({ uuid }) => uuid),
+    ];
+    /** Каждый шаг — над прочитанным: столбцы переписывает и замена. */
+    const step = async (change: (ar: SessionAr) => unknown) => {
+      const ar = await read(repo);
+      change(ar);
+      await repo.save(ar);
+    };
+    expect(await ask(quiet - 1)).toEqual([[], []]);
+    expect(await ask()).toEqual([[U1], []]);
+
+    const chunk = testUuid('chunk');
+    await step((ar) => ar.cutChunks(() => chunk, quiet));
+    expect(await ask()).toEqual([[U1], []]);
+    await step((ar) => ar.postponed(chunk, quiet));
+    expect(await ask()).toEqual([[], []]);
+    expect(await ask(quiet + 60_000)).toEqual([[U1], []]);
+    const text = { topic: 'Вход', phrase: 'Работает' };
+    await step((ar) => ar.parsed(chunk, text, 'модель', quiet));
+    expect(await ask(quiet * 2)).toEqual([[], [U1]]);
+    await step((ar) => ar.recorded(chunk, quiet));
+    expect(await ask(quiet * 2)).toEqual([[], []]);
   });
 });

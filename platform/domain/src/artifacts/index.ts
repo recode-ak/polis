@@ -15,4 +15,5 @@ export type {
   SessionLine,
   SessionSource,
 } from './session/session-part.types';
+export { WorkText } from './session/work-text';
 // gen:exports

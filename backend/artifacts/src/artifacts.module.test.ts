@@ -17,6 +17,7 @@ import {
 import { createArtifactsModule } from './artifacts.module';
 import { SessionSqliteRepo } from './infra/session.sqlite-repo';
 import { sessionReaders } from './infra/session-readers';
+import { noModel } from './session/session.fixture';
 
 const dir = useTempDir('artifacts-module-');
 
@@ -30,6 +31,7 @@ it('createArtifactsModule: команда пишет сессию на диск'
     facades: new ModuleFacades([projects]),
     sessionRepo: new SessionSqliteRepo(file),
     readers: sessionReaders,
+    model: noModel,
   });
   const personId = testUuid('ann');
   const source = { agent: 'claude-code', session: 's-1' } as const;
