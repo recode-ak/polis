@@ -23,11 +23,18 @@
         "valibot": "^1.5.0",
       },
     },
+    "backend/app": {
+      "name": "@polis/be-app",
+      "dependencies": {
+        "dmg-core": "^0.28.0",
+        "valibot": "^1.5.0",
+      },
+    },
     "backend/artifacts": {
       "name": "@polis/be-artifacts",
       "dependencies": {
-        "@polis/domain": "workspace:*",
         "@polis/be-app": "workspace:*",
+        "@polis/domain": "workspace:*",
         "dmg-core": "^0.28.0",
         "valibot": "^1.5.0",
       },
@@ -35,9 +42,9 @@
     "backend/labor": {
       "name": "@polis/be-labor",
       "dependencies": {
+        "@polis/be-app": "workspace:*",
         "@polis/domain": "workspace:*",
         "@polis/kernel": "workspace:*",
-        "@polis/be-app": "workspace:*",
         "dmg-core": "^0.28.0",
         "valibot": "^1.5.0",
       },
@@ -85,13 +92,6 @@
         "valibot": "^1.5.0",
       },
     },
-    "backend/app": {
-      "name": "@polis/be-app",
-      "dependencies": {
-        "dmg-core": "^0.28.0",
-        "valibot": "^1.5.0",
-      },
-    },
     "runners/assembly": {
       "name": "@polis/assembly",
       "dependencies": {
@@ -116,6 +116,12 @@
         "valibot": "^1.5.0",
       },
     },
+    "runners/client": {
+      "name": "@polis/client",
+      "devDependencies": {
+        "dmg-core": "^0.28.0",
+      },
+    },
     "runners/service": {
       "name": "@polis/service",
       "dependencies": {
@@ -123,6 +129,9 @@
         "@polis/domain": "workspace:*",
         "dmg-core": "^0.28.0",
         "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.2",
+      },
+      "devDependencies": {
+        "@polis/client": "workspace:*",
       },
     },
   },
@@ -150,6 +159,8 @@
 
     "@polis/assembly": ["@polis/assembly@workspace:runners/assembly"],
 
+    "@polis/be-app": ["@polis/be-app@workspace:backend/app"],
+
     "@polis/be-artifacts": ["@polis/be-artifacts@workspace:backend/artifacts"],
 
     "@polis/be-labor": ["@polis/be-labor@workspace:backend/labor"],
@@ -160,6 +171,8 @@
 
     "@polis/cli": ["@polis/cli@workspace:runners/cli"],
 
+    "@polis/client": ["@polis/client@workspace:runners/client"],
+
     "@polis/connect": ["@polis/connect@workspace:connect"],
 
     "@polis/domain": ["@polis/domain@workspace:platform/domain"],
@@ -167,8 +180,6 @@
     "@polis/kernel": ["@polis/kernel@workspace:platform/kernel"],
 
     "@polis/service": ["@polis/service@workspace:runners/service"],
-
-    "@polis/be-app": ["@polis/be-app@workspace:backend/app"],
 
     "@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ=="],
 

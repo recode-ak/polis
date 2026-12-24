@@ -1,0 +1,14 @@
+{
+  "name": "@polis/client",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/main.ts"
+  },
+  "scripts": {
+    "test": "bun test --pass-with-no-tests"
+  },
+  "devDependencies": {
+    "dmg-core": "^0.28.0"
+  }
+}
