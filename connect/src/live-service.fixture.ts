@@ -1,34 +1,102 @@
+import {
+  createArtifactsModule,
+  MemoryOpenTurns,
+  SessionSqliteRepo,
+  sessionReaders,
+} from '@polis/be-artifacts';
+import { createLaborModule, WorkSqliteRepo } from '@polis/be-labor';
 import { createPolisModule, PolisJsonRepo } from '@polis/be-polis';
+import { createProjectsModule, ProjectJsonRepo } from '@polis/be-projects';
+import {
+  ArtifactsModuleDef,
+  ParseQuietSessionsJobDef,
+} from '@polis/domain/artifacts/contract';
+import {
+  ExternalLaborModuleDef,
+  LaborModuleDef,
+  RecordWorkJobDef,
+} from '@polis/domain/labor/contract';
 import {
   ExternalPolisModuleDef,
   PolisModuleDef,
 } from '@polis/domain/polis/contract';
-import { type Identified, UserCaller } from 'dmg-core';
+import {
+  ExternalProjectsModuleDef,
+  ProjectsModuleDef,
+} from '@polis/domain/projects/contract';
+import { type Identified, ok, Trace, UserCaller } from 'dmg-core';
 import { ApiApp, CommandEndpoint, type OperationRecord } from 'dmg-core/app';
 import { expectOk, testAppContext, testTrace } from 'dmg-core/testing';
 import { type UsersSource, users } from 'open-users/connect';
 
-/** Сервис polis за настоящим HTTP: компании заводят операциями, как команда. */
+/** Что модель отвечает на любую сессию. */
+export const TOLD = {
+  topic: 'Форма заказа',
+  phrase: 'Форма отправляет заказ',
+  blocker: 'Нет ключа почты',
+};
+
+/**
+ * Сервис polis за настоящим HTTP: компании и проекты заводят операциями, как
+ * команда, записи работы — приёмом сессии и заданиями; модель — поддельная.
+ */
 export class LiveService {
   /** Журнал операций сервиса. */
   readonly operations: readonly OperationRecord[];
+  readonly setNow: (at: number) => void;
   private readonly api: ApiApp<Identified>;
   private readonly server: ReturnType<typeof Bun.serve>;
 
-  constructor(file: string, people: UsersSource) {
-    const { app, oplog } = testAppContext();
+  /** `dir` — каталог данных. */
+  constructor(dir: string, people: UsersSource) {
+    const { app, oplog, setNow } = testAppContext();
     this.operations = oplog.records;
+    this.setNow = setNow;
     this.api = new ApiApp<Identified>(app, [
       users(people),
       {
         def: PolisModuleDef,
         create: (deps) =>
-          createPolisModule({ ...deps, polisRepo: new PolisJsonRepo(file) }),
+          createPolisModule({
+            ...deps,
+            polisRepo: new PolisJsonRepo(`${dir}/polis.polis.json`),
+          }),
+      },
+      {
+        def: ProjectsModuleDef,
+        create: (deps) =>
+          createProjectsModule({
+            ...deps,
+            projectRepo: new ProjectJsonRepo(`${dir}/projects.project.json`),
+          }),
+      },
+      {
+        def: ArtifactsModuleDef,
+        create: (deps) =>
+          createArtifactsModule({
+            ...deps,
+            sessionRepo: new SessionSqliteRepo(`${dir}/artifacts.db`),
+            readers: sessionReaders,
+            openTurns: new MemoryOpenTurns(),
+            model: { name: 'm-1', askJson: async () => ok(TOLD) },
+          }),
+      },
+      {
+        def: LaborModuleDef,
+        create: (deps) =>
+          createLaborModule({
+            ...deps,
+            workRepo: new WorkSqliteRepo(`${dir}/labor.db`),
+          }),
       },
     ]);
     const endpoint = new CommandEndpoint(
       this.api,
-      [ExternalPolisModuleDef],
+      [
+        ExternalPolisModuleDef,
+        ExternalProjectsModuleDef,
+        ExternalLaborModuleDef,
+      ],
       app.logger,
     );
     this.server = Bun.serve({
@@ -43,15 +111,28 @@ export class LiveService {
   }
 
   /** Действие человека — внутри сервиса, как командой. */
-  async act(uuid: string, uc: string, input: object): Promise<unknown> {
+  async act(
+    uuid: string,
+    uc: string,
+    input: object,
+    module: string = PolisModuleDef.name,
+  ): Promise<unknown> {
     const caller = new UserCaller<Identified>({ uuid });
     const res = await this.api.dispatchByName(
-      PolisModuleDef.name,
+      module,
       { uc, input },
       caller,
       testTrace(),
     );
     return expectOk(res);
+  }
+
+  /** Разобрать затихшее и записать — то, что сервис делает по расписанию. */
+  async recordWork(): Promise<void> {
+    const parse = ParseQuietSessionsJobDef;
+    const record = RecordWorkJobDef;
+    await this.api.runJob(ArtifactsModuleDef, parse, Trace.forJob(parse));
+    await this.api.runJob(LaborModuleDef, record, Trace.forJob(record));
   }
 
   async down(): Promise<void> {

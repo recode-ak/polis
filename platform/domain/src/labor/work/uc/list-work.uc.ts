@@ -9,7 +9,7 @@ import { WorkState } from '../work.state';
 import { PeriodFields, WorkSummaryFields } from '../work-fields';
 
 /** Открыто всем, и гостю: ход проектов не скрывается. */
-export const ListWorkUcDef = UseCaseDef.define({
+const LIST_WORK = {
   name: 'listWork',
   label: 'Записи работы проекта',
   description:
@@ -17,9 +17,7 @@ export const ListWorkUcDef = UseCaseDef.define({
   type: 'query',
   aggregate: WorkArDef,
   callers: ['guest', 'user', 'system'],
-  visible: true,
   policy: allowAll,
-  calls: [GetProjectUcDef, GetUsersByIdsUcDef],
   input: actionInput({
     projectId: WorkState.entries.projectId,
     ...PeriodFields,
@@ -32,4 +30,16 @@ export const ListWorkUcDef = UseCaseDef.define({
   }),
   output: v.array(v.object(WorkSummaryFields)),
   errors: [ProjectErrors.NOT_FOUND, PolisErrors.NOT_FOUND],
+} as const;
+
+export const ListWorkUcDef = UseCaseDef.define({
+  ...LIST_WORK,
+  visible: true,
+  calls: [GetProjectUcDef, GetUsersByIdsUcDef],
 });
+
+/**
+ * Та же операция в договоре для других приложений: соседей он не знает. С
+ * экрана — по просьбе: видимую, которую никто не зовёт, красит UI-11.
+ */
+export const ExternalListWorkUcDef = UseCaseDef.define(LIST_WORK);

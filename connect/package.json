@@ -4,13 +4,18 @@
   "type": "module",
   "exports": {
     "./polis": "./src/polis.ts",
+    "./projects": "./src/projects.ts",
+    "./labor": "./src/labor.ts",
     "./connect": "./src/index.ts"
   },
   "scripts": {
     "test": "bun test --pass-with-no-tests"
   },
   "dependencies": {
+    "@polis/be-artifacts": "workspace:*",
+    "@polis/be-labor": "workspace:*",
     "@polis/be-polis": "workspace:*",
+    "@polis/be-projects": "workspace:*",
     "@polis/domain": "workspace:*",
     "dmg-core": "^0.28.0",
     "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.2"

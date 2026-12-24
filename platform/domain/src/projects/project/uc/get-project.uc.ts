@@ -117,7 +117,7 @@ const DroppedVo = v.object({
 });
 
 /** Открыто всем, и гостю: ход проектов не скрывается. */
-export const GetProjectUcDef = UseCaseDef.define({
+const GET_PROJECT = {
   name: 'getProject',
   label: 'Проект',
   description:
@@ -125,9 +125,7 @@ export const GetProjectUcDef = UseCaseDef.define({
   type: 'query',
   aggregate: ProjectArDef,
   callers: ['guest', 'user', 'system'],
-  visible: true,
   policy: allowAll,
-  calls: [GetPolisUcDef, GetUsersByIdsUcDef],
   input: actionInput({ projectId: ProjectState.entries.uuid }),
   output: v.object({
     ...ProjectSummaryFields,
@@ -164,4 +162,16 @@ export const GetProjectUcDef = UseCaseDef.define({
     ),
   }),
   errors: [ProjectErrors.NOT_FOUND, PolisErrors.NOT_FOUND],
+} as const;
+
+export const GetProjectUcDef = UseCaseDef.define({
+  ...GET_PROJECT,
+  visible: true,
+  calls: [GetPolisUcDef, GetUsersByIdsUcDef],
 });
+
+/**
+ * Та же операция в договоре для других приложений: соседей он не знает. С
+ * экрана — по просьбе: видимую, которую никто не зовёт, красит UI-11.
+ */
+export const ExternalGetProjectUcDef = UseCaseDef.define(GET_PROJECT);

@@ -28,12 +28,21 @@ export { CreateProjectUcDef } from './project/uc/create-project.uc';
 export { DisconnectRepoUcDef } from './project/uc/disconnect-repo.uc';
 /** Кто: «Артефакты». Зачем: к какому проекту отнести работу в репозитории. */
 export { FindProjectsByReposUcDef } from './project/uc/find-projects-by-repos.uc';
-/** Кто: транспорт. Зачем: проект сейчас. */
-export { GetProjectUcDef } from './project/uc/get-project.uc';
-/** Кто: транспорт. Зачем: что менялось в проекте. */
-export { GetProjectHistoryUcDef } from './project/uc/get-project-history.uc';
-/** Кто: транспорт. Зачем: проекты компании. */
-export { ListProjectsUcDef } from './project/uc/list-projects.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: проект сейчас. */
+export {
+  ExternalGetProjectUcDef,
+  GetProjectUcDef,
+} from './project/uc/get-project.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: что менялось в проекте. */
+export {
+  ExternalGetProjectHistoryUcDef,
+  GetProjectHistoryUcDef,
+} from './project/uc/get-project-history.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: проекты компании. */
+export {
+  ExternalListProjectsUcDef,
+  ListProjectsUcDef,
+} from './project/uc/list-projects.uc';
 /** Кто: транспорт. Зачем: перенести срок стадии. */
 export { MoveStageDueUcDef } from './project/uc/move-stage-due.uc';
 /** Кто: транспорт, процесс `stage-acceptance`. Зачем: убрать стадию. */
@@ -48,5 +57,8 @@ export { StartStageUcDef } from './project/uc/start-stage.uc';
 export { StopProjectUcDef } from './project/uc/stop-project.uc';
 /** Кто: транспорт, процесс `stage-acceptance`. Зачем: сдать стадию. */
 export { SubmitStageUcDef } from './project/uc/submit-stage.uc';
-/** Кто: сборка приложения и `dependsOn` других модулей. Зачем: паспорт модуля. */
-export { ProjectsModuleDef } from './projects.module';
+/** Кто: сборка приложения и `dependsOn` других модулей; `External…` — пакет `open-polis`. Зачем: паспорт модуля. */
+export {
+  ExternalProjectsModuleDef,
+  ProjectsModuleDef,
+} from './projects.module';

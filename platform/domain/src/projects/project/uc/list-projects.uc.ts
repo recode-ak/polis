@@ -18,7 +18,7 @@ const NextDueVo = v.object({
 });
 
 /** Открыто всем, и гостю: ход проектов не скрывается. */
-export const ListProjectsUcDef = UseCaseDef.define({
+const LIST_PROJECTS = {
   name: 'listProjects',
   label: 'Проекты компании',
   description:
@@ -26,9 +26,7 @@ export const ListProjectsUcDef = UseCaseDef.define({
   type: 'query',
   aggregate: ProjectArDef,
   callers: ['guest', 'user', 'system'],
-  visible: true,
   policy: allowAll,
-  calls: [GetPolisUcDef, GetUsersByIdsUcDef],
   input: actionInput({ polisId: ProjectState.entries.polisId }),
   output: v.array(
     v.object({
@@ -42,4 +40,16 @@ export const ListProjectsUcDef = UseCaseDef.define({
     }),
   ),
   errors: [PolisErrors.NOT_FOUND],
+} as const;
+
+export const ListProjectsUcDef = UseCaseDef.define({
+  ...LIST_PROJECTS,
+  visible: true,
+  calls: [GetPolisUcDef, GetUsersByIdsUcDef],
 });
+
+/**
+ * Та же операция в договоре для других приложений: соседей он не знает. С
+ * экрана — по просьбе: видимую, которую никто не зовёт, красит UI-11.
+ */
+export const ExternalListProjectsUcDef = UseCaseDef.define(LIST_PROJECTS);

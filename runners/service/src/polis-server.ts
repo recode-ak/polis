@@ -1,4 +1,6 @@
+import { ExternalLaborModuleDef } from '@polis/domain/labor/contract';
 import { ExternalPolisModuleDef } from '@polis/domain/polis/contract';
+import { ExternalProjectsModuleDef } from '@polis/domain/projects/contract';
 import { serializeError } from 'dmg-core';
 import { CommandEndpoint, type EndpointApi, type Logger } from 'dmg-core/app';
 
@@ -6,7 +8,11 @@ import { CommandEndpoint, type EndpointApi, type Logger } from 'dmg-core/app';
 const HOSTNAME = '127.0.0.1';
 
 /** Что открыто другим приложениям; внутренний модуль вход не примет. */
-const OPEN = [ExternalPolisModuleDef];
+const OPEN = [
+  ExternalPolisModuleDef,
+  ExternalProjectsModuleDef,
+  ExternalLaborModuleDef,
+];
 
 /** Что серверу нужно от приложения. */
 export type ServedApp = EndpointApi & {
