@@ -1,3 +1,4 @@
+import { WorkText } from '@polis/domain/artifacts/contract';
 import { GetWorkUcDef, WorkAr } from '@polis/domain/labor';
 import { TextFields } from '@polis/kernel';
 import { F, type Timestamp } from 'dmg-core';
@@ -50,8 +51,8 @@ export type ProjectWorkExamples = {
   readonly name: string;
   /** Кто мог работать: руководитель и члены компании. */
   readonly people: readonly string[];
-  /** Сколько стадий в плане. */
-  readonly stages: number;
+  /** Стадии плана по порядку: начинали ли её. */
+  readonly stages: readonly boolean[];
   readonly work: readonly WorkExample[];
 };
 
@@ -85,18 +86,40 @@ export class WorkExamples {
   }
 
   private static check(
-    { workId, person, stage }: Example,
+    example: Example,
     { name, people, stages }: ProjectWorkExamples,
     works: readonly WorkAr[],
   ): void {
+    const { workId, person, stage } = example;
     if (works.some((work) => work.uuid === workId)) {
       throw badExample(name, 'workId — уже у другой записи');
     }
     if (!people.includes(person)) {
       throw badExample(name, 'person — не член компании');
     }
-    if (stage !== undefined && (stage < 1 || stage > stages)) {
-      throw badExample(name, 'stage — такой стадии в плане нет');
+    if (stage !== undefined) {
+      const started = stages[stage - 1];
+      if (started === undefined) {
+        throw badExample(name, 'stage — такой стадии в плане нет');
+      }
+      if (!started) throw badExample(name, 'stage — эту стадию не начинали');
+    }
+    WorkExamples.checkWords(example, name);
+  }
+
+  /** Пределы и пробелы — те, с какими слова записывает сервис. */
+  private static checkWords(
+    { topic, phrase, blocker }: Example,
+    name: string,
+  ): void {
+    const words = { topic, phrase, blocker };
+    const written = WorkText.from(words);
+    for (const field of ['topic', 'phrase', 'blocker'] as const) {
+      if (written.ok && written.value[field] === words[field]) continue;
+      throw badExample(
+        name,
+        `${field} — сервис так не запишет: длиннее его предела либо пробелы не одиночные обычные`,
+      );
     }
   }
 

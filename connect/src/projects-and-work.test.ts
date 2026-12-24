@@ -209,10 +209,22 @@ describe('projects({ companies, projects }) — в памяти', () => {
     expect(() => consumer({ companies, projects: [stranger] })).toThrow(
       'open-polis: негодный пример проекта «Сайт»: manager',
     );
+    // Стадия в плане одна: второй нет.
     const [first] = site.work ?? [];
-    const work = [{ ...first, stage: 5 }] as typeof site.work;
+    const work = [{ ...first, stage: 2 }] as typeof site.work;
     expect(() =>
       consumer({ companies, projects: [{ ...site, work }] }),
-    ).toThrow('open-polis: негодный пример записи «Сайт»: stage');
+    ).toThrow('open-polis: негодный пример записи «Сайт»: stage — такой');
   });
+
+  it.each(['next' as const, undefined])(
+    'запись по стадии, которую не начинали (state: %p), — отказ сборки',
+    (state) => {
+      const [first] = site.stages ?? [];
+      const stages = [{ ...first, state }] as typeof site.stages;
+      expect(() =>
+        consumer({ companies, projects: [{ ...site, stages }] }),
+      ).toThrow('open-polis: негодный пример записи «Сайт»: stage — эту');
+    },
+  );
 });

@@ -19,7 +19,8 @@ const project = (work: WorkExample[], projectId = SITE) => ({
   projectId,
   name: 'Сайт',
   people: [ANNA, BORIS],
-  stages: 2,
+  // Первые две начинали, третью — нет.
+  stages: [true, true, false],
   work,
 });
 
@@ -74,7 +75,12 @@ describe('WorkExamples: пример → запись работы', () => {
     ['минуты отрицательные', { minutes: -1 }, /minutes —/],
     ['минуты дробные', { minutes: 0.5 }, /minutes —/],
     ['человек не в компании', { person: testUuid(9) }, /person —/],
-    ['стадии нет в плане', { stage: 3 }, /stage —/],
+    ['стадии нет в плане', { stage: 4 }, /stage — такой стадии/],
+    ['стадию не начинали', { stage: 3 }, /stage — .*не начинали/],
+    ['тема длиннее, чем у сервиса', { topic: 'т'.repeat(61) }, /topic —/],
+    ['фраза длиннее', { phrase: 'ф'.repeat(201) }, /phrase —/],
+    ['затор длиннее', { blocker: 'з'.repeat(201) }, /blocker —/],
+    ['пробелы двойные', { phrase: 'Форма  отправляет' }, /phrase —/],
     ['стадия нулевая', { stage: 0 }, /stage —/],
   ])('%s — исключение с именем проекта и полем', (_, broken, message) => {
     const work = { ...minimal, ...broken } as WorkExample;
@@ -82,6 +88,19 @@ describe('WorkExamples: пример → запись работы', () => {
 
     expect(read).toThrow(message);
     expect(read).toThrow('open-polis: негодный пример записи');
+  });
+
+  it('слова у самого предела сервиса — как названы', () => {
+    const words = {
+      topic: 'т'.repeat(60),
+      phrase: 'ф'.repeat(200),
+      blocker: 'з'.repeat(200),
+    };
+
+    const [work] = new WorkExamples([project([{ ...minimal, ...words }])])
+      .works;
+
+    expect(work?.details().text).toEqual(words);
   });
 
   it('workId занят записью другого проекта — отказ', () => {

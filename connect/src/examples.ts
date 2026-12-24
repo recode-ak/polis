@@ -31,8 +31,10 @@ export function examplesOf(
         .filter((company) => company.polisId === polisId)
         .flatMap(({ leader, members = [] }) => [leader, ...members])
         .map(({ personId }) => personId);
-      const count = stages?.length ?? 0;
-      return { projectId, name, people: members, stages: count, work };
+      const started = (stages ?? []).map(
+        ({ state }) => state !== undefined && state !== 'next',
+      );
+      return { projectId, name, people: members, stages: started, work };
     }),
   );
   return {

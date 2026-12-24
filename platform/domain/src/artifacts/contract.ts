@@ -19,3 +19,5 @@ export { EraseWordsUcDef } from './session/uc/erase-words.uc';
 export { GetLiveWorkUcDef } from './session/uc/get-live-work.uc';
 /** Кто: «Труд». Зачем: забрать разобранное; поля записи — отсюда же. */
 export { ListParsedWorkUcDef } from './session/uc/list-parsed-work.uc';
+/** Кто: «Труд», примеры записей. Зачем: слова примера — как их пишет сервис. */
+export { WorkText } from './session/work-text';
