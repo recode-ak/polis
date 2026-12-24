@@ -147,7 +147,7 @@ describe('TextCleaning', () => {
     "headers['Authorization'] = 'Basic @';",
   ])('логин с паролем в заголовке: %s', (header) => {
     // Выдуманные «vera:hunter» и «a:b»: со знаком «=» в конце и без цифр.
-    for (const pair of ['vera:hunter', 'a:b', 'vera:x9y8z7']) {
+    for (const pair of ['vera:hunter', 'a:b', 'vera:x9y8z']) {
       expect(clean(header.replace('@', btoa(pair)))).toEqual({
         text: header.replace('@', '[вырезано: пароль]'),
         cut: [{ what: 'password', count: 1 }],

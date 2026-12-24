@@ -33,8 +33,7 @@ export function turnPlaces(
       return last;
     }
     const isOutside = last === null || !isProject(last);
-    const isTiedWithAlien = leaders.length > 1 && !leaders.every(isProject);
-    last = isOutside && isTiedWithAlien ? null : first;
+    last = isOutside && !leaders.every(isProject) ? null : first;
     return last;
   });
 }

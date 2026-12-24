@@ -52,6 +52,16 @@ describe('turnPlaces', () => {
     // Одно место тяжелее — прошлое не важно.
     expect(places([[act('a', 'edit'), act('x', 'read')]], 'x')).toEqual(['a']);
     expect(places([mixed], 'a')).toEqual(['a']);
+    // После проекта, которого среди равных нет, — первое в ходе.
+    expect(places([mixed], 'c')).toEqual(['a']);
+  });
+
+  it('поровну одни проекты после чужого или ниоткуда — первый в ходе', () => {
+    const [a, b] = [act('a', 'read'), act('b', 'read')];
+    for (const before of ['x', null]) {
+      expect(places([[a, b]], before)).toEqual(['a']);
+      expect(places([[b, a]], before)).toEqual(['b']);
+    }
   });
 
   it('поровну одни проекты после чужого или ниоткуда — первый в ходе', () => {
