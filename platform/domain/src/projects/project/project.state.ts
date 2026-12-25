@@ -27,6 +27,23 @@ const stage = F.int('Номер стадии в проекте');
 /** Зачем меняют план или проект; исправляет только автор, прежнее остаётся. */
 const reason = TextFields.block('Причина');
 
+/** Причина правки; не назвали — в записи её нет, и позже не добавить. */
+const changeReason = v.pipe(
+  v.optional(reason),
+  v.description('Причина; нет — не назвали, позже не добавить'),
+);
+
+/**
+ * Причина правки, где бывает срок. Нужна ли она, одна запись не знает: был ли
+ * срок раньше, смотрит проект.
+ */
+const dueReason = v.pipe(
+  v.optional(reason),
+  v.description(
+    'Причина; нужна, чтобы перенести или снять срок; нет — не назвали, позже не добавить',
+  ),
+);
+
 /** Проект заведён: с этой записи история начинается. */
 const CreatedVo = v.strictObject({
   kind: v.pipe(v.literal('created'), v.description('Вид: проект заведён')),
@@ -60,7 +77,7 @@ const ChangedVo = v.strictObject({
       'Новый срок проекта, день в виде ГГГГ-ММ-ДД; null — снять срок; нет — прежний',
     ),
   ),
-  reason,
+  reason: dueReason,
 });
 
 const ManagerAssignedVo = v.strictObject({
@@ -124,7 +141,7 @@ const StageChangedVo = v.strictObject({
     v.optional(StageAddedVo.entries.check),
     v.description('Как теперь проверить, что готово; нет — по-прежнему'),
   ),
-  reason,
+  reason: changeReason,
 });
 
 const StageDueMovedVo = v.strictObject({
@@ -138,7 +155,7 @@ const StageDueMovedVo = v.strictObject({
     v.nullable(F.day('Срок')),
     v.description('Новый срок, день в виде ГГГГ-ММ-ДД; null — снять срок'),
   ),
-  reason,
+  reason: dueReason,
 });
 
 /** Стадия ушла из плана; её части — следом, записями `stageAdded`. */
@@ -289,6 +306,7 @@ export const ProjectFields = {
   newCustomer: ChangedVo.entries.customer,
   newDue: ChangedVo.entries.due,
   reason,
+  changeReason: ChangedVo.entries.reason,
 };
 
 /** Поля стадии — для контрактов операций. */
@@ -302,6 +320,8 @@ export const StageFields = {
   splitFrom: StageAddedVo.entries.splitFrom,
   newDue: StageDueMovedVo.entries.due,
   reason,
+  changeReason: StageChangedVo.entries.reason,
+  dueReason: StageDueMovedVo.entries.reason,
   ready: StageSubmittedVo.entries.ready,
   where: StageSubmittedVo.entries.where,
   words: StageAcceptedVo.entries.words,
@@ -332,6 +352,7 @@ export const ProjectInputFields = {
   newResult: TextLimits.block(ProjectFields.newResult),
   newCustomer: TextLimits.line(ProjectFields.newCustomer),
   reason: TextLimits.block(ProjectFields.reason),
+  changeReason: TextLimits.block(ProjectFields.changeReason),
 };
 
 /** Тексты стадии на входе действий. */
@@ -340,6 +361,8 @@ export const StageInputFields = {
   result: TextLimits.block(StageFields.result),
   check: TextLimits.block(StageFields.check),
   reason: TextLimits.block(StageFields.reason),
+  changeReason: TextLimits.block(StageFields.changeReason),
+  dueReason: TextLimits.block(StageFields.dueReason),
   ready: TextLimits.block(StageFields.ready),
   where: TextLimits.block(StageFields.where),
   words: TextLimits.block(StageFields.words),

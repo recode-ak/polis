@@ -143,3 +143,109 @@ it('незнакомый вид записи или поле — отказ чт
     await expect(repo.findById(U1)).rejects.toThrow(named);
   }
 });
+
+/** То, что увидит клиент: полей, которых нет, в JSON тоже нет. */
+const historyOf = (project: ProjectAr | undefined) =>
+  JSON.parse(JSON.stringify(project?.history()));
+
+it('файл, где причина есть у каждой правки, — та же история', async () => {
+  const mark = { by: LEADER, at: T0 };
+  // Буквально, как писал код до `v0.6.0`: схема прежних записей не ломает.
+  const records = [
+    {
+      kind: 'created',
+      no: 1,
+      ...mark,
+      managerId: LEADER,
+      name: 'open-polis',
+      result: 'Работает',
+    },
+    { kind: 'changed', no: 2, ...mark, name: 'polis', reason: 'Короче' },
+    {
+      kind: 'stageAdded',
+      no: 3,
+      ...mark,
+      stage: 1,
+      name: 'Замысел',
+      result: 'Текст',
+      check: 'Прочесть',
+    },
+    {
+      kind: 'stageChanged',
+      no: 4,
+      ...mark,
+      stage: 1,
+      name: 'Суть',
+      reason: 'Опечатка',
+    },
+    {
+      kind: 'stageDueMoved',
+      no: 5,
+      ...mark,
+      stage: 1,
+      due: '2027-03-01',
+      reason: 'Договорились',
+    },
+    {
+      kind: 'wordsCorrected',
+      no: 6,
+      ...mark,
+      record: 2,
+      field: 'reason',
+      text: 'Имя длинное',
+    },
+  ] as const;
+  const [created, changed, added, edited, moved, corrected] = records;
+  const base = { uuid: U1, version: 5, createdAt: T0, updatedAt: T0 };
+  const path = dir().file('projects.project.json');
+  await Bun.write(path, JSON.stringify([{ ...base, polisId: POLIS, records }]));
+
+  const project = await new ProjectJsonRepo(path).findById(U1);
+
+  expect(historyOf(project)).toEqual([
+    created,
+    {
+      ...changed,
+      reason: {
+        text: 'Имя длинное',
+        at: T0,
+        previous: [{ text: 'Короче', at: T0 }],
+      },
+      was: { name: 'open-polis' },
+    },
+    added,
+    {
+      ...edited,
+      reason: { text: 'Опечатка', at: T0 },
+      was: { name: 'Замысел' },
+    },
+    { ...moved, reason: { text: 'Договорились', at: T0 }, was: {} },
+    { ...corrected, was: { text: 'Короче' } },
+  ]);
+});
+
+it('правки без причины: в файле ключа нет, прочитанная история та же', async () => {
+  const path = dir().file('projects.project.json');
+  const repo = new ProjectJsonRepo(path);
+  const project = create(U1);
+  const plan = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
+  expectOk(project.addStage(plan, LEADER, T0));
+  const said = { name: 'polis', due: '2027-06-01' };
+  expectOk(project.changeDetails(said, LEADER, T0));
+  expectOk(project.changeStage({ stage: 1, name: 'Суть' }, LEADER, T0));
+  const due = '2027-03-01';
+  expectOk(project.moveStageDue({ stage: 1, due }, LEADER, T0));
+
+  await repo.save(project);
+
+  const [{ records }] = await Bun.file(path).json();
+  expect(records.map(({ kind }: { kind: string }) => kind)).toEqual([
+    'created',
+    'stageAdded',
+    'changed',
+    'stageChanged',
+    'stageDueMoved',
+  ]);
+  expect(records.filter((record: object) => 'reason' in record)).toEqual([]);
+  expect(historyOf(await repo.findById(U1))).toEqual(historyOf(project));
+});

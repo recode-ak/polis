@@ -16,6 +16,12 @@ const by = v.pipe(PersonVo, v.description('Кто записал'));
 
 const reason = wordsVo(StageFields.reason, 'Причина');
 
+/** У правок проекта, стадии и срока её может не быть. */
+const changeReason = v.pipe(
+  v.optional(reason),
+  v.description('Причина; нет — причину не назвали'),
+);
+
 const was = <E extends v.ObjectEntries>(entries: E) =>
   v.pipe(v.object(entries), v.description('Что было до этой записи'));
 
@@ -34,7 +40,7 @@ const HistoryRecordVo = v.variant('kind', [
   v.object({
     ...project,
     by,
-    reason,
+    reason: changeReason,
     was: was({
       name: v.pipe(
         project.name,
@@ -69,7 +75,7 @@ const HistoryRecordVo = v.variant('kind', [
   v.object({
     ...changed,
     by,
-    reason,
+    reason: changeReason,
     was: was({
       name: v.pipe(
         changed.name,
@@ -89,7 +95,7 @@ const HistoryRecordVo = v.variant('kind', [
     ...ProjectRecords.stageDueMoved.entries,
     by,
     due: v.pipe(StageFields.due, v.description('Новый срок; нет — срок сняли')),
-    reason,
+    reason: changeReason,
     was: was({
       due: v.pipe(
         StageFields.due,
@@ -132,7 +138,7 @@ const GET_PROJECT_HISTORY = {
   name: 'getProjectHistory',
   label: 'История проекта',
   description:
-    'Записи проекта по порядку: что, когда, кто записал и какими словами; у перемены — и что было до неё. Назван миг — только записи с него: «что изменилось с прошлого раза». Когда начался день, знает клиент. Слова показаны нынешние, прежние — рядом. Стадия названа номером: имя — в проекте, у ушедшей из плана — тоже.',
+    'Записи проекта по порядку: что, когда, кто записал и какими словами; у перемены — и что было до неё. Назван миг — только записи с него: «что изменилось с прошлого раза». Когда начался день, знает клиент. Слова показаны нынешние, прежние — рядом. Срок стадии без причины — его назвали впервые: перенести или снять без неё нельзя. Стадия названа номером: имя — в проекте, у ушедшей из плана — тоже.',
   type: 'query',
   aggregate: ProjectArDef,
   callers: ['guest', 'user', 'system'],

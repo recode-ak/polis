@@ -280,6 +280,45 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
     });
     expect(expectOk(await app.project(alien)).due).toBeUndefined();
   });
+
+  it('причину можно не назвать, но срок без неё — только впервые', async () => {
+    const { app, polisId } = await open();
+    const lead = { polisId, name: 'Сайт', result: 'Есть', managerId: BORIS };
+    const made = await take(app, [ANNA, 'projects.createProject', lead]);
+    const { projectId } = made as { projectId: string };
+    const stage = { projectId, stage: 1 };
+    for (const [action, input] of [
+      ['addStage', { projectId, name: 'Фарма', ...plan }],
+      ['changeProject', { projectId, name: 'Витрина', due: DUE }],
+      ['changeStage', { ...stage, name: 'Форма' }],
+      ['moveStageDue', { ...stage, due: DUE }],
+    ] as const) {
+      await take(app, [BORIS, `projects.${action}`, input]);
+    }
+
+    for (const [action, input] of [
+      ['changeProject', { projectId, name: 'Касса', due: null }],
+      ['moveStageDue', { ...stage, due: '2027-07-01' }],
+    ] as const) {
+      const res = await app[how]('projects', action, input, BORIS);
+      expect([action, codeOf(res)]).toEqual([
+        action,
+        'PROJECT_REASON_REQUIRED',
+      ]);
+    }
+
+    const { records } = expectOk(await app.projectHistory(projectId));
+    const read: { kind: string; reason?: unknown }[] = JSON.parse(
+      JSON.stringify(records.slice(2)),
+    );
+    expect(read.map(({ kind }) => kind)).toEqual([
+      'changed',
+      'stageChanged',
+      'stageDueMoved',
+    ]);
+    expect(read.filter((record) => 'reason' in record)).toEqual([]);
+    expect(expectOk(await app.project(projectId)).name).toBe('Витрина');
+  });
 });
 
 describe('действия приложения', () => {

@@ -96,6 +96,43 @@ describe('GetProjectHistoryUc', () => {
     ]);
   });
 
+  it('правки без причины: поля нет, прежнее на месте', async () => {
+    stand.seed();
+    stand.given(
+      (p) => p.changeDetails({ name: 'polis' }, LEADER, T1),
+      (p) => p.changeStage({ stage: 1, name: 'Суть' }, VERA, T1),
+      (p) => p.moveStageDue({ stage: 1, due: '2027-03-01' }, VERA, T1),
+    );
+
+    const { records } = expectOk(await get({ since: T1 }));
+
+    const stage = { at: T1, by: vera, stage: 1 };
+    expect(JSON.parse(JSON.stringify(records))).toEqual([
+      {
+        kind: 'changed',
+        no: 3,
+        at: T1,
+        by: leader,
+        name: 'polis',
+        was: { name: 'open-polis' },
+      },
+      {
+        kind: 'stageChanged',
+        no: 4,
+        ...stage,
+        name: 'Суть',
+        was: { name: 'Замысел' },
+      },
+      {
+        kind: 'stageDueMoved',
+        no: 5,
+        ...stage,
+        due: '2027-03-01',
+        was: {},
+      },
+    ]);
+  });
+
   it('с названного мига — только записи с него; чего не было, того нет', async () => {
     seedMoved();
 

@@ -70,11 +70,20 @@ type MoveError =
 /** Действие ничего не меняет. */
 type SameError = ErrorOf<typeof ProjectErrors.NOTHING_CHANGED>;
 
+/** Срок переносят или снимают без причины. */
+type ReasonError = ErrorOf<typeof ProjectErrors.REASON_REQUIRED>;
+
 /** Перемена плана невозможна или ничего не меняет. */
 type ChangeError = MoveError | SameError;
 
 /** Пока стадия не сдана, её меняют, делят и убирают. */
 const OPEN: readonly StageState[] = ['next', 'started'];
+
+/** Срок уже называли, а причины его новой перемены нет. */
+const isReasonMissing = (
+  { firstDue }: Pick<ProjectStage, 'firstDue'>,
+  reason: string | undefined,
+): boolean => firstDue !== undefined && reason === undefined;
 
 export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   private constructor(state: ProjectState) {
@@ -134,12 +143,15 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     );
   }
 
-  /** Новые имя, результат, заказчик и срок; в запись — только новое. */
+  /**
+   * Новые имя, результат, заказчик и срок; в запись — только новое. Перенести
+   * или снять срок — с причиной.
+   */
   changeDetails(
     { name, result, customer, due, reason }: ChangeProject,
     by: string,
     at: Timestamp,
-  ): Result<void, ClosedError | SameError> {
+  ): Result<void, ClosedError | SameError | ReasonError> {
     const open = this.expectOpen();
     if (!open.ok) return open;
     const now = open.value;
@@ -151,6 +163,9 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     };
     if (Object.values(changed).every((said) => said === undefined)) {
       return ProjectErrors.NOTHING_CHANGED.err();
+    }
+    if (changed.due !== undefined && isReasonMissing(now, reason)) {
+      return ProjectErrors.REASON_REQUIRED.err();
     }
     return this.append({ kind: 'changed', by, ...changed, reason }, at);
   }
@@ -242,16 +257,19 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     );
   }
 
-  /** Назвать срок, перенести или снять (`null`). */
+  /** Назвать срок; перенести или снять (`null`) — с причиной. */
   moveStageDue(
     { stage, due, reason }: MoveStageDue,
     by: string,
     at: Timestamp,
-  ): Result<void, ChangeError> {
+  ): Result<void, ChangeError | ReasonError> {
     const open = this.expectStage(stage, OPEN);
     if (!open.ok) return open;
     if ((open.value.due ?? null) === due) {
       return ProjectErrors.NOTHING_CHANGED.err();
+    }
+    if (isReasonMissing(open.value, reason)) {
+      return ProjectErrors.REASON_REQUIRED.err();
     }
     return this.append({ kind: 'stageDueMoved', by, stage, due, reason }, at);
   }
