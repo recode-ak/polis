@@ -51,16 +51,31 @@ dependencies() {
   "$BUN" install --frozen-lockfile
 }
 
-# Прежний код не читает новых видов записей. О проектах и базах /health не
-# скажет. Базы — по записи: за год их в память не взять.
+# Прежний код не читает новых видов записей. О проектах, событиях и базах
+# /health не скажет. Опечатку в строке события сервис заметил бы, лишь когда
+# спросят её объект. Базы — по записи: за год их в память не взять.
 readable() {
   "$BUN" -e '
+import { EventFile } from "./backend/app/src/index.ts";
 import { SessionSqliteRepo } from "./backend/artifacts/src/index.ts";
 import { WorkSqliteRepo } from "./backend/labor/src/index.ts";
 import { PolisJsonRepo } from "./backend/polis/src/index.ts";
 import { ProjectJsonRepo } from "./backend/projects/src/index.ts";
-await new PolisJsonRepo("data/polis.polis.json").findAll();
-await new ProjectJsonRepo("data/projects.project.json").findAll();
+import { HistoryAr } from "./platform/domain/src/history/index.ts";
+const objects = [
+  ...(await new PolisJsonRepo("data/polis.polis.json").findAll()),
+  ...(await new ProjectJsonRepo("data/projects.project.json").findAll()),
+];
+const events = new EventFile("data/events.json");
+for (const { uuid } of objects) {
+  try {
+    const [first, ...rest] = await events.of(uuid);
+    if (!first) throw new Error("ни одной записи");
+    HistoryAr.restore(uuid, [first, ...rest]);
+  } catch (error) {
+    throw new Error(`events.json, объект ${uuid}: ${error.message}`);
+  }
+}
 await new SessionSqliteRepo("data/artifacts.db").checkRecords();
 await new WorkSqliteRepo("data/labor.db").checkRecords();'
 }
@@ -113,7 +128,7 @@ install() {
   local previous="$1"
   # Отдельным процессом: внутри `||` bash не остановился бы на первой ошибке.
   bash scripts/deploy.sh --dependencies || give_back "$previous" "зависимости не встали"
-  readable || give_back "$previous" "эта версия не читает данные: она старее их или файл испорчен (docs/guides/deploy.md, «Данных не стало»; назван номер сессии или записи работы — sessions.md, «Разбор»)"
+  readable || give_back "$previous" "эта версия не читает данные: она старее их или файл испорчен (docs/guides/deploy.md, «Данных не стало»; назван объект events.json — там же, «Испорчен events.json»; номер сессии или записи работы — sessions.md, «Разбор»)"
   mkdir -p data
   pm2 startOrRestart pm2.config.cjs --update-env >/dev/null || give_back "$previous" "pm2 не запустил сервис"
   for _ in 1 2 3 4 5 6 7 8 9 10; do
