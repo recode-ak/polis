@@ -66,7 +66,7 @@ const chunks = (session: SessionAr) =>
     .snapshot()
     .chunks.map(({ projectId, note, turns }) => [
       projectId,
-      note?.text,
+      note?.texts.join(' | '),
       turns.map((key) => key.split(':')[1]).join(' '),
     ]);
 const cutOf = (rows: Rows, launch?: string) =>
@@ -310,9 +310,9 @@ describe('чью работу забирает запись', () => {
     ]);
     for (const [name, minute] of [
       ['early.jsonl', 5],
-      ['late.jsonl', 11],
+      ['late.jsonl', 9],
     ] as const) {
-      const rows = [work(minute, 'polis'), work(minute + 1, 'polis')];
+      const rows = [work(minute, 'polis'), work(minute + 2, 'polis')];
       const file = new SampleFile(rows);
       const sent = new Sent(session, file, name);
       sent.to(2);
@@ -320,7 +320,7 @@ describe('чью работу забирает запись', () => {
     }
     const projects = cut(session, NOW + QUIET).snapshot().chunks;
     expect(
-      projects.map(({ note, turns }) => [note?.text, turns.length]),
+      projects.map(({ note, turns }) => [note?.texts[0], turns.length]),
     ).toEqual([
       ['раз', 2],
       [undefined, 1],
@@ -431,14 +431,79 @@ describe('граница дела', () => {
     ]);
   });
 
-  it('вторая запись без работы между ними — поправка, и после реплики', () => {
+  it('того же проекта без работы между ними — одна запись со всеми фразами, и после реплики', () => {
     for (const between of [[], [said(4, 'не так')]]) {
       const rows = [...deed, ...between, noted(5, 'polis', 'верно')];
-      const got = cutOf(rows);
-      expect(got.map(([id, text]) => [id, text])).toEqual([[POLIS, 'верно']]);
-      const session = cut(accepted(rows));
-      expect(JSON.stringify(session.snapshot())).not.toContain('раз');
+      expect(cutOf(rows).map(([id, text]) => [id, text])).toEqual([
+        [POLIS, 'раз | верно'],
+      ]);
     }
+  });
+
+  it('стадия и помеха — последние названные; повтор той же фразы её не удваивает', () => {
+    const session = cut(
+      accepted([
+        said(0),
+        noted(1, 'polis', 'раз', { stage: 2, blocker: 'ждём ключ' }),
+        noted(2, 'polis', 'два', { stage: 3 }),
+        noted(3, 'polis', 'раз', { blocker: 'ждём доступ' }),
+      ]),
+    );
+    expect(session.snapshot().chunks.map(({ note }) => note)).toEqual([
+      { texts: ['два', 'раз'], stage: 3, blocker: 'ждём доступ' },
+    ]);
+  });
+
+  it('хвост короче пяти минут — к записи, и время его тоже; ровно пять — уже отдельно', () => {
+    const rows = (end: number) => [
+      ...deed,
+      work(3, 'polis'),
+      { ...work(0, 'polis'), at: T0 + end },
+      said(20, 'спасибо'),
+    ];
+    const edge = 7 * MINUTE;
+    const session = cut(accepted(rows(edge - 1)));
+    expect(chunks(session)).toEqual([[POLIS, 'раз', 'l0 l3 l5']]);
+    expect(chunks(cut(accepted(rows(edge))))).toEqual([
+      [POLIS, 'раз', 'l0'],
+      [POLIS, undefined, 'l3 l5'],
+    ]);
+  });
+
+  it('работа после реплики — не хвост, хоть и короткая', () => {
+    expect(cutOf([...deed, said(3), work(4, 'polis')])).toEqual([
+      [POLIS, 'раз', 'l0'],
+      [POLIS, undefined, 'l3'],
+    ]);
+  });
+
+  it('хвост в другом проекте — его, если запись без `--project`', () => {
+    const rows = (note: object) => [
+      said(0),
+      work(1, 'polis'),
+      noted(2, 'polis', 'раз', note),
+      work(3, 'school'),
+    ];
+    expect(cutOf(rows({}))).toEqual([
+      [POLIS, 'раз', 'l0'],
+      [SCHOOL, undefined, 'l3'],
+    ]);
+    expect(cutOf(rows(explicit))).toEqual([[POLIS, 'раз', 'l0 l3']]);
+  });
+
+  it('хвост после записей подряд — той, чей проект он трогал', () => {
+    expect(
+      cutOf([
+        said(0),
+        work(1, 'polis'),
+        noted(2, 'polis', 'вход'),
+        noted(3, 'school', 'меню', explicit),
+        work(4, 'polis'),
+      ]),
+    ).toEqual([
+      [POLIS, 'вход', 'l0 l4'],
+      [SCHOOL, 'меню', 'l3'],
+    ]);
   });
 
   it('между ними работа, хоть путей и не видно, — два дела, обе фразы целы', () => {
@@ -480,6 +545,21 @@ describe('кусок с записью', () => {
         'Что мешает, по словам агента: Ждём доступ',
         'Разговор:',
         'Человек: обсудим',
+      ].join('\n\n'),
+    );
+  });
+
+  it('фраз несколько — модель видит каждую, по порядку', () => {
+    const more = [...rows, noted(2, 'polis', 'Нет, иначе.')];
+    const session = cut(accepted(more));
+    const [id = ''] = session.waiting(NOW + QUIET);
+    const talk = session.talkOf(id)?.text({ name: 'Полис', result: 'Учёт' });
+    expect(talk).toContain(
+      [
+        'Запись агента: Решили так.',
+        'Запись агента: Нет, иначе.',
+        'Что мешает, по словам агента: Ждём доступ',
+        'Разговор:',
       ].join('\n\n'),
     );
   });

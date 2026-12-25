@@ -281,7 +281,7 @@ describe('приём из сети', () => {
         const USERS_URL = `http://127.0.0.1:${service.port}`;
         const proc = spawn([MAIN], { ...on, USERS_URL });
         const url = await intakeUrl(proc);
-        const row = { file: 's-1.jsonl', from: 0, text: '{}\n', repos: [] };
+        const row = { file: 's-1.jsonl', from: 0, text: '{}\n', projects: [] };
         const part = { agent: 'claude-code', session: 's-1', ...row };
         const res = fetch(`${url}/session-parts`, {
           method: 'POST',
@@ -371,13 +371,14 @@ describe('команда рядом с сервисом', () => {
       const register = same('polis.registerPolis', [bakery, bakery]);
       const till = { ...project, name: 'Касса' };
       const create = same('projects.createProject', [till, till]);
-      const repo = 'https://github.com/recode-ak/polis';
-      const connect = same(
-        'projects.connectRepo',
-        made.map(({ projectId }) => ({ projectId, repo })),
+      // Разные проекты хотят одно имя: правило смотрит на соседа.
+      const wanted = { name: 'Витрина', reason: 'Уточнили' };
+      const change = same(
+        'projects.changeProject',
+        made.map(({ projectId }) => ({ projectId, ...wanted })),
       );
       const rename = call('polis.renamePolis', { polisId, name: 'u7' });
-      const actions = [...register, ...create, ...connect, rename];
+      const actions = [...register, ...create, ...change, rename];
 
       // Чтения не ждут. Команда запущена последней: ответила она — успели бы и
       // действия, не держи их замок.
@@ -393,7 +394,7 @@ describe('команда рядом с сервисом', () => {
       const pairs = [
         [register, 'POLIS_NAME_TAKEN'],
         [create, 'PROJECT_NAME_TAKEN'],
-        [connect, 'PROJECT_REPO_TAKEN'],
+        [change, 'PROJECT_NAME_TAKEN'],
       ] as const;
       for (const [pair, error] of pairs) {
         const both = await Promise.all(pair.map(outcome));
