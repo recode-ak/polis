@@ -1,0 +1,97 @@
+import { GetPolisUcDef } from '@polis/domain/polis/contract';
+import {
+  Company,
+  type ProjectAr,
+  ProjectErrors,
+  type ProjectsModuleDef,
+  TransferProjectUcDef,
+} from '@polis/domain/projects';
+import { type Caller, type Identified, ok } from 'dmg-core';
+import {
+  type ParsedInputOf,
+  type Trace,
+  type UnitOfWork,
+  UseCaseFromDef,
+} from 'dmg-core/app';
+import type { ProjectsDeps } from '../../projects.module';
+
+type Input = ParsedInputOf<typeof TransferProjectUcDef>;
+
+/** Контекст права `canTransfer` — `from` и `to`; имена полисов — для записи. */
+type Loaded = {
+  readonly project: ProjectAr;
+  readonly from: Company;
+  readonly to: Company;
+  readonly fromName: string;
+  readonly toName: string;
+};
+
+/** Контекст правил `managerIsMember` и `nameFree`: `company` — новый полис. */
+type Fetched = {
+  readonly company: Company;
+  readonly managerId: string;
+  readonly name: string;
+  readonly others: readonly ProjectAr[];
+};
+
+export class TransferProjectUc extends UseCaseFromDef<
+  typeof TransferProjectUcDef,
+  ProjectsDeps,
+  Loaded,
+  Identified,
+  Fetched
+> {
+  constructor(deps: ProjectsDeps, module: typeof ProjectsModuleDef) {
+    super(TransferProjectUcDef, deps, module);
+  }
+
+  protected async load(
+    { projectId, polisId }: Input,
+    caller: Caller<Identified>,
+    trace: Trace,
+  ) {
+    const project = await this.resolve.projectRepo.findById(projectId);
+    if (!project) return ProjectErrors.NOT_FOUND.err({ projectId });
+    const own = { polisId: project.polisId };
+    // biome-ignore lint/plugin: API-07 — кто организатор прежнего полиса, нужно праву
+    const from = await this.call(GetPolisUcDef, own, caller, trace);
+    if (!from.ok) return from;
+    // biome-ignore lint/plugin: API-07 — кто организатор нового полиса, нужно праву
+    const to = await this.call(GetPolisUcDef, { polisId }, caller, trace);
+    if (!to.ok) return to;
+    return ok({
+      project,
+      from: new Company(from.value),
+      to: new Company(to.value),
+      fromName: from.value.name,
+      toName: to.value.name,
+    });
+  }
+
+  /** Сам проект — не сосед: иначе «уже там» ответило бы «имя занято». */
+  protected override async fetch(
+    { projectId, polisId }: Input,
+    { project, to }: Loaded,
+  ) {
+    const { name, managerId } = project.details();
+    const all = await this.resolve.projectRepo.findByPolis(polisId);
+    const others = all.filter(({ uuid }) => uuid !== projectId);
+    return ok({ company: to, managerId, name, others });
+  }
+
+  protected async execute(
+    { polisId, reason }: Input,
+    { project, fromName, toName }: Loaded & Fetched,
+    uow: UnitOfWork,
+    caller: Caller<Identified>,
+  ) {
+    const res = project.transfer(
+      { polis: { polisId, name: toName }, fromName, reason },
+      this.subject(caller).uuid,
+      this.now(),
+    );
+    if (!res.ok) return res;
+    uow.register(project, this.resolve.projectRepo);
+    return ok({});
+  }
+}

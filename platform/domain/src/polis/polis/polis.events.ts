@@ -1,7 +1,7 @@
 import { RecordFields, TextFields } from '@polis/kernel';
 import { EventDef, F } from 'dmg-core';
 import * as v from 'valibot';
-import { PolisFields } from './polis.state';
+import { PolisFields, PolisKindText } from './polis.state';
 
 /** Поля записи о человеке: кого касается и за что. */
 const AboutPersonFields = {
@@ -17,13 +17,37 @@ const was = <E extends v.ObjectEntries>(entries: E) =>
 /** Каждая запись истории — событие с её содержанием; имя — вид записи. */
 export const PolisEvents = EventDef.define('polis.polis', {
   registered: {
-    label: 'Компания зарегистрирована',
+    label: 'Полис заведён',
     description:
-      'Появилась компания; кто зарегистрировал — её руководитель, первый организатор и первый член с голосом.',
+      'Зарегистрирована компания или заведён полис внутри другого. Человек записи — первый руководитель, автор — кто завёл; других названных организаторов говорят следующие записи.',
     payload: v.object({
       ...RecordFields,
       name: PolisFields.name,
-      personId: F.uuid('зарегистрировавшего, он же автор'),
+      personId: F.uuid('первого руководителя'),
+      polisKind: v.pipe(
+        v.optional(PolisKindText),
+        v.description(
+          'Вид полиса — company, project или department; нет — компания, что стоит сама',
+        ),
+      ),
+      parent: v.pipe(
+        v.optional(
+          v.object({
+            polisId: F.uuid('родителя'),
+            name: v.pipe(
+              PolisFields.name,
+              v.description('Имя родителя на тот день'),
+            ),
+          }),
+        ),
+        v.description('Внутри кого заведён; нет — стоит сам'),
+      ),
+      basis: v.pipe(
+        v.optional(PolisFields.basis),
+        v.description(
+          'Зачем заведён; нет — запись прежняя, причину не называли',
+        ),
+      ),
     }),
   },
   described: {

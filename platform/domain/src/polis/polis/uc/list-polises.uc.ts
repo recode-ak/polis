@@ -3,14 +3,14 @@ import { allowAll, F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { GetUsersByIdsUcDef } from '../../../user/contract';
 import { PolisArDef } from '../polis.ar';
-import { PolisFields, PolisState } from '../polis.state';
+import { PolisFields, PolisKindText, PolisState } from '../polis.state';
 
 /** Открыто всем, и гостю: компания и её люди не скрываются. */
 const LIST_POLISES = {
   name: 'listPolises',
-  label: 'Список компаний',
+  label: 'Список полисов',
   description:
-    'Все компании в порядке регистрации: имя, день регистрации, руководитель, сколько членов с голосом и без.',
+    'Все компании, проекты-полисы и отделы-полисы в порядке заведения: имя, вид, внутри кого стоит, день заведения, руководитель, сколько своих членов с голосом и без — людей вложенных в счёте нет.',
   type: 'query',
   aggregate: PolisArDef,
   callers: ['guest', 'user', 'system'],
@@ -20,6 +20,11 @@ const LIST_POLISES = {
     v.object({
       polisId: PolisState.entries.uuid,
       name: PolisFields.name,
+      kind: PolisKindText,
+      parentId: v.pipe(
+        v.optional(F.uuid('полиса, внутри которого стоит')),
+        v.description('Внутри кого стоит; нет — стоит сам'),
+      ),
       since: F.timestamp('регистрации'),
       leader: PersonVo,
       withVoice: F.int('Сколько членов с голосом'),

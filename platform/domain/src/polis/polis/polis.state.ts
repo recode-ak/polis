@@ -2,6 +2,25 @@ import { TextFields, TextLimits } from '@polis/kernel';
 import { BaseEntityFields, F } from 'dmg-core';
 import * as v from 'valibot';
 
+/** Кто полис; отдел делят по функции, проект собирает разные (214). */
+export const PolisKind = F.picklist(
+  ['project', 'department', 'company'],
+  'Вид полиса: проект-полис, отдел-полис, компания',
+);
+
+export type PolisKind = v.InferOutput<typeof PolisKind>;
+
+/**
+ * Вид в событиях и ответах — текст: приложение на прежнем теге прочтёт и вид,
+ * которого ещё не знает.
+ */
+export const PolisKindText = v.pipe(
+  v.string(),
+  v.description(
+    'Вид полиса: company — компания, project — проект-полис, department — отдел-полис; могут появиться новые',
+  ),
+);
+
 /** Поля, которые человек вводит и читает, — для событий и операций. */
 export const PolisFields = {
   name: TextFields.line('Имя компании'),
@@ -40,11 +59,19 @@ const PolisMemberVo = v.strictObject({
  */
 export const PolisState = v.strictObject({
   ...BaseEntityFields,
+  kind: v.pipe(
+    v.optional(PolisKind),
+    v.description('Вид полиса; нет — компания, что стоит сама'),
+  ),
+  parentId: v.pipe(
+    v.optional(F.uuid('полиса, внутри которого стоит')),
+    v.description('Внутри кого стоит; нет — стоит сам'),
+  ),
   name: PolisFields.name,
   formerNames: v.pipe(
     v.array(PolisFields.name),
     v.description(
-      'Прежние имена, от старого к новому: другая компания их не возьмёт',
+      'Прежние имена, от старого к новому: сосед у того же родителя их не возьмёт',
     ),
   ),
   description: v.pipe(
@@ -75,4 +102,16 @@ export const PolisInputFields = {
   voicePath: TextLimits.block(PolisFields.voicePath),
   basis: TextLimits.line(PolisFields.basis),
   leaderBasis: TextLimits.block(PolisFields.leaderBasis),
+};
+
+/** Зачем заводят полис и кто его ведёт — во входе обеих операций. */
+export const FoundingFields = {
+  basis: PolisInputFields.basis,
+  leaderId: F.uuid('руководителя'),
+  organizerIds: v.pipe(
+    v.optional(v.array(F.uuid('организатора'))),
+    v.description(
+      'Другие организаторы, сразу с голосом; повтор и сам руководитель — не в счёт',
+    ),
+  ),
 };

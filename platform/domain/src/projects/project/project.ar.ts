@@ -23,6 +23,7 @@ import type {
   ReturnStage,
   SplitStage,
   SubmitStage,
+  TransferProject,
 } from './project.ar.types';
 import { ProjectErrors } from './project.errors';
 import { ProjectEvents } from './project.events';
@@ -222,6 +223,29 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       draft.managerId = managerId;
       const said = { ...nextRecord(draft, by, at), managerId, reason };
       emit(ProjectEvents.managerAssigned.make({ ...said, was }));
+      return ok();
+    });
+  }
+
+  /**
+   * Проект теперь у другого полиса, остальное при нём прежнее. Вправе ли тот
+   * его принять — имя, руководитель, — сверяют правила.
+   */
+  transfer(
+    { polis, fromName, reason }: TransferProject,
+    by: string,
+    at: Timestamp,
+  ): Result<void, ClosedError | SameError> {
+    return this.change(at, (draft, emit) => {
+      const open = openOf(draft);
+      if (!open.ok) return open;
+      const was = { polis: { polisId: draft.polisId, name: fromName } };
+      if (was.polis.polisId === polis.polisId) {
+        return ProjectErrors.NOTHING_CHANGED.err();
+      }
+      draft.polisId = polis.polisId;
+      const said = { ...nextRecord(draft, by, at), polis, reason };
+      emit(ProjectEvents.changed.make({ ...said, was }));
       return ok();
     });
   }

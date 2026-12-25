@@ -50,7 +50,11 @@ const basis = wordsVo(PolisEvents.accepted.payload.entries.basis, 'Основа�
 /** Записи компании. */
 const PolisRecordVo = v.variant('kind', [
   record('registered', PolisEvents.registered, {
-    person: person('Кто зарегистрировал, он же автор'),
+    person: person('Первый руководитель'),
+    basis: ifSaid(
+      basis,
+      'Зачем заведён; нет — запись прежняя, причину не называли',
+    ),
   }),
   record('described', PolisEvents.described, {}),
   record('voicePath', PolisEvents.voicePath, {}),

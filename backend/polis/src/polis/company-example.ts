@@ -1,7 +1,11 @@
 import {
   AcceptMemberUcDef,
+  type CreatePolis,
+  FoundPolisUcDef,
   PolisAr,
   PolisErrors,
+  type PolisKind,
+  PolisRules,
   RegisterPolisUcDef,
   SetVoicePathUcDef,
 } from '@polis/domain/polis';
@@ -16,18 +20,25 @@ export type PersonExample = {
   readonly name?: string;
 };
 
-/** Компания для разработки и тестов приложения. */
+/** Компания или полис внутри неё — для разработки и тестов приложения. */
 export type CompanyExample = {
   readonly polisId: string;
   readonly name: string;
+  /** Вид полиса внутри другого — вместе с `parentId`; нет — стоит сама. */
+  readonly kind?: PolisKind;
+  /** Внутри кого: `polisId` примера, что стоит в списке выше. */
+  readonly parentId?: string;
   readonly description?: string;
   /** Как здесь получают голос. */
   readonly voicePath?: string;
   readonly leader: PersonExample;
-  /** Кроме руководителя: он организатор и член с голосом всегда. */
+  /** Кроме руководителя: он организатор и с голосом всегда. */
   readonly members?: readonly (PersonExample & {
     readonly voice: boolean;
-    /** Ведёт компанию наравне с руководителем; нет — не организатор. */
+    /**
+     * Ведёт компанию наравне с руководителем, и только с `voice: true`; нет —
+     * не организатор.
+     */
     readonly organizer?: boolean;
   })[];
   /** День регистрации, мс; им же датированы все записи. Нет — день сборки. */
@@ -42,6 +53,8 @@ const Example = v.strictObject(
   {
     polisId: SetVoicePathUcDef.input.entries.polisId,
     name,
+    kind: v.optional(FoundPolisUcDef.input.entries.kind),
+    parentId: v.optional(FoundPolisUcDef.input.entries.parentId),
     description,
     voicePath: v.optional(SetVoicePathUcDef.input.entries.text),
     leader: v.strictObject(PersonVo.entries, EXTRA),
@@ -64,6 +77,7 @@ const Example = v.strictObject(
 );
 
 type Example = v.InferOutput<typeof Example>;
+type Place = CreatePolis['place'];
 
 const badExample = (company: string, reason: string) =>
   new Error(`open-polis: негодный пример «${company}»: ${reason}`);
@@ -79,9 +93,10 @@ export class CompanyExamples {
     const names = new Map<string, string>();
     for (const raw of examples) {
       const example = CompanyExamples.parse(raw);
+      const place = CompanyExamples.placeOf(example, companies);
       CompanyExamples.checkFree(example, companies);
       CompanyExamples.collectNames(example, names);
-      companies.push(CompanyExamples.register(example, now));
+      companies.push(CompanyExamples.register(example, place, now));
     }
     this.companies = companies;
     this.people = [...names].map(([uuid, name]) => ({ uuid, name }));
@@ -96,15 +111,32 @@ export class CompanyExamples {
     throw badExample(raw.name, reasons.join('; '));
   }
 
-  /** Двух компаний с одним uuid или именем сервис не отдал бы никогда. */
+  /** Те же правила, что у заведения внутри в сервисе. */
+  private static placeOf(
+    { name, kind, parentId }: Example,
+    companies: readonly PolisAr[],
+  ): Place {
+    if (kind === undefined && parentId === undefined) return undefined;
+    if (kind === undefined || parentId === undefined) {
+      throw badExample(name, 'kind и parentId — только вместе');
+    }
+    const polis = companies.find(({ uuid }) => uuid === parentId);
+    if (!polis) throw badExample(name, 'parentId — такой компании выше нет');
+    const allowed = PolisRules.rules.placeAllowed.check({ kind, polis });
+    if (!allowed.ok) throw badExample(name, `kind — ${allowed.error.code}`);
+    return { kind, parent: { polisId: parentId, name: polis.details().name } };
+  }
+
+  /** Двух с одним uuid или одним именем рядом сервис не отдал бы никогда. */
   private static checkFree(
-    { polisId, name }: Example,
+    { polisId, name, parentId }: Example,
     companies: readonly PolisAr[],
   ): void {
     if (companies.some((polis) => polis.uuid === polisId)) {
       throw badExample(name, 'polisId — уже у другой компании');
     }
-    if (companies.some((polis) => polis.hasHeldName(name))) {
+    const beside = companies.filter((polis) => polis.parentId === parentId);
+    if (beside.some((polis) => polis.hasHeldName(name))) {
       throw badExample(name, `name — ${PolisErrors.NAME_TAKEN.code}`);
     }
   }
@@ -126,24 +158,32 @@ export class CompanyExamples {
     }
   }
 
-  private static register(example: Example, now: Timestamp): PolisAr {
+  private static register(
+    example: Example,
+    place: Place,
+    now: Timestamp,
+  ): PolisAr {
     const { polisId, name, description, voicePath, leader, members } = example;
     const at = example.since ?? now;
     const by = leader.personId;
     const must = <T>(res: Result<T, DomainError>, field: string): T => {
       if (res.ok) return res.value;
-      throw badExample(name, `${field} — ${res.error.code}`);
+      const { code, label } = res.error;
+      throw badExample(name, `${field} — ${code}: ${label}`);
     };
-    const input = { uuid: polisId, name, description, leaderId: by };
-    const polis = must(PolisAr.create(input, at), 'name');
+    const basis = 'Пример';
+    const input = { uuid: polisId, name, description, leaderId: by, basis };
+    const polis = must(PolisAr.create({ ...input, place }, by, at), 'name');
     if (voicePath !== undefined) {
       must(polis.setVoicePath(voicePath, by, at), 'voicePath');
     }
     for (const [i, { personId, voice, organizer }] of members.entries()) {
-      const about = { personId, basis: 'Пример' };
-      const field = `members.${i}.personId`;
-      must(polis.accept({ ...about, voice }, by, at), field);
-      if (organizer) must(polis.addOrganizer(about, by, at), field);
+      const about = { personId, basis };
+      const field = `members.${i}`;
+      must(polis.accept({ ...about, voice }, by, at), `${field}.personId`);
+      if (organizer) {
+        must(polis.addOrganizer(about, by, at), `${field}.organizer`);
+      }
     }
     return polis;
   }
