@@ -58,7 +58,6 @@ describe('ProjectAr.correctWords', () => {
       },
       where: { text: said.where, at: T2 },
     });
-    expect(project.pullEvents()).toEqual([]);
   });
 
   it('где посмотреть исправляют отдельно от того, что готово', () => {

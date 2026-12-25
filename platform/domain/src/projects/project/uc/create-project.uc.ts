@@ -4,6 +4,7 @@ import * as v from 'valibot';
 import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
+import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
 import { ProjectRules } from '../project.rules';
 import {
@@ -37,7 +38,7 @@ const CREATE_PROJECT = {
     ProjectErrors.MANAGER_NOT_MEMBER,
     ProjectErrors.NAME_TAKEN,
   ],
-  emits: [],
+  emits: [ProjectEvents.created],
 } as const;
 
 export const CreateProjectUcDef = UseCaseDef.define({

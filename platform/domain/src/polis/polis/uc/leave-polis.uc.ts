@@ -24,5 +24,5 @@ export const LeavePolisUcDef = UseCaseDef.define({
   }),
   output: v.object({}),
   errors: [PolisErrors.NOT_FOUND, PolisErrors.LEADER_CANNOT_LEAVE],
-  emits: [PolisEvents.memberLeft],
+  emits: [PolisEvents.left],
 });

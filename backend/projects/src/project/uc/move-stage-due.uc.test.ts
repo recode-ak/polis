@@ -48,7 +48,9 @@ describe('MoveStageDueUc', () => {
     expect(stand.polis.received.map(({ input }) => input)).toEqual([
       { polisId: POLIS },
     ]);
-    expect(stand.ctx.published).toEqual([]);
+    expect(stand.ctx.published.map(({ name }) => name)).toEqual([
+      'projects.project.stageDueMoved',
+    ]);
   });
 
   it('прошедший день и 29 февраля високосного — сроки как написаны', async () => {

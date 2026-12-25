@@ -42,6 +42,9 @@ type Unnumbered<R> = R extends unknown ? Omit<R, 'no' | 'at'> : never;
 /** Запись без номера и дня: их ставит агрегат. */
 type NewRecord = Unnumbered<PolisRecordVo>;
 
+/** Номер и день новой записи. */
+type Stamp = Pick<PolisRecordVo, 'no' | 'at'>;
+
 type WithBasis = Extract<PolisRecordVo, { basis?: string }>;
 
 /** Основание записи и, если его исправляли, копия прежних редакций. */
@@ -82,25 +85,27 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
 
   static create(input: CreatePolis, at: Timestamp): Result<PolisAr, never> {
     const { uuid, name, description, leaderId } = input;
+    const registered = { no: 1, at, by: leaderId, name };
     const records: PolisState['records'] = [
-      { kind: 'registered', no: 1, at, by: leaderId, name },
+      { kind: 'registered', ...registered },
+    ];
+    const events: PolisEvent[] = [
+      PolisEvents.registered.make({ ...registered, personId: leaderId }),
     ];
     if (description !== undefined) {
-      records.push({
-        kind: 'described',
-        no: 2,
-        at,
-        by: leaderId,
-        text: description,
-      });
+      const described = { no: 2, at, by: leaderId };
+      records.push({ kind: 'described', ...described, text: description });
+      const was = { description: null };
+      events.push(
+        PolisEvents.described.make({ ...described, description, was }),
+      );
     }
     const state: PolisState = {
       ...PolisAr.newState(uuid, at),
       leaderId,
       records,
     };
-    const registered = PolisEvents.registered.make({ polisId: uuid, leaderId });
-    return ok(new PolisAr(state, [registered]));
+    return ok(new PolisAr(state, events));
   }
 
   static restore(snapshot: PolisState): PolisAr {
@@ -150,8 +155,11 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     by: string,
     at: Timestamp,
   ): Result<void, ErrorOf<typeof PolisErrors.NAME_SAME>> {
-    if (this.name() === name) return PolisErrors.NAME_SAME.err();
-    return this.append({ kind: 'renamed', by, name }, at);
+    const was = { name: this.name() };
+    if (was.name === name) return PolisErrors.NAME_SAME.err();
+    return this.append({ kind: 'renamed', by, name }, at, (said) =>
+      PolisEvents.renamed.make({ ...said, was }),
+    );
   }
 
   /** Новое описание — новой записью: прежнее остаётся в истории. */
@@ -160,10 +168,14 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     by: string,
     at: Timestamp,
   ): Result<void, ErrorOf<typeof PolisErrors.DESCRIPTION_SAME>> {
-    if (this.description()?.text === text) {
-      return PolisErrors.DESCRIPTION_SAME.err();
-    }
-    return this.append({ kind: 'described', by, text }, at);
+    const was = { description: this.description()?.text ?? null };
+    if (was.description === text) return PolisErrors.DESCRIPTION_SAME.err();
+    return this.append(
+      { kind: 'described', by, text },
+      at,
+      ({ text: description, ...said }) =>
+        PolisEvents.described.make({ ...said, description, was }),
+    );
   }
 
   /**
@@ -175,10 +187,14 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     by: string,
     at: Timestamp,
   ): Result<void, ErrorOf<typeof PolisErrors.VOICE_PATH_SAME>> {
-    if (this.voicePath()?.text === text) {
-      return PolisErrors.VOICE_PATH_SAME.err();
-    }
-    return this.append({ kind: 'voicePath', by, text }, at);
+    const was = { voicePath: this.voicePath()?.text ?? null };
+    if (was.voicePath === text) return PolisErrors.VOICE_PATH_SAME.err();
+    return this.append(
+      { kind: 'voicePath', by, text },
+      at,
+      ({ text: voicePath, ...said }) =>
+        PolisEvents.voicePath.make({ ...said, voicePath, was }),
+    );
   }
 
   /** Новый член со дня `at`; вернувшийся — тоже, прежние записи остаются. */
@@ -191,7 +207,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     return this.append(
       { kind: 'accepted', by, personId, voice, basis },
       at,
-      PolisEvents.memberAccepted.make({ polisId: this.uuid, personId, voice }),
+      (said) => PolisEvents.accepted.make(said),
     );
   }
 
@@ -209,7 +225,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     return this.append(
       { kind: 'voiceGranted', by, personId, basis },
       at,
-      PolisEvents.voiceGranted.make({ polisId: this.uuid, personId }),
+      (said) => PolisEvents.voiceGranted.make(said),
     );
   }
 
@@ -233,7 +249,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     return this.append(
       { kind: 'voiceRevoked', by, personId, basis },
       at,
-      PolisEvents.voiceRevoked.make({ polisId: this.uuid, personId }),
+      (said) => PolisEvents.voiceRevoked.make(said),
     );
   }
 
@@ -247,10 +263,8 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   > {
     if (this.isLedBy(personId)) return PolisErrors.LEADER_PROTECTED.err();
     if (!this.hasMember(personId)) return PolisErrors.NOT_MEMBER.err();
-    return this.append(
-      { kind: 'excluded', by, personId, basis },
-      at,
-      PolisEvents.memberExcluded.make({ polisId: this.uuid, personId }),
+    return this.append({ kind: 'excluded', by, personId, basis }, at, (said) =>
+      PolisEvents.excluded.make(said),
     );
   }
 
@@ -272,7 +286,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     return this.append(
       { kind: 'organizerAdded', by, personId, basis },
       at,
-      PolisEvents.organizerAdded.make({ polisId: this.uuid, personId }),
+      (said) => PolisEvents.organizerAdded.make(said),
     );
   }
 
@@ -294,7 +308,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     return this.append(
       { kind: 'organizerRemoved', by, personId, basis },
       at,
-      PolisEvents.organizerRemoved.make({ polisId: this.uuid, personId }),
+      (said) => PolisEvents.organizerRemoved.make(said),
     );
   }
 
@@ -324,16 +338,10 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     return this.change(at, (draft, emit) => {
       const { leaderId: previousLeaderId, records } = draft;
       const no = records.length + 1;
-      const about = { personId, previousLeaderId, basis };
-      records.push({ kind: 'leaderChanged', no, at, by, ...about });
+      const said = { no, at, by, personId, previousLeaderId, basis };
+      records.push({ kind: 'leaderChanged', ...said });
       draft.leaderId = personId;
-      emit(
-        PolisEvents.leaderChanged.make({
-          polisId: this.uuid,
-          leaderId: personId,
-          previousLeaderId,
-        }),
-      );
+      emit(PolisEvents.leaderChanged.make(said));
       return ok();
     });
   }
@@ -345,10 +353,8 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     at: Timestamp,
   ): Result<void, ErrorOf<typeof PolisErrors.LEADER_CANNOT_LEAVE>> {
     if (this.isLedBy(by)) return PolisErrors.LEADER_CANNOT_LEAVE.err();
-    return this.append(
-      { kind: 'left', by, basis },
-      at,
-      PolisEvents.memberLeft.make({ polisId: this.uuid, personId: by }),
+    return this.append({ kind: 'left', by, basis }, at, (said) =>
+      PolisEvents.left.make({ ...said, personId: by }),
     );
   }
 
@@ -433,15 +439,17 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
       .filter((id) => id !== undefined);
   }
 
-  /** Новая запись — следующим номером; `event` — если её ждут другие. */
-  private append(
-    record: NewRecord,
+  /** Новая запись — следующим номером; `toEvent` — событие о ней. */
+  private append<R extends NewRecord>(
+    record: R,
     at: Timestamp,
-    event?: PolisEvent,
+    toEvent: (said: Stamp & Omit<R, 'kind'>) => PolisEvent,
   ): Result<void, never> {
     return this.change(at, (draft, emit) => {
-      draft.records.push({ ...record, no: draft.records.length + 1, at });
-      if (event) emit(event);
+      const stamp: Stamp = { no: draft.records.length + 1, at };
+      const { kind: _, ...said } = record;
+      draft.records.push({ ...stamp, ...record });
+      emit(toEvent({ ...stamp, ...said }));
       return ok();
     });
   }

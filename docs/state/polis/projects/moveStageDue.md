@@ -11,6 +11,7 @@
 ## Связи
 
 - → Вызывает UC: [Компания](../polis/getPolis.md)
+- → Публикует: [Срок стадии изменён](events.md#project/stageDueMoved)
 - → Отказывает ошибкой: [Компании нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [Ничего не меняется](errors.md#project/PROJECT_NOTHING_CHANGED), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Нужна причина](errors.md#project/PROJECT_REASON_REQUIRED), [Стадии нет](errors.md#project/PROJECT_STAGE_NOT_FOUND), [Стадия не в том состоянии](errors.md#project/PROJECT_STAGE_WRONG_STATE)
 - → Работает с агрегатом: [Проект](project.md)
 

@@ -102,6 +102,7 @@
     "runners/assembly": {
       "name": "@polis/assembly",
       "dependencies": {
+        "@polis/be-app": "workspace:*",
         "@polis/be-artifacts": "workspace:*",
         "@polis/be-labor": "workspace:*",
         "@polis/be-polis": "workspace:*",

@@ -51,7 +51,11 @@ describe('SplitStageUc', () => {
     expect(stand.polis.received.map(({ input }) => input)).toEqual([
       { polisId: POLIS },
     ]);
-    expect(stand.ctx.published).toEqual([]);
+    expect(stand.ctx.published.map(({ name }) => name)).toEqual([
+      'projects.project.stageSplit',
+      'projects.project.stageAdded',
+      'projects.project.stageAdded',
+    ]);
   });
 
   it('одна часть, пустые тексты, причины нет — отказ', async () => {

@@ -57,7 +57,6 @@ describe('ProjectAr.changeDetails', () => {
     const { kind, no, at, by, ...own } = lastRecord(project) ?? {};
     expect([kind, no, at, by]).toEqual(['changed', 2, T1, LEADER]);
     expect(JSON.parse(JSON.stringify(own))).toEqual({ ...said, reason });
-    expect(project.pullEvents()).toEqual([]);
   });
 
   it.each([
@@ -313,7 +312,6 @@ describe('ProjectAr.assignManager', () => {
       managerId: OLEG,
       reason,
     });
-    expect(project.pullEvents()).toEqual([]);
   });
 
   it('тот же, что и сейчас, — отказ; прежнего вернуть можно', () => {

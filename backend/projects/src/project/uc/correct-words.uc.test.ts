@@ -52,7 +52,9 @@ describe('CorrectWordsUc', () => {
       previous: [{ text: 'Текст готов', at: T0 }],
     });
     expect(stand.polis.received).toEqual([]);
-    expect(stand.ctx.published).toEqual([]);
+    expect(stand.ctx.published.map(({ name }) => name)).toEqual([
+      'projects.project.wordsCorrected',
+    ]);
   });
 
   it('руководитель компании исправил свою приёмку: автор записи — он', async () => {

@@ -23,7 +23,7 @@ import {
 } from './project.ar.fixture';
 
 describe('ProjectAr.create', () => {
-  it('проект с заказчиком и сроком: план пуст, хода не было, события нет', () => {
+  it('проект с заказчиком и сроком: план пуст, хода не было', () => {
     const project = create({ customer: 'Мастерские', due: '2027-06-01' });
 
     expect(project.details()).toEqual({
@@ -46,7 +46,6 @@ describe('ProjectAr.create', () => {
       stages: [],
       dropped: [],
     });
-    expect(project.pullEvents()).toEqual([]);
   });
 
   it('заказчик и срок не названы — их нет, а не пустая строка', () => {
@@ -90,7 +89,6 @@ describe('ProjectAr.addStage', () => {
       by: VERA,
       stage: 2,
     });
-    expect(project.pullEvents()).toEqual([]);
   });
 
   it('перед названной — встаёт на её место, номера прежних не сдвигаются', () => {
@@ -191,23 +189,6 @@ describe('ход стадии', () => {
       total: 2,
     });
     expect([lastMoveAt, lastAcceptedAt]).toEqual([T3, T3]);
-  });
-
-  it('событие — только у приёмки, с номером принятой стадии', () => {
-    const project = withFirst('next');
-    expectOk(project.startStage(2, VERA, T1));
-    expectOk(project.submitStage(submission(2), VERA, T2));
-    expect(project.pullEvents()).toEqual([]);
-
-    const said = { stage: 2, words: 'да', basis: 'own' } as const;
-    expectOk(project.acceptStage(said, LEADER, T3));
-
-    expect(project.pullEvents()).toEqual([
-      {
-        name: 'projects.project.stageAccepted',
-        payload: { projectId: ID, stage: 2 },
-      },
-    ]);
   });
 
   it('идут несколько сразу', () => {

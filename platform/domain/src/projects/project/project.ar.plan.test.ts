@@ -55,7 +55,6 @@ describe('ProjectAr.returnStage', () => {
       stage: 1,
       words: 'Нет цен',
     });
-    expect(project.pullEvents()).toEqual([]);
   });
 
   it('сдали ещё раз — видна новая сдача', () => {
@@ -90,7 +89,6 @@ describe('ProjectAr.moveStageDue', () => {
       due: '2027-03-10',
       reason,
     });
-    expect(project.pullEvents()).toEqual([]);
   });
 
   it('назвали впервые — первый срок есть, переноса нет', () => {
@@ -153,7 +151,6 @@ describe('ProjectAr.changeStage', () => {
       reason,
     });
     expect(stageOf(project, 2)).toMatchObject(stageInput('Показ'));
-    expect(project.pullEvents()).toEqual([]);
   });
 
   it('назвали одно имя — остальное прежнее', () => {
@@ -232,7 +229,6 @@ describe('ProjectAr.removeStage', () => {
     expect([progress.total, progress.removed]).toEqual([0, 1]);
     // Перенос у убранной не спрятать.
     expect(progress.dueMoves).toBe(1);
-    expect(project.pullEvents()).toEqual([]);
   });
 
   it('номер убранной не достаётся новой, и встать перед ней нельзя', () => {
@@ -290,7 +286,6 @@ describe('ProjectAr.splitStage', () => {
     ]);
     expect([progress.accepted, progress.total]).toEqual([0, 4]);
     expect([progress.split, progress.removed]).toEqual([1, 0]);
-    expect(project.pullEvents()).toEqual([]);
   });
 
   it('последняя стадия: части — в конце плана', () => {

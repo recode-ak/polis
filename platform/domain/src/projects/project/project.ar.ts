@@ -56,6 +56,9 @@ type Unnumbered<R> = R extends unknown ? Omit<R, 'no' | 'at'> : never;
 /** Запись без номера и дня: их ставит агрегат. */
 type NewRecord = Unnumbered<ProjectRecordVo>;
 
+/** Номер и день новой записи. */
+type Stamp = Pick<ProjectRecordVo, 'no' | 'at'>;
+
 /** Проект выполнен или остановлен: он больше не меняется. */
 type ClosedError = ErrorOf<typeof ProjectErrors.CLOSED>;
 
@@ -86,8 +89,8 @@ const isReasonMissing = (
 ): boolean => firstDue !== undefined && reason === undefined;
 
 export class ProjectAr extends Aggregate<typeof ProjectArDef> {
-  private constructor(state: ProjectState) {
-    super(ProjectArDef, state);
+  private constructor(state: ProjectState, events?: readonly ProjectEvent[]) {
+    super(ProjectArDef, state, events);
   }
 
   static create(
@@ -96,12 +99,13 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     at: Timestamp,
   ): Result<ProjectAr, never> {
     const { uuid, polisId, ...content } = input;
+    const created = { no: 1, at, by, ...content };
     const state: ProjectState = {
       ...ProjectAr.newState(uuid, at),
       polisId,
-      records: [{ kind: 'created', no: 1, at, by, ...content }],
+      records: [{ kind: 'created', ...created }],
     };
-    return ok(new ProjectAr(state));
+    return ok(new ProjectAr(state, [ProjectEvents.created.make(created)]));
   }
 
   static restore(snapshot: ProjectState): ProjectAr {
@@ -167,7 +171,18 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     if (changed.due !== undefined && isReasonMissing(now, reason)) {
       return ProjectErrors.REASON_REQUIRED.err();
     }
-    return this.append({ kind: 'changed', by, ...changed, reason }, at);
+    const was = {
+      name: changed.name && now.name,
+      result: changed.result && now.result,
+      customer:
+        changed.customer === undefined ? undefined : (now.customer ?? null),
+      due: changed.due === undefined ? undefined : (now.due ?? null),
+    };
+    return this.append(
+      { kind: 'changed', by, ...changed, reason },
+      at,
+      (said) => ProjectEvents.changed.make({ ...said, was }),
+    );
   }
 
   /** Вести проект будет другой; член ли он компании, сверяет правило. */
@@ -178,10 +193,15 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   ): Result<void, ClosedError | SameError> {
     const open = this.expectOpen();
     if (!open.ok) return open;
-    if (open.value.managerId === managerId) {
+    const was = { managerId: open.value.managerId };
+    if (was.managerId === managerId) {
       return ProjectErrors.NOTHING_CHANGED.err();
     }
-    return this.append({ kind: 'managerAssigned', by, managerId, reason }, at);
+    return this.append(
+      { kind: 'managerAssigned', by, managerId, reason },
+      at,
+      (said) => ProjectEvents.managerAssigned.make({ ...said, was }),
+    );
   }
 
   /** Выполнен: в плане есть стадии, и приняты все. */
@@ -198,10 +218,8 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     if (total === 0 || accepted < total) {
       return ProjectErrors.STAGES_NOT_ACCEPTED.err({ accepted, total });
     }
-    return this.append(
-      { kind: 'completed', by },
-      at,
-      ProjectEvents.completed.make({ projectId: this.uuid }),
+    return this.append({ kind: 'completed', by }, at, (said) =>
+      ProjectEvents.completed.make(said),
     );
   }
 
@@ -209,10 +227,8 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   stop(reason: string, by: string, at: Timestamp): Result<void, ClosedError> {
     const open = this.expectOpen();
     if (!open.ok) return open;
-    return this.append(
-      { kind: 'stopped', by, reason },
-      at,
-      ProjectEvents.stopped.make({ projectId: this.uuid }),
+    return this.append({ kind: 'stopped', by, reason }, at, (said) =>
+      ProjectEvents.stopped.make(said),
     );
   }
 
@@ -251,9 +267,15 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     if (Object.values(changed).every((text) => text === undefined)) {
       return ProjectErrors.NOTHING_CHANGED.err();
     }
+    const was = {
+      name: changed.name && now.name,
+      result: changed.result && now.result,
+      check: changed.check && now.check,
+    };
     return this.append(
       { kind: 'stageChanged', by, stage, ...changed, reason },
       at,
+      (said) => ProjectEvents.stageChanged.make({ ...said, was }),
     );
   }
 
@@ -265,13 +287,18 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   ): Result<void, ChangeError | ReasonError> {
     const open = this.expectStage(stage, OPEN);
     if (!open.ok) return open;
-    if ((open.value.due ?? null) === due) {
+    const was = { due: open.value.due ?? null };
+    if (was.due === due) {
       return ProjectErrors.NOTHING_CHANGED.err();
     }
     if (isReasonMissing(open.value, reason)) {
       return ProjectErrors.REASON_REQUIRED.err();
     }
-    return this.append({ kind: 'stageDueMoved', by, stage, due, reason }, at);
+    return this.append(
+      { kind: 'stageDueMoved', by, stage, due, reason },
+      at,
+      (said) => ProjectEvents.stageDueMoved.make({ ...said, was }),
+    );
   }
 
   /**
@@ -287,7 +314,9 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     if (!open.ok) return open;
     const { due } = open.value;
     const before = this.plan().nextTo(stage);
-    this.append({ kind: 'stageSplit', by, stage, reason }, at);
+    this.append({ kind: 'stageSplit', by, stage, reason }, at, (said) =>
+      ProjectEvents.stageSplit.make(said),
+    );
     return ok(
       parts.map((part) =>
         this.add({ ...part, due, before, splitFrom: stage }, by, at),
@@ -303,7 +332,11 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   ): Result<void, MoveError> {
     const open = this.expectStage(stage, OPEN);
     if (!open.ok) return open;
-    return this.append({ kind: 'stageRemoved', by, stage, reason }, at);
+    return this.append(
+      { kind: 'stageRemoved', by, stage, reason },
+      at,
+      (said) => ProjectEvents.stageRemoved.make(said),
+    );
   }
 
   /** Стадию взяли в работу; идти могут несколько сразу. */
@@ -314,7 +347,9 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   ): Result<void, MoveError> {
     const ready = this.expectStage(stage, ['next']);
     if (!ready.ok) return ready;
-    return this.append({ kind: 'stageStarted', by, stage }, at);
+    return this.append({ kind: 'stageStarted', by, stage }, at, (said) =>
+      ProjectEvents.stageStarted.make(said),
+    );
   }
 
   /** Стадия готова, по мнению того, кто сдаёт: ждёт приёмки. */
@@ -325,7 +360,9 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   ): Result<void, MoveError> {
     const started = this.expectStage(input.stage, ['started']);
     if (!started.ok) return started;
-    return this.append({ kind: 'stageSubmitted', by, ...input }, at);
+    return this.append({ kind: 'stageSubmitted', by, ...input }, at, (said) =>
+      ProjectEvents.stageSubmitted.make(said),
+    );
   }
 
   /** Принята насовсем; со слов заказчика — запись помнит, кем он был. */
@@ -343,7 +380,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     return this.append(
       { kind: 'stageAccepted', by, stage, words, customer },
       at,
-      ProjectEvents.stageAccepted.make({ projectId: this.uuid, stage }),
+      (said) => ProjectEvents.stageAccepted.make(said),
     );
   }
 
@@ -355,7 +392,11 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   ): Result<void, MoveError> {
     const submitted = this.expectStage(stage, ['submitted']);
     if (!submitted.ok) return submitted;
-    return this.append({ kind: 'stageReturned', by, stage, words }, at);
+    return this.append(
+      { kind: 'stageReturned', by, stage, words },
+      at,
+      (said) => ProjectEvents.stageReturned.make(said),
+    );
   }
 
   /**
@@ -380,7 +421,12 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     const words = new ProjectTexts(this.state.records).find(record, field);
     if (!words) return ProjectErrors.WORDS_ABSENT.err({ record, field });
     if (words.text === text) return ProjectErrors.NOTHING_CHANGED.err();
-    return this.append({ kind: 'wordsCorrected', by, record, field, text }, at);
+    const was = { text: words.text };
+    return this.append(
+      { kind: 'wordsCorrected', by, record, field, text },
+      at,
+      (said) => ProjectEvents.wordsCorrected.make({ ...said, was }),
+    );
   }
 
   /** Проект строкой списка: счёт и сроки без самих стадий. */
@@ -460,19 +506,23 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   ): number {
     const added = this.state.records.filter((r) => r.kind === 'stageAdded');
     const stage = added.length + 1;
-    this.append({ kind: 'stageAdded', by, stage, ...input }, at);
+    this.append({ kind: 'stageAdded', by, stage, ...input }, at, (said) =>
+      ProjectEvents.stageAdded.make(said),
+    );
     return stage;
   }
 
-  /** Новая запись — следующим номером; `event` — если её ждут другие. */
-  private append(
-    record: NewRecord,
+  /** Новая запись — следующим номером; `toEvent` — событие о ней. */
+  private append<R extends NewRecord>(
+    record: R,
     at: Timestamp,
-    event?: ProjectEvent,
+    toEvent: (said: Stamp & Omit<R, 'kind'>) => ProjectEvent,
   ): Result<void, never> {
     return this.change(at, (draft, emit) => {
-      draft.records.push({ ...record, no: draft.records.length + 1, at });
-      if (event) emit(event);
+      const stamp: Stamp = { no: draft.records.length + 1, at };
+      const { kind: _, ...said } = record;
+      draft.records.push({ ...stamp, ...record });
+      emit(toEvent({ ...stamp, ...said }));
       return ok();
     });
   }

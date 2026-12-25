@@ -136,6 +136,22 @@ const LeaderChangedVo = v.strictObject({
   previousBasis: editions(ReasonEditionVo),
 });
 
+/** Записи по видам — для схем событий. */
+export const PolisRecords = {
+  registered: RegisteredVo,
+  described: DescribedVo,
+  voicePath: VoicePathVo,
+  renamed: RenamedVo,
+  accepted: AcceptedVo,
+  voiceGranted: VoiceGrantedVo,
+  voiceRevoked: VoiceRevokedVo,
+  excluded: ExcludedVo,
+  left: LeftVo,
+  organizerAdded: OrganizerAddedVo,
+  organizerRemoved: OrganizerRemovedVo,
+  leaderChanged: LeaderChangedVo,
+};
+
 const PolisRecordVo = v.variant('kind', [
   RegisteredVo,
   DescribedVo,

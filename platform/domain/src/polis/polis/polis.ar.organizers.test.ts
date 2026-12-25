@@ -89,10 +89,9 @@ describe('PolisAr: кто организатор', () => {
 });
 
 describe('PolisAr.addOrganizer', () => {
-  it('взят член, и без голоса: день, автор, основание; событие', () => {
+  it('взят член, и без голоса: день, автор, основание', () => {
     const polis = company();
     expectOk(polis.addOrganizer(about(VERA), ARMAN, T1));
-    polis.pullEvents();
 
     expectOk(polis.addOrganizer(about(MARAT, 'ведёт проекты'), VERA, T2));
 
@@ -109,12 +108,6 @@ describe('PolisAr.addOrganizer', () => {
       personId: MARAT,
       text: 'ведёт проекты',
     });
-    expect(polis.pullEvents()).toEqual([
-      {
-        name: 'polis.polis.organizerAdded',
-        payload: { polisId: ID, personId: MARAT },
-      },
-    ]);
   });
 
   it('не член и вышедший — POLIS_NOT_MEMBER', () => {
@@ -139,7 +132,7 @@ describe('PolisAr.addOrganizer', () => {
 });
 
 describe('PolisAr.removeOrganizer', () => {
-  it('выведен: остаётся членом с голосом; запись и событие; взят снова — новый день', () => {
+  it('выведен: остаётся членом с голосом; запись; взят снова — новый день', () => {
     const polis = organized();
 
     expectOk(polis.removeOrganizer(about(VERA, 'отпуск'), MARAT, T2));
@@ -160,12 +153,6 @@ describe('PolisAr.removeOrganizer', () => {
       personId: VERA,
       text: 'отпуск',
     });
-    expect(polis.pullEvents()).toEqual([
-      {
-        name: 'polis.polis.organizerRemoved',
-        payload: { polisId: ID, personId: VERA },
-      },
-    ]);
 
     expectOk(polis.addOrganizer(about(VERA), MARAT, T3));
     expect(group(polis)).toContainEqual([VERA, T3]);
@@ -199,7 +186,7 @@ describe('PolisAr.removeOrganizer', () => {
 describe('PolisAr.changeLeader', () => {
   const REASON = 'Решили на собрании.\nПротокол — example.org/24';
 
-  it('новый руководит сразу, прежний — организатор; запись называет обоих; событие', () => {
+  it('новый руководит сразу, прежний — организатор; запись называет обоих', () => {
     const polis = organized();
     const { version } = polis;
 
@@ -222,12 +209,6 @@ describe('PolisAr.changeLeader', () => {
       previousLeaderId: ARMAN,
       text: REASON,
     });
-    expect(polis.pullEvents()).toEqual([
-      {
-        name: 'polis.polis.leaderChanged',
-        payload: { polisId: ID, leaderId: VERA, previousLeaderId: ARMAN },
-      },
-    ]);
   });
 
   it('защищён новый: не исключить, не снять голос, не вывести, не выйти', () => {

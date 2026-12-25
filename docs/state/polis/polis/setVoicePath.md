@@ -10,6 +10,7 @@
 
 ## Связи
 
+- → Публикует: [Путь к голосу записан](events.md#polis/voicePath)
 - → Отказывает ошибкой: [Компании нет](errors.md#polis/POLIS_NOT_FOUND), [Путь к голосу уже такой](errors.md#polis/POLIS_VOICE_PATH_SAME)
 - → Работает с агрегатом: [Компания](polis.md)
 

@@ -21,7 +21,7 @@ const create = (description?: string) =>
 const REGISTERED = { no: 1, kind: 'registered', at: T0, by: LEADER } as const;
 
 describe('PolisAr.create', () => {
-  it('кто зарегистрировал — руководитель, организатор и член с голосом; запись 1 и событие', () => {
+  it('кто зарегистрировал — руководитель, организатор и член с голосом; запись 1', () => {
     const polis = create();
 
     expect(polis.details()).toEqual({
@@ -44,15 +44,9 @@ describe('PolisAr.create', () => {
     expect(polis.history()).toEqual([
       { ...REGISTERED, personId: LEADER, text: 'u7-dev' },
     ]);
-    expect(polis.pullEvents()).toEqual([
-      {
-        name: 'polis.polis.registered',
-        payload: { polisId: ID, leaderId: LEADER },
-      },
-    ]);
   });
 
-  it('с описанием — запись 2 того же дня и автора; событие одно', () => {
+  it('с описанием — запись 2 того же дня и автора', () => {
     const polis = create('Приложения');
 
     expect(polis.details().description).toEqual({
@@ -63,7 +57,6 @@ describe('PolisAr.create', () => {
       { ...REGISTERED, personId: LEADER, text: 'u7-dev' },
       { no: 2, kind: 'described', at: T0, by: LEADER, text: 'Приложения' },
     ]);
-    expect(polis.pullEvents()).toHaveLength(1);
   });
 });
 
@@ -130,7 +123,6 @@ const withVera = (voice = false) => {
 };
 
 const about = (personId: string) => ({ personId, basis: 'так решил' });
-const VERA_REF = { polisId: ID, personId: VERA };
 
 /** Отказ ничего не оставил: ни записи, ни события. */
 function expectUntouched(polis: PolisAr, records: number) {
@@ -139,48 +131,38 @@ function expectUntouched(polis: PolisAr, records: number) {
 }
 
 describe('PolisAr.accept', () => {
-  it.each([false, true])(
-    'член со дня записи, голос: %p; запись и событие',
-    (voice) => {
-      const polis = create();
-      polis.pullEvents();
-      const accepted = { personId: VERA, voice, basis: 'ведёт стадию' };
+  it.each([false, true])('член со дня записи, голос: %p; запись', (voice) => {
+    const polis = create();
+    const accepted = { personId: VERA, voice, basis: 'ведёт стадию' };
 
-      expectOk(polis.accept(accepted, LEADER, T1));
+    expectOk(polis.accept(accepted, LEADER, T1));
 
-      expect(polis.details().members).toEqual([
-        {
-          personId: LEADER,
-          since: T0,
-          voice: true,
-          voiceSince: T0,
-          organizerSince: T0,
-        },
-        {
-          personId: VERA,
-          since: T1,
-          voice,
-          voiceSince: voice ? T1 : undefined,
-          organizerSince: undefined,
-        },
-      ]);
-      expect(polis.history().at(-1)).toEqual({
-        no: 2,
-        kind: 'accepted',
-        at: T1,
-        by: LEADER,
+    expect(polis.details().members).toEqual([
+      {
+        personId: LEADER,
+        since: T0,
+        voice: true,
+        voiceSince: T0,
+        organizerSince: T0,
+      },
+      {
         personId: VERA,
+        since: T1,
         voice,
-        text: 'ведёт стадию',
-      });
-      expect(polis.pullEvents()).toEqual([
-        {
-          name: 'polis.polis.memberAccepted',
-          payload: { ...VERA_REF, voice },
-        },
-      ]);
-    },
-  );
+        voiceSince: voice ? T1 : undefined,
+        organizerSince: undefined,
+      },
+    ]);
+    expect(polis.history().at(-1)).toEqual({
+      no: 2,
+      kind: 'accepted',
+      at: T1,
+      by: LEADER,
+      personId: VERA,
+      voice,
+      text: 'ведёт стадию',
+    });
+  });
 
   it('уже член, в том числе руководитель, — POLIS_ALREADY_MEMBER без записи', () => {
     const polis = withVera();
@@ -193,7 +175,7 @@ describe('PolisAr.accept', () => {
 });
 
 describe('PolisAr.grantVoice, revokeVoice', () => {
-  it('голос дан: запись и событие, день вступления прежний', () => {
+  it('голос дан: запись, день вступления прежний', () => {
     const polis = withVera();
 
     expectOk(polis.grantVoice(about(VERA), LEADER, T2));
@@ -213,12 +195,9 @@ describe('PolisAr.grantVoice, revokeVoice', () => {
       personId: VERA,
       text: 'так решил',
     });
-    expect(polis.pullEvents()).toEqual([
-      { name: 'polis.polis.voiceGranted', payload: VERA_REF },
-    ]);
   });
 
-  it('голос снят: человек остаётся членом; запись и событие', () => {
+  it('голос снят: человек остаётся членом; запись', () => {
     const polis = withVera(true);
 
     expectOk(polis.revokeVoice(about(VERA), LEADER, T2));
@@ -236,9 +215,6 @@ describe('PolisAr.grantVoice, revokeVoice', () => {
       personId: VERA,
       text: 'так решил',
     });
-    expect(polis.pullEvents()).toEqual([
-      { name: 'polis.polis.voiceRevoked', payload: VERA_REF },
-    ]);
   });
 
   it('голос дан снова — день последнего, а не первого', () => {
@@ -269,7 +245,7 @@ describe('PolisAr.grantVoice, revokeVoice', () => {
 });
 
 describe('PolisAr.exclude, leave', () => {
-  it('исключён: в составе нет; запись и событие', () => {
+  it('исключён: в составе нет; запись', () => {
     const polis = withVera(true);
 
     expectOk(polis.exclude(about(VERA), LEADER, T2));
@@ -282,9 +258,6 @@ describe('PolisAr.exclude, leave', () => {
       personId: VERA,
       text: 'так решил',
     });
-    expect(polis.pullEvents()).toEqual([
-      { name: 'polis.polis.memberExcluded', payload: VERA_REF },
-    ]);
   });
 
   it.each(['переезд', undefined])(
@@ -303,9 +276,6 @@ describe('PolisAr.exclude, leave', () => {
         personId: VERA,
         text: basis,
       });
-      expect(polis.pullEvents()).toEqual([
-        { name: 'polis.polis.memberLeft', payload: VERA_REF },
-      ]);
     },
   );
 

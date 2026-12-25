@@ -12,7 +12,7 @@
 
 - → Вызывает UC: [Люди по списку uuid](../user/getUsersByIds.md) (внешний модуль)
 - → Проверяет правило: [Человека знает сервис людей](polis.md#personKnown)
-- → Публикует: [Человек принят](events.md#polis/memberAccepted)
+- → Публикует: [Человек принят](events.md#polis/accepted)
 - → Отказывает ошибкой: [Уже член компании](errors.md#polis/POLIS_ALREADY_MEMBER), [Компании нет](errors.md#polis/POLIS_NOT_FOUND), [Человек не найден](errors.md#polis/POLIS_PERSON_UNKNOWN)
 - → Работает с агрегатом: [Компания](polis.md)
 - ← Выполняет: [Зовут в компанию](../membership/index.md#invited)

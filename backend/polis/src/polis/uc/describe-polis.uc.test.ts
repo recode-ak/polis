@@ -16,7 +16,7 @@ const describePolis = (by = LEADER, input = {}) =>
   uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
 
 describe('DescribePolisUc', () => {
-  it('описание записано: автор — вызывающий, день — часы; события нет', async () => {
+  it('описание записано: автор — вызывающий, день — часы; событие', async () => {
     stand.seed();
 
     expect(expectOk(await describePolis())).toEqual({});
@@ -29,7 +29,9 @@ describe('DescribePolisUc', () => {
       by: LEADER,
       text: VALID.description,
     });
-    expect(stand.ctx.published).toEqual([]);
+    expect(stand.ctx.published.map(({ name }) => name)).toEqual([
+      'polis.polis.described',
+    ]);
   });
 
   it('плохое описание — INPUT_VALIDATION', async () => {

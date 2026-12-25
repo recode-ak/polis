@@ -7,7 +7,6 @@ import {
   allAccepted,
   create,
   expectUntouched,
-  ID,
   LEADER,
   lastRecord,
   OLEG,
@@ -25,7 +24,7 @@ import {
 const reason = 'Заказчик передумал';
 
 describe('ProjectAr.complete', () => {
-  it('приняты все — выполнен: кто и когда; дни хода прежние; событие одно', () => {
+  it('приняты все — выполнен: кто и когда; дни хода прежние', () => {
     const project = allAccepted();
 
     expectOk(project.complete(LEADER, T4));
@@ -41,9 +40,6 @@ describe('ProjectAr.complete', () => {
       at: T4,
       by: LEADER,
     });
-    expect(project.pullEvents()).toEqual([
-      { name: 'projects.project.completed', payload: { projectId: ID } },
-    ]);
   });
 
   it.each([
@@ -110,9 +106,6 @@ describe('ProjectAr.stop', () => {
         by: LEADER,
         reason,
       });
-      expect(project.pullEvents()).toEqual([
-        { name: 'projects.project.stopped', payload: { projectId: ID } },
-      ]);
     },
   );
 });
@@ -177,7 +170,6 @@ describe('закрытый проект больше не меняется', () 
       expectOk(completed.complete(LEADER, T4));
 
       for (const project of [stopped, completed]) {
-        project.pullEvents();
         const { records } = project.snapshot();
         const { state } = project.details();
         const { payload } = expectErr(act(project), 'PROJECT_CLOSED');

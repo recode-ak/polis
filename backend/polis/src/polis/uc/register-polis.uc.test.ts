@@ -13,7 +13,7 @@ beforeEach(() => {
 const register = (name: string) => uc.handle({ name }, as(LEADER), TEST_TRACE);
 
 describe('RegisterPolisUc', () => {
-  it('компания записана: автор — вызывающий, день — часы; событие', async () => {
+  it('компания записана: автор — вызывающий, день — часы; события', async () => {
     const res = await uc.handle(
       { name: ' u7-dev ', description: 'Приложения' },
       as(LEADER),
@@ -30,6 +30,7 @@ describe('RegisterPolisUc', () => {
     });
     expect(stand.ctx.published.map((e) => e.name)).toEqual([
       'polis.polis.registered',
+      'polis.polis.described',
     ]);
   });
 

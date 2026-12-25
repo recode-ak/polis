@@ -36,7 +36,7 @@ describe('LeavePolisUc', () => {
       text: 'переезд',
     });
     expect(stand.ctx.published.map((e) => e.name)).toEqual([
-      'polis.polis.memberLeft',
+      'polis.polis.left',
     ]);
   });
 

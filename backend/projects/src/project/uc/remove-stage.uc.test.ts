@@ -47,7 +47,9 @@ describe('RemoveStageUc', () => {
     expect(stand.polis.received.map(({ input }) => input)).toEqual([
       { polisId: POLIS },
     ]);
-    expect(stand.ctx.published).toEqual([]);
+    expect(stand.ctx.published.map(({ name }) => name)).toEqual([
+      'projects.project.stageRemoved',
+    ]);
   });
 
   it('причины нет — отказ', async () => {

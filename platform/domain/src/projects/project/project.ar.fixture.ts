@@ -94,7 +94,6 @@ export const withFirst = (
   if (state === 'submitted') return project;
   const accepted = { stage: 1, words: 'всё понятно', basis };
   expectOk(project.acceptStage(accepted, LEADER, T3));
-  project.pullEvents();
   return project;
 };
 
@@ -102,7 +101,6 @@ export const withFirst = (
 export const allAccepted = (extra = {}, basis: AcceptanceBasis = 'own') => {
   const project = withStages(['Замысел'], extra);
   accept(project, 1, { basis });
-  project.pullEvents();
   return project;
 };
 
@@ -131,8 +129,9 @@ export const stageOf = (project: ProjectAr, no: number) =>
 export const lastRecord = (project: ProjectAr) =>
   project.snapshot().records.at(-1);
 
-/** Отказ ничего не оставил: ни записи, ни события. */
+/** Отказ ничего не оставил: ни записи, ни события — есть только прежние. */
 export function expectUntouched(project: ProjectAr, records: number) {
   expect(project.snapshot().records).toHaveLength(records);
-  expect(project.pullEvents()).toEqual([]);
+  const events = project.pullEvents();
+  expect(events.filter(({ payload }) => payload.no > records)).toEqual([]);
 }

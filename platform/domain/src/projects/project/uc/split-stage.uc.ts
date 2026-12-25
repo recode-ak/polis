@@ -4,6 +4,7 @@ import * as v from 'valibot';
 import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
+import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
 import { ProjectState, StageFields, StageInputFields } from '../project.state';
 
@@ -54,7 +55,7 @@ const SPLIT_STAGE = {
     ProjectErrors.STAGE_NOT_FOUND,
     ProjectErrors.STAGE_WRONG_STATE,
   ],
-  emits: [],
+  emits: [ProjectEvents.stageSplit, ProjectEvents.stageAdded],
 } as const;
 
 export const SplitStageUcDef = UseCaseDef.define({

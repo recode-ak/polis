@@ -40,7 +40,7 @@ describe('ExcludeMemberUc', () => {
       text: 'так решил',
     });
     expect(stand.ctx.published.map((e) => e.name)).toEqual([
-      'polis.polis.memberExcluded',
+      'polis.polis.excluded',
     ]);
   });
 

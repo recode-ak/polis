@@ -1,0 +1,268 @@
+import { beforeEach, describe, expect, it } from 'bun:test';
+import { existsSync, readFileSync } from 'node:fs';
+import {
+  PolisModuleDef,
+  RegisterPolisUcDef,
+} from '@polis/domain/polis/contract';
+import { ProjectsModuleDef } from '@polis/domain/projects/contract';
+import { UserCaller } from 'dmg-core';
+import { type EventBus, Trace } from 'dmg-core/app';
+import {
+  AwaitingBus,
+  expectErr,
+  expectOk,
+  MemoryLogger,
+  testUuid,
+  useTempDir,
+} from 'dmg-core/testing';
+import { person } from 'open-users/connect';
+import { App } from './app';
+
+// Файл событий через всё приложение: действие, запись на диск, шина. Что в
+// событии каждого вида, держат тесты агрегатов.
+
+const LEADER = testUuid('nurbolat');
+const VERA = testUuid('vera');
+const OLEG = testUuid('oleg');
+const T0 = Date.UTC(2027, 0, 11);
+
+const dir = useTempDir('app-events-');
+const people = [LEADER, VERA, OLEG].map((uuid, i) =>
+  person({ uuid, name: `Человек ${i}`, telegramId: 1001 + i }),
+);
+
+const file = () => dir().file('events.json');
+
+type Row = { readonly event: string; readonly [field: string]: unknown };
+
+const rows = (): Row[] =>
+  existsSync(file()) ? JSON.parse(readFileSync(file(), 'utf8')) : [];
+
+/** Номер запроса у каждого действия свой: повтор того же — не действие. */
+let asked = 0;
+const cli = () => {
+  asked += 1;
+  const channel = { name: 'cli' };
+  return Trace.fromRequest({ requestId: `r-${asked}`, channel });
+};
+
+let app: App;
+const open = (bus: EventBus = new AwaitingBus()) =>
+  new App(
+    { mode: 'test', dataDir: dir().path, users: { people } },
+    { bus, logger: new MemoryLogger(), clock: () => T0 },
+  );
+beforeEach(() => {
+  app = open();
+});
+
+const run = (
+  module: { readonly name: string },
+  uc: string,
+  input: object,
+  by = LEADER,
+) =>
+  app.dispatchByName(
+    module.name,
+    { uc, input },
+    new UserCaller({ uuid: by }),
+    cli(),
+  );
+
+type Step = readonly [uc: string, input: object, events: string[]];
+
+const basis = 'так решили';
+const vera = { personId: VERA, basis };
+const oleg = { personId: OLEG, basis };
+
+/** Все действия «Полиса» после регистрации: у каждого — его события. */
+const POLIS_STEPS: readonly Step[] = [
+  ['renamePolis', { name: 'u7' }, ['renamed']],
+  ['describePolis', { description: 'Приложения' }, ['described']],
+  ['setVoicePath', { text: 'Сдать стадию.' }, ['voicePath']],
+  ['acceptMember', { ...vera, voice: false }, ['accepted']],
+  ['acceptMember', { ...oleg, voice: false }, ['accepted']],
+  ['grantVoice', vera, ['voiceGranted']],
+  ['addOrganizer', vera, ['organizerAdded']],
+  ['addOrganizer', oleg, ['organizerAdded']],
+  ['removeOrganizer', oleg, ['organizerRemoved']],
+  ['changeLeader', vera, ['leaderChanged']],
+  ['revokeVoice', { ...vera, personId: LEADER }, ['voiceRevoked']],
+  ['excludeMember', oleg, ['excluded']],
+  // Основание правится в самой записи: своего события у исправления пока нет.
+  ['correctBasis', { record: 6, basis: 'ведёт стадию' }, []],
+  ['leavePolis', {}, ['left']],
+];
+
+const reason = 'ждём тексты';
+const plan = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
+const part = (name: string) => ({ ...plan, name });
+const sent = { stage: 1, ready: 'Текст', where: 'docs' };
+
+/** Все действия «Проектов» после заведения: у каждого — его события. */
+const PROJECT_STEPS: readonly Step[] = [
+  ['changeProject', { name: 'Портал' }, ['changed']],
+  ['assignManager', { managerId: VERA, reason }, ['managerAssigned']],
+  ['addStage', plan, ['stageAdded']],
+  ['addStage', part('Показ'), ['stageAdded']],
+  ['changeStage', { stage: 1, name: 'Суть' }, ['stageChanged']],
+  ['moveStageDue', { stage: 1, due: '2027-02-15' }, ['stageDueMoved']],
+  [
+    'splitStage',
+    { stage: 2, parts: [part('Макет'), part('Запуск')], reason },
+    ['stageSplit', 'stageAdded', 'stageAdded'],
+  ],
+  ['removeStage', { stage: 3, reason }, ['stageRemoved']],
+  ['removeStage', { stage: 4, reason }, ['stageRemoved']],
+  ['startStage', { stage: 1 }, ['stageStarted']],
+  ['submitStage', sent, ['stageSubmitted']],
+  ['returnStage', { stage: 1, words: 'Нет цен' }, ['stageReturned']],
+  ['submitStage', sent, ['stageSubmitted']],
+  ['acceptStage', { stage: 1, words: 'Да', basis: 'own' }, ['stageAccepted']],
+  ['completeProject', {}, ['completed']],
+  [
+    'correctWords',
+    { record: 3, field: 'reason', text: 'ждём тексты и цены' },
+    ['wordsCorrected'],
+  ],
+];
+
+const register = async (input: object = {}) => {
+  const res = await run(PolisModuleDef, 'registerPolis', {
+    name: 'u7-dev',
+    ...input,
+  });
+  return (expectOk(res) as { polisId: string }).polisId;
+};
+
+const start = async (polisId: string, name = 'open-polis') => {
+  const said = { polisId, name, result: 'Работает', managerId: LEADER };
+  const res = await run(ProjectsModuleDef, 'createProject', said);
+  return (expectOk(res) as { projectId: string }).projectId;
+};
+
+/** Какие события добавило действие. */
+const added = async (act: () => Promise<unknown>) => {
+  const before = rows().length;
+  await act();
+  return rows()
+    .slice(before)
+    .map(({ event }) => event);
+};
+
+const actionsOf = (module: typeof PolisModuleDef | typeof ProjectsModuleDef) =>
+  module.useCases.filter(({ type }) => type === 'command').map((uc) => uc.name);
+
+describe('App: файл событий', () => {
+  it('каждое действие «Полиса» кладёт ровно свои события', async () => {
+    const heads = ['registered', 'described'];
+    let polisId = '';
+    const first = await added(async () => {
+      polisId = await register({ description: 'Мастерская' });
+    });
+    expect(first).toEqual(heads.map((name) => `polis.polis.${name}`));
+
+    for (const [uc, input, events] of POLIS_STEPS) {
+      const names = await added(async () =>
+        expectOk(await run(PolisModuleDef, uc, { polisId, ...input })),
+      );
+      expect([uc, names]).toEqual([
+        uc,
+        events.map((name) => `polis.polis.${name}`),
+      ]);
+    }
+
+    const tried = new Set(['registerPolis', ...POLIS_STEPS.map(([uc]) => uc)]);
+    expect(tried).toEqual(new Set(actionsOf(PolisModuleDef)));
+  });
+
+  it('каждое действие «Проектов» кладёт ровно свои события', async () => {
+    const polisId = await register();
+    const member = { polisId, ...vera, voice: true };
+    expectOk(await run(PolisModuleDef, 'acceptMember', member));
+    let projectId = '';
+    const first = await added(async () => {
+      projectId = await start(polisId);
+    });
+    expect(first).toEqual(['projects.project.created']);
+
+    for (const [uc, input, events] of PROJECT_STEPS) {
+      const names = await added(async () =>
+        expectOk(await run(ProjectsModuleDef, uc, { projectId, ...input })),
+      );
+      expect([uc, names]).toEqual([
+        uc,
+        events.map((name) => `projects.project.${name}`),
+      ]);
+    }
+
+    // Выполненный не остановить: для этого — другой проект.
+    const other = await start(polisId, 'Касса');
+    const stopped = await added(() =>
+      run(ProjectsModuleDef, 'stopProject', { projectId: other, reason }),
+    );
+    expect(stopped).toEqual(['projects.project.stopped']);
+
+    const apart = ['createProject', 'stopProject'];
+    const tried = new Set([...apart, ...PROJECT_STEPS.map(([uc]) => uc)]);
+    expect(tried).toEqual(new Set(actionsOf(ProjectsModuleDef)));
+  });
+
+  it('строки — по порядку действий: чьё событие, какое и что в нём', async () => {
+    const polisId = await register();
+    const projectId = await start(polisId);
+    expectOk(await run(PolisModuleDef, 'renamePolis', { polisId, name: 'u7' }));
+
+    const uuid = expect.any(String);
+    const by = LEADER;
+    expect(rows()).toEqual([
+      {
+        uuid,
+        objectId: polisId,
+        event: 'polis.polis.registered',
+        ...{ no: 1, at: T0, by, name: 'u7-dev', personId: LEADER },
+      },
+      {
+        uuid,
+        objectId: projectId,
+        event: 'projects.project.created',
+        ...{ no: 1, at: T0, by, name: 'open-polis' },
+        ...{ result: 'Работает', managerId: LEADER },
+      },
+      {
+        uuid,
+        objectId: polisId,
+        event: 'polis.polis.renamed',
+        ...{ no: 2, at: T0, by, name: 'u7', was: { name: 'u7-dev' } },
+      },
+    ]);
+    expect(new Set(rows().map((row) => row.uuid)).size).toBe(3);
+  });
+
+  it('отказ — по праву или самого объекта — файла не меняет', async () => {
+    const polisId = await register();
+    const before = readFileSync(file(), 'utf8');
+    const rename = (name: string, by: string) =>
+      run(PolisModuleDef, 'renamePolis', { polisId, name }, by);
+
+    expectErr(await rename('u7', VERA), 'ACCESS_DENIED');
+    expectErr(await rename('u7-dev', LEADER), 'POLIS_NAME_SAME');
+
+    expect(readFileSync(file(), 'utf8')).toBe(before);
+  });
+
+  it('событие дошло до шины — в файле оно уже есть', async () => {
+    const bus = new AwaitingBus();
+    const stored: boolean[] = [];
+    const [registered] = RegisterPolisUcDef.emits;
+    bus.subscribe(registered, async ({ eventId }) => {
+      stored.push(rows().some(({ uuid }) => uuid === eventId));
+    });
+    app = open(bus);
+
+    await register();
+    await bus.delivered();
+
+    expect(stored).toEqual([true]);
+  });
+});

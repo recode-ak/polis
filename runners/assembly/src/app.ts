@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { EventFile } from '@polis/be-app';
 import {
   createArtifactsModule,
   type LanguageModel,
@@ -35,6 +36,7 @@ import {
   ApiApp,
   type AppContext,
   ConsoleLogger,
+  type EventBus,
   InProcEventBus,
   InProcInbox,
   InProcJobScheduler,
@@ -42,6 +44,7 @@ import {
   InProcReplayStore,
   JsonlOperationLog,
   type ModuleFactory,
+  type Outbox,
   systemClock,
 } from 'dmg-core/app';
 import { users } from 'open-users/connect';
@@ -261,13 +264,24 @@ export class App {
     });
   }
 
+  /** Событие сначала в файл, затем в шину: реакция найдёт его записанным. */
+  private static outbox(file: string, bus: EventBus): Outbox {
+    const [events, reactions] = [new EventFile(file), new InProcOutbox(bus)];
+    return {
+      put: async (envelopes) => {
+        await events.put(envelopes);
+        await reactions.put(envelopes);
+      },
+    };
+  }
+
   private static context(env: AppEnv, ports: AppPorts): AppContext {
     const logger = ports.logger ?? new ConsoleLogger();
     const bus = ports.bus ?? new InProcEventBus(logger);
     const clock = ports.clock ?? systemClock;
     return {
       bus,
-      outbox: new InProcOutbox(bus),
+      outbox: App.outbox(join(env.dataDir, 'events.json'), bus),
       inbox: new InProcInbox(),
       replay: new InProcReplayStore({ clock }),
       clock,

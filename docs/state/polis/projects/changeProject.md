@@ -12,6 +12,7 @@
 
 - → Вызывает UC: [Компания](../polis/getPolis.md)
 - → Проверяет правило: [Имя свободно в компании](project.md#nameFree)
+- → Публикует: [Проект изменён](events.md#project/changed)
 - → Отказывает ошибкой: [Компании нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [Имя занято](errors.md#project/PROJECT_NAME_TAKEN), [Ничего не меняется](errors.md#project/PROJECT_NOTHING_CHANGED), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Нужна причина](errors.md#project/PROJECT_REASON_REQUIRED)
 - → Работает с агрегатом: [Проект](project.md)
 

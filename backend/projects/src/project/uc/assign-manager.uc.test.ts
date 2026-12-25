@@ -51,7 +51,9 @@ describe('AssignManagerUc', () => {
     expect(stand.polis.received.map(({ input }) => input)).toEqual([
       { polisId: POLIS },
     ]);
-    expect(stand.ctx.published).toEqual([]);
+    expect(stand.ctx.published.map(({ name }) => name)).toEqual([
+      'projects.project.managerAssigned',
+    ]);
   });
 
   it('руководителя проекта, который вышел, меняют так же', async () => {

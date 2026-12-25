@@ -49,7 +49,9 @@ describe('ChangeStageUc', () => {
     expect(stand.polis.received.map(({ input }) => input)).toEqual([
       { polisId: POLIS },
     ]);
-    expect(stand.ctx.published).toEqual([]);
+    expect(stand.ctx.published.map(({ name }) => name)).toEqual([
+      'projects.project.stageChanged',
+    ]);
   });
 
   it('причину не назвали — записано без неё', async () => {

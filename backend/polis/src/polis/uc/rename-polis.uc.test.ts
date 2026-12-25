@@ -21,7 +21,7 @@ function seedOther() {
 }
 
 describe('RenamePolisUc', () => {
-  it('имя новое: автор — вызывающий, день — часы; события нет', async () => {
+  it('имя новое: автор — вызывающий, день — часы; событие', async () => {
     stand.seed();
 
     expect(expectOk(await rename())).toEqual({});
@@ -34,7 +34,9 @@ describe('RenamePolisUc', () => {
       by: LEADER,
       text: 'u7',
     });
-    expect(stand.ctx.published).toEqual([]);
+    expect(stand.ctx.published.map(({ name }) => name)).toEqual([
+      'polis.polis.renamed',
+    ]);
   });
 
   it('плохое имя — INPUT_VALIDATION', async () => {

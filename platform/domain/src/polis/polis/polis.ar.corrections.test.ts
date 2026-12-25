@@ -54,7 +54,6 @@ describe('PolisAr.rename', () => {
       by: LEADER,
       text: 'u7',
     });
-    expect(polis.pullEvents()).toEqual([]);
   });
 
   it('имя буква в букву то же — POLIS_NAME_SAME без записи', () => {
@@ -87,7 +86,7 @@ describe('PolisAr.rename', () => {
 });
 
 describe('PolisAr.describe', () => {
-  it('первое описание — запись с днём и автором, события нет', () => {
+  it('первое описание — запись с днём и автором', () => {
     const polis = create();
 
     // Кто вправе, решает политика: агрегат пишет того, кого назвали.
@@ -102,7 +101,6 @@ describe('PolisAr.describe', () => {
       by: VERA,
       text,
     });
-    expect(polis.pullEvents()).toEqual([]);
   });
 
   it('две замены: действует последнее, все тексты — в истории по порядку', () => {

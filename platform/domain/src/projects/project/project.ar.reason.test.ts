@@ -184,7 +184,6 @@ describe('прежние отказы идут раньше отказа о пр
   const closed = () => {
     const project = allAccepted({ due: JUNE });
     expectOk(project.complete(LEADER, T4));
-    project.pullEvents();
     return project;
   };
 

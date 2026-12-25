@@ -28,5 +28,5 @@ export const RegisterPolisUcDef = UseCaseDef.define({
   }),
   output: v.object({ polisId: PolisState.entries.uuid }),
   errors: [PolisErrors.NAME_TAKEN],
-  emits: [PolisEvents.registered],
+  emits: [PolisEvents.registered, PolisEvents.described],
 });

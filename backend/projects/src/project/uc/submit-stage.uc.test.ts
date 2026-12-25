@@ -31,7 +31,7 @@ const submit = (by = VERA, input: object = {}) =>
   uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
 
 describe('SubmitStageUc', () => {
-  it('стадия сдана: что готово, где посмотреть, автор и день; события нет', async () => {
+  it('стадия сдана: что готово, где посмотреть, автор и день; событие', async () => {
     stand.seed('started');
 
     expect(expectOk(await submit())).toEqual({});
@@ -45,7 +45,9 @@ describe('SubmitStageUc', () => {
       stage,
       ...said,
     });
-    expect(stand.ctx.published).toEqual([]);
+    expect(stand.ctx.published.map(({ name }) => name)).toEqual([
+      'projects.project.stageSubmitted',
+    ]);
     expect(stand.polis.received.map(({ input }) => input)).toEqual([
       { polisId: POLIS },
     ]);
