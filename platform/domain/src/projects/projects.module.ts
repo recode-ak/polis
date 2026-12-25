@@ -2,14 +2,35 @@ import { ModuleDef } from 'dmg-core';
 import { ExternalPolisModuleDef, PolisModuleDef } from '../polis/contract';
 import { UserModuleDef } from '../user/contract';
 import { ProjectArDef } from './project/project.ar';
-import { AcceptStageUcDef } from './project/uc/accept-stage.uc';
-import { AddStageUcDef } from './project/uc/add-stage.uc';
-import { AssignManagerUcDef } from './project/uc/assign-manager.uc';
-import { ChangeProjectUcDef } from './project/uc/change-project.uc';
-import { ChangeStageUcDef } from './project/uc/change-stage.uc';
-import { CompleteProjectUcDef } from './project/uc/complete-project.uc';
+import {
+  AcceptStageUcDef,
+  ExternalAcceptStageUcDef,
+} from './project/uc/accept-stage.uc';
+import {
+  AddStageUcDef,
+  ExternalAddStageUcDef,
+} from './project/uc/add-stage.uc';
+import {
+  AssignManagerUcDef,
+  ExternalAssignManagerUcDef,
+} from './project/uc/assign-manager.uc';
+import {
+  ChangeProjectUcDef,
+  ExternalChangeProjectUcDef,
+} from './project/uc/change-project.uc';
+import {
+  ChangeStageUcDef,
+  ExternalChangeStageUcDef,
+} from './project/uc/change-stage.uc';
+import {
+  CompleteProjectUcDef,
+  ExternalCompleteProjectUcDef,
+} from './project/uc/complete-project.uc';
 import { CorrectWordsUcDef } from './project/uc/correct-words.uc';
-import { CreateProjectUcDef } from './project/uc/create-project.uc';
+import {
+  CreateProjectUcDef,
+  ExternalCreateProjectUcDef,
+} from './project/uc/create-project.uc';
 import {
   ExternalGetProjectUcDef,
   GetProjectUcDef,
@@ -23,13 +44,34 @@ import {
   ExternalListProjectsUcDef,
   ListProjectsUcDef,
 } from './project/uc/list-projects.uc';
-import { MoveStageDueUcDef } from './project/uc/move-stage-due.uc';
-import { RemoveStageUcDef } from './project/uc/remove-stage.uc';
-import { ReturnStageUcDef } from './project/uc/return-stage.uc';
-import { SplitStageUcDef } from './project/uc/split-stage.uc';
-import { StartStageUcDef } from './project/uc/start-stage.uc';
-import { StopProjectUcDef } from './project/uc/stop-project.uc';
-import { SubmitStageUcDef } from './project/uc/submit-stage.uc';
+import {
+  ExternalMoveStageDueUcDef,
+  MoveStageDueUcDef,
+} from './project/uc/move-stage-due.uc';
+import {
+  ExternalRemoveStageUcDef,
+  RemoveStageUcDef,
+} from './project/uc/remove-stage.uc';
+import {
+  ExternalReturnStageUcDef,
+  ReturnStageUcDef,
+} from './project/uc/return-stage.uc';
+import {
+  ExternalSplitStageUcDef,
+  SplitStageUcDef,
+} from './project/uc/split-stage.uc';
+import {
+  ExternalStartStageUcDef,
+  StartStageUcDef,
+} from './project/uc/start-stage.uc';
+import {
+  ExternalStopProjectUcDef,
+  StopProjectUcDef,
+} from './project/uc/stop-project.uc';
+import {
+  ExternalSubmitStageUcDef,
+  SubmitStageUcDef,
+} from './project/uc/submit-stage.uc';
 // gen:defs:imports
 
 export const ProjectsModuleDef = ModuleDef.define({
@@ -77,18 +119,33 @@ export const ProjectsModuleDef = ModuleDef.define({
 });
 
 /**
- * Договор модуля для других приложений: только чтение. Подпись называет
+ * Договор модуля для других приложений: чтения и действия. Подпись называет
  * продукт — граф приложения пишет лишь «внешний модуль».
  */
 export const ExternalProjectsModuleDef = ModuleDef.define({
   name: ProjectsModuleDef.name,
   label: 'Проекты (open-polis)',
   description:
-    'Проекты компании, их стадии, приёмка и история — для чтения. Всё заведённое сейчас — цели: ими управляет руководитель компании. Проект как автономная команда появится позже новыми необязательными полями. Заводят и ведут их в open-polis.',
+    'Проекты компании, их стадии, приёмка и история: прочитать и изменить от имени человека, право проверяет open-polis. Всё заведённое сейчас — цели: ими управляет руководитель компании, свою правит и её руководитель. Проект как автономная команда появится позже новыми необязательными полями.',
   external: true,
   dependsOn: [ExternalPolisModuleDef],
   aggregates: [ProjectArDef],
   useCases: [
+    ExternalCreateProjectUcDef,
+    ExternalChangeProjectUcDef,
+    ExternalAssignManagerUcDef,
+    ExternalCompleteProjectUcDef,
+    ExternalStopProjectUcDef,
+    ExternalAddStageUcDef,
+    ExternalStartStageUcDef,
+    ExternalSubmitStageUcDef,
+    ExternalAcceptStageUcDef,
+    ExternalReturnStageUcDef,
+    ExternalChangeStageUcDef,
+    ExternalMoveStageDueUcDef,
+    ExternalSplitStageUcDef,
+    ExternalRemoveStageUcDef,
+    CorrectWordsUcDef,
     ExternalGetProjectUcDef,
     ExternalListProjectsUcDef,
     ExternalGetProjectHistoryUcDef,

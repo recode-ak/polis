@@ -14,7 +14,7 @@ export const ExcludeMemberUcDef = UseCaseDef.define({
     'Исключает члена компании вместе с голосом. Основание, день и автор видны всем и остаются в истории; принять снова можно. Приняли по ошибке — так и напиши в основании.',
   type: 'command',
   aggregate: PolisArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
   policy: PolisPolicy.rules.canLead,
   input: actionInput({

@@ -4,7 +4,7 @@
 
 Вид: UC (`useCase`) · id: `polis/polis/setVoicePath` · открыт человеку
 
-Записывает, как в компании получают голос. Действует со дня записи; прежняя редакция остаётся в истории и видна всем.
+Записывает, как в компании получают голос. Действует со дня записи; прежняя редакция, день и автор остаются в истории и видны всем.
 
 Код: `platform/domain/src/polis/polis/uc/set-voice-path.uc.ts`, `backend/polis/src/polis/uc/set-voice-path.uc.ts`
 
@@ -16,7 +16,7 @@
 ## Свойства
 
 - `type`: command
-- `callers`: user
+- `callers`: user, system
 - `policy`: `canLead` — Руководитель компании; отказ: «Это может только руководитель этой компании.»
 
 ### `input`

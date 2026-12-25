@@ -89,7 +89,7 @@ describe('CreateProjectUc', () => {
     stand.expectNothingWritten();
   });
 
-  it('ведущий не член компании — PROJECT_MANAGER_NOT_MEMBER', async () => {
+  it('руководитель проекта не член компании — PROJECT_MANAGER_NOT_MEMBER', async () => {
     const res = await create(LEADER, { managerId: testUuid('stranger') });
     expectErr(res, 'PROJECT_MANAGER_NOT_MEMBER');
     stand.expectNothingWritten();

@@ -58,6 +58,7 @@
     "backend/labor/src",
     "backend/labor/package.json",
     "docs/guides/connect.md",
+    "docs/guides/connect-actions.md",
     "CHANGELOG.md",
     "!**/*.test.ts",
     "!**/*.fixture.ts",

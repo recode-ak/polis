@@ -17,13 +17,24 @@ import {
   type SerializedResult,
   type Trace,
 } from 'dmg-core';
-import { ApiApp, type AppContext, type CommandTransport } from 'dmg-core/app';
+import {
+  ApiApp,
+  type AppContext,
+  type CommandTransport,
+  InProcReplayStore,
+} from 'dmg-core/app';
 import { person, users } from 'open-users/connect';
 import { examplesOf } from './examples';
 import type { CompaniesSource } from './open-polis';
 
 /** Журнал операций ведёт сервис; в журнале приложения им не место. */
 const NO_LOG = { append: async () => {} };
+
+/**
+ * События сервиса остаются у него: между приложениями они не доставляются.
+ * Дошли бы здесь — реакция приложения срабатывала бы только в разработке.
+ */
+const NO_EVENTS = { put: async () => {} };
 
 /**
  * «Труд» спрашивает «Артефакты», что ещё идёт. В памяти сессий нет и принять
@@ -39,15 +50,30 @@ const NO_SESSIONS = {
  * Сервис в памяти приложения вместо HTTP: те же модули и люди из примеров,
  * поэтому ответы те же, что у живого.
  */
-export class CompaniesTransport<U extends Identified>
-  implements CommandTransport<U>
-{
-  private readonly service: ApiApp<U>;
+export class CompaniesTransport implements CommandTransport<Identified> {
+  private static readonly opened = new WeakMap<
+    AppContext,
+    Map<CompaniesSource, CompaniesTransport>
+  >();
+
+  private readonly service: ApiApp<Identified>;
   /** Записи кладутся в хранилище до первого ответа. */
   private readonly seeded: Promise<unknown>;
 
-  /** Production и негодный пример — исключение (ошибка сборки, ERR-01). */
-  constructor(
+  /**
+   * Один на приложение и источник: кого принял «Полис», того видят и
+   * «Проекты». Production и негодный пример — исключение (ошибка сборки,
+   * ERR-01).
+   */
+  static of(source: CompaniesSource, app: AppContext): CompaniesTransport {
+    const mine = CompaniesTransport.opened.get(app) ?? new Map();
+    CompaniesTransport.opened.set(app, mine);
+    const known = mine.get(source) ?? new CompaniesTransport(source, app);
+    mine.set(source, known);
+    return known;
+  }
+
+  private constructor(
     private readonly source: CompaniesSource,
     app: AppContext,
   ) {
@@ -69,7 +95,10 @@ export class CompaniesTransport<U extends Identified>
     this.seeded = Promise.all(
       examples.works.map((work) => workRepo.save(work)),
     );
-    this.service = new ApiApp<U>({ ...app, oplog: NO_LOG }, [
+    // Номер запроса занят в хранилище приложения: общее отвергло бы действие.
+    const replay = new InProcReplayStore({ clock: app.clock });
+    const inner = { ...app, replay, outbox: NO_EVENTS, oplog: NO_LOG };
+    this.service = new ApiApp<Identified>(inner, [
       users({ people }),
       {
         def: PolisModuleDef,
@@ -94,7 +123,7 @@ export class CompaniesTransport<U extends Identified>
   async send(
     module: string,
     command: Command,
-    caller: Caller<U>,
+    caller: Caller<Identified>,
     trace: Trace,
   ): Promise<SerializedResult> {
     await this.seeded;

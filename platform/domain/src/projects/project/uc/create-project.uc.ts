@@ -12,18 +12,17 @@ import {
   ProjectState,
 } from '../project.state';
 
-export const CreateProjectUcDef = UseCaseDef.define({
+const CREATE_PROJECT = {
   name: 'createProject',
   label: 'Завести проект',
   description:
     'Заводит проект компании: результат, кто ведёт, заказчик и срок. Заказчика нет — проект для себя, срока нет — не назван. Всё видно всем и остаётся в истории: секретов и чужих тайн не писать, заказчика можно назвать и без имени — «частная клиника».',
   type: 'command',
   aggregate: ProjectArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canLead,
   rules: [ProjectRules.rules.managerIsMember, ProjectRules.rules.nameFree],
-  calls: [GetPolisUcDef],
   input: actionInput({
     polisId: ProjectState.entries.polisId,
     name: ProjectInputFields.name,
@@ -39,4 +38,12 @@ export const CreateProjectUcDef = UseCaseDef.define({
     ProjectErrors.NAME_TAKEN,
   ],
   emits: [],
+} as const;
+
+export const CreateProjectUcDef = UseCaseDef.define({
+  ...CREATE_PROJECT,
+  calls: [GetPolisUcDef],
 });
+
+/** Та же операция в договоре для других приложений: соседей он не знает. */
+export const ExternalCreateProjectUcDef = UseCaseDef.define(CREATE_PROJECT);

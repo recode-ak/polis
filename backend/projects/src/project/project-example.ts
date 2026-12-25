@@ -142,7 +142,7 @@ export class ProjectExamples {
     }
   }
 
-  /** Ход стадий — ведущего, приёмка — руководителя. */
+  /** Ход стадий — руководителя проекта, приёмка — руководителя компании. */
   private static create(
     example: Example,
     { leader }: Company,

@@ -19,7 +19,7 @@
 ## Свойства
 
 - `type`: command
-- `callers`: user
+- `callers`: user, system
 - `policy`: `canLead` — Руководитель компании; отказ: «Это может только руководитель этой компании.»
 
 ### `input`

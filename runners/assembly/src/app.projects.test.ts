@@ -216,7 +216,7 @@ describe('App: projects → polis, user', () => {
     expect(denied[1]).toMatchObject(lead);
     expect(denied[2]).toMatchObject({
       denyMessage:
-        'Это может только руководитель этой компании или ведущий проекта.',
+        'Это может только руководитель этой компании или руководитель проекта.',
     });
   });
 

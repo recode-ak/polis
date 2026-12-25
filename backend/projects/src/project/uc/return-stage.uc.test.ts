@@ -72,7 +72,7 @@ describe('ReturnStageUc', () => {
     expect(expectErr(res, 'PROJECT_NOT_FOUND').payload).toEqual({ projectId });
   });
 
-  it('ведущий сам не вернёт — отказ права', async () => {
+  it('руководитель проекта сам не вернёт — отказ права', async () => {
     stand.seed('submitted');
     const res = await giveBack(VERA);
     expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({

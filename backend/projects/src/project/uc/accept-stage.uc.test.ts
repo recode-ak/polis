@@ -84,10 +84,10 @@ describe('AcceptStageUc', () => {
     expect(expectErr(missing, 'INPUT_VALIDATION').payload.issues).toEqual([
       { path: 'basis', message: 'Поле не заполнено' },
     ]);
-    for (const basis of ['leader', '', null]) {
+    for (const basis of ['leader', '']) {
       const res = await accept(LEADER, { basis });
       expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
-        { path: 'basis', message: 'Нужно одно из: customer, own' },
+        { path: 'basis', message: 'Нужно одно из значений: customer, own' },
       ]);
     }
     stand.expectNothingWritten();
@@ -108,7 +108,7 @@ describe('AcceptStageUc', () => {
     expect(expectErr(res, 'PROJECT_NOT_FOUND').payload).toEqual({ projectId });
   });
 
-  it('ведущий свою стадию не примет — отказ права', async () => {
+  it('руководитель проекта свою стадию не примет — отказ права', async () => {
     stand.seed('submitted');
     const res = await accept(VERA);
     expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({

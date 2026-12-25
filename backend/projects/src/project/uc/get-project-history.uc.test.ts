@@ -37,7 +37,7 @@ function seedMoved() {
 }
 
 describe('GetProjectHistoryUc', () => {
-  it('гость видит записи по порядку: люди — с именами, ведущий — тоже', async () => {
+  it('гость видит записи по порядку: люди — с именами, руководитель проекта — тоже', async () => {
     stand.seed();
 
     expect(expectOk(await get()).records).toEqual([
@@ -63,7 +63,7 @@ describe('GetProjectHistoryUc', () => {
     ]);
   });
 
-  it('смена ведущего: новый и прежний — с именами; правка — было и стало', async () => {
+  it('смена руководителя проекта: новый и прежний — с именами; правка — было и стало', async () => {
     stand.seed();
     const said = { reason: 'так' };
     stand.given(

@@ -14,7 +14,7 @@ export const GrantVoiceUcDef = UseCaseDef.define({
     'Даёт голос члену компании; основание говорит, за что. День и автор записи — от системы, запись видна всем и остаётся в истории.',
   type: 'command',
   aggregate: PolisArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
   policy: PolisPolicy.rules.canLead,
   input: actionInput({

@@ -18,7 +18,7 @@
 ## Свойства
 
 - `type`: command
-- `callers`: user
+- `callers`: user, system
 - `policy`: `canLeave` — Член компании; отказ: «Не член компании.»
 
 ### `input`

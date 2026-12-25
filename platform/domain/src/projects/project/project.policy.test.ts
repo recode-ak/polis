@@ -53,7 +53,7 @@ describe('ProjectPolicy.canLead', () => {
 });
 
 describe('ProjectPolicy.canManage', () => {
-  it('руководитель и ведущий-член — можно', () => {
+  it('руководитель компании и руководитель проекта, её член, — можно', () => {
     const ctx = { company: company(VERA), project };
     for (const uuid of [LEADER, VERA]) {
       expect(canManage.evaluate({ uuid }, ctx)).toEqual(allowed);
@@ -61,7 +61,7 @@ describe('ProjectPolicy.canManage', () => {
   });
 
   it.each([
-    ['ведущий, который вышел из компании', VERA, company(OLEG)],
+    ['руководитель проекта, который вышел из компании', VERA, company(OLEG)],
     ['член компании, который проект не ведёт', OLEG, company(VERA, OLEG)],
   ])('%s — отказ правилом canManage', (_, uuid, of) => {
     expect(
@@ -70,7 +70,7 @@ describe('ProjectPolicy.canManage', () => {
   });
 });
 
-describe('права после смены ведущего', () => {
+describe('права после смены руководителя проекта', () => {
   const ALIEN = testUuid('stranger');
   const SAULE = testUuid('saule');
   /** Вела Вера, теперь ведёт Олег; запись 2 — Веры, запись 3 — о смене. */
@@ -94,19 +94,25 @@ describe('права после смены ведущего', () => {
   const all = company(VERA, OLEG, SAULE);
 
   it.each([
-    ['руководитель', LEADER, all, true, true],
-    ['ведущий', OLEG, all, false, true],
-    ['бывший ведущий', VERA, all, false, false],
+    ['руководитель компании', LEADER, all, true, true],
+    ['руководитель проекта', OLEG, all, false, true],
+    ['бывший руководитель проекта', VERA, all, false, false],
     ['член компании', SAULE, all, false, false],
     ['посторонний', ALIEN, all, false, false],
-    ['ведущий, который вышел', OLEG, company(VERA, SAULE), false, false],
+    [
+      'руководитель проекта, который вышел',
+      OLEG,
+      company(VERA, SAULE),
+      false,
+      false,
+    ],
   ])('%s', (_, uuid, of, lead, manage) => {
     const ctx = { company: of, project: handed };
     expect(canLead.evaluate({ uuid }, ctx).allowed).toBe(lead);
     expect(canManage.evaluate({ uuid }, ctx).allowed).toBe(manage);
   });
 
-  it('свою запись исправит и бывший ведущий, новый прежнюю — нет', () => {
+  it('свою запись исправит и бывший руководитель проекта, новый прежнюю — нет', () => {
     const may = (uuid: string, record: number) =>
       ProjectPolicy.rules.canCorrect.evaluate(
         { uuid },

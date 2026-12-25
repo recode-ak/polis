@@ -2,19 +2,6 @@ import { TextFields, TextLimits } from '@polis/kernel';
 import { BaseEntityFields, F } from 'dmg-core';
 import * as v from 'valibot';
 
-/**
- * Одно из названных значений, которое вводит человек. Не `F.picklist`: у того
- * отказ — английский текст библиотеки.
- */
-const choice = <const T extends readonly [string, ...string[]]>(
-  options: T,
-  label: string,
-) =>
-  v.pipe(
-    v.picklist(options, `Нужно одно из: ${options.join(', ')}`),
-    v.description(label),
-  );
-
 /** Поля любой записи; день и автора ставит система. */
 const RecordFields = {
   no: F.int('Номер записи в истории проекта'),
@@ -46,7 +33,7 @@ const CreatedVo = v.strictObject({
   ...RecordFields,
   name: TextFields.line('Имя проекта'),
   result: TextFields.block('Результат проекта'),
-  managerId: F.uuid('ведущего проекта'),
+  managerId: F.uuid('руководителя проекта'),
   customer,
   due,
 });
@@ -79,7 +66,7 @@ const ChangedVo = v.strictObject({
 const ManagerAssignedVo = v.strictObject({
   kind: v.pipe(
     v.literal('managerAssigned'),
-    v.description('Вид: ведущего сменили'),
+    v.description('Вид: сменили руководителя проекта'),
   ),
   ...RecordFields,
   managerId: CreatedVo.entries.managerId,
@@ -212,7 +199,7 @@ const StageReturnedVo = v.strictObject({
 });
 
 /** Какие слова записи исправляют. */
-const wordsField = choice(
+const wordsField = F.picklist(
   ['reason', 'ready', 'where', 'words'],
   'Какие слова записи: причина, что готово, где посмотреть, слова приёмки или возврата',
 );
@@ -381,7 +368,7 @@ export const StageState = F.picklist(
 export type StageState = v.InferOutput<typeof StageState>;
 
 /** Как приняли — для контрактов операций: в записи это имя заказчика. */
-export const AcceptanceBasis = choice(
+export const AcceptanceBasis = F.picklist(
   ['customer', 'own'],
   'Как приняли: customer — со слов заказчика, own — проверили сами. Говорит принявший, система не проверяет',
 );

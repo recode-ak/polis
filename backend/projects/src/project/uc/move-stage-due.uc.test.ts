@@ -32,7 +32,7 @@ const move = (by = VERA, input: object = {}) =>
   uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
 
 describe('MoveStageDueUc', () => {
-  it('ведущий назвал срок: день, причина, автор и день записи', async () => {
+  it('руководитель проекта назвал срок: день, причина, автор и день записи', async () => {
     stand.seed();
 
     expect(expectOk(await move())).toEqual({});
@@ -117,7 +117,7 @@ describe('MoveStageDueUc', () => {
     const res = await move(OLEG);
     expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
       denyMessage:
-        'Это может только руководитель этой компании или ведущий проекта.',
+        'Это может только руководитель этой компании или руководитель проекта.',
     });
     stand.expectNothingWritten();
   });

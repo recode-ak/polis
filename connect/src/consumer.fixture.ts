@@ -1,6 +1,14 @@
-import { GuestCaller, type Identified } from 'dmg-core';
+import {
+  type AnyUseCaseDef,
+  type Caller,
+  GuestCaller,
+  type Identified,
+  ok,
+  UserCaller,
+} from 'dmg-core';
 import { ApiApp, type AppMode } from 'dmg-core/app';
 import { testAppContext, testTrace } from 'dmg-core/testing';
+import { createDeskModule, DeskModuleDef, PassUcDef } from './desk.fixture';
 import { labor, type OpenPolisSource, polis, projects } from './index';
 import {
   GetProjectWorkUcDef,
@@ -23,18 +31,45 @@ import {
 
 const guest = new GuestCaller<Identified>();
 
-/** Приложение-потребитель: спрашивает компанию гостем, как бот. */
+/**
+ * Приложение-потребитель: спрашивает компанию гостем, как бот; действует —
+ * напрямую и своей операцией.
+ */
 export function consumer(source: OpenPolisSource, mode: AppMode = 'test') {
-  const { app, logs, oplog, setNow } = testAppContext({ mode });
+  const { app, logs, oplog, published, setNow } = testAppContext({ mode });
   const api = new ApiApp<Identified>(app, [
     polis(source),
     projects(source),
     labor(source),
+    { def: DeskModuleDef, create: createDeskModule },
   ]);
+  const by = (uuid?: string): Caller<Identified> =>
+    uuid === undefined ? guest : new UserCaller({ uuid });
   return {
     logs,
     operations: oplog.records,
+    /** Что дошло до шины приложения. */
+    published,
     setNow,
+    /** Операция по имени — от человека напрямую; `uuid` не назван — гость. */
+    ask: (module: string, uc: string, input: object, uuid?: string) =>
+      api.dispatchByName<AnyUseCaseDef>(
+        module,
+        { uc, input } as never,
+        by(uuid),
+        testTrace(),
+      ),
+    /** То же — из операции приложения, которую позвал этот человек. */
+    pass: async (module: string, uc: string, input: object, uuid?: string) => {
+      const command = PassUcDef.command(JSON.stringify({ module, uc, input }));
+      const res = await api.dispatch(
+        DeskModuleDef,
+        command,
+        by(uuid),
+        testTrace(),
+      );
+      return res.ok ? ok(JSON.parse(res.value) as unknown) : res;
+    },
     polis: (input: { polisId: string } | { name: string }) =>
       api.dispatch(
         PolisModuleDef,

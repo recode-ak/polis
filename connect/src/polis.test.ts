@@ -1,22 +1,22 @@
 import { expect, it } from 'bun:test';
+import { PolisModuleDef as InnerModuleDef } from '@polis/domain/polis/contract';
 import { PolisModuleDef } from './polis';
 
 // Состояние polis внешний модуль не показывает: он описан для чужих сборок.
 
-it('договор: внешний модуль, три чтения, никого не зовёт; все — с экрана', () => {
+it('договор: внешний модуль, никого не зовёт; открыто всё с экрана, кроме регистрации', () => {
   const { external, dependsOn, useCases } = PolisModuleDef;
 
   expect({ external, dependsOn }).toEqual({ external: true, dependsOn: [] });
-  expect(
-    useCases.map(({ name, type, visible, calls }) => ({
+  const inner = InnerModuleDef.useCases
+    .map(({ name }) => String(name))
+    .filter((name) => name !== 'registerPolis');
+  expect(useCases.map(({ name }) => String(name)).sort()).toEqual(inner.sort());
+  for (const { name, visible, calls } of useCases) {
+    expect({ name, visible, calls }).toEqual({
       name,
-      type,
-      visible,
-      calls,
-    })),
-  ).toEqual([
-    { name: 'getPolis', type: 'query', visible: true, calls: [] },
-    { name: 'getPolisHistory', type: 'query', visible: true, calls: [] },
-    { name: 'listPolises', type: 'query', visible: true, calls: [] },
-  ]);
+      visible: true,
+      calls: [],
+    });
+  }
 });

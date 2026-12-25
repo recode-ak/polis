@@ -14,7 +14,7 @@ export const RevokeVoiceUcDef = UseCaseDef.define({
     'Снимает голос; человек остаётся членом. Основание, день и автор видны всем и остаются в истории.',
   type: 'command',
   aggregate: PolisArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
   policy: PolisPolicy.rules.canLead,
   input: actionInput({

@@ -39,7 +39,7 @@ const issuesOf = async (input: object) =>
   expectErr(await add(VERA, input), 'INPUT_VALIDATION').payload.issues;
 
 describe('AddStageUc', () => {
-  it('ведущий добавил — номер в ответе, автор и день от системы, место названо', async () => {
+  it('руководитель проекта добавил — номер в ответе, автор и день от системы, место названо', async () => {
     stand.seed();
 
     expect(expectOk(await add())).toEqual({ stage: 2 });
@@ -83,7 +83,7 @@ describe('AddStageUc', () => {
     stand.expectNothingWritten();
   });
 
-  it('ведущий вышел из компании — отказ права; руководитель может', async () => {
+  it('руководитель проекта вышел из компании — отказ права; руководитель компании может', async () => {
     stand.seed();
     stand.members(LEADER, OLEG);
     expectErr(await add(VERA), 'ACCESS_DENIED');

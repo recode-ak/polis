@@ -10,10 +10,10 @@ export const SetVoicePathUcDef = UseCaseDef.define({
   name: 'setVoicePath',
   label: 'Записать путь к голосу',
   description:
-    'Записывает, как в компании получают голос. Действует со дня записи; прежняя редакция остаётся в истории и видна всем.',
+    'Записывает, как в компании получают голос. Действует со дня записи; прежняя редакция, день и автор остаются в истории и видны всем.',
   type: 'command',
   aggregate: PolisArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
   policy: PolisPolicy.rules.canLead,
   input: actionInput({

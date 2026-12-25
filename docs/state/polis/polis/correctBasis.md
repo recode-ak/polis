@@ -16,7 +16,7 @@
 ## Свойства
 
 - `type`: command
-- `callers`: user
+- `callers`: user, system
 - `policy`: `canCorrect` — Автор записи; отказ: «Исправить можно только своё основание.»
 
 ### `input`

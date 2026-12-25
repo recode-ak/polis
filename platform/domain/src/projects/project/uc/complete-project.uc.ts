@@ -8,17 +8,16 @@ import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
 import { ProjectState } from '../project.state';
 
-export const CompleteProjectUcDef = UseCaseDef.define({
+const COMPLETE_PROJECT = {
   name: 'completeProject',
   label: 'Закрыть проект выполненным',
   description:
     'Закрывает проект насовсем, когда в плане есть стадии и приняты все; убранные и разделённые видны рядом. Открыть снова нельзя: после закрытия исправляют только слова записей. Имя остаётся за проектом. День и автор видны всем и остаются в истории.',
   type: 'command',
   aggregate: ProjectArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canLead,
-  calls: [GetPolisUcDef],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
   }),
@@ -30,4 +29,12 @@ export const CompleteProjectUcDef = UseCaseDef.define({
     ProjectErrors.STAGES_NOT_ACCEPTED,
   ],
   emits: [ProjectEvents.completed],
+} as const;
+
+export const CompleteProjectUcDef = UseCaseDef.define({
+  ...COMPLETE_PROJECT,
+  calls: [GetPolisUcDef],
 });
+
+/** Та же операция в договоре для других приложений: соседей он не знает. */
+export const ExternalCompleteProjectUcDef = UseCaseDef.define(COMPLETE_PROJECT);

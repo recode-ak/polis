@@ -74,7 +74,7 @@ describe('polis({ url, app }) — живой сервис', () => {
   it('проекты и работа: заведённые у сервиса и те же в памяти отвечают одинаково', async () => {
     const lead = (uc: string, input: object, module = 'projects') =>
       service.act(ANNA, uc, input, module);
-    /** Ведущий: план и ход стадий — его. */
+    /** Руководитель проекта: план и ход стадий — его. */
     const work = (uc: string, input: object) =>
       service.act(BORIS, uc, input, 'projects');
     const member = { polisId, personId: BORIS, voice: false, basis: 'Пример' };

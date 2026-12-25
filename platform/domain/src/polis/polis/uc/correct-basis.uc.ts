@@ -14,7 +14,7 @@ export const CorrectBasisUcDef = UseCaseDef.define({
     'Меняет слова основания в своей записи: чужое не исправить, даже руководителю. Прежние слова и день исправления остаются в истории и видны всем.',
   type: 'command',
   aggregate: PolisArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
   policy: PolisPolicy.rules.canCorrect,
   input: actionInput({

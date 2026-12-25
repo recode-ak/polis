@@ -9,18 +9,17 @@ import { PolisPolicy } from '../polis.policy';
 import { PolisRules } from '../polis.rules';
 import { PolisFields, PolisInputFields, PolisState } from '../polis.state';
 
-export const AcceptMemberUcDef = UseCaseDef.define({
+const ACCEPT_MEMBER = {
   name: 'acceptMember',
   label: 'Принять человека',
   description:
-    'Принимает человека в компанию, сразу с голосом или без него; основание говорит, за что. Имя, день, автор и основание видны всем и остаются в истории, даже когда человек уйдёт. Сервис людей не ответил, а раньше polis этого человека не видел, — отказ SERVICE_UNAVAILABLE: не принят, ничего не записано, повторить можно.',
+    'Принимает человека в компанию, сразу с голосом или без него; основание говорит, за что. Имя, день, автор и основание видны всем и остаются в истории, даже когда человек уйдёт. Сервис людей не ответил, а раньше polis этого человека не видел, — отказ SERVICE_UNAVAILABLE, где `service` — «user»: не принят, ничего не записано, повторить можно.',
   type: 'command',
   aggregate: PolisArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
   policy: PolisPolicy.rules.canLead,
   rules: [PolisRules.rules.personKnown],
-  calls: [GetUsersByIdsUcDef],
   input: actionInput({
     polisId: PolisState.entries.uuid,
     personId: PolisFields.personId,
@@ -34,4 +33,12 @@ export const AcceptMemberUcDef = UseCaseDef.define({
     PolisErrors.ALREADY_MEMBER,
   ],
   emits: [PolisEvents.memberAccepted],
+} as const;
+
+export const AcceptMemberUcDef = UseCaseDef.define({
+  ...ACCEPT_MEMBER,
+  calls: [GetUsersByIdsUcDef],
 });
+
+/** Та же операция в договоре для других приложений: соседей он не знает. */
+export const ExternalAcceptMemberUcDef = UseCaseDef.define(ACCEPT_MEMBER);

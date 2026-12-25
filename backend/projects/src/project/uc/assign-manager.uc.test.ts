@@ -54,7 +54,7 @@ describe('AssignManagerUc', () => {
     expect(stand.ctx.published).toEqual([]);
   });
 
-  it('ведущего, который вышел, меняют так же', async () => {
+  it('руководителя проекта, который вышел, меняют так же', async () => {
     stand.seed();
     stand.members(LEADER, OLEG);
     expectOk(await assign());
@@ -81,7 +81,7 @@ describe('AssignManagerUc', () => {
     expect(expectErr(res, 'PROJECT_NOT_FOUND').payload).toEqual({ projectId });
   });
 
-  it('ведущий сам себя не сменит — отказ права', async () => {
+  it('руководитель проекта сам себя не сменит — отказ права', async () => {
     stand.seed();
     const res = await assign(VERA);
     expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({

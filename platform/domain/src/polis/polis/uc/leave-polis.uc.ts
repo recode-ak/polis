@@ -15,7 +15,7 @@ export const LeavePolisUcDef = UseCaseDef.define({
     'Вызывающий выходит сам, согласие руководителя не нужно; причина — по желанию. Имя, даты и основания остаются в истории и видны всем.',
   type: 'command',
   aggregate: PolisArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
   policy: PolisPolicy.rules.canLeave,
   input: actionInput({

@@ -31,7 +31,7 @@ const remove = (by = VERA, input: object = {}) =>
   uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
 
 describe('RemoveStageUc', () => {
-  it('ведущий убрал: причина, автор и день; в плане её нет', async () => {
+  it('руководитель проекта убрал: причина, автор и день; в плане её нет', async () => {
     stand.seed();
 
     expect(expectOk(await remove())).toEqual({});
@@ -77,7 +77,7 @@ describe('RemoveStageUc', () => {
     const res = await remove(OLEG);
     expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
       denyMessage:
-        'Это может только руководитель этой компании или ведущий проекта.',
+        'Это может только руководитель этой компании или руководитель проекта.',
     });
     stand.expectNothingWritten();
   });

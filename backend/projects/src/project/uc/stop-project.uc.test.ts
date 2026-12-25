@@ -69,7 +69,7 @@ describe('StopProjectUc', () => {
     expect(expectErr(res, 'PROJECT_NOT_FOUND').payload).toEqual({ projectId });
   });
 
-  it('ведущий сам не остановит — отказ права', async () => {
+  it('руководитель проекта сам не остановит — отказ права', async () => {
     stand.seed();
     const res = await stop(VERA);
     expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({

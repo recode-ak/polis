@@ -1,7 +1,10 @@
 import { ModuleDef } from 'dmg-core';
 import { UserModuleDef } from '../user/contract';
 import { PolisArDef } from './polis/polis.ar';
-import { AcceptMemberUcDef } from './polis/uc/accept-member.uc';
+import {
+  AcceptMemberUcDef,
+  ExternalAcceptMemberUcDef,
+} from './polis/uc/accept-member.uc';
 import { CorrectBasisUcDef } from './polis/uc/correct-basis.uc';
 import { DescribePolisUcDef } from './polis/uc/describe-polis.uc';
 import { ExcludeMemberUcDef } from './polis/uc/exclude-member.uc';
@@ -60,18 +63,28 @@ export const PolisModuleDef = ModuleDef.define({
 });
 
 /**
- * Договор модуля для других приложений: только чтение. Подпись называет
+ * Договор модуля для других приложений: чтения и действия, кроме
+ * регистрации. Подпись называет
  * продукт — граф приложения пишет лишь «внешний модуль».
  */
 export const ExternalPolisModuleDef = ModuleDef.define({
   name: PolisModuleDef.name,
   label: 'Полис (open-polis)',
   description:
-    'Компания, её руководитель, члены, голос, путь к нему и история — для чтения. Заводят и правят компании в open-polis.',
+    'Компания, её руководитель, члены, голос, путь к нему и история: прочитать и изменить от имени человека, право проверяет open-polis. Регистрируют компанию только там.',
   external: true,
   dependsOn: [],
   aggregates: [PolisArDef],
   useCases: [
+    SetVoicePathUcDef,
+    RenamePolisUcDef,
+    DescribePolisUcDef,
+    ExternalAcceptMemberUcDef,
+    GrantVoiceUcDef,
+    RevokeVoiceUcDef,
+    ExcludeMemberUcDef,
+    LeavePolisUcDef,
+    CorrectBasisUcDef,
     ExternalGetPolisUcDef,
     ExternalGetPolisHistoryUcDef,
     ExternalListPolisesUcDef,

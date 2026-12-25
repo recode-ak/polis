@@ -48,7 +48,7 @@ describe('CompleteProjectUc', () => {
     expect(expectErr(res, 'PROJECT_NOT_FOUND').payload).toEqual({ projectId });
   });
 
-  it('ведущий сам не закроет — отказ права', async () => {
+  it('руководитель проекта сам не закроет — отказ права', async () => {
     stand.seed('accepted');
     const res = await complete(VERA);
     expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({

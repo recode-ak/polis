@@ -11,10 +11,10 @@ export const RenamePolisUcDef = UseCaseDef.define({
   name: 'renamePolis',
   label: 'Сменить имя компании',
   description:
-    'Даёт компании новое имя. Прежнее видно всем в истории и остаётся за компанией: другая его не возьмёт, а сама она может вернуть.',
+    'Даёт компании новое имя. Прежнее остаётся за компанией: другая его не возьмёт, а сама она может вернуть. Прежнее имя, день и автор видны всем в истории.',
   type: 'command',
   aggregate: PolisArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
   policy: PolisPolicy.rules.canLead,
   rules: [PolisRules.rules.nameFree],

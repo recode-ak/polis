@@ -38,7 +38,7 @@ const split = (by = VERA, input: object = {}) =>
   uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
 
 describe('SplitStageUc', () => {
-  it('ведущий разделил: номера частей в ответе, причина, автор и день', async () => {
+  it('руководитель проекта разделил: номера частей в ответе, причина, автор и день', async () => {
     stand.seed();
 
     expect(expectOk(await split())).toEqual({ stages: [2, 3] });
@@ -89,7 +89,7 @@ describe('SplitStageUc', () => {
     const res = await split(OLEG);
     expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
       denyMessage:
-        'Это может только руководитель этой компании или ведущий проекта.',
+        'Это может только руководитель этой компании или руководитель проекта.',
     });
     stand.expectNothingWritten();
   });

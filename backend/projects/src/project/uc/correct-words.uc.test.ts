@@ -55,7 +55,7 @@ describe('CorrectWordsUc', () => {
     expect(stand.ctx.published).toEqual([]);
   });
 
-  it('руководитель, не ведущий, исправил свою приёмку: автор записи — он', async () => {
+  it('руководитель компании исправил свою приёмку: автор записи — он', async () => {
     stand.seed('accepted');
 
     const own = { record: 5, field: 'words', text: 'да, принято' };
@@ -110,7 +110,7 @@ describe('CorrectWordsUc', () => {
     expect(expectErr(other, 'INPUT_VALIDATION').payload.issues).toEqual([
       {
         path: 'field',
-        message: 'Нужно одно из: reason, ready, where, words',
+        message: 'Нужно одно из значений: reason, ready, where, words',
       },
     ]);
     const { field: _, ...unsaid } = VALID;

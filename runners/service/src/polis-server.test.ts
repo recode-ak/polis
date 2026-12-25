@@ -196,6 +196,36 @@ describe('чтения проектов и работы', () => {
   });
 });
 
+describe('действия', () => {
+  it('человек меняет свой проект по сети: запись — в файле, в журнале — он и приложение', async () => {
+    const { raw } = live();
+    const said = { projectId, due: '2027-06-01', reason: 'Добавили оплату' };
+
+    expect(await raw('projects', 'changeProject', said)).toEqual({
+      ok: true,
+      value: {},
+    });
+
+    const [project] = await Bun.file(
+      dir().file('projects.project.json'),
+    ).json();
+    expect(project.records.at(-1)).toMatchObject({
+      kind: 'changed',
+      by: BORIS,
+      due: '2027-06-01',
+    });
+    const [day] = await Array.fromAsync(
+      new Bun.Glob('oplog/*.jsonl').scan({ cwd: dir().path }),
+    );
+    const lines = (await Bun.file(dir().file(day ?? '')).text()).trim();
+    expect(JSON.parse(lines.split('\n').at(-1) ?? '')).toMatchObject({
+      op: 'changeProject',
+      caller: { kind: 'user', subjectId: BORIS },
+      trace: { channel: { name: 'shop' } },
+    });
+  });
+});
+
 describe('сервис людей молчит — компания без имён', () => {
   const nameless = {
     leader: { personId: ANNA },
@@ -240,7 +270,7 @@ describe('сервис людей молчит — компания без им�
 describe('не открыто', () => {
   it.each([
     ['запись', 'polis', 'registerPolis', { name: 'Чужая' }],
-    ['новый проект', 'projects', 'createProject', {}],
+    ['открытые проекты', 'projects', 'listOpenProjects', {}],
     ['чей репозиторий', 'projects', 'findProjectsByRepos', { repos: [] }],
     ['скрыть запись', 'labor', 'hideWork', {}],
     ['приём сессии', 'artifacts', 'acceptSessionPart', {}],

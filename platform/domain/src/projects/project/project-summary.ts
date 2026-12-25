@@ -38,9 +38,9 @@ export const ProjectSummaryFields = {
   projectId: ProjectState.entries.uuid,
   name: ProjectFields.name,
   customer: ProjectFields.customer,
-  manager: v.pipe(PersonVo, v.description('Ведущий проекта')),
+  manager: v.pipe(PersonVo, v.description('Руководитель проекта')),
   managerLeft: F.boolean(
-    'Ведущий вышел из компании: менять проект он уже не может',
+    'Руководитель проекта вышел из компании: менять проект он уже не может',
   ),
   state: ProjectStanding,
   closed: v.pipe(

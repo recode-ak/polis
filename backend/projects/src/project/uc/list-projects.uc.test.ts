@@ -143,7 +143,7 @@ describe('ListProjectsUc', () => {
     );
   });
 
-  it('ведущий вышел из компании — это видно', async () => {
+  it('руководитель проекта вышел из компании — это видно', async () => {
     stand.seed();
     stand.members(LEADER);
     const [project] = expectOk(await list());

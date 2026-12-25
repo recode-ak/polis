@@ -139,7 +139,7 @@ describe('GetProjectUc', () => {
     expect(gone).toMatchObject({ state: 'removed', by: leader, ...path });
   });
 
-  it('начал не ведущий, вернул один, принял другой — всё на виду и после приёмки', async () => {
+  it('начал не руководитель проекта, вернул один, принял другой — всё на виду и после приёмки', async () => {
     stand.seed();
     const done = { stage: 1, ready: 'Текст', where: 'docs/a.md' };
     const [stage, reason] = [1, 'так'];
@@ -212,7 +212,7 @@ describe('GetProjectUc', () => {
     });
   });
 
-  it('ведущий вышел из компании — это видно', async () => {
+  it('руководитель проекта вышел из компании — это видно', async () => {
     stand.seed();
     stand.members(LEADER);
     const { manager, managerLeft } = expectOk(await get());

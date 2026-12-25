@@ -7,17 +7,16 @@ import { ProjectErrors } from '../project.errors';
 import { ProjectPolicy } from '../project.policy';
 import { ProjectState, StageFields, StageInputFields } from '../project.state';
 
-export const AddStageUcDef = UseCaseDef.define({
+const ADD_STAGE = {
   name: 'addStage',
   label: 'Добавить стадию',
   description:
     'Добавляет стадию в конец плана или перед названной: что будет готово и как это проверить — порознь. Срока нет — не назван. Номер стадии не меняется, по нему её называют остальные действия. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать. День последнего хода от правки плана не меняется.',
   type: 'command',
   aggregate: ProjectArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canManage,
-  calls: [GetPolisUcDef],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     name: StageInputFields.name,
@@ -34,4 +33,12 @@ export const AddStageUcDef = UseCaseDef.define({
     ProjectErrors.STAGE_NOT_FOUND,
   ],
   emits: [],
+} as const;
+
+export const AddStageUcDef = UseCaseDef.define({
+  ...ADD_STAGE,
+  calls: [GetPolisUcDef],
 });
+
+/** Та же операция в договоре для других приложений: соседей он не знает. */
+export const ExternalAddStageUcDef = UseCaseDef.define(ADD_STAGE);
