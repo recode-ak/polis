@@ -193,10 +193,10 @@ describe('команда агента', () => {
     return { code, said: out.slice(mark ? 1 : 0), err: err.join('\n'), mark };
   }
 
-  it('одна строка — метка и ответ: проект по каталогу, его имя — как у polis', async () => {
+  it('одна строка — метка и ответ: проект по каталогу, единственная идущая стадия — и в метке', async () => {
     expect(await polis('/w/zavod/src', 'work', 'Печь греет.')).toEqual({
       code: 0,
-      mark: { v: 1, at: AT, project: ZAVOD, text: 'Печь греет.' },
+      mark: { v: 1, at: AT, project: ZAVOD, stage: 5, text: 'Печь греет.' },
       said: [`записано: ${ZAVOD}, стадия 5 «Цех»`],
       err: '',
     });

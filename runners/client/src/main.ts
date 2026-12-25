@@ -335,18 +335,21 @@ class AgentDesk {
         : ': нужен номер';
       return this.refuse(`у ${project} нет стадии «${stage}»${hint}`);
     }
+    // Что показано агенту, то и записано: polis судил бы по дню начала работы.
+    const shown = named ? [named] : (stages?.filter(isRunning) ?? []);
+    const [only] = shown.length === 1 ? shown : [];
     const mark = {
       v: 1,
       at: now(),
       project,
       explicit: said.project === undefined ? undefined : true,
-      stage: stage === undefined ? undefined : Number(stage),
+      stage: only?.stage ?? (stage === undefined ? undefined : Number(stage)),
       text: said.text.trim(),
       blocker: said.blocker?.trim() || undefined,
     };
     log(`polis-work ${JSON.stringify(mark)}`);
     const place = stages
-      ? placeOf(named ? [named] : stages.filter(isRunning))
+      ? placeOf(shown)
       : `${stage ? `, стадия ${stage}` : ''} — ${why}, проверю позже`;
     log(`записано: ${project}${place}`);
     return 0;

@@ -1001,7 +1001,7 @@ describe('процессом', () => {
       expect(mark).toStartWith('polis-work {"v":1,"at":');
       const { at: when, ...written } = JSON.parse(mark.slice(11));
       expect(Math.abs(Date.now() - when)).toBeLessThan(MINUTE);
-      expect(written).toEqual({ v: 1, project: PROJECT, text });
+      expect(written).toEqual({ v: 1, project: PROJECT, stage: 1, text });
       expect(rest).toEqual([`записано: ${PROJECT}, стадия 1 «Вход»`, '']);
 
       const wrong = await run(['work', text, '--project', 'завод'], cwd);
