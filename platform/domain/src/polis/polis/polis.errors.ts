@@ -5,8 +5,9 @@ import { PolisFields } from './polis.state';
 export const PolisErrors = ErrorDef.define('POLIS', {
   NOT_FOUND: {
     kind: 'not_found',
-    label: 'Компании нет',
-    description: 'Компании с таким идентификатором или именем нет.',
+    label: 'Полиса нет',
+    description:
+      'Полиса с таким идентификатором нет; по имени находится только компания, что стоит сама.',
     payload: v.object({
       polisId: v.optional(F.uuid('компании')),
       name: v.optional(PolisFields.name),
@@ -16,7 +17,7 @@ export const PolisErrors = ErrorDef.define('POLIS', {
     kind: 'conflict',
     label: 'Имя занято',
     description:
-      'Имя стоит у другой компании или стояло раньше: оставленное имя остаётся за ней. Регистр и лишние пробелы не в счёт.',
+      'Имя стоит у другого полиса внутри того же родителя или стояло раньше: оставленное имя остаётся за ним. Компании, что стоят сами, сверяются между собой. Регистр и лишние пробелы не в счёт.',
     payload: v.object({ name: PolisFields.name }),
   },
   PLACE_FORBIDDEN: {

@@ -3,7 +3,7 @@ import type { PolisAr } from './polis.ar';
 import type { PolisPlace } from './polis.ar.types';
 import { PolisErrors } from './polis.errors';
 
-/** Имя, которое хотят взять, и остальные компании. */
+/** Имя, которое хотят взять, и остальные полисы того же родителя. */
 export type PolisNameCtx = {
   readonly name: string;
   readonly others: readonly ReadonlyAr<PolisAr>[];
@@ -13,7 +13,7 @@ const nameFree = DomainRuleDef.define({
   name: 'nameFree',
   label: 'Имя свободно',
   description:
-    'Имени нет и не было ни у одной другой компании; регистр и лишние пробелы не в счёт.',
+    'Имени нет и не было ни у одного другого полиса внутри того же родителя, у компании, что стоит сама, — ни у одной такой же; регистр и лишние пробелы не в счёт.',
   error: PolisErrors.NAME_TAKEN,
   check: ({ name, others }: PolisNameCtx) =>
     others.some((polis) => polis.hasHeldName(name))

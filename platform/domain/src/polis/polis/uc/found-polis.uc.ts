@@ -1,0 +1,54 @@
+import { actionInput } from '@polis/kernel';
+import { F, UseCaseDef } from 'dmg-core';
+import * as v from 'valibot';
+import { GetUsersByIdsUcDef } from '../../../user/contract';
+import { PolisArDef } from '../polis.ar';
+import { PolisErrors } from '../polis.errors';
+import { PolisEvents } from '../polis.events';
+import { PolisPolicy } from '../polis.policy';
+import { PolisRules } from '../polis.rules';
+import {
+  FoundingFields,
+  PolisInputFields,
+  PolisKind,
+  PolisState,
+} from '../polis.state';
+
+/** Право — над родителем: заводит его организатор. */
+export const FoundPolisUcDef = UseCaseDef.define({
+  name: 'foundPolis',
+  label: 'Завести полис внутри',
+  description:
+    'Заводит полис внутри другого: проект или отдел — внутри любого, компанию — только внутри компании. Заводит организатор родителя. Руководитель — кого назвали: он организатор и член с голосом; другие названные организаторы — тоже члены с голосом. Вызывающий сам собой в новый полис не входит, и прав в нём родитель не даёт. Вид и родитель потом не меняются. Имена, описание, даты и основания видны всем и остаются в истории. Сервис людей не ответил, а раньше polis кого-то из названных не видел, — отказ SERVICE_UNAVAILABLE, где `service` — «user»: ничего не записано, повторить можно.',
+  type: 'command',
+  aggregate: PolisArDef,
+  callers: ['user'],
+  visible: true,
+  policy: PolisPolicy.rules.canOrganize,
+  rules: [
+    PolisRules.rules.placeAllowed,
+    PolisRules.rules.nameFree,
+    PolisRules.rules.personKnown,
+  ],
+  input: actionInput({
+    parentId: F.uuid('полиса, внутри которого заводят'),
+    kind: PolisKind,
+    name: PolisInputFields.name,
+    description: v.optional(PolisInputFields.description),
+    ...FoundingFields,
+  }),
+  output: v.object({ polisId: PolisState.entries.uuid }),
+  errors: [
+    PolisErrors.NOT_FOUND,
+    PolisErrors.PLACE_FORBIDDEN,
+    PolisErrors.NAME_TAKEN,
+    PolisErrors.PERSON_UNKNOWN,
+  ],
+  emits: [
+    PolisEvents.registered,
+    PolisEvents.described,
+    PolisEvents.accepted,
+    PolisEvents.organizerAdded,
+  ],
+  calls: [GetUsersByIdsUcDef],
+});

@@ -1,6 +1,6 @@
 import { expect } from 'bun:test';
 import { EventMemory } from '@polis/be-app';
-import { PolisAr, PolisModuleDef } from '@polis/domain/polis';
+import { type CreatePolis, PolisAr, PolisModuleDef } from '@polis/domain/polis';
 import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
 import { CoreErrors, ok, UserCaller } from 'dmg-core';
 import { ModuleFacades } from 'dmg-core/app';
@@ -93,16 +93,31 @@ export class PolisUcStand {
   }
 
   /** Компания Нурболата, записанная раньше. */
-  seed(name = 'u7-dev', uuid = POLIS, at = T0): PolisAr {
+  seed(
+    name = 'u7-dev',
+    uuid = POLIS,
+    at = T0,
+    place?: CreatePolis['place'],
+  ): PolisAr {
     const polis = expectOk(
       PolisAr.create(
-        { uuid, name, leaderId: LEADER, basis: 'делаем приложения' },
+        { uuid, name, leaderId: LEADER, basis: 'делаем приложения', place },
         LEADER,
         at,
       ),
     );
     this.repo.seed(polis.snapshot());
     return polis;
+  }
+
+  /** Полис внутри u7-dev или названного; ведёт его тот же Нурболат. */
+  seedInside(
+    name: string,
+    kind: 'project' | 'department' | 'company' = 'department',
+    parent = { polisId: POLIS, name: 'u7-dev' },
+    at = T0,
+  ): PolisAr {
+    return this.seed(name, testUuid(name), at, { kind, parent });
   }
 
   /** Компания, куда Вера уже принята, — записанная раньше. */

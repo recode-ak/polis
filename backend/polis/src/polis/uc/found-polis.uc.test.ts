@@ -1,0 +1,156 @@
+import { beforeEach, describe, expect, it } from 'bun:test';
+import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
+import { FoundPolisUc } from './found-polis.uc';
+import {
+  as,
+  LEADER,
+  MARAT,
+  OLEG,
+  POLIS,
+  PolisUcStand,
+  T1,
+  VERA,
+} from './polis-uc.fixture';
+
+let stand: PolisUcStand;
+let uc: FoundPolisUc;
+beforeEach(() => {
+  stand = new PolisUcStand();
+  uc = new FoundPolisUc(stand.deps, stand.module);
+});
+
+/** Марат — организатор u7-dev, но не руководитель; ведёт новое Вера. */
+const VALID = {
+  ...{ parentId: POLIS, kind: 'project', name: 'U7 School' },
+  ...{ basis: 'учим людей', leaderId: VERA },
+} as const;
+
+const found = (input = {}, by = MARAT) =>
+  uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
+
+describe('FoundPolisUc', () => {
+  it('полис внутри: ведёт названный, заводящий в него не входит; события', async () => {
+    stand.seedOrganized();
+
+    const res = await found({ description: 'Курсы', organizerIds: [LEADER] });
+
+    const { polisId } = expectOk(res);
+    const polis = stand.repo.restoredOrThrow(polisId);
+    expect(polis.details()).toMatchObject({
+      ...{ name: 'U7 School', kind: 'project', parentId: POLIS },
+      ...{ since: T1, leaderId: VERA },
+      description: { text: 'Курсы', since: T1 },
+      members: [
+        { personId: VERA, voice: true, organizerSince: T1 },
+        { personId: LEADER, voice: true, organizerSince: T1 },
+      ],
+    });
+    expect(polis.isOrganizedBy(MARAT)).toBe(false);
+    const { basis } = VALID;
+    const said = { at: T1, by: MARAT };
+    const parent = { polisId: POLIS, name: 'u7-dev' };
+    expect(stand.ctx.published).toMatchObject([
+      {
+        ...{ aggregateId: polisId, name: 'polis.polis.registered' },
+        payload: {
+          ...{ ...said, no: 1, name: 'U7 School', personId: VERA },
+          ...{ polisKind: 'project', parent, basis },
+        },
+      },
+      { name: 'polis.polis.described', payload: said },
+      { name: 'polis.polis.accepted', payload: { ...said, basis } },
+      { name: 'polis.polis.organizerAdded', payload: { ...said, basis } },
+    ]);
+    expect(stand.repo.saved).toHaveLength(1);
+  });
+
+  it.each(['project', 'department'] as const)(
+    'внутри %s — проект и отдел можно, компанию — POLIS_PLACE_FORBIDDEN',
+    async (kind) => {
+      stand.seed();
+      const parentId = stand.seedInside('цех', kind).uuid;
+      const company = await found({ parentId, kind: 'company' }, LEADER);
+      expectErr(company, 'POLIS_PLACE_FORBIDDEN');
+      stand.expectNothingWritten();
+      expectOk(await found({ parentId }, LEADER));
+      const inner = { parentId, kind: 'department', name: 'смена' };
+      expectOk(await found(inner, LEADER));
+    },
+  );
+
+  it('компания внутри компании — можно', async () => {
+    stand.seed();
+    const { polisId } = expectOk(await found({ kind: 'company' }, LEADER));
+    const { kind, parentId } = stand.repo.restoredOrThrow(polisId);
+    expect({ kind, parentId }).toEqual({ kind: 'company', parentId: POLIS });
+  });
+
+  it('не организатор родителя: член, посторонний, организатор родителя выше — ACCESS_DENIED', async () => {
+    stand.seedOrganized();
+    const parentId = stand.seedInside('цех').uuid;
+    for (const res of [
+      await found({}, OLEG),
+      await found({}, testUuid('stranger')),
+      await found({ parentId }, MARAT),
+    ]) {
+      expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
+        rule: 'canOrganize',
+      });
+    }
+    stand.expectNothingWritten();
+  });
+
+  it('причины, родителя, руководителя нет, вид незнакомый — INPUT_VALIDATION', async () => {
+    stand.seedOrganized();
+    const rejected = [
+      [{ basis: undefined }, 'basis'],
+      [{ basis: ' ' }, 'basis'],
+      [{ parentId: undefined }, 'parentId'],
+      [{ leaderId: undefined }, 'leaderId'],
+      [{ kind: undefined }, 'kind'],
+      [{ kind: 'club' }, 'kind'],
+    ] as const;
+    for (const [input, path] of rejected) {
+      const issues = expectErr(await found(input), 'INPUT_VALIDATION').payload;
+      expect(issues).toMatchObject({ issues: [{ path }] });
+    }
+    stand.expectNothingWritten();
+  });
+
+  it('родителя такого нет — POLIS_NOT_FOUND', async () => {
+    const parentId = testUuid('missing');
+    const error = expectErr(await found({ parentId }), 'POLIS_NOT_FOUND');
+    expect(error.payload).toEqual({ polisId: parentId });
+    stand.expectNothingWritten();
+  });
+
+  it('имя у того же родителя, нынешнее или прежнее, — POLIS_NAME_TAKEN', async () => {
+    stand.seedOrganized();
+    const school = stand.seedInside('u7 school');
+    expectOk(school.rename('школа', LEADER, T1));
+    stand.repo.seed(school.snapshot());
+    for (const name of ['U7 School', 'Школа']) {
+      expectErr(await found({ name }), 'POLIS_NAME_TAKEN');
+    }
+    stand.expectNothingWritten();
+  });
+
+  it('имя у другого родителя, у компании и у самого родителя — не помеха', async () => {
+    stand.seedOrganized();
+    const gis = { polisId: testUuid('gis'), name: 'gis-expert' };
+    stand.seed(gis.name, gis.polisId);
+    stand.seedInside('u7 school', 'project', gis);
+    for (const name of ['U7 School', 'gis-expert', 'u7-dev']) {
+      expectOk(await found({ name }));
+    }
+  });
+
+  it('кого-то из названных сервис людей не знает — POLIS_PERSON_UNKNOWN', async () => {
+    stand.seedOrganized();
+    const res = await found({ organizerIds: [OLEG, LEADER] });
+    expect(expectErr(res, 'POLIS_PERSON_UNKNOWN').payload).toEqual({
+      personIds: [OLEG],
+    });
+    stand.expectNothingWritten();
+  });
+});

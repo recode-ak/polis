@@ -13,6 +13,10 @@ const RULE = 'canOrganize';
 
 /** Вход каждого действия организатора; Марат — второй организатор. */
 const INPUTS: Readonly<Record<string, object>> = {
+  foundPolis: {
+    ...{ parentId: POLIS, kind: 'project', name: 'U7 School' },
+    ...{ leaderId: NEW, basis },
+  },
   renamePolis: { name: 'u7' },
   describePolis: { description: 'Живём как полис' },
   setVoicePath: { text: 'Сдать стадию.' },
@@ -37,12 +41,18 @@ beforeEach(() => {
   stand.seedOrganized();
 });
 
-const act = (uc: string, by: string) =>
-  createPolisModule(stand.deps).dispatch(
-    { uc, input: { polisId: POLIS, ...INPUTS[uc] } } as never,
+/** Заводят внутри компании — она родитель; прочее — о ней самой. */
+const act = (uc: string, by: string) => {
+  const input = {
+    ...(uc !== 'foundPolis' && { polisId: POLIS }),
+    ...INPUTS[uc],
+  };
+  return createPolisModule(stand.deps).dispatch(
+    { uc, input } as never,
     as(by),
     TEST_TRACE,
   );
+};
 
 describe('действия организатора компании', () => {
   it('все действия, кроме регистрации, выхода и правки своих слов', () => {

@@ -15,5 +15,7 @@ export class PolisRepoFake
   findById = async (uuid: string) => this.restored(uuid);
   findAll = async () => this.where(() => true);
   findByName = async (name: string) =>
-    this.where(() => true).find((polis) => polis.hasHeldName(name));
+    this.where(() => true).find(
+      (polis) => polis.parentId === undefined && polis.hasHeldName(name),
+    );
 }

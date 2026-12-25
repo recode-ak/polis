@@ -16,7 +16,7 @@ import type { PolisDeps } from '../../polis.module';
 
 type Input = ParsedInputOf<typeof RegisterPolisUcDef>;
 
-/** Контекст правила `nameFree`. */
+/** Контекст правила `nameFree`: остальные — кто тоже стоит сам. */
 type Loaded = { readonly name: string; readonly others: readonly PolisAr[] };
 
 /** Контекст правила `personKnown`: названные, кого сервис людей не знает. */
@@ -34,7 +34,9 @@ export class RegisterPolisUc extends UseCaseFromDef<
   }
 
   protected async load({ name }: Input) {
-    return ok({ name, others: await this.resolve.polisRepo.findAll() });
+    const all = await this.resolve.polisRepo.findAll();
+    const others = all.filter(({ parentId }) => parentId === undefined);
+    return ok({ name, others });
   }
 
   protected override async fetch(

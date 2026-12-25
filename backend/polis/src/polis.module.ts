@@ -9,6 +9,7 @@ import { ChangeLeaderUc } from './polis/uc/change-leader.uc';
 import { CorrectBasisUc } from './polis/uc/correct-basis.uc';
 import { DescribePolisUc } from './polis/uc/describe-polis.uc';
 import { ExcludeMemberUc } from './polis/uc/exclude-member.uc';
+import { FoundPolisUc } from './polis/uc/found-polis.uc';
 import { GetPolisUc } from './polis/uc/get-polis.uc';
 import { GrantVoiceUc } from './polis/uc/grant-voice.uc';
 import { LeavePolisUc } from './polis/uc/leave-polis.uc';
@@ -31,6 +32,7 @@ export type PolisDeps = ModuleDeps & {
 export const polisMap = {
   useCases: {
     registerPolis: RegisterPolisUc,
+    foundPolis: FoundPolisUc,
     setVoicePath: SetVoicePathUc,
     renamePolis: RenamePolisUc,
     describePolis: DescribePolisUc,

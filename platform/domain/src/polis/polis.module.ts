@@ -10,6 +10,7 @@ import { ChangeLeaderUcDef } from './polis/uc/change-leader.uc';
 import { CorrectBasisUcDef } from './polis/uc/correct-basis.uc';
 import { DescribePolisUcDef } from './polis/uc/describe-polis.uc';
 import { ExcludeMemberUcDef } from './polis/uc/exclude-member.uc';
+import { FoundPolisUcDef } from './polis/uc/found-polis.uc';
 import { ExternalGetPolisUcDef, GetPolisUcDef } from './polis/uc/get-polis.uc';
 import { GrantVoiceUcDef } from './polis/uc/grant-voice.uc';
 import { LeavePolisUcDef } from './polis/uc/leave-polis.uc';
@@ -28,7 +29,7 @@ export const PolisModuleDef = ModuleDef.define({
   name: 'polis',
   label: 'Полис',
   description:
-    'Компания, её руководитель, организаторы, члены, голос и путь к нему. Каждая перемена остаётся событием, которое нельзя подчистить: прочесть их — в «Истории». О долях и проектах не знает.',
+    'Компания, проект-полис или отдел-полис: внутри кого стоит, руководитель, организаторы, члены, голос и путь к нему. Каждая перемена остаётся событием, которое нельзя подчистить: прочесть их — в «Истории». О долях и проектах не знает.',
   dependsOn: [
     UserModuleDef,
     // gen:defs:dependsOn
@@ -39,6 +40,7 @@ export const PolisModuleDef = ModuleDef.define({
   ],
   useCases: [
     RegisterPolisUcDef,
+    FoundPolisUcDef,
     SetVoicePathUcDef,
     RenamePolisUcDef,
     DescribePolisUcDef,
@@ -65,14 +67,14 @@ export const PolisModuleDef = ModuleDef.define({
 
 /**
  * Договор модуля для других приложений: чтения и действия, кроме
- * регистрации. Подпись называет
+ * регистрации и заведения внутри. Подпись называет
  * продукт — граф приложения пишет лишь «внешний модуль».
  */
 export const ExternalPolisModuleDef = ModuleDef.define({
   name: PolisModuleDef.name,
   label: 'Полис (open-polis)',
   description:
-    'Компания, её руководитель, организаторы, члены, голос и путь к нему: прочитать и изменить от имени человека, право проверяет open-polis. Регистрируют компанию только там.',
+    'Компания, проект-полис или отдел-полис: внутри кого стоит, руководитель, организаторы, члены, голос и путь к нему — прочитать и изменить от имени человека, право проверяет open-polis. Заводят полис только там.',
   external: true,
   dependsOn: [],
   aggregates: [PolisArDef],

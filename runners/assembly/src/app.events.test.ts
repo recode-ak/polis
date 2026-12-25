@@ -172,7 +172,28 @@ describe('App: файл событий', () => {
       ]);
     }
 
-    const tried = new Set(['registerPolis', ...POLIS_STEPS.map(([uc]) => uc)]);
+    // Заводит организатор — после ухода Нурболата это Вера.
+    const inside = await added(async () =>
+      expectOk(
+        await run(
+          PolisModuleDef,
+          'foundPolis',
+          {
+            ...{ parentId: polisId, kind: 'project', name: 'Школа', basis },
+            ...{ leaderId: LEADER, organizerIds: [OLEG], description: 'Курсы' },
+          },
+          VERA,
+        ),
+      ),
+    );
+    expect(inside).toEqual(
+      ['registered', 'described', 'accepted', 'organizerAdded'].map(
+        (name) => `polis.polis.${name}`,
+      ),
+    );
+
+    const apart = ['registerPolis', 'foundPolis'];
+    const tried = new Set([...apart, ...POLIS_STEPS.map(([uc]) => uc)]);
     expect(tried).toEqual(new Set(actionsOf(PolisModuleDef)));
   });
 

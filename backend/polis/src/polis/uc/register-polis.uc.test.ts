@@ -105,6 +105,12 @@ describe('RegisterPolisUc', () => {
     stand.expectNothingWritten();
   });
 
+  it('имя у полиса внутри другого — не помеха', async () => {
+    stand.seed('gis-expert');
+    stand.seedInside('u7-dev');
+    expectOk(await register());
+  });
+
   it('служебный знак в описании — INPUT_VALIDATION', async () => {
     const res = await register({ description: 'Приложения\u001b[1A' });
     expectErr(res, 'INPUT_VALIDATION');

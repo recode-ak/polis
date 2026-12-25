@@ -1,0 +1,80 @@
+import {
+  FoundPolisUcDef,
+  PolisAr,
+  PolisErrors,
+  type PolisModuleDef,
+} from '@polis/domain/polis';
+import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
+import { PeopleAnswer } from '@polis/kernel';
+import { type Caller, type Identified, ok } from 'dmg-core';
+import {
+  type ParsedInputOf,
+  type Trace,
+  type UnitOfWork,
+  UseCaseFromDef,
+} from 'dmg-core/app';
+import type { PolisDeps } from '../../polis.module';
+
+type Input = ParsedInputOf<typeof FoundPolisUcDef>;
+
+/**
+ * Контекст права `canOrganize` и правил `placeAllowed`, `nameFree`: `polis` —
+ * родитель, `others` — те, кто уже стоит внутри него.
+ */
+type Loaded = {
+  readonly polis: PolisAr;
+  readonly kind: Input['kind'];
+  readonly name: string;
+  readonly others: readonly PolisAr[];
+};
+
+/** Контекст правила `personKnown`: названные, кого сервис людей не знает. */
+type Fetched = { readonly unknown: string[] };
+
+export class FoundPolisUc extends UseCaseFromDef<
+  typeof FoundPolisUcDef,
+  PolisDeps,
+  Loaded,
+  Identified,
+  Fetched
+> {
+  constructor(deps: PolisDeps, module: typeof PolisModuleDef) {
+    super(FoundPolisUcDef, deps, module);
+  }
+
+  protected async load({ parentId, kind, name }: Input) {
+    const all = await this.resolve.polisRepo.findAll();
+    const polis = all.find(({ uuid }) => uuid === parentId);
+    if (!polis) return PolisErrors.NOT_FOUND.err({ polisId: parentId });
+    const others = all.filter((other) => other.parentId === parentId);
+    return ok({ polis, kind, name, others });
+  }
+
+  protected override async fetch(
+    { leaderId, organizerIds = [] }: Input,
+    _loaded: Loaded,
+    caller: Caller<Identified>,
+    trace: Trace,
+  ) {
+    const userIds = [...new Set([leaderId, ...organizerIds])];
+    const res = await this.call(GetUsersByIdsUcDef, { userIds }, caller, trace);
+    return PeopleAnswer.unknown(userIds, res);
+  }
+
+  protected async execute(
+    { parentId, kind, ...input }: Input,
+    { polis }: Loaded & Fetched,
+    uow: UnitOfWork,
+    caller: Caller<Identified>,
+  ) {
+    const parent = { polisId: parentId, name: polis.details().name };
+    const created = PolisAr.create(
+      { uuid: crypto.randomUUID(), ...input, place: { kind, parent } },
+      this.subject(caller).uuid,
+      this.now(),
+    );
+    if (!created.ok) return created;
+    uow.register(created.value, this.resolve.polisRepo);
+    return ok({ polisId: created.value.uuid });
+  }
+}

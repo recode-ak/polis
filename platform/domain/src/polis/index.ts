@@ -3,5 +3,6 @@
 export * from './contract';
 export { PolisAr, PolisArDef } from './polis/polis.ar';
 export type { CreatePolis } from './polis/polis.ar.types';
-export { PolisInputFields } from './polis/polis.state';
+export { PolisInputFields, PolisKind } from './polis/polis.state';
+export { PolisBranch } from './polis/polis-branch';
 // gen:exports

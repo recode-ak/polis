@@ -62,6 +62,33 @@ describe('RenamePolisUc', () => {
     stand.expectNothingWritten();
   });
 
+  it('вложенному мешают имена у того же родителя, а не у компании и не у другого', async () => {
+    stand.seed();
+    stand.seed('gis-expert', testUuid('gis'));
+    stand.seedInside('школа');
+    const sibling = stand.seedInside('дизайн');
+    expectOk(sibling.rename('отдел дизайна', LEADER, T1));
+    stand.repo.seed(sibling.snapshot());
+    const gis = { polisId: testUuid('gis'), name: 'gis-expert' };
+    stand.seedInside('бухгалтерия', 'department', gis);
+
+    const school = (name: string) =>
+      rename(LEADER, { polisId: testUuid('школа'), name });
+    for (const name of ['Отдел дизайна', 'дизайн']) {
+      expectErr(await school(name), 'POLIS_NAME_TAKEN');
+    }
+    stand.expectNothingWritten();
+    for (const name of ['u7-dev', 'бухгалтерия']) {
+      expectOk(await school(name));
+    }
+  });
+
+  it('компании имя вложенного не мешает', async () => {
+    stand.seed();
+    stand.seedInside('u7');
+    expectOk(await rename());
+  });
+
   it('своё прежнее имя вернуть можно', async () => {
     stand.seed();
     seedOther();

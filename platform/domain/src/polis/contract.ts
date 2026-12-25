@@ -23,7 +23,9 @@ export { CorrectBasisUcDef } from './polis/uc/correct-basis.uc';
 export { DescribePolisUcDef } from './polis/uc/describe-polis.uc';
 /** Кто: транспорт, процесс `membership`, другие приложения. Зачем: исключить. */
 export { ExcludeMemberUcDef } from './polis/uc/exclude-member.uc';
-/** Кто: транспорт; `External…` — другие приложения. Зачем: компания сейчас. */
+/** Кто: транспорт. Зачем: завести полис внутри другого. */
+export { FoundPolisUcDef } from './polis/uc/found-polis.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: полис сейчас и кто внутри. */
 export {
   ExternalGetPolisUcDef,
   GetPolisUcDef,

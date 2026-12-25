@@ -14,7 +14,8 @@ import type { PolisDeps } from '../../polis.module';
 
 type Input = ParsedInputOf<typeof RenamePolisUcDef>;
 
-/** Контекст права `canOrganize` и правила `nameFree`: остальные — без своей. */
+/** Контекст права `canOrganize` и правила `nameFree`: остальные — у того же
+ * родителя, без своей. */
 type Loaded = {
   readonly polis: PolisAr;
   readonly name: string;
@@ -34,7 +35,9 @@ export class RenamePolisUc extends UseCaseFromDef<
     const polis = await this.resolve.polisRepo.findById(polisId);
     if (!polis) return PolisErrors.NOT_FOUND.err({ polisId });
     const all = await this.resolve.polisRepo.findAll();
-    const others = all.filter((other) => other.uuid !== polisId);
+    const others = all.filter(
+      ({ uuid, parentId }) => uuid !== polisId && parentId === polis.parentId,
+    );
     return ok({ polis, name, others });
   }
 
