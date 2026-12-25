@@ -71,12 +71,6 @@ describe('GrantVoiceUc', () => {
     stand.expectNothingWritten();
   });
 
-  it('не руководитель — ACCESS_DENIED', async () => {
-    stand.seedWithVera(false);
-    expectErr(await grant(VERA), 'ACCESS_DENIED');
-    stand.expectNothingWritten();
-  });
-
   it('голос уже есть — POLIS_VOICE_ALREADY', async () => {
     stand.seedWithVera(true);
     expectErr(await grant(), 'POLIS_VOICE_ALREADY');

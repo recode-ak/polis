@@ -14,6 +14,10 @@ import { PolisRepoFake } from '../polis.repo.fake';
 
 export const LEADER = testUuid('nurbolat');
 export const VERA = testUuid('vera');
+/** Организатор с голосом, когда он в компании. */
+export const MARAT = testUuid('marat');
+/** Член с голосом, не организатор. */
+export const OLEG = testUuid('oleg');
 export const POLIS = testUuid('polis');
 export const T0 = Date.UTC(2026, 11, 23);
 export const T1 = Date.UTC(2027, 1, 1);
@@ -98,6 +102,24 @@ export class PolisUcStand {
     const polis = this.seed();
     const vera = { personId: VERA, voice, basis: 'дизайн' };
     expectOk(polis.accept(vera, LEADER, T0));
+    this.repo.seed(polis.snapshot());
+    return polis;
+  }
+
+  /**
+   * Компания Нурболата с двумя организаторами — Вера без голоса, Марат с
+   * голосом; Олег — член с голосом. Записи 1–6.
+   */
+  seedOrganized(): PolisAr {
+    const polis = this.seedWithVera(false);
+    for (const personId of [MARAT, OLEG]) {
+      const member = { personId, voice: true, basis: 'код' };
+      expectOk(polis.accept(member, LEADER, T0));
+    }
+    for (const personId of [VERA, MARAT]) {
+      const organizer = { personId, basis: 'ведёт проекты' };
+      expectOk(polis.addOrganizer(organizer, LEADER, T0));
+    }
     this.repo.seed(polis.snapshot());
     return polis;
   }

@@ -6,7 +6,6 @@ import { ChangeStageUc } from './change-stage.uc';
 import {
   as,
   noText,
-  OLEG,
   oneLine,
   POLIS,
   PROJECT,
@@ -75,16 +74,6 @@ describe('ChangeStageUc', () => {
     const projectId = testUuid('missing');
     const res = await change(VERA, { projectId });
     expect(expectErr(res, 'PROJECT_NOT_FOUND').payload).toEqual({ projectId });
-  });
-
-  it('член компании, который проект не ведёт, — отказ права', async () => {
-    stand.seed();
-    const res = await change(OLEG);
-    expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
-      denyMessage:
-        'Это может только руководитель этой компании или руководитель проекта.',
-    });
-    stand.expectNothingWritten();
   });
 
   it('стадии нет, она уже принята или менять нечего — отказ', async () => {

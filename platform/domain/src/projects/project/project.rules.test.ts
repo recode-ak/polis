@@ -58,7 +58,6 @@ describe('ProjectRules.nameFree', () => {
 
 describe('ProjectRules.managerIsMember', () => {
   const company = new Company({
-    leader: { personId: VERA },
     members: [{ person: { personId: VERA }, since: 0, voice: false }],
   });
 

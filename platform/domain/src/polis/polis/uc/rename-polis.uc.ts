@@ -16,7 +16,7 @@ export const RenamePolisUcDef = UseCaseDef.define({
   aggregate: PolisArDef,
   callers: ['user', 'system'],
   visible: true,
-  policy: PolisPolicy.rules.canLead,
+  policy: PolisPolicy.rules.canOrganize,
   rules: [PolisRules.rules.nameFree],
   input: actionInput({
     polisId: PolisState.entries.uuid,

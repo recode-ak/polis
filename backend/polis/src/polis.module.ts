@@ -3,6 +3,8 @@ import type { Identified } from 'dmg-core';
 import { type ModuleDeps, ModuleFromDef, type ModuleMap } from 'dmg-core/app';
 import type { PolisRepo } from './polis/polis.repo';
 import { AcceptMemberUc } from './polis/uc/accept-member.uc';
+import { AddOrganizerUc } from './polis/uc/add-organizer.uc';
+import { ChangeLeaderUc } from './polis/uc/change-leader.uc';
 import { CorrectBasisUc } from './polis/uc/correct-basis.uc';
 import { DescribePolisUc } from './polis/uc/describe-polis.uc';
 import { ExcludeMemberUc } from './polis/uc/exclude-member.uc';
@@ -12,6 +14,7 @@ import { GrantVoiceUc } from './polis/uc/grant-voice.uc';
 import { LeavePolisUc } from './polis/uc/leave-polis.uc';
 import { ListPolisesUc } from './polis/uc/list-polises.uc';
 import { RegisterPolisUc } from './polis/uc/register-polis.uc';
+import { RemoveOrganizerUc } from './polis/uc/remove-organizer.uc';
 import { RenamePolisUc } from './polis/uc/rename-polis.uc';
 import { RevokeVoiceUc } from './polis/uc/revoke-voice.uc';
 import { SetVoicePathUc } from './polis/uc/set-voice-path.uc';
@@ -35,6 +38,9 @@ export const polisMap = {
     revokeVoice: RevokeVoiceUc,
     excludeMember: ExcludeMemberUc,
     leavePolis: LeavePolisUc,
+    addOrganizer: AddOrganizerUc,
+    removeOrganizer: RemoveOrganizerUc,
+    changeLeader: ChangeLeaderUc,
     correctBasis: CorrectBasisUc,
     listPolises: ListPolisesUc,
     getPolis: GetPolisUc,

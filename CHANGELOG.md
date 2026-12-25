@@ -4,12 +4,17 @@
 
 ## Готовится
 
-Приложение не только читает: компанию и проекты меняют от имени человека. Прежний код приложения работает как был; порядок подъёма обычный — сначала сервис, потом тег.
+Приложение не только читает: компанию и проекты меняют от имени человека. Прежний код приложения работает как был; порядок подъёма обычный — сначала сервис, потом тег. **Но первого организатора и смену руководителя записывай, когда тег подняли все приложения:** историю компании с такой записью прежний тег не прочтёт, `SERVER_INTERNAL`; сама компания, список и проекты откроются и ему.
 
 - нужен `dmg-core` не ниже `0.30.1`: на `0.30.0` пакет не загрузится
-- действия в договоре: у «Полиса» — `renamePolis`, `describePolis`, `setVoicePath`, `acceptMember`, `grantVoice`, `revokeVoice`, `excludeMember`, `leavePolis`, `correctBasis`; у «Проектов» — `createProject`, `changeProject`, `assignManager`, `completeProject`, `stopProject`, `addStage`, `startStage`, `submitStage`, `acceptStage`, `returnStage`, `changeStage`, `moveStageDue`, `splitStage`, `removeStage`, `correctWords`. Зовут их и человек напрямую, и операция приложения; право считает open-polis по человеку. Компанию по-прежнему регистрируют только в open-polis
+- действия в договоре: у «Полиса» — `renamePolis`, `describePolis`, `setVoicePath`, `acceptMember`, `grantVoice`, `revokeVoice`, `excludeMember`, `leavePolis`, `addOrganizer`, `removeOrganizer`, `changeLeader`, `correctBasis`; у «Проектов» — `createProject`, `changeProject`, `assignManager`, `completeProject`, `stopProject`, `addStage`, `startStage`, `submitStage`, `acceptStage`, `returnStage`, `changeStage`, `moveStageDue`, `splitStage`, `removeStage`, `correctWords`. Зовут их и человек напрямую, и операция приложения; право считает open-polis по человеку. Компанию по-прежнему регистрируют только в open-polis
+- организаторы компании: ведут её наравне с руководителем и меняют его самого. Действия `addOrganizer`, `removeOrganizer`, `changeLeader`; у члена в `getPolis` — `organizerSince`, у прежде заведённых компаний организатор — кто зарегистрировал. В `getPolisHistory` — записи `organizerAdded`, `organizerRemoved`, `leaderChanged` и поле `previousLeader`; запись о смене находится и по прежнему руководителю
+- что мог только руководитель компании, может любой организатор: действия «Полиса», проекты, приёмка. Отказ — «Это может только организатор этой компании.»
+- новые отказы: `POLIS_ORGANIZER_ALREADY`, `POLIS_ORGANIZER_ABSENT`, `POLIS_LEADER_SAME`, `POLIS_LEADER_NEEDS_VOICE`; `POLIS_LEADER_PROTECTED` и `POLIS_LEADER_CANNOT_LEAVE` советуют сначала передать руководство
+- основание `changeLeader` — текст до 4000 знаков в несколько строк; `correctBasis` правит его так же, а прочие основания — по-прежнему строкой до 500
+- в примере `company` у члена — `organizer: true`
 - действие ответило `SERVICE_UNAVAILABLE` — исход неизвестен: подожди 10 секунд, перечитай, потом повторяй ([гайд](docs/guides/connect-actions.md#исход-неизвестен))
-- `changeProject` — и руководителю самого проекта, пока он член компании; раньше только руководителю компании
+- `changeProject` — и руководителю самого проекта, пока он член компании
 - компания в памяти исполняет действия; `polis`, `projects` и `labor` одного источника видят одну компанию
 - «ведущий» проекта теперь «руководитель проекта» — в подписях, описаниях и отказах; поля прежние, `manager` и `managerLeft`. После подъёма — `dmg-core docs gen`
 - `basis` приёмки и `field` исправления: отказ на другое значение — «Нужно одно из значений: …», на `null` — «Поле не заполнено»

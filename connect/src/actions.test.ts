@@ -11,7 +11,7 @@ import { ProjectsModuleDef } from './projects';
 // Действия из приложения: живой HTTP и компания в памяти, человек напрямую и
 // из операции приложения. Правила самих действий — тесты `backend/*`.
 
-/** Анна руководит компанией, Борис — член, Веру только примут. */
+/** Анна заводит компанию и передаёт её Вере, которую примет; Борис — член. */
 const [ANNA, BORIS, VERA] = [testUuid(1), testUuid(2), testUuid(3)];
 const NAMES = new Map([
   [ANNA, 'Анна'],
@@ -87,8 +87,13 @@ type Step = readonly [who: string, action: string, input: object];
 const plan = { result: 'Готово', check: 'Посмотреть' };
 const reason = 'Договорились';
 const basis = 'Решили вместе';
+const MINUTES = 'Решили на собрании.\nПротокол — example.org/2';
 
-/** Действия компании: каждое по разу; Вера уходит в `partings`. */
+/**
+ * Действия компании: каждое по разу, смена руководителя — дважды. Руководит с
+ * середины Вера, Анна дальше действует как организатор; в `partings` она снова
+ * руководитель, а Вера уходит.
+ */
 const beginnings = (polisId: string): Step[] => [
   [ANNA, 'polis.setVoicePath', { polisId, text: 'Сделать дело' }],
   [ANNA, 'polis.renamePolis', { polisId, name: 'Мастерская 2' }],
@@ -99,9 +104,13 @@ const beginnings = (polisId: string): Step[] => [
     { polisId, personId: VERA, voice: false, basis },
   ],
   [ANNA, 'polis.grantVoice', { polisId, personId: VERA, basis }],
-  [ANNA, 'polis.correctBasis', { polisId, record: 7, basis: 'Принята стадия' }],
+  [ANNA, 'polis.addOrganizer', { polisId, personId: VERA, basis }],
+  [ANNA, 'polis.changeLeader', { polisId, personId: VERA, basis: MINUTES }],
+  [ANNA, 'polis.correctBasis', { polisId, record: 9, basis: `${MINUTES}5` }],
 ];
 const partings = (polisId: string): Step[] => [
+  [ANNA, 'polis.changeLeader', { polisId, personId: ANNA, basis }],
+  [ANNA, 'polis.removeOrganizer', { polisId, personId: VERA, basis }],
   [ANNA, 'polis.revokeVoice', { polisId, personId: VERA, basis }],
   [ANNA, 'polis.excludeMember', { polisId, personId: VERA, basis }],
   [BORIS, 'polis.leavePolis', { polisId }],
@@ -192,10 +201,20 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
       'described — Анна',
       'accepted — Анна',
       'voiceGranted — Анна',
+      'organizerAdded — Анна',
+      'leaderChanged — Анна',
+      'leaderChanged — Анна',
+      'organizerRemoved — Анна',
       'voiceRevoked — Анна',
       'excluded — Анна',
       'left — Борис',
     ]);
+    expect(history.records[8]).toMatchObject({
+      person: { personId: VERA, name: 'Вера' },
+      previousLeader: { personId: ANNA, name: 'Анна' },
+      text: `${MINUTES}5`,
+      previous: [{ text: MINUTES }],
+    });
     const { records } = expectOk(await app.projectHistory(site));
     expect(authors(records)).toEqual([
       'created — Анна',
@@ -257,7 +276,7 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
     );
     expect(payload).toMatchObject({
       denyMessage:
-        'Это может только руководитель этой компании или руководитель проекта.',
+        'Это может только организатор этой компании или руководитель проекта.',
     });
     expect(expectOk(await app.project(alien)).due).toBeUndefined();
   });

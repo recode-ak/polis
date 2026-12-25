@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
-import { as, LEADER, POLIS, PolisUcStand, T1, VERA } from './polis-uc.fixture';
+import { as, LEADER, POLIS, PolisUcStand, T1 } from './polis-uc.fixture';
 import { RenamePolisUc } from './rename-polis.uc';
 
 let stand: PolisUcStand;
@@ -50,12 +50,6 @@ describe('RenamePolisUc', () => {
     const polisId = testUuid('missing');
     const res = await rename(LEADER, { polisId });
     expect(expectErr(res, 'POLIS_NOT_FOUND').payload).toEqual({ polisId });
-    stand.expectNothingWritten();
-  });
-
-  it('не руководитель, хоть и член с голосом, — ACCESS_DENIED', async () => {
-    stand.seedWithVera(true);
-    expectErr(await rename(VERA), 'ACCESS_DENIED');
     stand.expectNothingWritten();
   });
 

@@ -9,15 +9,15 @@ import {
 
 /**
  * Путь приглашённого. Вне процесса — регистрация (она начинает компанию),
- * имя, описание, путь к голосу, исправление основания и чтения: членства они
- * не двигают.
+ * имя, описание, путь к голосу, организаторы и смена руководителя, исправление
+ * основания и чтения: членства они не двигают.
  */
 export const MembershipProcessDef = ProcessDef.define({
   name: 'membership',
   label: 'Членство',
   description:
     'От приглашения до ухода. Ушедшего можно принять снова: путь начинается сначала, прежние записи остаются.',
-  actors: { leader: 'Руководитель', member: 'Член компании' },
+  actors: { organizer: 'Организатор', member: 'Член компании' },
   outcomes: {
     notJoined: 'Не пришёл',
     excluded: 'Исключён',
@@ -27,8 +27,8 @@ export const MembershipProcessDef = ProcessDef.define({
     invited: {
       label: 'Зовут в компанию',
       description:
-        'Договариваются вне программы; согласие руководитель записывает приёмом.',
-      who: ['leader'],
+        'Договариваются вне программы; согласие организатор записывает приёмом.',
+      who: ['organizer'],
       operations: [AcceptMemberUcDef],
       next: [
         { when: 'принят без голоса', to: 'withoutVoice' },
@@ -39,22 +39,22 @@ export const MembershipProcessDef = ProcessDef.define({
     withoutVoice: {
       label: 'Член без голоса',
       description: 'Идёт к голосу тем путём, который записала компания.',
-      who: ['leader', 'member'],
+      who: ['organizer', 'member'],
       operations: [GrantVoiceUcDef, ExcludeMemberUcDef, LeavePolisUcDef],
       next: [
         { when: 'дан голос', to: 'withVoice' },
-        { when: 'руководитель исключил', outcome: 'excluded' },
+        { when: 'организатор исключил', outcome: 'excluded' },
         { when: 'решил уйти', outcome: 'left' },
       ],
     },
     withVoice: {
       label: 'Член с голосом',
       description: 'Решает наравне с остальными, у кого есть голос.',
-      who: ['leader', 'member'],
+      who: ['organizer', 'member'],
       operations: [RevokeVoiceUcDef, ExcludeMemberUcDef, LeavePolisUcDef],
       next: [
         { when: 'голос снят', to: 'withoutVoice' },
-        { when: 'руководитель исключил', outcome: 'excluded' },
+        { when: 'организатор исключил', outcome: 'excluded' },
         { when: 'решил уйти', outcome: 'left' },
       ],
     },

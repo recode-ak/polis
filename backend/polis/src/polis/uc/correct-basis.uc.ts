@@ -2,14 +2,16 @@ import {
   CorrectBasisUcDef,
   type PolisAr,
   PolisErrors,
+  PolisInputFields,
   type PolisModuleDef,
 } from '@polis/domain/polis';
-import { ok } from 'dmg-core';
+import { CoreErrors, IssueText, ok } from 'dmg-core';
 import {
   type ParsedInputOf,
   type UnitOfWork,
   UseCaseFromDef,
 } from 'dmg-core/app';
+import * as v from 'valibot';
 import type { PolisDeps } from '../../polis.module';
 
 type Input = ParsedInputOf<typeof CorrectBasisUcDef>;
@@ -40,9 +42,27 @@ export class CorrectBasisUc extends UseCaseFromDef<
     { polis, record }: Loaded,
     uow: UnitOfWork,
   ) {
+    const fits = CorrectBasisUc.checkBasis(polis.isLeaderChange(record), basis);
+    if (!fits.ok) return fits;
     const res = polis.correctBasis({ record, basis }, this.now());
     if (!res.ok) return res;
     uow.register(polis, this.resolve.polisRepo);
     return ok({});
+  }
+
+  /**
+   * Подходит ли основание записи так, как подошло бы действию, которое её
+   * сделало; нет — тот же отказ, что дал бы вход.
+   */
+  private static checkBasis(isLeaderChange: boolean, basis: string) {
+    const { leaderBasis, basis: line } = PolisInputFields;
+    const field = isLeaderChange ? leaderBasis : line;
+    const parsed = v.safeParse(field, basis);
+    if (parsed.success) return ok();
+    const issues = parsed.issues.map((issue) => ({
+      path: 'basis',
+      message: IssueText.of(field, issue),
+    }));
+    return CoreErrors.INPUT_VALIDATION.err({ issues });
   }
 }

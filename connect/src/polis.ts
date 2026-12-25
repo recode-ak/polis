@@ -1,5 +1,7 @@
 /** Вход `open-polis/polis`: договор модуля «Полис» — то, что зовут из операций. */
 export {
+  AddOrganizerUcDef,
+  ChangeLeaderUcDef,
   CorrectBasisUcDef,
   DescribePolisUcDef,
   ExcludeMemberUcDef,
@@ -11,6 +13,7 @@ export {
   GrantVoiceUcDef,
   LeavePolisUcDef,
   PolisErrors,
+  RemoveOrganizerUcDef,
   RenamePolisUcDef,
   RevokeVoiceUcDef,
   SetVoicePathUcDef,

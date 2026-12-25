@@ -24,8 +24,13 @@ const TEXTS: Readonly<Record<string, number>> = {
   'revokeVoice.basis': LINE,
   'excludeMember.basis': LINE,
   'leavePolis.basis': LINE,
-  'correctBasis.basis': LINE,
+  'addOrganizer.basis': LINE,
+  'removeOrganizer.basis': LINE,
+  'changeLeader.basis': BLOCK,
 };
+
+/** Предел зависит от записи: ставит его операция, `correct-basis.uc.test.ts`. */
+const BY_RECORD = ['correctBasis.basis'];
 
 type Fields = Readonly<Record<string, v.GenericSchema>>;
 
@@ -52,7 +57,7 @@ describe('пределы длины во входе действий «Поли�
       .filter(([, schema]) => v.safeParse(schema, 'a').success)
       .map(([name]) => name);
 
-    expect(texts.sort()).toEqual(Object.keys(TEXTS).sort());
+    expect(texts.sort()).toEqual([...Object.keys(TEXTS), ...BY_RECORD].sort());
   });
 
   it.each(Object.entries(TEXTS))('%s — до %i знаков', (name, max) => {

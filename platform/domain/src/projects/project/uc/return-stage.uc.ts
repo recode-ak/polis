@@ -16,7 +16,7 @@ const RETURN_STAGE = {
   aggregate: ProjectArDef,
   callers: ['user', 'system'],
   visible: true,
-  policy: ProjectPolicy.rules.canLead,
+  policy: ProjectPolicy.rules.canOrganize,
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     stage: StageFields.stage,

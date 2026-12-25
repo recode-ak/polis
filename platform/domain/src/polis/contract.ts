@@ -11,6 +11,10 @@ export {
   AcceptMemberUcDef,
   ExternalAcceptMemberUcDef,
 } from './polis/uc/accept-member.uc';
+/** Кто: транспорт, другие приложения. Зачем: взять в организаторы. */
+export { AddOrganizerUcDef } from './polis/uc/add-organizer.uc';
+/** Кто: транспорт, другие приложения. Зачем: сменить руководителя. */
+export { ChangeLeaderUcDef } from './polis/uc/change-leader.uc';
 /** Кто: транспорт, другие приложения. Зачем: исправить слова основания. */
 export { CorrectBasisUcDef } from './polis/uc/correct-basis.uc';
 /** Кто: транспорт, другие приложения. Зачем: изменить описание. */
@@ -38,6 +42,8 @@ export {
 } from './polis/uc/list-polises.uc';
 /** Кто: транспорт. Зачем: завести компанию. */
 export { RegisterPolisUcDef } from './polis/uc/register-polis.uc';
+/** Кто: транспорт, другие приложения. Зачем: вывести из организаторов. */
+export { RemoveOrganizerUcDef } from './polis/uc/remove-organizer.uc';
 /** Кто: транспорт, другие приложения. Зачем: сменить имя. */
 export { RenamePolisUcDef } from './polis/uc/rename-polis.uc';
 /** Кто: транспорт, процесс `membership`, другие приложения. Зачем: снять голос. */

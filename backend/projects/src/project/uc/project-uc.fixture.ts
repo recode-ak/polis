@@ -24,6 +24,8 @@ export const LEADER = testUuid('nurbolat');
 export const VERA = testUuid('vera');
 /** Член компании, проекта не ведёт. */
 export const OLEG = testUuid('oleg');
+/** Организатор компании, но не руководитель; проекта не ведёт. */
+export const MARAT = testUuid('marat');
 /** В компании не состоит. */
 export const ALIEN = testUuid('stranger');
 export const POLIS = testUuid('polis');
@@ -57,7 +59,7 @@ type Reached = 'next' | 'started' | 'submitted' | 'accepted';
 /** Шаг, который был до проверяемого; отказ — ошибка стенда. */
 type Act = (project: ProjectAr) => Result<unknown, DomainError>;
 
-/** Стенд операций модуля: компания Нурболата, в ней Вера и Олег. */
+/** Стенд операций модуля: компания Нурболата, в ней Вера, Олег и Марат. */
 export class ProjectUcStand {
   readonly module = ProjectsModuleDef;
   readonly repo = new ProjectRepoFake();
@@ -71,7 +73,7 @@ export class ProjectUcStand {
   };
 
   constructor() {
-    this.members(LEADER, VERA, OLEG);
+    this.members(LEADER, VERA, OLEG, MARAT);
     this.users.answer(GetUsersByIdsUcDef, ({ userIds }) => {
       const users = userIds.flatMap((uuid, at) => {
         const name = NAMES[uuid];
@@ -89,7 +91,7 @@ export class ProjectUcStand {
     );
   }
 
-  /** Кто сейчас в компании; руководит всегда Нурболат. */
+  /** Кто сейчас в компании; организаторы — Нурболат, он руководит, и Марат. */
   members(...ids: string[]): void {
     this.polis.answer(GetPolisUcDef, () =>
       ok({
@@ -101,6 +103,7 @@ export class ProjectUcStand {
           person: { personId },
           since: T0,
           voice: false,
+          ...([LEADER, MARAT].includes(personId) && { organizerSince: T0 }),
         })),
       }),
     );

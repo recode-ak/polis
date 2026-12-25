@@ -18,7 +18,7 @@ const ACCEPT_MEMBER = {
   aggregate: PolisArDef,
   callers: ['user', 'system'],
   visible: true,
-  policy: PolisPolicy.rules.canLead,
+  policy: PolisPolicy.rules.canOrganize,
   rules: [PolisRules.rules.personKnown],
   input: actionInput({
     polisId: PolisState.entries.uuid,

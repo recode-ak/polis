@@ -71,12 +71,6 @@ describe('ExcludeMemberUc', () => {
     stand.expectNothingWritten();
   });
 
-  it('не руководитель — ACCESS_DENIED', async () => {
-    stand.seedWithVera(false);
-    expectErr(await exclude(VERA), 'ACCESS_DENIED');
-    stand.expectNothingWritten();
-  });
-
   it('не член — POLIS_NOT_MEMBER', async () => {
     stand.seed();
     expectErr(await exclude(), 'POLIS_NOT_MEMBER');

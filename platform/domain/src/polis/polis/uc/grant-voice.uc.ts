@@ -16,7 +16,7 @@ export const GrantVoiceUcDef = UseCaseDef.define({
   aggregate: PolisArDef,
   callers: ['user', 'system'],
   visible: true,
-  policy: PolisPolicy.rules.canLead,
+  policy: PolisPolicy.rules.canOrganize,
   input: actionInput({
     polisId: PolisState.entries.uuid,
     personId: PolisFields.personId,

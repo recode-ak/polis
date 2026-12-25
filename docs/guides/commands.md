@@ -42,7 +42,15 @@ $P call polis.leavePolis --user $V --input '{"polisId":"<polisId>"}'
 $P call polis.getPolisHistory --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\"}"
 ```
 
-Исправления: имя и описание меняет руководитель, основание — автор записи; `record` — номер записи из истории. Прежние имя, описание и основание остаются в истории:
+Организаторы: ведут компанию наравне с руководителем, его и меняют — на организатора с голосом. Причина смены — текст в несколько строк:
+
+```bash
+$P call polis.addOrganizer --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"ведёт проекты\"}"
+$P call polis.changeLeader --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"Решили на собрании.\\nПротокол — example.org/24\"}"
+$P call polis.removeOrganizer --user $V --input "{\"polisId\":\"<polisId>\",\"personId\":\"$U\",\"basis\":\"уехал\"}"
+```
+
+Исправления: имя и описание меняет организатор, основание — автор записи; `record` — номер записи из истории. Прежние имя, описание и основание остаются в истории:
 
 ```bash
 $P call polis.renamePolis --user $U --input '{"polisId":"<polisId>","name":"u7"}'
@@ -50,7 +58,7 @@ $P call polis.describePolis --user $U --input '{"polisId":"<polisId>","descripti
 $P call polis.correctBasis --user $U --input '{"polisId":"<polisId>","record":3,"basis":"ведёт стадию 2 и дизайн"}'
 ```
 
-Проекты: руководит любой член компании — `managerId`; имя, результат, заказчика и срок своего проекта меняет и он, `changeProject`; заказчика и срока может не быть. Стадию называют номером из ответа `addStage`, запись истории — её `no`. Как приняли, говорит руководитель компании, `basis`: `customer` — со слов заказчика, `own` — проверили сами:
+Проекты: руководит любой член компании — `managerId`; имя, результат, заказчика и срок своего проекта меняет и он, `changeProject`; заказчика и срока может не быть. Стадию называют номером из ответа `addStage`, запись истории — её `no`. Как приняли, говорит организатор компании, `basis`: `customer` — со слов заказчика, `own` — проверили сами:
 
 ```bash
 $P call projects.createProject --user $U --input "{\"polisId\":\"<polisId>\",\"name\":\"open-polis\",\"result\":\"Компания живёт по принципам полиса\",\"managerId\":\"$U\",\"customer\":\"частная клиника\",\"due\":\"2027-06-01\"}"   # ответ — projectId

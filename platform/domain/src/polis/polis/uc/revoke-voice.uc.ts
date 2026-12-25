@@ -11,12 +11,12 @@ export const RevokeVoiceUcDef = UseCaseDef.define({
   name: 'revokeVoice',
   label: 'Снять голос',
   description:
-    'Снимает голос; человек остаётся членом. Основание, день и автор видны всем и остаются в истории.',
+    'Снимает голос; человек остаётся членом, а организатор — организатором. У руководителя голос не снять: сначала передают руководство. Основание, день и автор видны всем и остаются в истории.',
   type: 'command',
   aggregate: PolisArDef,
   callers: ['user', 'system'],
   visible: true,
-  policy: PolisPolicy.rules.canLead,
+  policy: PolisPolicy.rules.canOrganize,
   input: actionInput({
     polisId: PolisState.entries.uuid,
     personId: PolisFields.personId,

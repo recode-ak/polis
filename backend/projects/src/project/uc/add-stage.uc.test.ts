@@ -77,12 +77,6 @@ describe('AddStageUc', () => {
     expect(stand.polis.received).toEqual([]);
   });
 
-  it('член компании, который проект не ведёт, — отказ права', async () => {
-    stand.seed();
-    expectErr(await add(OLEG), 'ACCESS_DENIED');
-    stand.expectNothingWritten();
-  });
-
   it('руководитель проекта вышел из компании — отказ права; руководитель компании может', async () => {
     stand.seed();
     stand.members(LEADER, OLEG);

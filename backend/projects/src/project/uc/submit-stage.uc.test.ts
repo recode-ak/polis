@@ -5,7 +5,6 @@ import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import {
   as,
   noText,
-  OLEG,
   POLIS,
   PROJECT,
   ProjectUcStand,
@@ -71,12 +70,6 @@ describe('SubmitStageUc', () => {
     const projectId = testUuid('missing');
     const res = await submit(VERA, { projectId });
     expect(expectErr(res, 'PROJECT_NOT_FOUND').payload).toEqual({ projectId });
-  });
-
-  it('проекта не ведёт — отказ права', async () => {
-    stand.seed('started');
-    expectErr(await submit(OLEG), 'ACCESS_DENIED');
-    stand.expectNothingWritten();
   });
 
   it('стадии нет или она не идёт — отказ', async () => {

@@ -15,7 +15,7 @@ const workshop = company({
   leader: { personId: ANNA, name: 'Анна' },
   members: [
     { personId: BORIS, name: 'Борис', voice: true },
-    { personId: VERA, voice: false },
+    { personId: VERA, voice: false, organizer: true },
   ],
 });
 const bakery = company({
@@ -27,7 +27,7 @@ const bakery = company({
 const companies = [workshop, bakery];
 
 describe('polis({ companies }) — компания в памяти', () => {
-  it('гость читает компанию по uuid и по имени: руководитель, члены, голос', async () => {
+  it('гость читает компанию по uuid и по имени: руководитель, члены, голос, организаторы', async () => {
     const app = consumer({ companies });
 
     const polis = expectOk(await app.polis({ polisId: POLIS }));
@@ -43,6 +43,7 @@ describe('polis({ companies }) — компания в памяти', () => {
           since: TEST_NOW,
           voice: true,
           voiceSince: TEST_NOW,
+          organizerSince: TEST_NOW,
         },
         {
           person: { personId: BORIS, name: 'Борис' },
@@ -50,7 +51,12 @@ describe('polis({ companies }) — компания в памяти', () => {
           voice: true,
           voiceSince: TEST_NOW,
         },
-        { person: { personId: VERA }, since: TEST_NOW, voice: false },
+        {
+          person: { personId: VERA },
+          since: TEST_NOW,
+          voice: false,
+          organizerSince: TEST_NOW,
+        },
       ],
     });
     expect(expectOk(await app.polis({ name: 'мастерская' }))).toEqual(polis);
@@ -68,6 +74,7 @@ describe('polis({ companies }) — компания в памяти', () => {
       [1, 'registered', { personId: ANNA, name: 'Анна' }],
       [2, 'accepted', { personId: BORIS, name: 'Борис' }],
       [3, 'accepted', { personId: VERA }],
+      [4, 'organizerAdded', { personId: VERA }],
     ]);
     expect(list.map(({ name, withVoice }) => [name, withVoice])).toEqual([
       ['Пекарня', 1],

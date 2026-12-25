@@ -82,7 +82,7 @@ describe('CreateProjectUc', () => {
     stand.expectNothingWritten();
   });
 
-  it('не руководитель компании — отказ права, даже когда имя занято', async () => {
+  it('не организатор компании — отказ права, даже когда имя занято', async () => {
     stand.seed();
     const res = await create(VERA, { name: 'open-polis' });
     expectErr(res, 'ACCESS_DENIED');

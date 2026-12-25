@@ -112,7 +112,7 @@ describe('AcceptStageUc', () => {
     stand.seed('submitted');
     const res = await accept(VERA);
     expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
-      denyMessage: 'Это может только руководитель этой компании.',
+      denyMessage: 'Это может только организатор этой компании.',
     });
     stand.expectNothingWritten();
   });

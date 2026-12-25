@@ -23,12 +23,13 @@ import { PolisErrors } from './polis.errors';
 import { PolisEvents } from './polis.events';
 import { type PolisRecordVo, PolisState } from './polis.state';
 import { PolisMembers } from './polis-members';
+import { PolisOrganizers } from './polis-organizers';
 
 export const PolisArDef = AggregateDef.define({
   name: 'polis',
   label: 'Компания',
   description:
-    'Компания, её руководитель и история. Имя, описание, путь к голосу и состав следуют из записей; записи только добавляются, исправить можно лишь основание — прежнее остаётся рядом.',
+    'Компания, её руководитель, организаторы и история. Имя, описание, путь к голосу, состав и организаторы следуют из записей; записи только добавляются, исправить можно лишь основание — прежнее остаётся рядом.',
   state: PolisState,
   events: PolisEvents,
   errors: PolisErrors,
@@ -64,6 +65,10 @@ function contentOf(record: PolisRecordVo): PolisRecordContent {
     case 'accepted': {
       const { personId, voice } = record;
       return { personId, voice, ...basisOf(record) };
+    }
+    case 'leaderChanged': {
+      const { personId, previousLeaderId } = record;
+      return { personId, previousLeaderId, ...basisOf(record) };
     }
     default:
       return { personId: record.personId, ...basisOf(record) };
@@ -102,8 +107,9 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     return new PolisAr(snapshot);
   }
 
-  isLedBy(personId: string): boolean {
-    return this.state.leaderId === personId;
+  /** Ведёт ли человек компанию; руководитель — организатор всегда. */
+  isOrganizedBy(personId: string): boolean {
+    return this.organizers().has(personId);
   }
 
   hasMember(personId: string): boolean {
@@ -128,6 +134,13 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   isRecordedBy(no: number, personId: string): boolean {
     return this.state.records.some(
       (record) => record.no === no && record.by === personId,
+    );
+  }
+
+  /** О смене ли руководителя запись: у её основания свой вид и предел. */
+  isLeaderChange(no: number): boolean {
+    return this.state.records.some(
+      (record) => record.no === no && record.kind === 'leaderChanged',
     );
   }
 
@@ -241,6 +254,90 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     );
   }
 
+  /** Организатором берут члена компании, и без голоса. */
+  addOrganizer(
+    { personId, basis }: MemberDecision,
+    by: string,
+    at: Timestamp,
+  ): Result<
+    void,
+    ErrorOf<
+      typeof PolisErrors.NOT_MEMBER | typeof PolisErrors.ORGANIZER_ALREADY
+    >
+  > {
+    if (!this.hasMember(personId)) return PolisErrors.NOT_MEMBER.err();
+    if (this.isOrganizedBy(personId)) {
+      return PolisErrors.ORGANIZER_ALREADY.err();
+    }
+    return this.append(
+      { kind: 'organizerAdded', by, personId, basis },
+      at,
+      PolisEvents.organizerAdded.make({ polisId: this.uuid, personId }),
+    );
+  }
+
+  /** Членом и с голосом человек остаётся; руководителя не вывести. */
+  removeOrganizer(
+    { personId, basis }: MemberDecision,
+    by: string,
+    at: Timestamp,
+  ): Result<
+    void,
+    ErrorOf<
+      typeof PolisErrors.LEADER_PROTECTED | typeof PolisErrors.ORGANIZER_ABSENT
+    >
+  > {
+    if (this.isLedBy(personId)) return PolisErrors.LEADER_PROTECTED.err();
+    if (!this.isOrganizedBy(personId)) {
+      return PolisErrors.ORGANIZER_ABSENT.err();
+    }
+    return this.append(
+      { kind: 'organizerRemoved', by, personId, basis },
+      at,
+      PolisEvents.organizerRemoved.make({ polisId: this.uuid, personId }),
+    );
+  }
+
+  /**
+   * Руководит с `at` другой организатор с голосом; прежний остаётся в группе.
+   * Запись и `leaderId` меняются одной мутацией: порознь они разошлись бы.
+   */
+  changeLeader(
+    { personId, basis }: MemberDecision,
+    by: string,
+    at: Timestamp,
+  ): Result<
+    void,
+    ErrorOf<
+      | typeof PolisErrors.LEADER_SAME
+      | typeof PolisErrors.ORGANIZER_ABSENT
+      | typeof PolisErrors.LEADER_NEEDS_VOICE
+    >
+  > {
+    if (this.isLedBy(personId)) return PolisErrors.LEADER_SAME.err();
+    if (!this.isOrganizedBy(personId)) {
+      return PolisErrors.ORGANIZER_ABSENT.err();
+    }
+    if (!this.members().hasVoice(personId)) {
+      return PolisErrors.LEADER_NEEDS_VOICE.err();
+    }
+    return this.change(at, (draft, emit) => {
+      const { leaderId: previousLeaderId, records } = draft;
+      const no = records.length + 1;
+      const about = { personId, previousLeaderId, basis };
+      records.push({ kind: 'leaderChanged', no, at, by, ...about });
+      draft.leaderId = personId;
+      emit(
+        PolisEvents.leaderChanged.make({
+          polisId: this.uuid,
+          leaderId: personId,
+          previousLeaderId,
+        }),
+      );
+      return ok();
+    });
+  }
+
   /** Выходит автор записи; что он член, решает право `canLeave`. */
   leave(
     basis: string | undefined,
@@ -295,15 +392,24 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   }
 
   details(): PolisDetails {
+    const organizers = this.organizers();
     return {
       ...this.heading(),
       description: this.description(),
       voicePath: this.voicePath(),
-      members: this.members().list(),
+      members: this.members()
+        .list()
+        .map((member) => ({
+          ...member,
+          organizerSince: organizers.since(member.personId),
+        })),
     };
   }
 
-  /** Записи по порядку; назван человек — только о нём, с прежними номерами. */
+  /**
+   * Записи по порядку; назван человек — только о нём, с прежними номерами.
+   * Смена руководителя — и о новом, и о прежнем.
+   */
   history(personId?: string): readonly PolisHistoryRecord[] {
     const all = this.state.records.map((record) => {
       const { no, kind, at, by } = record;
@@ -311,14 +417,20 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     });
     return personId === undefined
       ? all
-      : all.filter((record) => record.personId === personId);
+      : all.filter((record) =>
+          [record.personId, record.previousLeaderId].includes(personId),
+        );
   }
 
   /** Все, кого называют компания и её история; повторы возможны. */
   peopleIds(): readonly string[] {
-    return this.history().flatMap(({ by, personId }) =>
-      personId === undefined ? [by] : [by, personId],
-    );
+    return this.history()
+      .flatMap(({ by, personId, previousLeaderId }) => [
+        by,
+        personId,
+        previousLeaderId,
+      ])
+      .filter((id) => id !== undefined);
   }
 
   /** Новая запись — следующим номером; `event` — если её ждут другие. */
@@ -332,6 +444,10 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
       if (event) emit(event);
       return ok();
     });
+  }
+
+  private isLedBy(personId: string): boolean {
+    return this.state.leaderId === personId;
   }
 
   private heading() {
@@ -360,5 +476,9 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
 
   private members(): PolisMembers {
     return new PolisMembers(this.state.records);
+  }
+
+  private organizers(): PolisOrganizers {
+    return new PolisOrganizers(this.state.records);
   }
 }

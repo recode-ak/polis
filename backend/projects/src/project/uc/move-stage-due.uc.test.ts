@@ -6,7 +6,6 @@ import { MoveStageDueUc } from './move-stage-due.uc';
 import {
   as,
   noText,
-  OLEG,
   POLIS,
   PROJECT,
   ProjectUcStand,
@@ -110,16 +109,6 @@ describe('MoveStageDueUc', () => {
     const projectId = testUuid('missing');
     const res = await move(VERA, { projectId });
     expect(expectErr(res, 'PROJECT_NOT_FOUND').payload).toEqual({ projectId });
-  });
-
-  it('член компании, который проект не ведёт, — отказ права', async () => {
-    stand.seed();
-    const res = await move(OLEG);
-    expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
-      denyMessage:
-        'Это может только руководитель этой компании или руководитель проекта.',
-    });
-    stand.expectNothingWritten();
   });
 
   it('стадии нет, она уже принята или срок тот же — отказ', async () => {

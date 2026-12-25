@@ -71,12 +71,6 @@ describe('RevokeVoiceUc', () => {
     stand.expectNothingWritten();
   });
 
-  it('не руководитель — ACCESS_DENIED', async () => {
-    stand.seedWithVera(true);
-    expectErr(await revoke(VERA), 'ACCESS_DENIED');
-    stand.expectNothingWritten();
-  });
-
   it('голоса и так нет — POLIS_VOICE_ABSENT', async () => {
     stand.seedWithVera(false);
     expectErr(await revoke(), 'POLIS_VOICE_ABSENT');

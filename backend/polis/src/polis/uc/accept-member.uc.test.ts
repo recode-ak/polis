@@ -74,13 +74,6 @@ describe('AcceptMemberUc', () => {
     stand.expectNothingWritten();
   });
 
-  it('не руководитель, хоть и член с голосом, — ACCESS_DENIED', async () => {
-    stand.seedWithVera(true);
-    const res = await accept(VERA, { personId: testUuid('oleg') });
-    expectErr(res, 'ACCESS_DENIED');
-    stand.expectNothingWritten();
-  });
-
   it('уже член — POLIS_ALREADY_MEMBER', async () => {
     stand.seedWithVera(false);
     expectErr(await accept(), 'POLIS_ALREADY_MEMBER');

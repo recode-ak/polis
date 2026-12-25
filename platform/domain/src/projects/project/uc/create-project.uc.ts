@@ -21,7 +21,7 @@ const CREATE_PROJECT = {
   aggregate: ProjectArDef,
   callers: ['user', 'system'],
   visible: true,
-  policy: ProjectPolicy.rules.canLead,
+  policy: ProjectPolicy.rules.canOrganize,
   rules: [ProjectRules.rules.managerIsMember, ProjectRules.rules.nameFree],
   input: actionInput({
     polisId: ProjectState.entries.polisId,

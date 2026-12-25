@@ -5,7 +5,6 @@ import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import {
   as,
   noText,
-  OLEG,
   POLIS,
   PROJECT,
   ProjectUcStand,
@@ -82,16 +81,6 @@ describe('SplitStageUc', () => {
     const projectId = testUuid('missing');
     const res = await split(VERA, { projectId });
     expect(expectErr(res, 'PROJECT_NOT_FOUND').payload).toEqual({ projectId });
-  });
-
-  it('член компании, который проект не ведёт, — отказ права', async () => {
-    stand.seed();
-    const res = await split(OLEG);
-    expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
-      denyMessage:
-        'Это может только руководитель этой компании или руководитель проекта.',
-    });
-    stand.expectNothingWritten();
   });
 
   it('стадии нет или она уже принята — отказ', async () => {

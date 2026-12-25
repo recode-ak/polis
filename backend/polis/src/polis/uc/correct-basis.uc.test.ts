@@ -5,6 +5,7 @@ import {
   as,
   BASIS_MISSING,
   LEADER,
+  MARAT,
   POLIS,
   PolisUcStand,
   REJECTED_DECISIONS,
@@ -21,7 +22,7 @@ beforeEach(() => {
   uc = new CorrectBasisUc(stand.deps, stand.module);
 });
 
-/** Запись 2 — приём Веры руководителем с основанием «дизайн». */
+/** Запись 2 — приём Веры Нурболатом с основанием «дизайн». */
 const VALID = { polisId: POLIS, record: 2, basis: 'ведёт стадию' };
 
 const correct = (by = LEADER, input = {}) =>
@@ -113,5 +114,57 @@ describe('CorrectBasisUc', () => {
     const res = await correct(LEADER, { record: 1 });
     expectErr(res, 'POLIS_BASIS_ABSENT');
     stand.expectNothingWritten();
+  });
+
+  describe('предел и вид основания — по записи', () => {
+    const REASON = 'Решили на собрании.\nПротокол — example.org/24';
+    const tooLong = (max: number) => ({
+      path: 'basis',
+      message: `Слишком длинно: можно до ${max} знаков`,
+    });
+
+    /** Запись 2 — приём Веры, запись 7 — смена руководителя. */
+    const seedChanged = () => {
+      const polis = stand.seedOrganized();
+      const change = { personId: MARAT, basis: REASON };
+      expectOk(polis.changeLeader(change, LEADER, T0));
+      stand.repo.seed(polis.snapshot());
+    };
+    beforeEach(seedChanged);
+
+    it('смена руководителя: до 4000 знаков в строках, прежняя причина цела', async () => {
+      const basis = `Одно.\nДва.\n${'я'.repeat(4000 - 11)}`;
+      expectOk(await correct(LEADER, { record: 7, basis }));
+      const last = stand.repo.restoredOrThrow(POLIS).history().at(-1);
+      expect(last).toMatchObject({
+        text: basis,
+        previous: [{ text: REASON, correctedAt: T1 }],
+      });
+    });
+
+    it('смена руководителя: 4001 знак — отказ', async () => {
+      const basis = 'я'.repeat(4001);
+      const res = await correct(LEADER, { record: 7, basis });
+      expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
+        tooLong(4000),
+      ]);
+      stand.expectNothingWritten();
+    });
+
+    it('приём: 500 знаков — можно, 501 и 4001 — отказ говорит «до 500»', async () => {
+      for (const length of [501, 4001]) {
+        const res = await correct(LEADER, { basis: 'я'.repeat(length) });
+        expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
+          tooLong(500),
+        ]);
+      }
+      stand.expectNothingWritten();
+      expectOk(await correct(LEADER, { basis: 'я'.repeat(500) }));
+    });
+
+    it('чужая причина — отказ права, а не совет про длину', async () => {
+      const wrong = { record: 7, basis: 'я'.repeat(4001) };
+      expectErr(await correct(MARAT, wrong), 'ACCESS_DENIED');
+    });
   });
 });
