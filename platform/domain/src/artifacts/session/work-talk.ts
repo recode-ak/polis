@@ -1,4 +1,4 @@
-import type { NoteVo, TurnVo } from './session.state';
+import type { ChunkNoteVo, TurnVo } from './session.state';
 
 /** Сколько знаков уходит модели; 99 % кусков короче. */
 export const MAX_TALK = 200_000;
@@ -18,7 +18,7 @@ export class WorkTalk {
   constructor(
     readonly projectId: string,
     private readonly turns: readonly TurnVo[],
-    private readonly note?: Pick<NoteVo, 'text' | 'blocker'>,
+    private readonly note?: ChunkNoteVo,
   ) {}
 
   /** Одним текстом. Длинный — режутся ответы агента, реплики целы. */
@@ -52,9 +52,9 @@ export class WorkTalk {
   /** Слова агента о деле — до разговора и отдельно от него. */
   private noted(): readonly string[] {
     if (!this.note) return [];
-    const { text, blocker } = this.note;
+    const { texts, blocker } = this.note;
     return [
-      `Запись агента: ${text}`,
+      ...texts.map((text) => `Запись агента: ${text}`),
       ...(blocker ? [`Что мешает, по словам агента: ${blocker}`] : []),
       'Разговор:',
     ];

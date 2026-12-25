@@ -1,14 +1,17 @@
-import type { NoteVo, TurnVo } from './session.state';
+import type { ChunkNoteVo, NoteVo, TurnVo } from './session.state';
 
 /** Работа сессии, которой ещё нет в кусках: станет одним куском. */
 export type SessionWork = {
   readonly projectId: string;
   readonly turns: readonly TurnVo[];
   /** Запись агента, которой эта работа кончилась; нет — проект по каталогу. */
-  readonly note?: NoteVo;
+  readonly note?: ChunkNoteVo;
   /** С какого времени ждёт: у записей подряд оно общее, режут их вместе. */
   readonly from: number;
 };
+
+/** Короче этого работа после записи — её хвост: коммит, отправка. */
+const TAIL_MS = 5 * 60_000;
 
 type NotedTurn = TurnVo & { readonly note: NoteVo };
 
@@ -32,8 +35,7 @@ export function sessionWorks(turns: readonly TurnVo[]): readonly SessionWork[] {
       if (last?.goesOn(free, turn)) last.add(free, turn);
       else batches.push(new NotedBatch(free, turn));
       free = [];
-    } else if (last && free.length === 0 && !turn.reply && isIdle(turn)) {
-      // «Готово, записал» — слова о той же работе, а не начало новой.
+    } else if (last?.isTail(free, turn)) {
       last.close(turn);
     } else {
       free.push(turn);
@@ -62,22 +64,25 @@ const startOf = (turns: readonly TurnVo[]) =>
 
 /** Записи подряд и ходы, которые они забрали; одна запись — тоже пачка. */
 class NotedBatch {
-  /** По проекту, в порядке записей; у проекта верна последняя. */
-  private readonly notes = new Map<string, NoteVo>();
+  /** По проекту, в порядке первых записей; у проекта их бывает несколько. */
+  private readonly notes = new Map<string, NoteVo[]>();
   private readonly turns: TurnVo[] = [];
-  /** Что сказано уже после записей. */
+  /** Что было уже после записей. */
   private readonly closing: TurnVo[] = [];
+  private last: NotedTurn;
 
   constructor(
     before: readonly TurnVo[],
     private readonly opening: NotedTurn,
   ) {
+    this.last = opening;
     this.add(before, opening);
   }
 
   /**
-   * Продолжает ли запись эту пачку. Того же проекта — поправка: между ними
-   * агент ничего не делал. Другого — ни реплики, ни работы с файлами.
+   * Продолжает ли запись эту пачку. Того же проекта — если между ними агент
+   * ничего не делал: поправка это или второе дело, он не говорит. Другого —
+   * если не было ни реплики, ни работы с файлами.
    */
   goesOn(before: readonly TurnVo[], turn: NotedTurn): boolean {
     const between = [...before, turn];
@@ -87,8 +92,24 @@ class NotedBatch {
   }
 
   add(before: readonly TurnVo[], turn: NotedTurn): void {
-    this.notes.set(turn.note.projectId, turn.note);
+    const { projectId } = turn.note;
+    const said = this.notes.get(projectId) ?? [];
+    this.notes.set(projectId, [...said, turn.note]);
     this.turns.push(...before, turn);
+    this.last = turn;
+  }
+
+  /**
+   * Хвост записи: без новой реплики агент договаривал — «готово, записал» — или
+   * недолго работал. Файлы другого проекта — уже не хвост. `free` — ходы между
+   * ними: бывают у помощника, который начал раньше записи.
+   */
+  isTail(free: readonly TurnVo[], turn: TurnVo): boolean {
+    if ([...free, turn].some(({ reply }) => reply)) return false;
+    if (isIdle(turn)) return free.length === 0;
+    const { endedAt: at } = this.last;
+    const isShort = turn.startedAt >= at && turn.endedAt - at < TAIL_MS;
+    return isShort && (!turn.touched || this.ownerOf(turn) !== undefined);
   }
 
   close(turn: TurnVo): void {
@@ -106,15 +127,19 @@ class NotedBatch {
       (owner === undefined ? left : (owned.get(owner) ?? left)).push(turn);
     }
     // Первая без ходов: её ход каталог отдал другой записи — у той есть и свой.
-    const own = [...owned.values()];
-    if (own[0]?.length === 0) {
-      const spare = own.find((turns) => turns.includes(this.opening))?.pop();
-      if (spare) own[0].push(spare);
+    const [first, ...others] = owned.values();
+    if (first?.length === 0) {
+      const spare = others.find((own) => own.includes(this.opening))?.pop();
+      if (spare) first.push(spare);
     }
-    own.at(-1)?.push(...this.closing);
+    for (const turn of this.closing) {
+      const { touched, projectId } = turn;
+      const own = touched ? owned.get(projectId) : undefined;
+      (own ?? owned.get(this.last.note.projectId))?.push(turn);
+    }
     const from = startOf(this.turns);
-    const works = [...this.notes].map(([projectId, note]) => ({
-      ...{ projectId, note, from },
+    const works = [...this.notes].map(([projectId, notes]) => ({
+      ...{ projectId, note: summed(notes), from },
       turns: owned.get(projectId) ?? [],
     }));
     return { works, left };
@@ -134,6 +159,19 @@ class NotedBatch {
     if (this.notes.has(projectId)) return projectId;
     if (note) return note.projectId;
     const [first] = this.notes;
-    return first?.[1].explicit ? first[0] : undefined;
+    return first?.[1].some(({ explicit }) => explicit) ? first[0] : undefined;
   }
+}
+
+/** Записи одного проекта — одной: фразы все, стадия и помеха — последние. */
+function summed(notes: readonly NoteVo[]): ChunkNoteVo {
+  const texts = notes.map(({ text }) => text);
+  const stage = notes.findLast((note) => note.stage !== undefined)?.stage;
+  const blocker = notes.findLast((note) => note.blocker)?.blocker;
+  return {
+    // Повтор слово в слово — та же фраза: место у неё последнее.
+    texts: texts.filter((text, i) => texts.lastIndexOf(text) === i),
+    ...(stage !== undefined && { stage }),
+    ...(blocker && { blocker }),
+  };
 }

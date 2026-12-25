@@ -69,6 +69,29 @@ const NoteVo = v.strictObject({
 export type NoteVo = v.InferOutput<typeof NoteVo>;
 
 /**
+ * Что агент записал о куске: записей одного проекта подряд бывает несколько, и
+ * ни одна фраза не пропадает.
+ */
+const ChunkNoteVo = v.strictObject({
+  texts: v.pipe(
+    v.array(NoteVo.entries.text),
+    v.description(
+      'Что сделано, словами агента, по порядку; в споре верна поздняя. Пусто — автор запись скрыл',
+    ),
+  ),
+  stage: v.pipe(
+    NoteVo.entries.stage,
+    v.description('Стадия, названная последней; нет — не называли'),
+  ),
+  blocker: v.pipe(
+    NoteVo.entries.blocker,
+    v.description('Помеха, названная последней; нет — о помехе не сказано'),
+  ),
+});
+
+export type ChunkNoteVo = v.InferOutput<typeof ChunkNoteVo>;
+
+/**
  * Ход: реплика и работа агента до следующей реплики, до его записи о сделанном
  * или до паузы дольше 15 минут. После записи и паузы — новый ход, без реплики:
  * её время и слова уже в прежнем.
@@ -172,7 +195,7 @@ const ChunkVo = v.strictObject({
     v.description('Ключи ходов куска'),
   ),
   note: v.pipe(
-    v.optional(NoteVo),
+    v.optional(ChunkNoteVo),
     v.description(
       'Запись агента об этой работе; нет — что сделано, скажет разговор',
     ),
