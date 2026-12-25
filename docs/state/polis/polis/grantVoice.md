@@ -11,8 +11,8 @@
 ## Связи
 
 - → Публикует: [Голос дан](events.md#polis/voiceGranted)
-- → Отказывает ошибкой: [Компании нет](errors.md#polis/POLIS_NOT_FOUND), [Не член компании](errors.md#polis/POLIS_NOT_MEMBER), [Голос уже есть](errors.md#polis/POLIS_VOICE_ALREADY)
-- → Работает с агрегатом: [Компания](polis.md)
+- → Отказывает ошибкой: [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Не член компании](errors.md#polis/POLIS_NOT_MEMBER), [Голос уже есть](errors.md#polis/POLIS_VOICE_ALREADY)
+- → Работает с агрегатом: [Полис](polis.md)
 - ← Выполняет: [Член без голоса](../membership/index.md#withoutVoice)
 
 ## Свойства

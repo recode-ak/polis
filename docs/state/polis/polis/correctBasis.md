@@ -11,8 +11,8 @@
 ## Связи
 
 - → Публикует: [Слова исправлены](events.md#polis/wordsCorrected)
-- → Отказывает ошибкой: [У этой записи нет основания](errors.md#polis/POLIS_BASIS_ABSENT), [Основание уже такое](errors.md#polis/POLIS_BASIS_SAME), [Компании нет](errors.md#polis/POLIS_NOT_FOUND), [Записи нет](errors.md#polis/POLIS_RECORD_NOT_FOUND)
-- → Работает с агрегатом: [Компания](polis.md)
+- → Отказывает ошибкой: [У этой записи нет основания](errors.md#polis/POLIS_BASIS_ABSENT), [Основание уже такое](errors.md#polis/POLIS_BASIS_SAME), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Записи нет](errors.md#polis/POLIS_RECORD_NOT_FOUND)
+- → Работает с агрегатом: [Полис](polis.md)
 
 ## Свойства
 

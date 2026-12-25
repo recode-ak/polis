@@ -11,8 +11,8 @@
 ## Связи
 
 - → Публикует: [Голос снят](events.md#polis/voiceRevoked)
-- → Отказывает ошибкой: [Руководителя нельзя исключить, лишить голоса или вывести из организаторов](errors.md#polis/POLIS_LEADER_PROTECTED), [Компании нет](errors.md#polis/POLIS_NOT_FOUND), [Не член компании](errors.md#polis/POLIS_NOT_MEMBER), [Голоса и так нет](errors.md#polis/POLIS_VOICE_ABSENT)
-- → Работает с агрегатом: [Компания](polis.md)
+- → Отказывает ошибкой: [Руководителя нельзя исключить, лишить голоса или вывести из организаторов](errors.md#polis/POLIS_LEADER_PROTECTED), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Не член компании](errors.md#polis/POLIS_NOT_MEMBER), [Голоса и так нет](errors.md#polis/POLIS_VOICE_ABSENT)
+- → Работает с агрегатом: [Полис](polis.md)
 - ← Выполняет: [Член с голосом](../membership/index.md#withVoice)
 
 ## Свойства

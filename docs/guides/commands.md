@@ -4,7 +4,7 @@
 
 | Команда | Что делает |
 |---|---|
-| `bun run check` | гейт любой правки: шаги ниже параллельно и до конца |
+| `bun run check` | гейт любой правки: шаги ниже параллельно и до конца; проверок сверх него нет |
 | `bun run docs:check` | проверка документов; перед коммитом — через `&&`, без «;» и `\| tail`: они теряют код выхода, и красное уходит в ветку |
 | `bun run docs:gen` | пересборка состояния из графа — после правки манифестов; в гейте — `docs:gen:check` |
 | `bun run lock:check` | `bun.lock` сходится с `package.json` |
@@ -17,8 +17,6 @@
 | `bunx dmg-core mutate` | ловят ли тесты изменённые строки — перед сдачей фазы; тест берёт, если тот импортирует файл сам или через один модуль, дальше — назови его: `--tests <тест>`. «Выживших нет» — только о заменах команды: остальное ломай руками на копии, список — `hand-mutations.md` работы |
 | `bunx dmg-core launch --check` | готов ли проект и описан ли продукт |
 
-Проверок сверх гейта нет.
-
 ## Попробовать у себя
 
 Данные — каталог `APP_DATA_DIR`; пробуй на временном, а не на `data/`. Людей клади туда же — [ниже](#люди): без них можно только читать гостем.
@@ -26,10 +24,11 @@
 ```bash
 export APP_DATA_DIR=$(mktemp -d)   # сюда же — users.json
 P="bun runners/cli/src/main.ts"; U=5e3d1c2b-7a6f-4e8d-b9c0-a1f2e3d4c5b6
-$P call polis.registerPolis --user $U --input '{"name":"u7-dev"}'   # ответ — polisId
+$P call polis.registerPolis --user $U --input "{\"name\":\"u7-dev\",\"leaderId\":\"$U\",\"basis\":\"делаем приложения\"}"   # ответ — polisId
+$P call polis.foundPolis --user $U --input "{\"parentId\":\"<polisId>\",\"kind\":\"project\",\"name\":\"Школа\",\"leaderId\":\"$U\",\"basis\":\"учим людей\"}"   # внутри; ещё department, company
 $P call polis.setVoicePath --user $U --input '{"polisId":"<polisId>","text":"Сдать стадию."}'
 $P call polis.listPolises
-$P call polis.getPolis --input '{"name":"u7-dev"}'
+$P call polis.getPolis --input '{"name":"u7-dev"}'   # с людьми вложенных компаний — "nested":true
 $P call history.getHistory --input '{"objectId":"<polisId>"}'   # и компании, и проекта
 ```
 
@@ -40,7 +39,7 @@ $P call polis.acceptMember --user $U --input "{\"polisId\":\"<polisId>\",\"perso
 $P call polis.grantVoice --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"стадия 2 принята\"}"
 ```
 
-Организаторы: ведут компанию наравне с руководителем, его и меняют — на организатора с голосом. Причина смены — текст в несколько строк. Выходит из компании человек сам, от своего имени; руководитель — сначала передав руководство:
+Руководителя и организаторов, `organizerIds`, называют при заведении: заводящий сам собой в полис не входит. Организаторы ведут компанию наравне с руководителем, его и меняют — на организатора с голосом. Причина смены — текст в несколько строк. Выходит из компании человек сам, от своего имени; руководитель — сначала передав руководство:
 
 ```bash
 $P call polis.addOrganizer --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"ведёт проекты\"}"
@@ -100,7 +99,7 @@ $P call history.getHistory --input '{"objectId":"<projectId>"}'
 
 ## Сервис
 
-Другим приложениям этой же машины отвечает процесс сервиса; подключают его по [гайду](./connect.md). Открыты «Полис» и «Проекты» — чтения и действия — и чтения «Труда» и «Истории»; регистрация компании, «Артефакты» и люди отвечают `OPERATION_NOT_FOUND`. Команда рядом, на том же `APP_DATA_DIR`, правит те же данные:
+Другим приложениям этой же машины отвечает процесс сервиса; подключают его по [гайду](./connect.md). Открыты «Полис» и «Проекты» — чтения и действия — и чтения «Труда» и «Истории»; регистрация компании, заведение внутри, «Артефакты» и люди отвечают `OPERATION_NOT_FOUND`. Команда рядом, на том же `APP_DATA_DIR`, правит те же данные:
 
 ```bash
 APP_MODE=development APP_PORT=4530 bun runners/service/src/main.ts   # APP_DATA_DIR — тот же

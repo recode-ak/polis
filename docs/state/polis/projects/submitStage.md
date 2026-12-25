@@ -10,9 +10,9 @@
 
 ## Связи
 
-- → Вызывает UC: [Компания](../polis/getPolis.md)
+- → Вызывает UC: [Полис](../polis/getPolis.md)
 - → Публикует: [Стадия сдана](events.md#project/stageSubmitted)
-- → Отказывает ошибкой: [Компании нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Стадии нет](errors.md#project/PROJECT_STAGE_NOT_FOUND), [Стадия не в том состоянии](errors.md#project/PROJECT_STAGE_WRONG_STATE)
+- → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Стадии нет](errors.md#project/PROJECT_STAGE_NOT_FOUND), [Стадия не в том состоянии](errors.md#project/PROJECT_STAGE_WRONG_STATE)
 - → Работает с агрегатом: [Проект](project.md)
 - ← Выполняет: [Идёт](../stage-acceptance/index.md#started)
 

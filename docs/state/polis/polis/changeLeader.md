@@ -11,8 +11,8 @@
 ## Связи
 
 - → Публикует: [Сменён руководитель](events.md#polis/leaderChanged)
-- → Отказывает ошибкой: [Руководителю нужен голос](errors.md#polis/POLIS_LEADER_NEEDS_VOICE), [Уже руководитель](errors.md#polis/POLIS_LEADER_SAME), [Компании нет](errors.md#polis/POLIS_NOT_FOUND), [Не организатор](errors.md#polis/POLIS_ORGANIZER_ABSENT)
-- → Работает с агрегатом: [Компания](polis.md)
+- → Отказывает ошибкой: [Руководителю нужен голос](errors.md#polis/POLIS_LEADER_NEEDS_VOICE), [Уже руководитель](errors.md#polis/POLIS_LEADER_SAME), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Не организатор](errors.md#polis/POLIS_ORGANIZER_ABSENT)
+- → Работает с агрегатом: [Полис](polis.md)
 
 ## Свойства
 

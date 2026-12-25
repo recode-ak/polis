@@ -4,7 +4,7 @@
 
 Вид: UC (`useCase`) · id: `polis/polis/renamePolis` · открыт человеку
 
-Даёт компании новое имя. Прежнее остаётся за компанией: другая его не возьмёт, а сама она может вернуть. Прежнее имя, день и автор видны всем в истории.
+Даёт компании новое имя. Прежнее остаётся за ней: сосед — другая компания, а у полиса внутри — другой полис того же родителя — его не возьмёт, а сама она может вернуть. Прежнее имя, день и автор видны всем в истории.
 
 Код: `platform/domain/src/polis/polis/uc/rename-polis.uc.ts`, `backend/polis/src/polis/uc/rename-polis.uc.ts`
 
@@ -12,8 +12,8 @@
 
 - → Проверяет правило: [Имя свободно](polis.md#nameFree)
 - → Публикует: [Компания переименована](events.md#polis/renamed)
-- → Отказывает ошибкой: [Имя уже такое](errors.md#polis/POLIS_NAME_SAME), [Имя занято](errors.md#polis/POLIS_NAME_TAKEN), [Компании нет](errors.md#polis/POLIS_NOT_FOUND)
-- → Работает с агрегатом: [Компания](polis.md)
+- → Отказывает ошибкой: [Имя уже такое](errors.md#polis/POLIS_NAME_SAME), [Имя занято](errors.md#polis/POLIS_NAME_TAKEN), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND)
+- → Работает с агрегатом: [Полис](polis.md)
 
 ## Свойства
 
