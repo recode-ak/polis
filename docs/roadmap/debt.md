@@ -11,7 +11,7 @@
 
 ### C-DEBT-4: добавление записи в историю повторено в двух агрегатах
 
-- **Место:** `platform/domain/src/polis/polis/polis.ar.ts`, `platform/domain/src/projects/project/project.ar.ts` — тип записи без номера и дня и метод, который их ставит
+- **Место:** `platform/domain/src/polis/polis/polis.ar.ts`, `platform/domain/src/projects/project/project.ar.ts` — тип записи без номера и дня и метод, который их ставит; в `polis.ar.ts` то же своими строками делает ещё `changeLeader`: запись и `leaderId` меняются вместе
 - **Признак:** `type Unnumbered<`
 - **Корень:** `platform/domain/src/**/*.ar.ts`
 - **Причина:** общее место — основа агрегата с историей; по двум случаям её форма ещё гадательна. Последствие: правка нумерации или дня записи нужна в двух местах

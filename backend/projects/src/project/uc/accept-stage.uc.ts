@@ -30,7 +30,7 @@ export class AcceptStageUc extends UseCaseFromDef<
     trace: Trace,
   ) {
     return projectAccess(this.resolve.projectRepo, projectId, (input) =>
-      // biome-ignore lint/plugin: API-07 — кто руководит компанией, нужно праву
+      // biome-ignore lint/plugin: API-07 — кто организатор компании, нужно праву
       this.call(GetPolisUcDef, input, caller, trace),
     );
   }

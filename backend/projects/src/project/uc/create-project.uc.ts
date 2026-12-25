@@ -42,7 +42,7 @@ export class CreateProjectUc extends UseCaseFromDef<
     caller: Caller<Identified>,
     trace: Trace,
   ) {
-    // biome-ignore lint/plugin: API-07 — кто руководит компанией, нужно праву
+    // biome-ignore lint/plugin: API-07 — кто организатор компании, нужно праву
     const polis = await this.call(GetPolisUcDef, { polisId }, caller, trace);
     return polis.ok ? ok({ company: new Company(polis.value) }) : polis;
   }
