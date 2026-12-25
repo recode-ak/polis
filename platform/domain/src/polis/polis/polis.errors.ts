@@ -70,7 +70,8 @@ export const PolisErrors = ErrorDef.define('POLIS', {
   NOT_MEMBER: {
     kind: 'conflict',
     label: 'Не член компании',
-    description: 'Человек сейчас не член компании: действие его не касается.',
+    description:
+      'Человек сейчас не член компании, а это действие — только о её членах.',
   },
   VOICE_ALREADY: {
     kind: 'conflict',
@@ -92,7 +93,7 @@ export const PolisErrors = ErrorDef.define('POLIS', {
     kind: 'conflict',
     label: 'Не организатор',
     description:
-      'Человека нет в группе организаторов: выводить некого, а руководителем ставят только организатора.',
+      'Человека нет в группе организаторов. Чтобы поставить его руководителем, сначала возьми его в организаторы.',
   },
   LEADER_SAME: {
     kind: 'conflict',

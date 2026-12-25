@@ -27,7 +27,8 @@ export type ChangeProject = {
   readonly result?: string;
   readonly customer?: string | null;
   readonly due?: string | null;
-  readonly reason: string;
+  /** Без неё срок не перенести и не снять. */
+  readonly reason?: string;
 };
 
 export type AssignManager = {
@@ -51,14 +52,15 @@ export type ChangeStage = {
   readonly name?: string;
   readonly result?: string;
   readonly check?: string;
-  readonly reason: string;
+  readonly reason?: string;
 };
 
 /** Новый срок стадии; `null` — снять. */
 export type MoveStageDue = {
   readonly stage: number;
   readonly due: string | null;
-  readonly reason: string;
+  /** Можно не назвать, только если срока ещё не было. */
+  readonly reason?: string;
 };
 
 /** Часть разделённой стадии: срок и место ей достаются от прежней. */
@@ -240,19 +242,25 @@ type Worded<K extends ProjectRecordVo['kind'], F extends WordsField> = Omit<
 > &
   Record<F, Words>;
 
+/** Правка, причину которой могли не назвать. */
+type EditOf<K extends 'changed' | 'stageChanged' | 'stageDueMoved'> = Omit<
+  RecordOf<K>,
+  'reason'
+> & { reason?: Words };
+
 /** Запись истории для чтения: слова — нынешние, рядом с переменой — `was`. */
 export type ProjectHistoryRecord =
   | RecordOf<'created'>
-  | (Worded<'changed', 'reason'> & {
+  | (EditOf<'changed'> & {
       was: Pick<RecordOf<'changed'>, 'name' | 'result' | 'customer' | 'due'>;
     })
   | (Worded<'managerAssigned', 'reason'> & { was: { managerId: string } })
   | RecordOf<'stageAdded'>
   | RecordOf<'stageStarted'>
-  | (Worded<'stageChanged', 'reason'> & {
+  | (EditOf<'stageChanged'> & {
       was: { name?: string; result?: string; check?: string };
     })
-  | (Omit<Worded<'stageDueMoved', 'reason'>, 'due'> & {
+  | (Omit<EditOf<'stageDueMoved'>, 'due'> & {
       due?: string;
       was: { due?: string };
     })

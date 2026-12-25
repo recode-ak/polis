@@ -11,7 +11,7 @@ const MOVE_STAGE_DUE = {
   name: 'moveStageDue',
   label: 'Перенести срок стадии',
   description:
-    'Называет срок стадии, переносит или снимает его, пока она не сдана; прошедший день назвать можно. Причина обязательна. Впервые названный срок — не перенос; снять и назвать снова — два переноса. Первый срок остаётся виден рядом с нынешним, число переносов — в проекте. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать. День последнего хода прежний.',
+    'Называет срок стадии, переносит или снимает его, пока она не сдана; прошедший день назвать можно. Переносишь или снимаешь срок — назови причину; назвать впервые можно и без неё, но не назвал — позже не добавить. Впервые названный срок — не перенос; снять и назвать снова — два переноса. Первый срок остаётся виден рядом с нынешним, число переносов — в проекте. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать. День последнего хода прежний.',
   type: 'command',
   aggregate: ProjectArDef,
   callers: ['user', 'system'],
@@ -21,7 +21,7 @@ const MOVE_STAGE_DUE = {
     projectId: ProjectState.entries.uuid,
     stage: StageFields.stage,
     due: StageFields.newDue,
-    reason: StageInputFields.reason,
+    reason: StageInputFields.dueReason,
   }),
   output: v.object({}),
   errors: [
@@ -31,6 +31,7 @@ const MOVE_STAGE_DUE = {
     ProjectErrors.STAGE_NOT_FOUND,
     ProjectErrors.STAGE_WRONG_STATE,
     ProjectErrors.NOTHING_CHANGED,
+    ProjectErrors.REASON_REQUIRED,
   ],
   emits: [],
 } as const;
