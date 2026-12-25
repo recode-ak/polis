@@ -120,4 +120,76 @@
 
 ## Порядок на сервере
 
-Пишется по итогу репетиции: в нём только прогнанные команды.
+Каждая команда прогнана на копии. Идти после «да» Нурболата, в одном окне `tmux`: переменные нужны до конца. Строка с `❌` — дальше не идти: до шага 3 хватает `pm2 start open-polis`, после — [путь назад](#путь-назад).
+
+**0. Заранее, сервис работает.** Рабочий каталог — вне `/srv`: иначе бэкап сервера нашёл бы в нём `backup.contract`.
+
+```bash
+cd /srv/open-polis
+OLD=$(cat .tools/deployed); NEW=<хеш main>; D=$(date +%F)
+T=~/polis-move; B=$PWD/.tools/node_modules/.bin/bun
+for V in old new; do git clone -q "$(git remote get-url origin)" $T/$V; done
+git -C $T/old checkout -q --detach $OLD; git -C $T/new checkout -q --detach $NEW
+for V in old new; do (cd $T/$V && $B install --frozen-lockfile </dev/null); done
+```
+
+**1. Репетиция на копии, сервис работает.** Файлы JSON заменяются целиком, поэтому копия цела. Сервис на копии — из каталога новой версии: в `/srv/open-polis` он взял бы боевой `.env`.
+
+```bash
+mkdir -p $T/copy/data; cp -p data/polis.polis.json data/projects.project.json $T/copy/data/
+$B $T/new/scripts/migrate-history.ts $T/copy/data $T/copy/data.old
+$B $T/new/scripts/migrate-history-check.ts $T/old $T/copy/data.old $T/copy/data
+(cd $T/new; exec env APP_MODE=production APP_DATA_DIR=$T/copy/data APP_PORT=4539 USERS_URL=http://127.0.0.1:4519 $B runners/service/src/main.ts </dev/null >$T/copy/log 2>&1) & C=$!
+sleep 2; curl -s http://127.0.0.1:4539/health; echo   # «компаний — 2»
+$B $T/new/scripts/migrate-history-check.ts $T/old $T/copy/data.old http://127.0.0.1:4539
+kill $C; rm -r $T/copy
+```
+
+Ждём «✅ Перенесено: …» и дважды «✅ равно: …». `⚠️ … день раньше` — часы шли назад: сверка может разойтись только в последнем ходе этого проекта.
+
+**2. Остановка и снимок.** Отсюда сервис стоит.
+
+```bash
+pm2 stop open-polis
+bash scripts/backup.sh before-history   # код 10 «данные те же» — годится последний снимок
+S=$(ls -d db-backups/*/ | tail -1); echo $S; bash scripts/backup.sh --verify $S
+```
+
+**3. Перенос.** Прежние файлы ложатся в `data.$D/`. Записать число событий.
+
+```bash
+$B $T/new/scripts/migrate-history.ts data data.$D
+$B $T/new/scripts/migrate-history-check.ts $T/old data.$D data
+```
+
+**4. Выкатка.** Снимок перед ней снимает ещё прежний скрипт, без событий, поэтому сразу после — свой.
+
+```bash
+bash scripts/deploy.sh $NEW   # «✅ open-polis» — сервис снова работает
+bash scripts/backup.sh manual   # «Снимок цел: … событий — столько, сколько перенесли»
+```
+
+**5. Живые ответы.** Кто-то успел что-то изменить — разойдётся именно это.
+
+```bash
+$B $T/new/scripts/migrate-history-check.ts $T/old data.$D http://127.0.0.1:4530
+pm2 logs open-polis --lines 20 --nostream
+```
+
+**6. Потом.** `rm -rf $T` — когда возврат уже не нужен: до того он пригодится. `data.$D/` — удалить с «да» Нурболата.
+
+### Путь назад
+
+Один и тот же сразу и позже. `D` — дата переноса, `S` — снимок шага 2, `OLD` — прежний хеш; `<N>` — сколько событий перенесли. Сначала показать Нурболату, что пропадёт: новые события всегда в конце файла.
+
+```bash
+python3 -c 'import json,sys
+for e in json.load(open("data/events.json"))[int(sys.argv[1]):]: print(e["at"], e["event"], e["objectId"])' <N>
+pm2 stop open-polis
+mkdir data.$D-new; mv data/polis.polis.json data/projects.project.json data/events.json data.$D-new/
+cp -p data.$D/*.json data/
+mkdir db-backups.$D; for s in db-backups/*/; do [[ $s > $S ]] && mv $s db-backups.$D/; done
+bash scripts/deploy.sh $OLD
+```
+
+Базы сессий и работы остаются как есть. Работа, записанная по проекту, который завели после переноса, останется в базе, а самого проекта не будет.

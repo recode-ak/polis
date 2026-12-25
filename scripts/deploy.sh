@@ -52,30 +52,20 @@ dependencies() {
 }
 
 # Прежний код не читает новых видов записей. О проектах, событиях и базах
-# /health не скажет. Опечатку в строке события сервис заметил бы, лишь когда
-# спросят её объект. Базы — по записи: за год их в память не взять.
+# /health не скажет. Базы — по записи: за год их в память не взять.
 readable() {
   "$BUN" -e '
 import { EventFile } from "./backend/app/src/index.ts";
 import { SessionSqliteRepo } from "./backend/artifacts/src/index.ts";
+import { checkRecords } from "./backend/history/src/index.ts";
 import { WorkSqliteRepo } from "./backend/labor/src/index.ts";
 import { PolisJsonRepo } from "./backend/polis/src/index.ts";
 import { ProjectJsonRepo } from "./backend/projects/src/index.ts";
-import { HistoryAr } from "./platform/domain/src/history/index.ts";
 const objects = [
   ...(await new PolisJsonRepo("data/polis.polis.json").findAll()),
   ...(await new ProjectJsonRepo("data/projects.project.json").findAll()),
 ];
-const events = new EventFile("data/events.json");
-for (const { uuid } of objects) {
-  try {
-    const [first, ...rest] = await events.of(uuid);
-    if (!first) throw new Error("ни одной записи");
-    HistoryAr.restore(uuid, [first, ...rest]);
-  } catch (error) {
-    throw new Error(`events.json, объект ${uuid}: ${error.message}`);
-  }
-}
+await checkRecords(new EventFile("data/events.json"), objects.map(({ uuid }) => uuid));
 await new SessionSqliteRepo("data/artifacts.db").checkRecords();
 await new WorkSqliteRepo("data/labor.db").checkRecords();'
 }
