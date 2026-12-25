@@ -108,7 +108,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     return this.profile().name;
   }
 
-  /** Ведёт ли человек проект сейчас; прежний ведущий — уже нет. */
+  /** Ведёт ли человек проект сейчас; прежний руководитель — уже нет. */
   isManagedBy(personId: string): boolean {
     return this.profile().managerId === personId;
   }

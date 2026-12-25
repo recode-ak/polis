@@ -5,24 +5,23 @@ import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectPolicy } from '../project.policy';
-import { ProjectState, StageFields } from '../project.state';
+import { ProjectState, StageFields, StageInputFields } from '../project.state';
 
-export const MoveStageDueUcDef = UseCaseDef.define({
+const MOVE_STAGE_DUE = {
   name: 'moveStageDue',
   label: 'Перенести срок стадии',
   description:
     'Называет срок стадии, переносит или снимает его, пока она не сдана; прошедший день назвать можно. Причина обязательна. Впервые названный срок — не перенос; снять и назвать снова — два переноса. Первый срок остаётся виден рядом с нынешним, число переносов — в проекте. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать. День последнего хода прежний.',
   type: 'command',
   aggregate: ProjectArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canManage,
-  calls: [GetPolisUcDef],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     stage: StageFields.stage,
     due: StageFields.newDue,
-    reason: StageFields.reason,
+    reason: StageInputFields.reason,
   }),
   output: v.object({}),
   errors: [
@@ -34,4 +33,12 @@ export const MoveStageDueUcDef = UseCaseDef.define({
     ProjectErrors.NOTHING_CHANGED,
   ],
   emits: [],
+} as const;
+
+export const MoveStageDueUcDef = UseCaseDef.define({
+  ...MOVE_STAGE_DUE,
+  calls: [GetPolisUcDef],
 });
+
+/** Та же операция в договоре для других приложений: соседей он не знает. */
+export const ExternalMoveStageDueUcDef = UseCaseDef.define(MOVE_STAGE_DUE);

@@ -5,37 +5,41 @@ import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectPolicy } from '../project.policy';
-import { ProjectState, StageFields } from '../project.state';
+import { ProjectState, StageFields, StageInputFields } from '../project.state';
 
 const FEW_PARTS = 'Нужны хотя бы две части';
+const MAX_PARTS = 20;
+const MANY_PARTS = `Частей слишком много: можно до ${MAX_PARTS}`;
 
-export const SplitStageUcDef = UseCaseDef.define({
+const SPLIT_STAGE = {
   name: 'splitStage',
   label: 'Разделить стадию',
   description:
     'Делит стадию, пока она не сдана: прежняя уходит из плана с причиной, на её месте встают части — не начатые, с её первым и нынешним сроком. Другой срок части ставит только перенос. Видно, из чего части и сколько стадий разделили. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать. День последнего хода прежний.',
   type: 'command',
   aggregate: ProjectArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canManage,
-  calls: [GetPolisUcDef],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     stage: StageFields.stage,
     parts: v.pipe(
       v.array(
         actionInput({
-          name: StageFields.name,
-          result: StageFields.result,
-          check: StageFields.check,
+          name: StageInputFields.name,
+          result: StageInputFields.result,
+          check: StageInputFields.check,
         }),
         FEW_PARTS,
       ),
       v.minLength(2, FEW_PARTS),
-      v.description('Части по порядку, от двух; срока у части нет'),
+      v.maxLength(MAX_PARTS, MANY_PARTS),
+      v.description(
+        `Части по порядку, от 2 до ${MAX_PARTS}; срока у части нет`,
+      ),
     ),
-    reason: StageFields.reason,
+    reason: StageInputFields.reason,
   }),
   output: v.object({
     stages: v.pipe(
@@ -51,4 +55,12 @@ export const SplitStageUcDef = UseCaseDef.define({
     ProjectErrors.STAGE_WRONG_STATE,
   ],
   emits: [],
+} as const;
+
+export const SplitStageUcDef = UseCaseDef.define({
+  ...SPLIT_STAGE,
+  calls: [GetPolisUcDef],
 });
+
+/** Та же операция в договоре для других приложений: соседей он не знает. */
+export const ExternalSplitStageUcDef = UseCaseDef.define(SPLIT_STAGE);

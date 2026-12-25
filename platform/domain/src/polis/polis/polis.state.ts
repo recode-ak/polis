@@ -1,4 +1,4 @@
-import { TextFields } from '@polis/kernel';
+import { TextFields, TextLimits } from '@polis/kernel';
 import { BaseEntityFields, F } from 'dmg-core';
 import * as v from 'valibot';
 
@@ -43,15 +43,20 @@ const BasisEditionVo = v.strictObject({
   correctedAt: F.timestamp('исправления'),
 });
 
-/** Основание и что в нём стояло раньше. */
-const BasisFields = {
-  basis: TextFields.line('Основание'),
-  previousBasis: v.pipe(
-    v.optional(v.array(BasisEditionVo)),
+/** Прежние редакции основания — у каждого вида записи свои слова. */
+function editions<const S extends v.GenericSchema>(edition: S) {
+  return v.pipe(
+    v.optional(v.array(edition)),
     v.description(
       'Прежние редакции основания, от старой к новой; нет — не исправляли',
     ),
-  ),
+  );
+}
+
+/** Основание и что в нём стояло раньше. */
+const BasisFields = {
+  basis: TextFields.line('Основание'),
+  previousBasis: editions(BasisEditionVo),
 };
 
 /** Поля записи о человеке: кого касается и за что. */
@@ -91,6 +96,46 @@ const LeftVo = v.strictObject({
   basis: v.optional(BasisFields.basis),
 });
 
+/** Взят в организаторы: в группе со дня записи. */
+const OrganizerAddedVo = v.strictObject({
+  kind: v.pipe(
+    v.literal('organizerAdded'),
+    v.description('Вид: взят в организаторы'),
+  ),
+  ...AboutPersonFields,
+});
+
+/** Выведен из организаторов; членом и с голосом остаётся. */
+const OrganizerRemovedVo = v.strictObject({
+  kind: v.pipe(
+    v.literal('organizerRemoved'),
+    v.description('Вид: выведен из организаторов'),
+  ),
+  ...AboutPersonFields,
+});
+
+/** Прежняя редакция причины смены: и в ней бывают строки. */
+const ReasonEditionVo = v.strictObject({
+  ...BasisEditionVo.entries,
+  text: TextFields.block('Прежний текст'),
+});
+
+/**
+ * Руководитель сменён; человек записи — новый. Основание — пояснение в
+ * несколько строк, документы — ссылками в нём.
+ */
+const LeaderChangedVo = v.strictObject({
+  kind: v.pipe(
+    v.literal('leaderChanged'),
+    v.description('Вид: сменён руководитель'),
+  ),
+  ...RecordFields,
+  personId: F.uuid('нового руководителя'),
+  previousLeaderId: F.uuid('прежнего руководителя'),
+  basis: TextFields.block('Причина смены руководителя'),
+  previousBasis: editions(ReasonEditionVo),
+});
+
 const PolisRecordVo = v.variant('kind', [
   RegisteredVo,
   DescribedVo,
@@ -101,14 +146,18 @@ const PolisRecordVo = v.variant('kind', [
   VoiceRevokedVo,
   ExcludedVo,
   LeftVo,
+  OrganizerAddedVo,
+  OrganizerRemovedVo,
+  LeaderChangedVo,
 ]);
 
 export type PolisRecordVo = v.InferOutput<typeof PolisRecordVo>;
 
 /**
  * Entity компании — единственное место структуры состояния. Имя, описание,
- * путь к голосу и состав здесь не хранятся: они следуют из записей. Схема
- * строгая: поле или вид записи другой версии — отказ, а не тихое стирание.
+ * путь к голосу, состав и организаторы здесь не хранятся: они следуют из
+ * записей. Схема строгая: поле или вид записи другой версии — отказ, а не
+ * тихое стирание.
  */
 export const PolisState = v.strictObject({
   ...BaseEntityFields,
@@ -131,7 +180,21 @@ export const PolisFields = {
   personId: AcceptedVo.entries.personId,
   voice: AcceptedVo.entries.voice,
   recordNo: RecordFields.no,
-  ...BasisFields,
+  basis: BasisFields.basis,
+  /** В ответе — любой записи: причина смены руководителя бывает в строках. */
+  previousBasis: LeaderChangedVo.entries.previousBasis,
+};
+
+/**
+ * Тексты, какими их принимают действия, — с пределом длины. В хранении и
+ * ответах предела нет.
+ */
+export const PolisInputFields = {
+  name: TextLimits.line(PolisFields.name),
+  description: TextLimits.block(PolisFields.description),
+  voicePath: TextLimits.block(PolisFields.voicePath),
+  basis: TextLimits.line(PolisFields.basis),
+  leaderBasis: TextLimits.block(LeaderChangedVo.entries.basis),
 };
 
 /** Вид записи истории — для контракта чтения. */
@@ -146,6 +209,9 @@ export const PolisRecordKind = F.picklist(
     'voiceRevoked',
     'excluded',
     'left',
+    'organizerAdded',
+    'organizerRemoved',
+    'leaderChanged',
   ],
   'Вид записи',
 );

@@ -1,5 +1,5 @@
 import type { Timestamp } from 'dmg-core';
-import type { PolisMember } from './polis.ar.types';
+import type { PolisMembership } from './polis.ar.types';
 import type { PolisRecordVo } from './polis.state';
 
 /**
@@ -24,7 +24,7 @@ export class PolisMembers {
   }
 
   /** Все члены в порядке вступления. */
-  list(): readonly PolisMember[] {
+  list(): readonly PolisMembership[] {
     return [...this.since].map(([personId, since]) => ({
       personId,
       since,

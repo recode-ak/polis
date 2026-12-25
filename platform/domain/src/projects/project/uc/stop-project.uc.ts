@@ -6,22 +6,21 @@ import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
-import { ProjectFields, ProjectState } from '../project.state';
+import { ProjectInputFields, ProjectState } from '../project.state';
 
-export const StopProjectUcDef = UseCaseDef.define({
+const STOP_PROJECT = {
   name: 'stopProject',
   label: 'Остановить проект',
   description:
     'Закрывает проект насовсем, сколько бы стадий ни приняли: принятое остаётся видно. Открыть снова нельзя: после закрытия исправляют только слова записей. Причина обязательна. Имя остаётся за проектом. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
   type: 'command',
   aggregate: ProjectArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
-  policy: ProjectPolicy.rules.canLead,
-  calls: [GetPolisUcDef],
+  policy: ProjectPolicy.rules.canOrganize,
   input: actionInput({
     projectId: ProjectState.entries.uuid,
-    reason: ProjectFields.reason,
+    reason: ProjectInputFields.reason,
   }),
   output: v.object({}),
   errors: [
@@ -30,4 +29,12 @@ export const StopProjectUcDef = UseCaseDef.define({
     ProjectErrors.CLOSED,
   ],
   emits: [ProjectEvents.stopped],
+} as const;
+
+export const StopProjectUcDef = UseCaseDef.define({
+  ...STOP_PROJECT,
+  calls: [GetPolisUcDef],
 });
+
+/** Та же операция в договоре для других приложений: соседей он не знает. */
+export const ExternalStopProjectUcDef = UseCaseDef.define(STOP_PROJECT);

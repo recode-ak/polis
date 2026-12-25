@@ -4,21 +4,21 @@ import * as v from 'valibot';
 import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
 import { PolisPolicy } from '../polis.policy';
-import { PolisFields, PolisState } from '../polis.state';
+import { PolisInputFields, PolisState } from '../polis.state';
 
 export const DescribePolisUcDef = UseCaseDef.define({
   name: 'describePolis',
   label: 'Изменить описание компании',
   description:
-    'Записывает новое описание. Действует со дня записи; прежнее остаётся в истории и видно всем.',
+    'Записывает новое описание. Действует со дня записи; прежнее, день и автор остаются в истории и видны всем.',
   type: 'command',
   aggregate: PolisArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
-  policy: PolisPolicy.rules.canLead,
+  policy: PolisPolicy.rules.canOrganize,
   input: actionInput({
     polisId: PolisState.entries.uuid,
-    description: PolisFields.description,
+    description: PolisInputFields.description,
   }),
   output: v.object({}),
   errors: [PolisErrors.NOT_FOUND, PolisErrors.DESCRIPTION_SAME],

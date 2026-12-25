@@ -4,24 +4,24 @@ import * as v from 'valibot';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectPolicy } from '../project.policy';
-import { ProjectState, WordsFields } from '../project.state';
+import { ProjectState, WordsFields, WordsInputFields } from '../project.state';
 
 /** День исправления — часы. */
 export const CorrectWordsUcDef = UseCaseDef.define({
   name: 'correctWords',
   label: 'Исправить свои слова',
   description:
-    'Меняет слова в своей записи: причину, сдачу, приёмку или замечание; чужие не исправить, даже руководителю, свои — и после выхода из компании, и в закрытом проекте. Запись называют её номером в истории проекта (поле `no`). Исправление — новая запись истории; прежние слова остаются видны рядом с новыми. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать. День последнего хода прежний.',
+    'Меняет слова в своей записи: причину, сдачу, приёмку или замечание; чужие не исправить, даже организатору компании, свои — и после выхода из компании, и в закрытом проекте. Запись называют её номером в истории проекта (поле `no`). Исправление — новая запись истории; прежние слова остаются видны рядом с новыми. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать. День последнего хода прежний.',
   type: 'command',
   aggregate: ProjectArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canCorrect,
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     record: WordsFields.record,
     field: WordsFields.field,
-    text: WordsFields.text,
+    text: WordsInputFields.text,
   }),
   output: v.object({}),
   errors: [

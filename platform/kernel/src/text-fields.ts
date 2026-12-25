@@ -44,6 +44,6 @@ function block(label: string) {
 /**
  * Поля текста, который вводит человек. Края обрезает `transform`, а не
  * `v.trim`: его платформа не переводит в JSON Schema (MAN-03). Пустое ловит
- * `isVisible`, а не `F.string`: у той отказ — английский текст библиотеки.
+ * `isVisible`, а не `F.string`: для той пробелы и невидимые знаки — текст.
  */
 export const TextFields = { line, block };

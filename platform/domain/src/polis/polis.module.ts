@@ -1,7 +1,12 @@
 import { ModuleDef } from 'dmg-core';
 import { UserModuleDef } from '../user/contract';
 import { PolisArDef } from './polis/polis.ar';
-import { AcceptMemberUcDef } from './polis/uc/accept-member.uc';
+import {
+  AcceptMemberUcDef,
+  ExternalAcceptMemberUcDef,
+} from './polis/uc/accept-member.uc';
+import { AddOrganizerUcDef } from './polis/uc/add-organizer.uc';
+import { ChangeLeaderUcDef } from './polis/uc/change-leader.uc';
 import { CorrectBasisUcDef } from './polis/uc/correct-basis.uc';
 import { DescribePolisUcDef } from './polis/uc/describe-polis.uc';
 import { ExcludeMemberUcDef } from './polis/uc/exclude-member.uc';
@@ -17,6 +22,7 @@ import {
   ListPolisesUcDef,
 } from './polis/uc/list-polises.uc';
 import { RegisterPolisUcDef } from './polis/uc/register-polis.uc';
+import { RemoveOrganizerUcDef } from './polis/uc/remove-organizer.uc';
 import { RenamePolisUcDef } from './polis/uc/rename-polis.uc';
 import { RevokeVoiceUcDef } from './polis/uc/revoke-voice.uc';
 import { SetVoicePathUcDef } from './polis/uc/set-voice-path.uc';
@@ -26,7 +32,7 @@ export const PolisModuleDef = ModuleDef.define({
   name: 'polis',
   label: 'Полис',
   description:
-    'Компания, её руководитель, члены, голос, путь к нему и история, которую нельзя подчистить. О долях и проектах не знает.',
+    'Компания, её руководитель, организаторы, члены, голос, путь к нему и история, которую нельзя подчистить. О долях и проектах не знает.',
   dependsOn: [
     UserModuleDef,
     // gen:defs:dependsOn
@@ -45,6 +51,9 @@ export const PolisModuleDef = ModuleDef.define({
     RevokeVoiceUcDef,
     ExcludeMemberUcDef,
     LeavePolisUcDef,
+    AddOrganizerUcDef,
+    RemoveOrganizerUcDef,
+    ChangeLeaderUcDef,
     CorrectBasisUcDef,
     ListPolisesUcDef,
     GetPolisUcDef,
@@ -60,18 +69,31 @@ export const PolisModuleDef = ModuleDef.define({
 });
 
 /**
- * Договор модуля для других приложений: только чтение. Подпись называет
+ * Договор модуля для других приложений: чтения и действия, кроме
+ * регистрации. Подпись называет
  * продукт — граф приложения пишет лишь «внешний модуль».
  */
 export const ExternalPolisModuleDef = ModuleDef.define({
   name: PolisModuleDef.name,
   label: 'Полис (open-polis)',
   description:
-    'Компания, её руководитель, члены, голос, путь к нему и история — для чтения. Заводят и правят компании в open-polis.',
+    'Компания, её руководитель, организаторы, члены, голос, путь к нему и история: прочитать и изменить от имени человека, право проверяет open-polis. Регистрируют компанию только там.',
   external: true,
   dependsOn: [],
   aggregates: [PolisArDef],
   useCases: [
+    SetVoicePathUcDef,
+    RenamePolisUcDef,
+    DescribePolisUcDef,
+    ExternalAcceptMemberUcDef,
+    GrantVoiceUcDef,
+    RevokeVoiceUcDef,
+    ExcludeMemberUcDef,
+    LeavePolisUcDef,
+    AddOrganizerUcDef,
+    RemoveOrganizerUcDef,
+    ChangeLeaderUcDef,
+    CorrectBasisUcDef,
     ExternalGetPolisUcDef,
     ExternalGetPolisHistoryUcDef,
     ExternalListPolisesUcDef,

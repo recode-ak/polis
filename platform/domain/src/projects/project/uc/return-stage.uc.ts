@@ -5,23 +5,22 @@ import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectPolicy } from '../project.policy';
-import { ProjectState, StageFields } from '../project.state';
+import { ProjectState, StageFields, StageInputFields } from '../project.state';
 
-export const ReturnStageUcDef = UseCaseDef.define({
+const RETURN_STAGE = {
   name: 'returnStage',
   label: 'Вернуть стадию',
   description:
     'Возвращает сданную стадию с замечанием: она снова идёт, пока её не сдадут ещё раз. Это ход. Кто, когда и почему вернул и в который раз, видно у стадии и после приёмки; прежняя сдача остаётся в истории. Принятую не вернуть. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
   type: 'command',
   aggregate: ProjectArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
-  policy: ProjectPolicy.rules.canLead,
-  calls: [GetPolisUcDef],
+  policy: ProjectPolicy.rules.canOrganize,
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     stage: StageFields.stage,
-    words: StageFields.remark,
+    words: StageInputFields.remark,
   }),
   output: v.object({}),
   errors: [
@@ -32,4 +31,12 @@ export const ReturnStageUcDef = UseCaseDef.define({
     ProjectErrors.STAGE_WRONG_STATE,
   ],
   emits: [],
+} as const;
+
+export const ReturnStageUcDef = UseCaseDef.define({
+  ...RETURN_STAGE,
+  calls: [GetPolisUcDef],
 });
+
+/** Та же операция в договоре для других приложений: соседей он не знает. */
+export const ExternalReturnStageUcDef = UseCaseDef.define(RETURN_STAGE);

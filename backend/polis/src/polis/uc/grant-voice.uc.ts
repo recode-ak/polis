@@ -14,7 +14,7 @@ import type { PolisDeps } from '../../polis.module';
 
 type Input = ParsedInputOf<typeof GrantVoiceUcDef>;
 
-/** Контекст права `canLead`. */
+/** Контекст права `canOrganize`. */
 type Loaded = { readonly polis: PolisAr };
 
 export class GrantVoiceUc extends UseCaseFromDef<

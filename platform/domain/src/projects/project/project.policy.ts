@@ -2,7 +2,7 @@ import { PolicyDef, type ReadonlyAr, Rule } from 'dmg-core';
 import type { Company } from './company';
 import type { ProjectAr } from './project.ar';
 
-/** Контекст права руководителя: компания, чьё это дело. */
+/** Контекст права организатора компании: чьё это дело. */
 export type CompanyCtx = { readonly company: Company };
 
 /** Контекст права вести проект: ещё и сам проект. */
@@ -15,19 +15,19 @@ export type ProjectRecordCtx = Pick<ProjectCtx, 'project'> & {
   readonly record: number;
 };
 
-const canLead = Rule.of({
-  name: 'canLead',
-  label: 'Руководитель компании',
-  denyMessage: 'Это может только руководитель этой компании.',
+const canOrganize = Rule.of({
+  name: 'canOrganize',
+  label: 'Организатор компании',
+  denyMessage: 'Это может только организатор этой компании.',
   check: (subject: { readonly uuid: string }, { company }: CompanyCtx) =>
-    company.isLedBy(subject.uuid),
+    company.isOrganizedBy(subject.uuid),
 });
 
-/** Вышел из компании — прав нет, хоть проект и числит его ведущим. */
+/** Вышел из компании — прав нет, хоть проект и числит его руководителем. */
 const isManager = Rule.of({
   name: 'isManager',
-  label: 'Ведущий проекта, пока он член компании',
-  denyMessage: 'Это может только ведущий проекта.',
+  label: 'Руководитель проекта, пока он член компании',
+  denyMessage: 'Это может только руководитель проекта.',
   check: (
     subject: { readonly uuid: string },
     { company, project }: ProjectCtx,
@@ -38,17 +38,17 @@ export const ProjectPolicy = PolicyDef.define({
   name: 'project',
   label: 'Права в проекте',
   description:
-    'Заводит, правит и закрывает проект, ставит ведущего, принимает и возвращает стадии руководитель компании; план меняет, начинает и сдаёт стадии он же или ведущий проекта; слова записи исправляет только её автор.',
+    'Заводит и закрывает проект, ставит ему руководителя, принимает и возвращает стадии организатор компании; правит проект, меняет план, начинает и сдаёт стадии он же или руководитель проекта; слова записи исправляет только её автор.',
   rules: {
-    canLead,
+    canOrganize,
     canManage: Rule.anyOf(
       {
         name: 'canManage',
-        label: 'Руководитель компании или ведущий проекта',
+        label: 'Организатор компании или руководитель проекта',
         denyMessage:
-          'Это может только руководитель этой компании или ведущий проекта.',
+          'Это может только организатор этой компании или руководитель проекта.',
       },
-      canLead,
+      canOrganize,
       isManager,
     ),
     /** Членства не требует: свои слова исправит и вышедший из компании. */

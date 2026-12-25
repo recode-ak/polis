@@ -5,26 +5,25 @@ import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectPolicy } from '../project.policy';
-import { ProjectState, StageFields } from '../project.state';
+import { ProjectState, StageFields, StageInputFields } from '../project.state';
 
-export const ChangeStageUcDef = UseCaseDef.define({
+const CHANGE_STAGE = {
   name: 'changeStage',
   label: 'Изменить стадию',
   description:
     'Меняет имя стадии, что будет готово или как это проверить, пока она не сдана; чего не назвать, то прежнее. Причина обязательна, прежний текст остаётся в истории, день правки виден у стадии. Срок здесь не меняется — его переносят. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать. День последнего хода прежний.',
   type: 'command',
   aggregate: ProjectArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canManage,
-  calls: [GetPolisUcDef],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     stage: StageFields.stage,
-    name: v.optional(StageFields.name),
-    result: v.optional(StageFields.result),
-    check: v.optional(StageFields.check),
-    reason: StageFields.reason,
+    name: v.optional(StageInputFields.name),
+    result: v.optional(StageInputFields.result),
+    check: v.optional(StageInputFields.check),
+    reason: StageInputFields.reason,
   }),
   output: v.object({}),
   errors: [
@@ -36,4 +35,12 @@ export const ChangeStageUcDef = UseCaseDef.define({
     ProjectErrors.NOTHING_CHANGED,
   ],
   emits: [],
+} as const;
+
+export const ChangeStageUcDef = UseCaseDef.define({
+  ...CHANGE_STAGE,
+  calls: [GetPolisUcDef],
 });
+
+/** Та же операция в договоре для других приложений: соседей он не знает. */
+export const ExternalChangeStageUcDef = UseCaseDef.define(CHANGE_STAGE);

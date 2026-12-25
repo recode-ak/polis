@@ -25,8 +25,12 @@ export type CompanyExample = {
   /** Как здесь получают голос. */
   readonly voicePath?: string;
   readonly leader: PersonExample;
-  /** Кроме руководителя: он член с голосом всегда. */
-  readonly members?: readonly (PersonExample & { readonly voice: boolean })[];
+  /** Кроме руководителя: он организатор и член с голосом всегда. */
+  readonly members?: readonly (PersonExample & {
+    readonly voice: boolean;
+    /** Ведёт компанию наравне с руководителем; нет — не организатор. */
+    readonly organizer?: boolean;
+  })[];
   /** День регистрации, мс; им же датированы все записи. Нет — день сборки. */
   readonly since?: Timestamp;
 };
@@ -45,7 +49,11 @@ const Example = v.strictObject(
     members: v.optional(
       v.array(
         v.strictObject(
-          { ...PersonVo.entries, voice: AcceptMemberUcDef.input.entries.voice },
+          {
+            ...PersonVo.entries,
+            voice: AcceptMemberUcDef.input.entries.voice,
+            organizer: v.optional(F.boolean('Организатор'), false),
+          },
           EXTRA,
         ),
       ),
@@ -132,9 +140,11 @@ export class CompanyExamples {
     if (voicePath !== undefined) {
       must(polis.setVoicePath(voicePath, by, at), 'voicePath');
     }
-    for (const [i, { personId, voice }] of members.entries()) {
-      const member = { personId, voice, basis: 'Пример' };
-      must(polis.accept(member, by, at), `members.${i}.personId`);
+    for (const [i, { personId, voice, organizer }] of members.entries()) {
+      const about = { personId, basis: 'Пример' };
+      const field = `members.${i}.personId`;
+      must(polis.accept({ ...about, voice }, by, at), field);
+      if (organizer) must(polis.addOrganizer(about, by, at), field);
     }
     return polis;
   }

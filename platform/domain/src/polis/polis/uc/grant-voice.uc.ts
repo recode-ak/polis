@@ -5,7 +5,7 @@ import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
 import { PolisEvents } from '../polis.events';
 import { PolisPolicy } from '../polis.policy';
-import { PolisFields, PolisState } from '../polis.state';
+import { PolisFields, PolisInputFields, PolisState } from '../polis.state';
 
 export const GrantVoiceUcDef = UseCaseDef.define({
   name: 'grantVoice',
@@ -14,13 +14,13 @@ export const GrantVoiceUcDef = UseCaseDef.define({
     'Даёт голос члену компании; основание говорит, за что. День и автор записи — от системы, запись видна всем и остаётся в истории.',
   type: 'command',
   aggregate: PolisArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
-  policy: PolisPolicy.rules.canLead,
+  policy: PolisPolicy.rules.canOrganize,
   input: actionInput({
     polisId: PolisState.entries.uuid,
     personId: PolisFields.personId,
-    basis: PolisFields.basis,
+    basis: PolisInputFields.basis,
   }),
   output: v.object({}),
   errors: [

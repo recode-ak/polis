@@ -2,9 +2,9 @@
 export { actionInput } from './action-input';
 export type { AppUser } from './app-user';
 export { ComparedName } from './compared-name';
-export { DayFields } from './day-fields';
 export { InvisibleChars } from './invisible-chars';
 export { PeopleAnswer } from './people-answer';
 export { PeopleNames } from './people-names';
 export { PersonVo } from './person';
 export { TextFields } from './text-fields';
+export { TextLimits } from './text-limits';
