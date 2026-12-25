@@ -78,7 +78,7 @@
 Событие на каждый нынешний вид записи, имя то же, что у вида. Одно действие может дать несколько: деление стадии — запись о делении и по одной на часть.
 
 - **У каждого:** `no` — номер, `at` — миг, `by` — кто.
-- **Дальше — содержание записи,** как сейчас. У перемены рядом `was`: только те поля, что изменились; не было — `null`.
+- **Дальше — содержание записи,** как сейчас. Описание и путь к голосу у компании — `description` и `voicePath`, а не общий `text`. У перемены рядом `was`: только те поля, что изменились; не было — `null`. Прежний руководитель компании — своим полем `previousLeaderId`, как в записи, а не в `was`.
 - **Регистрация и выход называют и человека,** `personId`: он же автор, но отбор по человеку ищет его там.
 - **«Полис»:** `registered`, `described`, `voicePath`, `renamed`, `accepted`, `voiceGranted`, `voiceRevoked`, `excluded`, `left`, `organizerAdded`, `organizerRemoved`, `leaderChanged`, `wordsCorrected`. Прежние `memberAccepted`, `memberExcluded`, `memberLeft` переименованы: их никто не слушает и они нигде не хранятся.
 - **«Проекты»:** `created`, `changed`, `managerAssigned`, `stageAdded`, `stageChanged`, `stageDueMoved`, `stageSplit`, `stageRemoved`, `stageStarted`, `stageSubmitted`, `stageAccepted`, `stageReturned`, `completed`, `stopped`, `wordsCorrected`.
