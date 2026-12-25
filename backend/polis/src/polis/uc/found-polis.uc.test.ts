@@ -147,7 +147,7 @@ describe('FoundPolisUc', () => {
 
   it('кого-то из названных сервис людей не знает — POLIS_PERSON_UNKNOWN', async () => {
     stand.seedOrganized();
-    const res = await found({ organizerIds: [OLEG, LEADER] });
+    const res = await found({ organizerIds: [OLEG, LEADER, OLEG] });
     expect(expectErr(res, 'POLIS_PERSON_UNKNOWN').payload).toEqual({
       personIds: [OLEG],
     });

@@ -53,7 +53,7 @@ export class GetPolisUc extends UseCaseFromDef<
     const inside = GetPolisUc.inside(input, loaded);
     const people = [members, ...inside.map(({ members = [] }) => members)];
     const memberIds = people.flat().map(({ personId }) => personId);
-    const userIds = [...new Set([leaderId, ...memberIds])];
+    const userIds = [leaderId, ...memberIds];
     const res = await this.call(GetUsersByIdsUcDef, { userIds }, caller, trace);
     return PeopleAnswer.names(res);
   }
