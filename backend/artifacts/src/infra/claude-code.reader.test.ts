@@ -146,6 +146,62 @@ describe('ClaudeCodeReader: работа агента', () => {
   });
 });
 
+describe('ClaudeCodeReader: запись агента', () => {
+  const mark = (second: number, words: string) =>
+    `polis-work ${JSON.stringify({ v: 1, at: at(second), project: 'studio/завод', text: words })}`;
+  const result = (content: unknown) => ({ type: 'tool_result', content });
+
+  it('метка в выводе инструмента — запись, строкой и блоками; сам вывод не взят', () => {
+    const { lines } = read(
+      user(1, [result(`тайный вывод\n${mark(1, 'раз')}`)]),
+      user(2, [
+        result([{ type: 'text', text: mark(2, 'два') }]),
+        result(mark(2, 'три')),
+      ]),
+    );
+    expect(lines.map(({ notes }) => notes?.map(({ text }) => text))).toEqual([
+      ['раз'],
+      ['два', 'три'],
+    ]);
+    expect(JSON.stringify(lines)).not.toContain('тайный');
+  });
+
+  it('та же строка в реплике, в ответе и в старом выводе — не запись', () => {
+    const { lines } = read(
+      human(0, mark(0, 'раз')),
+      agent(1, { type: 'text', text: mark(1, 'раз') }),
+      user(2, [result(mark(-600, 'раз'))]),
+    );
+    expect(lines.map(({ notes }) => notes)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('работа, которой по путям не видно, помечена; сама запись — не работа', () => {
+    const flags = (...calls: object[]) =>
+      read(...calls.map((call, i) => agent(i, call))).lines.map(
+        ({ elsewhere, actions }) => [elsewhere, actions.length],
+      );
+    expect(
+      flags(
+        tool('Bash', { command: 'bun test' }),
+        tool('WebFetch', { url: 'https://host.test' }),
+        tool('Read', { file_path: '/w/a.ts' }),
+        tool('Bash', { command: 'cd /w/a && polis work "раз; два"' }),
+        { type: 'text', text: 'готово' },
+      ),
+    ).toEqual([
+      [true, 0],
+      [true, 0],
+      [undefined, 1],
+      [undefined, 0],
+      [undefined, 0],
+    ]);
+  });
+});
+
 it('ClaudeCodeReader: каталога у строки нет — путь от корня, а не от каталога сервера', () => {
   const call = tool('Read', { file_path: 'src/a.ts' });
   const { lines } = read({ ...agent(0, call), cwd: undefined });

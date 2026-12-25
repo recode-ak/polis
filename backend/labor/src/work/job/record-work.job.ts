@@ -71,7 +71,10 @@ export class RecordWorkJob extends JobFromDef<
     const asked = { projectId };
     const project = await this.call(GetProjectUcDef, asked, this.caller, trace);
     if (!project.ok) return project;
-    const stage = new ProjectStages(project.value).forWork(work.turns);
+    const stage = new ProjectStages(project.value).forWork(
+      work.turns,
+      work.stage,
+    );
     const input = { uuid: workId, ...work, stage };
     const created = WorkAr.create(input, this.now());
     if (!created.ok) return created;

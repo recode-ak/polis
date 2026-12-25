@@ -27,11 +27,30 @@ const GIT_C = new RegExp(String.raw`${START}git\s+-C\s+${ARG}`, 'g');
 const GIT = new RegExp(String.raw`${START}git\s`);
 const SSH = /(?:^|[;&|(\s])ssh\s/;
 
+const QUOTED = /"(?:\\.|[^"\\])*"|'[^']*'/g;
+const NOTE = /^(?:\S*\/)?polis\s+(?:work|projects)(?=\s|$)/;
+
+/** Команда только записывает работу: `polis work`, перед ней бывает `cd`. */
+function isNote(command: string): boolean {
+  const steps = command
+    .replace(QUOTED, "''")
+    .replace(/\d?>&\d/g, '')
+    .split(/[;&|\n]+/)
+    .map((step) => step.trim())
+    .filter((step) => step !== '' && !/^cd\s/.test(step));
+  return steps.length > 0 && steps.every((step) => NOTE.test(step));
+}
+
 /**
  * Где работала команда: `cd` и `git -C` — их пути, `git` без них — каталог
- * строки. С `ssh` — на другой машине: путей нет.
+ * строки. С `ssh` — на другой машине: путей нет. `undefined` — команда не
+ * работала, а только записала сделанное.
  */
-export function shellActions(command: string, cwd: string): PathAction[] {
+export function shellActions(
+  command: string,
+  cwd: string,
+): PathAction[] | undefined {
+  if (isNote(command)) return undefined;
   if (SSH.test(command)) return [];
   const named = [...command.matchAll(CD), ...command.matchAll(GIT_C)];
   const paths = named.map(([, said = '']) => absPath(unquote(said), cwd));

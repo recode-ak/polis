@@ -55,9 +55,9 @@ const row =
 export const human = (minute: number, content: string, kind = 'human') =>
   row(minute, { type: 'user', origin: { kind }, message: { content } });
 
-/** Агент ответил и правил файл в `/w/<repo>`. */
-export const agent = (minute: number, repo: string, text = 'готово') => {
-  const input = { file_path: `/w/${repo}/a.ts` };
+/** Агент ответил и правил файл в `/w/<dir>`. */
+export const agent = (minute: number, dir: string, text = 'готово') => {
+  const input = { file_path: `/w/${dir}/a.ts` };
   const content = [
     { type: 'text', text },
     { type: 'tool_use', name: 'Edit', input },
@@ -114,8 +114,6 @@ export class SessionStand {
   async project(polisId: string, name: string): Promise<string> {
     const input = { polisId, name, result: 'Работает', managerId: ANN };
     const { projectId } = await this.act('projects.createProject', input);
-    const repo = `host.test/u7/${name}`;
-    await this.act('projects.connectRepo', { projectId, repo });
     return projectId;
   }
 
@@ -125,9 +123,9 @@ export class SessionStand {
     const input = {
       ...{ agent: 'claude-code', session, file: `${session}.jsonl`, from },
       text: Buffer.from(text).subarray(from).toString(),
-      repos: ['polis', 'school', 'alien'].map((repo) => ({
-        dir: `/w/${repo}`,
-        repo: `https://host.test/u7/${repo}`,
+      projects: ['polis', 'school'].map((name) => ({
+        dir: `/w/${name}`,
+        project: `u7/${name}`,
       })),
     };
     const res = done(await this.call('artifacts.acceptSessionPart', input, by));

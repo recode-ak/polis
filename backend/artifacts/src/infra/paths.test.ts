@@ -56,4 +56,19 @@ describe('shellActions', () => {
   it('без cd и git путей нет', () => {
     expect(shellActions('bun test && echo cd', '/repo')).toEqual([]);
   });
+
+  it('одна запись агента — не работа, и cd ради неё тоже; рядом с делом — дело', () => {
+    for (const command of [
+      'polis work "раз"',
+      'cd /w/a && polis work "раз; два && три" --stage 3 2>&1',
+      'polis work \'раз\' --blocker "ждём \\"доступ\\""; ~/bin/polis projects',
+    ]) {
+      expect(shellActions(command, '/repo')).toBeUndefined();
+    }
+    expect(shellActions('git push && polis work "раз"', '/repo')).toEqual([
+      { path: '/repo', kind: 'shell' },
+    ]);
+    expect(shellActions('cd /w/a', '/repo')).toHaveLength(1);
+    expect(shellActions('echo polis work', '/repo')).toEqual([]);
+  });
 });

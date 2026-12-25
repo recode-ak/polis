@@ -1,6 +1,6 @@
 import type { Timestamp } from 'dmg-core';
 import type { SessionState, TurnVo } from './session.state';
-import { type PlacedTurn, QUIET_MS, turnKey } from './session-part';
+import { isHourEnd, type PlacedTurn, turnKey } from './session-part';
 
 /**
  * Ход с единственной репликой человека в сессии. Вторую доказывает другой
@@ -46,21 +46,15 @@ export function takeTurns(
 }
 
 /**
- * Следующая реплика ходу, который закрыла тишина: часть с ней пришла позже,
- * а сказана она раньше, чем кончился час прежней, — те же 15 минут.
+ * Следующая реплика ходу, который закрыла тишина или запись агента: часть с
+ * ней пришла позже, а сказана она раньше, чем кончился час прежней.
  */
 function endReply(
   turns: readonly TurnVo[],
   next: Timestamp | undefined,
 ): readonly TurnVo[] {
   if (next === undefined) return [];
-  const ended = turns.filter(
-    ({ reply, nextReplyAt, startedAt }) =>
-      reply &&
-      nextReplyAt === undefined &&
-      startedAt <= next &&
-      next - startedAt < QUIET_MS,
-  );
+  const ended = turns.filter((turn) => isHourEnd(turn, next));
   for (const turn of ended) turn.nextReplyAt = next;
   return ended;
 }

@@ -1,10 +1,12 @@
 import type { PathAction, ReadPart, SaidReply } from '@polis/domain/artifacts';
 import type { SessionReader } from '../session/session-reader';
 import {
+  acted,
   blocks,
   type Json,
   json,
   NOTHING,
+  outputs,
   readLines,
   type Said,
   text,
@@ -29,10 +31,15 @@ export class ClaudeCodeReader implements SessionReader {
     const { content } = json(row.message);
     if (row.type === 'assistant') return ClaudeCodeReader.work(row, content);
     if (row.type === 'user') {
-      // Результат инструмента пишется как `user`, но это работа агента; самого
-      // вывода не берём.
-      const isResult = blocks(content).some((b) => b.type === 'tool_result');
-      return isResult ? NOTHING : ClaudeCodeReader.reply(row, content);
+      // Результат инструмента пишется как `user`, но это работа агента. Самого
+      // вывода не берём — только запись о сделанном, если она в нём есть.
+      const results = blocks(content).filter((b) => b.type === 'tool_result');
+      return results.length > 0
+        ? outputs(
+            row,
+            results.flatMap((result) => texts(result.content)),
+          )
+        : ClaudeCodeReader.reply(row, content);
     }
     const attached = json(row.attachment);
     return row.type === 'attachment' && attached.type === 'queued_command'
@@ -58,14 +65,19 @@ export class ClaudeCodeReader implements SessionReader {
     const cwd = text(row.cwd) ?? '/';
     return {
       answers: texts(content).filter((said) => said.trim() !== ''),
-      actions: blocks(content)
-        .filter(({ type }) => type === 'tool_use')
-        .flatMap((call) => ClaudeCodeReader.actions(call, cwd)),
+      ...acted(
+        blocks(content)
+          .filter(({ type }) => type === 'tool_use')
+          .map((call) => ClaudeCodeReader.actions(call, cwd)),
+      ),
     };
   }
 
   /** Пути вызова: правка, оболочка (cd, git), прочие — чтение и поиск. */
-  private static actions(call: Json, cwd: string): readonly PathAction[] {
+  private static actions(
+    call: Json,
+    cwd: string,
+  ): readonly PathAction[] | undefined {
     const input = json(call.input);
     if (call.name === 'Bash') {
       return shellActions(text(input.command) ?? '', cwd);

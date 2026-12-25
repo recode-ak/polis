@@ -43,6 +43,17 @@ describe('ProjectStages', () => {
     }
   });
 
+  it('названная агентом и есть в плане — она, хоть идёт другая', () => {
+    const plan = stages([1, 'submitted', NOON - 9], [3, 'started', NOON - 1]);
+    expect(plan.forWork(work, 1)).toBe(1);
+  });
+
+  it('названной в плане нет или её убрали — как без неё', () => {
+    const plan = stages([3, 'started', NOON - 1]);
+    for (const named of [7, 9]) expect(plan.forWork(work, named)).toBe(3);
+    expect(stages([1, 'next']).forWork(work, 7)).toBeUndefined();
+  });
+
   it('имя — нынешнее, и у ушедшей из плана', () => {
     const plan = stages([1, 'started', 0], [3, 'next']);
     expect(plan.named(3)).toEqual({ stage: 3, name: 'Стадия 3' });

@@ -3,7 +3,7 @@
 export * from './contract';
 export { type LiveWork, liveWork } from './session/live-work';
 export { pastTopics, TOPICS_MS } from './session/past-topics';
-export { RepoPaths } from './session/repo-paths';
+export { ProjectDirs } from './session/project-dirs';
 export {
   type CreateSession,
   SessionAr,
@@ -13,6 +13,7 @@ export { type OpenTurn, SessionPart } from './session/session-part';
 export type {
   PathAction,
   ReadPart,
+  SaidNote,
   SaidReply,
   SessionLine,
   SessionSource,

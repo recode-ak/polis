@@ -113,6 +113,33 @@ describe('PiReader: вложенное в реплику', () => {
   });
 });
 
+describe('PiReader: запись агента', () => {
+  const mark = (second: number) =>
+    `polis-work ${JSON.stringify({ v: 1, at: at(second), project: 'studio/завод', text: 'раз' })}`;
+
+  it('метка — только в выводе инструмента; сам вывод не взят', () => {
+    const { lines } = read(
+      user(1, mark(1)),
+      agent(2, said(mark(2))),
+      message(3, 'toolResult', [said(`тайный вывод\n${mark(3)}`)]),
+    );
+    expect(lines.map(({ notes }) => notes)).toEqual([
+      undefined,
+      undefined,
+      [{ project: 'studio/завод', text: 'раз' }],
+    ]);
+    expect(JSON.stringify(lines)).not.toContain('тайный');
+  });
+
+  it('работа без путей помечена; сама запись — не работа', () => {
+    const { lines } = read(
+      agent(1, tool('bash', { command: 'bun test' })),
+      agent(2, tool('bash', { command: 'polis work "раз"' })),
+    );
+    expect(lines.map(({ elsewhere }) => elsewhere)).toEqual([true, undefined]);
+  });
+});
+
 describe('PiReader: копия сессии', () => {
   const older = (row: object) => ({ ...row, timestamp: iso(4) });
   const born = { ...header(), timestamp: iso(5) };

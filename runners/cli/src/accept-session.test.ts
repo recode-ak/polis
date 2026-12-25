@@ -23,18 +23,15 @@ const TOKEN = `ghp_${'q7W8'.repeat(9)}`;
 const OUTPUT = 'вывод-инструмента-7c1';
 const SECRET_COMMAND = 'команда-инструмента-9f2';
 const ALIEN = 'слова-чужого-проекта-3b5';
-const ALIEN_REPO = 'alien-shop';
+const ALIEN_DIR = 'alien-shop';
 const OURS = 'починил-вход-на-главной-8d4';
 /** Чего не должно остаться нигде. */
-const FORBIDDEN = [TOKEN, OUTPUT, SECRET_COMMAND, ALIEN, ALIEN_REPO];
+const FORBIDDEN = [TOKEN, OUTPUT, SECRET_COMMAND, ALIEN, ALIEN_DIR];
 
-const REPOS = [
-  { dir: '/home/ann/w/polis', repo: 'git@host.test:u7/polis.git' },
-  { dir: '/home/ann/w/school', repo: 'https://host.test/u7/school' },
-  {
-    dir: `/home/ann/w/${ALIEN_REPO}`,
-    repo: `https://host.test/other/${ALIEN_REPO}`,
-  },
+const PROJECTS = [
+  { dir: '/home/ann/w/polis', project: 'u7/polis' },
+  { dir: '/home/ann/w/school', project: 'U7/School' },
+  { dir: `/home/ann/w/${ALIEN_DIR}`, project: `other/${ALIEN_DIR}` },
 ];
 
 const dir = useTempDir('accept-session-');
@@ -81,16 +78,14 @@ async function accept(input: unknown) {
   return JSON.parse(res.out);
 }
 
-async function project(polisId: string, name: string, repo: string) {
+async function project(polisId: string, name: string) {
   const created = await call('projects.createProject', {
     polisId,
     name,
     result: 'Работает',
     managerId: ANN,
   });
-  const { projectId } = created.value;
-  await call('projects.connectRepo', { projectId, repo });
-  return projectId as string;
+  return created.value.projectId as string;
 }
 
 beforeEach(async () => {
@@ -98,8 +93,8 @@ beforeEach(async () => {
   now = NOW;
   const company = await call('polis.registerPolis', { name: 'u7' });
   const { polisId } = company.value;
-  polis = await project(polisId, 'polis', 'host.test/u7/polis');
-  school = await project(polisId, 'school', 'host.test/u7/school');
+  polis = await project(polisId, 'polis');
+  school = await project(polisId, 'school');
 });
 
 let rows = 0;
@@ -160,7 +155,7 @@ const session = () =>
       message: { content: '<command-name>/clear</command-name>' },
     }),
     human(6, `теперь ${ALIEN}`),
-    agent(7, ALIEN_REPO, `${ALIEN} и ключ ${TOKEN}`),
+    agent(7, ALIEN_DIR, `${ALIEN} и ключ ${TOKEN}`),
     output(8),
     human(9, 'а в школе поправь меню', 'channel'),
     agent(10, 'school', 'поправил меню'),
@@ -174,7 +169,7 @@ const part = (text = session(), extra: object = {}) => ({
   head: text.split('\n')[0],
   from: 0,
   text,
-  repos: REPOS,
+  projects: PROJECTS,
   ...extra,
 });
 
@@ -231,6 +226,7 @@ describe('приём сессии через call', () => {
         ],
         dropped: { outside: 1, known: 0, broken: 1 },
         cut: [{ what: 'token', count: 1 }],
+        unknown: [`other/${ALIEN_DIR}`],
       },
     });
     const [{ turns, personId }] = states();
@@ -268,7 +264,7 @@ describe('приём сессии через call', () => {
     // Поиск видит то, что быть должно.
     expect(state).toContain(OURS);
     expect(oplog).toContain('acceptSessionPart');
-    expect(oplog).toContain('findProjectsByRepos');
+    expect(oplog).toContain('listOpenProjects');
     expect(files).toContain('s-1.jsonl');
     expectClean([files, oplog, state, log]);
     // Слова своих проектов — только в базе: в журнал не идут и очищенными.
@@ -288,11 +284,14 @@ describe('приём сессии через call', () => {
     const wrong: [unknown, string][] = [
       [part(text, { txt: text }), 'txt'],
       [part(text, { text: [text] }), 'text'],
-      [part(text, { repos: ALIEN_REPO }), 'repos'],
-      [part(text, { repos: { [ALIEN_REPO]: ALIEN } }), 'repos'],
-      [part(text, { repos: [{ dir: ALIEN_REPO, repo: '' }] }), 'repos.0.dir'],
+      [part(text, { projects: ALIEN_DIR }), 'projects'],
+      [part(text, { projects: { [ALIEN_DIR]: ALIEN } }), 'projects'],
+      [
+        part(text, { projects: [{ dir: ALIEN_DIR, project: '' }] }),
+        'projects.0.dir',
+      ],
       [part(text, { head: { text } }), 'head'],
-      [part(text, { file: `/home/ann/w/${ALIEN_REPO}/s.jsonl` }), 'file'],
+      [part(text, { file: `/home/ann/w/${ALIEN_DIR}/s.jsonl` }), 'file'],
       [part(text, { session: text }), 'session'],
       [part(text, { from: text }), 'from'],
       [part(text, { agent: text }), 'agent'],
@@ -324,7 +323,7 @@ describe('приём сессии через call', () => {
     }
     const { files, oplog, log } = leftovers();
     expect(log).toContain('acceptSessionPart');
-    expect(log).toContain('findProjectsByRepos');
+    expect(log).toContain('listOpenProjects');
     expectClean([files, oplog, log]);
   });
 

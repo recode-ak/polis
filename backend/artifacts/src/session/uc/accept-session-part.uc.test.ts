@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import { ArtifactsModuleDef } from '@polis/domain/artifacts';
 import {
-  FindProjectsByReposUcDef,
+  ListOpenProjectsUcDef,
   ProjectsModuleDef,
 } from '@polis/domain/projects/contract';
 import { CoreErrors, ok, UserCaller } from 'dmg-core';
@@ -44,12 +44,8 @@ beforeEach(() => {
   const reader = sessionReaders['claude-code'];
   repo = new SessionRepoFake();
   projects = new StubFacade(ProjectsModuleDef);
-  projects.answer(FindProjectsByReposUcDef, ({ repos }) =>
-    ok(
-      repos
-        .filter((said) => said === 'host.test/a/polis')
-        .map((said) => ({ repo: said, projectId: PROJECT })),
-    ),
+  projects.answer(ListOpenProjectsUcDef, () =>
+    ok([{ projectId: PROJECT, address: 'studio/polis', stages: [] }]),
   );
   const { app } = testAppContext({ at: NOW });
   uc = new AcceptSessionPartUc(
@@ -79,11 +75,10 @@ const input = {
   file: 's-1.jsonl',
   from: 0,
   text: human(1) + human(2) + human(3),
-  repos: [
-    { dir: '/w/polis', repo: 'host.test/a/polis' },
-    { dir: '/w/copy', repo: 'host.test/a/polis' },
-    { dir: '/w/alien', repo: 'host.test/b/alien' },
-    { dir: '/w/notes', repo: '' },
+  projects: [
+    { dir: '/w/polis', project: 'Studio/polis' },
+    { dir: '/w/copy', project: 'studio/polis' },
+    { dir: '/w/old', project: 'studio/завод' },
   ],
 } as const;
 const accept = (part: object = {}, by = ANN) =>
@@ -135,11 +130,11 @@ describe('AcceptSessionPartUc', () => {
     expect(heads).toEqual(['{"cwd":"/w/polis"}']);
   });
 
-  it('спрашивает о каждом адресе один раз', async () => {
-    expectOk(await accept());
-    expect(projects.received.map(({ input }) => input)).toEqual([
-      { repos: ['host.test/a/polis', 'host.test/b/alien', ''] },
-    ]);
+  it('имена, которых среди открытых нет, — в ответе', async () => {
+    expect(expectOk(await accept()).unknown).toEqual(['studio/завод']);
+    const known = { projects: input.projects.slice(0, 2) };
+    const res = await accept({ ...known, session: 's-2' });
+    expect(expectOk(res).unknown).toEqual([]);
   });
 
   it('часть не с того места — отказ, ничего не записано', async () => {
@@ -149,7 +144,7 @@ describe('AcceptSessionPartUc', () => {
   });
 
   it('«Проекты» отказали — отказ как есть, ничего не записано', async () => {
-    projects.answer(FindProjectsByReposUcDef, () =>
+    projects.answer(ListOpenProjectsUcDef, () =>
       CoreErrors.SERVER_INTERNAL.err(),
     );
     expectErr(await accept(), 'SERVER_INTERNAL');
@@ -157,20 +152,17 @@ describe('AcceptSessionPartUc', () => {
   });
 
   it('имя — без каталога, байт — целый от нуля, пределы — по договору', async () => {
-    const repos = (count: number, address = 'a') =>
-      Array.from({ length: count }, (_, i) => ({
-        dir: `/w/${i}`,
-        repo: address,
-      }));
+    const dirs = (count: number, project = 'a') =>
+      Array.from({ length: count }, (_, i) => ({ dir: `/w/${i}`, project }));
     const wrong = [
       { file: '-w-polis/s-1.jsonl' },
       { session: 'моя сессия' },
       { file: 'f'.repeat(201) },
       { from: -1 },
       { from: 0.5 },
-      { repos: repos(201) },
-      { repos: repos(1, 'a'.repeat(301)) },
-      { repos: [{ dir: 'w/polis', repo: 'a' }] },
+      { projects: dirs(201) },
+      { projects: dirs(1, 'a'.repeat(301)) },
+      { projects: [{ dir: 'w/polis', project: 'a' }] },
       { text: 'a'.repeat(8 * 1024 * 1024 + 1) },
       { note: 'x' },
     ];
@@ -178,7 +170,7 @@ describe('AcceptSessionPartUc', () => {
     expect(repo.saved).toEqual([]);
     const edge = {
       file: 'f'.repeat(200),
-      repos: repos(200, 'a'.repeat(300)),
+      projects: dirs(200, 'a'.repeat(300)),
       head: '{}',
       text: 'a'.repeat(8 * 1024 * 1024),
     };

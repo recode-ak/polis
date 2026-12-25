@@ -128,6 +128,18 @@ describe('RecordWorkJob', () => {
     expect(projects.received[0]?.input).toEqual({ projectId: PROJECT });
   });
 
+  it('стадия, которую назвал агент, важнее идущей; её нет в плане — идущая', async () => {
+    const started = { state: 'started', started: { at: 0 } };
+    const stages = [{ stage: 2 }, { stage: 3, ...started }];
+    projects.answer(GetProjectUcDef, () => ok({ stages }) as never);
+    left = [
+      { ...parsed('a'), stage: 2 },
+      { ...parsed('b'), stage: 7 },
+    ];
+    expectOk(await run());
+    expect(repo.saved.map((work) => work.stage)).toEqual([2, 3]);
+  });
+
   it('проект не прочёлся — не записано и не подтверждено; прочёлся — записано', async () => {
     projects.answer(GetProjectUcDef, ({ projectId }) =>
       ProjectErrors.NOT_FOUND.err({ projectId }),

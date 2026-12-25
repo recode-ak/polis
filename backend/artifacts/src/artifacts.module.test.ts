@@ -1,7 +1,7 @@
 import { expect, it } from 'bun:test';
 import { AcceptSessionPartUcDef } from '@polis/domain/artifacts';
 import {
-  FindProjectsByReposUcDef,
+  ListOpenProjectsUcDef,
   ProjectsModuleDef,
 } from '@polis/domain/projects/contract';
 import { ok, UserCaller } from 'dmg-core';
@@ -26,7 +26,7 @@ const dir = useTempDir('artifacts-module-');
 it('createArtifactsModule: команда пишет сессию на диск', async () => {
   const file = dir().file('artifacts.db');
   const projects = new StubFacade(ProjectsModuleDef);
-  projects.answer(FindProjectsByReposUcDef, () => ok([]));
+  projects.answer(ListOpenProjectsUcDef, () => ok([]));
   const module = createArtifactsModule({
     app: testAppContext().app,
     facades: new ModuleFacades([projects]),
@@ -45,7 +45,7 @@ it('createArtifactsModule: команда пишет сессию на диск'
         file: 's-1.jsonl',
         from: 0,
         text: '',
-        repos: [],
+        projects: [],
       }),
       new UserCaller({ uuid: personId }),
       TEST_TRACE,

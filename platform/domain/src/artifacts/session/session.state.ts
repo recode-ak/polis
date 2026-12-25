@@ -48,13 +48,39 @@ const ReplyVo = v.strictObject({
 
 export type ReplyVo = v.InferOutput<typeof ReplyVo>;
 
+const NoteVo = v.strictObject({
+  projectId: F.uuid('проекта, который назван в записи'),
+  explicit: v.pipe(
+    v.optional(v.literal(true)),
+    v.description('Проект назвал сам агент; нет — он взят по каталогу'),
+  ),
+  stage: v.pipe(
+    v.optional(F.int('Номер стадии')),
+    v.description('Стадия, которую назвал агент; нет — не назвал'),
+  ),
+  text: words('Что сделано, словами агента, очищенное'),
+  blocker: v.pipe(
+    v.optional(words('Что мешает, словами агента, очищенное')),
+    v.description('Что мешает; нет — агент о помехе не сказал'),
+  ),
+});
+
+/** Запись агента о сделанном: ею он сам кончает дело. */
+export type NoteVo = v.InferOutput<typeof NoteVo>;
+
 /**
- * Ход: реплика и работа агента до следующей реплики или до паузы дольше 15
- * минут. После паузы — новый ход, без реплики: её время и слова уже в прежнем.
+ * Ход: реплика и работа агента до следующей реплики, до его записи о сделанном
+ * или до паузы дольше 15 минут. После записи и паузы — новый ход, без реплики:
+ * её время и слова уже в прежнем.
  */
 export const TurnVo = v.strictObject({
   line: F.string('Номер строки файла, с которой ход начался'),
-  projectId: F.uuid('проекта'),
+  projectId: v.pipe(
+    F.uuid('проекта'),
+    v.description(
+      'Проект хода по каталогу; ход вне проектов polis, но с записью агента — проект записи',
+    ),
+  ),
   startedAt: F.timestamp('начала хода'),
   endedAt: F.timestamp('последней строки хода'),
   nextReplyAt: v.pipe(
@@ -64,7 +90,13 @@ export const TurnVo = v.strictObject({
     ),
   ),
   touched: F.boolean(
-    'Трогал ли ход файлы или репозиторий проекта; нет — проект взят у прошлого хода или по каталогу запуска',
+    'Трогал ли ход файлы проекта; нет — проект взят у прошлого хода или по каталогу запуска',
+  ),
+  elsewhere: v.pipe(
+    v.optional(v.literal(true)),
+    v.description(
+      'Агент делал и то, чего по файлам проекта не видно: команда без каталога, сеть. Нет — не делал',
+    ),
   ),
   reply: v.pipe(
     v.optional(ReplyVo),
@@ -73,6 +105,12 @@ export const TurnVo = v.strictObject({
   answers: v.pipe(
     v.array(words('Ответ агента, очищенный')),
     v.description('Что агент сказал за ход, по порядку'),
+  ),
+  note: v.pipe(
+    v.optional(NoteVo),
+    v.description(
+      'Запись агента, которой ход кончился, пока она не вошла в кусок; нет — ход кончило другое',
+    ),
   ),
   cut: v.pipe(
     v.array(CutVo),
@@ -122,7 +160,8 @@ export const ParsedFields = {
 };
 
 /**
- * Кусок: ходы одного проекта с прошлого разбора. Станет одной записью
+ * Кусок: ходы одной записи агента, а без неё — одного проекта с прошлого
+ * разбора. Станет одной записью
  * «Труда» с тем же номером. Не разобран — ждёт модели, не записан — «Труда».
  */
 const ChunkVo = v.strictObject({
@@ -131,6 +170,12 @@ const ChunkVo = v.strictObject({
   turns: v.pipe(
     v.array(F.string('Ключ хода')),
     v.description('Ключи ходов куска'),
+  ),
+  note: v.pipe(
+    v.optional(NoteVo),
+    v.description(
+      'Запись агента об этой работе; нет — что сделано, скажет разговор',
+    ),
   ),
   retry: v.pipe(
     v.optional(
@@ -239,6 +284,12 @@ export const WorkFields = {
     ),
     v.description('Ходы по времени начала; слов сессии здесь нет'),
   ),
+  stage: v.pipe(
+    v.optional(F.int('Номер стадии')),
+    v.description(
+      'Стадия, которую назвал агент; есть ли она в плане, не проверено. Нет — не назвал',
+    ),
+  ),
   ...ParsedFields,
   cut: v.pipe(
     v.array(CutVo),
@@ -248,8 +299,8 @@ export const WorkFields = {
   ),
 };
 
-const MAX_REPOS = 200;
-const MAX_ADDRESS = 300;
+const MAX_DIRS = 200;
+const MAX_NAME = 300;
 const MAX_TEXT = 8 * 1024 * 1024;
 
 /** Поля части файла — для контракта приёма. */
@@ -282,9 +333,9 @@ export const PartFields = {
       ),
     ),
   ),
-  // Парами, а не объектом «путь → адрес», и без отказа лишнему полю: отказ
+  // Парами, а не объектом «путь → проект», и без отказа лишнему полю: отказ
   // называет ключ, и чужой путь попал бы с ним в журнал.
-  repos: F.secret(
+  projects: F.secret(
     v.pipe(
       v.array(
         v.object({
@@ -292,21 +343,21 @@ export const PartFields = {
             v.string(),
             v.regex(/^\//),
             v.description(
-              'Полный путь каталога репозитория; рабочая копия (`git worktree`) — своей парой',
+              'Полный путь каталога проекта; рабочая копия и часть общего репозитория — своей парой',
             ),
           ),
-          repo: v.pipe(
+          project: v.pipe(
             v.string(),
-            v.maxLength(MAX_ADDRESS),
+            v.maxLength(MAX_NAME),
             v.description(
-              'Адрес origin, до 300 знаков; у репозитория без адреса — пустая строка: иначе работа в нём ляжет в проект прошлого хода',
+              '«компания/проект» по нынешним именам, до 300 знаков; регистр и лишние пробелы не важны',
             ),
           ),
         }),
       ),
-      v.maxLength(MAX_REPOS),
+      v.maxLength(MAX_DIRS),
       v.description(
-        'Все репозитории машины, где человек работает, до 200. По ним видно, чья работа; адреса чужих не хранятся',
+        'Какой каталог машины какого проекта, до 200; вложенный важнее внешнего. Работа вне этих каталогов — чужая и не хранится, если проект не назвал сам агент',
       ),
     ),
   ),

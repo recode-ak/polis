@@ -1,10 +1,11 @@
 import { testUuid } from 'dmg-core/testing';
-import { RepoPaths } from './repo-paths';
+import { ProjectDirs } from './project-dirs';
 import { SessionAr } from './session.ar';
 import { type OpenTurn, SessionPart } from './session-part';
 import type {
   PathAction,
   ReadPart,
+  SaidNote,
   SaidReply,
   SessionLine,
 } from './session-part.types';
@@ -16,15 +17,15 @@ export const T0 = Date.UTC(2027, 0, 11, 5);
 export const MINUTE = 60_000;
 export const FILE = 'main.jsonl';
 
-const REPOS = [
-  { dir: '/w/polis', repo: 'host.test/a/polis' },
-  { dir: '/w/school', repo: 'host.test/a/school' },
-  { dir: '/w/alien', repo: 'host.test/b/alien' },
+/** `/w/alien` не назван: работа в нём чужая. */
+const DIRS = [
+  { dir: '/w/polis', project: 'studio/polis' },
+  { dir: '/w/school', project: 'studio/school' },
 ];
 
-const paths = new RepoPaths(REPOS, [
-  { repo: 'host.test/a/polis', projectId: POLIS },
-  { repo: 'host.test/a/school', projectId: SCHOOL },
+const dirs = new ProjectDirs(DIRS, [
+  { address: 'studio/polis', projectId: POLIS },
+  { address: 'studio/school', projectId: SCHOOL },
 ]);
 
 /** Каждая строка образца занимает столько байт. */
@@ -56,6 +57,23 @@ export const work = (
   actions: dir ? [{ path: `/w/${dir}/a.ts`, kind }] : [],
 });
 
+/** Агент записал работу проекта `studio/<project>`. */
+export const noted = (
+  minute: number,
+  project: string,
+  text: string,
+  note: Partial<SaidNote> = {},
+): Row => ({
+  ...work(minute),
+  notes: [{ project: `studio/${project}`, text, ...note }],
+});
+
+/** Агент запустил то, чего по путям не видно. */
+export const ran = (minute: number, answers: readonly string[] = []): Row => ({
+  ...work(minute, undefined, answers),
+  elsewhere: true,
+});
+
 /** Файл сессии: строки по `STEP` байт, номера — `l0`, `l1`… */
 export class SampleFile {
   private readonly broken: readonly number[];
@@ -63,14 +81,14 @@ export class SampleFile {
   constructor(
     private readonly rows: readonly (Row | 'broken')[],
     private readonly launch: string | null = '/w/polis',
-    private readonly owners = paths,
+    private readonly owners = dirs,
   ) {
     this.broken = rows.flatMap((row, i) => (row === 'broken' ? [i] : []));
   }
 
-  /** Тот же файл, когда открытых проектов у этих репозиториев уже нет. */
+  /** Тот же файл, когда этих проектов среди открытых уже нет. */
   withoutProjects(): SampleFile {
-    return new SampleFile(this.rows, this.launch, new RepoPaths(REPOS, []));
+    return new SampleFile(this.rows, this.launch, new ProjectDirs(DIRS, []));
   }
 
   /**
@@ -101,7 +119,7 @@ export class SampleFile {
       file,
       from: from * STEP,
       read,
-      paths: this.owners,
+      dirs: this.owners,
       open,
     });
   }

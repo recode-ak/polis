@@ -16,10 +16,15 @@ type Project = Pick<OutputOf<typeof GetProjectUcDef>, 'stages' | 'dropped'>;
 export class ProjectStages {
   constructor(private readonly project: Project) {}
 
-  /** Куда ложится работа: единственная идущая стадия, начатая раньше неё. */
+  /**
+   * Куда ложится работа: стадия, которую назвал агент, если она есть в плане;
+   * иначе — единственная идущая, начатая раньше работы.
+   */
   forWork(
     turns: readonly { readonly startedAt: Timestamp }[],
+    said?: number,
   ): number | undefined {
+    if (this.project.stages.some(({ stage }) => stage === said)) return said;
     const running = this.project.stages.filter(
       ({ state }) => state === 'started',
     );
