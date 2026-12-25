@@ -8,6 +8,8 @@ export type SessionWork = {
   readonly note?: ChunkNoteVo;
   /** С какого времени ждёт: у записей подряд оно общее, режут их вместе. */
   readonly from: number;
+  /** Когда polis взял последнюю из записей подряд. */
+  readonly takenAt?: number;
 };
 
 /** Короче этого работа после записи — её хвост: коммит, отправка. */
@@ -65,7 +67,9 @@ const startOf = (turns: readonly TurnVo[]) =>
 /** Записи подряд и ходы, которые они забрали; одна запись — тоже пачка. */
 class NotedBatch {
   /** По проекту, в порядке первых записей; у проекта их бывает несколько. */
-  private readonly notes = new Map<string, NoteVo[]>();
+  private notes = new Map<string, readonly NoteVo[]>();
+  /** Проект, названный по ошибке, → верный. */
+  private readonly moved = new Map<string, string>();
   private readonly turns: TurnVo[] = [];
   /** Что было уже после записей. */
   private readonly closing: TurnVo[] = [];
@@ -92,11 +96,49 @@ class NotedBatch {
   }
 
   add(before: readonly TurnVo[], turn: NotedTurn): void {
-    const { projectId } = turn.note;
-    const said = this.notes.get(projectId) ?? [];
-    this.notes.set(projectId, [...said, turn.note]);
+    const { note } = turn;
+    const { note: prev } = this.last;
+    const isSame = prev.text === note.text && prev.projectId !== note.projectId;
+    const isMove =
+      isSame && [...before, turn].every((one) => !one.reply && isIdle(one));
+    if (isMove) this.move(prev, note);
+    else this.say(note);
     this.turns.push(...before, turn);
     this.last = turn;
+  }
+
+  private say(note: NoteVo): void {
+    const said = this.notes.get(note.projectId) ?? [];
+    this.notes.set(note.projectId, [...said, note]);
+    this.moved.delete(note.projectId);
+  }
+
+  /**
+   * Та же фраза с другим проектом — прежний назвали по ошибке: запись переходит
+   * вместе с работой и помехой, а стадия была того проекта.
+   */
+  private move(wrong: NoteVo, note: NoteVo): void {
+    const rest = this.notes.get(wrong.projectId)?.slice(0, -1) ?? [];
+    this.say({ ...note, blocker: note.blocker ?? wrong.blocker });
+    if (rest.length > 0) {
+      this.notes.set(wrong.projectId, rest);
+      return;
+    }
+    // Место прежней — новой: первой записи достаётся ничьё.
+    const { projectId: id } = note;
+    const own = this.notes.get(id) ?? [];
+    this.notes = new Map(
+      [...this.notes].map(([key, said]) =>
+        key === wrong.projectId ? [id, own] : [key, said],
+      ),
+    );
+    this.moved.set(wrong.projectId, id);
+  }
+
+  /** Проект, а названный по ошибке — тот, что назвали вместо него. */
+  private actual(projectId: string): string {
+    const next = this.moved.get(projectId);
+    return next === undefined ? projectId : this.actual(next);
   }
 
   /**
@@ -133,13 +175,15 @@ class NotedBatch {
       if (spare) first.push(spare);
     }
     for (const turn of this.closing) {
-      const { touched, projectId } = turn;
-      const own = touched ? owned.get(projectId) : undefined;
+      const own = turn.touched
+        ? owned.get(this.actual(turn.projectId))
+        : undefined;
       (own ?? owned.get(this.last.note.projectId))?.push(turn);
     }
     const from = startOf(this.turns);
+    const { takenAt } = this.last.note;
     const works = [...this.notes].map(([projectId, notes]) => ({
-      ...{ projectId, note: summed(notes), from },
+      ...{ projectId, note: summed(notes), from, takenAt },
       turns: owned.get(projectId) ?? [],
     }));
     return { works, left };
@@ -151,26 +195,34 @@ class NotedBatch {
    * записью: без него она пропала бы.
    */
   private ownerOf(turn: TurnVo): string | undefined {
-    const { reply, touched, note, projectId } = turn;
+    const { reply, touched, note } = turn;
+    const projectId = this.actual(turn.projectId);
+    const notedId = note && this.actual(note.projectId);
     // Запись вслед за другой: своей работы в ходе нет, он только её.
-    if (note && turn !== this.opening && !reply && !touched) {
-      return note.projectId;
-    }
+    if (notedId && turn !== this.opening && !reply && !touched) return notedId;
     if (this.notes.has(projectId)) return projectId;
-    if (note) return note.projectId;
+    if (notedId) return notedId;
     const [first] = this.notes;
     return first?.[1].some(({ explicit }) => explicit) ? first[0] : undefined;
   }
 }
 
-/** Записи одного проекта — одной: фразы все, стадия и помеха — последние. */
+/**
+ * Записи одного проекта — одной: фразы все, стадия — названная последней,
+ * помеха — из последней фразы. Повтор слово в слово — та же фраза: место у неё
+ * последнее, а о чём он молчит, остаётся прежним.
+ */
 function summed(notes: readonly NoteVo[]): ChunkNoteVo {
-  const texts = notes.map(({ text }) => text);
-  const stage = notes.findLast((note) => note.stage !== undefined)?.stage;
-  const blocker = notes.findLast((note) => note.blocker)?.blocker;
+  const phrases = new Map<string, string | undefined>();
+  let stage: number | undefined;
+  for (const { text, blocker = phrases.get(text), ...note } of notes) {
+    phrases.delete(text);
+    phrases.set(text, blocker);
+    stage = note.stage ?? stage;
+  }
+  const blocker = [...phrases.values()].at(-1);
   return {
-    // Повтор слово в слово — та же фраза: место у неё последнее.
-    texts: texts.filter((text, i) => texts.lastIndexOf(text) === i),
+    texts: [...phrases.keys()],
     ...(stage !== undefined && { stage }),
     ...(blocker && { blocker }),
   };
