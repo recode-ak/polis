@@ -35,7 +35,8 @@ const HELP = `polis — запись о работе для заказчика
 Когда звать: дело закончено; берёшься за другое; перед сбросом беседы или
 долгим ожиданием человека. Мелочь и ответ на вопрос записи не требуют.
 Запись — сам вывод команды: зови её отдельно и вывод не обрезай (| tail).
-Ошибся — повтори сразу: в споре верна последняя.`;
+Ошибся — повтори сразу: в споре верна последняя. Не тот проект — повтори тот же
+текст с верным --project.`;
 
 /** `projects`: полный путь каталога → «компания/проект». */
 export type Config = {
@@ -321,11 +322,10 @@ class AgentDesk {
         `каталог ${cwd} не записан за проектом: назови --project; ${has}`,
       );
     }
-    const project = known.find((name) => isSame(name, wanted));
-    if (!project) {
-      const where = open ? '' : ` в настройке, а ${why}`;
-      return this.refuse(`нет проекта «${wanted}»${where}; ${has}`);
-    }
+    // Без ответа polis имя проверит приём: слова терять незачем.
+    const project =
+      known.find((name) => isSame(name, wanted)) ?? (open ? '' : wanted);
+    if (!project) return this.refuse(`нет проекта «${wanted}»; ${has}`);
     const stages = open?.find(({ address }) => address === project)?.stages;
     const { stage } = said;
     const named = stages?.find((one) => String(one.stage) === stage);
@@ -468,6 +468,9 @@ type Command =
   | { word: 'help' | 'pass' | 'projects' }
   | { word: 'work'; said: Parameters<AgentDesk['work']>[0] };
 
+/** Ключ команды, со значением через «=» или без. */
+const KEY_ARG = /^(?:--(?:project|stage|blocker|help)(?:=|$)|-h$)/;
+
 /** Что просят или причина отказа. */
 function readCommand(args: readonly string[]): Command | string {
   if (args.length === 0) return { word: 'pass' };
@@ -489,7 +492,10 @@ function readCommand(args: readonly string[]): Command | string {
       return { word, said: { text: said, project, stage, blocker } };
     }
   } catch {
-    // Текст исключения — английский; справка ниже скажет больше.
+    // Текст исключения — английский: причину находим сами.
+    const odd = args.find((arg) => arg.startsWith('-') && !KEY_ARG.test(arg));
+    if (odd === undefined) return 'у ключа нет значения';
+    return `не разобрал «${odd}»: такого ключа нет, а текст с «-» не начинай`;
   }
   return 'не разобрал команду';
 }

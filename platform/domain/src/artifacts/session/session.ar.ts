@@ -116,7 +116,7 @@ export class SessionAr extends Aggregate<typeof SessionArDef> {
     const own = turns.flatMap(ours);
     const taken = own
       .filter(({ placed }) => !held.has(turnKey(this.state.agent, placed.turn)))
-      .map(cleaned);
+      .map((one) => cleaned(one, at));
 
     if (grown || kept !== start) {
       const file = {
@@ -298,18 +298,21 @@ export class SessionAr extends Aggregate<typeof SessionArDef> {
 
   /**
    * Когда накопленное пора резать. Последний ход ещё не принят — ждём вдвое
-   * дольше: клиент закроет его пустой частью, и он не ляжет отдельно. Дело с
-   * записью кончено, и четыре часа ему идут, даже если работают уже над другим.
+   * дольше: клиент закроет его пустой частью, и он не ляжет отдельно. Столько же
+   * после записи ждут её хвоста, когда работе больше четырёх часов, а сессия всё
+   * идёт; без записи такая работа не ждёт.
    */
-  private ripeAt({ turns, note, from }: SessionWork): Timestamp {
+  private ripeAt({ turns, from, takenAt }: SessionWork): Timestamp {
     const { files, turns: all } = this.state;
-    const to = Math.max(...(note ? all : turns).map(({ endedAt }) => endedAt));
-    if (to - from > LONG_MS) return to;
-    return Math.max(
+    const quiet = Math.max(
       ...files.map(
         ({ kept, seen }) => seen.at + (kept < seen.to ? 2 : 1) * QUIET_MS,
       ),
     );
+    const isNoted = takenAt !== undefined;
+    const to = Math.max(...(isNoted ? all : turns).map((turn) => turn.endedAt));
+    if (to - from <= LONG_MS) return quiet;
+    return isNoted ? Math.min(quiet, takenAt + 2 * QUIET_MS) : to;
   }
 
   private turnsOf(chunk: ChunkVo): readonly TurnVo[] {
@@ -350,7 +353,7 @@ function ours(placed: PlacedTurn): readonly OurTurn[] {
 }
 
 /** Ход, каким он ляжет на диск: слова — только через чистку. */
-function cleaned({ placed, projectId }: OurTurn): TurnVo {
+function cleaned({ placed, projectId }: OurTurn, at: Timestamp): TurnVo {
   const { turn, notedId, touched, elsewhere } = placed;
   const { note, ...words } = cleanWords(turn);
   return {
@@ -362,16 +365,18 @@ function cleaned({ placed, projectId }: OurTurn): TurnVo {
     touched,
     ...(elsewhere && { elsewhere }),
     ...words,
-    ...(note && notedId && { note: noteOf(note, notedId) }),
+    ...(note && notedId && { note: noteOf(note, notedId, at) }),
   };
 }
 
 const noteOf = (
   { explicit, stage, text, blocker }: SaidNote,
   projectId: string,
+  takenAt: Timestamp,
 ): NoteVo => ({
   projectId,
   text,
+  takenAt,
   ...(explicit && { explicit }),
   ...(stage !== undefined && { stage }),
   ...(blocker && { blocker }),

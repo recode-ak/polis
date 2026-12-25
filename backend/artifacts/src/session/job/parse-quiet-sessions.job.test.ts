@@ -149,7 +149,7 @@ describe('ParseQuietSessionsJob', () => {
 
   it('запись агента модель видит отдельно от разговора', async () => {
     const ar = session('s', 'polis').snapshot();
-    const note = { projectId: POLIS, text: 'Войти можно.' };
+    const note = { projectId: POLIS, text: 'Войти можно.', takenAt: T0 };
     repo.seed({ ...ar, turns: ar.turns.map((turn) => ({ ...turn, note })) });
     await run();
     expect(asked[0]?.text).toContain(

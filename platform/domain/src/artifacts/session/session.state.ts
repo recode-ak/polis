@@ -63,6 +63,7 @@ const NoteVo = v.strictObject({
     v.optional(words('Что мешает, словами агента, очищенное')),
     v.description('Что мешает; нет — агент о помехе не сказал'),
   ),
+  takenAt: F.timestamp('когда polis взял запись'),
 });
 
 /** Запись агента о сделанном: ею он сам кончает дело. */
@@ -85,7 +86,9 @@ const ChunkNoteVo = v.strictObject({
   ),
   blocker: v.pipe(
     NoteVo.entries.blocker,
-    v.description('Помеха, названная последней; нет — о помехе не сказано'),
+    v.description(
+      'Помеха из последней фразы; нет — о помехе не сказано или её больше нет',
+    ),
   ),
 });
 

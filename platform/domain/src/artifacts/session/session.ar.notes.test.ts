@@ -397,6 +397,58 @@ describe('записи подряд', () => {
   });
 });
 
+describe('ошибся проектом: та же фраза сразу следом с другим', () => {
+  const wrong = [said(0), work(1, 'polis'), noted(2, 'polis', 'раз')];
+  const moved = [SCHOOL, 'раз', 'l0 l3'];
+
+  it('прежней записи нет, её работа — у новой, как бы проект ни назвали', () => {
+    for (const note of [explicit, {}]) {
+      const rows = [...wrong, noted(3, 'school', 'раз', note)];
+      expect(cutOf(rows)).toEqual([moved]);
+    }
+    // Коммит в прежнем каталоге — хвост новой записи.
+    const tail = [...wrong, noted(3, 'school', 'раз'), work(4, 'polis')];
+    expect(cutOf(tail)).toEqual([[SCHOOL, 'раз', 'l0 l3 l4']]);
+  });
+
+  it('помеха переходит, стадия — нет: она прежнего проекта', () => {
+    const rows = [
+      said(0),
+      noted(1, 'polis', 'раз', { stage: 2, blocker: 'ждём ключ' }),
+      noted(2, 'school', 'раз', explicit),
+    ];
+    const { chunks } = cut(accepted(rows)).snapshot();
+    expect(chunks.map(({ note }) => note)).toEqual([
+      { texts: ['раз'], blocker: 'ждём ключ' },
+    ]);
+  });
+
+  it('передумал обратно — одна запись; прежняя другая фраза того проекта цела', () => {
+    const back = [
+      ...wrong,
+      noted(3, 'school', 'раз', explicit),
+      noted(4, 'polis', 'раз', explicit),
+    ];
+    expect(cutOf(back)).toEqual([[POLIS, 'раз', 'l0 l3 l4']]);
+    const rows = [
+      ...wrong,
+      noted(3, 'polis', 'два'),
+      noted(4, 'school', 'два', explicit),
+    ];
+    expect(cutOf(rows).map(([id, text]) => [id, text])).toEqual([
+      [POLIS, 'раз'],
+      [SCHOOL, 'два'],
+    ]);
+  });
+
+  it('между ними реплика или работа — две записи', () => {
+    for (const between of [said(3), ran(3)]) {
+      const rows = [...wrong, between, noted(4, 'school', 'раз', explicit)];
+      expect(cutOf(rows).map(([id]) => id)).toEqual([POLIS, SCHOOL]);
+    }
+  });
+});
+
 describe('граница дела', () => {
   const deed = [said(0), work(1, 'polis'), noted(2, 'polis', 'раз')];
 
@@ -452,6 +504,20 @@ describe('граница дела', () => {
     expect(session.snapshot().chunks.map(({ note }) => note)).toEqual([
       { texts: ['два', 'раз'], stage: 3, blocker: 'ждём доступ' },
     ]);
+  });
+
+  it('помеха — из последней фразы: сняли её — помехи нет; повтор той же фразы прежнюю дополняет', () => {
+    const noteOf = (...notes: Rows) =>
+      cut(accepted([said(0), ...notes])).snapshot().chunks[0]?.note;
+    const blocked = noted(1, 'polis', 'раз', { blocker: 'ждём ключ' });
+    expect(noteOf(blocked, said(2), noted(3, 'polis', 'два'))).toEqual({
+      texts: ['раз', 'два'],
+    });
+    expect(noteOf(blocked, noted(3, 'polis', 'раз', { stage: 2 }))).toEqual({
+      texts: ['раз'],
+      stage: 2,
+      blocker: 'ждём ключ',
+    });
   });
 
   it('хвост короче пяти минут — к записи, и время его тоже; ровно пять — уже отдельно', () => {
@@ -550,7 +616,8 @@ describe('кусок с записью', () => {
   });
 
   it('фраз несколько — модель видит каждую, по порядку', () => {
-    const more = [...rows, noted(2, 'polis', 'Нет, иначе.')];
+    const blocker = 'Ждём ключ';
+    const more = [...rows, noted(2, 'polis', 'Нет, иначе.', { blocker })];
     const session = cut(accepted(more));
     const [id = ''] = session.waiting(NOW + QUIET);
     const talk = session.talkOf(id)?.text({ name: 'Полис', result: 'Учёт' });
@@ -558,7 +625,7 @@ describe('кусок с записью', () => {
       [
         'Запись агента: Решили так.',
         'Запись агента: Нет, иначе.',
-        'Что мешает, по словам агента: Ждём доступ',
+        'Что мешает, по словам агента: Ждём ключ',
         'Разговор:',
       ].join('\n\n'),
     );
@@ -591,27 +658,60 @@ describe('кусок с записью', () => {
     expect(cut(session).inFlight()).toMatchObject(waiting);
   });
 
-  it('сессия не затихает — записанное ждёт не дольше четырёх часов', () => {
-    const minutes = [30, 60, 90, 120, 150, 180, 210, 239];
-    const rows = [
+  describe('работа дольше четырёх часов', () => {
+    const HALF_HOUR = 2 * QUIET;
+    const start = (minutes: number) => [
       said(0),
-      work(1, 'polis'),
-      noted(2, 'polis', 'раз'),
-      noted(3, 'school', 'два', explicit),
-      ...minutes.map((minute) => said(minute)),
+      ...Array.from({ length: minutes / 10 }, (_, i) =>
+        work(10 * (i + 1), 'polis'),
+      ),
+      noted(minutes + 1, 'polis', 'раз'),
+      noted(minutes + 1.5, 'school', 'два', explicit),
     ];
-    const before = new Sent(newSession(), new SampleFile(rows));
-    before.to(rows.length);
-    expect(chunks(cut(before.session, NOW))).toEqual([]);
+    /** Записи пришли в `NOW`, остальное — позже. */
+    const sending = (rows: Rows, before: number) => {
+      const sent = new Sent(newSession(), new SampleFile(rows));
+      sent.to(before);
+      return sent;
+    };
 
-    const more = [...rows, said(241), said(242)];
-    const after = new Sent(newSession(), new SampleFile(more));
-    after.to(more.length);
-    // Обе разом: порознь вторая потеряла бы своё место рядом с первой.
-    const got = chunks(cut(after.session, NOW));
-    expect(got.map(([id, text]) => [id, text])).toEqual([
-      [POLIS, 'раз'],
-      [SCHOOL, 'два'],
-    ]);
+    it('хвост и повтор доходят до записи', () => {
+      const rows = [
+        ...start(250),
+        work(253, 'school'),
+        noted(253.5, 'school', 'два, выпущено'),
+      ];
+      const [tail, again] = [rows.toSpliced(-1), rows.toSpliced(-2, 1)];
+      for (const [file, texts] of [
+        [tail, 'два'],
+        [again, 'два | два, выпущено'],
+      ] as const) {
+        const sent = sending(file, file.length - 1);
+        cut(sent.session, NOW + MINUTE);
+        sent.to(file.length, NOW + 5 * MINUTE);
+        cut(sent.session, NOW + 6 * MINUTE);
+        sent.to(file.length, NOW + 20 * MINUTE);
+        const got = chunks(cut(sent.session, NOW + 20 * MINUTE));
+        expect(got.map(([id, text]) => [id, text])).toEqual([
+          [POLIS, 'раз'],
+          [SCHOOL, texts],
+        ]);
+      }
+    });
+
+    it('работают дальше без передышки — записанное ждёт полчаса, и обе записи разом', () => {
+      for (const [minutes, count] of [
+        [250, 2],
+        [200, 0],
+      ] as const) {
+        const rows = [...start(minutes), work(minutes + 5), work(minutes + 9)];
+        const sent = sending(rows, rows.length - 1);
+        sent.to(rows.length, NOW + 29 * MINUTE);
+        cut(sent.session, NOW + HALF_HOUR - 1);
+        expect(chunks(sent.session)).toEqual([]);
+        cut(sent.session, NOW + HALF_HOUR);
+        expect(chunks(sent.session)).toHaveLength(count);
+      }
+    });
   });
 });
