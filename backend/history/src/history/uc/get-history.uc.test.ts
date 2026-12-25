@@ -196,6 +196,17 @@ describe('GetHistoryUc', () => {
     });
   });
 
+  it('проект передан: причина — слова с редакциями, полисы — как записаны', async () => {
+    const polis = { polisId: testUuid('gis'), name: 'gis-expert' };
+    const moved = { polis, was: { polis: { polisId: ID, name: 'u7' } } };
+    const head = { kind: 'changed', no: 2, at: T1 };
+    records = [{ object: 'project', ...head, by: LEADER, ...moved, ...why }];
+    expect(await answer()).toStrictEqual({
+      object: 'project',
+      records: [{ ...head, by: leader, ...moved, ...whyShown }],
+    });
+  });
+
   it('срока стадии не было — null: и нового, и прежнего поля всегда есть', async () => {
     const moved = { stage, due: '2027-03-01', was: { due: null } };
     const head = { kind: 'stageDueMoved', no: 3, at: T1 };
