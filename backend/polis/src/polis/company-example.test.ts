@@ -185,6 +185,11 @@ describe('CompanyExamples: негодный пример — исключени�
       'members.1.personId — POLIS_ALREADY_MEMBER',
     ],
     [
+      'организатор без голоса',
+      { members: [{ ...boris, voice: false, organizer: true }] },
+      'members.0.organizer — POLIS_ORGANIZER_NEEDS_VOICE: Организатору нужен голос',
+    ],
+    [
       'руководитель среди членов',
       { members: [{ personId: ANNA, voice: true }] },
       'members.0.personId — POLIS_ALREADY_MEMBER',

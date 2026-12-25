@@ -4,6 +4,7 @@ import { AddOrganizerUc } from './add-organizer.uc';
 import {
   as,
   BASIS_MISSING,
+  DANA,
   LEADER,
   MARAT,
   OLEG,
@@ -20,7 +21,7 @@ let uc: AddOrganizerUc;
 beforeEach(() => {
   stand = new PolisUcStand();
   uc = new AddOrganizerUc(stand.deps, stand.module);
-  stand.seedOrganized();
+  stand.seedWithDana();
 });
 
 const VALID = { polisId: POLIS, personId: OLEG, basis: 'так решили' };
@@ -69,6 +70,7 @@ describe('AddOrganizerUc', () => {
 
   it.each([
     ['посторонний', testUuid('stranger'), 'POLIS_NOT_MEMBER'],
+    ['член без голоса', DANA, 'POLIS_ORGANIZER_NEEDS_VOICE'],
     ['уже в группе', MARAT, 'POLIS_ORGANIZER_ALREADY'],
     ['руководитель', LEADER, 'POLIS_ORGANIZER_ALREADY'],
   ] as const)('%s — отказ с причиной', async (_, personId, code) => {

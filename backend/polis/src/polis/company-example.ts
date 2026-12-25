@@ -32,10 +32,13 @@ export type CompanyExample = {
   /** Как здесь получают голос. */
   readonly voicePath?: string;
   readonly leader: PersonExample;
-  /** Кроме руководителя: он организатор и член с голосом всегда. */
+  /** Кроме руководителя: он организатор и с голосом всегда. */
   readonly members?: readonly (PersonExample & {
     readonly voice: boolean;
-    /** Ведёт компанию наравне с руководителем; нет — не организатор. */
+    /**
+     * Ведёт компанию наравне с руководителем, и только с `voice: true`; нет —
+     * не организатор.
+     */
     readonly organizer?: boolean;
   })[];
   /** День регистрации, мс; им же датированы все записи. Нет — день сборки. */
@@ -165,7 +168,8 @@ export class CompanyExamples {
     const by = leader.personId;
     const must = <T>(res: Result<T, DomainError>, field: string): T => {
       if (res.ok) return res.value;
-      throw badExample(name, `${field} — ${res.error.code}`);
+      const { code, label } = res.error;
+      throw badExample(name, `${field} — ${code}: ${label}`);
     };
     const basis = 'Пример';
     const input = { uuid: polisId, name, description, leaderId: by, basis };
@@ -175,9 +179,11 @@ export class CompanyExamples {
     }
     for (const [i, { personId, voice, organizer }] of members.entries()) {
       const about = { personId, basis };
-      const field = `members.${i}.personId`;
-      must(polis.accept({ ...about, voice }, by, at), field);
-      if (organizer) must(polis.addOrganizer(about, by, at), field);
+      const field = `members.${i}`;
+      must(polis.accept({ ...about, voice }, by, at), `${field}.personId`);
+      if (organizer) {
+        must(polis.addOrganizer(about, by, at), `${field}.organizer`);
+      }
     }
     return polis;
   }

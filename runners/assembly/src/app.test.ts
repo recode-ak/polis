@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -457,6 +457,34 @@ describe('App: путь людей в компании', () => {
       { no: 7, kind: 'accepted', by, basis: { text: 'вернулась' } },
       { no: 8, kind: 'left', at: day(1, 6), by: vera, person: vera },
     ]);
+  });
+
+  it('в прежнем файле организатор без голоса — читается; дать голос и вывести можно', async () => {
+    await lead('acceptMember', day(1, 1), 'дизайн', { voice: true });
+    await lead('addOrganizer', day(1, 2), 'ведёт проекты');
+    const file = join(dir, 'polis.polis.json');
+    const [stored] = JSON.parse(readFileSync(file, 'utf8'));
+    delete stored.members[1].voiceSince;
+    const before = JSON.stringify([stored]);
+    writeFileSync(file, before);
+    const shown = async () =>
+      (await ask(GetPolisUcDef, { polisId })).members.at(-1);
+    const written = {
+      ...{ person: vera, since: day(1, 1), voice: false },
+      organizerSince: day(1, 2),
+    };
+    expect(await shown()).toEqual(written);
+
+    await lead('grantVoice', day(1, 3), 'сдала');
+    expect(await shown()).toEqual({
+      ...{ ...written, voice: true, voiceSince: day(1, 3) },
+    });
+
+    writeFileSync(file, before);
+    await lead('removeOrganizer', day(1, 4), 'отпуск');
+    expect(await shown()).toEqual({
+      ...{ person: vera, since: day(1, 1), voice: false },
+    });
   });
 
   it('имя, описание, причина выхода исправлены — прежние на виду', async () => {

@@ -1,9 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
-import type { DomainError, Result } from 'dmg-core';
+import {
+  type DomainError,
+  ModuleDef,
+  type Result,
+  UseCaseDef,
+  UserCaller,
+} from 'dmg-core';
+import { HttpCommandTransport, ModuleApi } from 'dmg-core/app';
 import {
   expectErr,
   expectOk,
   TEST_NOW,
+  testAppContext,
+  testTrace,
   testUuid,
   useTempDir,
 } from 'dmg-core/testing';
@@ -11,6 +20,7 @@ import { person } from 'open-users/connect';
 import { consumer } from './consumer.fixture';
 import { project } from './index';
 import { LiveService, TOLD } from './live-service.fixture';
+import { PolisErrors, PolisModuleDef, RevokeVoiceUcDef } from './polis';
 
 // Приложение на живом сервисе: настоящий HTTP на этой же машине.
 
@@ -303,5 +313,58 @@ describe('polis({ url, app }) — живой сервис', () => {
       expectOk(await app.polis({ polisId }));
       expectOk(await app.list());
     });
+  });
+});
+
+describe('приложение на прежнем теге', () => {
+  /** `revokeVoice`, каким его знает `v0.7.0`: нового отказа в нём нет. */
+  const { name, label, description, type, policy, input, output } =
+    RevokeVoiceUcDef;
+  const OldRevokeVoiceUcDef = UseCaseDef.define({
+    ...{ name, label, description, type, policy, input, output },
+    aggregate: PolisModuleDef.aggregates[0],
+    callers: ['user', 'system'],
+    errors: [
+      PolisErrors.NOT_FOUND,
+      PolisErrors.LEADER_PROTECTED,
+      PolisErrors.NOT_MEMBER,
+      PolisErrors.VOICE_ABSENT,
+    ],
+  });
+  const OldPolisModuleDef = ModuleDef.define({
+    ...{ name: 'polis', label: 'Полис', description: 'Как в v0.7.0' },
+    external: true,
+    ...{ dependsOn: [], aggregates: [], reactions: [], jobs: [] },
+    useCases: [OldRevokeVoiceUcDef],
+  });
+
+  it('незнакомый отказ — SERVER_INTERNAL, код — в журнале приложения; у сервиса ничего не изменилось', async () => {
+    const about = { polisId, personId: VERA, basis: 'Пример' };
+    await service.act(ANNA, 'acceptMember', { ...about, voice: true });
+    await service.act(ANNA, 'addOrganizer', about);
+    const { app, logs } = testAppContext();
+    const { logger } = app;
+    const spec = { url: service.url, app: 'shop', logger };
+    const client = new ModuleApi(
+      OldPolisModuleDef,
+      new HttpCommandTransport(spec),
+      logger,
+    );
+    const before = expectOk(await live().history(polisId));
+
+    const res = await client.dispatch(
+      OldRevokeVoiceUcDef.command(about),
+      new UserCaller({ uuid: ANNA }),
+      testTrace(),
+    );
+
+    expectErr(res, 'SERVER_INTERNAL');
+    expect(JSON.stringify(logs)).toContain('POLIS_ORGANIZER_NEEDS_VOICE');
+    expect(expectOk(await live().history(polisId))).toEqual(before);
+    const now = await live().ask('polis', 'revokeVoice', about, ANNA);
+    expectErr(
+      now as Result<unknown, DomainError>,
+      'POLIS_ORGANIZER_NEEDS_VOICE',
+    );
   });
 });
