@@ -34,7 +34,7 @@ const assign = (by = LEADER, input: object = {}) =>
   uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
 
 describe('AssignManagerUc', () => {
-  it('руководитель сменил: ведёт новый; причина, автор и день', async () => {
+  it('руководитель компании сменил: ведёт новый; причина, автор и день', async () => {
     stand.seed();
 
     expect(expectOk(await assign())).toEqual({});

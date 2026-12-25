@@ -31,7 +31,7 @@ const giveBack = (by = LEADER, input: object = {}) =>
   uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
 
 describe('ReturnStageUc', () => {
-  it('руководитель вернул: замечание, автор и день; стадия снова идёт', async () => {
+  it('руководитель компании вернул: замечание, автор и день; стадия снова идёт', async () => {
     stand.seed('submitted');
 
     expect(expectOk(await giveBack())).toEqual({});

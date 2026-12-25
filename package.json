@@ -12,7 +12,7 @@
     "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.2"
   },
   "peerDependencies": {
-    "dmg-core": ">=0.30.0",
+    "dmg-core": ">=0.30.1",
     "valibot": "^1.5.0"
   },
   "devDependencies": {

@@ -38,7 +38,7 @@ const change = (by = LEADER, input: object = {}) =>
   uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
 
 describe('ChangeProjectUc', () => {
-  it('руководитель изменил: новое, причина, автор и день', async () => {
+  it('руководитель компании изменил: новое, причина, автор и день', async () => {
     stand.seed();
 
     expect(expectOk(await change())).toEqual({});

@@ -75,7 +75,7 @@ describe('CorrectWordsUc', () => {
     expectOk(await correct());
   });
 
-  it('чужие слова — отказ права, даже руководителю', async () => {
+  it('чужие слова — отказ права, даже руководителю компании', async () => {
     stand.seed('accepted');
     const others = [
       await correct(LEADER),

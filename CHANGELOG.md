@@ -6,6 +6,7 @@
 
 Приложение не только читает: компанию и проекты меняют от имени человека. Прежний код приложения работает как был; порядок подъёма обычный — сначала сервис, потом тег.
 
+- нужен `dmg-core` не ниже `0.30.1`: на `0.30.0` пакет не загрузится
 - действия в договоре: у «Полиса» — `renamePolis`, `describePolis`, `setVoicePath`, `acceptMember`, `grantVoice`, `revokeVoice`, `excludeMember`, `leavePolis`, `correctBasis`; у «Проектов» — `createProject`, `changeProject`, `assignManager`, `completeProject`, `stopProject`, `addStage`, `startStage`, `submitStage`, `acceptStage`, `returnStage`, `changeStage`, `moveStageDue`, `splitStage`, `removeStage`, `correctWords`. Зовут их и человек напрямую, и операция приложения; право считает open-polis по человеку. Компанию по-прежнему регистрируют только в open-polis
 - действие ответило `SERVICE_UNAVAILABLE` — исход неизвестен: подожди 10 секунд, перечитай, потом повторяй ([гайд](docs/guides/connect-actions.md#исход-неизвестен))
 - `changeProject` — и руководителю самого проекта, пока он член компании; раньше только руководителю компании

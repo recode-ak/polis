@@ -28,7 +28,7 @@ const stop = (by = LEADER, input: object = {}) =>
   uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
 
 describe('StopProjectUc', () => {
-  it('руководитель остановил: причина, автор, день и событие', async () => {
+  it('руководитель компании остановил: причина, автор, день и событие', async () => {
     stand.seed('submitted');
 
     expect(expectOk(await stop())).toEqual({});

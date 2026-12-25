@@ -27,7 +27,7 @@ const complete = (by = LEADER, input: object = {}) =>
   uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
 
 describe('CompleteProjectUc', () => {
-  it('руководитель закрыл: автор, день и событие', async () => {
+  it('руководитель компании закрыл: автор, день и событие', async () => {
     stand.seed('accepted');
 
     expect(expectOk(await complete())).toEqual({});

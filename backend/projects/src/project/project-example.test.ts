@@ -31,7 +31,7 @@ const stage = (name: string) => ({
 });
 
 describe('ProjectExamples: пример → проект', () => {
-  it('только обязательное — открытый проект без стадий, заведён руководителем в день сборки', () => {
+  it('только обязательное — открытый проект без стадий, заведён руководителем компании в день сборки', () => {
     const [project] = read(minimal).projects;
 
     expect(project?.details()).toMatchObject({

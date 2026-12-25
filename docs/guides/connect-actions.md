@@ -12,7 +12,7 @@
 |---|---|---|
 | «Полис» | `renamePolis`, `describePolis`, `setVoicePath` | руководитель компании |
 | | `acceptMember`, `grantVoice`, `revokeVoice`, `excludeMember` | руководитель компании |
-| | `leavePolis` — выйти самому | член компании |
+| | `leavePolis` — выйти самому | член компании, кроме руководителя |
 | | `correctBasis` | автор записи |
 | «Проекты» | `createProject`, `assignManager`, `completeProject`, `stopProject`, `acceptStage`, `returnStage` | руководитель компании |
 | | `changeProject` — имя, результат, заказчик, срок | он же или руководитель этого проекта |
