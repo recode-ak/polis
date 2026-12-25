@@ -1,25 +1,48 @@
 #!/usr/bin/env bun
 /**
- * Клиент polis на машине человека: один проход отдаёт новое из файлов сессий
- * Claude Code и pi. Смысла строк не знает, чистит и разбирает polis. Пакетов
- * не берёт: только Bun и `node:*`. `process` — только здесь (ARC-09).
+ * polis на машине человека. Без слова — один проход: отдаёт новое из файлов
+ * сессий Claude Code и pi; смысла строк не знает, чистит и разбирает polis.
+ * `work` и `projects` — команды агента. Пакетов не берёт: только Bun и
+ * `node:*`. `process` — только здесь (ARC-09).
  * @see docs/guides/client.md
  */
-import { readdir, rename, stat } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join } from 'node:path';
+import { rename, stat } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
 
 /** Строк в одной части, байт. */
 const LIMIT = 8 * 1024 * 1024;
 /** Столько после новых строк напоминаем о себе; polis закрывает ход за 15. */
 const IDLE_MS = 20 * 60_000;
 const TIMEOUT_MS = 60_000;
-const MAX_REPOS = 200;
-const MAX_ADDRESS = 300;
+/** Агент ждать не должен: запись дойдёт и без ответа. */
+const ASK_MS = 5000;
 /** Отказ этой части: другие файлы он не держит. */
 const SKIPPED = new Set([400, 413, 422, 500]);
 const EXIT_CONFIG = 3;
 
-export type Config = { url: string; key: string; repos: string[] };
+const HELP = `polis — запись о работе для заказчика
+
+  polis work "Войти можно и после перезапуска сервера. Готово, не выпущено."
+      Дело закончено: одна-две фразы — что теперь можно и выпущено ли.
+      Проект берётся по каталогу, часы и стадию подставит polis. Отличается:
+      --project компания/проект   работа не того проекта, чей это каталог
+      --stage 3                   идёт несколько стадий
+      --blocker "Ждём доступ"     что мешает
+  polis projects
+      Открытые проекты и непринятые стадии.
+
+Когда звать: дело закончено; берёшься за другое; перед сбросом беседы или
+долгим ожиданием человека. Мелочь и ответ на вопрос записи не требуют.
+Запись — сам вывод команды: зови её отдельно и вывод не обрезай (| tail).
+Ошибся — повтори сразу: верна последняя.`;
+
+/** `projects`: полный путь каталога → «компания/проект». */
+export type Config = {
+  url: string;
+  key: string;
+  projects: Record<string, string>;
+};
 
 /** Что взято из файла: ответ приёма и когда пришли новые строки. */
 type Mark = { kept: number; next: number; grownAt: number; idle?: true };
@@ -31,10 +54,14 @@ type Source = {
   readonly agent: 'claude-code' | 'pi';
   readonly session: string;
 };
-type Repo = { readonly dir: string; readonly repo: string };
 type Reply = {
   readonly status: number;
-  readonly value?: { readonly kept: number; readonly next: number };
+  readonly value?: {
+    readonly kept: number;
+    readonly next: number;
+    /** Имена, которых нет среди открытых проектов. */
+    readonly unknown?: readonly string[];
+  };
   readonly error?: {
     readonly code: string;
     readonly payload?: { readonly kept: number; readonly next: number };
@@ -64,8 +91,8 @@ const PLACES = [
 
 export class PolisClient {
   private readonly marksPath: string;
-  /** Чем оказался хост адреса: на имя — один вопрос за запуск. */
-  private readonly hosts: Record<string, Promise<string | undefined>> = {};
+  /** О каких именах уже сказано: раз за проход. */
+  private readonly unknown = new Set<string>();
 
   constructor(
     private readonly spec: {
@@ -81,13 +108,13 @@ export class PolisClient {
   /** false — проход прерван. */
   async pass(): Promise<boolean> {
     const marks = await this.load();
-    const repos = await this.repos();
+    await this.checkDirs();
     let files = 0;
     let parts = 0;
     let done = true;
     for (const source of await this.sources(marks)) {
       const before = JSON.stringify(marks.files[source.path]);
-      const given = await this.give(source, marks, repos).catch(() => {
+      const given = await this.give(source, marks).catch(() => {
         // Один файл не держит остальные; текст исключения не берём.
         this.spec.log(`${basename(source.path)}: не прочесть`);
         return { parts: 0, stop: false };
@@ -107,7 +134,7 @@ export class PolisClient {
   }
 
   /** Отдаёт один файл; `stop` — приёму сейчас не до нас. */
-  private async give(source: Source, marks: Marks, repos: readonly Repo[]) {
+  private async give(source: Source, marks: Marks) {
     const { now, log } = this.spec;
     const file = basename(source.path);
     let mark = marks.files[source.path] ?? { kept: 0, next: 0, grownAt: now() };
@@ -121,14 +148,15 @@ export class PolisClient {
       const text = lines ?? '';
       // Новых строк нет: напоминаем раз, и только пока ход не закрыт.
       if (!text && (parts > 0 || mark.idle || mark.kept >= mark.next)) break;
-      const reply = await this.send(source, mark.next, text, repos);
+      const reply = await this.send(source, mark.next, text);
       if (!reply) {
         log('нет связи — проход прерван');
         return { parts, stop: true };
       }
       const { status, value, error } = reply;
       if (status === 200 && value) {
-        const { kept, next } = value;
+        const { kept, next, unknown = [] } = value;
+        this.warn(unknown);
         const grownAt = text ? now() : mark.grownAt;
         const idle = kept < next && now() - grownAt >= IDLE_MS;
         mark = { kept, next, grownAt, ...(idle && { idle: true as const }) };
@@ -163,14 +191,16 @@ export class PolisClient {
     { path, agent, session }: Source,
     from: number,
     text: string,
-    repos: readonly Repo[],
   ): Promise<Reply | undefined> {
     const { url, key } = this.spec.config;
+    const projects = Object.entries(this.spec.config.projects).map(
+      ([dir, project]) => ({ dir, project }),
+    );
     // У pi каталог запуска и начало сессии — только в первой строке файла.
     const head =
       agent === 'pi' ? (await linesFrom(path, 0))?.split('\n')[0] : undefined;
     const file = basename(path);
-    const part = { agent, session, file, head, from, text, repos };
+    const part = { agent, session, file, head, from, text, projects };
     let status: number;
     let said: string;
     try {
@@ -214,61 +244,21 @@ export class PolisClient {
     return found.sort((a, b) => a.at - b.at);
   }
 
-  private async repos(): Promise<Repo[]> {
-    const found = await Promise.all(this.spec.config.repos.map(repoDirs));
-    const dirs = found.flat().sort();
-    if (dirs.length > MAX_REPOS) {
-      this.spec.log(
-        `репозиториев больше ${MAX_REPOS}: отданы первые ${MAX_REPOS}`,
-      );
+  private warn(unknown: readonly string[]): void {
+    for (const name of unknown) {
+      if (this.unknown.has(name)) continue;
+      this.unknown.add(name);
+      this.spec.log(`нет проекта «${name}»: поправь настройку`);
     }
-    const repos: Repo[] = [];
-    for (const dir of dirs.slice(0, MAX_REPOS)) {
-      repos.push({ dir, repo: await this.origin(dir) });
-    }
-    return repos;
   }
 
-  /** Адрес репозитория; нет его или длиннее предела — пустая строка. */
-  private async origin(dir: string): Promise<string> {
-    // `--git-dir`, а не `-C`: тот на битом `.git` нашёл бы репозиторий выше.
-    const git = Bun.spawn(
-      ['git', `--git-dir=${join(dir, '.git')}`, 'remote', 'get-url', 'origin'],
-      {
-        env: { ...process.env, HOME: this.spec.home },
-        stdout: 'pipe',
-        stderr: 'ignore',
-      },
-    );
-    const said = await git.stdout.text();
-    const repo = await this.realHost(cleanOrigin(said.trim()));
-    return repo.length > MAX_ADDRESS ? '' : repo;
-  }
-
-  /**
-   * Псевдоним из настройки ssh — его хостом: имя этой машины polis чужое. У
-   * вида scp без логина логин — `git`, как и у остальных.
-   */
-  private async realHost(repo: string): Promise<string> {
-    const [, start = '', name, rest = ''] =
-      /^(ssh:\/\/|git@|(?=[^/:]+:(?!\/\/)))(\w[\w.-]*)(.*)$/s.exec(repo) ?? [];
-    if (!name) return repo;
-    this.hosts[name] ??= this.sshHost(name);
-    return `${start || 'git@'}${(await this.hosts[name]) || name}${rest}`;
-  }
-
-  /** `ssh -G` читает настройку, как при подключении, но в сеть не ходит. Нет ssh — пусто. */
-  private async sshHost(name: string): Promise<string | undefined> {
-    const config = join(this.spec.home, '.ssh/config');
-    if (!(await Bun.file(config).exists())) return undefined;
-    try {
-      const ssh = Bun.spawn(['ssh', '-G', '-F', config, '--', name], {
-        stdout: 'pipe',
-        stderr: 'ignore',
-      });
-      return /^hostname (.+)$/m.exec(await ssh.stdout.text())?.[1];
-    } catch {
-      return undefined;
+  /** Опечатка в пути молчала бы, а работа ушла бы как чужая. */
+  private async checkDirs(): Promise<void> {
+    for (const dir of Object.keys(this.spec.config.projects)) {
+      const found = await stat(dir).catch(() => undefined);
+      if (!found?.isDirectory()) {
+        this.spec.log(`нет каталога ${dir}: поправь настройку`);
+      }
     }
   }
 
@@ -287,14 +277,152 @@ export class PolisClient {
   }
 }
 
-/** Адрес без логина, пароля, токена, `?` и `#`; у вида scp логин — `git`. */
-export function cleanOrigin(origin: string): string {
-  const [, scheme = '', rest = ''] =
-    /^([a-z][a-z\d+.-]*:\/\/)?(.*)$/is.exec(origin) ?? [];
-  const slash = rest.indexOf('/');
-  const at = rest.lastIndexOf('@', slash < 0 ? rest.length : slash);
-  const login = at < 0 || scheme ? '' : 'git@';
-  return `${scheme}${login}${rest.slice(at + 1)}`.replace(/[?#].*/s, '');
+/** Где и для кого идёт команда. */
+export type Machine = {
+  readonly home: string;
+  readonly cwd: string;
+  readonly now: () => number;
+  readonly log: (line: string) => void;
+  readonly fail: (line: string) => void;
+};
+
+type Stage = {
+  readonly stage: number;
+  readonly name: string;
+  readonly state: 'next' | 'started' | 'submitted';
+};
+type Project = { readonly address: string; readonly stages: readonly Stage[] };
+
+/** Открытые проекты или почему их списка нет. */
+type Asked = { open: Project[]; why?: never } | { open?: never; why: string };
+
+const STATES = { next: 'дальше', started: 'идёт', submitted: 'сдана' };
+
+/**
+ * Команды агента. Своей доставки у записи нет: метка в выводе ложится в файл
+ * сессии, а его уносит проход.
+ */
+class AgentDesk {
+  constructor(private readonly spec: Machine & { readonly config: Config }) {}
+
+  async work(said: {
+    text: string;
+    project?: string;
+    stage?: string;
+    blocker?: string;
+  }): Promise<number> {
+    const { cwd, now, log } = this.spec;
+    const { open, why } = await this.ask();
+    const known = open?.map(({ address }) => address) ?? this.configured();
+    const has = `есть: ${known.join(', ') || 'ни одного'}`;
+    const wanted = said.project?.trim() ?? this.here();
+    if (wanted === undefined) {
+      return this.refuse(
+        `каталог ${cwd} не записан за проектом: назови --project; ${has}`,
+      );
+    }
+    const project = known.find((name) => isSame(name, wanted));
+    if (!project) {
+      const where = open ? '' : ` в настройке, а ${why}`;
+      return this.refuse(`нет проекта «${wanted}»${where}; ${has}`);
+    }
+    const stages = open?.find(({ address }) => address === project)?.stages;
+    const { stage } = said;
+    const named = stages?.find((one) => String(one.stage) === stage);
+    if (stage !== undefined && !(stages ? named : /^[1-9]\d*$/.test(stage))) {
+      const hint = stages
+        ? `; есть: ${stages.map(titleOf).join(', ') || 'ни одной'}`
+        : ': нужен номер';
+      return this.refuse(`у ${project} нет стадии «${stage}»${hint}`);
+    }
+    const mark = {
+      v: 1,
+      at: now(),
+      project,
+      explicit: said.project === undefined ? undefined : true,
+      stage: stage === undefined ? undefined : Number(stage),
+      text: said.text.trim(),
+      blocker: said.blocker?.trim() || undefined,
+    };
+    log(`polis-work ${JSON.stringify(mark)}`);
+    const place = stages
+      ? placeOf(named ? [named] : stages.filter(isRunning))
+      : `${stage ? `, стадия ${stage}` : ''} — ${why}, проверю позже`;
+    log(`записано: ${project}${place}`);
+    return 0;
+  }
+
+  async projects(): Promise<number> {
+    const { open, why } = await this.ask();
+    if (!open) {
+      const names = this.configured().join(', ') || 'ни одного';
+      return this.refuse(`${why}; в настройке: ${names}`);
+    }
+    const here = this.here();
+    for (const { address, stages } of open) {
+      const own = here && isSame(here, address) ? ' (этот каталог)' : '';
+      const plan = stages.map(
+        (one) => `${titleOf(one)} — ${STATES[one.state]}`,
+      );
+      this.spec.log(
+        `${address}${own}: ${plan.join(', ') || 'непринятых стадий нет'}`,
+      );
+    }
+    return 0;
+  }
+
+  private async ask(): Promise<Asked> {
+    const { url, key } = this.spec.config;
+    try {
+      const response = await fetch(`${url}/projects`, {
+        headers: { authorization: `Bearer ${key}` },
+        redirect: 'manual',
+        signal: AbortSignal.timeout(ASK_MS),
+      });
+      const { status } = response;
+      if (status !== 200) return { why: `polis ответил ${status}` };
+      const { value } = (await response.json()) as { value?: Project[] };
+      return value ? { open: value } : { why: 'polis ответил не списком' };
+    } catch {
+      return { why: 'polis не ответил' };
+    }
+  }
+
+  /** Проект ближайшего внешнего каталога. */
+  private here(): string | undefined {
+    const { config, cwd } = this.spec;
+    const [nearest] = Object.entries(config.projects)
+      .filter(([dir]) => cwd === dir || cwd.startsWith(`${dir}/`))
+      .sort(([a], [b]) => b.length - a.length);
+    return nearest?.[1];
+  }
+
+  private configured(): string[] {
+    return [...new Set(Object.values(this.spec.config.projects))];
+  }
+
+  private refuse(reason: string): number {
+    this.spec.fail(reason);
+    return 1;
+  }
+}
+
+const titleOf = ({ stage, name }: Stage) => `${stage} «${name}»`;
+const isRunning = ({ state }: Stage) => state === 'started';
+
+/** Куда ляжет запись: не названа и идёт не одна — polis стадию не выберет. */
+function placeOf(stages: readonly Stage[]): string {
+  const titles = stages.map(titleOf).join(', ');
+  if (stages.length === 1) return `, стадия ${titles}`;
+  if (stages.length === 0) return ', без стадии';
+  return `, без стадии — идут ${titles}: знаешь какая — повтори с --stage`;
+}
+
+/** Регистр и лишние пробелы имён не различают. */
+function isSame(a: string, b: string): boolean {
+  const key = (name: string) =>
+    name.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
+  return key(a) === key(b);
 }
 
 /**
@@ -313,24 +441,6 @@ async function linesFrom(
   return new TextDecoder().decode(bytes.subarray(0, end));
 }
 
-/** Репозитории каталога, и вложенные тоже. Символьные ссылки не идут. */
-async function repoDirs(dir: string): Promise<string[]> {
-  // Чего не прочесть, того нет: один чужой каталог не держит остальные.
-  const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
-  const inner = await Promise.all(
-    entries
-      .filter(
-        (entry) =>
-          entry.isDirectory() &&
-          entry.name !== 'node_modules' &&
-          !entry.name.startsWith('.'),
-      )
-      .map((entry) => repoDirs(join(dir, entry.name))),
-  );
-  const own = entries.some(({ name }) => name === '.git') ? [dir] : [];
-  return [...own, ...inner.flat()];
-}
-
 /** Настройка или причина, по которой она не годится; ключа в причине нет. */
 async function readConfig(path: string): Promise<Config | string> {
   const file = Bun.file(path);
@@ -338,35 +448,82 @@ async function readConfig(path: string): Promise<Config | string> {
   // Текст ошибки разбора не берём: в нём куски файла.
   const said = await file.json().catch(() => null);
   if (!said) return `не JSON: ${path}`;
-  const { url, key, repos } = said;
+  const { url, key, projects } = said;
   if (typeof url !== 'string' || !/^https?:\/\//.test(url)) {
     return 'url — нужен адрес http(s)';
   }
   if (typeof key !== 'string' || !key) return 'key — нужен ключ машины';
-  const isFull = (dir: unknown) => typeof dir === 'string' && isAbsolute(dir);
-  if (!Array.isArray(repos) || !repos.every(isFull)) {
-    return 'repos — нужны полные пути каталогов';
+  const pairs = Object.entries(projects ?? {});
+  const isPair = ([dir, project]: [string, unknown]) =>
+    isAbsolute(dir) && typeof project === 'string' && project.trim();
+  if (typeof projects !== 'object' || !projects || !pairs.every(isPair)) {
+    return 'projects — нужны пары «полный путь каталога»: «компания/проект»';
   }
-  // Опечатка молчала бы, а работа ушла бы как чужая и не вернулась.
-  for (const dir of repos) {
-    const found = await stat(dir).catch(() => undefined);
-    if (!found?.isDirectory()) return `repos — нет каталога ${dir}`;
-  }
-  return { url, key, repos };
+  // Без косой черты на конце: каталоги сравниваются как строки.
+  const dirs = pairs.map(([dir, project]) => [resolve(dir), project]);
+  return { url, key, projects: Object.fromEntries(dirs) };
 }
 
-/** Код выхода: 0 — прошёл, 1 — проход прерван, 3 — негодная настройка. */
-async function run(home: string): Promise<number> {
+type Command =
+  | { word: 'help' | 'pass' | 'projects' }
+  | { word: 'work'; said: Parameters<AgentDesk['work']>[0] };
+
+/** Что просят или причина отказа. */
+function readCommand(args: readonly string[]): Command | string {
+  if (args.length === 0) return { word: 'pass' };
+  const text = { type: 'string' } as const;
+  const help = { type: 'boolean', short: 'h' } as const;
+  try {
+    const { values, positionals } = parseArgs({
+      args: [...args],
+      options: { project: text, stage: text, blocker: text, help },
+      allowPositionals: true,
+    });
+    const [word, said, ...rest] = positionals;
+    if (values.help || word === 'help') return { word: 'help' };
+    if (word === 'projects') return { word };
+    if (word === 'work') {
+      if (!said?.trim()) return 'нужен текст';
+      if (rest.length > 0) return 'текст — в кавычках, одной строкой';
+      const { project, stage, blocker } = values;
+      return { word, said: { text: said, project, stage, blocker } };
+    }
+  } catch {
+    // Текст исключения — английский; справка ниже скажет больше.
+  }
+  return 'не разобрал команду';
+}
+
+/**
+ * Код выхода: 0 — сделано, 1 — отказ или проход прерван, 3 — негодная
+ * настройка.
+ */
+export async function run(
+  args: readonly string[],
+  machine: Machine,
+): Promise<number> {
+  const { home, now, log, fail } = machine;
+  const command = readCommand(args);
+  if (typeof command === 'string') {
+    fail(`${command}\n\n${HELP}`);
+    return 1;
+  }
+  if (command.word === 'help') {
+    log(HELP);
+    return 0;
+  }
   const config = await readConfig(
     join(home, '.config/polis-client/config.json'),
   );
   if (typeof config === 'string') {
-    console.error(`настройка: ${config}`);
+    fail(`настройка: ${config}`);
     return EXIT_CONFIG;
   }
-  const log = (line: string) => console.log(line);
-  const client = new PolisClient({ config, home, now: Date.now, log });
+  const desk = new AgentDesk({ ...machine, config });
+  if (command.word === 'work') return desk.work(command.said);
+  if (command.word === 'projects') return desk.projects();
   try {
+    const client = new PolisClient({ config, home, now, log });
     return (await client.pass()) ? 0 : 1;
   } catch {
     // Без текста исключения: в нём бывают пути и куски файлов.
@@ -376,5 +533,11 @@ async function run(home: string): Promise<number> {
 }
 
 if (import.meta.main) {
-  process.exitCode = await run(process.env.HOME ?? '');
+  process.exitCode = await run(process.argv.slice(2), {
+    home: process.env.HOME ?? '',
+    cwd: process.cwd(),
+    now: Date.now,
+    log: (line) => console.log(line),
+    fail: (line) => console.error(line),
+  });
 }

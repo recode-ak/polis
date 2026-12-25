@@ -6,12 +6,11 @@ import {
   mkdirSync,
   readFileSync,
   rmSync,
-  symlinkSync,
   utimesSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { App } from '@polis/assembly';
-import { PolisClient } from '@polis/client';
+import { type Config, PolisClient } from '@polis/client';
 import { GuestCaller, UserCaller } from 'dmg-core';
 import {
   expectOk,
@@ -33,7 +32,7 @@ const KEY = 'a'.repeat(43);
 const MINUTE = 60_000;
 const NOW = Date.UTC(2027, 0, 11, 9);
 const START = NOW - 200 * MINUTE;
-const REPO = 'host.test/u7/polis';
+const PROJECT = 'u7/polis';
 const MB = 1024 * 1024;
 const LIMIT = 8 * MB;
 /** Приметное: не должно попасть в журнал клиента. */
@@ -61,7 +60,7 @@ type Part = {
   head?: string;
   from: number;
   text: string;
-  repos: { dir: string; repo: string }[];
+  projects: { dir: string; project: string }[];
 };
 let sent: Part[];
 let bodies: string[];
@@ -76,6 +75,10 @@ function startProxy(port = 0) {
     port,
     maxRequestBodySize: 32 * MB,
     fetch: async (request, server) => {
+      if (request.method === 'GET') {
+        const { pathname } = new URL(request.url);
+        return fetch(`${intake.url}${pathname}`, { headers: request.headers });
+      }
       const packed = new Uint8Array(await request.arrayBuffer());
       const body = new TextDecoder().decode(Bun.gunzipSync(packed));
       const part = JSON.parse(body) as Part;
@@ -124,24 +127,6 @@ const act = async (module: string, uc: string, input: object) =>
 const at = (...path: string[]) => join(home().path, ...path);
 const repo = (name: string) => at('dev', name);
 
-function git(...args: string[]) {
-  const author = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@h.test' };
-  const env = {
-    PATH: process.env.PATH ?? '',
-    HOME: home().path,
-    GIT_CONFIG_NOSYSTEM: '1',
-    ...author,
-    GIT_COMMITTER_NAME: 't',
-    GIT_COMMITTER_EMAIL: 't@h.test',
-  };
-  const run = Bun.spawnSync(['git', ...args], { env, stderr: 'pipe' });
-  if (run.exitCode !== 0) throw new Error(run.stderr.toString());
-}
-function init(name: string, origin?: string) {
-  git('init', '-q', repo(name));
-  if (origin) git('-C', repo(name), 'remote', 'add', 'origin', origin);
-}
-
 beforeEach(async () => {
   now = NOW;
   [sent, bodies, said] = [[], [], []];
@@ -160,9 +145,9 @@ beforeEach(async () => {
   const { polisId } = await act('polis', 'registerPolis', { name: 'u7' });
   const plan = { polisId, name: 'polis', result: 'Есть', managerId: ANN };
   ({ projectId = '' } = await act('projects', 'createProject', plan));
-  await act('projects', 'connectRepo', { projectId, repo: REPO });
-  init('polis', `https://vera:t0ken@${REPO}.git`);
-  init('alien', 'git@host.test:other/alien.git');
+  for (const name of ['polis', 'alien', 'tree']) {
+    mkdirSync(repo(name), { recursive: true });
+  }
 });
 afterEach(async () => {
   await proxy.stop(true);
@@ -171,12 +156,12 @@ afterEach(async () => {
 });
 
 /** Проход клиента; каждый — новый, как запуск по таймеру. */
-const pass = (over: { key?: string; url?: string; repos?: string[] } = {}) =>
+const pass = (over: Partial<Config> = {}) =>
   new PolisClient({
     config: {
       url: `http://127.0.0.1:${proxy.port}`,
       key: KEY,
-      repos: [at('dev')],
+      projects: { [repo('polis')]: PROJECT },
       ...over,
     },
     home: home().path,
@@ -621,95 +606,38 @@ it('файл сессии не прочесть — строка в журнал
   ]);
 });
 
-describe('репозитории машины', () => {
-  const S1 = `${CLAUDE}/s-1.jsonl`;
+describe('каталоги проектов', () => {
+  it('рабочая копия своей строкой — работа в ней у того же проекта', async () => {
+    const projects = { [repo('polis')]: PROJECT, [repo('tree')]: 'U7/Polis' };
+    await pass({ projects });
+    write(
+      `${CLAUDE}/s-1.jsonl`,
+      human(0, 'раз') + work(1, 'готово', 'tree') + human(2, 'ок'),
+    );
 
-  it('адреса без логина; копия, вложенный и без адреса — своей парой', async () => {
-    git('-C', repo('polis'), 'commit', '-q', '--allow-empty', '-m', 'x');
-    git('-C', repo('polis'), 'worktree', 'add', '-q', '--detach', repo('tree'));
-    init('bare');
-    init('polis/vendor/inner', 'h.test/in/ner');
-    init('long', `h.test/${'n'.repeat(294)}`);
-    init('full', `h.test/${'n'.repeat(293)}`);
-    init('node_modules/pkg', 'h.test/no/pkg');
-    init('.hidden', 'h.test/no/hidden');
-    symlinkSync(repo('polis'), repo('link'));
-    // Битый `.git`: адрес внешнего репозитория ему не достаётся.
-    write('dev/polis/broken/.git', 'gitdir: /nonexistent\n');
-    await pass();
-    write(S1, human(0, 'раз') + work(1, 'готово', 'tree') + human(2, 'ок'));
-
-    // Каталога из настройки нет — остальные идут.
-    await pass({ repos: [at('нет'), at('dev')] });
+    await pass({ projects });
     await settle();
 
-    const ours = `https://${REPO}.git`;
-    const pairs = [
-      ['alien', 'git@host.test:other/alien.git'],
-      ['bare', ''],
-      ['full', `h.test/${'n'.repeat(293)}`],
-      ['long', ''],
-      ['polis', ours],
-      ['polis/broken', ''],
-      ['polis/vendor/inner', 'h.test/in/ner'],
-      ['tree', ours],
-    ].map(([dir = '', address = '']) => ({ dir: repo(dir), repo: address }));
-    expect(sent[0]?.repos).toEqual(pairs);
-    expect(bodies.join()).not.toContain('t0ken');
     expect(await works()).toMatchObject([{ startedAt: START }]);
+    expect(said).toEqual(['отдано: файлов 1, частей 1']);
   });
 
-  it('псевдоним ssh — настоящим хостом; незнакомое имя остаётся', async () => {
+  it('имени нет среди открытых — строка в журнал, остальное доходит', async () => {
+    const projects = { [repo('polis')]: PROJECT, [repo('alien')]: 'u7/завод' };
+    await pass({ projects });
     write(
-      '.ssh/config',
-      [
-        'Host work github.com-work',
-        '  HostName host.test',
-        '  User someone',
-        'Host *',
-        '  Port 2222',
-      ].join('\n'),
+      `${CLAUDE}/s-1.jsonl`,
+      human(0, 'раз') + work(1, 'готово') + human(2, 'ок'),
     );
-    init('a', 'work:recode/a.git');
-    init('b', 'git@github.com-work:recode/b.git');
-    init('c', 'ssh://git@work/recode/c.git');
-    init('d', 'git@other.test:recode/d.git');
-    init('e', 'https://work/recode/e.git');
-    init('f', 'other.test:recode/f.git');
-    await pass();
-    write(S1, human(0, 'раз'));
 
-    await pass({ repos: ['a', 'b', 'c', 'd', 'e', 'f'].map(repo) });
+    await pass({ projects });
 
-    expect(sent[0]?.repos.map((pair) => pair.repo)).toEqual([
-      'git@host.test:recode/a.git',
-      'git@host.test:recode/b.git',
-      'ssh://host.test/recode/c.git',
-      'git@other.test:recode/d.git',
-      'https://work/recode/e.git',
-      'git@other.test:recode/f.git',
-    ]);
-  });
-
-  it('больше двухсот — первые двести по пути и строка в журнал', async () => {
-    const name = (i: number) => String(i).padStart(3, '0');
-    for (let i = 200; i >= 0; i--) {
-      mkdirSync(at('many', name(i), '.git'), { recursive: true });
-    }
-    await pass({ repos: [at('many')] });
-    write(S1, human(0, 'раз'));
-    said = [];
-
-    await pass({ repos: [at('many')] });
-
-    const dirs = sent[0]?.repos.map(({ dir }) => dir);
-    expect(dirs).toHaveLength(200);
-    expect(dirs?.at(0)).toBe(at('many', '000'));
-    expect(dirs?.at(-1)).toBe(at('many', '199'));
     expect(said).toEqual([
-      'репозиториев больше 200: отданы первые 200',
+      'нет проекта «u7/завод»: поправь настройку',
       'отдано: файлов 1, частей 1',
     ]);
+    await settle();
+    expect(await works()).toMatchObject([{ startedAt: START }]);
   });
 });
 
@@ -828,10 +756,11 @@ describe('процессом', () => {
   const MAIN = join(import.meta.dir, '../../client/src/main.ts');
   const LIMIT_MS = 30_000;
 
-  async function run() {
+  async function run(args: string[] = [], cwd = home().path) {
     const env = { PATH: process.env.PATH ?? '', HOME: home().path };
-    const proc = Bun.spawn(['bun', MAIN], {
+    const proc = Bun.spawn([MAIN, ...args], {
       env,
+      cwd,
       stdout: 'pipe',
       stderr: 'pipe',
     });
@@ -847,7 +776,7 @@ describe('процессом', () => {
   const good = () => ({
     url: `http://127.0.0.1:${proxy.port}`,
     key: KEY,
-    repos: [at('dev')],
+    projects: { [repo('polis')]: PROJECT },
   });
 
   it(
@@ -862,12 +791,18 @@ describe('процессом', () => {
         [JSON.stringify({ ...good(), key: '' }), 'key'],
         [JSON.stringify({ ...good(), key: undefined }), 'key'],
         [JSON.stringify({ ...good(), key: 1 }), 'key'],
-        [JSON.stringify({ ...good(), repos: undefined }), 'repos'],
-        [JSON.stringify({ ...good(), repos: at('dev') }), 'repos'],
-        [JSON.stringify({ ...good(), repos: ['dev'] }), 'repos'],
-        [JSON.stringify({ ...good(), repos: [1] }), 'repos'],
-        [JSON.stringify({ ...good(), repos: [at('dev'), at('dve')] }), 'dve'],
-        [JSON.stringify({ ...good(), repos: [at(CONFIG)] }), 'repos'],
+        ...[
+          undefined,
+          null,
+          at('dev'),
+          [at('dev')],
+          { dev: PROJECT },
+          { [at('dev')]: 1 },
+          { [at('dev')]: ' ' },
+        ].map((projects): [string, string] => [
+          JSON.stringify({ ...good(), projects }),
+          'projects',
+        ]),
       ];
       for (const [text, reason] of cases) {
         if (text !== undefined) await configure(text);
@@ -902,6 +837,42 @@ describe('процессом', () => {
         out: 'нет связи — проход прерван\n',
         err: '',
       });
+    },
+    LIMIT_MS,
+  );
+
+  it(
+    'работа из каталога внутри проекта — метка, ответ настоящего polis; без сети — тоже запись',
+    async () => {
+      await configure(JSON.stringify(good()));
+      const stage = { projectId, name: 'Вход', result: 'Есть', check: 'Видно' };
+      await act('projects', 'addStage', stage);
+      await act('projects', 'startStage', { projectId, stage: 1 });
+      const cwd = join(repo('polis'), 'src');
+      mkdirSync(cwd);
+      const text = 'Кнопка "Войти"\nесть';
+
+      const { code, out, err } = await run(['work', text], cwd);
+
+      expect([code, err]).toEqual([0, '']);
+      const [mark = '', ...rest] = out.split('\n');
+      expect(mark).toStartWith('polis-work {"v":1,"at":');
+      const { at: when, ...written } = JSON.parse(mark.slice(11));
+      expect(Math.abs(Date.now() - when)).toBeLessThan(MINUTE);
+      expect(written).toEqual({ v: 1, project: PROJECT, text });
+      expect(rest).toEqual([`записано: ${PROJECT}, стадия 1 «Вход»`, '']);
+
+      const wrong = await run(['work', text, '--project', 'завод'], cwd);
+      expect(wrong).toEqual({
+        code: 1,
+        out: '',
+        err: `нет проекта «завод»; есть: ${PROJECT}\n`,
+      });
+
+      await proxy.stop(true);
+      const offline = await run(['work', text], cwd);
+      expect(offline.code).toBe(0);
+      expect(offline.out).toEndWith('polis не ответил, проверю позже\n');
     },
     LIMIT_MS,
   );
