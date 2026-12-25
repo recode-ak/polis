@@ -23,7 +23,7 @@
     "typescript": "^7.0.2",
     "@types/bun": "latest"
   },
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "workspaces": [
     "platform/*",
