@@ -40,7 +40,7 @@ const project = expectOk(
   ),
 );
 
-const { canManage, canOrganize } = ProjectPolicy.rules;
+const { canManage, canOrganize, canTransfer } = ProjectPolicy.rules;
 
 describe('ProjectPolicy.canOrganize', () => {
   it('организатор, и не руководитель, — можно; день 0 — тоже день', () => {
@@ -79,6 +79,43 @@ describe('ProjectPolicy.canManage', () => {
       rule: 'canManage',
       denyMessage:
         'Это может только организатор этой компании или руководитель проекта.',
+    });
+  });
+});
+
+describe('ProjectPolicy.canTransfer', () => {
+  const SAULE = testUuid('saule');
+  /** Полис, где Марат — организатор, а Нурболат и Вера — просто члены. */
+  const other = new Company({
+    members: [LEADER, VERA, MARAT, SAULE].map((personId) => ({
+      person: { personId },
+      since: 0,
+      voice: true,
+      ...([MARAT, SAULE].includes(personId) && { organizerSince: 0 }),
+    })),
+  });
+  const own = company(VERA);
+
+  it('организатор обоих полисов — можно, в обе стороны', () => {
+    for (const ctx of [
+      { from: own, to: other },
+      { from: other, to: own },
+    ]) {
+      expect(canTransfer.evaluate({ uuid: MARAT }, ctx)).toEqual(allowed);
+    }
+  });
+
+  it.each([
+    ['организатор только прежнего', LEADER],
+    ['организатор только нового', SAULE],
+    ['руководитель проекта, член обоих, но не организатор', VERA],
+    ['посторонний', OLEG],
+  ])('%s — отказ правилом canTransfer', (_, uuid) => {
+    const ctx = { from: own, to: other };
+    expect(canTransfer.evaluate({ uuid }, ctx)).toMatchObject({
+      allowed: false,
+      rule: 'canTransfer',
+      denyMessage: 'Это может только организатор обоих полисов.',
     });
   });
 });

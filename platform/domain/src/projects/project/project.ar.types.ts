@@ -29,6 +29,14 @@ export type ChangeProject = {
   readonly reason?: string;
 };
 
+/** Передача: какому полису и почему; имена — на день передачи. */
+export type TransferProject = {
+  readonly polis: { readonly polisId: string; readonly name: string };
+  /** Имя полиса, где проект сейчас. */
+  readonly fromName: string;
+  readonly reason: string;
+};
+
 export type AssignManager = {
   readonly managerId: string;
   readonly reason: string;
