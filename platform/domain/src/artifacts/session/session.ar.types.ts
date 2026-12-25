@@ -33,6 +33,8 @@ export type ParsedWork = {
     readonly reply?: ReplyVo['source'];
     readonly onlyReply?: true;
   }[];
+  /** Стадия, которую назвал агент. */
+  readonly stage?: number;
   readonly parsedAt: number;
   readonly model?: string;
   readonly text?: WorkTextVo;

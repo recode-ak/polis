@@ -16,7 +16,6 @@ import type {
   ChangeStage,
   CorrectWords,
   CreateProject,
-  DisconnectRepo,
   MoveStageDue,
   ProjectDetails,
   ProjectHistoryRecord,
@@ -39,13 +38,12 @@ import { ProjectHistory } from './project-history';
 import { ProjectPlan } from './project-plan';
 import { ProjectProfile } from './project-profile';
 import { ProjectTexts } from './project-texts';
-import type { RepoAddress } from './repo-address';
 
 export const ProjectArDef = AggregateDef.define({
   name: 'project',
   label: 'Проект',
   description:
-    'Дело компании: результат, кто ведёт, репозитории, стадии и их приёмка, чем закончено. Всё следует из записей истории; записи только добавляются, ни проект, ни стадия не удаляются.',
+    'Дело компании: результат, кто ведёт, стадии и их приёмка, чем закончено. Всё следует из записей истории; записи только добавляются, ни проект, ни стадия не удаляются.',
   state: ProjectState,
   events: ProjectEvents,
   errors: ProjectErrors,
@@ -126,11 +124,6 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     );
   }
 
-  /** Занят ли репозиторий этим проектом: у закрытого он свободен. */
-  occupies(repo: RepoAddress): boolean {
-    return this.profile().state === 'open' && this.isConnected(repo);
-  }
-
   hasRecord(no: number): boolean {
     return this.state.records.some((record) => record.no === no);
   }
@@ -174,40 +167,6 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       return ProjectErrors.NOTHING_CHANGED.err();
     }
     return this.append({ kind: 'managerAssigned', by, managerId, reason }, at);
-  }
-
-  /** Свободен ли репозиторий у других проектов, сверяет правило. */
-  connectRepo(
-    repo: RepoAddress,
-    by: string,
-    at: Timestamp,
-  ): Result<void, ClosedError | SameError> {
-    const open = this.expectOpen();
-    if (!open.ok) return open;
-    if (this.isConnected(repo)) {
-      return ProjectErrors.NOTHING_CHANGED.err();
-    }
-    return this.append({ kind: 'repoConnected', by, repo: repo.text }, at);
-  }
-
-  disconnectRepo(
-    { repo, reason }: DisconnectRepo,
-    by: string,
-    at: Timestamp,
-  ): Result<
-    void,
-    ClosedError | ErrorOf<typeof ProjectErrors.REPO_NOT_CONNECTED>
-  > {
-    const open = this.expectOpen();
-    if (!open.ok) return open;
-    const { text } = repo;
-    if (!this.isConnected(repo)) {
-      return ProjectErrors.REPO_NOT_CONNECTED.err({ repo: text });
-    }
-    return this.append(
-      { kind: 'repoDisconnected', by, repo: text, reason },
-      at,
-    );
   }
 
   /** Выполнен: в плане есть стадии, и приняты все. */
@@ -408,7 +367,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
 
   /** Проект строкой списка: счёт и сроки без самих стадий. */
   summary(): ProjectSummary {
-    const { result, resultChangedAt, repos, ...now } = this.profile();
+    const { result, resultChangedAt, ...now } = this.profile();
     const plan = this.plan();
     return {
       projectId: this.uuid,
@@ -448,10 +407,6 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     return this.state.records.flatMap((record) =>
       'managerId' in record ? [record.managerId, record.by] : [record.by],
     );
-  }
-
-  private isConnected({ text }: RepoAddress): boolean {
-    return this.profile().repos.some(({ repo }) => repo === text);
   }
 
   /** Проект сейчас, если он открыт: закрытый больше не меняется. */

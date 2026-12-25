@@ -8,11 +8,8 @@ import { AssignManagerUcDef } from './project/uc/assign-manager.uc';
 import { ChangeProjectUcDef } from './project/uc/change-project.uc';
 import { ChangeStageUcDef } from './project/uc/change-stage.uc';
 import { CompleteProjectUcDef } from './project/uc/complete-project.uc';
-import { ConnectRepoUcDef } from './project/uc/connect-repo.uc';
 import { CorrectWordsUcDef } from './project/uc/correct-words.uc';
 import { CreateProjectUcDef } from './project/uc/create-project.uc';
-import { DisconnectRepoUcDef } from './project/uc/disconnect-repo.uc';
-import { FindProjectsByReposUcDef } from './project/uc/find-projects-by-repos.uc';
 import {
   ExternalGetProjectUcDef,
   GetProjectUcDef,
@@ -21,6 +18,7 @@ import {
   ExternalGetProjectHistoryUcDef,
   GetProjectHistoryUcDef,
 } from './project/uc/get-project-history.uc';
+import { ListOpenProjectsUcDef } from './project/uc/list-open-projects.uc';
 import {
   ExternalListProjectsUcDef,
   ListProjectsUcDef,
@@ -52,8 +50,6 @@ export const ProjectsModuleDef = ModuleDef.define({
     CreateProjectUcDef,
     ChangeProjectUcDef,
     AssignManagerUcDef,
-    ConnectRepoUcDef,
-    DisconnectRepoUcDef,
     CompleteProjectUcDef,
     StopProjectUcDef,
     AddStageUcDef,
@@ -69,7 +65,7 @@ export const ProjectsModuleDef = ModuleDef.define({
     ListProjectsUcDef,
     GetProjectUcDef,
     GetProjectHistoryUcDef,
-    FindProjectsByReposUcDef,
+    ListOpenProjectsUcDef,
     // gen:defs:useCases
   ],
   reactions: [

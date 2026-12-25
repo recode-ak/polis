@@ -13,6 +13,7 @@ import { SessionErrors } from './session.errors';
 import {
   type ChunkVo,
   type CutVo,
+  type NoteVo,
   SessionState,
   type TurnVo,
   type WorkTextVo,
@@ -24,9 +25,10 @@ import {
   type SessionPart,
   turnKey,
 } from './session-part';
-import type { SessionSource } from './session-part.types';
+import type { SaidNote, SessionSource } from './session-part.types';
 import { onlyReply, takeTurns } from './session-replies';
 import { eraseWords, hasWords } from './session-words';
+import { type SessionWork, sessionWorks } from './session-works';
 import { WorkTalk } from './work-talk';
 
 export const SessionArDef = AggregateDef.define({
@@ -90,8 +92,8 @@ export class SessionAr extends Aggregate<typeof SessionArDef> {
   }
 
   /**
-   * Берёт законченные ходы части. Последний закончен, если файл затих: часть
-   * дошла до прежнего конца файла и не дальше, а прошлая прибавка была 15 минут
+   * Берёт законченные ходы части. Последний закончен, если кончился записью
+   * агента или файл затих: часть дошла до прежнего конца файла и не дальше, а прошлая прибавка была 15 минут
    * назад. `holders` — сессии, где эти ходы, может быть, уже есть. Нового нет —
    * ничего не меняется. Остаток части помнит тот, кто зовёт: `part.rest`.
    */
@@ -111,10 +113,10 @@ export class SessionAr extends Aggregate<typeof SessionArDef> {
     const { turns, kept, broken } = part.finished(quiet, was?.projectId);
 
     const held = new Set(holders.flatMap((session) => session.turnKeys()));
-    const ours = turns.filter(isOurs);
-    const taken = ours
-      .filter(({ turn }) => !held.has(turnKey(this.state.agent, turn)))
-      .map(cleaned);
+    const own = turns.flatMap(ours);
+    const taken = own
+      .filter(({ placed }) => !held.has(turnKey(this.state.agent, placed.turn)))
+      .map((one) => cleaned(one, at));
 
     if (grown || kept !== start) {
       const file = {
@@ -140,8 +142,8 @@ export class SessionAr extends Aggregate<typeof SessionArDef> {
       next: part.end,
       turns: countByProject(taken),
       dropped: {
-        outside: turns.length - ours.length,
-        known: ours.length - taken.length,
+        outside: turns.length - own.length,
+        known: own.length - taken.length,
         broken,
       },
       cut: sumCuts(taken),
@@ -161,22 +163,29 @@ export class SessionAr extends Aggregate<typeof SessionArDef> {
   }
 
   /**
-   * Режет накопленное на куски, по одному на проект: сессия затихла или
-   * работа тянется дольше четырёх часов. Файлов проекта не касались —
-   * разбирать нечего, кусок готов сразу. `newId` даёт номера.
+   * Режет накопленное на куски, по одному на запись агента, а без неё — на
+   * проект: сессия затихла или работа тянется дольше четырёх часов. Записи нет
+   * и файлов проекта не касались — разбирать нечего, кусок готов сразу.
+   * `newId` даёт номера.
    */
   cutChunks(newId: () => string, at: Timestamp): Result<void, never> {
     const ripe = this.uncut().filter((part) => this.ripeAt(part) <= at);
     if (ripe.length === 0) return ok();
     return this.change(at, (draft) => {
-      draft.chunks.push(
-        ...ripe.map(({ projectId, turns }) => ({
-          uuid: newId(),
-          projectId,
-          turns: turns.map((turn) => turnKey(draft.agent, turn)),
-          ...(!turns.some(({ touched }) => touched) && { parsed: { at } }),
-        })),
-      );
+      const cut = ripe.map(({ projectId, turns, note }) => ({
+        uuid: newId(),
+        projectId,
+        turns: turns.map((turn) => turnKey(draft.agent, turn)),
+        ...(note
+          ? { note }
+          : !turns.some(({ touched }) => touched) && { parsed: { at } }),
+      }));
+      draft.chunks.push(...cut);
+      // Запись теперь у куска: второй раз она работы не заберёт.
+      const taken = new Set(cut.flatMap(({ turns }) => turns));
+      for (const turn of draft.turns) {
+        if (taken.has(turnKey(draft.agent, turn))) delete turn.note;
+      }
       return ok();
     });
   }
@@ -191,7 +200,8 @@ export class SessionAr extends Aggregate<typeof SessionArDef> {
   /** Слова куска для модели. */
   talkOf(chunkId: string): WorkTalk | undefined {
     const chunk = this.state.chunks.find(({ uuid }) => uuid === chunkId);
-    return chunk && new WorkTalk(chunk.projectId, this.turnsOf(chunk));
+    if (!chunk) return undefined;
+    return new WorkTalk(chunk.projectId, this.turnsOf(chunk), chunk.note);
   }
 
   /** Модель ответила. Кусок уже разобран — остаётся первый ответ. */
@@ -227,7 +237,7 @@ export class SessionAr extends Aggregate<typeof SessionArDef> {
 
   /** Где работа ещё идёт или ждёт записи. */
   inFlight(): readonly LiveProject[] {
-    return liveProjects(this.state);
+    return liveProjects(this.state, this.uncut());
   }
 
   /** Стирает слова куска: реплики, ответы, итог разбора. Время остаётся. */
@@ -246,7 +256,7 @@ export class SessionAr extends Aggregate<typeof SessionArDef> {
     const { uuid: sessionId, personId, agent, chunks } = this.state;
     const only = onlyReply(this.state);
     return chunks.flatMap((chunk) => {
-      const { uuid: workId, projectId, parsed, recordedAt } = chunk;
+      const { uuid: workId, projectId, note, parsed, recordedAt } = chunk;
       if (!parsed || recordedAt !== undefined) return [];
       const turns = this.turnsOf(chunk);
       const { at: parsedAt, ...result } = parsed;
@@ -260,6 +270,7 @@ export class SessionAr extends Aggregate<typeof SessionArDef> {
             reply: turn.reply?.source,
             ...(turn === only && { onlyReply: true as const }),
           })),
+          ...(note?.stage !== undefined && { stage: note.stage }),
           parsedAt,
           ...result,
           cut: sumCuts(turns),
@@ -276,31 +287,32 @@ export class SessionAr extends Aggregate<typeof SessionArDef> {
     });
   }
 
-  /** Ходы, которых нет ни в одном куске, — по проектам. */
-  private uncut(): readonly ProjectTurns[] {
-    const { agent, chunks } = this.state;
-    const taken = new Set(chunks.flatMap(({ turns }) => turns));
-    const left = this.state.turns.filter(
-      (turn) => !taken.has(turnKey(agent, turn)),
-    );
-    return [...Map.groupBy(left, ({ projectId }) => projectId)].map(
-      ([projectId, turns]) => ({ projectId, turns }),
+  /** Работы из ходов, которых нет ни в одном куске. */
+  private uncut(): readonly SessionWork[] {
+    const { agent, turns, chunks } = this.state;
+    const taken = new Set(chunks.flatMap((chunk) => chunk.turns));
+    return sessionWorks(
+      turns.filter((turn) => !taken.has(turnKey(agent, turn))),
     );
   }
 
   /**
    * Когда накопленное пора резать. Последний ход ещё не принят — ждём вдвое
-   * дольше: клиент закроет его пустой частью, и он не ляжет отдельно.
+   * дольше: клиент закроет его пустой частью, и он не ляжет отдельно. Столько же
+   * после записи ждут её хвоста, когда работе больше четырёх часов, а сессия всё
+   * идёт; без записи такая работа не ждёт.
    */
-  private ripeAt({ turns }: ProjectTurns): Timestamp {
-    const from = Math.min(...turns.map(({ startedAt }) => startedAt));
-    const to = Math.max(...turns.map(({ endedAt }) => endedAt));
-    if (to - from > LONG_MS) return to;
-    return Math.max(
-      ...this.state.files.map(
+  private ripeAt({ turns, from, takenAt }: SessionWork): Timestamp {
+    const { files, turns: all } = this.state;
+    const quiet = Math.max(
+      ...files.map(
         ({ kept, seen }) => seen.at + (kept < seen.to ? 2 : 1) * QUIET_MS,
       ),
     );
+    const isNoted = takenAt !== undefined;
+    const to = Math.max(...(isNoted ? all : turns).map((turn) => turn.endedAt));
+    if (to - from <= LONG_MS) return quiet;
+    return isNoted ? Math.min(quiet, takenAt + 2 * QUIET_MS) : to;
   }
 
   private turnsOf(chunk: ChunkVo): readonly TurnVo[] {
@@ -330,21 +342,20 @@ export class SessionAr extends Aggregate<typeof SessionArDef> {
   }
 }
 
-/** Накопленные ходы одного проекта; хоть один есть всегда. */
-type ProjectTurns = {
-  readonly projectId: string;
-  readonly turns: readonly TurnVo[];
-};
-
 const isWaiting = ({ parsed }: ChunkVo) => parsed === undefined;
 
-type OurTurn = PlacedTurn & { readonly projectId: string };
+type OurTurn = { readonly placed: PlacedTurn; readonly projectId: string };
 
-const isOurs = (placed: PlacedTurn): placed is OurTurn =>
-  placed.projectId !== undefined;
+/** Ход проекта polis — по каталогу, а вне проектов — по записи агента. */
+function ours(placed: PlacedTurn): readonly OurTurn[] {
+  const projectId = placed.projectId ?? placed.notedId;
+  return projectId === undefined ? [] : [{ placed, projectId }];
+}
 
 /** Ход, каким он ляжет на диск: слова — только через чистку. */
-function cleaned({ turn, projectId, touched }: OurTurn): TurnVo {
+function cleaned({ placed, projectId }: OurTurn, at: Timestamp): TurnVo {
+  const { turn, notedId, touched, elsewhere } = placed;
+  const { note, ...words } = cleanWords(turn);
   return {
     line: turn.line,
     projectId,
@@ -352,9 +363,24 @@ function cleaned({ turn, projectId, touched }: OurTurn): TurnVo {
     endedAt: turn.endedAt,
     nextReplyAt: turn.nextReplyAt,
     touched,
-    ...cleanWords(turn),
+    ...(elsewhere && { elsewhere }),
+    ...words,
+    ...(note && notedId && { note: noteOf(note, notedId, at) }),
   };
 }
+
+const noteOf = (
+  { explicit, stage, text, blocker }: SaidNote,
+  projectId: string,
+  takenAt: Timestamp,
+): NoteVo => ({
+  projectId,
+  text,
+  takenAt,
+  ...(explicit && { explicit }),
+  ...(stage !== undefined && { stage }),
+  ...(blocker && { blocker }),
+});
 
 function countByProject(turns: readonly TurnVo[]): AcceptedPart['turns'] {
   const counts = new Map<string, number>();

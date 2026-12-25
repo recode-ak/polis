@@ -1,4 +1,9 @@
-import type { ReadPart, SessionLine } from '@polis/domain/artifacts';
+import type {
+  PathAction,
+  ReadPart,
+  SessionLine,
+} from '@polis/domain/artifacts';
+import { notesIn } from './work-notes';
 
 /** Объект JSON: чего в нём нет или что другого вида, говорит проверка поля. */
 export type Json = Readonly<Record<string, unknown>>;
@@ -21,10 +26,29 @@ export const texts = (content: unknown): readonly string[] =>
   );
 
 /** Что строка значит для хода; прочее ходу не важно. */
-export type Said = Pick<SessionLine, 'reply' | 'answers' | 'actions'>;
+export type Said = Pick<
+  SessionLine,
+  'reply' | 'answers' | 'actions' | 'elsewhere' | 'notes'
+>;
 
 /** Работа агента без слов и путей: от строки нужно только время. */
 export const NOTHING: Said = { answers: [], actions: [] };
+
+/** Вывод инструментов: от него нужны только время и записи агента. */
+export function outputs(row: Json, words: readonly string[]): Said {
+  const at = Date.parse(text(row.timestamp) ?? '');
+  const notes = words.flatMap((output) => notesIn(output, at));
+  return notes.length > 0 ? { ...NOTHING, notes } : NOTHING;
+}
+
+/** Пути вызовов строки; `undefined` — вызов был записью, а не работой. */
+export function acted(
+  calls: readonly (readonly PathAction[] | undefined)[],
+): Pick<Said, 'actions' | 'elsewhere'> {
+  const actions = calls.flatMap((paths) => paths ?? []);
+  const isElsewhere = calls.some((paths) => paths?.length === 0);
+  return isElsewhere ? { actions, elsewhere: true } : { actions };
+}
 
 /** Строка файла; не JSON или не объект — `undefined`. */
 export function parseLine(raw: string): Json | undefined {

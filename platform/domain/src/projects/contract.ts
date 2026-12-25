@@ -18,16 +18,10 @@ export { ChangeProjectUcDef } from './project/uc/change-project.uc';
 export { ChangeStageUcDef } from './project/uc/change-stage.uc';
 /** Кто: транспорт. Зачем: закрыть проект выполненным. */
 export { CompleteProjectUcDef } from './project/uc/complete-project.uc';
-/** Кто: транспорт. Зачем: подключить репозиторий. */
-export { ConnectRepoUcDef } from './project/uc/connect-repo.uc';
 /** Кто: транспорт. Зачем: исправить слова своей записи. */
 export { CorrectWordsUcDef } from './project/uc/correct-words.uc';
 /** Кто: транспорт. Зачем: завести проект. */
 export { CreateProjectUcDef } from './project/uc/create-project.uc';
-/** Кто: транспорт. Зачем: отключить репозиторий. */
-export { DisconnectRepoUcDef } from './project/uc/disconnect-repo.uc';
-/** Кто: «Артефакты». Зачем: к какому проекту отнести работу в репозитории. */
-export { FindProjectsByReposUcDef } from './project/uc/find-projects-by-repos.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: проект сейчас. */
 export {
   ExternalGetProjectUcDef,
@@ -38,6 +32,7 @@ export {
   ExternalGetProjectHistoryUcDef,
   GetProjectHistoryUcDef,
 } from './project/uc/get-project-history.uc';
+export { ListOpenProjectsUcDef } from './project/uc/list-open-projects.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: проекты компании. */
 export {
   ExternalListProjectsUcDef,
