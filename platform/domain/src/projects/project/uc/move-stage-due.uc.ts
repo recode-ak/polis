@@ -5,7 +5,7 @@ import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectPolicy } from '../project.policy';
-import { ProjectState, StageFields } from '../project.state';
+import { ProjectState, StageFields, StageInputFields } from '../project.state';
 
 export const MoveStageDueUcDef = UseCaseDef.define({
   name: 'moveStageDue',
@@ -22,7 +22,7 @@ export const MoveStageDueUcDef = UseCaseDef.define({
     projectId: ProjectState.entries.uuid,
     stage: StageFields.stage,
     due: StageFields.newDue,
-    reason: StageFields.reason,
+    reason: StageInputFields.reason,
   }),
   output: v.object({}),
   errors: [

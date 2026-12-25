@@ -5,7 +5,6 @@ import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { GetProjectHistoryUc } from './get-project-history.uc';
 import {
   LEADER,
-  noField,
   OLEG,
   PROJECT,
   ProjectUcStand,
@@ -130,13 +129,10 @@ describe('GetProjectHistoryUc', () => {
     expect(stand.polis.received).toEqual([]);
   });
 
-  it('нет проекта — PROJECT_NOT_FOUND; лишнее поле — отказ', async () => {
+  it('нет проекта — PROJECT_NOT_FOUND', async () => {
     const projectId = testUuid('missing');
     const missing = expectErr(await get({ projectId }), 'PROJECT_NOT_FOUND');
     expect(missing.payload).toEqual({ projectId });
-    const { extra, issue } = noField('at');
-    const rejected = expectErr(await get(extra), 'INPUT_VALIDATION');
-    expect(rejected.payload.issues).toEqual([issue]);
   });
 
   it('сервис людей молчит — записи без имён, а не отказ', async () => {

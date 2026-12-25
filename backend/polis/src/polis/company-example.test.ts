@@ -99,6 +99,11 @@ describe('CompanyExamples: негодный пример — исключени�
     ['uuid', { polisId: 'x' }, 'polisId — '],
     ['пустой текст', { description: ' ' }, 'description — Нужен текст'],
     [
+      'текст длиннее предела',
+      { description: 'я'.repeat(4001) },
+      'description — Слишком длинно: можно до 4000 знаков',
+    ],
+    [
       'имя в две строки',
       { leader: { personId: ANNA, name: 'Анна\nБорис' } },
       'leader.name — Текст в одну строку',

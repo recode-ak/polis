@@ -1,4 +1,4 @@
-import { DayFields, TextFields } from '@polis/kernel';
+import { TextFields, TextLimits } from '@polis/kernel';
 import { BaseEntityFields, F } from 'dmg-core';
 import * as v from 'valibot';
 
@@ -23,7 +23,7 @@ const RecordFields = {
 };
 
 const due = v.pipe(
-  v.optional(DayFields.day('Срок')),
+  v.optional(F.day('Срок')),
   v.description('Срок, день в виде ГГГГ-ММ-ДД; нет — не назван'),
 );
 
@@ -68,7 +68,7 @@ const ChangedVo = v.strictObject({
     v.description('Новый заказчик; null — проект для себя; нет — прежний'),
   ),
   due: v.pipe(
-    v.optional(v.nullable(DayFields.day('Срок'))),
+    v.optional(v.nullable(F.day('Срок'))),
     v.description(
       'Новый срок проекта, день в виде ГГГГ-ММ-ДД; null — снять срок; нет — прежний',
     ),
@@ -148,7 +148,7 @@ const StageDueMovedVo = v.strictObject({
   ...RecordFields,
   stage,
   due: v.pipe(
-    v.nullable(DayFields.day('Срок')),
+    v.nullable(F.day('Срок')),
     v.description('Новый срок, день в виде ГГГГ-ММ-ДД; null — снять срок'),
   ),
   reason,
@@ -330,6 +330,39 @@ export const WordsFields = {
 };
 
 export type WordsField = v.InferOutput<typeof wordsField>;
+
+/*
+ * Тексты, какими их принимают действия, — с пределом длины. В хранении и
+ * ответах предела нет.
+ */
+
+/** Тексты проекта на входе действий. */
+export const ProjectInputFields = {
+  name: TextLimits.line(ProjectFields.name),
+  result: TextLimits.block(ProjectFields.result),
+  customer: TextLimits.line(ProjectFields.customer),
+  newName: TextLimits.line(ProjectFields.newName),
+  newResult: TextLimits.block(ProjectFields.newResult),
+  newCustomer: TextLimits.line(ProjectFields.newCustomer),
+  reason: TextLimits.block(ProjectFields.reason),
+};
+
+/** Тексты стадии на входе действий. */
+export const StageInputFields = {
+  name: TextLimits.line(StageFields.name),
+  result: TextLimits.block(StageFields.result),
+  check: TextLimits.block(StageFields.check),
+  reason: TextLimits.block(StageFields.reason),
+  ready: TextLimits.block(StageFields.ready),
+  where: TextLimits.block(StageFields.where),
+  words: TextLimits.block(StageFields.words),
+  remark: TextLimits.block(StageFields.remark),
+};
+
+/** Новая редакция слов на входе действия. */
+export const WordsInputFields = {
+  text: TextLimits.block(WordsFields.text),
+};
 
 /** Открыт ли проект и чем закончен — для контрактов чтения и отказов. */
 export const ProjectStanding = F.picklist(

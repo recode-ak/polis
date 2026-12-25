@@ -5,7 +5,7 @@ import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectPolicy } from '../project.policy';
-import { ProjectState, StageFields } from '../project.state';
+import { ProjectState, StageFields, StageInputFields } from '../project.state';
 
 export const AddStageUcDef = UseCaseDef.define({
   name: 'addStage',
@@ -20,9 +20,9 @@ export const AddStageUcDef = UseCaseDef.define({
   calls: [GetPolisUcDef],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
-    name: StageFields.name,
-    result: StageFields.result,
-    check: StageFields.check,
+    name: StageInputFields.name,
+    result: StageInputFields.result,
+    check: StageInputFields.check,
     due: StageFields.due,
     before: StageFields.before,
   }),

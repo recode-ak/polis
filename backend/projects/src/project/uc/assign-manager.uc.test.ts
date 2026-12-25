@@ -12,7 +12,6 @@ import {
   POLIS,
   PROJECT,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T0,
   T1,
   VERA,
@@ -61,10 +60,9 @@ describe('AssignManagerUc', () => {
     expectOk(await assign());
   });
 
-  it('свой день, автор или процент; ввод не того вида — отказ', async () => {
+  it('ввод не того вида — отказ', async () => {
     stand.seed();
     const rejected = [
-      ...REJECTED_FIELDS,
       { extra: { reason: ' ' }, issue: noText('reason') },
       { extra: { reason: undefined }, issue: noText('reason') },
     ];

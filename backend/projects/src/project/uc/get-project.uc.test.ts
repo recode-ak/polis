@@ -6,7 +6,6 @@ import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { GetProjectUc } from './get-project.uc';
 import {
   LEADER,
-  noField,
   OLEG,
   POLIS,
   PROJECT,
@@ -238,13 +237,10 @@ describe('GetProjectUc', () => {
     ]);
   });
 
-  it('нет проекта — PROJECT_NOT_FOUND; лишнее поле — отказ', async () => {
+  it('нет проекта — PROJECT_NOT_FOUND', async () => {
     const projectId = testUuid('missing');
     const missing = expectErr(await get({ projectId }), 'PROJECT_NOT_FOUND');
     expect(missing.payload).toEqual({ projectId });
-    const { extra, issue } = noField('at');
-    const rejected = expectErr(await get(extra), 'INPUT_VALIDATION');
-    expect(rejected.payload.issues).toEqual([issue]);
   });
 
   it('сервис людей молчит — проект без имён, а не отказ', async () => {

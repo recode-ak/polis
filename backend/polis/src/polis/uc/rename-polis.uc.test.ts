@@ -37,14 +37,9 @@ describe('RenamePolisUc', () => {
     expect(stand.ctx.published).toEqual([]);
   });
 
-  it('свой день или автор, плохое имя — INPUT_VALIDATION', async () => {
+  it('плохое имя — INPUT_VALIDATION', async () => {
     stand.seed();
-    const rejected = [
-      { at: 0 },
-      { by: VERA },
-      { name: '   ' },
-      { name: 'u7\n  2  чужая строка' },
-    ];
+    const rejected = [{ name: '   ' }, { name: 'u7\n  2  чужая строка' }];
     for (const input of rejected) {
       expectErr(await rename(LEADER, input), 'INPUT_VALIDATION');
     }

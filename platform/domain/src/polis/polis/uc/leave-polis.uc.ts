@@ -5,7 +5,7 @@ import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
 import { PolisEvents } from '../polis.events';
 import { PolisPolicy } from '../polis.policy';
-import { PolisFields, PolisState } from '../polis.state';
+import { PolisInputFields, PolisState } from '../polis.state';
 
 /** Выходит вызывающий: назвать другого нельзя — такого поля нет. */
 export const LeavePolisUcDef = UseCaseDef.define({
@@ -20,7 +20,7 @@ export const LeavePolisUcDef = UseCaseDef.define({
   policy: PolisPolicy.rules.canLeave,
   input: actionInput({
     polisId: PolisState.entries.uuid,
-    basis: v.optional(PolisFields.basis),
+    basis: v.optional(PolisInputFields.basis),
   }),
   output: v.object({}),
   errors: [PolisErrors.NOT_FOUND, PolisErrors.LEADER_CANNOT_LEAVE],

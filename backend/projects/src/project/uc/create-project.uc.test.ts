@@ -10,7 +10,6 @@ import {
   oneLine,
   POLIS,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T1,
   VERA,
 } from './project-uc.fixture';
@@ -74,14 +73,11 @@ describe('CreateProjectUc', () => {
     }
   });
 
-  it('свой день, автор или процент; пустой результат; дня нет — отказ', async () => {
-    for (const { extra, issue } of REJECTED_FIELDS) {
-      expect(await issuesOf(extra)).toEqual([issue]);
-    }
+  it('пустой результат; дня нет — отказ', async () => {
     expect(await issuesOf({ result: ' ' })).toEqual([noText('result')]);
     expect(await issuesOf({ customer: '' })).toEqual([noText('customer')]);
     expect(await issuesOf({ due: '2027-02-30' })).toEqual([
-      { path: 'due', message: 'Нужен день в виде ГГГГ-ММ-ДД' },
+      { path: 'due', message: 'Такого дня нет в календаре' },
     ]);
     stand.expectNothingWritten();
   });

@@ -44,7 +44,7 @@ describe('RevokeVoiceUc', () => {
     ]);
   });
 
-  it('свой день или автор, плохое основание — INPUT_VALIDATION', async () => {
+  it('плохое основание — INPUT_VALIDATION', async () => {
     stand.seedWithVera(true);
     for (const { extra, issue } of REJECTED_DECISIONS) {
       const res = await revoke(LEADER, extra);

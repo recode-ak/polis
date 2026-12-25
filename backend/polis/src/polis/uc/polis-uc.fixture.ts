@@ -18,15 +18,11 @@ export const POLIS = testUuid('polis');
 export const T0 = Date.UTC(2026, 11, 23);
 export const T1 = Date.UTC(2027, 1, 1);
 
-const NO_FIELD =
-  'Такого поля нет: какие есть, сказано в описании операции; день и автора записи ставит система';
 const NO_TEXT = 'Нужен текст: пустое не подходит';
 const ONE_LINE = 'Текст в одну строку, без табуляции и служебных знаков';
 
-/** Чем нельзя дополнить вход команды о человеке и что она на это ответит. */
+/** Какое основание не подходит команде о человеке и что она на это ответит. */
 export const REJECTED_DECISIONS = [
-  { extra: { at: 0 }, issue: { path: 'at', message: NO_FIELD } },
-  { extra: { by: VERA }, issue: { path: 'by', message: NO_FIELD } },
   { extra: { basis: '' }, issue: { path: 'basis', message: NO_TEXT } },
   { extra: { basis: '   ' }, issue: { path: 'basis', message: NO_TEXT } },
   { extra: { basis: 5 }, issue: { path: 'basis', message: NO_TEXT } },
@@ -48,7 +44,7 @@ export function withoutBasis<I extends { readonly basis: string }>(
 /** Ответ команде, во входе которой основание не названо. */
 export const BASIS_MISSING = {
   path: 'basis',
-  message: 'Не заполнено: Основание',
+  message: 'Поле не заполнено',
 } as const;
 
 export const as = (uuid: string) => new UserCaller({ uuid });

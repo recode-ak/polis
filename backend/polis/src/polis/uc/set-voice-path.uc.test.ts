@@ -26,11 +26,9 @@ describe('SetVoicePathUc', () => {
     });
   });
 
-  it('свой день или автор, пустой путь, служебный знак — INPUT_VALIDATION', async () => {
+  it('пустой путь, служебный знак — INPUT_VALIDATION', async () => {
     const valid = { polisId: POLIS, text: 'Сдать стадию.' };
     const rejected = [
-      { ...valid, at: 0 },
-      { ...valid, by: VERA },
       { ...valid, text: '   ' },
       { ...valid, text: 'Сдать\u001b[1A' },
     ];

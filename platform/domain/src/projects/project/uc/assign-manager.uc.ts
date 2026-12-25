@@ -6,7 +6,11 @@ import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectPolicy } from '../project.policy';
 import { ProjectRules } from '../project.rules';
-import { ProjectFields, ProjectState } from '../project.state';
+import {
+  ProjectFields,
+  ProjectInputFields,
+  ProjectState,
+} from '../project.state';
 
 export const AssignManagerUcDef = UseCaseDef.define({
   name: 'assignManager',
@@ -23,7 +27,7 @@ export const AssignManagerUcDef = UseCaseDef.define({
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     managerId: ProjectFields.managerId,
-    reason: ProjectFields.reason,
+    reason: ProjectInputFields.reason,
   }),
   output: v.object({}),
   errors: [

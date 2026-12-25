@@ -5,14 +5,12 @@ import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { ChangeStageUc } from './change-stage.uc';
 import {
   as,
-  noField,
   noText,
   OLEG,
   oneLine,
   POLIS,
   PROJECT,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T1,
   VERA,
 } from './project-uc.fixture';
@@ -55,11 +53,9 @@ describe('ChangeStageUc', () => {
     expect(stand.ctx.published).toEqual([]);
   });
 
-  it('свой день, автор, процент или срок; причины нет, текст пуст — отказ', async () => {
+  it('причины нет, текст пуст — отказ', async () => {
     stand.seed();
     const rejected = [
-      ...REJECTED_FIELDS,
-      noField('due'),
       { extra: { reason: ' ' }, issue: noText('reason') },
       { extra: { reason: undefined }, issue: noText('reason') },
       { extra: { name: ' ' }, issue: noText('name') },

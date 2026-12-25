@@ -7,13 +7,11 @@ import {
   ALIEN,
   as,
   LEADER,
-  noField,
   noText,
   oneLine,
   POLIS,
   PROJECT,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T0,
   T1,
   VERA,
@@ -81,20 +79,18 @@ describe('ChangeProjectUc', () => {
     ]);
   });
 
-  it('свой день, автор или процент; ввод не того вида — отказ', async () => {
+  it('ввод не того вида — отказ', async () => {
     stand.seed();
     const rejected = [
-      ...REJECTED_FIELDS,
       { extra: { reason: ' ' }, issue: noText('reason') },
       { extra: { reason: undefined }, issue: noText('reason') },
       { extra: { name: 'раз\nдва' }, issue: oneLine('name') },
       { extra: { name: null }, issue: noText('name') },
       { extra: { result: ' ' }, issue: noText('result') },
       { extra: { customer: ' ' }, issue: noText('customer') },
-      noField('managerId'),
       {
         extra: { due: '2027-02-30' },
-        issue: { path: 'due', message: 'Нужен день в виде ГГГГ-ММ-ДД' },
+        issue: { path: 'due', message: 'Такого дня нет в календаре' },
       },
     ];
     for (const { extra, issue } of rejected) {

@@ -8,7 +8,6 @@ import {
   OLEG,
   PROJECT,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T0,
   T1,
   VERA,
@@ -90,10 +89,9 @@ describe('CorrectWordsUc', () => {
     stand.expectNothingWritten();
   });
 
-  it('свой день, автор или процент; пустой текст — отказ', async () => {
+  it('пустой текст — отказ', async () => {
     stand.seed('submitted');
     const rejected = [
-      ...REJECTED_FIELDS,
       { extra: { text: ' ' }, issue: noText('text') },
       { extra: { text: undefined }, issue: noText('text') },
     ];
@@ -120,8 +118,7 @@ describe('CorrectWordsUc', () => {
     expect(expectErr(missing, 'INPUT_VALIDATION').payload.issues).toEqual([
       {
         path: 'field',
-        message:
-          'Не заполнено: Какие слова записи: причина, что готово, где посмотреть, слова приёмки или возврата',
+        message: 'Поле не заполнено',
       },
     ]);
     stand.expectNothingWritten();

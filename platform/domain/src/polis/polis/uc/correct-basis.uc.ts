@@ -4,7 +4,7 @@ import * as v from 'valibot';
 import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
 import { PolisPolicy } from '../polis.policy';
-import { PolisFields, PolisState } from '../polis.state';
+import { PolisFields, PolisInputFields, PolisState } from '../polis.state';
 
 /** Запись называют номером из истории; день исправления — часы. */
 export const CorrectBasisUcDef = UseCaseDef.define({
@@ -20,7 +20,7 @@ export const CorrectBasisUcDef = UseCaseDef.define({
   input: actionInput({
     polisId: PolisState.entries.uuid,
     record: PolisFields.recordNo,
-    basis: PolisFields.basis,
+    basis: PolisInputFields.basis,
   }),
   output: v.object({}),
   errors: [

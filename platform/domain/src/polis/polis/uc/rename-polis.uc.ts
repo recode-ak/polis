@@ -5,7 +5,7 @@ import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
 import { PolisPolicy } from '../polis.policy';
 import { PolisRules } from '../polis.rules';
-import { PolisFields, PolisState } from '../polis.state';
+import { PolisInputFields, PolisState } from '../polis.state';
 
 export const RenamePolisUcDef = UseCaseDef.define({
   name: 'renamePolis',
@@ -20,7 +20,7 @@ export const RenamePolisUcDef = UseCaseDef.define({
   rules: [PolisRules.rules.nameFree],
   input: actionInput({
     polisId: PolisState.entries.uuid,
-    name: PolisFields.name,
+    name: PolisInputFields.name,
   }),
   output: v.object({}),
   errors: [

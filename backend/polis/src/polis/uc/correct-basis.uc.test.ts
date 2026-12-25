@@ -72,7 +72,7 @@ describe('CorrectBasisUc', () => {
     stand.expectNothingWritten();
   });
 
-  it('свой день или автор, плохое основание или номер — INPUT_VALIDATION', async () => {
+  it('плохое основание или номер — INPUT_VALIDATION', async () => {
     stand.seedWithVera(false);
     for (const { extra, issue } of REJECTED_DECISIONS) {
       const res = await correct(LEADER, extra);

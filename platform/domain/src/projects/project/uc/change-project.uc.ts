@@ -6,7 +6,11 @@ import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectPolicy } from '../project.policy';
 import { ProjectRules } from '../project.rules';
-import { ProjectFields, ProjectState } from '../project.state';
+import {
+  ProjectFields,
+  ProjectInputFields,
+  ProjectState,
+} from '../project.state';
 
 export const ChangeProjectUcDef = UseCaseDef.define({
   name: 'changeProject',
@@ -22,11 +26,11 @@ export const ChangeProjectUcDef = UseCaseDef.define({
   calls: [GetPolisUcDef],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
-    name: ProjectFields.newName,
-    result: ProjectFields.newResult,
-    customer: ProjectFields.newCustomer,
+    name: ProjectInputFields.newName,
+    result: ProjectInputFields.newResult,
+    customer: ProjectInputFields.newCustomer,
     due: ProjectFields.newDue,
-    reason: ProjectFields.reason,
+    reason: ProjectInputFields.reason,
   }),
   output: v.object({}),
   errors: [

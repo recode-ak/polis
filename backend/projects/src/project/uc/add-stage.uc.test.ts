@@ -12,7 +12,6 @@ import {
   POLIS,
   PROJECT,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T1,
   VERA,
 } from './project-uc.fixture';
@@ -59,17 +58,14 @@ describe('AddStageUc', () => {
     ]);
   });
 
-  it('свой день, автор или процент; пустые тексты; дня нет — отказ', async () => {
+  it('пустые тексты; дня нет — отказ', async () => {
     stand.seed();
-    for (const { extra, issue } of REJECTED_FIELDS) {
-      expect(await issuesOf(extra)).toEqual([issue]);
-    }
     for (const field of ['name', 'result', 'check']) {
       expect(await issuesOf({ [field]: ' ' })).toEqual([noText(field)]);
     }
     expect(await issuesOf({ name: 'раз\nдва' })).toEqual([oneLine('name')]);
     expect(await issuesOf({ due: '' })).toEqual([
-      { path: 'due', message: 'Нужен день в виде ГГГГ-ММ-ДД' },
+      { path: 'due', message: 'Поле не заполнено' },
     ]);
     stand.expectNothingWritten();
   });

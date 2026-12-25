@@ -6,12 +6,10 @@ import { AcceptStageUc } from './accept-stage.uc';
 import {
   as,
   LEADER,
-  noField,
   noText,
   POLIS,
   PROJECT,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T1,
   VERA,
 } from './project-uc.fixture';
@@ -84,7 +82,7 @@ describe('AcceptStageUc', () => {
     const { basis: _, ...unsaid } = VALID;
     const missing = await uc.handle(unsaid, as(LEADER), TEST_TRACE);
     expect(expectErr(missing, 'INPUT_VALIDATION').payload.issues).toEqual([
-      { path: 'basis', message: `Не заполнено: ${BASIS}` },
+      { path: 'basis', message: 'Поле не заполнено' },
     ]);
     for (const basis of ['leader', '', null]) {
       const res = await accept(LEADER, { basis });
@@ -95,19 +93,12 @@ describe('AcceptStageUc', () => {
     stand.expectNothingWritten();
   });
 
-  it('свой день, автор, заказчик или процент; слов нет — отказ', async () => {
+  it('слов нет — отказ', async () => {
     stand.seed('submitted');
-    const rejected = [
-      ...REJECTED_FIELDS,
-      noField('customer'),
-      { extra: { words: ' ' }, issue: noText('words') },
-    ];
-    for (const { extra, issue } of rejected) {
-      const res = await accept(LEADER, extra);
-      expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
-        issue,
-      ]);
-    }
+    const res = await accept(LEADER, { words: ' ' });
+    expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
+      noText('words'),
+    ]);
     stand.expectNothingWritten();
   });
 

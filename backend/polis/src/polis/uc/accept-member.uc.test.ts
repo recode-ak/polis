@@ -47,7 +47,7 @@ describe('AcceptMemberUc', () => {
     ]);
   });
 
-  it('свой день или автор, плохое основание — INPUT_VALIDATION', async () => {
+  it('плохое основание — INPUT_VALIDATION', async () => {
     stand.seed();
     for (const { extra, issue } of REJECTED_DECISIONS) {
       const res = await accept(LEADER, extra);

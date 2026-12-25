@@ -1,0 +1,145 @@
+import { beforeEach, describe, expect, it } from 'bun:test';
+import {
+  ProjectsModuleDef,
+  SplitStageUcDef,
+  StopProjectUcDef,
+} from '@polis/domain/projects';
+import { IssueText } from 'dmg-core';
+import { expectErr, expectOk, TEST_TRACE } from 'dmg-core/testing';
+import * as v from 'valibot';
+import { createProjectsModule } from '../../projects.module';
+import {
+  as,
+  LEADER,
+  PROJECT,
+  ProjectUcStand,
+  VERA,
+} from './project-uc.fixture';
+
+/** Все тексты, которые человек вводит в действиях, и их пределы. */
+const LINE = 500;
+const BLOCK = 4000;
+const TEXTS: Readonly<Record<string, number>> = {
+  'createProject.name': LINE,
+  'createProject.result': BLOCK,
+  'createProject.customer': LINE,
+  'changeProject.name': LINE,
+  'changeProject.result': BLOCK,
+  'changeProject.customer': LINE,
+  'changeProject.reason': BLOCK,
+  'assignManager.reason': BLOCK,
+  'stopProject.reason': BLOCK,
+  'addStage.name': LINE,
+  'addStage.result': BLOCK,
+  'addStage.check': BLOCK,
+  'changeStage.name': LINE,
+  'changeStage.result': BLOCK,
+  'changeStage.check': BLOCK,
+  'changeStage.reason': BLOCK,
+  'moveStageDue.reason': BLOCK,
+  'removeStage.reason': BLOCK,
+  'splitStage.parts.name': LINE,
+  'splitStage.parts.result': BLOCK,
+  'splitStage.parts.check': BLOCK,
+  'splitStage.reason': BLOCK,
+  'submitStage.ready': BLOCK,
+  'submitStage.where': BLOCK,
+  'acceptStage.words': BLOCK,
+  'returnStage.words': BLOCK,
+  'correctWords.text': BLOCK,
+};
+
+type Fields = Readonly<Record<string, v.GenericSchema>>;
+
+const hasFields = (schema: object): schema is { entries: Fields } =>
+  'entries' in schema;
+
+const isList = (schema: object): schema is { item: object } => 'item' in schema;
+
+/** Поля входа и частей внутри него: «действие.поле» → схема. */
+function walk(path: string, schema: object): [string, v.GenericSchema][] {
+  if (!hasFields(schema)) return [];
+  return Object.entries(schema.entries).flatMap(([name, field]) => {
+    const at = `${path}.${name}`;
+    return isList(field) ? walk(at, field.item) : [[at, field]];
+  });
+}
+
+const fields = new Map(
+  ProjectsModuleDef.useCases
+    .filter((uc) => uc.type === 'command')
+    .flatMap((uc) => walk(uc.name, uc.input)),
+);
+
+const messages = (schema: v.GenericSchema, text: string) =>
+  v.safeParse(schema, text).issues?.map((issue) => IssueText.of(schema, issue));
+
+let stand: ProjectUcStand;
+beforeEach(() => {
+  stand = new ProjectUcStand();
+  stand.seed();
+});
+
+describe('пределы длины во входе действий «Проектов»', () => {
+  it('тексты действий — ровно эти: новое поле без предела не пройдёт', () => {
+    const texts = [...fields]
+      .filter(([, schema]) => v.safeParse(schema, 'a').success)
+      .map(([name]) => name);
+
+    expect(texts.sort()).toEqual(Object.keys(TEXTS).sort());
+  });
+
+  it.each(Object.entries(TEXTS))('%s — до %i знаков', (name, max) => {
+    const schema = fields.get(name) ?? v.never();
+
+    expect(messages(schema, 'я'.repeat(max))).toBeUndefined();
+    expect(messages(schema, 'я'.repeat(max + 1))).toEqual([
+      `Слишком длинно: можно до ${max} знаков`,
+    ]);
+  });
+
+  it('длинная причина — отказ действия, ничего не записано', async () => {
+    const module = createProjectsModule(stand.deps);
+    const input = { projectId: PROJECT, reason: 'я'.repeat(BLOCK + 1) };
+
+    const res = await module.dispatch(
+      StopProjectUcDef.command(input),
+      as(LEADER),
+      TEST_TRACE,
+    );
+
+    expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
+      { path: 'reason', message: `Слишком длинно: можно до ${BLOCK} знаков` },
+    ]);
+    stand.expectNothingWritten();
+  });
+});
+
+describe('частей при делении стадии — не больше 20', () => {
+  const split = (count: number) => {
+    const parts = Array.from({ length: count }, (_, at) => ({
+      name: `Часть ${at + 1}`,
+      result: 'Готово',
+      check: 'Открыть',
+    }));
+    const input = { projectId: PROJECT, stage: 1, parts, reason: 'Дробим' };
+    return createProjectsModule(stand.deps).dispatch(
+      SplitStageUcDef.command(input),
+      as(VERA),
+      TEST_TRACE,
+    );
+  };
+
+  it('20 частей — стадия разделена', async () => {
+    expectOk(await split(20));
+  });
+
+  it('21 часть — отказ, ничего не записано', async () => {
+    const res = await split(21);
+
+    expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
+      { path: 'parts', message: 'Частей слишком много: можно до 20' },
+    ]);
+    stand.expectNothingWritten();
+  });
+});

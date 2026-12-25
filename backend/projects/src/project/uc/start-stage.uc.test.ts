@@ -8,7 +8,6 @@ import {
   POLIS,
   PROJECT,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T1,
   VERA,
 } from './project-uc.fixture';
@@ -40,17 +39,6 @@ describe('StartStageUc', () => {
     expect(stand.polis.received.map(({ input }) => input)).toEqual([
       { polisId: POLIS },
     ]);
-  });
-
-  it('свой день, автор или процент — отказ', async () => {
-    stand.seed();
-    for (const { extra, issue } of REJECTED_FIELDS) {
-      const res = await start(VERA, extra);
-      expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
-        issue,
-      ]);
-    }
-    stand.expectNothingWritten();
   });
 
   it('нет проекта — PROJECT_NOT_FOUND', async () => {

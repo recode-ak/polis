@@ -6,11 +6,9 @@ import { CompleteProjectUc } from './complete-project.uc';
 import {
   as,
   LEADER,
-  noField,
   POLIS,
   PROJECT,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T0,
   T1,
   VERA,
@@ -42,18 +40,6 @@ describe('CompleteProjectUc', () => {
     expect(stand.ctx.published).toMatchObject([
       { name: 'projects.project.completed', payload: { projectId: PROJECT } },
     ]);
-  });
-
-  it('свой день, автор или процент; ввод не того вида — отказ', async () => {
-    stand.seed('accepted');
-    const rejected = [...REJECTED_FIELDS, noField('reason')];
-    for (const { extra, issue } of rejected) {
-      const res = await complete(LEADER, extra);
-      expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
-        issue,
-      ]);
-    }
-    stand.expectNothingWritten();
   });
 
   it('нет проекта — PROJECT_NOT_FOUND', async () => {

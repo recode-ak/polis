@@ -5,7 +5,7 @@ import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
 import { PolisEvents } from '../polis.events';
 import { PolisRules } from '../polis.rules';
-import { PolisFields, PolisState } from '../polis.state';
+import { PolisInputFields, PolisState } from '../polis.state';
 
 /**
  * Руководитель — вызывающий, день — часы: во входе их нет (строгая схема).
@@ -23,8 +23,8 @@ export const RegisterPolisUcDef = UseCaseDef.define({
   policy: allowAll,
   rules: [PolisRules.rules.nameFree],
   input: actionInput({
-    name: PolisFields.name,
-    description: v.optional(PolisFields.description),
+    name: PolisInputFields.name,
+    description: v.optional(PolisInputFields.description),
   }),
   output: v.object({ polisId: PolisState.entries.uuid }),
   errors: [PolisErrors.NAME_TAKEN],

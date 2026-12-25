@@ -6,7 +6,12 @@ import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
-import { AcceptanceBasis, ProjectState, StageFields } from '../project.state';
+import {
+  AcceptanceBasis,
+  ProjectState,
+  StageFields,
+  StageInputFields,
+} from '../project.state';
 
 export const AcceptStageUcDef = UseCaseDef.define({
   name: 'acceptStage',
@@ -22,7 +27,7 @@ export const AcceptStageUcDef = UseCaseDef.define({
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     stage: StageFields.stage,
-    words: StageFields.words,
+    words: StageInputFields.words,
     basis: AcceptanceBasis,
   }),
   output: v.object({}),

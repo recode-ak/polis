@@ -4,7 +4,7 @@ import * as v from 'valibot';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectPolicy } from '../project.policy';
-import { ProjectState, WordsFields } from '../project.state';
+import { ProjectState, WordsFields, WordsInputFields } from '../project.state';
 
 /** День исправления — часы. */
 export const CorrectWordsUcDef = UseCaseDef.define({
@@ -21,7 +21,7 @@ export const CorrectWordsUcDef = UseCaseDef.define({
     projectId: ProjectState.entries.uuid,
     record: WordsFields.record,
     field: WordsFields.field,
-    text: WordsFields.text,
+    text: WordsInputFields.text,
   }),
   output: v.object({}),
   errors: [

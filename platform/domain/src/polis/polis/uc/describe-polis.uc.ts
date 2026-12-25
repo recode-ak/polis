@@ -4,7 +4,7 @@ import * as v from 'valibot';
 import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
 import { PolisPolicy } from '../polis.policy';
-import { PolisFields, PolisState } from '../polis.state';
+import { PolisInputFields, PolisState } from '../polis.state';
 
 export const DescribePolisUcDef = UseCaseDef.define({
   name: 'describePolis',
@@ -18,7 +18,7 @@ export const DescribePolisUcDef = UseCaseDef.define({
   policy: PolisPolicy.rules.canLead,
   input: actionInput({
     polisId: PolisState.entries.uuid,
-    description: PolisFields.description,
+    description: PolisInputFields.description,
   }),
   output: v.object({}),
   errors: [PolisErrors.NOT_FOUND, PolisErrors.DESCRIPTION_SAME],

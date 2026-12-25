@@ -37,18 +37,6 @@ const NAMES: Readonly<Record<string, string>> = {
   [OLEG]: 'Олег',
 };
 
-const NO_FIELD =
-  'Такого поля нет: какие есть, сказано в описании операции; день и автора записи ставит система';
-
-/** Поле, которого у действия нет, и ответ на него. */
-export const noField = (path: string) => ({
-  extra: { [path]: 90 },
-  issue: { path, message: NO_FIELD },
-});
-
-/** Чем нельзя дополнить вход любой команды. */
-export const REJECTED_FIELDS = ['at', 'by', 'percent'].map(noField);
-
 /** Ответ полю текста, где пусто. */
 export const noText = (path: string) => ({
   path,

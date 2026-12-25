@@ -6,7 +6,7 @@ import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
-import { ProjectFields, ProjectState } from '../project.state';
+import { ProjectInputFields, ProjectState } from '../project.state';
 
 export const StopProjectUcDef = UseCaseDef.define({
   name: 'stopProject',
@@ -21,7 +21,7 @@ export const StopProjectUcDef = UseCaseDef.define({
   calls: [GetPolisUcDef],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
-    reason: ProjectFields.reason,
+    reason: ProjectInputFields.reason,
   }),
   output: v.object({}),
   errors: [

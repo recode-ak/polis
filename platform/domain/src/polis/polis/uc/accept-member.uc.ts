@@ -7,7 +7,7 @@ import { PolisErrors } from '../polis.errors';
 import { PolisEvents } from '../polis.events';
 import { PolisPolicy } from '../polis.policy';
 import { PolisRules } from '../polis.rules';
-import { PolisFields, PolisState } from '../polis.state';
+import { PolisFields, PolisInputFields, PolisState } from '../polis.state';
 
 export const AcceptMemberUcDef = UseCaseDef.define({
   name: 'acceptMember',
@@ -25,7 +25,7 @@ export const AcceptMemberUcDef = UseCaseDef.define({
     polisId: PolisState.entries.uuid,
     personId: PolisFields.personId,
     voice: PolisFields.voice,
-    basis: PolisFields.basis,
+    basis: PolisInputFields.basis,
   }),
   output: v.object({}),
   errors: [

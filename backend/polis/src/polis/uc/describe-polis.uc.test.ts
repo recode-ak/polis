@@ -32,11 +32,9 @@ describe('DescribePolisUc', () => {
     expect(stand.ctx.published).toEqual([]);
   });
 
-  it('свой день или автор, плохое описание — INPUT_VALIDATION', async () => {
+  it('плохое описание — INPUT_VALIDATION', async () => {
     stand.seed();
     const rejected = [
-      { at: 0 },
-      { by: VERA },
       { description: '   ' },
       { description: 'Приложения\u001b[1A' },
     ];

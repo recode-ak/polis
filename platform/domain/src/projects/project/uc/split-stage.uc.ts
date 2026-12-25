@@ -5,9 +5,11 @@ import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectPolicy } from '../project.policy';
-import { ProjectState, StageFields } from '../project.state';
+import { ProjectState, StageFields, StageInputFields } from '../project.state';
 
 const FEW_PARTS = 'Нужны хотя бы две части';
+const MAX_PARTS = 20;
+const MANY_PARTS = `Частей слишком много: можно до ${MAX_PARTS}`;
 
 export const SplitStageUcDef = UseCaseDef.define({
   name: 'splitStage',
@@ -26,16 +28,19 @@ export const SplitStageUcDef = UseCaseDef.define({
     parts: v.pipe(
       v.array(
         actionInput({
-          name: StageFields.name,
-          result: StageFields.result,
-          check: StageFields.check,
+          name: StageInputFields.name,
+          result: StageInputFields.result,
+          check: StageInputFields.check,
         }),
         FEW_PARTS,
       ),
       v.minLength(2, FEW_PARTS),
-      v.description('Части по порядку, от двух; срока у части нет'),
+      v.maxLength(MAX_PARTS, MANY_PARTS),
+      v.description(
+        `Части по порядку, от 2 до ${MAX_PARTS}; срока у части нет`,
+      ),
     ),
-    reason: StageFields.reason,
+    reason: StageInputFields.reason,
   }),
   output: v.object({
     stages: v.pipe(

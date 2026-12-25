@@ -1,4 +1,4 @@
-import { TextFields } from '@polis/kernel';
+import { TextFields, TextLimits } from '@polis/kernel';
 import { BaseEntityFields, F } from 'dmg-core';
 import * as v from 'valibot';
 
@@ -132,6 +132,17 @@ export const PolisFields = {
   voice: AcceptedVo.entries.voice,
   recordNo: RecordFields.no,
   ...BasisFields,
+};
+
+/**
+ * Тексты, какими их принимают действия, — с пределом длины. В хранении и
+ * ответах предела нет.
+ */
+export const PolisInputFields = {
+  name: TextLimits.line(PolisFields.name),
+  description: TextLimits.block(PolisFields.description),
+  voicePath: TextLimits.block(PolisFields.voicePath),
+  basis: TextLimits.line(PolisFields.basis),
 };
 
 /** Вид записи истории — для контракта чтения. */

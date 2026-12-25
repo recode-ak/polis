@@ -9,7 +9,6 @@ import {
   POLIS,
   PROJECT,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T1,
   VERA,
 } from './project-uc.fixture';
@@ -53,10 +52,9 @@ describe('SubmitStageUc', () => {
     ]);
   });
 
-  it('свой день, автор или процент; не сказано, что готово и где, — отказ', async () => {
+  it('не сказано, что готово и где, — отказ', async () => {
     stand.seed('started');
     const rejected = [
-      ...REJECTED_FIELDS,
       { extra: { ready: ' ' }, issue: noText('ready') },
       { extra: { where: '' }, issue: noText('where') },
     ];

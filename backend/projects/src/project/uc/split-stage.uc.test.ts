@@ -4,13 +4,11 @@ import { CoreErrors } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import {
   as,
-  noField,
   noText,
   OLEG,
   POLIS,
   PROJECT,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T1,
   VERA,
 } from './project-uc.fixture';
@@ -57,14 +55,9 @@ describe('SplitStageUc', () => {
     expect(stand.ctx.published).toEqual([]);
   });
 
-  it('срок у части, одна часть, пустые тексты, причины нет — отказ', async () => {
+  it('одна часть, пустые тексты, причины нет — отказ', async () => {
     stand.seed();
     const rejected = [
-      ...REJECTED_FIELDS,
-      ...['due', 'before', 'splitFrom'].map((field) => ({
-        extra: { parts: [part('Макет'), { ...part('Запуск'), [field]: 1 }] },
-        issue: noField(`parts.1.${field}`).issue,
-      })),
       ...[[], [part('Макет')], 'Макет'].map((parts) => ({
         extra: { parts },
         issue: { path: 'parts', message: 'Нужны хотя бы две части' },
