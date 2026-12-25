@@ -209,7 +209,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     });
   }
 
-  /** Человек остаётся членом; у руководителя голос не снять. */
+  /** Человек остаётся членом; у организатора голос не снять. */
   revokeVoice(
     { personId, basis }: MemberDecision,
     by: string,
@@ -219,6 +219,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     ErrorOf<
       | typeof PolisErrors.LEADER_PROTECTED
       | typeof PolisErrors.NOT_MEMBER
+      | typeof PolisErrors.ORGANIZER_NEEDS_VOICE
       | typeof PolisErrors.VOICE_ABSENT
     >
   > {
@@ -226,6 +227,9 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     return this.change(at, (draft, emit) => {
       const member = memberOf(draft, personId);
       if (!member) return PolisErrors.NOT_MEMBER.err();
+      if (member.organizerSince !== undefined) {
+        return PolisErrors.ORGANIZER_NEEDS_VOICE.err();
+      }
       if (member.voiceSince === undefined) {
         return PolisErrors.VOICE_ABSENT.err();
       }
@@ -254,7 +258,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     });
   }
 
-  /** Организатором берут члена компании, и без голоса. */
+  /** Организатором берут члена компании с голосом. */
   addOrganizer(
     { personId, basis }: MemberDecision,
     by: string,
@@ -262,7 +266,9 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   ): Result<
     void,
     ErrorOf<
-      typeof PolisErrors.NOT_MEMBER | typeof PolisErrors.ORGANIZER_ALREADY
+      | typeof PolisErrors.NOT_MEMBER
+      | typeof PolisErrors.ORGANIZER_ALREADY
+      | typeof PolisErrors.ORGANIZER_NEEDS_VOICE
     >
   > {
     return this.change(at, (draft, emit) => {
@@ -270,6 +276,9 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
       if (!member) return PolisErrors.NOT_MEMBER.err();
       if (member.organizerSince !== undefined) {
         return PolisErrors.ORGANIZER_ALREADY.err();
+      }
+      if (member.voiceSince === undefined) {
+        return PolisErrors.ORGANIZER_NEEDS_VOICE.err();
       }
       member.organizerSince = at;
       const said = nextRecord(draft, by, at);
@@ -302,7 +311,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     });
   }
 
-  /** Руководит с `at` другой организатор с голосом; прежний — в группе. */
+  /** Руководит с `at` другой организатор; прежний — в группе. */
   changeLeader(
     { personId, basis }: MemberDecision,
     by: string,
@@ -310,9 +319,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   ): Result<
     void,
     ErrorOf<
-      | typeof PolisErrors.LEADER_SAME
-      | typeof PolisErrors.ORGANIZER_ABSENT
-      | typeof PolisErrors.LEADER_NEEDS_VOICE
+      typeof PolisErrors.LEADER_SAME | typeof PolisErrors.ORGANIZER_ABSENT
     >
   > {
     if (this.isLedBy(personId)) return PolisErrors.LEADER_SAME.err();
@@ -320,9 +327,6 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
       const member = memberOf(draft, personId);
       if (member?.organizerSince === undefined) {
         return PolisErrors.ORGANIZER_ABSENT.err();
-      }
-      if (member.voiceSince === undefined) {
-        return PolisErrors.LEADER_NEEDS_VOICE.err();
       }
       const { leaderId: previousLeaderId } = draft;
       draft.leaderId = personId;

@@ -55,7 +55,7 @@ describe('GetPolisUc', () => {
     });
   });
 
-  it('организаторы — с днём, и без голоса; у прочих поля нет; руководитель — новый', async () => {
+  it('организаторы — с днём; у прочих поля нет; руководитель — новый', async () => {
     const polis = stand.seedOrganized();
     const change = { personId: MARAT, basis: 'решили' };
     expectOk(polis.changeLeader(change, VERA, T1));

@@ -92,7 +92,6 @@ describe('ChangeLeaderUc', () => {
   it.each([
     ['нынешний руководитель', LEADER, 'POLIS_LEADER_SAME'],
     ['не организатор', OLEG, 'POLIS_ORGANIZER_ABSENT'],
-    ['организатор без голоса', VERA, 'POLIS_LEADER_NEEDS_VOICE'],
   ] as const)('%s — отказ с причиной', async (_, personId, code) => {
     expectErr(await act(VERA, { personId }), code);
     stand.expectNothingWritten();

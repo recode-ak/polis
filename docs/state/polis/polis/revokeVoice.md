@@ -4,14 +4,14 @@
 
 Вид: UC (`useCase`) · id: `polis/polis/revokeVoice` · открыт человеку
 
-Снимает голос; человек остаётся членом, а организатор — организатором. У руководителя голос не снять: сначала передают руководство. Основание, день и автор видны всем и остаются в истории.
+Снимает голос; человек остаётся членом. У организатора голос не снять: сначала его выводят из организаторов, а руководитель до этого передаёт руководство. Основание, день и автор видны всем и остаются в истории.
 
 Код: `platform/domain/src/polis/polis/uc/revoke-voice.uc.ts`, `backend/polis/src/polis/uc/revoke-voice.uc.ts`
 
 ## Связи
 
 - → Публикует: [Голос снят](events.md#polis/voiceRevoked)
-- → Отказывает ошибкой: [Руководителя нельзя исключить, лишить голоса или вывести из организаторов](errors.md#polis/POLIS_LEADER_PROTECTED), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Не член компании](errors.md#polis/POLIS_NOT_MEMBER), [Голоса и так нет](errors.md#polis/POLIS_VOICE_ABSENT)
+- → Отказывает ошибкой: [Руководителя нельзя исключить, лишить голоса или вывести из организаторов](errors.md#polis/POLIS_LEADER_PROTECTED), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Не член компании](errors.md#polis/POLIS_NOT_MEMBER), [Организатору нужен голос](errors.md#polis/POLIS_ORGANIZER_NEEDS_VOICE), [Голоса и так нет](errors.md#polis/POLIS_VOICE_ABSENT)
 - → Работает с агрегатом: [Полис](polis.md)
 - ← Выполняет: [Член с голосом](../membership/index.md#withVoice)
 

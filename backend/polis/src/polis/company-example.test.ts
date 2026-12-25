@@ -23,7 +23,7 @@ describe('CompanyExamples: пример → компания', () => {
       voicePath: 'Сделать дело.\nРешает руководитель.',
       members: [
         { personId: BORIS, name: 'Борис', voice: true },
-        { personId: VERA, voice: false, organizer: true },
+        { personId: VERA, voice: true, organizer: true },
       ],
       since: SINCE,
     });
@@ -59,8 +59,8 @@ describe('CompanyExamples: пример → компания', () => {
           {
             personId: VERA,
             since: SINCE,
-            voice: false,
-            voiceSince: undefined,
+            voice: true,
+            voiceSince: SINCE,
             organizerSince: SINCE,
           },
         ],

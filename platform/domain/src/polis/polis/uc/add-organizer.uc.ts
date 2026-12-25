@@ -11,7 +11,7 @@ export const AddOrganizerUcDef = UseCaseDef.define({
   name: 'addOrganizer',
   label: 'Взять в организаторы',
   description:
-    'Берёт члена компании, и без голоса, в организаторы: он ведёт компанию наравне с руководителем — людей, тексты, проекты — и может сменить самого руководителя. Действует со дня записи. Основание, день и автор видны всем и остаются в истории.',
+    'Берёт члена компании с голосом в организаторы: он ведёт компанию наравне с руководителем — людей, тексты, проекты — и может сменить самого руководителя. Члену без голоса сначала дают голос. Действует со дня записи. Основание, день и автор видны всем и остаются в истории.',
   type: 'command',
   aggregate: PolisArDef,
   callers: ['user', 'system'],
@@ -27,6 +27,7 @@ export const AddOrganizerUcDef = UseCaseDef.define({
     PolisErrors.NOT_FOUND,
     PolisErrors.NOT_MEMBER,
     PolisErrors.ORGANIZER_ALREADY,
+    PolisErrors.ORGANIZER_NEEDS_VOICE,
   ],
   emits: [PolisEvents.organizerAdded],
 });

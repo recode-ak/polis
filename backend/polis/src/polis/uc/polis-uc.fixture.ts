@@ -15,10 +15,12 @@ import { PolisRepoFake } from '../polis.repo.fake';
 
 export const LEADER = testUuid('nurbolat');
 export const VERA = testUuid('vera');
-/** Организатор с голосом, когда он в компании. */
+/** Организатор, когда он в компании. */
 export const MARAT = testUuid('marat');
 /** Член с голосом, не организатор. */
 export const OLEG = testUuid('oleg');
+/** Член без голоса, когда она в компании. */
+export const DANA = testUuid('dana');
 export const POLIS = testUuid('polis');
 export const T0 = Date.UTC(2026, 11, 23);
 export const T1 = Date.UTC(2027, 1, 1);
@@ -130,11 +132,11 @@ export class PolisUcStand {
   }
 
   /**
-   * Компания Нурболата с двумя организаторами — Вера без голоса, Марат с
-   * голосом; Олег — член с голосом. Записи 1–6.
+   * Компания Нурболата с двумя организаторами — Верой и Маратом; Олег — член
+   * с голосом. Записи 1–6.
    */
   seedOrganized(): PolisAr {
-    const polis = this.seedWithVera(false);
+    const polis = this.seedWithVera(true);
     for (const personId of [MARAT, OLEG]) {
       const member = { personId, voice: true, basis: 'код' };
       expectOk(polis.accept(member, LEADER, T0));
@@ -143,6 +145,15 @@ export class PolisUcStand {
       const organizer = { personId, basis: 'ведёт проекты' };
       expectOk(polis.addOrganizer(organizer, LEADER, T0));
     }
+    this.repo.seed(polis.snapshot());
+    return polis;
+  }
+
+  /** Та же, и в ней Дана — член без голоса: запись 7. */
+  seedWithDana(): PolisAr {
+    const polis = this.seedOrganized();
+    const dana = { personId: DANA, voice: false, basis: 'тексты' };
+    expectOk(polis.accept(dana, LEADER, T0));
     this.repo.seed(polis.snapshot());
     return polis;
   }

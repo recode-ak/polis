@@ -15,7 +15,7 @@ const workshop = company({
   leader: { personId: ANNA, name: 'Анна' },
   members: [
     { personId: BORIS, name: 'Борис', voice: true },
-    { personId: VERA, voice: false, organizer: true },
+    { personId: VERA, voice: true, organizer: true },
   ],
 });
 const bakery = company({
@@ -56,7 +56,8 @@ describe('polis({ companies }) — компания в памяти', () => {
         {
           person: { personId: VERA },
           since: TEST_NOW,
-          voice: false,
+          voice: true,
+          voiceSince: TEST_NOW,
           organizerSince: TEST_NOW,
         },
       ],
@@ -88,7 +89,7 @@ describe('polis({ companies }) — компания в памяти', () => {
     expect(app.published).toEqual([]);
     expect(list.map(({ name, withVoice }) => [name, withVoice])).toEqual([
       ['Пекарня', 1],
-      ['Мастерская', 2],
+      ['Мастерская', 3],
     ]);
   });
 
