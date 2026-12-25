@@ -31,7 +31,7 @@ describe('turnPlaces', () => {
     expect(places(turns, 'a')).toEqual(['a', 'b', 'b']);
   });
 
-  it('путь вне репозиториев не считается: остаётся прошлое место или никакого', () => {
+  it('служебный путь не считается: остаётся прошлое место или никакого', () => {
     const turns = [[act(null, 'edit')]];
     expect(places(turns, null)).toEqual([null]);
     expect(places(turns, 'a')).toEqual(['a']);

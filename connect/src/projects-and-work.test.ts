@@ -120,7 +120,6 @@ describe('projects({ companies, projects }) — в памяти', () => {
       managerLeft: false,
       state: 'open',
       since: TEST_NOW,
-      repos: [],
       stages: [{ stage: 1, state: 'started' }],
     });
     expect(listed).toMatchObject({ projectId: SITE, manager: boris });

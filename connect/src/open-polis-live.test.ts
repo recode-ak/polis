@@ -99,9 +99,6 @@ describe('polis({ url, app }) — живой сервис', () => {
     await lead('acceptStage', { ...first, words: 'Пример', basis: 'own' });
     await work('startStage', { projectId, stage: 2 });
 
-    // Репозиторий нужен приёму; в примере их нет — последней записью.
-    const repo = 'host.test/u7/site';
-    await lead('connectRepo', { projectId, repo });
     const minute = (n: number) => TEST_NOW + n * 60_000;
     const row = (at: number, fields: object) =>
       `${JSON.stringify({
@@ -131,10 +128,7 @@ describe('polis({ url, app }) — живой сервис', () => {
     const part = {
       ...{ agent: 'claude-code', session: 's-1', file: 's-1.jsonl' },
       ...{ from: 0, text },
-      repos: [
-        { dir: '/w/site', repo },
-        { dir: '/w/alien', repo: 'host.test/other/alien' },
-      ],
+      projects: [{ dir: '/w/site', project: 'Мастерская/Сайт' }],
     };
     const send = (sent: object) =>
       service.act(BORIS, 'acceptSessionPart', sent, 'artifacts');
@@ -185,14 +179,14 @@ describe('polis({ url, app }) — живой сервис', () => {
       ],
     });
     memory.setNow(now);
-    // В примере нет репозиториев и того, когда и чем разобрано.
-    const theirs = ['repos', 'recordedAt', 'parsedAt', 'model'];
+    // В примере нет того, когда и чем разобрано.
+    const theirs = ['recordedAt', 'parsedAt', 'model'];
     const answers = async (app: typeof memory) => {
       const history = expectOk(await app.projectHistory(projectId));
       const all = [
         expectOk(await app.project(projectId)),
         expectOk(await app.projects(polisId)),
-        history.records.filter(({ kind }) => kind !== 'repoConnected'),
+        history.records,
         expectOk(await app.projectWork(projectId)),
         expectOk(await app.works(projectId)),
         expectOk(await app.work(workId)),

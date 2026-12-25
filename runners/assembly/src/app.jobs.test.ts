@@ -71,8 +71,6 @@ it('модель думает — запись другого куска её н
   const { polisId } = await act('polis', 'registerPolis', { name: 'u7' });
   const plan = { polisId, name: 'Портал', result: 'Есть', managerId: ANN };
   const { projectId = '' } = await act('projects', 'createProject', plan);
-  const repo = 'host.test/u7/portal';
-  await act('projects', 'connectRepo', { projectId, repo });
   /** Сессия с одной репликой; тронула файл — её отдадут модели. */
   const accept = (session: string, touched: boolean) => {
     const at = new Date(T0 - 60 * MINUTE).toISOString();
@@ -99,7 +97,7 @@ it('модель думает — запись другого куска её н
     return act('artifacts', 'acceptSessionPart', {
       ...{ agent: 'claude-code', session, file: `${session}.jsonl`, from: 0 },
       text: rows.map((line) => `${JSON.stringify(line)}\n`).join(''),
-      repos: [{ dir: '/w', repo }],
+      projects: [{ dir: '/w', project: 'u7/Портал' }],
     });
   };
   // Готовый кусок, который ещё не записан: на месте базы был каталог.

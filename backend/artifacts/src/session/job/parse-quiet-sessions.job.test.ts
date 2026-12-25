@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'bun:test';
 import {
   ArtifactsModuleDef,
   ParseQuietSessionsJobDef,
-  RepoPaths,
+  ProjectDirs,
   SessionAr,
   SessionPart,
 } from '@polis/domain/artifacts';
@@ -33,14 +33,14 @@ const POLIS = testUuid('polis');
 const SCHOOL = testUuid('school');
 const ANSWER = { topic: 'Вход', phrase: 'Войти снова можно' };
 
-const paths = new RepoPaths(
+const named = new ProjectDirs(
   [
-    { dir: '/w/polis', repo: 'polis' },
-    { dir: '/w/school', repo: 'school' },
+    { dir: '/w/polis', project: 'polis' },
+    { dir: '/w/school', project: 'school' },
   ],
   [
-    { repo: 'polis', projectId: POLIS },
-    { repo: 'school', projectId: SCHOOL },
+    { address: 'polis', projectId: POLIS },
+    { address: 'school', projectId: SCHOOL },
   ],
 );
 
@@ -59,7 +59,7 @@ const part = (file: string, ...dirs: string[]) => {
     file,
     from: 0,
     read: { lines, end: lines.length, broken: [] },
-    paths,
+    dirs: named,
   });
 };
 
@@ -145,6 +145,16 @@ describe('ParseQuietSessionsJob', () => {
       ]),
     );
     expect(new Set(stored().map(({ uuid }) => uuid)).size).toBe(2);
+  });
+
+  it('запись агента модель видит отдельно от разговора', async () => {
+    const ar = session('s', 'polis').snapshot();
+    const note = { projectId: POLIS, text: 'Войти можно.' };
+    repo.seed({ ...ar, turns: ar.turns.map((turn) => ({ ...turn, note })) });
+    await run();
+    expect(asked[0]?.text).toContain(
+      '\n\nЗапись агента: Войти можно.\n\nРазговор:\n\nЧеловек: поправь polis',
+    );
   });
 
   it('модель видит темы этого проекта за 14 дней — и из других сессий', async () => {

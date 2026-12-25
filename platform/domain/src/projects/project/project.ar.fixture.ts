@@ -4,7 +4,6 @@ import { expectOk, testUuid } from 'dmg-core/testing';
 import { ProjectAr } from './project.ar';
 import type { ProjectErrors } from './project.errors';
 import type { AcceptanceBasis, StageState } from './project.state';
-import { RepoAddress } from './repo-address';
 
 export const ID = testUuid('project');
 export const POLIS = testUuid('polis');
@@ -24,13 +23,6 @@ export const T4 = Date.UTC(2027, 1, 5);
 export type ProjectError = ErrorOf<
   (typeof ProjectErrors)[keyof typeof ProjectErrors]
 >;
-
-/** Адрес, который разбирается. */
-export const repo = (said: string): RepoAddress => {
-  const address = RepoAddress.parse(said);
-  if (!address) throw new Error(`адрес не разобран: ${said}`);
-  return address;
-};
 
 /** Счёт проекта, где ещё ничего не случилось. */
 export const NO_PROGRESS = {

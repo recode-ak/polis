@@ -42,7 +42,6 @@ describe('ProjectExamples: пример → проект', () => {
       since: NOW,
       state: 'open',
       stages: [],
-      repos: [],
     });
     expect(project?.history()).toMatchObject([{ kind: 'created', by: ANNA }]);
   });

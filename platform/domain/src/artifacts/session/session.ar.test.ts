@@ -185,7 +185,7 @@ describe('SessionAr.accept: чей ход', () => {
     expect(turns(session).map((t) => t.touched)).toEqual([true, false]);
   });
 
-  it('первый ход без файлов — где запустили; вне репозиториев — ничей', () => {
+  it('первый ход без файлов — где запустили; в служебном каталоге — ничей', () => {
     const rows = [said(0), said(1)];
     const [polis, nowhere] = ['/w/polis/src', '/tmp'].map((launch) =>
       take(newSession(), new SampleFile(rows, launch).part()),
@@ -202,7 +202,7 @@ describe('SessionAr.accept: чей ход', () => {
     expect(res).toMatchObject({ turns: [], dropped: { outside: 1 } });
   });
 
-  it('трогал другой репозиторий меньше — ход тронул свой проект', () => {
+  it('трогал чужое меньше — ход тронул свой проект', () => {
     const file = new SampleFile([
       said(0),
       work(1, 'alien', [], 'read'),
@@ -357,7 +357,7 @@ describe('SessionAr.accept: докуда принят файл', () => {
 });
 
 describe('SessionAr.accept: поровну', () => {
-  /** Ход, где два репозитория трогали одинаково. */
+  /** Ход, где два каталога трогали одинаково. */
   const both = (minute: number, ...dirs: ('polis' | 'school' | 'alien')[]) => [
     said(minute),
     ...dirs.map((dir) => work(minute + 1, dir)),

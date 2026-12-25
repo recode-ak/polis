@@ -1,6 +1,7 @@
 import type { Timestamp } from 'dmg-core';
 import type { SessionState } from './session.state';
 import { QUIET_MS, turnKey } from './session-part';
+import type { SessionWork } from './session-works';
 
 /** Работа проекта в одной сессии, которой в «Труде» ещё нет. */
 export type LiveProject = {
@@ -13,19 +14,22 @@ export type LiveProject = {
 /**
  * Проекты, где сессия ещё идёт или ждёт записи. Незаконченный ход — у проекта,
  * который назвал файл: `kept < seen.to`, и движется он, когда приходит часть.
+ * `uncut` — работы, которых ещё нет в кусках.
  */
-export function liveProjects({
-  agent,
-  files,
-  turns,
-  chunks,
-}: SessionState): readonly LiveProject[] {
-  const recorded = new Set(
-    chunks.flatMap((chunk) =>
-      chunk.recordedAt === undefined ? [] : chunk.turns,
-    ),
+export function liveProjects(
+  { agent, files, turns, chunks }: SessionState,
+  uncut: readonly SessionWork[],
+): readonly LiveProject[] {
+  const byKey = new Map(turns.map((turn) => [turnKey(agent, turn), turn]));
+  const cut = chunks
+    .filter(({ recordedAt }) => recordedAt === undefined)
+    .map((chunk) => ({
+      projectId: chunk.projectId,
+      turns: chunk.turns.flatMap((key) => byKey.get(key) ?? []),
+    }));
+  const waiting = [...cut, ...uncut].flatMap(({ projectId, turns }) =>
+    turns.map(({ startedAt, endedAt }) => ({ projectId, startedAt, endedAt })),
   );
-  const waiting = turns.filter((turn) => !recorded.has(turnKey(agent, turn)));
   const open = files.filter(({ kept, seen }) => kept < seen.to);
   const ids = [...waiting, ...open].flatMap(({ projectId }) => projectId ?? []);
   return [...new Set(ids)].map((projectId) => {

@@ -127,8 +127,6 @@ const works = (projectId: string) => call('labor.listWork', { projectId });
 const project = async (polisId: string, name: string) => {
   const input = { polisId, name, result: 'Работает', managerId: ANN };
   const { projectId } = await act('projects.createProject', input);
-  const repo = `host.test/u7/${name}`;
-  await act('projects.connectRepo', { projectId, repo });
   return projectId as string;
 };
 
@@ -194,9 +192,9 @@ const accept = (text = session(), name = 's-1') =>
     file: `${name}.jsonl`,
     from: 0,
     text,
-    repos: ['polis', 'school', 'alien-shop'].map((repo) => ({
-      dir: `/w/${repo}`,
-      repo: `https://host.test/u7/${repo}`,
+    projects: ['polis', 'school'].map((name) => ({
+      dir: `/w/${name}`,
+      project: `u7/${name}`,
     })),
   });
 
@@ -270,6 +268,49 @@ describe('сессия становится записью', () => {
       for (const word of [OURS, ...answered, 'поправил меню']) {
         expect(place).not.toContain(word);
       }
+    }
+  });
+
+  it('запись агента: своя запись «Труда» в названной стадии; слов её нет ни в журнале, ни в логе', async () => {
+    for (const name of ['Приём', 'Записи']) {
+      const stage = { name, result: 'Готово', check: 'Посмотреть' };
+      await act('projects.addStage', { projectId: polis, ...stage });
+    }
+    const said = 'вход-чинит-себя-сам-4e1';
+    const note = (minute: number, fields: object) => {
+      const at = START + minute * MINUTE;
+      const mark = { v: 1, at, project: 'u7/polis', ...fields };
+      const content = `записано\npolis-work ${JSON.stringify(mark)}\n`;
+      const result = { type: 'tool_result', content };
+      return row(minute, { type: 'user', message: { content: [result] } });
+    };
+    const text = [
+      human(0, 'почини вход'),
+      agent(1, 'polis', 'чиню'),
+      note(2, { text: `${said} ${TOKEN}`, stage: 2, blocker: said }),
+      human(4, 'и меню'),
+      agent(5, 'school', 'поправил меню'),
+      note(6, { text: said, explicit: true }),
+      agent(7, 'polis', OURS),
+    ].join('');
+    await accept(text);
+    now += 30 * MINUTE;
+    await jobs();
+
+    const listed = await works(polis);
+    const stages = listed.map((work: { stage?: object }) => work.stage);
+    expect(stages).toEqual([undefined, { stage: 2, name: 'Записи' }]);
+    expect(await works(school)).toEqual([]);
+    const [first = ''] = model.asked.map(({ body }) => body);
+    expect(first).toContain(`Запись агента: ${said} [вырезано: токен]`);
+
+    const files = readdirSync(dataDir(), { recursive: true })
+      .map(String)
+      .filter((path) => path.includes('oplog') && path.endsWith('.jsonl'))
+      .map((path) => readFileSync(join(dataDir(), path), 'utf8'));
+    expect(files.join('')).toContain('acceptSessionPart');
+    for (const place of [...files, JSON.stringify(logger.records)]) {
+      expect(place).not.toContain(said);
     }
   });
 

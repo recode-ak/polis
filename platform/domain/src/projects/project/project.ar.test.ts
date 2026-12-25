@@ -38,7 +38,6 @@ describe('ProjectAr.create', () => {
       firstDue: '2027-06-01',
       dueMoves: 0,
       resultChangedAt: undefined,
-      repos: [],
       state: 'open',
       closed: undefined,
       progress: NO_PROGRESS,

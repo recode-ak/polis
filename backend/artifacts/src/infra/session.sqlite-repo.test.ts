@@ -2,7 +2,7 @@ import { Database } from 'bun:sqlite';
 import { describe, expect, it } from 'bun:test';
 import { existsSync, writeFileSync } from 'node:fs';
 import {
-  RepoPaths,
+  ProjectDirs,
   SessionAr,
   SessionPart,
   type SessionSource,
@@ -32,9 +32,9 @@ const fresh = (uuid: string, source: Partial<SessionSource> = {}) =>
     ),
   );
 
-const paths = new RepoPaths(
-  [{ dir: '/w', repo: 'r' }],
-  [{ repo: 'r', projectId: testUuid('project') }],
+const dirs = new ProjectDirs(
+  [{ dir: '/w', project: 'studio/r' }],
+  [{ address: 'studio/r', projectId: testUuid('project') }],
 );
 
 /** Сессия приняла ходы, начатые этими строками, — новым файлом. */
@@ -53,7 +53,7 @@ const accept = (session: SessionAr, ...names: string[]) => {
     file: `${names.join('-')}.jsonl`,
     from: 0,
     read,
-    paths,
+    dirs,
   });
   expectOk(session.accept(part, [], T0));
   return session;

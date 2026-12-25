@@ -1,9 +1,5 @@
 import { expect, it } from 'bun:test';
-import {
-  ProjectAr,
-  type ProjectArDef,
-  RepoAddress,
-} from '@polis/domain/projects';
+import { ProjectAr, type ProjectArDef } from '@polis/domain/projects';
 import type { StateOf } from 'dmg-core';
 import { expectOk, RepoContract, testUuid, useTempDir } from 'dmg-core/testing';
 import type { ProjectRepo } from '../project/project.repo';
@@ -90,9 +86,6 @@ const full = () => {
   expectOk(project.changeDetails(nobody, LEADER, T0));
   const managerId = testUuid('vera');
   expectOk(project.assignManager({ managerId, reason }, LEADER, T0));
-  const repo = RepoAddress.parse('github.com/recode-ak/polis') as RepoAddress;
-  expectOk(project.connectRepo(repo, LEADER, T0));
-  expectOk(project.disconnectRepo({ repo, reason }, LEADER, T0));
   expectOk(project.stop(reason, LEADER, T0));
   return project.snapshot();
 };

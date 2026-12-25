@@ -8,7 +8,6 @@ import type {
   WordsField,
 } from './project.state';
 import type { Words } from './project-texts';
-import type { RepoAddress } from './repo-address';
 
 /** Вход заведения проекта. */
 export type CreateProject = {
@@ -33,11 +32,6 @@ export type ChangeProject = {
 
 export type AssignManager = {
   readonly managerId: string;
-  readonly reason: string;
-};
-
-export type DisconnectRepo = {
-  readonly repo: RepoAddress;
   readonly reason: string;
 };
 
@@ -186,13 +180,6 @@ export type ProjectProgress = {
   readonly dueMoves: number;
 };
 
-/** Репозиторий проекта: кто его подключил и когда. */
-export type ConnectedRepo = {
-  readonly repo: string;
-  readonly by: string;
-  readonly at: Timestamp;
-};
-
 /** Кто и когда закрыл проект; причина — у остановленного. */
 export type ProjectClosing = {
   readonly by: string;
@@ -214,7 +201,6 @@ export type ProjectNow = {
   readonly firstDue: string | undefined;
   /** Переносы срока проекта; назвать впервые — не перенос. */
   readonly dueMoves: number;
-  readonly repos: readonly ConnectedRepo[];
   readonly state: ProjectStanding;
   readonly closed: ProjectClosing | undefined;
 };
@@ -225,10 +211,7 @@ export type NextDue = Pick<StagePromise, 'stage' | 'name' | 'firstDue'> & {
 };
 
 /** Проект строкой списка. */
-export type ProjectSummary = Omit<
-  ProjectNow,
-  'result' | 'resultChangedAt' | 'repos'
-> & {
+export type ProjectSummary = Omit<ProjectNow, 'result' | 'resultChangedAt'> & {
   readonly projectId: string;
   readonly since: Timestamp;
   readonly progress: ProjectProgress;
@@ -278,8 +261,6 @@ export type ProjectHistoryRecord =
   | Worded<'stageSubmitted', 'ready' | 'where'>
   | Worded<'stageAccepted', 'words'>
   | Worded<'stageReturned', 'words'>
-  | RecordOf<'repoConnected'>
-  | Worded<'repoDisconnected', 'reason'>
   | RecordOf<'completed'>
   | Worded<'stopped', 'reason'>
   | (RecordOf<'wordsCorrected'> & { was: { text: string } });

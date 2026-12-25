@@ -1,4 +1,4 @@
-import type { TurnVo } from './session.state';
+import type { NoteVo, TurnVo } from './session.state';
 
 /** Сколько знаков уходит модели; 99 % кусков короче. */
 export const MAX_TALK = 200_000;
@@ -18,6 +18,7 @@ export class WorkTalk {
   constructor(
     readonly projectId: string,
     private readonly turns: readonly TurnVo[],
+    private readonly note?: Pick<NoteVo, 'text' | 'blocker'>,
   ) {}
 
   /** Одним текстом. Длинный — режутся ответы агента, реплики целы. */
@@ -38,6 +39,7 @@ export class WorkTalk {
       ...(topics.length > 0
         ? [['Прежние темы проекта:', ...topics].join('\n- ')]
         : []),
+      ...this.noted(),
       ...this.turns.flatMap(({ reply, answers }) => [
         ...(reply ? [`Человек: ${reply.text}`] : []),
         ...answers.map((answer) => `Агент: ${shorten(answer, ceiling)}`),
@@ -45,6 +47,17 @@ export class WorkTalk {
     ]
       .join('\n\n')
       .toWellFormed(); // разрез мог пройти внутри эмодзи
+  }
+
+  /** Слова агента о деле — до разговора и отдельно от него. */
+  private noted(): readonly string[] {
+    if (!this.note) return [];
+    const { text, blocker } = this.note;
+    return [
+      `Запись агента: ${text}`,
+      ...(blocker ? [`Что мешает, по словам агента: ${blocker}`] : []),
+      'Разговор:',
+    ];
   }
 
   /** Потолок длины ответа, с которым все вместе займут `room`. */

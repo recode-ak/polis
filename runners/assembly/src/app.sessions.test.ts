@@ -21,7 +21,6 @@ const ANN = testUuid('ann');
 const MINUTE = 60_000;
 const NOW = Date.UTC(2027, 0, 11, 9);
 const START = NOW - 200 * MINUTE;
-const REPO = 'host.test/u7/polis';
 const MB = 1024 * 1024;
 
 const dir = useTempDir('app-sessions-');
@@ -66,7 +65,6 @@ beforeEach(async () => {
   const { polisId } = await act('polis', 'registerPolis', { name: 'u7' });
   const plan = { polisId, name: 'polis', result: 'Есть', managerId: ANN };
   ({ projectId = '' } = await act('projects', 'createProject', plan));
-  await act('projects', 'connectRepo', { projectId, repo: REPO });
 });
 afterEach(() => model.stop(true));
 
@@ -90,7 +88,7 @@ const agent = (minute: number, text: string, repo = 'polis') => {
   const content = [{ type: 'text', text }, edit];
   return row(minute, { type: 'assistant', message: { content } });
 };
-/** Заголовок pi: каталог запуска — над репозиторием, проект виден по пути. */
+/** Заголовок pi: каталог запуска — над проектом, а проект виден по пути. */
 const piHead = (session: string) => {
   const timestamp = new Date(START).toISOString();
   const header = { type: 'session', version: 3, id: session, timestamp };
@@ -132,13 +130,10 @@ class Client {
   ) {}
 
   part(text: string, from = this.next) {
-    const repos = [
-      { dir: '/w/polis', repo: REPO },
-      { dir: '/w/alien', repo: 'host.test/other/alien' },
-    ];
+    const projects = [{ dir: '/w/polis', project: 'u7/polis' }];
     const { agent, session, file, head } = this;
     return send('artifacts', 'acceptSessionPart', {
-      ...{ agent, session, file, head, from, text, repos },
+      ...{ agent, session, file, head, from, text, projects },
     });
   }
 

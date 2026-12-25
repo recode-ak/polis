@@ -116,8 +116,6 @@ const HistoryRecordVo = v.variant('kind', [
     by,
     words: wordsVo(StageFields.remark, 'Что доделать'),
   }),
-  v.object({ ...ProjectRecords.repoConnected.entries, by }),
-  v.object({ ...ProjectRecords.repoDisconnected.entries, by, reason }),
   v.object({ ...ProjectRecords.completed.entries, by }),
   v.object({ ...ProjectRecords.stopped.entries, by, reason }),
   v.object({

@@ -12,10 +12,8 @@ import {
   lastRecord,
   OLEG,
   type ProjectError,
-  repo,
   stageInput,
   submission,
-  T1,
   T2,
   T3,
   T4,
@@ -25,7 +23,6 @@ import {
 } from './project.ar.fixture';
 
 const reason = 'Заказчик передумал';
-const REPO = repo('github.com/recode-ak/polis');
 
 describe('ProjectAr.complete', () => {
   it('приняты все — выполнен: кто и когда; дни хода прежние; событие одно', () => {
@@ -126,12 +123,6 @@ type Action = readonly [
   act: (project: ProjectAr) => Result<unknown, ProjectError>,
 ];
 
-const withRepo = () => {
-  const project = create();
-  expectOk(project.connectRepo(REPO, VERA, T1));
-  return project;
-};
-
 const next = () => withFirst('next');
 const submitted = () => withFirst('submitted');
 const stage = 1;
@@ -145,11 +136,6 @@ const ACTIONS: Readonly<Record<string, Action>> = {
   assignManager: [
     create,
     (p) => p.assignManager({ managerId: OLEG, reason }, LEADER, T4),
-  ],
-  connectRepo: [create, (p) => p.connectRepo(REPO, VERA, T4)],
-  disconnectRepo: [
-    withRepo,
-    (p) => p.disconnectRepo({ repo: REPO, reason }, VERA, T4),
   ],
   completeProject: [allAccepted, (p) => p.complete(LEADER, T4)],
   stopProject: [create, (p) => p.stop(reason, LEADER, T4)],
@@ -211,7 +197,6 @@ describe('закрытый проект больше не меняется', () 
       project.addStage({ ...stageInput('Проба'), before: 9 }, VERA, T4),
       project.changeDetails({ name: 'open-polis', reason }, LEADER, T4),
       project.assignManager({ managerId: VERA, reason }, LEADER, T4),
-      project.disconnectRepo({ repo: REPO, reason }, VERA, T4),
       project.complete(LEADER, T4),
     ];
     for (const res of late) expectErr(res, 'PROJECT_CLOSED');
@@ -265,16 +250,13 @@ describe('закрытый проект больше не меняется', () 
     expect(stages[0]?.acceptance?.customer).toBe('Мастерские');
   });
 
-  it('имя остаётся за ним, репозитории видны, но свободны', () => {
+  it('имя остаётся за ним', () => {
     const completed = allAccepted();
-    expectOk(completed.connectRepo(REPO, VERA, T3));
-    const stopped = withRepo();
+    const stopped = create();
     expectOk(completed.complete(LEADER, T4));
     expectOk(stopped.stop(reason, LEADER, T4));
     for (const project of [completed, stopped]) {
       expect(project.hasHeldName('open-polis')).toBe(true);
-      expect(project.details().repos).toMatchObject([{ repo: REPO.text }]);
-      expect(project.occupies(REPO)).toBe(false);
     }
   });
 });

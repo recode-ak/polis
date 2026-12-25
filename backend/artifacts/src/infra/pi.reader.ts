@@ -1,10 +1,12 @@
 import type { PathAction, ReadPart } from '@polis/domain/artifacts';
 import type { SessionReader } from '../session/session-reader';
 import {
+  acted,
   blocks,
   type Json,
   json,
   NOTHING,
+  outputs,
   parseLine,
   readLines,
   type Said,
@@ -83,30 +85,36 @@ export class PiReader implements SessionReader {
       // а пути в ней шли бы уже от каталога копии.
       const at = momentOf(row.timestamp);
       if (at !== undefined && born !== undefined && at < born) return undefined;
-      return PiReader.said(json(row.message), cwd ?? '/');
+      return PiReader.said(row, cwd ?? '/');
     });
     return cwd === undefined ? read : { ...read, launch: cwd };
   }
 
-  private static said({ role, content }: Json, cwd: string): Said | undefined {
+  private static said(row: Json, cwd: string): Said | undefined {
+    const { role, content } = json(row.message);
     if (role === 'user') {
       // Канал у pi от клавиатуры не отличить.
       const said = collapseSkills(collapseFiles(texts(content).join('\n')));
       return { ...NOTHING, reply: { source: 'human', text: said } };
     }
-    // Самого вывода инструмента не берём.
-    if (role === 'toolResult') return NOTHING;
+    // Самого вывода инструмента не берём — только запись о сделанном.
+    if (role === 'toolResult') return outputs(row, texts(content));
     if (role !== 'assistant') return undefined;
     return {
       answers: texts(content).filter((said) => said.trim() !== ''),
-      actions: blocks(content)
-        .filter(({ type }) => type === 'toolCall')
-        .flatMap((call) => PiReader.actions(call, cwd)),
+      ...acted(
+        blocks(content)
+          .filter(({ type }) => type === 'toolCall')
+          .map((call) => PiReader.actions(call, cwd)),
+      ),
     };
   }
 
   /** Пути вызова: правка, оболочка (cd, git), прочие — чтение и поиск. */
-  private static actions(call: Json, cwd: string): readonly PathAction[] {
+  private static actions(
+    call: Json,
+    cwd: string,
+  ): readonly PathAction[] | undefined {
     const args = json(call.arguments);
     if (call.name === 'bash') {
       return shellActions(text(args.command) ?? '', cwd);

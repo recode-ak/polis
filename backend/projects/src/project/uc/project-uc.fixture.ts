@@ -1,10 +1,6 @@
 import { expect } from 'bun:test';
 import { GetPolisUcDef, PolisModuleDef } from '@polis/domain/polis/contract';
-import {
-  ProjectAr,
-  ProjectsModuleDef,
-  RepoAddress,
-} from '@polis/domain/projects';
+import { ProjectAr, ProjectsModuleDef } from '@polis/domain/projects';
 import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
 import {
   CoreErrors,
@@ -34,10 +30,6 @@ export const POLIS = testUuid('polis');
 export const PROJECT = testUuid('project');
 export const T0 = Date.UTC(2026, 11, 23);
 export const T1 = Date.UTC(2027, 1, 1);
-
-/** Адрес в одном виде. */
-export const REPO = 'github.com/recode-ak/polis';
-export const repo = (said = REPO) => RepoAddress.parse(said) as RepoAddress;
 
 const NAMES: Readonly<Record<string, string>> = {
   [LEADER]: 'Нурболат',

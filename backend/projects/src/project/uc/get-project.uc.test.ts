@@ -11,8 +11,6 @@ import {
   POLIS,
   PROJECT,
   ProjectUcStand,
-  REPO,
-  repo,
   T0,
   T1,
   VERA,
@@ -47,7 +45,6 @@ describe('GetProjectUc', () => {
       managerLeft: false,
       state: 'open',
       dueMoves: 0,
-      repos: [],
       progress: {
         accepted: 1,
         total: 1,
@@ -197,16 +194,13 @@ describe('GetProjectUc', () => {
     }
   });
 
-  it('правленый и остановленный: первый срок, репозитории, кто закрыл и почему', async () => {
+  it('правленый и остановленный: первый срок, кто закрыл и почему', async () => {
     stand.seed();
     for (const due of ['2027-05-01', '2027-06-01']) {
       const said = { due, result: `К ${due}`, reason: 'так' };
       stand.given((p) => p.changeDetails(said, LEADER, T0));
     }
-    stand.given(
-      (p) => p.connectRepo(repo(), OLEG, T0),
-      (p) => p.stop('Нет денег', LEADER, T1),
-    );
+    stand.given((p) => p.stop('Нет денег', LEADER, T1));
 
     expect(expectOk(await get())).toMatchObject({
       result: 'К 2027-06-01',
@@ -214,7 +208,6 @@ describe('GetProjectUc', () => {
       due: '2027-06-01',
       firstDue: '2027-05-01',
       dueMoves: 1,
-      repos: [{ repo: REPO, by: oleg, at: T0 }],
       state: 'stopped',
       closed: { by: leader, at: T1, reason: { text: 'Нет денег', at: T1 } },
     });

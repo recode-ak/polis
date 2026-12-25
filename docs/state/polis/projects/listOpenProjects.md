@@ -12,6 +12,7 @@
 
 - → Вызывает UC: [Список компаний](../polis/listPolises.md)
 - → Работает с агрегатом: [Проект](project.md)
+- ← Вызывает UC: [Принять часть сессии](../artifacts/acceptSessionPart.md)
 
 ## Свойства
 
