@@ -65,7 +65,11 @@ describe('App: projects → polis, user', () => {
   beforeEach(async () => {
     const lead = async (uc: string, input: object) =>
       expectOk(await run(PolisModuleDef, uc, input, LEADER, day(1, 1)));
-    ({ polisId } = (await lead('registerPolis', { name: 'u7-dev' })) as {
+    ({ polisId } = (await lead('registerPolis', {
+      name: 'u7-dev',
+      leaderId: LEADER,
+      basis: 'так решили',
+    })) as {
       polisId: string;
     });
     const member = { personId: VERA, voice: false, basis: 'ведёт проект' };
@@ -345,7 +349,7 @@ describe('App: projects → polis, user', () => {
   });
 
   it('организатор другой компании — отказ говорит, чей организатор нужен', async () => {
-    const own = { name: 'open-school' };
+    const own = { name: 'open-school', leaderId: VERA, basis: 'так решили' };
     const at = day(1, 2);
     expectOk(await run(PolisModuleDef, 'registerPolis', own, VERA, at));
     const input = { polisId, name: 'Портал', result: 'Работает' };

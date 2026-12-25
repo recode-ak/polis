@@ -110,7 +110,11 @@ const accept = (polisId: string, personId: string) =>
 /** Компания Нурболата с Верой и её проект; всех спросили у сервиса. */
 async function live() {
   const app = appAt(T0);
-  const register = RegisterPolisUcDef.command({ name: 'u7-dev' });
+  const register = RegisterPolisUcDef.command({
+    name: 'u7-dev',
+    leaderId: LEADER,
+    basis: 'так решили',
+  });
   const made = expectOk(await act(app, PolisModuleDef, register));
   const { polisId } = made as { polisId: string };
   expectOk(await act(app, PolisModuleDef, accept(polisId, VERA)));
@@ -237,7 +241,11 @@ describe('App и сервис людей по HTTP', () => {
     await switchOff();
     const app = appAt(LATER);
 
-    const register = RegisterPolisUcDef.command({ name: 'open-school' });
+    const register = RegisterPolisUcDef.command({
+      name: 'open-school',
+      leaderId: VERA,
+      basis: 'так решили',
+    });
     const made = expectOk(await act(app, PolisModuleDef, register, VERA));
     const { polisId } = made as { polisId: string };
     expectOk(await act(app, PolisModuleDef, accept(polisId, LEADER), VERA));

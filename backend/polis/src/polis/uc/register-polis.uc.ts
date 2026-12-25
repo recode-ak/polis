@@ -3,9 +3,12 @@ import {
   type PolisModuleDef,
   RegisterPolisUcDef,
 } from '@polis/domain/polis';
+import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
+import { PeopleAnswer } from '@polis/kernel';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import {
   type ParsedInputOf,
+  type Trace,
   type UnitOfWork,
   UseCaseFromDef,
 } from 'dmg-core/app';
@@ -16,10 +19,15 @@ type Input = ParsedInputOf<typeof RegisterPolisUcDef>;
 /** Контекст правила `nameFree`. */
 type Loaded = { readonly name: string; readonly others: readonly PolisAr[] };
 
+/** Контекст правила `personKnown`: названные, кого сервис людей не знает. */
+type Fetched = { readonly unknown: string[] };
+
 export class RegisterPolisUc extends UseCaseFromDef<
   typeof RegisterPolisUcDef,
   PolisDeps,
-  Loaded
+  Loaded,
+  Identified,
+  Fetched
 > {
   constructor(deps: PolisDeps, module: typeof PolisModuleDef) {
     super(RegisterPolisUcDef, deps, module);
@@ -29,15 +37,26 @@ export class RegisterPolisUc extends UseCaseFromDef<
     return ok({ name, others: await this.resolve.polisRepo.findAll() });
   }
 
+  protected override async fetch(
+    { leaderId, organizerIds = [] }: Input,
+    _loaded: Loaded,
+    caller: Caller<Identified>,
+    trace: Trace,
+  ) {
+    const userIds = [...new Set([leaderId, ...organizerIds])];
+    const res = await this.call(GetUsersByIdsUcDef, { userIds }, caller, trace);
+    return PeopleAnswer.unknown(userIds, res);
+  }
+
   protected async execute(
-    { name, description }: Input,
-    _: Loaded,
+    input: Input,
+    _: Loaded & Fetched,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
-    const leaderId = this.subject(caller).uuid;
     const created = PolisAr.create(
-      { uuid: crypto.randomUUID(), name, description, leaderId },
+      { uuid: crypto.randomUUID(), ...input },
+      this.subject(caller).uuid,
       this.now(),
     );
     if (!created.ok) return created;

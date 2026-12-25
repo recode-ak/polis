@@ -11,13 +11,13 @@ const polis = (name: string, at: number, kind?: PolisKind, inside = 'корен�
   expectOk(
     PolisAr.create(
       {
-        ...{ uuid: testUuid(name), name, leaderId: VERA },
+        ...{ uuid: testUuid(name), name, leaderId: VERA, basis: 'так решили' },
         place: kind && {
           kind,
           parent: { polisId: testUuid(inside), name: inside },
-          basis: 'так решили',
         },
       },
+      VERA,
       at,
     ),
   );

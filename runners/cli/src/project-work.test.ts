@@ -32,7 +32,11 @@ afterEach(() => model.stop());
 type World = { stand: SessionStand; polis: string; school: string };
 const world = async (name: string): Promise<World> => {
   const stand = new SessionStand(dir().file(`${name}/data`), model, NOW);
-  const { polisId } = await stand.act('polis.registerPolis', { name: 'u7' });
+  const { polisId } = await stand.act('polis.registerPolis', {
+    name: 'u7',
+    leaderId: ANN,
+    basis: 'так решили',
+  });
   const polis = await stand.project(polisId, 'polis');
   return { stand, polis, school: await stand.project(polisId, 'school') };
 };

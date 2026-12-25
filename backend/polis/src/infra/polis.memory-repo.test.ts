@@ -8,7 +8,11 @@ const T0 = Date.UTC(2026, 11, 23);
 
 it('компании в памяти: данные при сборке читаются, правка видна следующему чтению', async () => {
   const input = { uuid: testUuid('polis'), name: 'Мастерская' };
-  const made = PolisAr.create({ ...input, leaderId: LEADER }, T0);
+  const made = PolisAr.create(
+    { ...input, leaderId: LEADER, basis: 'чиним' },
+    LEADER,
+    T0,
+  );
   const repo = new PolisMemoryRepo([expectOk(made)]);
 
   const polis = await repo.findByName('мастерская');

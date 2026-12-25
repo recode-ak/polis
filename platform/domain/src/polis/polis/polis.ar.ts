@@ -48,34 +48,44 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     super(PolisArDef, state, events);
   }
 
-  static create(input: CreatePolis, at: Timestamp): Result<PolisAr, never> {
-    const { uuid, name, description, leaderId, place } = input;
-    const leader = { personId: leaderId, since: at };
+  /** Автор записей — кто завёл; себя не назвал — членом не станет. */
+  static create(
+    input: CreatePolis,
+    by: string,
+    at: Timestamp,
+  ): Result<PolisAr, never> {
+    const { uuid, name, description, leaderId, basis, place } = input;
+    const group = new Set([leaderId, ...(input.organizerIds ?? [])]);
+    const days = { since: at, voiceSince: at, organizerSince: at };
     const state: PolisState = {
       ...PolisAr.newState(uuid, at),
       ...(place && { kind: place.kind, parentId: place.parent.polisId }),
       name,
       formerNames: [],
       leaderId,
-      members: [{ ...leader, voiceSince: at, organizerSince: at }],
+      members: [...group].map((personId) => ({ personId, ...days })),
       lastRecord: 0,
     };
     const registered = {
-      ...{ ...nextRecord(state, leaderId, at), name, personId: leaderId },
-      ...(place && {
-        polisKind: place.kind,
-        parent: place.parent,
-        basis: place.basis,
-      }),
+      ...{ ...nextRecord(state, by, at), name, personId: leaderId, basis },
+      ...(place && { polisKind: place.kind, parent: place.parent }),
     };
     const events: PolisEvent[] = [PolisEvents.registered.make(registered)];
     if (description !== undefined) {
       state.description = { text: description, since: at };
-      const described = nextRecord(state, leaderId, at);
+      const described = nextRecord(state, by, at);
       const was = { description: null };
       events.push(
         PolisEvents.described.make({ ...described, description, was }),
       );
+    }
+    group.delete(leaderId);
+    for (const personId of group) {
+      const about = { personId, basis };
+      const accepted = { ...nextRecord(state, by, at), ...about, voice: true };
+      const added = { ...nextRecord(state, by, at), ...about };
+      events.push(PolisEvents.accepted.make(accepted));
+      events.push(PolisEvents.organizerAdded.make(added));
     }
     return ok(new PolisAr(state, events));
   }

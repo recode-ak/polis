@@ -19,11 +19,11 @@ export const PolisEvents = EventDef.define('polis.polis', {
   registered: {
     label: 'Полис заведён',
     description:
-      'Зарегистрирована компания или заведён полис внутри другого; кто завёл — руководитель, первый организатор и первый член с голосом.',
+      'Зарегистрирована компания или заведён полис внутри другого. Человек записи — первый руководитель, автор — кто завёл; других названных организаторов говорят следующие записи.',
     payload: v.object({
       ...RecordFields,
       name: PolisFields.name,
-      personId: F.uuid('зарегистрировавшего, он же автор'),
+      personId: F.uuid('первого руководителя'),
       polisKind: v.pipe(
         v.optional(PolisKindText),
         v.description(
@@ -44,7 +44,9 @@ export const PolisEvents = EventDef.define('polis.polis', {
       ),
       basis: v.pipe(
         v.optional(PolisFields.basis),
-        v.description('Причина; есть у заведённого внутри'),
+        v.description(
+          'Зачем заведён; нет — запись прежняя, причину не называли',
+        ),
       ),
     }),
   },

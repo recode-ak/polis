@@ -135,7 +135,11 @@ beforeEach(async () => {
   now = NOW;
   model = new ModelServer();
   spec = model.spec();
-  const { polisId } = await act('polis.registerPolis', { name: 'u7' });
+  const { polisId } = await act('polis.registerPolis', {
+    name: 'u7',
+    leaderId: ANN,
+    basis: 'так решили',
+  });
   polis = await project(polisId, 'polis');
   school = await project(polisId, 'school');
 });

@@ -29,7 +29,10 @@ beforeEach(async () => {
       person({ uuid: VERA, name: 'Вера', telegramId: 3 }),
     ],
   });
-  const input = { name: 'Мастерская', description: 'Чиним мебель' };
+  const input = {
+    ...{ name: 'Мастерская', description: 'Чиним мебель' },
+    ...{ leaderId: ANNA, basis: 'Пример' },
+  };
   const made = await service.act(ANNA, 'registerPolis', input);
   ({ polisId } = made as { polisId: string });
 });

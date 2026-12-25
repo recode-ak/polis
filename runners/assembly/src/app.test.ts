@@ -143,7 +143,13 @@ describe('App: polis → user', () => {
   ) =>
     app.dispatchByName<typeof RegisterPolisUcDef>(
       PolisModuleDef.name,
-      { uc: RegisterPolisUcDef.name, input: input as { name: string } },
+      {
+        uc: RegisterPolisUcDef.name,
+        input: {
+          ...{ leaderId: USER, basis: 'так решили' },
+          ...(input as { name: string }),
+        },
+      },
       caller,
       CLI,
     );
@@ -179,7 +185,7 @@ describe('App: polis → user', () => {
         module: 'polis',
         kind: 'useCase',
         caller: { kind: 'user', subjectId: USER },
-        input: { name: 'u7-dev' },
+        input: { name: 'u7-dev', leaderId: USER, basis: 'так решили' },
         result: { ok: true, output: { polisId } },
         writes: [
           expect.objectContaining({ aggregate: 'polis', uuid: polisId }),
@@ -220,7 +226,10 @@ describe('App: polis → user', () => {
     expect<unknown>(expectOk(history)).toEqual({
       object: 'polis',
       records: [
-        { no: 1, kind: 'registered', at, by, person: by, name: 'u7-dev' },
+        {
+          ...{ no: 1, kind: 'registered', at, by, person: by, name: 'u7-dev' },
+          basis: { text: 'так решили', at },
+        },
         { no: 2, ...path, voicePath: first, was: { voicePath: null } },
         { no: 3, ...path, voicePath: second, was: { voicePath: first } },
       ],
@@ -259,7 +268,10 @@ describe('App: путь людей в компании', () => {
 
   let polisId: string;
   beforeEach(async () => {
-    const input = { name: 'u7-dev', description: 'Живём как полис' };
+    const input = {
+      ...{ name: 'u7-dev', description: 'Живём как полис' },
+      ...{ leaderId: USER, basis: 'так решили' },
+    };
     const res = await run('registerPolis', input, USER, T0);
     polisId = (expectOk(res) as { polisId: string }).polisId;
   });
@@ -347,7 +359,10 @@ describe('App: путь людей в компании', () => {
     const described = { description: 'Живём как полис' };
     const said = (text: string, at: number) => ({ basis: { text, at } });
     expect(await history()).toEqual([
-      { no: 1, kind: 'registered', at: T0, by, person: leader, name: 'u7-dev' },
+      {
+        ...{ no: 1, kind: 'registered', at: T0, by, person: leader },
+        ...{ name: 'u7-dev', ...said('так решили', T0) },
+      },
       {
         ...{ no: 2, kind: 'described', at: T0, by },
         ...{ ...described, was: { description: null } },
@@ -447,7 +462,7 @@ describe('App: путь людей в компании', () => {
     );
     const taken = await run(
       'registerPolis',
-      { name: 'U7-dev' },
+      { name: 'U7-dev', leaderId: VERA, basis: 'так решили' },
       VERA,
       day(1, 2),
     );

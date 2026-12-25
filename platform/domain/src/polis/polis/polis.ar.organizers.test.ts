@@ -19,7 +19,11 @@ const about = (personId: string, basis = 'так решили') => ({ personId, 
 /** Компания Армана; Вера — член с голосом, Марат — без. Записи 1–3. */
 const company = () => {
   const polis = expectOk(
-    PolisAr.create({ uuid: ID, name: 'u7-dev', leaderId: ARMAN }, T0),
+    PolisAr.create(
+      { uuid: ID, name: 'u7-dev', ...{ leaderId: ARMAN, basis: 'код' } },
+      ARMAN,
+      T0,
+    ),
   );
   expectOk(polis.accept({ ...about(VERA), voice: true }, ARMAN, T0));
   expectOk(polis.accept({ ...about(MARAT), voice: false }, ARMAN, T0));

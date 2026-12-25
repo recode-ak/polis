@@ -19,7 +19,11 @@ describe('createPolisModule', () => {
     });
 
     const res = await module.dispatch(
-      RegisterPolisUcDef.command({ name: 'u7-dev' }),
+      RegisterPolisUcDef.command({
+        name: 'u7-dev',
+        leaderId: LEADER,
+        basis: 'так решили',
+      }),
       as(LEADER),
       TEST_TRACE,
     );

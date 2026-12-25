@@ -135,7 +135,11 @@ describe('запуск и остановка', () => {
   it.each(['SIGTERM', 'SIGINT'] as const)(
     'адрес и число компаний; %s — код 0',
     async (signal) => {
-      await seed('polis', 'registerPolis', { name: 'u7-dev' });
+      await seed('polis', 'registerPolis', {
+        name: 'u7-dev',
+        leaderId: ANNA,
+        basis: 'так решили',
+      });
       const { proc, line, url } = await start();
 
       expect(line.trim()).toBe(`open-polis: ${url}, компаний — 1`);
@@ -179,7 +183,11 @@ describe('запуск и остановка', () => {
   it(
     'начатый запрос доработан: ответ пришёл, потом выход; копия людей — своя',
     async () => {
-      const { polisId } = await seed('polis', 'registerPolis', { name: 'u7' });
+      const { polisId } = await seed('polis', 'registerPolis', {
+        name: 'u7',
+        leaderId: ANNA,
+        basis: 'так решили',
+      });
       const { service, asked, answer } = slowPeople();
       try {
         const vars = {
@@ -345,7 +353,7 @@ describe('команда рядом с сервисом', () => {
     'команды разом: каждая видит запись прежней, сервис отвечает новое',
     async () => {
       const { polisId } = await seed('polis', 'registerPolis', {
-        name: 'u7-dev',
+        ...{ name: 'u7-dev', leaderId: ANNA, basis: 'так решили' },
       });
       const project = { polisId, result: 'Работает', managerId: ANNA };
       const made = [];
@@ -367,7 +375,7 @@ describe('команда рядом с сервисом', () => {
       lock.run('BEGIN EXCLUSIVE');
       const same = (address: string, inputs: object[]) =>
         inputs.map((input) => call(address, input));
-      const bakery = { name: 'Пекарня' };
+      const bakery = { name: 'Пекарня', leaderId: ANNA, basis: 'так решили' };
       const register = same('polis.registerPolis', [bakery, bakery]);
       const till = { ...project, name: 'Касса' };
       const create = same('projects.createProject', [till, till]);

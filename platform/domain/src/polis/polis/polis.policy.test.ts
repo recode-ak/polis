@@ -6,14 +6,22 @@ import { PolisPolicy } from './polis.policy';
 
 const LEADER = testUuid('nurbolat');
 const polis = expectOk(
-  PolisAr.create({ uuid: testUuid('p'), name: 'u7-dev', leaderId: LEADER }, 0),
+  PolisAr.create(
+    { uuid: testUuid('p'), name: 'u7-dev', leaderId: LEADER, basis: 'код' },
+    LEADER,
+    0,
+  ),
 );
 const { canCorrect, canLeave, canOrganize } = PolisPolicy.rules;
 
 describe('PolisPolicy.canOrganize', () => {
   const [VERA, OLEG] = [testUuid('vera'), testUuid('oleg')];
   const led = expectOk(
-    PolisAr.create({ uuid: testUuid('o'), name: 'o', leaderId: LEADER }, 0),
+    PolisAr.create(
+      { uuid: testUuid('o'), name: 'o', leaderId: LEADER, basis: 'код' },
+      LEADER,
+      0,
+    ),
   );
   for (const personId of [VERA, OLEG]) {
     const member = { personId, voice: true, basis: 'дизайн' };
@@ -50,7 +58,11 @@ describe('PolisPolicy.canOrganize', () => {
 describe('PolisPolicy.canLeave', () => {
   const VERA = testUuid('vera');
   const joined = expectOk(
-    PolisAr.create({ uuid: testUuid('q'), name: 'q', leaderId: LEADER }, 0),
+    PolisAr.create(
+      { uuid: testUuid('q'), name: 'q', leaderId: LEADER, basis: 'код' },
+      LEADER,
+      0,
+    ),
   );
   const vera = { personId: VERA, voice: false, basis: 'дизайн' };
   expectOk(joined.accept(vera, LEADER, 1));

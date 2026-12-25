@@ -134,13 +134,14 @@ export class CompanyExamples {
       if (res.ok) return res.value;
       throw badExample(name, `${field} — ${res.error.code}`);
     };
-    const input = { uuid: polisId, name, description, leaderId: by };
-    const polis = must(PolisAr.create(input, at), 'name');
+    const basis = 'Пример';
+    const input = { uuid: polisId, name, description, leaderId: by, basis };
+    const polis = must(PolisAr.create(input, by, at), 'name');
     if (voicePath !== undefined) {
       must(polis.setVoicePath(voicePath, by, at), 'voicePath');
     }
     for (const [i, { personId, voice, organizer }] of members.entries()) {
-      const about = { personId, basis: 'Пример' };
+      const about = { personId, basis };
       const field = `members.${i}.personId`;
       must(polis.accept({ ...about, voice }, by, at), field);
       if (organizer) must(polis.addOrganizer(about, by, at), field);

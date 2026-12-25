@@ -7,7 +7,13 @@ const VERA = testUuid('vera');
 const { nameFree, personKnown, placeAllowed } = PolisRules.rules;
 
 const polis = (name: string) =>
-  expectOk(PolisAr.create({ uuid: testUuid(name), name, leaderId: VERA }, 0));
+  expectOk(
+    PolisAr.create(
+      { uuid: testUuid(name), name, leaderId: VERA, basis: 'так решили' },
+      VERA,
+      0,
+    ),
+  );
 
 describe('PolisRules.nameFree', () => {
   const others = [polis('gis-expert'), polis('u7-dev')];
@@ -36,9 +42,11 @@ describe('PolisRules.nameFree', () => {
 describe('PolisRules.placeAllowed', () => {
   const parentOf = (kind: 'project' | 'department' | 'company') => {
     const parent = { polisId: testUuid('root'), name: 'gis-expert' };
-    const place = { kind, parent, basis: 'так решили' };
-    const input = { uuid: testUuid(kind), name: kind, leaderId: VERA, place };
-    return expectOk(PolisAr.create(input, 0));
+    const input = {
+      ...{ uuid: testUuid(kind), name: kind, leaderId: VERA },
+      ...{ basis: 'так решили', place: { kind, parent } },
+    };
+    return expectOk(PolisAr.create(input, VERA, 0));
   };
   const company = polis('u7-dev');
   const [project, department] = [parentOf('project'), parentOf('department')];

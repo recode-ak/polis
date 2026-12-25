@@ -60,7 +60,13 @@ const list = async (app: App) => {
 describe('каталог занят другим', () => {
   it('чтение отвечает сразу, действие ждёт и исполняется, когда отпустили', async () => {
     const app = newApp();
-    expectOk(await act(app, PolisModuleDef, 'registerPolis', { name: 'u7' }));
+    expectOk(
+      await act(app, PolisModuleDef, 'registerPolis', {
+        name: 'u7',
+        leaderId: LEADER,
+        basis: 'так решили',
+      }),
+    );
     const entered = Promise.withResolvers<void>();
     const finish = Promise.withResolvers<void>();
     const other = new DataLock(dir().path).run(async () => {
@@ -70,7 +76,11 @@ describe('каталог занят другим', () => {
     });
     await entered.promise;
 
-    const second = act(app, PolisModuleDef, 'registerPolis', { name: 'dev' });
+    const second = act(app, PolisModuleDef, 'registerPolis', {
+      name: 'dev',
+      leaderId: LEADER,
+      basis: 'так решили',
+    });
     // Незнакомая операция данных не трогает — ждать ей нечего.
     expectErr(
       await act(app, PolisModuleDef, 'dropPolis', {}),
@@ -90,7 +100,11 @@ it('не дождалось — DATA_BUSY, в логе какое действи
   const logger = new MemoryLogger();
   const app = newApp(logger);
   const register = (name: string) =>
-    act(app, PolisModuleDef, 'registerPolis', { name });
+    act(app, PolisModuleDef, 'registerPolis', {
+      name,
+      leaderId: LEADER,
+      basis: 'так решили',
+    });
   expectOk(await register('u7'));
   expectErr(await register('u7'), 'POLIS_NAME_TAKEN');
   expect(logger.records).toEqual([]);
@@ -125,7 +139,11 @@ describe('два действия разом', () => {
   let polisId: string;
   let projects: string[];
   const register = (name: string) =>
-    act(app, PolisModuleDef, 'registerPolis', { name });
+    act(app, PolisModuleDef, 'registerPolis', {
+      name,
+      leaderId: LEADER,
+      basis: 'так решили',
+    });
   const create = (name: string) =>
     act(app, ProjectsModuleDef, 'createProject', {
       polisId,
@@ -188,7 +206,11 @@ describe('два действия разом', () => {
 
     const results = await Promise.all(
       names.map((name) =>
-        act(newApp(), PolisModuleDef, 'registerPolis', { name }),
+        act(newApp(), PolisModuleDef, 'registerPolis', {
+          name,
+          leaderId: LEADER,
+          basis: 'так решили',
+        }),
       ),
     );
 
@@ -201,7 +223,13 @@ describe('App.checkData', () => {
   it('число компаний; пустой каталог — 0', async () => {
     const app = newApp();
     expect(await app.checkData()).toBe(0);
-    expectOk(await act(app, PolisModuleDef, 'registerPolis', { name: 'u7' }));
+    expectOk(
+      await act(app, PolisModuleDef, 'registerPolis', {
+        name: 'u7',
+        leaderId: LEADER,
+        basis: 'так решили',
+      }),
+    );
     expect(await app.checkData()).toBe(1);
   });
 

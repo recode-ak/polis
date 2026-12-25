@@ -129,7 +129,7 @@ const PROJECT_STEPS: readonly Step[] = [
 
 const register = async (input: object = {}) => {
   const res = await run(PolisModuleDef, 'registerPolis', {
-    name: 'u7-dev',
+    ...{ name: 'u7-dev', leaderId: LEADER, basis: 'так решили' },
     ...input,
   });
   return (expectOk(res) as { polisId: string }).polisId;
@@ -220,7 +220,7 @@ describe('App: файл событий', () => {
         uuid,
         objectId: polisId,
         event: 'polis.polis.registered',
-        ...{ no: 1, at: T0, by, name: 'u7-dev', personId: LEADER },
+        ...{ no: 1, at: T0, by, name: 'u7-dev', personId: LEADER, basis },
       },
       {
         uuid,

@@ -103,3 +103,15 @@ export const PolisInputFields = {
   basis: TextLimits.line(PolisFields.basis),
   leaderBasis: TextLimits.block(PolisFields.leaderBasis),
 };
+
+/** Зачем заводят полис и кто его ведёт — во входе обеих операций. */
+export const FoundingFields = {
+  basis: PolisInputFields.basis,
+  leaderId: F.uuid('руководителя'),
+  organizerIds: v.pipe(
+    v.optional(v.array(F.uuid('организатора'))),
+    v.description(
+      'Другие организаторы, сразу с голосом; повтор и сам руководитель — не в счёт',
+    ),
+  ),
+};

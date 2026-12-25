@@ -11,8 +11,11 @@ const T2 = Date.UTC(2027, 2, 1);
 const T3 = Date.UTC(2027, 3, 1);
 
 const create = (description?: string) => {
-  const input = { uuid: testUuid('polis'), name: 'u7-dev', leaderId: LEADER };
-  const polis = expectOk(PolisAr.create({ ...input, description }, T0));
+  const input = {
+    ...{ uuid: testUuid('polis'), name: 'u7-dev', leaderId: LEADER },
+    ...{ basis: 'делаем приложения', description },
+  };
+  const polis = expectOk(PolisAr.create(input, LEADER, T0));
   polis.pullEvents();
   return polis;
 };
@@ -58,6 +61,7 @@ describe('PolisAr.rename', () => {
       true,
       false,
     ]);
+    expect(polis.snapshot().formerNames).toEqual(['u7-dev', 'u7']);
   });
 });
 

@@ -16,7 +16,9 @@ const T0 = Date.UTC(2026, 11, 23);
 const [U1, U2] = [testUuid(1), testUuid(2)];
 
 const create = (uuid: string, name = 'u7-dev') =>
-  expectOk(PolisAr.create({ uuid, name, leaderId: LEADER }, T0));
+  expectOk(
+    PolisAr.create({ uuid, name, leaderId: LEADER, basis: 'код' }, LEADER, T0),
+  );
 
 const renamed = create(U1);
 expectOk(renamed.rename('u7', LEADER, T0));

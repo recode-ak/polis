@@ -178,7 +178,11 @@ describe('RunnerCli: call', () => {
 
   it('--input-file — вход из файла: ответ тот же, что у --input', async () => {
     const path = join(dir, 'input.json');
-    const input = JSON.stringify({ name: 'u7-dev' });
+    const input = JSON.stringify({
+      name: 'u7-dev',
+      leaderId: USER,
+      basis: 'так решили',
+    });
     writeFileSync(path, input);
     const call = ['call', 'polis.registerPolis', '--user', USER];
 

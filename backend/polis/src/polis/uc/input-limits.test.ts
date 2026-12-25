@@ -16,6 +16,7 @@ const BLOCK = 4000;
 const TEXTS: Readonly<Record<string, number>> = {
   'registerPolis.name': LINE,
   'registerPolis.description': BLOCK,
+  'registerPolis.basis': LINE,
   'describePolis.description': BLOCK,
   'renamePolis.name': LINE,
   'setVoicePath.text': BLOCK,
@@ -95,7 +96,11 @@ describe('пределы длины во входе действий «Поли�
     const module = createPolisModule(stand.deps);
 
     const res = await module.dispatch(
-      RegisterPolisUcDef.command({ name: 'я'.repeat(LINE + 1) }),
+      RegisterPolisUcDef.command({
+        name: 'я'.repeat(LINE + 1),
+        leaderId: LEADER,
+        basis: 'так решили',
+      }),
       as(LEADER),
       TEST_TRACE,
     );

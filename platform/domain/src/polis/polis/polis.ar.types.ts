@@ -1,21 +1,24 @@
 import type { Timestamp } from 'dmg-core';
 import type { PolisKind } from './polis.state';
 
-/** Место заведённого внутри: кто он, внутри кого и зачем. */
+/** Место заведённого внутри: кто он и внутри кого. */
 export type PolisPlace = {
   readonly kind: PolisKind;
   /** Имя — на день заведения: оно остаётся в записи. */
   readonly parent: { readonly polisId: string; readonly name: string };
-  readonly basis: string;
 };
 
-/** Вход регистрации. */
+/** Что называют, когда заводят полис. */
 export type CreatePolis = {
   readonly uuid: string;
   readonly name: string;
   readonly description?: string;
-  /** Кто регистрирует: он руководитель, первый организатор и член с голосом. */
+  /** Руководитель: он же организатор и член с голосом. */
   readonly leaderId: string;
+  /** Другие организаторы, сразу с голосом; повтор и руководитель не в счёт. */
+  readonly organizerIds?: readonly string[];
+  /** Зачем заводят. */
+  readonly basis: string;
   /** Нет — компания, что стоит сама. */
   readonly place?: PolisPlace;
 };
