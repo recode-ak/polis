@@ -156,7 +156,11 @@ beforeEach(async () => {
   });
   startApp();
   startProxy();
-  ({ polisId = '' } = await act('polis', 'registerPolis', { name: 'u7' }));
+  ({ polisId = '' } = await act('polis', 'registerPolis', {
+    name: 'u7',
+    leaderId: ANN,
+    basis: 'так решили',
+  }));
   const plan = { polisId, name: 'polis', result: 'Есть', managerId: ANN };
   ({ projectId = '' } = await act('projects', 'createProject', plan));
   for (const name of ['polis', 'alien', 'tree']) {

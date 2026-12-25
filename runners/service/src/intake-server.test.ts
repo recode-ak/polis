@@ -202,7 +202,11 @@ describe('открытые проекты по ключу', () => {
   };
 
   it('ответ операции: имя и непринятые стадии — любому, у кого ключ', async () => {
-    const { polisId } = await act('polis', 'registerPolis', { name: 'u7' });
+    const { polisId } = await act('polis', 'registerPolis', {
+      name: 'u7',
+      leaderId: ANN,
+      basis: 'так решили',
+    });
     const plan = { polisId, name: 'завод', result: 'Есть', managerId: ANN };
     const { projectId } = await act('projects', 'createProject', plan);
     const stage = { projectId, name: 'Цех', result: 'Есть', check: 'Видно' };

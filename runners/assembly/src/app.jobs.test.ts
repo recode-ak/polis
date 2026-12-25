@@ -68,7 +68,11 @@ it('модель думает — запись другого куска её н
         testTrace(),
       ),
     ) as Record<string, string>;
-  const { polisId } = await act('polis', 'registerPolis', { name: 'u7' });
+  const { polisId } = await act('polis', 'registerPolis', {
+    name: 'u7',
+    leaderId: ANN,
+    basis: 'так решили',
+  });
   const plan = { polisId, name: 'Портал', result: 'Есть', managerId: ANN };
   const { projectId = '' } = await act('projects', 'createProject', plan);
   /** Сессия с одной репликой; тронула файл — её отдадут модели. */

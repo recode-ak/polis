@@ -36,6 +36,8 @@ describe('GetPolisUc', () => {
     expect(expectOk(await get({ polisId: POLIS }))).toEqual({
       polisId: POLIS,
       name: 'u7-dev',
+      kind: 'company',
+      inside: [],
       description: { text: 'Приложения', since: T0 },
       since: T0,
       leader,
@@ -53,7 +55,7 @@ describe('GetPolisUc', () => {
     });
   });
 
-  it('организаторы — с днём, и без голоса; у прочих поля нет; руководитель — новый', async () => {
+  it('организаторы — с днём; у прочих поля нет; руководитель — новый', async () => {
     const polis = stand.seedOrganized();
     const change = { personId: MARAT, basis: 'решили' };
     expectOk(polis.changeLeader(change, VERA, T1));
@@ -108,6 +110,101 @@ describe('GetPolisUc', () => {
     expect(new Set(asked)).toEqual(new Set([LEADER, OLEG]));
   });
 
+  it('у вложенного — вид и родитель под нынешним именем', async () => {
+    const parent = stand.seed();
+    stand.seedInside('школа', 'project');
+    expectOk(parent.rename('u7', LEADER, T1));
+    stand.repo.seed(parent.snapshot());
+
+    const school = expectOk(await get({ polisId: testUuid('школа') }));
+
+    expect(school).toMatchObject({
+      kind: 'project',
+      parent: { polisId: POLIS, name: 'u7' },
+    });
+  });
+
+  it('по имени — только стоящая сама: вложенный с этим именем не найден', async () => {
+    stand.seedInside('u7-dev', 'project', {
+      ...{ polisId: testUuid('gis'), name: 'gis-expert' },
+    });
+    expectErr(await get({ name: 'u7-dev' }), 'POLIS_NOT_FOUND');
+    stand.seed();
+    expect(expectOk(await get({ name: 'u7-dev' })).polisId).toBe(POLIS);
+  });
+
+  describe('кто внутри', () => {
+    /** u7-dev: отдел Веры, в нём группа; дочерняя компания, в ней цех. */
+    beforeEach(() => {
+      stand.seed();
+      const child = (name: string) => ({ polisId: testUuid(name), name });
+      const design = stand.seedInside('отдел', 'department');
+      const vera = { personId: VERA, voice: false, basis: 'дизайн' };
+      expectOk(design.accept(vera, LEADER, T1));
+      stand.repo.seed(design.snapshot());
+      stand.seedInside('группа', 'project', child('отдел'));
+      stand.seedInside('дочерняя', 'company');
+      const shop = stand.seedInside('цех', 'department', child('дочерняя'));
+      const oleg = { personId: OLEG, voice: false, basis: 'код' };
+      expectOk(shop.accept(oleg, LEADER, T1));
+      stand.repo.seed(shop.snapshot());
+    });
+
+    const shown = (polis: {
+      inside: { name: string; members?: { person: object }[] }[];
+    }) =>
+      polis.inside.map(({ name, members }) => [
+        name,
+        members?.map(({ person }) => person),
+      ]);
+    const nurbolat = { personId: LEADER, name: 'Нурболат' };
+    const vera = { personId: VERA, name: 'Вера' };
+
+    it('люди отделов и проектов — под своим полисом, компании — без людей; среди членов их нет', async () => {
+      const polis = expectOk(await get({ polisId: POLIS }));
+
+      expect(shown(polis)).toEqual([
+        ['отдел', [nurbolat, vera]],
+        ['группа', [nurbolat]],
+        ['дочерняя', undefined],
+      ]);
+      expect(polis.inside[0]).toEqual({
+        ...{ polisId: testUuid('отдел'), name: 'отдел', kind: 'department' },
+        parentId: POLIS,
+        members: [
+          {
+            ...{ person: nurbolat, since: T0, voice: true, voiceSince: T0 },
+            organizerSince: T0,
+          },
+          { person: vera, since: T1, voice: false },
+        ],
+      });
+      expect(polis.inside[2]).not.toHaveProperty('members');
+      expect(polis.members.map(({ person }) => person)).toEqual([nurbolat]);
+    });
+
+    it('nested — и люди вложенной компании, и всё внутри неё; по имени — так же', async () => {
+      const polis = expectOk(await get({ polisId: POLIS, nested: true }));
+
+      expect(shown(polis)).toEqual([
+        ['отдел', [nurbolat, vera]],
+        ['группа', [nurbolat]],
+        ['дочерняя', [nurbolat]],
+        ['цех', [nurbolat, { personId: OLEG }]],
+      ]);
+      const named = await get({ name: 'u7-dev', nested: true });
+      expect(expectOk(named)).toEqual(polis);
+    });
+
+    it('nested: false — то же, что не назвать; не флаг — отказ', async () => {
+      const silent = expectOk(await get({ polisId: POLIS }));
+      const said = expectOk(await get({ polisId: POLIS, nested: false }));
+      expect(said).toEqual(silent);
+      const wrong = { polisId: POLIS, nested: 'да' } as never;
+      expectErr(await get(wrong), 'INPUT_VALIDATION');
+    });
+  });
+
   it('пустое имя — нужен текст', async () => {
     for (const name of ['', '   ']) {
       const res = await get({ name });
@@ -131,7 +228,8 @@ describe('GetPolisUc', () => {
 
   it('нет компании — POLIS_NOT_FOUND с тем, что искали', async () => {
     for (const input of [{ polisId: testUuid('missing') }, { name: 'нет' }]) {
-      const error = expectErr(await get(input), 'POLIS_NOT_FOUND');
+      const asked = { ...input, nested: true };
+      const error = expectErr(await get(asked), 'POLIS_NOT_FOUND');
       expect(error.payload).toEqual(input);
     }
   });

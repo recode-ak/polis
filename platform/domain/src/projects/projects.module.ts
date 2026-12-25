@@ -68,6 +68,7 @@ import {
   ExternalSubmitStageUcDef,
   SubmitStageUcDef,
 } from './project/uc/submit-stage.uc';
+import { TransferProjectUcDef } from './project/uc/transfer-project.uc';
 // gen:defs:imports
 
 export const ProjectsModuleDef = ModuleDef.define({
@@ -88,6 +89,7 @@ export const ProjectsModuleDef = ModuleDef.define({
     CreateProjectUcDef,
     ChangeProjectUcDef,
     AssignManagerUcDef,
+    TransferProjectUcDef,
     CompleteProjectUcDef,
     StopProjectUcDef,
     AddStageUcDef,

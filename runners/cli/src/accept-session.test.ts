@@ -91,7 +91,11 @@ async function project(polisId: string, name: string) {
 beforeEach(async () => {
   logger = new MemoryLogger();
   now = NOW;
-  const company = await call('polis.registerPolis', { name: 'u7' });
+  const company = await call('polis.registerPolis', {
+    name: 'u7',
+    leaderId: ANN,
+    basis: 'так решили',
+  });
   const { polisId } = company.value;
   polis = await project(polisId, 'polis');
   school = await project(polisId, 'school');

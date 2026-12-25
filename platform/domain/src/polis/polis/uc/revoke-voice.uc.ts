@@ -11,7 +11,7 @@ export const RevokeVoiceUcDef = UseCaseDef.define({
   name: 'revokeVoice',
   label: 'Снять голос',
   description:
-    'Снимает голос; человек остаётся членом, а организатор — организатором. У руководителя голос не снять: сначала передают руководство. Основание, день и автор видны всем и остаются в истории.',
+    'Снимает голос; человек остаётся членом. У организатора голос не снять: сначала его выводят из организаторов, а руководитель до этого передаёт руководство. Основание, день и автор видны всем и остаются в истории.',
   type: 'command',
   aggregate: PolisArDef,
   callers: ['user', 'system'],
@@ -27,6 +27,7 @@ export const RevokeVoiceUcDef = UseCaseDef.define({
     PolisErrors.NOT_FOUND,
     PolisErrors.LEADER_PROTECTED,
     PolisErrors.NOT_MEMBER,
+    PolisErrors.ORGANIZER_NEEDS_VOICE,
     PolisErrors.VOICE_ABSENT,
   ],
   emits: [PolisEvents.voiceRevoked],

@@ -65,7 +65,11 @@ beforeEach(async () => {
     expectOk(
       await app.dispatchByName(module, { uc, input }, anna, testTrace()),
     );
-  const made = await act('polis', 'registerPolis', { name: 'u7-dev' });
+  const made = await act('polis', 'registerPolis', {
+    name: 'u7-dev',
+    leaderId: ANNA,
+    basis: 'так решили',
+  });
   ({ polisId } = made as { polisId: string });
   const member = { personId: BORIS, voice: false, basis: 'дизайн' };
   await act('polis', 'acceptMember', { polisId, ...member });
@@ -281,6 +285,7 @@ describe('сервис людей молчит — компания без им�
 describe('не открыто', () => {
   it.each([
     ['запись', 'polis', 'registerPolis', { name: 'Чужая' }],
+    ['передать проект', 'projects', 'transferProject', {}],
     ['открытые проекты', 'projects', 'listOpenProjects', {}],
     ['чей репозиторий', 'projects', 'findProjectsByRepos', { repos: [] }],
     ['скрыть запись', 'labor', 'hideWork', {}],

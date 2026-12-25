@@ -36,14 +36,14 @@ export const ProjectErrors = ErrorDef.define('PROJECT', {
     kind: 'conflict',
     label: 'Имя занято',
     description:
-      'Имя стоит или стояло у другого проекта этой компании, и у закрытого. Регистр и лишние пробелы не в счёт.',
+      'Имя стоит или стояло у другого проекта этой компании, и у закрытого; при передаче — той, куда передают. Регистр и лишние пробелы не в счёт.',
     payload: v.object({ name: ProjectFields.name }),
   },
   MANAGER_NOT_MEMBER: {
     kind: 'conflict',
     label: 'Вести проект может только член компании',
     description:
-      'Человек, которого назвали руководителем проекта, сейчас не член компании.',
+      'Человек, который должен вести проект, сейчас не член этой компании; при передаче — той, куда передают.',
     payload: v.object({ managerId: ProjectFields.managerId }),
   },
   STAGE_NOT_FOUND: {

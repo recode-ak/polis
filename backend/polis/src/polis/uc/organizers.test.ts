@@ -2,7 +2,15 @@ import { beforeEach, describe, expect, it } from 'bun:test';
 import { PolisModuleDef } from '@polis/domain/polis';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { createPolisModule } from '../../polis.module';
-import { as, MARAT, OLEG, POLIS, PolisUcStand, VERA } from './polis-uc.fixture';
+import {
+  as,
+  DANA,
+  MARAT,
+  OLEG,
+  POLIS,
+  PolisUcStand,
+  VERA,
+} from './polis-uc.fixture';
 
 // Организатор ведёт компанию наравне с руководителем. Что делает каждое
 // действие — в его тесте, здесь — кто вправе.
@@ -13,11 +21,15 @@ const RULE = 'canOrganize';
 
 /** Вход каждого действия организатора; Марат — второй организатор. */
 const INPUTS: Readonly<Record<string, object>> = {
+  foundPolis: {
+    ...{ parentId: POLIS, kind: 'project', name: 'U7 School' },
+    ...{ leaderId: NEW, basis },
+  },
   renamePolis: { name: 'u7' },
   describePolis: { description: 'Живём как полис' },
   setVoicePath: { text: 'Сдать стадию.' },
   acceptMember: { personId: NEW, voice: false, basis },
-  grantVoice: { personId: VERA, basis },
+  grantVoice: { personId: DANA, basis },
   revokeVoice: { personId: OLEG, basis },
   excludeMember: { personId: OLEG, basis },
   addOrganizer: { personId: OLEG, basis },
@@ -34,15 +46,21 @@ let stand: PolisUcStand;
 beforeEach(() => {
   stand = new PolisUcStand();
   stand.know({ [NEW]: 'Сауле' });
-  stand.seedOrganized();
+  stand.seedWithDana();
 });
 
-const act = (uc: string, by: string) =>
-  createPolisModule(stand.deps).dispatch(
-    { uc, input: { polisId: POLIS, ...INPUTS[uc] } } as never,
+/** Заводят внутри компании — она родитель; прочее — о ней самой. */
+const act = (uc: string, by: string) => {
+  const input = {
+    ...(uc !== 'foundPolis' && { polisId: POLIS }),
+    ...INPUTS[uc],
+  };
+  return createPolisModule(stand.deps).dispatch(
+    { uc, input } as never,
     as(by),
     TEST_TRACE,
   );
+};
 
 describe('действия организатора компании', () => {
   it('все действия, кроме регистрации, выхода и правки своих слов', () => {
@@ -58,7 +76,7 @@ describe('действия организатора компании', () => {
   });
 
   it.each(ACTIONS)(
-    '%s: организатор без голоса — можно, автор — он',
+    '%s: организатор, не руководитель, — можно, автор — он',
     async (uc) => {
       expectOk(await act(uc, VERA));
       expect(stand.ctx.published).toMatchObject([{ payload: { by: VERA } }]);

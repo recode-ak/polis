@@ -15,7 +15,7 @@ const workshop = company({
   leader: { personId: ANNA, name: 'Анна' },
   members: [
     { personId: BORIS, name: 'Борис', voice: true },
-    { personId: VERA, voice: false, organizer: true },
+    { personId: VERA, voice: true, organizer: true },
   ],
 });
 const bakery = company({
@@ -35,6 +35,8 @@ describe('polis({ companies }) — компания в памяти', () => {
     expect(polis).toStrictEqual({
       polisId: POLIS,
       name: 'Мастерская',
+      kind: 'company',
+      inside: [],
       since: TEST_NOW,
       leader: { personId: ANNA, name: 'Анна' },
       members: [
@@ -54,7 +56,8 @@ describe('polis({ companies }) — компания в памяти', () => {
         {
           person: { personId: VERA },
           since: TEST_NOW,
-          voice: false,
+          voice: true,
+          voiceSince: TEST_NOW,
           organizerSince: TEST_NOW,
         },
       ],
@@ -86,8 +89,34 @@ describe('polis({ companies }) — компания в памяти', () => {
     expect(app.published).toEqual([]);
     expect(list.map(({ name, withVoice }) => [name, withVoice])).toEqual([
       ['Пекарня', 1],
-      ['Мастерская', 2],
+      ['Мастерская', 3],
     ]);
+  });
+
+  it('полис внутри: у него — вид и родитель, у компании — он с людьми; по имени не находится', async () => {
+    const polisId = testUuid('school');
+    const school = company({
+      ...{ polisId, name: 'Школа', kind: 'project', parentId: POLIS },
+      leader: { personId: VERA },
+    });
+    const app = consumer({ companies: [workshop, school] });
+
+    expect(expectOk(await app.polis({ polisId }))).toMatchObject({
+      kind: 'project',
+      parent: { polisId: POLIS, name: 'Мастерская' },
+    });
+    const { inside } = expectOk(await app.polis({ polisId: POLIS }));
+    expect(inside).toMatchObject([
+      {
+        ...{ polisId, name: 'Школа', kind: 'project', parentId: POLIS },
+        members: [{ person: { personId: VERA } }],
+      },
+    ]);
+    expect(expectOk(await app.list())).toMatchObject([
+      { kind: 'company' },
+      { kind: 'project', parentId: POLIS },
+    ]);
+    expectErr(await app.polis({ name: 'Школа' }), 'POLIS_NOT_FOUND');
   });
 
   it('компании нет — POLIS_NOT_FOUND, истории — HISTORY_NOT_FOUND, а не «недоступен»', async () => {
@@ -117,5 +146,10 @@ describe('polis({ companies }) — компания в памяти', () => {
     );
     const twins = { companies: [workshop, workshop] };
     expect(() => consumer(twins)).toThrow('open-polis: негодный пример');
+    const members = [{ personId: VERA, voice: false, organizer: true }];
+    const mute = company({ ...workshop, members });
+    expect(() => consumer({ companies: [mute] })).toThrow(
+      'members.0.organizer — POLIS_ORGANIZER_NEEDS_VOICE: Организатору нужен голос',
+    );
   });
 });

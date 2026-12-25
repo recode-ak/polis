@@ -11,8 +11,8 @@
 ## Связи
 
 - → Публикует: [Человек вышел](events.md#polis/left)
-- → Отказывает ошибкой: [Руководитель не может выйти](errors.md#polis/POLIS_LEADER_CANNOT_LEAVE), [Компании нет](errors.md#polis/POLIS_NOT_FOUND)
-- → Работает с агрегатом: [Компания](polis.md)
+- → Отказывает ошибкой: [Руководитель не может выйти](errors.md#polis/POLIS_LEADER_CANNOT_LEAVE), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND)
+- → Работает с агрегатом: [Полис](polis.md)
 - ← Выполняет: [Член с голосом](../membership/index.md#withVoice), [Член без голоса](../membership/index.md#withoutVoice)
 
 ## Свойства

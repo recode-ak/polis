@@ -58,7 +58,11 @@ const onService = async (): Promise<Opened> => {
     person({ uuid, name, telegramId: at + 1 }),
   );
   service = new LiveService(dir().path, { people });
-  const made = await service.act(ANNA, 'registerPolis', { name: 'Мастерская' });
+  const made = await service.act(ANNA, 'registerPolis', {
+    name: 'Мастерская',
+    leaderId: ANNA,
+    basis: 'Пример',
+  });
   const { polisId } = made as { polisId: string };
   const member = { personId: BORIS, voice: false, basis: 'Пример' };
   await service.act(ANNA, 'acceptMember', { polisId, ...member });

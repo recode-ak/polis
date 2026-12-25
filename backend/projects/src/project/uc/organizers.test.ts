@@ -74,13 +74,13 @@ const act = (uc: string, by: string) => {
 };
 
 describe('действия организатора над проектами', () => {
-  it('все действия, кроме правки своих слов', () => {
+  it('все действия, кроме передачи — там нужны оба полиса — и правки своих слов', () => {
     const names = ACTIONS.map(({ uc }) => uc);
     expect(names.sort()).toEqual(Object.keys(INPUTS).sort());
     const others = ProjectsModuleDef.useCases
       .filter(({ type, name }) => type === 'command' && !(name in INPUTS))
       .map(({ name }) => String(name));
-    expect(others).toEqual(['correctWords']);
+    expect(others).toEqual(['transferProject', 'correctWords']);
   });
 
   it.each(ACTIONS)(

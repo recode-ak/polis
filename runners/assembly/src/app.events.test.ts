@@ -82,13 +82,13 @@ const POLIS_STEPS: readonly Step[] = [
   ['describePolis', { description: 'Приложения' }, ['described']],
   ['setVoicePath', { text: 'Сдать стадию.' }, ['voicePath']],
   ['acceptMember', { ...vera, voice: false }, ['accepted']],
-  ['acceptMember', { ...oleg, voice: false }, ['accepted']],
+  ['acceptMember', { ...oleg, voice: true }, ['accepted']],
   ['grantVoice', vera, ['voiceGranted']],
   ['addOrganizer', vera, ['organizerAdded']],
   ['addOrganizer', oleg, ['organizerAdded']],
   ['removeOrganizer', oleg, ['organizerRemoved']],
+  ['revokeVoice', oleg, ['voiceRevoked']],
   ['changeLeader', vera, ['leaderChanged']],
-  ['revokeVoice', { ...vera, personId: LEADER }, ['voiceRevoked']],
   ['excludeMember', oleg, ['excluded']],
   ['correctBasis', { record: 6, basis: 'ведёт стадию' }, ['wordsCorrected']],
   ['leavePolis', {}, ['left']],
@@ -129,7 +129,7 @@ const PROJECT_STEPS: readonly Step[] = [
 
 const register = async (input: object = {}) => {
   const res = await run(PolisModuleDef, 'registerPolis', {
-    name: 'u7-dev',
+    ...{ name: 'u7-dev', leaderId: LEADER, basis: 'так решили' },
     ...input,
   });
   return (expectOk(res) as { polisId: string }).polisId;
@@ -172,7 +172,28 @@ describe('App: файл событий', () => {
       ]);
     }
 
-    const tried = new Set(['registerPolis', ...POLIS_STEPS.map(([uc]) => uc)]);
+    // Заводит организатор — после ухода Нурболата это Вера.
+    const inside = await added(async () =>
+      expectOk(
+        await run(
+          PolisModuleDef,
+          'foundPolis',
+          {
+            ...{ parentId: polisId, kind: 'project', name: 'Школа', basis },
+            ...{ leaderId: LEADER, organizerIds: [OLEG], description: 'Курсы' },
+          },
+          VERA,
+        ),
+      ),
+    );
+    expect(inside).toEqual(
+      ['registered', 'described', 'accepted', 'organizerAdded'].map(
+        (name) => `polis.polis.${name}`,
+      ),
+    );
+
+    const apart = ['registerPolis', 'foundPolis'];
+    const tried = new Set([...apart, ...POLIS_STEPS.map(([uc]) => uc)]);
     expect(tried).toEqual(new Set(actionsOf(PolisModuleDef)));
   });
 
@@ -196,14 +217,20 @@ describe('App: файл событий', () => {
       ]);
     }
 
-    // Выполненный не остановить: для этого — другой проект.
+    // Выполненный не передать и не остановить: для этого — другой проект.
     const other = await start(polisId, 'Касса');
+    const next = await register({ name: 'gis-expert' });
+    const moved = { projectId: other, polisId: next, reason };
+    const transferred = await added(async () =>
+      expectOk(await run(ProjectsModuleDef, 'transferProject', moved)),
+    );
+    expect(transferred).toEqual(['projects.project.changed']);
     const stopped = await added(() =>
       run(ProjectsModuleDef, 'stopProject', { projectId: other, reason }),
     );
     expect(stopped).toEqual(['projects.project.stopped']);
 
-    const apart = ['createProject', 'stopProject'];
+    const apart = ['createProject', 'transferProject', 'stopProject'];
     const tried = new Set([...apart, ...PROJECT_STEPS.map(([uc]) => uc)]);
     expect(tried).toEqual(new Set(actionsOf(ProjectsModuleDef)));
   });
@@ -220,7 +247,7 @@ describe('App: файл событий', () => {
         uuid,
         objectId: polisId,
         event: 'polis.polis.registered',
-        ...{ no: 1, at: T0, by, name: 'u7-dev', personId: LEADER },
+        ...{ no: 1, at: T0, by, name: 'u7-dev', personId: LEADER, basis },
       },
       {
         uuid,

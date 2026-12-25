@@ -1,7 +1,9 @@
 import {
   GetPolisUcDef,
   type PolisAr,
+  PolisBranch,
   PolisErrors,
+  type PolisMember,
   type PolisModuleDef,
 } from '@polis/domain/polis';
 import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
@@ -11,7 +13,7 @@ import { type ParsedInputOf, type Trace, UseCaseFromDef } from 'dmg-core/app';
 import type { PolisDeps } from '../../polis.module';
 
 type Input = ParsedInputOf<typeof GetPolisUcDef>;
-type Loaded = { readonly polis: PolisAr };
+type Loaded = { readonly polis: PolisAr; readonly all: readonly PolisAr[] };
 type Fetched = { readonly names: PeopleNames };
 
 export class GetPolisUc extends UseCaseFromDef<
@@ -25,36 +27,61 @@ export class GetPolisUc extends UseCaseFromDef<
     super(GetPolisUcDef, deps, module);
   }
 
-  /** Компанию называют идентификатором или именем — вход несёт одно из двух. */
+  /** Полис называют идентификатором или именем — вход несёт одно из двух. */
   protected async load(input: Input) {
     const { polisRepo } = this.resolve;
-    const polis = await ('polisId' in input
-      ? polisRepo.findById(input.polisId)
-      : polisRepo.findByName(input.name));
-    return polis ? ok({ polis }) : PolisErrors.NOT_FOUND.err(input);
+    const all = await polisRepo.findAll();
+    if ('polisId' in input) {
+      const { polisId } = input;
+      const polis = all.find(({ uuid }) => uuid === polisId);
+      return polis
+        ? ok({ polis, all })
+        : PolisErrors.NOT_FOUND.err({ polisId });
+    }
+    const { name } = input;
+    const polis = await polisRepo.findByName(name);
+    return polis ? ok({ polis, all }) : PolisErrors.NOT_FOUND.err({ name });
   }
 
   protected override async fetch(
-    _input: Input,
-    { polis }: Loaded,
+    input: Input,
+    loaded: Loaded,
     caller: Caller<Identified>,
     trace: Trace,
   ) {
-    const { leaderId, members } = polis.details();
-    const userIds = [leaderId, ...members.map(({ personId }) => personId)];
+    const { leaderId, members } = loaded.polis.details();
+    const inside = GetPolisUc.inside(input, loaded);
+    const people = [members, ...inside.map(({ members = [] }) => members)];
+    const memberIds = people.flat().map(({ personId }) => personId);
+    const userIds = [leaderId, ...memberIds];
     const res = await this.call(GetUsersByIdsUcDef, { userIds }, caller, trace);
     return PeopleAnswer.names(res);
   }
 
-  protected async execute(_input: Input, { polis, names }: Loaded & Fetched) {
-    const { leaderId, members, ...details } = polis.details();
-    return ok({
-      ...details,
-      leader: names.person(leaderId),
-      members: members.map(({ personId, ...member }) => ({
+  protected async execute(input: Input, loaded: Loaded & Fetched) {
+    const { polis, all, names } = loaded;
+    const { leaderId, parentId, members, ...details } = polis.details();
+    const parent = all.find(({ uuid }) => uuid === parentId);
+    const named = (list: readonly PolisMember[]) =>
+      list.map(({ personId, ...member }) => ({
         ...member,
         person: names.person(personId),
+      }));
+    return ok({
+      ...details,
+      ...(parent && {
+        parent: { polisId: parent.uuid, name: parent.details().name },
+      }),
+      leader: names.person(leaderId),
+      members: named(members),
+      inside: GetPolisUc.inside(input, loaded).map(({ members, ...head }) => ({
+        ...head,
+        ...(members && { members: named(members) }),
       })),
     });
+  }
+
+  private static inside({ nested = false }: Input, { polis, all }: Loaded) {
+    return new PolisBranch(all).inside(polis.uuid, nested);
   }
 }

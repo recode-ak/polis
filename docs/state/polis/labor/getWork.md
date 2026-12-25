@@ -11,7 +11,7 @@
 ## Связи
 
 - → Вызывает UC: [Проект](../projects/getProject.md), [Люди по списку uuid](../user/getUsersByIds.md) (внешний модуль)
-- → Отказывает ошибкой: [Записи нет](errors.md#work/WORK_NOT_FOUND), [Компании нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Проекта нет](../projects/errors.md#project/PROJECT_NOT_FOUND)
+- → Отказывает ошибкой: [Записи нет](errors.md#work/WORK_NOT_FOUND), [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Проекта нет](../projects/errors.md#project/PROJECT_NOT_FOUND)
 - → Работает с агрегатом: [Запись работы](work.md)
 
 ## Свойства

@@ -62,7 +62,11 @@ beforeEach(async () => {
     },
   });
   app = newApp();
-  const { polisId } = await act('polis', 'registerPolis', { name: 'u7' });
+  const { polisId } = await act('polis', 'registerPolis', {
+    name: 'u7',
+    leaderId: ANN,
+    basis: 'так решили',
+  });
   const plan = { polisId, name: 'polis', result: 'Есть', managerId: ANN };
   ({ projectId = '' } = await act('projects', 'createProject', plan));
 });

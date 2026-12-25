@@ -4,6 +4,7 @@ import {
   as,
   BASIS_MISSING,
   LEADER,
+  MARAT,
   POLIS,
   PolisUcStand,
   REJECTED_DECISIONS,
@@ -65,6 +66,16 @@ describe('RevokeVoiceUc', () => {
     const polisId = testUuid('missing');
     const res = await revoke(LEADER, { polisId });
     expect(expectErr(res, 'POLIS_NOT_FOUND').payload).toEqual({ polisId });
+    stand.expectNothingWritten();
+  });
+
+  it.each([
+    ['организатор', MARAT, 'POLIS_ORGANIZER_NEEDS_VOICE'],
+    ['руководитель', LEADER, 'POLIS_LEADER_PROTECTED'],
+    ['посторонний', testUuid('stranger'), 'POLIS_NOT_MEMBER'],
+  ] as const)('%s — отказ с причиной', async (_, personId, code) => {
+    stand.seedOrganized();
+    expectErr(await revoke(LEADER, { personId }), code);
     stand.expectNothingWritten();
   });
 

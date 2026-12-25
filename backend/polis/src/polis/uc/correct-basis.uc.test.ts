@@ -141,10 +141,24 @@ describe('CorrectBasisUc', () => {
   });
 
   it('у записи нет основания — POLIS_BASIS_ABSENT', async () => {
-    await store(stand.seed());
-    const res = await correct(LEADER, { record: 1 });
-    expectErr(res, 'POLIS_BASIS_ABSENT');
+    // Описание — запись без основания; слова длиннее предела — отказ о них.
+    const polis = stand.seed();
+    expectOk(polis.describe('Приложения', LEADER, T0));
+    await store(polis);
+    expectErr(await correct(), 'POLIS_BASIS_ABSENT');
+    const long = await correct(LEADER, { basis: 'я'.repeat(501) });
+    expectErr(long, 'INPUT_VALIDATION');
     stand.expectNothingWritten();
+  });
+
+  it('причина заведения: исправляет, кто завёл', async () => {
+    await store(stand.seed());
+    const fix = { record: 1, basis: 'учим людей' };
+    expectErr(await correct(VERA, fix), 'ACCESS_DENIED');
+    expectOk(await correct(LEADER, fix));
+    expect(stand.ctx.published).toMatchObject([
+      { payload: { record: 1, was: { text: 'делаем приложения' } } },
+    ]);
   });
 
   describe('предел и вид основания — по записи', () => {

@@ -1,4 +1,4 @@
-import { RecordFields } from '@polis/kernel';
+import { RecordFields, TextFields } from '@polis/kernel';
 import { EventDef, F } from 'dmg-core';
 import * as v from 'valibot';
 import { ProjectFields, StageFields, WordsFields } from './project.state';
@@ -6,6 +6,18 @@ import { ProjectFields, StageFields, WordsFields } from './project.state';
 /** Что было до перемены. */
 const was = <E extends v.ObjectEntries>(entries: E) =>
   v.pipe(v.object(entries), v.description('Что было до этой записи'));
+
+/** Полис проекта, каким его звали в день передачи. */
+const polis = (label: string) =>
+  v.pipe(
+    v.optional(
+      v.object({
+        polisId: F.uuid('полиса'),
+        name: TextFields.line('Имя полиса на тот день'),
+      }),
+    ),
+    v.description(label),
+  );
 
 /** Запись о стадии: о какой. */
 const AboutStageFields = { ...RecordFields, stage: StageFields.stage };
@@ -31,13 +43,14 @@ export const ProjectEvents = EventDef.define('projects.project', {
   changed: {
     label: 'Проект изменён',
     description:
-      'У проекта новое имя, результат, заказчик или срок; названо только то, что изменилось.',
+      'У проекта новое имя, результат, заказчик или срок либо его передали другому полису; названо только то, что изменилось.',
     payload: v.object({
       ...RecordFields,
       name: ProjectFields.newName,
       result: ProjectFields.newResult,
       customer: ProjectFields.newCustomer,
       due: ProjectFields.newDue,
+      polis: polis('Какому полису передан; нет — не передавали'),
       reason: ProjectFields.changeReason,
       was: was({
         name: v.pipe(
@@ -58,6 +71,7 @@ export const ProjectEvents = EventDef.define('projects.project', {
           ProjectFields.newDue,
           v.description('Прежний срок; null — не был назван; нет — не меняли'),
         ),
+        polis: polis('Из какого полиса передан; нет — не передавали'),
       }),
     }),
   },

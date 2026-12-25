@@ -11,6 +11,9 @@ export type ProjectCtx = CompanyCtx & {
   readonly project: ReadonlyAr<ProjectAr>;
 };
 
+/** Контекст права передать проект: где он сейчас и куда его передают. */
+export type TransferCtx = { readonly from: Company; readonly to: Company };
+
 /** Контекст права исправить слова: чья запись. */
 export type ProjectRecordCtx = { readonly record: Pick<ObjectRecord, 'by'> };
 
@@ -37,7 +40,7 @@ export const ProjectPolicy = PolicyDef.define({
   name: 'project',
   label: 'Права в проекте',
   description:
-    'Заводит и закрывает проект, ставит ему руководителя, принимает и возвращает стадии организатор компании; правит проект, меняет план, начинает и сдаёт стадии он же или руководитель проекта; слова записи исправляет только её автор.',
+    'Заводит и закрывает проект, ставит ему руководителя, принимает и возвращает стадии организатор компании; правит проект, меняет план, начинает и сдаёт стадии он же или руководитель проекта; передаёт проект другому полису организатор обоих; слова записи исправляет только её автор.',
   rules: {
     canOrganize,
     canManage: Rule.anyOf(
@@ -50,6 +53,14 @@ export const ProjectPolicy = PolicyDef.define({
       canOrganize,
       isManager,
     ),
+    /** Одного полиса мало: проект не забирают и не навязывают. */
+    canTransfer: Rule.of({
+      name: 'canTransfer',
+      label: 'Организатор обоих полисов',
+      denyMessage: 'Это может только организатор обоих полисов.',
+      check: ({ uuid }: { readonly uuid: string }, { from, to }: TransferCtx) =>
+        from.isOrganizedBy(uuid) && to.isOrganizedBy(uuid),
+    }),
     /** Членства не требует: свои слова исправит и вышедший из компании. */
     canCorrect: Rule.of({
       name: 'canCorrect',

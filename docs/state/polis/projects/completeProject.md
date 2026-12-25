@@ -10,9 +10,9 @@
 
 ## Связи
 
-- → Вызывает UC: [Компания](../polis/getPolis.md)
+- → Вызывает UC: [Полис](../polis/getPolis.md)
 - → Публикует: [Проект выполнен](events.md#project/completed)
-- → Отказывает ошибкой: [Компании нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Приняты не все стадии](errors.md#project/PROJECT_STAGES_NOT_ACCEPTED)
+- → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Приняты не все стадии](errors.md#project/PROJECT_STAGES_NOT_ACCEPTED)
 - → Работает с агрегатом: [Проект](project.md)
 
 ## Свойства

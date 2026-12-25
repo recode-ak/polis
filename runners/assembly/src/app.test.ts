@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -143,7 +143,13 @@ describe('App: polis → user', () => {
   ) =>
     app.dispatchByName<typeof RegisterPolisUcDef>(
       PolisModuleDef.name,
-      { uc: RegisterPolisUcDef.name, input: input as { name: string } },
+      {
+        uc: RegisterPolisUcDef.name,
+        input: {
+          ...{ leaderId: USER, basis: 'так решили' },
+          ...(input as { name: string }),
+        },
+      },
       caller,
       CLI,
     );
@@ -179,7 +185,7 @@ describe('App: polis → user', () => {
         module: 'polis',
         kind: 'useCase',
         caller: { kind: 'user', subjectId: USER },
-        input: { name: 'u7-dev' },
+        input: { name: 'u7-dev', leaderId: USER, basis: 'так решили' },
         result: { ok: true, output: { polisId } },
         writes: [
           expect.objectContaining({ aggregate: 'polis', uuid: polisId }),
@@ -220,7 +226,10 @@ describe('App: polis → user', () => {
     expect<unknown>(expectOk(history)).toEqual({
       object: 'polis',
       records: [
-        { no: 1, kind: 'registered', at, by, person: by, name: 'u7-dev' },
+        {
+          ...{ no: 1, kind: 'registered', at, by, person: by, name: 'u7-dev' },
+          basis: { text: 'так решили', at },
+        },
         { no: 2, ...path, voicePath: first, was: { voicePath: null } },
         { no: 3, ...path, voicePath: second, was: { voicePath: first } },
       ],
@@ -259,7 +268,10 @@ describe('App: путь людей в компании', () => {
 
   let polisId: string;
   beforeEach(async () => {
-    const input = { name: 'u7-dev', description: 'Живём как полис' };
+    const input = {
+      ...{ name: 'u7-dev', description: 'Живём как полис' },
+      ...{ leaderId: USER, basis: 'так решили' },
+    };
     const res = await run('registerPolis', input, USER, T0);
     polisId = (expectOk(res) as { polisId: string }).polisId;
   });
@@ -319,6 +331,7 @@ describe('App: путь людей в компании', () => {
       {
         polisId,
         name: 'u7-dev',
+        kind: 'company',
         since: T0,
         leader,
         withVoice: 1,
@@ -328,6 +341,8 @@ describe('App: путь людей в компании', () => {
     expect(await ask(GetPolisUcDef, { polisId })).toEqual({
       polisId,
       name: 'u7-dev',
+      kind: 'company',
+      inside: [],
       description: { text: 'Живём как полис', since: T0 },
       since: T0,
       leader,
@@ -347,7 +362,10 @@ describe('App: путь людей в компании', () => {
     const described = { description: 'Живём как полис' };
     const said = (text: string, at: number) => ({ basis: { text, at } });
     expect(await history()).toEqual([
-      { no: 1, kind: 'registered', at: T0, by, person: leader, name: 'u7-dev' },
+      {
+        ...{ no: 1, kind: 'registered', at: T0, by, person: leader },
+        ...{ name: 'u7-dev', ...said('так решили', T0) },
+      },
       {
         ...{ no: 2, kind: 'described', at: T0, by },
         ...{ ...described, was: { description: null } },
@@ -441,13 +459,41 @@ describe('App: путь людей в компании', () => {
     ]);
   });
 
+  it('в прежнем файле организатор без голоса — читается; дать голос и вывести можно', async () => {
+    await lead('acceptMember', day(1, 1), 'дизайн', { voice: true });
+    await lead('addOrganizer', day(1, 2), 'ведёт проекты');
+    const file = join(dir, 'polis.polis.json');
+    const [stored] = JSON.parse(readFileSync(file, 'utf8'));
+    delete stored.members[1].voiceSince;
+    const before = JSON.stringify([stored]);
+    writeFileSync(file, before);
+    const shown = async () =>
+      (await ask(GetPolisUcDef, { polisId })).members.at(-1);
+    const written = {
+      ...{ person: vera, since: day(1, 1), voice: false },
+      organizerSince: day(1, 2),
+    };
+    expect(await shown()).toEqual(written);
+
+    await lead('grantVoice', day(1, 3), 'сдала');
+    expect(await shown()).toEqual({
+      ...{ ...written, voice: true, voiceSince: day(1, 3) },
+    });
+
+    writeFileSync(file, before);
+    await lead('removeOrganizer', day(1, 4), 'отпуск');
+    expect(await shown()).toEqual({
+      ...{ person: vera, since: day(1, 1), voice: false },
+    });
+  });
+
   it('имя, описание, причина выхода исправлены — прежние на виду', async () => {
     expectOk(
       await run('renamePolis', { polisId, name: 'u7' }, USER, day(1, 1)),
     );
     const taken = await run(
       'registerPolis',
-      { name: 'U7-dev' },
+      { name: 'U7-dev', leaderId: VERA, basis: 'так решили' },
       VERA,
       day(1, 2),
     );

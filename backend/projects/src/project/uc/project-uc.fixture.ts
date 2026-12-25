@@ -54,6 +54,26 @@ export const oneLine = (path: string) => ({
 
 export const as = (uuid: string) => new UserCaller({ uuid });
 
+/** Ответ «Полиса» о полисе: кто в нём член и кто из них организатор. */
+export const polisAnswer = (
+  polis: { readonly polisId: string; readonly name: string },
+  members: readonly string[],
+  organizers: readonly string[],
+) =>
+  ok({
+    ...polis,
+    kind: 'company',
+    inside: [],
+    since: T0,
+    leader: { personId: LEADER },
+    members: members.map((personId) => ({
+      person: { personId },
+      since: T0,
+      voice: false,
+      ...(organizers.includes(personId) && { organizerSince: T0 }),
+    })),
+  });
+
 /** Состояния стадии 1, до которых стенд доводит проект. */
 type Reached = 'next' | 'started' | 'submitted' | 'accepted';
 
@@ -97,19 +117,9 @@ export class ProjectUcStand {
 
   /** Кто сейчас в компании; организаторы — Нурболат, он руководит, и Марат. */
   members(...ids: string[]): void {
+    const polis = { polisId: POLIS, name: 'u7-dev' };
     this.polis.answer(GetPolisUcDef, () =>
-      ok({
-        polisId: POLIS,
-        name: 'u7-dev',
-        since: T0,
-        leader: { personId: LEADER },
-        members: ids.map((personId) => ({
-          person: { personId },
-          since: T0,
-          voice: false,
-          ...([LEADER, MARAT].includes(personId) && { organizerSince: T0 }),
-        })),
-      }),
+      polisAnswer(polis, ids, [LEADER, MARAT]),
     );
   }
 
