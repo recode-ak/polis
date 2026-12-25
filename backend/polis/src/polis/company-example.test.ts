@@ -100,6 +100,34 @@ describe('CompanyExamples: пример → компания', () => {
     expect(said?.isOrganizedBy(BORIS)).toBe(false);
   });
 
+  it('kind и parentId — полис внутри; имя сверяется только с соседями', () => {
+    const [shop, bakery] = [testUuid('shop'), testUuid('bakery')];
+    const place = (kind: 'project' | 'company', parentId: string) => ({
+      ...{ kind, parentId },
+    });
+    const { companies } = read(
+      minimal,
+      { ...minimal, polisId: shop, ...place('project', POLIS) },
+      { ...minimal, polisId: bakery, ...place('project', shop) },
+    );
+
+    expect(
+      companies.map((polis) => [polis.uuid, polis.kind, polis.parentId]),
+    ).toEqual([
+      [POLIS, 'company', undefined],
+      [shop, 'project', POLIS],
+      [bakery, 'project', shop],
+    ]);
+    expect(companies[1]?.pullEvents()).toMatchObject([
+      {
+        payload: {
+          polisKind: 'project',
+          parent: { polisId: POLIS, name: 'Мастерская' },
+        },
+      },
+    ]);
+  });
+
   it('люди: кого назвали хоть раз, известен; по одному разу; без имени — нет', () => {
     const { people } = read(
       {
@@ -183,7 +211,46 @@ describe('CompanyExamples: негодный пример — исключени�
       { leader: { personId: ANNA, name: 'Аня' } },
       `«Пекарня»: человек ${ANNA} назван и «Анна», и «Аня»`,
     ],
-  ])('две компании: %s', (_title, wrong, reason) => {
-    expect(() => read(minimal, { ...other, ...wrong })).toThrow(reason);
+    [
+      'назван один kind',
+      { kind: 'department' },
+      '«Пекарня»: kind и parentId — только вместе',
+    ],
+    [
+      'назван один parentId',
+      { parentId: POLIS },
+      '«Пекарня»: kind и parentId — только вместе',
+    ],
+    ['незнакомый вид', { kind: 'club', parentId: POLIS }, '«Пекарня»: kind — '],
+    [
+      'родителя выше нет',
+      { kind: 'project', parentId: testUuid('missing') },
+      '«Пекарня»: parentId — такой компании выше нет',
+    ],
+  ] as [string, Partial<CompanyExample>, string][])(
+    'две компании: %s',
+    (_title, wrong, reason) => {
+      expect(() => read(minimal, { ...other, ...wrong })).toThrow(reason);
+    },
+  );
+
+  it('внутри: компания в проекте и имя соседа — отказ', () => {
+    const shop: CompanyExample = {
+      ...{ ...other, name: 'Цех' },
+      ...{ kind: 'project', parentId: POLIS },
+    };
+    const next = { ...minimal, polisId: testUuid('next') };
+    const inShop: CompanyExample = {
+      ...{ ...next, kind: 'company', parentId: shop.polisId },
+    };
+    expect(() => read(minimal, shop, inShop)).toThrow(
+      '«Мастерская»: kind — POLIS_PLACE_FORBIDDEN',
+    );
+    const twin: CompanyExample = {
+      ...{ ...next, name: 'цех', kind: 'department', parentId: POLIS },
+    };
+    expect(() => read(minimal, shop, twin)).toThrow(
+      '«цех»: name — POLIS_NAME_TAKEN',
+    );
   });
 });

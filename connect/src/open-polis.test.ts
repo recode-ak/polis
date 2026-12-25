@@ -92,6 +92,32 @@ describe('polis({ companies }) — компания в памяти', () => {
     ]);
   });
 
+  it('полис внутри: у него — вид и родитель, у компании — он с людьми; по имени не находится', async () => {
+    const polisId = testUuid('school');
+    const school = company({
+      ...{ polisId, name: 'Школа', kind: 'project', parentId: POLIS },
+      leader: { personId: VERA },
+    });
+    const app = consumer({ companies: [workshop, school] });
+
+    expect(expectOk(await app.polis({ polisId }))).toMatchObject({
+      kind: 'project',
+      parent: { polisId: POLIS, name: 'Мастерская' },
+    });
+    const { inside } = expectOk(await app.polis({ polisId: POLIS }));
+    expect(inside).toMatchObject([
+      {
+        ...{ polisId, name: 'Школа', kind: 'project', parentId: POLIS },
+        members: [{ person: { personId: VERA } }],
+      },
+    ]);
+    expect(expectOk(await app.list())).toMatchObject([
+      { kind: 'company' },
+      { kind: 'project', parentId: POLIS },
+    ]);
+    expectErr(await app.polis({ name: 'Школа' }), 'POLIS_NOT_FOUND');
+  });
+
   it('компании нет — POLIS_NOT_FOUND, истории — HISTORY_NOT_FOUND, а не «недоступен»', async () => {
     const app = consumer({ companies });
     expectErr(await app.polis({ polisId: ANNA }), 'POLIS_NOT_FOUND');

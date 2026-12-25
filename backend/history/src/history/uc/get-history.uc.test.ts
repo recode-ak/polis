@@ -66,8 +66,14 @@ const text = { name: 'u8' };
 /** Вид без строки не соберётся: таблица — договор с приложением. */
 const POLIS: Record<keyof typeof PolisEvents, Case> = {
   registered: {
-    stored: { name: 'u7', personId: LEADER },
-    shown: { name: 'u7', person: leader },
+    stored: {
+      ...{ name: 'u7', personId: LEADER, basis: 'дизайн' },
+      ...{ polisKind: 'project', parent: { polisId: ID, name: 'gis' } },
+    },
+    shown: {
+      ...{ name: 'u7', person: leader, basis: said('дизайн') },
+      ...{ polisKind: 'project', parent: { polisId: ID, name: 'gis' } },
+    },
   },
   described: { stored: { description: 'Полис', was: { description: null } } },
   voicePath: { stored: { voicePath: 'Дело', was: { voicePath: 'Полгода' } } },
@@ -179,6 +185,16 @@ describe('GetHistoryUc', () => {
       expect(record?.by).toBeUndefined();
     },
   );
+
+  it('прежняя запись о заведении — без вида, родителя и причины', async () => {
+    const head = { kind: 'registered', no: 1, at: T1 };
+    const old = { name: 'u7', personId: LEADER };
+    records = [{ object: 'polis', ...head, by: LEADER, ...old }];
+    expect(await answer()).toStrictEqual({
+      object: 'polis',
+      records: [{ ...head, by: leader, name: 'u7', person: leader }],
+    });
+  });
 
   it('срока стадии не было — null: и нового, и прежнего поля всегда есть', async () => {
     const moved = { stage, due: '2027-03-01', was: { due: null } };
