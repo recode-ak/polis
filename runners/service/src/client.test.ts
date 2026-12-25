@@ -10,7 +10,7 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { App } from '@polis/assembly';
-import { type Config, PolisClient } from '@polis/client';
+import { type Config, PolisClient, run as runClient } from '@polis/client';
 import { GuestCaller, UserCaller } from 'dmg-core';
 import {
   expectOk,
@@ -49,8 +49,13 @@ let app: App;
 let intake: IntakeServer;
 let model: Bun.Server<undefined>;
 let proxy: Bun.Server<undefined>;
+let polisId: string;
 let projectId: string;
 let said: string[];
+/** Каталоги проектов в настройке клиента. */
+let projects: Config['projects'];
+/** Что спросили у модели. */
+let asked: string[];
 
 /** Часть, какой она ушла с машины. */
 type Part = {
@@ -129,20 +134,29 @@ const repo = (name: string) => at('dev', name);
 
 beforeEach(async () => {
   now = NOW;
-  [sent, bodies, said] = [[], [], []];
+  [sent, bodies, said, asked] = [[], [], [], []];
+  projects = { [repo('polis')]: PROJECT };
   answer = undefined;
   lose = false;
   model = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
-    fetch: () => {
-      const content = JSON.stringify({ topic: 'Вход', phrase: 'Войти можно' });
+    fetch: async (request) => {
+      const { messages } = (await request.json()) as {
+        messages: { content: string }[];
+      };
+      const talk = messages.at(-1)?.content ?? '';
+      asked.push(talk);
+      // Запись агента модель повторяет дословно: видно, что слова — его.
+      const noted = /^Запись агента: (.*)$/m.exec(talk)?.[1];
+      const phrase = noted ?? 'Войти можно';
+      const content = JSON.stringify({ topic: 'Вход', phrase });
       return Response.json({ choices: [{ message: { content } }] });
     },
   });
   startApp();
   startProxy();
-  const { polisId } = await act('polis', 'registerPolis', { name: 'u7' });
+  ({ polisId = '' } = await act('polis', 'registerPolis', { name: 'u7' }));
   const plan = { polisId, name: 'polis', result: 'Есть', managerId: ANN };
   ({ projectId = '' } = await act('projects', 'createProject', plan));
   for (const name of ['polis', 'alien', 'tree']) {
@@ -161,7 +175,7 @@ const pass = (over: Partial<Config> = {}) =>
     config: {
       url: `http://127.0.0.1:${proxy.port}`,
       key: KEY,
-      projects: { [repo('polis')]: PROJECT },
+      projects,
       ...over,
     },
     home: home().path,
@@ -236,8 +250,8 @@ const piEdit = (minute: number, path: string) => {
   return piRow(minute, 'assistant', [call]);
 };
 
-const works = async () => {
-  const command = { uc: 'listWork', input: { projectId } };
+const works = async (of = projectId) => {
+  const command = { uc: 'listWork', input: { projectId: of } };
   const listed = await app.dispatchByName(
     'labor',
     command,
@@ -500,6 +514,8 @@ describe('отметки разошлись с приёмом', () => {
 
 describe('pi: первая строка с каждой частью', () => {
   it('каталог запуска чужой — правка по относительному пути во второй части проекту не достаётся', async () => {
+    // Дом теста — в `/tmp`, а там ничьё: чужим каталог делает имя.
+    projects[repo('alien')] = 'other/alien';
     const file = `${PI}/2027-01-11T05-00-00-000Z_p-1.jsonl`;
     const head = piHead('p-1', 0, repo('alien'));
     const ours = piHuman(1, 'в проекте') + piEdit(2, join(repo('polis'), 'a'));
@@ -535,6 +551,132 @@ describe('pi: первая строка с каждой частью', () => {
     expect(await works()).toMatchObject([{ startedAt: START + 10 * MINUTE }]);
     expect(turns()).toEqual([['своё', []]]);
     expect(JSON.stringify(saved())).not.toContain(WORDS);
+  });
+});
+
+describe('polis work — от команды до «Труда»', () => {
+  /** Что напечатала команда на `minute`-й минуте в каталоге проекта. */
+  async function command(minute: number, ...args: string[]) {
+    const out: string[] = [];
+    const code = await runClient(args, {
+      home: home().path,
+      cwd: repo('polis'),
+      now: () => START + minute * MINUTE,
+      log: (line) => out.push(line),
+      fail: (line) => out.push(line),
+    });
+    expect([code, out.length]).toEqual([0, 2]);
+    return `${out.join('\n')}\n`;
+  }
+  const text = (words: string) => ({ type: 'text', text: words });
+
+  /** Строки вызова команды и её вывода в файле каждого агента. */
+  const formats = [
+    {
+      agent: 'claude-code',
+      path: `${CLAUDE}/s-1.jsonl`,
+      start: () => human(0, 'почини вход') + work(1, 'чиню'),
+      call: (minute: number, output: string) => {
+        const input = { command: 'polis work …' };
+        const use = { type: 'tool_use', name: 'Bash', input };
+        const result = { type: 'tool_result', content: output };
+        return (
+          row(minute, { type: 'assistant', message: { content: [use] } }) +
+          row(minute, { type: 'user', message: { content: [result] } })
+        );
+      },
+      edit: (minute: number, path: string) => {
+        const input = { file_path: path };
+        const use = { type: 'tool_use', name: 'Edit', input };
+        return row(minute, { type: 'assistant', message: { content: [use] } });
+      },
+    },
+    {
+      agent: 'pi',
+      path: `${PI}/2027-01-11T05-00-00-000Z_p-1.jsonl`,
+      start: () =>
+        `${piHead('p-1', 0, repo('polis'))}\n${piHuman(0, 'почини вход')}${piEdit(1, 'a.ts')}`,
+      call: (minute: number, output: string) => {
+        const args = { command: 'polis work …' };
+        const use = { type: 'toolCall', name: 'bash', arguments: args };
+        return (
+          piRow(minute, 'assistant', [use]) +
+          piRow(minute, 'toolResult', [text(output)])
+        );
+      },
+      edit: piEdit,
+    },
+  ];
+
+  it.each(formats)(
+    '$agent: проект, стадия и слова агента — в записи, у каждой свои',
+    async ({ path, start, call, edit }) => {
+      const plan = { polisId, name: 'school', result: 'Есть', managerId: ANN };
+      const made = await act('projects', 'createProject', plan);
+      const school = made.projectId ?? '';
+      // Идут обе: без слова агента стадию было бы не выбрать.
+      for (const [i, name] of ['Приём', 'Записи'].entries()) {
+        const stage = { name, result: 'Готово', check: 'Посмотреть' };
+        await act('projects', 'addStage', { projectId, ...stage });
+        await act('projects', 'startStage', { projectId, stage: i + 1 });
+      }
+      write(CONFIG, JSON.stringify({ url: intake.url, key: KEY, projects }));
+      const first = await command(
+        2,
+        ...['work', 'Вход чинит себя сам.', '--stage', '2'],
+        ...['--blocker', 'Ждём ключ'],
+      );
+      const second = await command(
+        10,
+        ...['work', 'Меню открывается.', '--project', 'U7/School'],
+      );
+
+      await pass();
+      write(
+        path,
+        start() +
+          call(2, first) +
+          edit(4, join(repo('polis'), 'notes.md')) +
+          edit(9, join(repo('polis'), 'menu.ts')) +
+          call(10, second),
+      );
+      await pass();
+      await settle();
+
+      expect(await works()).toMatchObject([
+        {
+          startedAt: START,
+          endedAt: START + 2 * MINUTE,
+          stage: { stage: 2, name: 'Записи' },
+          text: { phrase: 'Вход чинит себя сам.' },
+        },
+      ]);
+      expect(await works(school)).toMatchObject([
+        {
+          startedAt: START + 4 * MINUTE,
+          text: { phrase: 'Меню открывается.' },
+        },
+      ]);
+      expect(asked).toHaveLength(2);
+      expect(asked[0]).toContain('Что мешает, по словам агента: Ждём ключ');
+      expect(said).toEqual(['отдано: файлов 1, частей 1']);
+    },
+  );
+
+  it('хвост после записи: коммит через минуту — её время, а не вторая запись', async () => {
+    write(CONFIG, JSON.stringify({ url: intake.url, key: KEY, projects }));
+    const output = await command(2, 'work', 'Вход чинит себя сам.');
+    const [claude] = formats;
+    if (!claude) throw new Error('образца нет');
+    await pass();
+    const tail = claude.edit(3, join(repo('polis'), 'notes.md'));
+    write(claude.path, claude.start() + claude.call(2, output) + tail);
+    await pass();
+    await settle();
+
+    expect(await works()).toMatchObject([
+      { startedAt: START, endedAt: START + 3 * MINUTE },
+    ]);
   });
 });
 
