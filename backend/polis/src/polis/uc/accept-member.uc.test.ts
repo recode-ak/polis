@@ -34,16 +34,18 @@ describe('AcceptMemberUc', () => {
     expect(expectOk(await accept())).toEqual({});
 
     const polis = stand.repo.restoredOrThrow(POLIS);
-    expect(polis.history().at(-1)).toMatchObject({
-      kind: 'accepted',
-      at: T1,
-      by: LEADER,
-      personId: VERA,
-      voice: true,
-      text: 'дизайн',
-    });
-    expect(stand.ctx.published.map((e) => e.name)).toEqual([
-      'polis.polis.accepted',
+    expect(polis.hasMember(VERA)).toBe(true);
+    expect(stand.ctx.published).toMatchObject([
+      {
+        name: 'polis.polis.accepted',
+        payload: {
+          at: T1,
+          by: LEADER,
+          personId: VERA,
+          voice: true,
+          basis: 'дизайн',
+        },
+      },
     ]);
   });
 

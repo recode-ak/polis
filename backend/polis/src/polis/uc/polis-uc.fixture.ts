@@ -1,4 +1,5 @@
 import { expect } from 'bun:test';
+import { EventMemory } from '@polis/be-app';
 import { PolisAr, PolisModuleDef } from '@polis/domain/polis';
 import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
 import { CoreErrors, ok, UserCaller } from 'dmg-core';
@@ -57,12 +58,15 @@ export const as = (uuid: string) => new UserCaller({ uuid });
 export class PolisUcStand {
   readonly module = PolisModuleDef;
   readonly repo = new PolisRepoFake();
+  /** Прошлое компаний: его читает только исправление основания. */
+  readonly events = new EventMemory();
   readonly users = new StubFacade(UserModuleDef);
   readonly ctx = testAppContext({ at: T1 });
   readonly deps: PolisDeps = {
     app: this.ctx.app,
     facades: new ModuleFacades([this.users]),
     polisRepo: this.repo,
+    records: this.events,
   };
 
   constructor() {

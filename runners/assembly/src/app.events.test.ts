@@ -89,8 +89,7 @@ const POLIS_STEPS: readonly Step[] = [
   ['changeLeader', vera, ['leaderChanged']],
   ['revokeVoice', { ...vera, personId: LEADER }, ['voiceRevoked']],
   ['excludeMember', oleg, ['excluded']],
-  // Основание правится в самой записи: своего события у исправления пока нет.
-  ['correctBasis', { record: 6, basis: 'ведёт стадию' }, []],
+  ['correctBasis', { record: 6, basis: 'ведёт стадию' }, ['wordsCorrected']],
   ['leavePolis', {}, ['left']],
 ];
 

@@ -1,4 +1,4 @@
-import { ComparedName } from '@polis/kernel';
+import { ComparedName, nextRecord } from '@polis/kernel';
 import {
   Aggregate,
   AggregateDef,
@@ -14,22 +14,18 @@ import type {
   CreatePolis,
   MemberDecision,
   PolisDetails,
-  PolisEdition,
-  PolisHistoryRecord,
-  PolisRecordContent,
+  PolisMember,
   PolisSummary,
 } from './polis.ar.types';
 import { PolisErrors } from './polis.errors';
 import { PolisEvents } from './polis.events';
-import { type PolisRecordVo, PolisState } from './polis.state';
-import { PolisMembers } from './polis-members';
-import { PolisOrganizers } from './polis-organizers';
+import { PolisState } from './polis.state';
 
 export const PolisArDef = AggregateDef.define({
   name: 'polis',
   label: 'Компания',
   description:
-    'Компания, её руководитель, организаторы и история. Имя, описание, путь к голосу, состав и организаторы следуют из записей; записи только добавляются, исправить можно лишь основание — прежнее остаётся рядом.',
+    'Компания как сейчас: имя и прежние имена, описание, путь к голосу, руководитель, члены, их голос и место среди организаторов. Каждая перемена — ещё и событие: из них — история.',
   state: PolisState,
   events: PolisEvents,
   errors: PolisErrors,
@@ -37,45 +33,14 @@ export const PolisArDef = AggregateDef.define({
 
 type PolisEvent = EventsOf<typeof PolisArDef>;
 
-type Unnumbered<R> = R extends unknown ? Omit<R, 'no' | 'at'> : never;
+const memberOf = ({ members }: Pick<PolisState, 'members'>, personId: string) =>
+  members.find((member) => member.personId === personId);
 
-/** Запись без номера и дня: их ставит агрегат. */
-type NewRecord = Unnumbered<PolisRecordVo>;
-
-/** Номер и день новой записи. */
-type Stamp = Pick<PolisRecordVo, 'no' | 'at'>;
-
-type WithBasis = Extract<PolisRecordVo, { basis?: string }>;
-
-/** Основание записи и, если его исправляли, копия прежних редакций. */
-function basisOf({ basis, previousBasis }: WithBasis): PolisRecordContent {
-  const previous = previousBasis?.map((edition) => ({ ...edition }));
-  return { text: basis, previous };
-}
-
-/** О ком запись и какими словами — у каждого вида своё. */
-function contentOf(record: PolisRecordVo): PolisRecordContent {
-  switch (record.kind) {
-    case 'registered':
-      return { personId: record.by, text: record.name };
-    case 'described':
-    case 'voicePath':
-      return { text: record.text };
-    case 'renamed':
-      return { text: record.name };
-    case 'left':
-      return { personId: record.by, ...basisOf(record) };
-    case 'accepted': {
-      const { personId, voice } = record;
-      return { personId, voice, ...basisOf(record) };
-    }
-    case 'leaderChanged': {
-      const { personId, previousLeaderId } = record;
-      return { personId, previousLeaderId, ...basisOf(record) };
-    }
-    default:
-      return { personId: record.personId, ...basisOf(record) };
-  }
+/** В составе и в группе организаторов человека больше нет. */
+function part(draft: Pick<PolisState, 'members'>, personId: string): void {
+  draft.members = draft.members.filter(
+    (member) => member.personId !== personId,
+  );
 }
 
 export class PolisAr extends Aggregate<typeof PolisArDef> {
@@ -85,26 +50,27 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
 
   static create(input: CreatePolis, at: Timestamp): Result<PolisAr, never> {
     const { uuid, name, description, leaderId } = input;
-    const registered = { no: 1, at, by: leaderId, name };
-    const records: PolisState['records'] = [
-      { kind: 'registered', ...registered },
-    ];
+    const leader = { personId: leaderId, since: at };
+    const state: PolisState = {
+      ...PolisAr.newState(uuid, at),
+      name,
+      formerNames: [],
+      leaderId,
+      members: [{ ...leader, voiceSince: at, organizerSince: at }],
+      lastRecord: 0,
+    };
+    const registered = { ...nextRecord(state, leaderId, at), name };
     const events: PolisEvent[] = [
       PolisEvents.registered.make({ ...registered, personId: leaderId }),
     ];
     if (description !== undefined) {
-      const described = { no: 2, at, by: leaderId };
-      records.push({ kind: 'described', ...described, text: description });
+      state.description = { text: description, since: at };
+      const described = nextRecord(state, leaderId, at);
       const was = { description: null };
       events.push(
         PolisEvents.described.make({ ...described, description, was }),
       );
     }
-    const state: PolisState = {
-      ...PolisAr.newState(uuid, at),
-      leaderId,
-      records,
-    };
     return ok(new PolisAr(state, events));
   }
 
@@ -114,11 +80,11 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
 
   /** Ведёт ли человек компанию; руководитель — организатор всегда. */
   isOrganizedBy(personId: string): boolean {
-    return this.organizers().has(personId);
+    return memberOf(this.state, personId)?.organizerSince !== undefined;
   }
 
   hasMember(personId: string): boolean {
-    return this.members().has(personId);
+    return memberOf(this.state, personId) !== undefined;
   }
 
   /**
@@ -127,88 +93,73 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
    */
   hasHeldName(name: string): boolean {
     const wanted = new ComparedName(name);
-    return this.state.records.some(
-      (record) => 'name' in record && wanted.isSame(record.name),
-    );
+    const { formerNames, name: current } = this.state;
+    return [current, ...formerNames].some((held) => wanted.isSame(held));
   }
 
-  hasRecord(no: number): boolean {
-    return this.state.records.some((record) => record.no === no);
-  }
-
-  isRecordedBy(no: number, personId: string): boolean {
-    return this.state.records.some(
-      (record) => record.no === no && record.by === personId,
-    );
-  }
-
-  /** О смене ли руководителя запись: у её основания свой вид и предел. */
-  isLeaderChange(no: number): boolean {
-    return this.state.records.some(
-      (record) => record.no === no && record.kind === 'leaderChanged',
-    );
-  }
-
-  /** Новое имя — новой записью: прежнее остаётся в истории. */
+  /** Новое имя; прежнее остаётся за компанией. */
   rename(
     name: string,
     by: string,
     at: Timestamp,
   ): Result<void, ErrorOf<typeof PolisErrors.NAME_SAME>> {
-    const was = { name: this.name() };
-    if (was.name === name) return PolisErrors.NAME_SAME.err();
-    return this.append({ kind: 'renamed', by, name }, at, (said) =>
-      PolisEvents.renamed.make({ ...said, was }),
-    );
+    return this.change(at, (draft, emit) => {
+      const was = { name: draft.name };
+      if (was.name === name) return PolisErrors.NAME_SAME.err();
+      draft.formerNames.push(was.name);
+      draft.name = name;
+      const said = nextRecord(draft, by, at);
+      emit(PolisEvents.renamed.make({ ...said, name, was }));
+      return ok();
+    });
   }
 
-  /** Новое описание — новой записью: прежнее остаётся в истории. */
+  /** Новое описание — целиком. */
   describe(
     text: string,
     by: string,
     at: Timestamp,
   ): Result<void, ErrorOf<typeof PolisErrors.DESCRIPTION_SAME>> {
-    const was = { description: this.description()?.text ?? null };
-    if (was.description === text) return PolisErrors.DESCRIPTION_SAME.err();
-    return this.append(
-      { kind: 'described', by, text },
-      at,
-      ({ text: description, ...said }) =>
-        PolisEvents.described.make({ ...said, description, was }),
-    );
+    return this.change(at, (draft, emit) => {
+      const was = { description: draft.description?.text ?? null };
+      if (was.description === text) return PolisErrors.DESCRIPTION_SAME.err();
+      draft.description = { text, since: at };
+      const said = nextRecord(draft, by, at);
+      emit(PolisEvents.described.make({ ...said, description: text, was }));
+      return ok();
+    });
   }
 
-  /**
-   * Новая редакция пути к голосу — новой записью: действует с `at`, прежняя
-   * остаётся в истории. Тот же текст ничего не меняет — отказ.
-   */
+  /** Новая редакция пути к голосу — целиком: действует с `at`. */
   setVoicePath(
     text: string,
     by: string,
     at: Timestamp,
   ): Result<void, ErrorOf<typeof PolisErrors.VOICE_PATH_SAME>> {
-    const was = { voicePath: this.voicePath()?.text ?? null };
-    if (was.voicePath === text) return PolisErrors.VOICE_PATH_SAME.err();
-    return this.append(
-      { kind: 'voicePath', by, text },
-      at,
-      ({ text: voicePath, ...said }) =>
-        PolisEvents.voicePath.make({ ...said, voicePath, was }),
-    );
+    return this.change(at, (draft, emit) => {
+      const was = { voicePath: draft.voicePath?.text ?? null };
+      if (was.voicePath === text) return PolisErrors.VOICE_PATH_SAME.err();
+      draft.voicePath = { text, since: at };
+      const said = nextRecord(draft, by, at);
+      emit(PolisEvents.voicePath.make({ ...said, voicePath: text, was }));
+      return ok();
+    });
   }
 
-  /** Новый член со дня `at`; вернувшийся — тоже, прежние записи остаются. */
+  /** Новый член со дня `at`; вернувшийся — тоже, и встаёт в конец. */
   accept(
     { personId, voice, basis }: AcceptMember,
     by: string,
     at: Timestamp,
   ): Result<void, ErrorOf<typeof PolisErrors.ALREADY_MEMBER>> {
-    if (this.hasMember(personId)) return PolisErrors.ALREADY_MEMBER.err();
-    return this.append(
-      { kind: 'accepted', by, personId, voice, basis },
-      at,
-      (said) => PolisEvents.accepted.make(said),
-    );
+    return this.change(at, (draft, emit) => {
+      if (memberOf(draft, personId)) return PolisErrors.ALREADY_MEMBER.err();
+      const voiceSince = voice ? at : undefined;
+      draft.members.push({ personId, since: at, voiceSince });
+      const said = nextRecord(draft, by, at);
+      emit(PolisEvents.accepted.make({ ...said, personId, voice, basis }));
+      return ok();
+    });
   }
 
   grantVoice(
@@ -219,14 +170,17 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     void,
     ErrorOf<typeof PolisErrors.NOT_MEMBER | typeof PolisErrors.VOICE_ALREADY>
   > {
-    const members = this.members();
-    if (!members.has(personId)) return PolisErrors.NOT_MEMBER.err();
-    if (members.hasVoice(personId)) return PolisErrors.VOICE_ALREADY.err();
-    return this.append(
-      { kind: 'voiceGranted', by, personId, basis },
-      at,
-      (said) => PolisEvents.voiceGranted.make(said),
-    );
+    return this.change(at, (draft, emit) => {
+      const member = memberOf(draft, personId);
+      if (!member) return PolisErrors.NOT_MEMBER.err();
+      if (member.voiceSince !== undefined) {
+        return PolisErrors.VOICE_ALREADY.err();
+      }
+      member.voiceSince = at;
+      const said = nextRecord(draft, by, at);
+      emit(PolisEvents.voiceGranted.make({ ...said, personId, basis }));
+      return ok();
+    });
   }
 
   /** Человек остаётся членом; у руководителя голос не снять. */
@@ -242,15 +196,18 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
       | typeof PolisErrors.VOICE_ABSENT
     >
   > {
-    const members = this.members();
     if (this.isLedBy(personId)) return PolisErrors.LEADER_PROTECTED.err();
-    if (!members.has(personId)) return PolisErrors.NOT_MEMBER.err();
-    if (!members.hasVoice(personId)) return PolisErrors.VOICE_ABSENT.err();
-    return this.append(
-      { kind: 'voiceRevoked', by, personId, basis },
-      at,
-      (said) => PolisEvents.voiceRevoked.make(said),
-    );
+    return this.change(at, (draft, emit) => {
+      const member = memberOf(draft, personId);
+      if (!member) return PolisErrors.NOT_MEMBER.err();
+      if (member.voiceSince === undefined) {
+        return PolisErrors.VOICE_ABSENT.err();
+      }
+      member.voiceSince = undefined;
+      const said = nextRecord(draft, by, at);
+      emit(PolisEvents.voiceRevoked.make({ ...said, personId, basis }));
+      return ok();
+    });
   }
 
   exclude(
@@ -263,9 +220,12 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   > {
     if (this.isLedBy(personId)) return PolisErrors.LEADER_PROTECTED.err();
     if (!this.hasMember(personId)) return PolisErrors.NOT_MEMBER.err();
-    return this.append({ kind: 'excluded', by, personId, basis }, at, (said) =>
-      PolisEvents.excluded.make(said),
-    );
+    return this.change(at, (draft, emit) => {
+      part(draft, personId);
+      const said = nextRecord(draft, by, at);
+      emit(PolisEvents.excluded.make({ ...said, personId, basis }));
+      return ok();
+    });
   }
 
   /** Организатором берут члена компании, и без голоса. */
@@ -279,15 +239,17 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
       typeof PolisErrors.NOT_MEMBER | typeof PolisErrors.ORGANIZER_ALREADY
     >
   > {
-    if (!this.hasMember(personId)) return PolisErrors.NOT_MEMBER.err();
-    if (this.isOrganizedBy(personId)) {
-      return PolisErrors.ORGANIZER_ALREADY.err();
-    }
-    return this.append(
-      { kind: 'organizerAdded', by, personId, basis },
-      at,
-      (said) => PolisEvents.organizerAdded.make(said),
-    );
+    return this.change(at, (draft, emit) => {
+      const member = memberOf(draft, personId);
+      if (!member) return PolisErrors.NOT_MEMBER.err();
+      if (member.organizerSince !== undefined) {
+        return PolisErrors.ORGANIZER_ALREADY.err();
+      }
+      member.organizerSince = at;
+      const said = nextRecord(draft, by, at);
+      emit(PolisEvents.organizerAdded.make({ ...said, personId, basis }));
+      return ok();
+    });
   }
 
   /** Членом и с голосом человек остаётся; руководителя не вывести. */
@@ -302,20 +264,19 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     >
   > {
     if (this.isLedBy(personId)) return PolisErrors.LEADER_PROTECTED.err();
-    if (!this.isOrganizedBy(personId)) {
-      return PolisErrors.ORGANIZER_ABSENT.err();
-    }
-    return this.append(
-      { kind: 'organizerRemoved', by, personId, basis },
-      at,
-      (said) => PolisEvents.organizerRemoved.make(said),
-    );
+    return this.change(at, (draft, emit) => {
+      const member = memberOf(draft, personId);
+      if (member?.organizerSince === undefined) {
+        return PolisErrors.ORGANIZER_ABSENT.err();
+      }
+      member.organizerSince = undefined;
+      const said = nextRecord(draft, by, at);
+      emit(PolisEvents.organizerRemoved.make({ ...said, personId, basis }));
+      return ok();
+    });
   }
 
-  /**
-   * Руководит с `at` другой организатор с голосом; прежний остаётся в группе.
-   * Запись и `leaderId` меняются одной мутацией: порознь они разошлись бы.
-   */
+  /** Руководит с `at` другой организатор с голосом; прежний — в группе. */
   changeLeader(
     { personId, basis }: MemberDecision,
     by: string,
@@ -329,19 +290,19 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     >
   > {
     if (this.isLedBy(personId)) return PolisErrors.LEADER_SAME.err();
-    if (!this.isOrganizedBy(personId)) {
-      return PolisErrors.ORGANIZER_ABSENT.err();
-    }
-    if (!this.members().hasVoice(personId)) {
-      return PolisErrors.LEADER_NEEDS_VOICE.err();
-    }
     return this.change(at, (draft, emit) => {
-      const { leaderId: previousLeaderId, records } = draft;
-      const no = records.length + 1;
-      const said = { no, at, by, personId, previousLeaderId, basis };
-      records.push({ kind: 'leaderChanged', ...said });
+      const member = memberOf(draft, personId);
+      if (member?.organizerSince === undefined) {
+        return PolisErrors.ORGANIZER_ABSENT.err();
+      }
+      if (member.voiceSince === undefined) {
+        return PolisErrors.LEADER_NEEDS_VOICE.err();
+      }
+      const { leaderId: previousLeaderId } = draft;
       draft.leaderId = personId;
-      emit(PolisEvents.leaderChanged.make(said));
+      const about = { personId, previousLeaderId, basis };
+      const said = nextRecord(draft, by, at);
+      emit(PolisEvents.leaderChanged.make({ ...said, ...about }));
       return ok();
     });
   }
@@ -353,42 +314,39 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     at: Timestamp,
   ): Result<void, ErrorOf<typeof PolisErrors.LEADER_CANNOT_LEAVE>> {
     if (this.isLedBy(by)) return PolisErrors.LEADER_CANNOT_LEAVE.err();
-    return this.append({ kind: 'left', by, basis }, at, (said) =>
-      PolisEvents.left.make({ ...said, personId: by }),
-    );
+    return this.change(at, (draft, emit) => {
+      part(draft, by);
+      const said = nextRecord(draft, by, at);
+      emit(PolisEvents.left.make({ ...said, personId: by, basis }));
+      return ok();
+    });
   }
 
   /**
-   * Новые слова в той же записи; прежние остаются рядом с днём исправления.
-   * Что исправляет автор, решает право `canCorrect`.
+   * Новые слова основания — своей записью: в самой компании их нет, что было,
+   * называет вызывающий по событиям. Что исправляет автор, решает право
+   * `canCorrect`.
    */
   correctBasis(
-    { record: no, basis }: BasisCorrection,
+    { record, was, basis }: BasisCorrection,
+    by: string,
     at: Timestamp,
   ): Result<
     void,
-    ErrorOf<
-      | typeof PolisErrors.RECORD_NOT_FOUND
-      | typeof PolisErrors.BASIS_ABSENT
-      | typeof PolisErrors.BASIS_SAME
-    >
+    ErrorOf<typeof PolisErrors.BASIS_ABSENT | typeof PolisErrors.BASIS_SAME>
   > {
-    return this.change(at, (draft) => {
-      const record = draft.records.find((r) => r.no === no);
-      if (!record) return PolisErrors.RECORD_NOT_FOUND.err({ record: no });
-      if (!('basis' in record) || record.basis === undefined) {
-        return PolisErrors.BASIS_ABSENT.err();
-      }
-      const { basis: text, previousBasis = [] } = record;
-      if (text === basis) return PolisErrors.BASIS_SAME.err();
-      record.previousBasis = [...previousBasis, { text, correctedAt: at }];
-      record.basis = basis;
+    if (was === undefined) return PolisErrors.BASIS_ABSENT.err();
+    if (was === basis) return PolisErrors.BASIS_SAME.err();
+    const words = { record, field: 'basis', text: basis } as const;
+    return this.change(at, (draft, emit) => {
+      const said = { ...nextRecord(draft, by, at), ...words };
+      emit(PolisEvents.wordsCorrected.make({ ...said, was: { text: was } }));
       return ok();
     });
   }
 
   summary(): PolisSummary {
-    const members = this.members().list();
+    const members = this.members();
     const withVoice = members.filter((member) => member.voice).length;
     return {
       ...this.heading(),
@@ -398,60 +356,13 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   }
 
   details(): PolisDetails {
-    const organizers = this.organizers();
+    const { description, voicePath } = this.state;
     return {
       ...this.heading(),
-      description: this.description(),
-      voicePath: this.voicePath(),
-      members: this.members()
-        .list()
-        .map((member) => ({
-          ...member,
-          organizerSince: organizers.since(member.personId),
-        })),
+      description,
+      voicePath,
+      members: this.members(),
     };
-  }
-
-  /**
-   * Записи по порядку; назван человек — только о нём, с прежними номерами.
-   * Смена руководителя — и о новом, и о прежнем.
-   */
-  history(personId?: string): readonly PolisHistoryRecord[] {
-    const all = this.state.records.map((record) => {
-      const { no, kind, at, by } = record;
-      return { no, kind, at, by, ...contentOf(record) };
-    });
-    return personId === undefined
-      ? all
-      : all.filter((record) =>
-          [record.personId, record.previousLeaderId].includes(personId),
-        );
-  }
-
-  /** Все, кого называют компания и её история; повторы возможны. */
-  peopleIds(): readonly string[] {
-    return this.history()
-      .flatMap(({ by, personId, previousLeaderId }) => [
-        by,
-        personId,
-        previousLeaderId,
-      ])
-      .filter((id) => id !== undefined);
-  }
-
-  /** Новая запись — следующим номером; `toEvent` — событие о ней. */
-  private append<R extends NewRecord>(
-    record: R,
-    at: Timestamp,
-    toEvent: (said: Stamp & Omit<R, 'kind'>) => PolisEvent,
-  ): Result<void, never> {
-    return this.change(at, (draft, emit) => {
-      const stamp: Stamp = { no: draft.records.length + 1, at };
-      const { kind: _, ...said } = record;
-      draft.records.push({ ...stamp, ...record });
-      emit(toEvent({ ...stamp, ...said }));
-      return ok();
-    });
   }
 
   private isLedBy(personId: string): boolean {
@@ -459,34 +370,15 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   }
 
   private heading() {
-    return {
-      polisId: this.uuid,
-      name: this.name(),
-      since: this.state.records[0].at,
-      leaderId: this.state.leaderId,
-    };
+    const { uuid: polisId, name, createdAt: since, leaderId } = this.state;
+    return { polisId, name, since, leaderId };
   }
 
-  private name(): string {
-    const { records } = this.state;
-    return (records.findLast((r) => r.kind === 'renamed') ?? records[0]).name;
-  }
-
-  private description(): PolisEdition | undefined {
-    const last = this.state.records.findLast((r) => r.kind === 'described');
-    return last && { text: last.text, since: last.at };
-  }
-
-  private voicePath(): PolisEdition | undefined {
-    const last = this.state.records.findLast((r) => r.kind === 'voicePath');
-    return last && { text: last.text, since: last.at };
-  }
-
-  private members(): PolisMembers {
-    return new PolisMembers(this.state.records);
-  }
-
-  private organizers(): PolisOrganizers {
-    return new PolisOrganizers(this.state.records);
+  private members(): PolisMember[] {
+    return this.state.members.map(({ personId, since, ...from }) => {
+      const { voiceSince, organizerSince } = from;
+      const voice = voiceSince !== undefined;
+      return { personId, since, voice, voiceSince, organizerSince };
+    });
   }
 }

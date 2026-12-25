@@ -364,50 +364,52 @@ describe('App: путь людей в компании', () => {
         ...{ no: 5, kind: 'voicePath', at: day(2, 1), by },
         ...{ voicePath: path, was: { voicePath: before } },
       },
-      // Исправление основания своего события ещё не оставляет — Ф3.
       {
         ...{ no: 6, kind: 'voiceGranted', at: day(3, 2), by, person: vera },
-        ...said('стадия принята', day(3, 2)),
+        basis: {
+          ...{ text: 'стадия 2 принята', at: day(3, 3) },
+          previous: [{ text: 'стадия принята', at: day(3, 2) }],
+        },
       },
       {
-        ...{ no: 7, kind: 'voiceRevoked', at: day(3, 14), by, person: vera },
+        ...{ no: 7, kind: 'wordsCorrected', at: day(3, 3), by },
+        ...{ record: 6, field: 'basis', text: 'стадия 2 принята' },
+        was: { text: 'стадия принята' },
+      },
+      {
+        ...{ no: 8, kind: 'voiceRevoked', at: day(3, 14), by, person: vera },
         ...said('пауза по просьбе Веры', day(3, 14)),
       },
     ]);
   });
 
-  it('компания, записанная прежним кодом, читается: день голоса и организатор — из записей', async () => {
-    const about = { by: USER, personId: VERA, basis: 'дизайн' };
-    const row = {
-      uuid: polisId,
-      version: 1,
-      createdAt: T0,
-      updatedAt: day(1, 2),
-      leaderId: USER,
-      records: [
-        { kind: 'registered', no: 1, at: T0, by: USER, name: 'u7-dev' },
-        { kind: 'accepted', no: 2, at: day(1, 1), ...about, voice: false },
-        { kind: 'voiceGranted', no: 3, at: day(1, 2), ...about },
-      ],
-    };
-    await Bun.write(join(dir, 'polis.polis.json'), JSON.stringify([row]));
+  it('в файле компании — как сейчас, а не история: записей нет', async () => {
+    await lead('acceptMember', day(1, 1), 'дизайн', { voice: false });
+    await lead('grantVoice', day(1, 2), 'сдала');
+    const named = { polisId, name: 'u7' };
+    expectOk(await run('renamePolis', named, USER, day(1, 3)));
 
-    const { members } = await ask(GetPolisUcDef, { polisId });
+    const stored = JSON.parse(
+      readFileSync(join(dir, 'polis.polis.json'), 'utf8'),
+    );
 
-    expect(members).toEqual([
+    expect(stored).toEqual([
       {
-        person: leader,
-        since: T0,
-        voice: true,
-        voiceSince: T0,
-        organizerSince: T0,
+        uuid: polisId,
+        version: 3,
+        createdAt: T0,
+        updatedAt: day(1, 3),
+        name: 'u7',
+        formerNames: ['u7-dev'],
+        description: { text: 'Живём как полис', since: T0 },
+        leaderId: USER,
+        members: [
+          { personId: USER, since: T0, voiceSince: T0, organizerSince: T0 },
+          { personId: VERA, since: day(1, 1), voiceSince: day(1, 2) },
+        ],
+        lastRecord: 5,
       },
-      { person: vera, since: day(1, 1), voice: true, voiceSince: day(1, 2) },
     ]);
-    const input = { polisId, personId: VERA, basis: 'ведёт проекты' };
-    expectOk(await run('addOrganizer', input, USER, day(1, 3)));
-    const grown = await ask(GetPolisUcDef, { polisId });
-    expect(grown.members[1]?.organizerSince).toBe(day(1, 3));
   });
 
   it('приём, голос, снятие, исключение, снова приём, выход — состав и история', async () => {
@@ -468,14 +470,20 @@ describe('App: путь людей в компании', () => {
       description: { text: description, since: day(1, 3) },
     });
     expect(await ask(GetPolisUcDef, { name: 'u7-dev' })).toEqual(polis);
-    // Последняя — с первыми словами: событие у исправления появится в Ф3.
     expect(await history()).toMatchObject([
       { kind: 'registered', name: 'u7-dev' },
       { kind: 'described', description: 'Живём как полис' },
       { kind: 'renamed', name: 'u7', was: { name: 'u7-dev' } },
       { kind: 'described', description },
       { kind: 'accepted', basis: { text: 'дизайн' } },
-      { kind: 'left', basis: { text: 'переезд', at: day(1, 5) } },
+      {
+        kind: 'left',
+        basis: {
+          ...{ text: 'учёба', at: day(1, 7) },
+          previous: [{ text: 'переезд', at: day(1, 5) }],
+        },
+      },
+      { kind: 'wordsCorrected', by: vera, was: { text: 'переезд' } },
     ]);
   });
 });

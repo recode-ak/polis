@@ -32,15 +32,12 @@ describe('GrantVoiceUc', () => {
     expect(expectOk(await grant())).toEqual({});
 
     const polis = stand.repo.restoredOrThrow(POLIS);
-    expect(polis.history().at(-1)).toMatchObject({
-      kind: 'voiceGranted',
-      at: T1,
-      by: LEADER,
-      personId: VERA,
-      text: 'так решил',
-    });
-    expect(stand.ctx.published.map((e) => e.name)).toEqual([
-      'polis.polis.voiceGranted',
+    expect(polis.details().members.at(-1)?.voiceSince).toBe(T1);
+    expect(stand.ctx.published).toMatchObject([
+      {
+        name: 'polis.polis.voiceGranted',
+        payload: { at: T1, by: LEADER, personId: VERA, basis: 'так решил' },
+      },
     ]);
   });
 

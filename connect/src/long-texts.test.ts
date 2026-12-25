@@ -5,8 +5,8 @@ import { consumer } from './consumer.fixture';
 import { LiveService } from './live-service.fixture';
 
 // Предел длины стоит только во входе действий. Записанное раньше — без
-// предела — читается из файлов всеми чтениями и историей, как лежит: запись — и
-// в самом объекте, и событием.
+// предела — читается из файлов всеми чтениями и историей, как лежит: что сейчас
+// — из самого объекта, прошлое — из событий.
 
 const [ANNA, BORIS, VERA] = [testUuid(1), testUuid(2), testUuid(3)];
 const POLIS = testUuid('polis');
@@ -26,50 +26,50 @@ const long = (label: string) => {
 
 type Said = { readonly kind: string; readonly [field: string]: unknown };
 
-/** Строка файла: записи нумеруются по порядку, автор — названный. */
-const row = (uuid: string, fields: object, records: Said[]) => ({
-  uuid,
-  createdAt: TEST_NOW,
-  updatedAt: TEST_NOW,
-  version: 1,
-  ...fields,
-  records: records.map(
-    (record, at): Said => ({ no: at + 1, at: TEST_NOW, by: ANNA, ...record }),
-  ),
-});
+const stored = { createdAt: TEST_NOW, updatedAt: TEST_NOW, version: 1 };
 
+/** Записи нумеруются по порядку, автор — Анна. */
+const numbered = (records: readonly Said[]) =>
+  records.map(
+    (record, at): Said => ({ no: at + 1, at: TEST_NOW, by: ANNA, ...record }),
+  );
+
+/** Записи объекта — строками файла событий. */
+const eventsOf = (group: string, objectId: string, records: readonly Said[]) =>
+  records.map(({ kind, ...fields }) => {
+    const uuid = crypto.randomUUID();
+    return { uuid, objectId, event: `${group}.${kind}`, ...fields };
+  });
+
+/** Компания как сейчас и её записи: основание Бориса исправлено. */
 const company = () => {
   companyName = long('имя компании');
-  return row(POLIS, { leaderId: ANNA }, [
-    { kind: 'registered', name: companyName },
-    { kind: 'described', text: long('описание') },
-    { kind: 'voicePath', text: long('путь к голосу') },
+  const [description, voicePath] = [long('описание'), long('путь к голосу')];
+  const basis = long('прежнее основание');
+  const since = TEST_NOW;
+  const row = {
+    ...{ uuid: POLIS, ...stored, name: companyName, formerNames: [] },
+    description: { text: description, since },
+    voicePath: { text: voicePath, since },
+    leaderId: ANNA,
+    members: [
+      { personId: ANNA, since, voiceSince: since, organizerSince: since },
+      { personId: BORIS, since },
+    ],
+    lastRecord: 5,
+  };
+  const records = numbered([
+    { kind: 'registered', name: companyName, personId: ANNA },
+    { kind: 'described', description, was: { description: null } },
+    { kind: 'voicePath', voicePath, was: { voicePath: null } },
+    { kind: 'accepted', personId: BORIS, voice: false, basis },
     {
-      ...{ kind: 'accepted', personId: BORIS, voice: false },
-      ...{ basis: long('основание') },
+      ...{ kind: 'wordsCorrected', record: 4, field: 'basis' },
+      ...{ text: long('новое основание'), was: { text: basis } },
     },
   ]);
+  return { row, events: eventsOf('polis.polis', POLIS, records) };
 };
-
-type Row = ReturnType<typeof row>;
-
-/** Записи строки — событиями: своё имя у текста и что было до перемены. */
-const eventsOf = (group: string, { uuid: objectId, records }: Row) =>
-  records.map((record) => {
-    const { kind, text, ...said } = record;
-    const extra: Record<string, object> = {
-      registered: { personId: ANNA },
-      described: { description: text, was: { description: null } },
-      voicePath: { voicePath: text, was: { voicePath: null } },
-      changed: { was: {} },
-      managerAssigned: { was: { managerId: BORIS } },
-      stageChanged: { was: {} },
-      stageDueMoved: { was: { due: null } },
-      wordsCorrected: { text, was: { text: 'было' } },
-    };
-    const head = { uuid: crypto.randomUUID(), objectId };
-    return { ...head, event: `${group}.${kind}`, ...said, ...extra[kind] };
-  });
 
 const stage = (label: string) => ({
   name: long(`имя стадии ${label}`),
@@ -79,7 +79,7 @@ const stage = (label: string) => ({
 
 const project = () => {
   const done = { stage: 1, ready: long('что готово'), where: long('где') };
-  return row(PROJECT, { polisId: POLIS }, [
+  const records = numbered([
     {
       kind: 'created',
       name: long('имя проекта'),
@@ -135,18 +135,33 @@ const project = () => {
     },
     { kind: 'stopped', reason: long('причина остановки') },
   ]);
+  // В событии рядом с новым — что было до перемены; в состоянии его нет.
+  const was: Record<string, object> = {
+    changed: {},
+    managerAssigned: { managerId: BORIS },
+    stageChanged: {},
+    stageDueMoved: { due: null },
+    wordsCorrected: { text: long('прежние слова') },
+  };
+  const recorded = records.map((record) =>
+    record.kind in was ? { ...record, was: was[record.kind] } : record,
+  );
+  return {
+    row: { uuid: PROJECT, ...stored, polisId: POLIS, records },
+    events: eventsOf('projects.project', PROJECT, recorded),
+  };
 };
 
 beforeEach(async () => {
   said = [];
   const { path } = dir();
   const [made, planned] = [company(), project()];
-  await Bun.write(`${path}/polis.polis.json`, JSON.stringify([made]));
-  await Bun.write(`${path}/projects.project.json`, JSON.stringify([planned]));
-  const events = [
-    ...eventsOf('polis.polis', made),
-    ...eventsOf('projects.project', planned),
-  ];
+  await Bun.write(`${path}/polis.polis.json`, JSON.stringify([made.row]));
+  await Bun.write(
+    `${path}/projects.project.json`,
+    JSON.stringify([planned.row]),
+  );
+  const events = [...made.events, ...planned.events];
   await Bun.write(`${path}/events.json`, JSON.stringify(events));
   service = new LiveService(path, {
     people: [

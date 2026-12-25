@@ -51,6 +51,11 @@ describe('RecordWords', () => {
     expect(words.find(2, 'ready')).toMatchObject({ text: 'Макет', at: T2 });
   });
 
+  it('запись по номеру; нет такой — ничего', () => {
+    expect(words.record(2)).toBe(RECORDS[1]);
+    expect(words.record(7)).toBeUndefined();
+  });
+
   it('не исправляли — прежних нет; ни записи, ни таких слов — ничего', () => {
     expect(words.find(2, 'where')).toStrictEqual({ text: 'docs', at: T1 });
     expect(words.find(1, 'reason')).toBeUndefined();

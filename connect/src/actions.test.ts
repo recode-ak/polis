@@ -203,6 +203,7 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
       'voiceGranted — Анна',
       'organizerAdded — Анна',
       'leaderChanged — Анна',
+      'wordsCorrected — Анна',
       'leaderChanged — Анна',
       'organizerRemoved — Анна',
       'voiceRevoked — Анна',
@@ -210,11 +211,10 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
       'left — Борис',
     ]);
     expect(history).toMatchObject({ object: 'polis' });
-    // Исправление основания своего события ещё не оставляет — Ф3.
     expect(history.records[8]).toMatchObject({
       person: { personId: VERA, name: 'Вера' },
       previousLeader: { personId: ANNA, name: 'Анна' },
-      basis: { text: MINUTES },
+      basis: { text: `${MINUTES}5`, previous: [{ text: MINUTES }] },
     });
     const { object, records } = expectOk(await app.history(site));
     expect(object).toBe('project');

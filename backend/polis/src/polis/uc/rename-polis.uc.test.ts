@@ -27,15 +27,12 @@ describe('RenamePolisUc', () => {
     expect(expectOk(await rename())).toEqual({});
 
     const polis = stand.repo.restoredOrThrow(POLIS);
-    expect(polis.history().at(-1)).toEqual({
-      no: 2,
-      kind: 'renamed',
-      at: T1,
-      by: LEADER,
-      text: 'u7',
-    });
-    expect(stand.ctx.published.map(({ name }) => name)).toEqual([
-      'polis.polis.renamed',
+    expect(polis.details().name).toBe('u7');
+    expect(stand.ctx.published).toMatchObject([
+      {
+        name: 'polis.polis.renamed',
+        payload: { no: 2, at: T1, by: LEADER, name: 'u7' },
+      },
     ]);
   });
 

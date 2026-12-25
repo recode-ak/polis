@@ -61,8 +61,7 @@ describe('действия организатора компании', () => {
     '%s: организатор без голоса — можно, автор — он',
     async (uc) => {
       expectOk(await act(uc, VERA));
-      const last = stand.repo.restoredOrThrow(POLIS).history().at(-1);
-      expect(last?.by).toBe(VERA);
+      expect(stand.ctx.published).toMatchObject([{ payload: { by: VERA } }]);
     },
   );
 

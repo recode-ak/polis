@@ -1,3 +1,4 @@
+import type { RecordLog } from '@polis/be-app';
 import { PolisModuleDef } from '@polis/domain/polis';
 import type { Identified } from 'dmg-core';
 import { type ModuleDeps, ModuleFromDef, type ModuleMap } from 'dmg-core/app';
@@ -19,9 +20,10 @@ import { RevokeVoiceUc } from './polis/uc/revoke-voice.uc';
 import { SetVoicePathUc } from './polis/uc/set-voice-path.uc';
 // gen:defs:imports
 
-/** Резолвер модуля: зависимости фреймворка (`ModuleDeps`) + репозитории. */
+/** Резолвер модуля: зависимости фреймворка (`ModuleDeps`), репозитории и события. */
 export type PolisDeps = ModuleDeps & {
   readonly polisRepo: PolisRepo;
+  readonly records: RecordLog;
   // gen:deps
 };
 

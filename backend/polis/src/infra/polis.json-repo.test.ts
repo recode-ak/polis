@@ -66,7 +66,7 @@ new RepoContract<PolisAr, PolisRow, PolisRepo>({
   ],
 }).describe();
 
-it('описание прежнего формата, полем компании, — отказ чтения, а не потеря', async () => {
+it('поле другой версии — отказ чтения, а не потеря: так встретит и прежний файл с записями', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'polis-repo-'));
   try {
     const path = join(dir, 'polis.polis.json');
@@ -75,9 +75,9 @@ it('описание прежнего формата, полем компани�
     await Bun.write(path, JSON.stringify([row]));
     expect(await repo.findAll()).toHaveLength(1);
 
-    const former = { ...row, description: 'Приложения' };
+    const former = { ...row, records: [] };
     await Bun.write(path, JSON.stringify([former]));
-    await expect(repo.findAll()).rejects.toThrow('description');
+    await expect(repo.findAll()).rejects.toThrow('records');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

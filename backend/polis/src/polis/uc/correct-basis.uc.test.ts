@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
+import type { PolisAr } from '@polis/domain/polis';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { CorrectBasisUc } from './correct-basis.uc';
 import {
@@ -28,39 +29,69 @@ const VALID = { polisId: POLIS, record: 2, basis: 'ведёт стадию' };
 const correct = (by = LEADER, input = {}) =>
   uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
 
+/** Компания записана раньше — и сама, и её события. */
+async function store(polis: PolisAr) {
+  const events = polis.pullEvents().map((event) => ({
+    ...event,
+    eventId: crypto.randomUUID(),
+    aggregateId: polis.uuid,
+  }));
+  stand.repo.seed(polis.snapshot());
+  await stand.events.put(events);
+}
+
+const seedWithVera = () => store(stand.seedWithVera(false));
+
 /** Вера вышла сама: запись 3 — её. */
-function seedLeft() {
+async function seedLeft() {
   const polis = stand.seedWithVera(false);
   expectOk(polis.leave('переезд', VERA, T0));
-  stand.repo.seed(polis.snapshot());
+  await store(polis);
 }
 
 describe('CorrectBasisUc', () => {
-  it('основание исправлено: прежнее рядом, день — часы; события нет', async () => {
-    stand.seedWithVera(false);
+  it('основание исправлено — своим событием: автор, день — часы, что было', async () => {
+    await seedWithVera();
 
     expect(expectOk(await correct())).toEqual({});
 
-    const polis = stand.repo.restoredOrThrow(POLIS);
-    expect(polis.history()).toHaveLength(2);
-    expect(polis.history().at(-1)).toMatchObject({
-      at: T0,
-      by: LEADER,
-      text: 'ведёт стадию',
-      previous: [{ text: 'дизайн', correctedAt: T1 }],
+    const said = { record: 2, field: 'basis', text: 'ведёт стадию' };
+    expect(stand.ctx.published).toMatchObject([
+      {
+        aggregateId: POLIS,
+        name: 'polis.polis.wordsCorrected',
+        payload: {
+          ...{ no: 3, at: T1, by: LEADER, ...said },
+          was: { text: 'дизайн' },
+        },
+      },
+    ]);
+    expect(stand.repo.saved).toHaveLength(1);
+  });
+
+  it('исправляют снова — от нынешних слов, а не от первых', async () => {
+    await seedWithVera();
+    expectOk(await correct());
+    await stand.events.put(stand.ctx.published);
+
+    expectErr(await correct(), 'POLIS_BASIS_SAME');
+    expectOk(await correct(LEADER, { basis: 'дизайн' }));
+
+    expect(stand.ctx.published.at(-1)).toMatchObject({
+      payload: { no: 4, record: 2, was: { text: 'ведёт стадию' } },
     });
-    expect(stand.ctx.published).toEqual([]);
   });
 
   it('вышедший исправляет причину своего выхода', async () => {
-    seedLeft();
+    await seedLeft();
     expectOk(await correct(VERA, { record: 3, basis: 'учёба' }));
-    const polis = stand.repo.restoredOrThrow(POLIS);
-    expect(polis.history().at(-1)?.text).toBe('учёба');
+    expect(stand.ctx.published).toMatchObject([
+      { payload: { by: VERA, record: 3, was: { text: 'переезд' } } },
+    ]);
   });
 
   it('чужое основание — ACCESS_DENIED, даже руководителю', async () => {
-    seedLeft();
+    await seedLeft();
     const others = [
       await correct(LEADER, { record: 3 }),
       await correct(VERA, { record: 2 }),
@@ -74,7 +105,7 @@ describe('CorrectBasisUc', () => {
   });
 
   it('плохое основание или номер — INPUT_VALIDATION', async () => {
-    stand.seedWithVera(false);
+    await seedWithVera();
     for (const { extra, issue } of REJECTED_DECISIONS) {
       const res = await correct(LEADER, extra);
       expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
@@ -86,7 +117,7 @@ describe('CorrectBasisUc', () => {
   });
 
   it('основание не названо — отказ говорит, чего не хватает', async () => {
-    stand.seedWithVera(false);
+    await seedWithVera();
     const res = await uc.handle(withoutBasis(VALID), as(LEADER), TEST_TRACE);
     expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
       BASIS_MISSING,
@@ -102,7 +133,7 @@ describe('CorrectBasisUc', () => {
   });
 
   it('нет записи с таким номером — POLIS_RECORD_NOT_FOUND, а не «чужое»', async () => {
-    stand.seedWithVera(false);
+    await seedWithVera();
     const res = await correct(LEADER, { record: 3 });
     const { payload } = expectErr(res, 'POLIS_RECORD_NOT_FOUND');
     expect(payload).toEqual({ record: 3 });
@@ -110,7 +141,7 @@ describe('CorrectBasisUc', () => {
   });
 
   it('у записи нет основания — POLIS_BASIS_ABSENT', async () => {
-    stand.seed();
+    await store(stand.seed());
     const res = await correct(LEADER, { record: 1 });
     expectErr(res, 'POLIS_BASIS_ABSENT');
     stand.expectNothingWritten();
@@ -124,22 +155,19 @@ describe('CorrectBasisUc', () => {
     });
 
     /** Запись 2 — приём Веры, запись 7 — смена руководителя. */
-    const seedChanged = () => {
+    beforeEach(async () => {
       const polis = stand.seedOrganized();
       const change = { personId: MARAT, basis: REASON };
       expectOk(polis.changeLeader(change, LEADER, T0));
-      stand.repo.seed(polis.snapshot());
-    };
-    beforeEach(seedChanged);
+      await store(polis);
+    });
 
     it('смена руководителя: до 4000 знаков в строках, прежняя причина цела', async () => {
       const basis = `Одно.\nДва.\n${'я'.repeat(4000 - 11)}`;
       expectOk(await correct(LEADER, { record: 7, basis }));
-      const last = stand.repo.restoredOrThrow(POLIS).history().at(-1);
-      expect(last).toMatchObject({
-        text: basis,
-        previous: [{ text: REASON, correctedAt: T1 }],
-      });
+      expect(stand.ctx.published).toMatchObject([
+        { payload: { record: 7, text: basis, was: { text: REASON } } },
+      ]);
     });
 
     it('смена руководителя: 4001 знак — отказ', async () => {

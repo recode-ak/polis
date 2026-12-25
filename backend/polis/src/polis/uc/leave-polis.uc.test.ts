@@ -28,15 +28,12 @@ describe('LeavePolisUc', () => {
     expect(expectOk(await leave(VERA, { basis: 'переезд' }))).toEqual({});
 
     const polis = stand.repo.restoredOrThrow(POLIS);
-    expect(polis.history().at(-1)).toMatchObject({
-      kind: 'left',
-      at: T1,
-      by: VERA,
-      personId: VERA,
-      text: 'переезд',
-    });
-    expect(stand.ctx.published.map((e) => e.name)).toEqual([
-      'polis.polis.left',
+    expect(polis.hasMember(VERA)).toBe(false);
+    expect(stand.ctx.published).toMatchObject([
+      {
+        name: 'polis.polis.left',
+        payload: { at: T1, by: VERA, personId: VERA, basis: 'переезд' },
+      },
     ]);
   });
 
@@ -54,9 +51,8 @@ describe('LeavePolisUc', () => {
   it('причину можно не называть', async () => {
     stand.seedWithVera(false);
     expectOk(await leave());
-    const last = stand.repo.restoredOrThrow(POLIS).history().at(-1);
-    expect(last).toMatchObject({ kind: 'left', by: VERA });
-    expect(last?.text).toBeUndefined();
+    const [left] = stand.ctx.published;
+    expect(left).toMatchObject({ payload: { by: VERA, basis: undefined } });
   });
 
   it('нет компании — POLIS_NOT_FOUND', async () => {

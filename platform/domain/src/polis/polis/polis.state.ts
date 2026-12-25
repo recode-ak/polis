@@ -2,204 +2,68 @@ import { TextFields, TextLimits } from '@polis/kernel';
 import { BaseEntityFields, F } from 'dmg-core';
 import * as v from 'valibot';
 
-/** Поля любой записи; день и автора ставит система. */
-const RecordFields = {
-  no: F.int('Номер записи в истории компании'),
-  at: F.timestamp('записи'),
-  by: F.uuid('автора записи'),
-};
-
-/** Компания зарегистрирована: с неё история начинается. */
-const RegisteredVo = v.strictObject({
-  kind: v.pipe(v.literal('registered'), v.description('Вид: регистрация')),
-  ...RecordFields,
+/** Поля, которые человек вводит и читает, — для событий и операций. */
+export const PolisFields = {
   name: TextFields.line('Имя компании'),
-});
-
-/** Описание целиком: действует со дня записи, прежнее остаётся в своей. */
-const DescribedVo = v.strictObject({
-  kind: v.pipe(v.literal('described'), v.description('Вид: описание')),
-  ...RecordFields,
-  text: TextFields.block('Описание компании'),
-});
-
-/** Редакция пути к голосу целиком: действует со дня записи. */
-const VoicePathVo = v.strictObject({
-  kind: v.pipe(v.literal('voicePath'), v.description('Вид: путь к голосу')),
-  ...RecordFields,
-  text: TextFields.block('Как в компании получают голос'),
-});
-
-/** Новое имя: действует со дня записи, прежнее остаётся в своей. */
-const RenamedVo = v.strictObject({
-  kind: v.pipe(v.literal('renamed'), v.description('Вид: новое имя')),
-  ...RecordFields,
-  name: RegisteredVo.entries.name,
-});
-
-/** Прежняя редакция основания; исправляет всегда автор записи. */
-const BasisEditionVo = v.strictObject({
-  text: TextFields.line('Прежний текст'),
-  correctedAt: F.timestamp('исправления'),
-});
-
-/** Прежние редакции основания — у каждого вида записи свои слова. */
-function editions<const S extends v.GenericSchema>(edition: S) {
-  return v.pipe(
-    v.optional(v.array(edition)),
-    v.description(
-      'Прежние редакции основания, от старой к новой; нет — не исправляли',
-    ),
-  );
-}
-
-/** Основание и что в нём стояло раньше. */
-const BasisFields = {
-  basis: TextFields.line('Основание'),
-  previousBasis: editions(BasisEditionVo),
-};
-
-/** Поля записи о человеке: кого касается и за что. */
-const AboutPersonFields = {
-  ...RecordFields,
+  description: TextFields.block('Описание компании'),
+  voicePath: TextFields.block('Как в компании получают голос'),
   personId: F.uuid('человека, о котором запись'),
-  ...BasisFields,
-};
-
-/** Человек принят: член со дня записи. */
-const AcceptedVo = v.strictObject({
-  kind: v.pipe(v.literal('accepted'), v.description('Вид: приём')),
-  ...AboutPersonFields,
   voice: F.boolean('Принят сразу с голосом'),
-});
-
-const VoiceGrantedVo = v.strictObject({
-  kind: v.pipe(v.literal('voiceGranted'), v.description('Вид: голос дан')),
-  ...AboutPersonFields,
-});
-
-const VoiceRevokedVo = v.strictObject({
-  kind: v.pipe(v.literal('voiceRevoked'), v.description('Вид: голос снят')),
-  ...AboutPersonFields,
-});
-
-const ExcludedVo = v.strictObject({
-  kind: v.pipe(v.literal('excluded'), v.description('Вид: исключение')),
-  ...AboutPersonFields,
-});
-
-/** Выход по своей воле: вышедший — всегда автор записи, причина — по желанию. */
-const LeftVo = v.strictObject({
-  kind: v.pipe(v.literal('left'), v.description('Вид: выход')),
-  ...RecordFields,
-  ...BasisFields,
-  basis: v.optional(BasisFields.basis),
-});
-
-/** Взят в организаторы: в группе со дня записи. */
-const OrganizerAddedVo = v.strictObject({
-  kind: v.pipe(
-    v.literal('organizerAdded'),
-    v.description('Вид: взят в организаторы'),
-  ),
-  ...AboutPersonFields,
-});
-
-/** Выведен из организаторов; членом и с голосом остаётся. */
-const OrganizerRemovedVo = v.strictObject({
-  kind: v.pipe(
-    v.literal('organizerRemoved'),
-    v.description('Вид: выведен из организаторов'),
-  ),
-  ...AboutPersonFields,
-});
-
-/** Прежняя редакция причины смены: и в ней бывают строки. */
-const ReasonEditionVo = v.strictObject({
-  ...BasisEditionVo.entries,
-  text: TextFields.block('Прежний текст'),
-});
-
-/**
- * Руководитель сменён; человек записи — новый. Основание — пояснение в
- * несколько строк, документы — ссылками в нём.
- */
-const LeaderChangedVo = v.strictObject({
-  kind: v.pipe(
-    v.literal('leaderChanged'),
-    v.description('Вид: сменён руководитель'),
-  ),
-  ...RecordFields,
-  personId: F.uuid('нового руководителя'),
-  previousLeaderId: F.uuid('прежнего руководителя'),
-  basis: TextFields.block('Причина смены руководителя'),
-  previousBasis: editions(ReasonEditionVo),
-});
-
-/** Записи по видам — для схем событий. */
-export const PolisRecords = {
-  registered: RegisteredVo,
-  described: DescribedVo,
-  voicePath: VoicePathVo,
-  renamed: RenamedVo,
-  accepted: AcceptedVo,
-  voiceGranted: VoiceGrantedVo,
-  voiceRevoked: VoiceRevokedVo,
-  excluded: ExcludedVo,
-  left: LeftVo,
-  organizerAdded: OrganizerAddedVo,
-  organizerRemoved: OrganizerRemovedVo,
-  leaderChanged: LeaderChangedVo,
+  recordNo: F.int('Номер записи в истории компании'),
+  basis: TextFields.line('Основание'),
+  /** Пояснение в несколько строк, документы — ссылками в нём. */
+  leaderBasis: TextFields.block('Причина смены руководителя'),
 };
 
-const PolisRecordVo = v.variant('kind', [
-  RegisteredVo,
-  DescribedVo,
-  VoicePathVo,
-  RenamedVo,
-  AcceptedVo,
-  VoiceGrantedVo,
-  VoiceRevokedVo,
-  ExcludedVo,
-  LeftVo,
-  OrganizerAddedVo,
-  OrganizerRemovedVo,
-  LeaderChangedVo,
-]);
+/** Действующий текст компании и с какого дня он действует. */
+const edition = <S extends v.GenericSchema<string>>(text: S) =>
+  v.strictObject({ text, since: F.timestamp('начала действия') });
 
-export type PolisRecordVo = v.InferOutput<typeof PolisRecordVo>;
+/** Член компании: день последнего вступления, голос и место в группе. */
+const PolisMemberVo = v.strictObject({
+  personId: F.uuid('члена компании'),
+  since: F.timestamp('вступления'),
+  voiceSince: v.pipe(
+    v.optional(F.timestamp('получения голоса')),
+    v.description('С какого дня голос; нет — голоса нет'),
+  ),
+  organizerSince: v.pipe(
+    v.optional(F.timestamp('вступления в организаторы')),
+    v.description('С какого дня организатор; нет — не организатор'),
+  ),
+});
 
 /**
- * Entity компании — единственное место структуры состояния. Имя, описание,
- * путь к голосу, состав и организаторы здесь не хранятся: они следуют из
- * записей. Схема строгая: поле или вид записи другой версии — отказ, а не
- * тихое стирание.
+ * Entity компании — единственное место структуры состояния. Здесь — только
+ * «как сейчас»: что было, хранят события. День регистрации — `createdAt`.
+ * Схема строгая: поле другой версии — отказ, а не тихое стирание.
  */
 export const PolisState = v.strictObject({
   ...BaseEntityFields,
-  leaderId: F.uuid('руководителя'),
-  records: v.pipe(
-    v.tupleWithRest([RegisteredVo], PolisRecordVo),
+  name: PolisFields.name,
+  formerNames: v.pipe(
+    v.array(PolisFields.name),
     v.description(
-      'История компании: записи только добавляются, исправить можно лишь основание — прежнее остаётся рядом',
+      'Прежние имена, от старого к новому: другая компания их не возьмёт',
     ),
   ),
+  description: v.pipe(
+    v.optional(edition(PolisFields.description)),
+    v.description('Описание компании; нет — не записано'),
+  ),
+  voicePath: v.pipe(
+    v.optional(edition(PolisFields.voicePath)),
+    v.description('Как здесь получают голос; нет — не записано'),
+  ),
+  leaderId: F.uuid('руководителя'),
+  members: v.pipe(
+    v.array(PolisMemberVo),
+    v.description('Члены в порядке вступления, руководитель среди них'),
+  ),
+  lastRecord: F.int('Номер последней записи в истории'),
 });
 
 export type PolisState = v.InferOutput<typeof PolisState>;
-
-/** Поля, которые человек вводит и читает, — для контрактов операций. */
-export const PolisFields = {
-  name: RegisteredVo.entries.name,
-  description: DescribedVo.entries.text,
-  voicePath: VoicePathVo.entries.text,
-  personId: AcceptedVo.entries.personId,
-  voice: AcceptedVo.entries.voice,
-  recordNo: RecordFields.no,
-  basis: BasisFields.basis,
-  /** В ответе — любой записи: причина смены руководителя бывает в строках. */
-  previousBasis: LeaderChangedVo.entries.previousBasis,
-};
 
 /**
  * Тексты, какими их принимают действия, — с пределом длины. В хранении и
@@ -210,5 +74,5 @@ export const PolisInputFields = {
   description: TextLimits.block(PolisFields.description),
   voicePath: TextLimits.block(PolisFields.voicePath),
   basis: TextLimits.line(PolisFields.basis),
-  leaderBasis: TextLimits.block(LeaderChangedVo.entries.basis),
+  leaderBasis: TextLimits.block(PolisFields.leaderBasis),
 };

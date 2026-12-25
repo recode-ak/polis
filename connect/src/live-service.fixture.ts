@@ -67,6 +67,7 @@ export class LiveService {
           createPolisModule({
             ...deps,
             polisRepo: new PolisJsonRepo(`${dir}/polis.polis.json`),
+            records: events,
           }),
       },
       {

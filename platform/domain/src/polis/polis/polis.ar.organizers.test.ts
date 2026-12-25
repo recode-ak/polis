@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
 import { PolisAr } from './polis.ar';
+import { said } from './polis.ar.fixture';
 
 const ID = testUuid('polis');
 const [ARMAN, VERA, MARAT] = [1, 2, 3].map((n) => testUuid(n)) as [
@@ -42,9 +43,9 @@ const group = (polis: PolisAr) =>
     .members.filter((member) => member.organizerSince !== undefined)
     .map((member) => [member.personId, member.organizerSince]);
 
-/** Отказ ничего не оставил: ни записи, ни события, ни другого руководителя. */
+/** Отказ ничего не оставил: ни события, ни номера, ни другого руководителя. */
 function expectUntouched(polis: PolisAr, records: number) {
-  expect(polis.history()).toHaveLength(records);
+  expect(polis.snapshot().lastRecord).toBe(records);
   expect(polis.pullEvents()).toEqual([]);
   expect(polis.details().leaderId).toBe(ARMAN);
 }
@@ -100,13 +101,9 @@ describe('PolisAr.addOrganizer', () => {
       [VERA, T1],
       [MARAT, T2],
     ]);
-    expect(polis.history().at(-1)).toEqual({
-      no: 5,
-      kind: 'organizerAdded',
-      at: T2,
-      by: VERA,
-      personId: MARAT,
-      text: 'ведёт проекты',
+    expect(said(polis).at(-1)).toEqual({
+      ...{ no: 5, kind: 'organizerAdded', at: T2, by: VERA },
+      ...about(MARAT, 'ведёт проекты'),
     });
   });
 
@@ -145,14 +142,12 @@ describe('PolisAr.removeOrganizer', () => {
       personId: VERA,
       voice: true,
     });
-    expect(polis.history().at(-1)).toEqual({
-      no: 6,
-      kind: 'organizerRemoved',
-      at: T2,
-      by: MARAT,
-      personId: VERA,
-      text: 'отпуск',
-    });
+    expect(said(polis)).toEqual([
+      {
+        ...{ no: 6, kind: 'organizerRemoved', at: T2, by: MARAT },
+        ...about(VERA, 'отпуск'),
+      },
+    ]);
 
     expectOk(polis.addOrganizer(about(VERA), MARAT, T3));
     expect(group(polis)).toContainEqual([VERA, T3]);
@@ -200,15 +195,12 @@ describe('PolisAr.changeLeader', () => {
       [VERA, T1],
       [MARAT, T1],
     ]);
-    expect(polis.history().at(-1)).toEqual({
-      no: 6,
-      kind: 'leaderChanged',
-      at: T2,
-      by: MARAT,
-      personId: VERA,
-      previousLeaderId: ARMAN,
-      text: REASON,
-    });
+    expect(said(polis)).toEqual([
+      {
+        ...{ no: 6, kind: 'leaderChanged', at: T2, by: MARAT },
+        ...{ ...about(VERA, REASON), previousLeaderId: ARMAN },
+      },
+    ]);
   });
 
   it('защищён новый: не исключить, не снять голос, не вывести, не выйти', () => {
@@ -234,19 +226,15 @@ describe('PolisAr.changeLeader', () => {
   it('три смены с возвратом к первому: у каждой записи свой прежний', () => {
     const polis = organized();
     expectOk(polis.grantVoice(about(MARAT), ARMAN, T1));
+    polis.pullEvents();
     for (const id of [VERA, MARAT, ARMAN]) {
       expectOk(polis.changeLeader(about(id), VERA, T2));
     }
     expect(polis.details().leaderId).toBe(ARMAN);
-    expect(
-      polis
-        .history()
-        .filter(({ kind }) => kind === 'leaderChanged')
-        .map((r) => [r.previousLeaderId, r.personId]),
-    ).toEqual([
-      [ARMAN, VERA],
-      [VERA, MARAT],
-      [MARAT, ARMAN],
+    expect(said(polis)).toMatchObject([
+      { previousLeaderId: ARMAN, personId: VERA },
+      { previousLeaderId: VERA, personId: MARAT },
+      { previousLeaderId: MARAT, personId: ARMAN },
     ]);
   });
 
@@ -274,79 +262,5 @@ describe('PolisAr.changeLeader', () => {
 
     expectOk(polis.grantVoice(about(MARAT), ARMAN, T2));
     expectOk(polis.changeLeader(about(MARAT), ARMAN, T2));
-  });
-});
-
-describe('PolisAr: смена руководителя в истории', () => {
-  it('запись находится и по новому, и по прежнему; по автору — нет', () => {
-    const polis = organized();
-    expectOk(polis.changeLeader(about(VERA), MARAT, T2));
-    const numbers = (id: string) => polis.history(id).map((r) => r.no);
-    expect(numbers(ARMAN)).toEqual([1, 6]);
-    expect(numbers(VERA)).toEqual([2, 4, 6]);
-    expect(numbers(MARAT)).toEqual([3, 5]);
-  });
-
-  it('peopleIds называет обоих', () => {
-    const polis = organized();
-    expectOk(polis.changeLeader(about(VERA), MARAT, T2));
-    const ids = polis.peopleIds();
-    expect(ids.slice(-3).sort()).toEqual([MARAT, VERA, ARMAN].sort());
-  });
-
-  it('причина исправлена, и дважды: строки целы, прежние рядом', () => {
-    const polis = organized();
-    const [first, second, third] = ['Одно.\nДва.', 'Два.\nТри.', 'Четыре'];
-    expectOk(polis.changeLeader(about(VERA, first), ARMAN, T1));
-    const fix = (basis = '', at = T2) =>
-      expectOk(polis.correctBasis({ record: 6, basis }, at));
-    fix(second, T2);
-    fix(third, T3);
-
-    expect(polis.history().at(-1)).toMatchObject({
-      text: third,
-      previous: [
-        { text: first, correctedAt: T2 },
-        { text: second, correctedAt: T3 },
-      ],
-    });
-    expect(polis.details().leaderId).toBe(VERA);
-  });
-
-  it('isLeaderChange — только запись о смене', () => {
-    const polis = organized();
-    expectOk(polis.changeLeader(about(VERA), ARMAN, T1));
-    const asked = [1, 5, 6, 7].map((no) => polis.isLeaderChange(no));
-    expect(asked).toEqual([false, false, true, false]);
-  });
-});
-
-describe('PolisAr: новые записи в хранилище', () => {
-  const polis = organized();
-  expectOk(polis.changeLeader(about(VERA, 'Одно.\nДва.'), ARMAN, T2));
-  expectOk(polis.removeOrganizer(about(ARMAN), VERA, T2));
-  const { records, ...rest } = polis.snapshot();
-  const restore = (kind: string, extra: object) => () =>
-    PolisAr.restore({
-      ...rest,
-      records: records.map((r) => (r.kind === kind ? { ...r, ...extra } : r)),
-    } as Parameters<typeof PolisAr.restore>[0]);
-
-  it('читаются как лежат', () => {
-    const read = restore('', {})();
-    expect(read.history()).toEqual(polis.history());
-    expect(read.details()).toEqual(polis.details());
-  });
-
-  it.each(['organizerAdded', 'organizerRemoved', 'leaderChanged'])(
-    '%s: поле новой версии — исключение',
-    (kind) => {
-      expect(restore(kind, { extra: 1 })).toThrow();
-    },
-  );
-
-  it('основание в несколько строк — только у смены руководителя', () => {
-    expect(restore('leaderChanged', { basis: 'раз\nдва' })).not.toThrow();
-    expect(restore('organizerAdded', { basis: 'раз\nдва' })).toThrow();
   });
 });

@@ -19,11 +19,13 @@ describe('SetVoicePathUc', () => {
     expect(expectOk(await set())).toEqual({});
 
     const polis = stand.repo.restoredOrThrow(POLIS);
-    expect(polis.history().at(-1)).toMatchObject({
-      at: T1,
-      by: LEADER,
-      text: 'Сдать стадию.',
-    });
+    expect(polis.details().voicePath?.text).toBe('Сдать стадию.');
+    expect(stand.ctx.published).toMatchObject([
+      {
+        name: 'polis.polis.voicePath',
+        payload: { at: T1, by: LEADER, voicePath: 'Сдать стадию.' },
+      },
+    ]);
   });
 
   it('пустой путь, служебный знак — INPUT_VALIDATION', async () => {

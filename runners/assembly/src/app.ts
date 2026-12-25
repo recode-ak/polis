@@ -101,6 +101,7 @@ export class App {
           createPolisModule({
             ...deps,
             polisRepo: this.polisRepo,
+            records: events,
             // gen:repos:polis
           }),
       },

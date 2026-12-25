@@ -86,6 +86,12 @@ const POLIS: Record<keyof typeof PolisEvents, Case> = {
     stored: { personId: VERA, previousLeaderId: OLEG, basis: 'Решили.\nВсе' },
     shown: { person: vera, previousLeader: oleg, basis: said('Решили.\nВсе') },
   },
+  wordsCorrected: {
+    stored: {
+      ...{ record: 2, field: 'basis', text: 'дизайн сайта' },
+      was: { text: 'дизайн' },
+    },
+  },
 };
 
 const stage = 1;

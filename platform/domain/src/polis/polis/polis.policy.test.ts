@@ -79,26 +79,15 @@ describe('PolisPolicy.canLeave', () => {
 
 describe('PolisPolicy.canCorrect', () => {
   const VERA = testUuid('vera');
-  const left = expectOk(
-    PolisAr.create({ uuid: testUuid('r'), name: 'r', leaderId: LEADER }, 0),
-  );
-  const vera = { personId: VERA, voice: false, basis: 'дизайн' };
-  expectOk(left.accept(vera, LEADER, 1));
-  expectOk(left.leave('переезд', VERA, 2));
-  const evaluate = (uuid: string, record: number) =>
-    canCorrect.evaluate({ uuid }, { polis: left, record });
+  const evaluate = (uuid: string, by: string) =>
+    canCorrect.evaluate({ uuid }, { record: { by } });
 
-  it('автор записи — можно, и вышедшему о своём выходе', () => {
-    expect(evaluate(LEADER, 2)).toEqual(allowed);
-    expect(evaluate(VERA, 3)).toEqual(allowed);
+  it('автор записи — можно: и не организатор, и вышедший', () => {
+    expect(evaluate(VERA, VERA)).toEqual(allowed);
   });
 
-  it.each([
-    ['организатор — чужую причину выхода', LEADER, 3],
-    ['тот, о ком запись, — слова организатора', VERA, 2],
-    ['записи нет', LEADER, 4],
-  ])('%s — отказ правилом canCorrect', (_, uuid, record) => {
-    expect(evaluate(uuid, record)).toMatchObject({
+  it('не автор — отказ правилом canCorrect, и организатору', () => {
+    expect(evaluate(LEADER, VERA)).toMatchObject({
       allowed: false,
       rule: 'canCorrect',
     });

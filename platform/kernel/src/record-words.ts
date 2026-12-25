@@ -66,9 +66,14 @@ export class RecordWords {
     return this.editions(record, field, record[field]);
   }
 
+  /** Запись по номеру; нет такой — `undefined`. */
+  record(no: number): ObjectRecord | undefined {
+    return this.records.find((record) => record.no === no);
+  }
+
   /** Слова записи по номеру; нет записи или таких слов — `undefined`. */
   find(no: number, field: string): Words | undefined {
-    const record = this.records.find((r) => r.no === no);
+    const record = this.record(no);
     const original = record?.[field];
     return record && typeof original === 'string'
       ? this.editions(record, field, original)

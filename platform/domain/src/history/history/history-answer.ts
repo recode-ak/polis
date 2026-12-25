@@ -76,6 +76,7 @@ const PolisRecordVo = v.variant('kind', [
       'Причина смены руководителя; бывает в несколько строк',
     ),
   }),
+  record('wordsCorrected', PolisEvents.wordsCorrected, {}),
 ]);
 
 const reason = wordsVo(ProjectEvents.stopped.payload.entries.reason, 'Причина');

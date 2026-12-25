@@ -22,15 +22,12 @@ describe('DescribePolisUc', () => {
     expect(expectOk(await describePolis())).toEqual({});
 
     const polis = stand.repo.restoredOrThrow(POLIS);
-    expect(polis.history().at(-1)).toEqual({
-      no: 2,
-      kind: 'described',
-      at: T1,
-      by: LEADER,
-      text: VALID.description,
-    });
-    expect(stand.ctx.published.map(({ name }) => name)).toEqual([
-      'polis.polis.described',
+    expect(polis.details().description?.text).toBe(VALID.description);
+    expect(stand.ctx.published).toMatchObject([
+      {
+        name: 'polis.polis.described',
+        payload: { no: 2, at: T1, by: LEADER, description: VALID.description },
+      },
     ]);
   });
 

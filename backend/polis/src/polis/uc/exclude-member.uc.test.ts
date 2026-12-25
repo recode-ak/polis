@@ -32,15 +32,12 @@ describe('ExcludeMemberUc', () => {
     expect(expectOk(await exclude())).toEqual({});
 
     const polis = stand.repo.restoredOrThrow(POLIS);
-    expect(polis.history().at(-1)).toMatchObject({
-      kind: 'excluded',
-      at: T1,
-      by: LEADER,
-      personId: VERA,
-      text: 'так решил',
-    });
-    expect(stand.ctx.published.map((e) => e.name)).toEqual([
-      'polis.polis.excluded',
+    expect(polis.hasMember(VERA)).toBe(false);
+    expect(stand.ctx.published).toMatchObject([
+      {
+        name: 'polis.polis.excluded',
+        payload: { at: T1, by: LEADER, personId: VERA, basis: 'так решил' },
+      },
     ]);
   });
 

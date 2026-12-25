@@ -104,7 +104,8 @@ export class CompaniesTransport implements CommandTransport<Identified> {
       users({ people }),
       {
         def: PolisModuleDef,
-        create: (deps) => createPolisModule({ ...deps, polisRepo }),
+        create: (deps) =>
+          createPolisModule({ ...deps, polisRepo, records: events }),
       },
       {
         def: ProjectsModuleDef,
