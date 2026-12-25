@@ -19,13 +19,13 @@ import type {
 } from './polis.ar.types';
 import { PolisErrors } from './polis.errors';
 import { PolisEvents } from './polis.events';
-import { PolisState } from './polis.state';
+import { type PolisKind, PolisState } from './polis.state';
 
 export const PolisArDef = AggregateDef.define({
   name: 'polis',
-  label: 'Компания',
+  label: 'Полис',
   description:
-    'Компания как сейчас: имя и прежние имена, описание, путь к голосу, руководитель, члены, их голос и место среди организаторов. Каждая перемена — ещё и событие: из них — история.',
+    'Компания, проект-полис или отдел-полис как сейчас: вид, внутри кого стоит, имя и прежние имена, описание, путь к голосу, руководитель, члены, их голос и место среди организаторов. Каждая перемена — ещё и событие: из них — история.',
   state: PolisState,
   events: PolisEvents,
   errors: PolisErrors,
@@ -49,20 +49,26 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   }
 
   static create(input: CreatePolis, at: Timestamp): Result<PolisAr, never> {
-    const { uuid, name, description, leaderId } = input;
+    const { uuid, name, description, leaderId, place } = input;
     const leader = { personId: leaderId, since: at };
     const state: PolisState = {
       ...PolisAr.newState(uuid, at),
+      ...(place && { kind: place.kind, parentId: place.parent.polisId }),
       name,
       formerNames: [],
       leaderId,
       members: [{ ...leader, voiceSince: at, organizerSince: at }],
       lastRecord: 0,
     };
-    const registered = { ...nextRecord(state, leaderId, at), name };
-    const events: PolisEvent[] = [
-      PolisEvents.registered.make({ ...registered, personId: leaderId }),
-    ];
+    const registered = {
+      ...{ ...nextRecord(state, leaderId, at), name, personId: leaderId },
+      ...(place && {
+        polisKind: place.kind,
+        parent: place.parent,
+        basis: place.basis,
+      }),
+    };
+    const events: PolisEvent[] = [PolisEvents.registered.make(registered)];
     if (description !== undefined) {
       state.description = { text: description, since: at };
       const described = nextRecord(state, leaderId, at);
@@ -76,6 +82,16 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
 
   static restore(snapshot: PolisState): PolisAr {
     return new PolisAr(snapshot);
+  }
+
+  /** Прежняя запись вида не называет: она — компания. */
+  get kind(): PolisKind {
+    return this.state.kind ?? 'company';
+  }
+
+  /** Внутри кого стоит; нет — стоит сам. */
+  get parentId(): string | undefined {
+    return this.state.parentId;
   }
 
   /** Ведёт ли человек компанию; руководитель — организатор всегда. */
@@ -371,7 +387,8 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
 
   private heading() {
     const { uuid: polisId, name, createdAt: since, leaderId } = this.state;
-    return { polisId, name, since, leaderId };
+    const { kind, parentId } = this;
+    return { polisId, name, kind, parentId, since, leaderId };
   }
 
   private members(): PolisMember[] {

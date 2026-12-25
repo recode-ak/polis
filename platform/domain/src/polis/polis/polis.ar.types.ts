@@ -1,4 +1,13 @@
 import type { Timestamp } from 'dmg-core';
+import type { PolisKind } from './polis.state';
+
+/** Место заведённого внутри: кто он, внутри кого и зачем. */
+export type PolisPlace = {
+  readonly kind: PolisKind;
+  /** Имя — на день заведения: оно остаётся в записи. */
+  readonly parent: { readonly polisId: string; readonly name: string };
+  readonly basis: string;
+};
 
 /** Вход регистрации. */
 export type CreatePolis = {
@@ -7,6 +16,8 @@ export type CreatePolis = {
   readonly description?: string;
   /** Кто регистрирует: он руководитель, первый организатор и член с голосом. */
   readonly leaderId: string;
+  /** Нет — компания, что стоит сама. */
+  readonly place?: PolisPlace;
 };
 
 /** Действие организатора о человеке: кого касается и за что. */
@@ -37,10 +48,17 @@ export type PolisMember = {
   readonly organizerSince: Timestamp | undefined;
 };
 
-/** Компания в списке. */
-export type PolisSummary = {
+/** Кто полис и внутри кого стоит. */
+type PolisHeading = {
   readonly polisId: string;
   readonly name: string;
+  readonly kind: PolisKind;
+  /** Нет — стоит сам. */
+  readonly parentId: string | undefined;
+};
+
+/** Полис в списке. */
+export type PolisSummary = PolisHeading & {
   readonly since: Timestamp;
   readonly leaderId: string;
   readonly withVoice: number;
@@ -50,13 +68,20 @@ export type PolisSummary = {
 /** Действующее описание или путь к голосу: текст и с какого дня. */
 export type PolisEdition = { readonly text: string; readonly since: Timestamp };
 
-/** Компания сейчас: что действует и кто в ней. */
-export type PolisDetails = {
-  readonly polisId: string;
-  readonly name: string;
+/** Полис сейчас: что действует и кто в нём. */
+export type PolisDetails = PolisHeading & {
   readonly description: PolisEdition | undefined;
   readonly since: Timestamp;
   readonly leaderId: string;
   readonly voicePath: PolisEdition | undefined;
   readonly members: readonly PolisMember[];
+};
+
+/** Полис внутри другого; членов нет — их не спрашивали. */
+export type PolisInside = {
+  readonly polisId: string;
+  readonly name: string;
+  readonly kind: PolisKind;
+  readonly parentId: string;
+  readonly members?: readonly PolisMember[];
 };

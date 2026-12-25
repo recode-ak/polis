@@ -19,6 +19,12 @@ export const PolisErrors = ErrorDef.define('POLIS', {
       'Имя стоит у другой компании или стояло раньше: оставленное имя остаётся за ней. Регистр и лишние пробелы не в счёт.',
     payload: v.object({ name: PolisFields.name }),
   },
+  PLACE_FORBIDDEN: {
+    kind: 'conflict',
+    label: 'Здесь такой полис не заводится',
+    description:
+      'Компания внутри проекта или отдела не заводится: она стоит сама или внутри другой компании.',
+  },
   NAME_SAME: {
     kind: 'conflict',
     label: 'Имя уже такое',

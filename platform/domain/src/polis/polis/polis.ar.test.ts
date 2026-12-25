@@ -32,6 +32,8 @@ describe('PolisAr.create', () => {
       polisId: ID,
       name: 'u7-dev',
       description: undefined,
+      kind: 'company',
+      parentId: undefined,
       since: T0,
       leaderId: LEADER,
       voicePath: undefined,
@@ -62,6 +64,46 @@ describe('PolisAr.create', () => {
         ...{ description: 'Приложения', was: { description: null } },
       },
     ]);
+  });
+});
+
+describe('PolisAr.create: внутри другого полиса', () => {
+  const parent = { polisId: testUuid('gis'), name: 'gis-expert' };
+  const found = (kind: 'project' | 'department' | 'company') =>
+    expectOk(
+      PolisAr.create(
+        {
+          ...{ uuid: ID, name: 'U7 School', leaderId: LEADER },
+          place: { kind, parent, basis: 'учим людей' },
+        },
+        T0,
+      ),
+    );
+
+  it.each(['project', 'department', 'company'] as const)(
+    '%s: вид и родитель — в состоянии и в записи 1, с причиной',
+    (kind) => {
+      const polis = found(kind);
+
+      const place = { kind, parentId: parent.polisId };
+      expect(polis.snapshot()).toMatchObject(place);
+      expect(polis.details()).toMatchObject({ ...place, leaderId: LEADER });
+      expect(polis.summary()).toMatchObject({ ...place, withVoice: 1 });
+      expect(said(polis)).toEqual([
+        {
+          ...{ ...REGISTERED, name: 'U7 School' },
+          ...{ polisKind: kind, parent, basis: 'учим людей' },
+        },
+      ]);
+    },
+  );
+
+  it('компания, что стоит сама, — записана как раньше: без вида и родителя', () => {
+    const polis = create();
+    expect(polis.snapshot()).not.toHaveProperty('kind');
+    expect(polis.snapshot()).not.toHaveProperty('parentId');
+    expect(polis.kind).toBe('company');
+    expect(polis.parentId).toBeUndefined();
   });
 });
 
@@ -332,7 +374,7 @@ describe('PolisAr: чужая строка в хранилище', () => {
     PolisAr.restore({ ...stored, ...row } as typeof stored);
 
   it.each([
-    ['компании', { parentId: ID }],
+    ['компании', { share: 1 }],
     ['члена', { members: [{ ...leader, share: 1 }] }],
     ['описания', { description: newer }],
   ])('поле новой версии у %s — исключение: молча стёрлось бы', (_, row) => {

@@ -1,5 +1,6 @@
 import { DomainRuleDef, ok, type ReadonlyAr, RulesDef } from 'dmg-core';
 import type { PolisAr } from './polis.ar';
+import type { PolisPlace } from './polis.ar.types';
 import { PolisErrors } from './polis.errors';
 
 /** Имя, которое хотят взять, и остальные компании. */
@@ -17,6 +18,24 @@ const nameFree = DomainRuleDef.define({
   check: ({ name, others }: PolisNameCtx) =>
     others.some((polis) => polis.hasHeldName(name))
       ? PolisErrors.NAME_TAKEN.err({ name })
+      : ok(),
+});
+
+/** Кого заводят и внутри кого. */
+export type PolisPlaceCtx = {
+  readonly kind: PolisPlace['kind'];
+  readonly polis: ReadonlyAr<PolisAr>;
+};
+
+const placeAllowed = DomainRuleDef.define({
+  name: 'placeAllowed',
+  label: 'Место подходит виду',
+  description:
+    'Проект и отдел стоят внутри любого полиса, компания — только внутри компании.',
+  error: PolisErrors.PLACE_FORBIDDEN,
+  check: ({ kind, polis }: PolisPlaceCtx) =>
+    kind === 'company' && polis.kind !== 'company'
+      ? PolisErrors.PLACE_FORBIDDEN.err()
       : ok(),
 });
 
@@ -39,5 +58,5 @@ export const PolisRules = RulesDef.define({
   label: 'Правила компаний',
   description:
     'Допустимость действий при нынешних компаниях и ответе сервиса людей.',
-  rules: { nameFree, personKnown },
+  rules: { nameFree, placeAllowed, personKnown },
 });
