@@ -5,10 +5,9 @@ import type {
   HistoryFilter,
   HistoryList,
   SaidRecord,
-  WordsField,
 } from './history.ar.types';
 import { HistoryErrors } from './history.errors';
-import { HistoryState, type StoredRecord } from './history.state';
+import { HistoryState, type StoredRecord, WORDS_FIELDS } from './history.state';
 
 export const HistoryArDef = AggregateDef.define({
   name: 'history',
@@ -19,14 +18,6 @@ export const HistoryArDef = AggregateDef.define({
   events: {},
   errors: HistoryErrors,
 });
-
-const WORDS: readonly WordsField[] = [
-  'basis',
-  'reason',
-  'ready',
-  'where',
-  'words',
-];
 
 /** О ком запись, кроме автора; у смены руководителя — оба. */
 function peopleOf(record: StoredRecord): string[] {
@@ -94,7 +85,7 @@ export class HistoryAr extends Aggregate<typeof HistoryArDef> {
 
   /** Та же запись, где слова — нынешние и с прежними редакциями. */
   private said<R extends StoredRecord>(record: R): SaidRecord<R> {
-    const words = WORDS.map((field) => [
+    const words = WORDS_FIELDS.map((field) => [
       field,
       this.words.find(record.no, field),
     ]).filter(([, said]) => said !== undefined);

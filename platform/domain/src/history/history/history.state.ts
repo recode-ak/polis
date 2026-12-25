@@ -34,6 +34,15 @@ function recordsOf<G extends EventGroup>(group: G) {
   );
 }
 
+/** Поля записи, где слова: их исправляет автор. */
+export const WORDS_FIELDS = [
+  'basis',
+  'reason',
+  'ready',
+  'where',
+  'words',
+] as const;
+
 const object = <O extends string>(name: O) =>
   v.pipe(v.literal(name), v.description('Чья история'));
 

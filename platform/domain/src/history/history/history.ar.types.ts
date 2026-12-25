@@ -1,5 +1,5 @@
 import type { Words } from '@polis/kernel';
-import type { HistoryState, StoredRecord } from './history.state';
+import type { HistoryState, StoredRecord, WORDS_FIELDS } from './history.state';
 
 /** Какие записи показать; не названо — все. */
 export type HistoryFilter = {
@@ -8,8 +8,7 @@ export type HistoryFilter = {
   readonly since?: number;
 };
 
-/** Поля записи, где слова: их исправляет автор. */
-export type WordsField = 'basis' | 'reason' | 'ready' | 'where' | 'words';
+export type WordsField = (typeof WORDS_FIELDS)[number];
 
 /** Запись для чтения: слова — нынешние, с прежними рядом. */
 export type SaidRecord<R extends StoredRecord> = {
