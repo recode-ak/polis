@@ -80,11 +80,36 @@ describe('ChangeProjectUc', () => {
     ]);
   });
 
+  it('причину не назвали — записано без неё', async () => {
+    stand.seed();
+    const said = { projectId: PROJECT, name: 'Полис', due: '2027-06-01' };
+
+    expectOk(await uc.handle(said, as(VERA), TEST_TRACE));
+
+    const project = stand.repo.restoredOrThrow(PROJECT);
+    expect(project.name).toBe('Полис');
+    expect(project.snapshot().records.at(-1)).toMatchObject({
+      kind: 'changed',
+      by: VERA,
+      reason: undefined,
+    });
+  });
+
+  it('срок переносят вместе с именем, причины нет — PROJECT_REASON_REQUIRED', async () => {
+    stand.seed();
+    stand.given((p) => p.changeDetails({ due: '2027-05-01' }, LEADER, T0));
+    expectErr(
+      await change(LEADER, { reason: undefined }),
+      'PROJECT_REASON_REQUIRED',
+    );
+    stand.expectNothingWritten();
+  });
+
   it('ввод не того вида — отказ', async () => {
     stand.seed();
     const rejected = [
       { extra: { reason: ' ' }, issue: noText('reason') },
-      { extra: { reason: undefined }, issue: noText('reason') },
+      { extra: { reason: null }, issue: noText('reason') },
       { extra: { name: 'раз\nдва' }, issue: oneLine('name') },
       { extra: { name: null }, issue: noText('name') },
       { extra: { result: ' ' }, issue: noText('result') },

@@ -77,7 +77,24 @@ describe('MoveStageDueUc', () => {
     ]);
   });
 
-  it('срока или причины нет — отказ', async () => {
+  it('без причины: назвать впервые — записано, перенести — PROJECT_REASON_REQUIRED', async () => {
+    stand.seed();
+    expectOk(await move(VERA, { reason: undefined }));
+    const { records } = stand.repo.restoredOrThrow(PROJECT).snapshot();
+    expect(records.at(-1)).toMatchObject({
+      kind: 'stageDueMoved',
+      due: VALID.due,
+      reason: undefined,
+    });
+
+    const moved = await move(VERA, { due: '2027-04-01', reason: undefined });
+
+    expectErr(moved, 'PROJECT_REASON_REQUIRED');
+    const after = stand.repo.restoredOrThrow(PROJECT).snapshot();
+    expect(after.records).toHaveLength(records.length);
+  });
+
+  it('срока нет, причина пуста — отказ', async () => {
     stand.seed();
     const rejected = [
       ...(
@@ -94,7 +111,7 @@ describe('MoveStageDueUc', () => {
         issue: { path: 'due', message },
       })),
       { extra: { reason: ' ' }, issue: noText('reason') },
-      { extra: { reason: undefined }, issue: noText('reason') },
+      { extra: { reason: null }, issue: noText('reason') },
     ];
     for (const { extra, issue } of rejected) {
       const res = await move(VERA, extra);

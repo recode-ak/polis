@@ -52,11 +52,24 @@ describe('ChangeStageUc', () => {
     expect(stand.ctx.published).toEqual([]);
   });
 
-  it('причины нет, текст пуст — отказ', async () => {
+  it('причину не назвали — записано без неё', async () => {
+    stand.seed();
+
+    expectOk(await change(VERA, { reason: undefined }));
+
+    const project = stand.repo.restoredOrThrow(PROJECT);
+    expect(project.snapshot().records.at(-1)).toMatchObject({
+      kind: 'stageChanged',
+      result: VALID.result,
+      reason: undefined,
+    });
+  });
+
+  it('текст пуст, и причина тоже, — отказ', async () => {
     stand.seed();
     const rejected = [
       { extra: { reason: ' ' }, issue: noText('reason') },
-      { extra: { reason: undefined }, issue: noText('reason') },
+      { extra: { reason: null }, issue: noText('reason') },
       { extra: { name: ' ' }, issue: noText('name') },
       { extra: { name: 'раз\nдва' }, issue: oneLine('name') },
       { extra: { check: ' ' }, issue: noText('check') },

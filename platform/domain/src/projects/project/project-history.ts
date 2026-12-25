@@ -42,7 +42,7 @@ export class ProjectHistory {
         const { name, result, customer, due } = record;
         return {
           ...record,
-          reason: texts.words(record, 'reason'),
+          reason: texts.find(record.no, 'reason'),
           was: {
             name: name && project.name,
             result: result && project.result,
@@ -63,7 +63,7 @@ export class ProjectHistory {
         const stage = plan.stage(record.stage);
         return {
           ...record,
-          reason: texts.words(record, 'reason'),
+          reason: texts.find(record.no, 'reason'),
           was: {
             name: name && stage?.name,
             result: result && stage?.result,
@@ -76,7 +76,7 @@ export class ProjectHistory {
         return {
           ...record,
           due: record.due ?? undefined,
-          reason: texts.words(record, 'reason'),
+          reason: texts.find(record.no, 'reason'),
           was: { due: stage?.due },
         };
       }
