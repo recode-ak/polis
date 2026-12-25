@@ -162,7 +162,7 @@
 
 ## Порядок на сервере
 
-Каждая команда прогнана на копии. Идти после «да» Нурболата, в одном окне `tmux`: переменные нужны до конца. Строка с `❌` — дальше не идти. Перенос ещё не записан — до шага 3 или в нём «Ничего не записано» — хватает `pm2 start open-polis`; записан — [путь назад](#путь-назад).
+Каждая команда прогнана на копии. Идти после «да» Нурболата, в одном окне `tmux`: переменные нужны до конца; для возврата шаг 2 и 3 кладут их в `~/polis-move/vars`. Строка с `❌` — дальше не идти. Каталога `data.$D/` нет — перенос не начат, хватает `pm2 start open-polis`; есть — [путь назад](#путь-назад), что бы ни ответил повтор.
 
 **0. Заранее, сервис работает.** Рабочий каталог — вне `/srv`: иначе бэкап сервера нашёл бы в нём `backup.contract`.
 
@@ -173,6 +173,7 @@ T=~/polis-move; B=$PWD/.tools/node_modules/.bin/bun
 for V in old new; do git clone -q "$(git remote get-url origin)" $T/$V; done
 git -C $T/old checkout -q --detach $OLD; git -C $T/new checkout -q --detach $NEW
 for V in old new; do (cd $T/$V && $B install --frozen-lockfile </dev/null); done
+git fetch -q origin main   # чтобы выкатка не ждала GitHub, когда сервис уже стоит
 ```
 
 **1. Репетиция на копии, сервис работает.** Файлы JSON заменяются целиком, поэтому копия цела. Сервис на копии — из каталога новой версии: в `/srv/open-polis` он взял бы боевой `.env`.
@@ -195,20 +196,21 @@ kill $C; rm -r $T/copy
 pm2 stop open-polis
 bash scripts/backup.sh before-history   # код 10 «данные те же» — годится последний снимок
 S=$(ls -d db-backups/*/ | tail -1); echo $S; bash scripts/backup.sh --verify $S
+echo "OLD=$OLD NEW=$NEW D=$D T=$T B=$B S=$S N=0" > $T/vars
 ```
 
-**3. Перенос.** Прежние файлы ложатся в `data.$D/`. Записать число событий.
+**3. Перенос.** Прежние файлы ложатся в `data.$D/`.
 
 ```bash
 $B $T/new/scripts/migrate-history.ts data data.$D
 $B $T/new/scripts/migrate-history-check.ts $T/old data.$D data
+N=$(python3 -c 'import json; print(len(json.load(open("data/events.json"))))'); echo "N=$N" | tee -a $T/vars   # сколько событий перенесли
 ```
 
-**4. Выкатка.** Снимок перед ней снимает ещё прежний скрипт, без событий, поэтому сразу после — свой.
+**4. Выкатка.** Снимок перед ней снимает ещё прежний скрипт, без событий, поэтому сразу после — свой. «Выкатка не начата» — причину устранить и повторить ту же строку, а не идти назад.
 
 ```bash
-bash scripts/deploy.sh $NEW   # «✅ open-polis» — сервис снова работает
-bash scripts/backup.sh manual   # «Снимок цел: … событий — столько, сколько перенесли»
+bash scripts/deploy.sh $NEW && bash scripts/backup.sh manual   # «✅ open-polis» — сервис работает; «Снимок цел: … событий — $N»
 ```
 
 **5. Живые ответы.** Кто-то успел что-то изменить — разойдётся именно это.
@@ -222,16 +224,24 @@ pm2 logs open-polis --lines 20 --nostream
 
 ### Путь назад
 
-Один и тот же сразу и позже. `D` — дата переноса, `S` — снимок шага 2, `OLD` — прежний хеш; `<N>` — сколько событий перенесли. Сначала показать Нурболату, что пропадёт: новые события всегда в конце файла.
+Один и тот же сразу и позже. Сначала остановить и показать Нурболату, что пропадёт: новые события всегда в конце файла.
 
 ```bash
-python3 -c 'import json,sys
-for e in json.load(open("data/events.json"))[int(sys.argv[1]):]: print(e["at"], e["event"], e["objectId"])' <N>
+cd /srv/open-polis; . ~/polis-move/vars
 pm2 stop open-polis
-mkdir data.$D-new; mv data/polis.polis.json data/projects.project.json data/events.json data.$D-new/
-cp -p data.$D/*.json data/
-mkdir db-backups.$D; for s in db-backups/*/; do [[ $s > $S ]] && mv $s db-backups.$D/; done
-bash scripts/deploy.sh $OLD
+[ ! -e data/events.json ] || python3 -c 'import json,sys
+for e in json.load(open("data/events.json"))[int(sys.argv[1]):]: print(e["at"], e["event"], e["objectId"])' $N
 ```
 
-Базы сессий и работы остаются как есть. Не проверено: работа, записанная по проекту, который завели после переноса, останется в базе, а самого проекта не будет.
+После его «да»:
+
+```bash
+( set -eu; : "${D:?}" "${S:?}" "${OLD:?}"; ls data.$D/polis.polis.json data.$D/projects.project.json
+mkdir data.$D-new db-backups.$D
+for f in polis.polis projects.project events; do if [ -e data/$f.json ]; then mv data/$f.json data.$D-new/; fi; done
+cp -p data.$D/*.json data/
+for s in db-backups/*/; do if [[ $s > $S ]]; then mv $s db-backups.$D/; fi; done
+bash scripts/deploy.sh $OLD )
+```
+
+Базы сессий и работы остаются как есть. Работа по проекту, заведённому после переноса, останется в базе, но ответ о ней — `PROJECT_NOT_FOUND`; остальное работает. Назван такой проект в настройке клиента сессий — убрать, иначе работа этого каталога отбрасывается.

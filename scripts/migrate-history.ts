@@ -7,10 +7,18 @@
  *
  *   bun scripts/migrate-history.ts <каталог данных> <куда отложить прежние файлы>
  *
- * Сначала всё повторяется в памяти: разошлось или отказало — не записано
- * ничего. Имён и слов в выводе нет.
+ * Сначала всё повторяется в памяти и пишется рядом, в `<куда отложить>.tmp`:
+ * разошлось или отказало — данные прежние. Отложенный каталог появляется
+ * целиком и до первой подмены: есть он — перенос начат, дальше только путь
+ * назад. Имён и слов в выводе нет.
  */
-import { existsSync, mkdirSync, renameSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  renameSync,
+  rmSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { EventFile } from '@polis/be-app';
 import { PolisJsonRepo } from '@polis/be-polis';
@@ -35,6 +43,12 @@ type Repeated = { readonly name: string; readonly payload: { at: number } };
 
 const [dataDir = '', aside = ''] = process.argv.slice(2);
 if (!dataDir || !aside) fail('нужны каталог данных и куда отложить прежнее');
+if (existsSync(aside)) {
+  console.error(`❌ ${aside} уже есть: перенос уже начинали — путь назад`);
+  process.exit(1);
+}
+const EVENTS = 'events.json';
+if (existsSync(join(dataDir, EVENTS))) fail(`${dataDir}/${EVENTS} уже есть`);
 
 function fail(reason: string): never {
   console.error(`❌ ${reason}. Ничего не записано`);
@@ -117,17 +131,27 @@ const events = [...polises, ...projects]
   .sort((a, b) => a.sortAt - b.sortAt);
 
 if (polises.length === 0) fail(`${dataDir}: компаний нет`);
-if (existsSync(aside)) fail(`${aside} уже есть`);
-mkdirSync(aside);
+
+const draft = `${aside}.tmp`;
+rmSync(draft, { recursive: true, force: true });
+const [before, after] = [join(draft, 'before'), join(draft, 'after')];
+mkdirSync(before, { recursive: true });
 for (const name of [POLIS, PROJECTS]) {
   const file = join(dataDir, name);
-  if (existsSync(file)) renameSync(file, join(aside, name));
+  if (existsSync(file)) copyFileSync(file, join(before, name));
 }
-const polisRepo = new PolisJsonRepo(join(dataDir, POLIS));
+const polisRepo = new PolisJsonRepo(join(after, POLIS));
 for (const { ar } of polises) await polisRepo.save(ar);
-const projectRepo = new ProjectJsonRepo(join(dataDir, PROJECTS));
+const projectRepo = new ProjectJsonRepo(join(after, PROJECTS));
 for (const { ar } of projects) await projectRepo.save(ar);
-await new EventFile(join(dataDir, 'events.json')).put(events);
+await new EventFile(join(after, EVENTS)).put(events);
+
+renameSync(before, aside);
+for (const name of [POLIS, PROJECTS, EVENTS]) {
+  const file = join(after, name);
+  if (existsSync(file)) renameSync(file, join(dataDir, name));
+}
+rmSync(draft, { recursive: true });
 
 const corrections = polises.reduce((sum, one) => sum + one.corrections, 0);
 console.log(
