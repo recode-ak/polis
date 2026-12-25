@@ -491,7 +491,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       const said = new ProjectPlan(draft).said();
       const place = said.find((one) => one.record === record);
       const words = place?.[field];
-      if (place && words) place[field] = reworded(words, text, at);
+      if (words) place[field] = reworded(words, text, at);
       const fix = { ...nextRecord(draft, by, at), record, field, text };
       emit(ProjectEvents.wordsCorrected.make({ ...fix, was: { text: was } }));
       return ok();
