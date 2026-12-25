@@ -10,7 +10,7 @@
 
 ## Связи
 
-- ← Работает с агрегатом: [Принять стадию](acceptStage.md), [Добавить стадию](addStage.md), [Сменить ведущего](assignManager.md), [Изменить проект](changeProject.md), [Изменить стадию](changeStage.md), [Закрыть проект выполненным](completeProject.md), [Подключить репозиторий](connectRepo.md), [Исправить свои слова](correctWords.md), [Завести проект](createProject.md), [Отключить репозиторий](disconnectRepo.md), [Чьи это репозитории](findProjectsByRepos.md), [Проект](getProject.md), [История проекта](getProjectHistory.md), [Проекты компании](listProjects.md), [Перенести срок стадии](moveStageDue.md), [Убрать стадию](removeStage.md), [Вернуть стадию](returnStage.md), [Разделить стадию](splitStage.md), [Начать стадию](startStage.md), [Остановить проект](stopProject.md), [Сдать стадию](submitStage.md)
+- ← Работает с агрегатом: [Принять стадию](acceptStage.md), [Добавить стадию](addStage.md), [Сменить ведущего](assignManager.md), [Изменить проект](changeProject.md), [Изменить стадию](changeStage.md), [Закрыть проект выполненным](completeProject.md), [Подключить репозиторий](connectRepo.md), [Исправить свои слова](correctWords.md), [Завести проект](createProject.md), [Отключить репозиторий](disconnectRepo.md), [Чьи это репозитории](findProjectsByRepos.md), [Проект](getProject.md), [История проекта](getProjectHistory.md), [Открытые проекты](listOpenProjects.md), [Проекты компании](listProjects.md), [Перенести срок стадии](moveStageDue.md), [Убрать стадию](removeStage.md), [Вернуть стадию](returnStage.md), [Разделить стадию](splitStage.md), [Начать стадию](startStage.md), [Остановить проект](stopProject.md), [Сдать стадию](submitStage.md)
 
 ## Состав
 

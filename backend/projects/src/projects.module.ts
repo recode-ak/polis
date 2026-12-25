@@ -15,6 +15,7 @@ import { DisconnectRepoUc } from './project/uc/disconnect-repo.uc';
 import { FindProjectsByReposUc } from './project/uc/find-projects-by-repos.uc';
 import { GetProjectUc } from './project/uc/get-project.uc';
 import { GetProjectHistoryUc } from './project/uc/get-project-history.uc';
+import { ListOpenProjectsUc } from './project/uc/list-open-projects.uc';
 import { ListProjectsUc } from './project/uc/list-projects.uc';
 import { MoveStageDueUc } from './project/uc/move-stage-due.uc';
 import { RemoveStageUc } from './project/uc/remove-stage.uc';
@@ -55,6 +56,7 @@ export const projectsMap = {
     getProject: GetProjectUc,
     getProjectHistory: GetProjectHistoryUc,
     findProjectsByRepos: FindProjectsByReposUc,
+    listOpenProjects: ListOpenProjectsUc,
     // gen:defs:useCases
   },
   reactions: {

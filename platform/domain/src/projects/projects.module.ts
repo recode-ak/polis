@@ -21,6 +21,7 @@ import {
   ExternalGetProjectHistoryUcDef,
   GetProjectHistoryUcDef,
 } from './project/uc/get-project-history.uc';
+import { ListOpenProjectsUcDef } from './project/uc/list-open-projects.uc';
 import {
   ExternalListProjectsUcDef,
   ListProjectsUcDef,
@@ -70,6 +71,7 @@ export const ProjectsModuleDef = ModuleDef.define({
     GetProjectUcDef,
     GetProjectHistoryUcDef,
     FindProjectsByReposUcDef,
+    ListOpenProjectsUcDef,
     // gen:defs:useCases
   ],
   reactions: [

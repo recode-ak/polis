@@ -38,6 +38,7 @@ export {
   ExternalGetProjectHistoryUcDef,
   GetProjectHistoryUcDef,
 } from './project/uc/get-project-history.uc';
+export { ListOpenProjectsUcDef } from './project/uc/list-open-projects.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: проекты компании. */
 export {
   ExternalListProjectsUcDef,
