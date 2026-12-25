@@ -6,5 +6,11 @@ export { InvisibleChars } from './invisible-chars';
 export { PeopleAnswer } from './people-answer';
 export { PeopleNames } from './people-names';
 export { PersonVo } from './person';
+export {
+  type ObjectRecord,
+  RecordWords,
+  type Words,
+  wordsVo,
+} from './record-words';
 export { TextFields } from './text-fields';
 export { TextLimits } from './text-limits';

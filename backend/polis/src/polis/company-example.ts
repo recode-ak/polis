@@ -1,6 +1,5 @@
 import {
   AcceptMemberUcDef,
-  GetPolisHistoryUcDef,
   PolisAr,
   PolisErrors,
   RegisterPolisUcDef,
@@ -41,7 +40,7 @@ const { name, description } = RegisterPolisUcDef.input.entries;
 /** Поля — из входов операций: пример не мягче того, что примет сервис. */
 const Example = v.strictObject(
   {
-    polisId: GetPolisHistoryUcDef.input.entries.polisId,
+    polisId: SetVoicePathUcDef.input.entries.polisId,
     name,
     description,
     voicePath: v.optional(SetVoicePathUcDef.input.entries.text),

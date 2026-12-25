@@ -114,7 +114,7 @@ describe('projects({ companies, projects }) — в памяти', () => {
 
     const found = expectOk(await app.project(SITE));
     const [listed, ...others] = expectOk(await app.projects(POLIS));
-    const { records } = expectOk(await app.projectHistory(SITE));
+    const { records } = expectOk(await app.history(SITE));
 
     expect(found).toMatchObject({
       name: 'Сайт',

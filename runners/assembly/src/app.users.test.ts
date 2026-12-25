@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import {
+  GetHistoryUcDef,
+  HistoryModuleDef,
+} from '@polis/domain/history/contract';
+import {
   AcceptMemberUcDef,
-  GetPolisHistoryUcDef,
   GetPolisUcDef,
   ListPolisesUcDef,
   PolisModuleDef,
@@ -10,7 +13,6 @@ import {
 import {
   AddStageUcDef,
   CreateProjectUcDef,
-  GetProjectHistoryUcDef,
   GetProjectUcDef,
   ListProjectsUcDef,
   ProjectsModuleDef,
@@ -134,10 +136,10 @@ async function readAll(
   const reads: readonly (readonly [Module, Command])[] = [
     [PolisModuleDef, ListPolisesUcDef.command({})],
     [PolisModuleDef, GetPolisUcDef.command({ polisId })],
-    [PolisModuleDef, GetPolisHistoryUcDef.command({ polisId })],
+    [HistoryModuleDef, GetHistoryUcDef.command({ objectId: polisId })],
     [ProjectsModuleDef, ListProjectsUcDef.command({ polisId })],
     [ProjectsModuleDef, GetProjectUcDef.command({ projectId })],
-    [ProjectsModuleDef, GetProjectHistoryUcDef.command({ projectId })],
+    [HistoryModuleDef, GetHistoryUcDef.command({ objectId: projectId })],
   ];
   const answers: unknown[] = [];
   for (const [module, command] of reads) {

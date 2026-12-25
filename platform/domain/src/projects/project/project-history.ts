@@ -1,16 +1,16 @@
+import { RecordWords } from '@polis/kernel';
 import type { Timestamp } from 'dmg-core';
 import type { ProjectHistoryRecord, ProjectNow } from './project.ar.types';
 import type { ProjectRecordVo, ProjectState } from './project.state';
 import { ProjectPlan } from './project-plan';
 import { ProjectProfile } from './project-profile';
-import { ProjectTexts } from './project-texts';
 
 /** История для чтения: слова — нынешние, у перемены — что было до неё. */
 export class ProjectHistory {
-  private readonly texts: ProjectTexts;
+  private readonly texts: RecordWords;
 
   constructor(private readonly records: ProjectState['records']) {
-    this.texts = new ProjectTexts(records);
+    this.texts = new RecordWords(records);
   }
 
   /** Записи с мига `since`, включая его; не назван — все. */
@@ -94,7 +94,7 @@ export class ProjectHistory {
       case 'stageReturned':
         return { ...record, words: texts.words(record, 'words') };
       case 'wordsCorrected': {
-        const before = new ProjectTexts(this.records.slice(0, index));
+        const before = new RecordWords(this.records.slice(0, index));
         const words = before.find(record.record, record.field);
         return { ...record, was: { text: words?.text ?? record.text } };
       }

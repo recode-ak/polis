@@ -1,4 +1,4 @@
-import { actionInput, PersonVo } from '@polis/kernel';
+import { actionInput, PersonVo, wordsVo } from '@polis/kernel';
 import { allowAll, F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
@@ -13,7 +13,6 @@ import {
   StageState,
 } from '../project.state';
 import { ProjectSummaryFields } from '../project-summary';
-import { wordsVo } from '../project-texts';
 
 const SubmissionVo = v.object({
   by: v.pipe(PersonVo, v.description('Кто сдал')),

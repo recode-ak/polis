@@ -9,21 +9,16 @@ import {
 import { ApiApp, type AppMode } from 'dmg-core/app';
 import { testAppContext, testTrace } from 'dmg-core/testing';
 import { createDeskModule, DeskModuleDef, PassUcDef } from './desk.fixture';
-import { labor, type OpenPolisSource, polis, projects } from './index';
+import { GetHistoryUcDef, HistoryModuleDef } from './history';
+import { history, labor, type OpenPolisSource, polis, projects } from './index';
 import {
   GetProjectWorkUcDef,
   GetWorkUcDef,
   LaborModuleDef,
   ListWorkUcDef,
 } from './labor';
+import { GetPolisUcDef, ListPolisesUcDef, PolisModuleDef } from './polis';
 import {
-  GetPolisHistoryUcDef,
-  GetPolisUcDef,
-  ListPolisesUcDef,
-  PolisModuleDef,
-} from './polis';
-import {
-  GetProjectHistoryUcDef,
   GetProjectUcDef,
   ListProjectsUcDef,
   ProjectsModuleDef,
@@ -41,6 +36,7 @@ export function consumer(source: OpenPolisSource, mode: AppMode = 'test') {
     polis(source),
     projects(source),
     labor(source),
+    history(source),
     { def: DeskModuleDef, create: createDeskModule },
   ]);
   const by = (uuid?: string): Caller<Identified> =>
@@ -77,10 +73,11 @@ export function consumer(source: OpenPolisSource, mode: AppMode = 'test') {
         guest,
         testTrace(),
       ),
-    history: (polisId: string) =>
+    /** История компании или проекта. */
+    history: (objectId: string) =>
       api.dispatch(
-        PolisModuleDef,
-        GetPolisHistoryUcDef.command({ polisId }),
+        HistoryModuleDef,
+        GetHistoryUcDef.command({ objectId }),
         guest,
         testTrace(),
       ),
@@ -102,13 +99,6 @@ export function consumer(source: OpenPolisSource, mode: AppMode = 'test') {
       api.dispatch(
         ProjectsModuleDef,
         ListProjectsUcDef.command({ polisId }),
-        guest,
-        testTrace(),
-      ),
-    projectHistory: (projectId: string) =>
-      api.dispatch(
-        ProjectsModuleDef,
-        GetProjectHistoryUcDef.command({ projectId }),
         guest,
         testTrace(),
       ),

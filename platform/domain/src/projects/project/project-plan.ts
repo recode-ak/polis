@@ -1,3 +1,4 @@
+import { RecordWords } from '@polis/kernel';
 import type { Timestamp } from 'dmg-core';
 import type {
   DroppedStage,
@@ -8,7 +9,6 @@ import type {
   StageReturn,
 } from './project.ar.types';
 import type { ProjectRecordVo, RecordOf, StageState } from './project.state';
-import { ProjectTexts } from './project-texts';
 
 /** Запись о стадии: о какой и когда. */
 type StageMark = { readonly stage: number; readonly at: Timestamp };
@@ -24,11 +24,11 @@ export class ProjectPlan {
   private dueMoves = 0;
 
   /** План пустой; `texts` — слова тех записей, что к нему применят. */
-  constructor(private readonly texts: ProjectTexts) {}
+  constructor(private readonly texts: RecordWords) {}
 
   /** План после всех записей. */
   static of(records: readonly ProjectRecordVo[]): ProjectPlan {
-    const plan = new ProjectPlan(new ProjectTexts(records));
+    const plan = new ProjectPlan(new RecordWords(records));
     for (const record of records) plan.apply(record);
     return plan;
   }

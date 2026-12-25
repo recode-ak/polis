@@ -1,4 +1,4 @@
-import { ComparedName } from '@polis/kernel';
+import { ComparedName, RecordWords } from '@polis/kernel';
 import {
   Aggregate,
   AggregateDef,
@@ -37,7 +37,6 @@ import {
 import { ProjectHistory } from './project-history';
 import { ProjectPlan } from './project-plan';
 import { ProjectProfile } from './project-profile';
-import { ProjectTexts } from './project-texts';
 
 export const ProjectArDef = AggregateDef.define({
   name: 'project',
@@ -418,7 +417,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     if (!this.hasRecord(record)) {
       return ProjectErrors.RECORD_NOT_FOUND.err({ record });
     }
-    const words = new ProjectTexts(this.state.records).find(record, field);
+    const words = new RecordWords(this.state.records).find(record, field);
     if (!words) return ProjectErrors.WORDS_ABSENT.err({ record, field });
     if (words.text === text) return ProjectErrors.NOTHING_CHANGED.err();
     const was = { text: words.text };

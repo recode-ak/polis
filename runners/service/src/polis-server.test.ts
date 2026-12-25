@@ -3,19 +3,21 @@ import { rmSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { App } from '@polis/assembly';
 import {
+  ExternalGetHistoryUcDef,
+  ExternalHistoryModuleDef,
+} from '@polis/domain/history/contract';
+import {
   ExternalGetProjectWorkUcDef,
   ExternalGetWorkUcDef,
   ExternalLaborModuleDef,
   ExternalListWorkUcDef,
 } from '@polis/domain/labor/contract';
 import {
-  ExternalGetPolisHistoryUcDef,
   ExternalGetPolisUcDef,
   ExternalListPolisesUcDef,
   ExternalPolisModuleDef,
 } from '@polis/domain/polis/contract';
 import {
-  ExternalGetProjectHistoryUcDef,
   ExternalGetProjectUcDef,
   ExternalListProjectsUcDef,
   ExternalProjectsModuleDef,
@@ -87,6 +89,7 @@ function live(users: UsersSource = { people }) {
   const api = new ModuleApi(ExternalPolisModuleDef, transport, logger);
   const projects = new ModuleApi(ExternalProjectsModuleDef, transport, logger);
   const labor = new ModuleApi(ExternalLaborModuleDef, transport, logger);
+  const history = new ModuleApi(ExternalHistoryModuleDef, transport, logger);
   return {
     url,
     logger,
@@ -96,9 +99,9 @@ function live(users: UsersSource = { people }) {
       input: { polisId: string } | { name: string },
       by: Caller<Identified> = guest,
     ) => api.dispatch(ExternalGetPolisUcDef.command(input), by, testTrace()),
-    history: () =>
-      api.dispatch(
-        ExternalGetPolisHistoryUcDef.command({ polisId }),
+    history: (objectId: string) =>
+      history.dispatch(
+        ExternalGetHistoryUcDef.command({ objectId }),
         guest,
         testTrace(),
       ),
@@ -131,13 +134,30 @@ describe('чтения', () => {
     expect(expectOk(await polis({ name: 'U7-dev' }, boris))).toEqual(answer);
   });
 
-  it('история и список; компании нет — POLIS_NOT_FOUND', async () => {
-    const { history, list, polis } = live();
+  it('список; компании нет — POLIS_NOT_FOUND', async () => {
+    const { list, polis } = live();
 
-    const { records } = expectOk(await history());
-    expect(records.map(({ kind }) => kind)).toEqual(['registered', 'accepted']);
     expect(expectOk(await list()).map(({ name }) => name)).toEqual(['u7-dev']);
     expectErr(await polis({ polisId: ANNA }), 'POLIS_NOT_FOUND');
+  });
+
+  it('история — одним запросом по id компании и проекта; id незнаком — HISTORY_NOT_FOUND', async () => {
+    const { history } = live();
+    const by = { personId: ANNA, name: 'Анна' };
+    const boris = { personId: BORIS, name: 'Борис' };
+
+    expect(expectOk(await history(polisId))).toMatchObject({
+      object: 'polis',
+      records: [
+        { no: 1, kind: 'registered', by, person: by },
+        { no: 2, kind: 'accepted', by, person: boris },
+      ],
+    });
+    expect(expectOk(await history(projectId))).toMatchObject({
+      object: 'project',
+      records: [{ no: 1, kind: 'created', by, manager: boris }],
+    });
+    expectErr(await history(ANNA), 'HISTORY_NOT_FOUND');
   });
 });
 
@@ -145,7 +165,7 @@ describe('чтения проектов и работы', () => {
   const manager = { personId: BORIS, name: 'Борис' };
   const ask = () => testTrace();
 
-  it('проект, список и история — гостю, с именами людей', async () => {
+  it('проект и список — гостю, с именами людей', async () => {
     const { projects } = live();
 
     const project = await projects.dispatch(
@@ -158,17 +178,9 @@ describe('чтения проектов и работы', () => {
       guest,
       ask(),
     );
-    const history = await projects.dispatch(
-      ExternalGetProjectHistoryUcDef.command({ projectId }),
-      guest,
-      ask(),
-    );
 
     expect(expectOk(project)).toMatchObject({ name: 'Сайт', manager });
     expect(expectOk(list)).toMatchObject([{ projectId, manager }]);
-    expect(expectOk(history).records).toMatchObject([
-      { kind: 'created', manager },
-    ]);
   });
 
   it('сводка и записи — тоже; записи нет — WORK_NOT_FOUND', async () => {

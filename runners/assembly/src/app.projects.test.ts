@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import {
-  GetPolisHistoryUcDef,
-  GetPolisUcDef,
-  PolisModuleDef,
-} from '@polis/domain/polis/contract';
+  GetHistoryUcDef,
+  HistoryModuleDef,
+} from '@polis/domain/history/contract';
+import { GetPolisUcDef, PolisModuleDef } from '@polis/domain/polis/contract';
 import {
   GetProjectUcDef,
   ListProjectsUcDef,
@@ -257,8 +257,8 @@ describe('App: projects → polis, user', () => {
       members: [{ person: vera, organizerSince: day(1, 2) }],
     });
     const history = await app.dispatchByName(
-      PolisModuleDef.name,
-      GetPolisHistoryUcDef.command({ polisId, personId: LEADER }),
+      HistoryModuleDef.name,
+      GetHistoryUcDef.command({ objectId: polisId, personId: LEADER }),
       new GuestCaller(),
       CLI,
     );
@@ -269,7 +269,7 @@ describe('App: projects → polis, user', () => {
       by: vera,
       person: vera,
       previousLeader: leader,
-      text: basis,
+      basis: { text: basis, at: day(1, 7) },
     });
   });
 

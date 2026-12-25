@@ -3,7 +3,10 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  GetPolisHistoryUcDef,
+  GetHistoryUcDef,
+  HistoryModuleDef,
+} from '@polis/domain/history/contract';
+import {
   GetPolisUcDef,
   ListPolisesUcDef,
   PolisModuleDef,
@@ -203,19 +206,25 @@ describe('App: polis → user', () => {
       CLI,
     );
     const history = await app.dispatchByName(
-      PolisModuleDef.name,
-      GetPolisHistoryUcDef.command({ polisId }),
+      HistoryModuleDef.name,
+      GetHistoryUcDef.command({ objectId: polisId }),
       guest,
       CLI,
     );
 
     expect(expectOk(polis).voicePath?.text).toBe('Сдать стадию.');
-    const { records } = expectOk(history);
-    expect(records.map(({ no, by, text }) => [no, by.name, text])).toEqual([
-      [1, 'Нурболат', 'u7-dev'],
-      [2, 'Нурболат', 'Полгода в компании.'],
-      [3, 'Нурболат', 'Сдать стадию.'],
-    ]);
+    const at = T0;
+    const by = { personId: USER, name: 'Нурболат' };
+    const [first, second] = ['Полгода в компании.', 'Сдать стадию.'];
+    const path = { kind: 'voicePath', at, by };
+    expect<unknown>(expectOk(history)).toEqual({
+      object: 'polis',
+      records: [
+        { no: 1, kind: 'registered', at, by, person: by, name: 'u7-dev' },
+        { no: 2, ...path, voicePath: first, was: { voicePath: null } },
+        { no: 3, ...path, voicePath: second, was: { voicePath: first } },
+      ],
+    });
   });
 
   it('сервис людей не знает, гость, свой день или автор, имя в две строки — отказ, компании нет', async () => {
@@ -283,11 +292,12 @@ describe('App: путь людей в компании', () => {
       ),
     );
 
-  const history = async (input: object = {}) =>
+  /** Записи компании: у каждого вида свои поля. */
+  const history = async (input: object = {}): Promise<readonly object[]> =>
     expectOk(
       await makeApp().dispatchByName(
-        PolisModuleDef.name,
-        GetPolisHistoryUcDef.command({ polisId, ...input }),
+        HistoryModuleDef.name,
+        GetHistoryUcDef.command({ objectId: polisId, ...input }),
         new GuestCaller(),
         CLI,
       ),
@@ -334,36 +344,34 @@ describe('App: путь людей в компании', () => {
       ],
     });
     const by = leader;
+    const described = { description: 'Живём как полис' };
+    const said = (text: string, at: number) => ({ basis: { text, at } });
     expect(await history()).toEqual([
-      { no: 1, kind: 'registered', at: T0, by, person: leader, text: 'u7-dev' },
-      { no: 2, kind: 'described', at: T0, by, text: 'Живём как полис' },
-      { no: 3, kind: 'voicePath', at: T0, by, text: before },
+      { no: 1, kind: 'registered', at: T0, by, person: leader, name: 'u7-dev' },
       {
-        no: 4,
-        kind: 'accepted',
-        at: day(1, 10),
-        by,
-        person: vera,
-        voice: false,
-        text: 'ведёт стадию 2',
-      },
-      { no: 5, kind: 'voicePath', at: day(2, 1), by, text: path },
-      {
-        no: 6,
-        kind: 'voiceGranted',
-        at: day(3, 2),
-        by,
-        person: vera,
-        text: 'стадия 2 принята',
-        previous: [{ text: 'стадия принята', correctedAt: day(3, 3) }],
+        ...{ no: 2, kind: 'described', at: T0, by },
+        ...{ ...described, was: { description: null } },
       },
       {
-        no: 7,
-        kind: 'voiceRevoked',
-        at: day(3, 14),
-        by,
-        person: vera,
-        text: 'пауза по просьбе Веры',
+        ...{ no: 3, kind: 'voicePath', at: T0, by },
+        ...{ voicePath: before, was: { voicePath: null } },
+      },
+      {
+        ...{ no: 4, kind: 'accepted', at: day(1, 10), by, person: vera },
+        ...{ voice: false, ...said('ведёт стадию 2', day(1, 10)) },
+      },
+      {
+        ...{ no: 5, kind: 'voicePath', at: day(2, 1), by },
+        ...{ voicePath: path, was: { voicePath: before } },
+      },
+      // Исправление основания своего события ещё не оставляет — Ф3.
+      {
+        ...{ no: 6, kind: 'voiceGranted', at: day(3, 2), by, person: vera },
+        ...said('стадия принята', day(3, 2)),
+      },
+      {
+        ...{ no: 7, kind: 'voiceRevoked', at: day(3, 14), by, person: vera },
+        ...said('пауза по просьбе Веры', day(3, 14)),
       },
     ]);
   });
@@ -420,14 +428,14 @@ describe('App: путь людей в компании', () => {
 
     const after = await ask(GetPolisUcDef, { polisId });
     expect(after.members.map((m) => m.person)).toEqual([leader]);
-    const records = await history({ personId: VERA });
-    expect(records.map((r) => [r.no, r.kind, r.by.name, r.text])).toEqual([
-      [3, 'accepted', 'Нурболат', 'дизайн'],
-      [4, 'voiceGranted', 'Нурболат', 'сдала'],
-      [5, 'voiceRevoked', 'Нурболат', 'пауза'],
-      [6, 'excluded', 'Нурболат', 'пропала'],
-      [7, 'accepted', 'Нурболат', 'вернулась'],
-      [8, 'left', 'Вера', undefined],
+    const by = leader;
+    expect(await history({ personId: VERA })).toMatchObject([
+      { no: 3, kind: 'accepted', by, basis: { text: 'дизайн' } },
+      { no: 4, kind: 'voiceGranted', by, basis: { text: 'сдала' } },
+      { no: 5, kind: 'voiceRevoked', by, basis: { text: 'пауза' } },
+      { no: 6, kind: 'excluded', by, basis: { text: 'пропала' } },
+      { no: 7, kind: 'accepted', by, basis: { text: 'вернулась' } },
+      { no: 8, kind: 'left', at: day(1, 6), by: vera, person: vera },
     ]);
   });
 
@@ -460,14 +468,14 @@ describe('App: путь людей в компании', () => {
       description: { text: description, since: day(1, 3) },
     });
     expect(await ask(GetPolisUcDef, { name: 'u7-dev' })).toEqual(polis);
-    const records = await history();
-    expect(records.map((r) => [r.kind, r.text, r.previous])).toEqual([
-      ['registered', 'u7-dev', undefined],
-      ['described', 'Живём как полис', undefined],
-      ['renamed', 'u7', undefined],
-      ['described', description, undefined],
-      ['accepted', 'дизайн', undefined],
-      ['left', 'учёба', [{ text: 'переезд', correctedAt: day(1, 7) }]],
+    // Последняя — с первыми словами: событие у исправления появится в Ф3.
+    expect(await history()).toMatchObject([
+      { kind: 'registered', name: 'u7-dev' },
+      { kind: 'described', description: 'Живём как полис' },
+      { kind: 'renamed', name: 'u7', was: { name: 'u7-dev' } },
+      { kind: 'described', description },
+      { kind: 'accepted', basis: { text: 'дизайн' } },
+      { kind: 'left', basis: { text: 'переезд', at: day(1, 5) } },
     ]);
   });
 });

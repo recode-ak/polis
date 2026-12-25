@@ -182,11 +182,10 @@ describe('polis({ url, app }) — живой сервис', () => {
     // В примере нет того, когда и чем разобрано.
     const theirs = ['recordedAt', 'parsedAt', 'model'];
     const answers = async (app: typeof memory) => {
-      const history = expectOk(await app.projectHistory(projectId));
       const all = [
         expectOk(await app.project(projectId)),
         expectOk(await app.projects(polisId)),
-        history.records,
+        expectOk(await app.history(projectId)),
         expectOk(await app.projectWork(projectId)),
         expectOk(await app.works(projectId)),
         expectOk(await app.work(workId)),
@@ -264,7 +263,8 @@ describe('polis({ url, app }) — живой сервис', () => {
 
       const { payload } = expectErr(await app.list(), 'SERVICE_UNAVAILABLE');
       expect(payload).toEqual({ service: 'polis' });
-      expectErr(await app.history(polisId), 'SERVICE_UNAVAILABLE');
+      const named = { name: 'Мастерская' };
+      expectErr(await app.polis(named), 'SERVICE_UNAVAILABLE');
       expect(waits).toHaveLength(1);
 
       app.setNow(now + 10_000);

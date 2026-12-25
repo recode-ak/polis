@@ -1,19 +1,47 @@
 import { type EventEnvelope, JsonFile, Lock, type Outbox } from 'dmg-core/app';
 import * as v from 'valibot';
+import type { LoggedRecord, RecordLog } from './record-log';
 
 const Rows = v.array(v.unknown());
 
+/** Общее у строк любого события; остальные поля остаются как есть. */
+const RecordRows = v.array(
+  v.looseObject({
+    uuid: v.string(),
+    objectId: v.string(),
+    event: v.string(),
+    no: v.number(),
+    at: v.number(),
+    by: v.string(),
+  }),
+);
+
+type RecordRow = v.InferOutput<typeof RecordRows>[number];
+
 /** Где лежат строки: файл или, без сервиса, память. */
 type RowsFile = Pick<JsonFile, 'read' | 'write'>;
+
+/** То, что ложится в строку. */
+type StoredEvent = Pick<
+  EventEnvelope,
+  'eventId' | 'aggregateId' | 'name' | 'payload'
+>;
 
 /**
  * Строка файла: чьё событие, какое и что в нём. Причина и сквозной id
  * остаются в журнале операций — там событие ищут по `uuid`.
  */
-function rowOf({ eventId, aggregateId, name, payload }: EventEnvelope) {
+function rowOf({ eventId, aggregateId, name, payload }: StoredEvent) {
   // Поля события описывает его Def, конверт их типа не знает.
   const fields = payload as object;
   return { uuid: eventId, objectId: aggregateId, event: name, ...fields };
+}
+
+/** Строка → запись: `polis.polis.renamed` — это `renamed` у `polis`. */
+function recordOf(row: RecordRow): LoggedRecord {
+  const { uuid: _, objectId: __, event, ...said } = row;
+  const [, object = '', kind = ''] = event.split('.');
+  return { ...said, object, kind };
 }
 
 /**
@@ -22,7 +50,7 @@ function rowOf({ eventId, aggregateId, name, payload }: EventEnvelope) {
  * одному, но в пределах процесса: разные процессы разводит замок каталога
  * (D-PL-29).
  */
-export class EventFile implements Outbox {
+export class EventFile implements Outbox, RecordLog {
   private readonly lock = new Lock();
   private readonly file: RowsFile;
 
@@ -30,11 +58,21 @@ export class EventFile implements Outbox {
     this.file = typeof file === 'string' ? new JsonFile(file) : file;
   }
 
-  put(envelopes: readonly EventEnvelope[]): Promise<void> {
+  put(events: readonly StoredEvent[]): Promise<void> {
     return this.lock.run(async () => {
-      const raw = await this.file.read();
-      const rows = raw === undefined ? [] : v.parse(Rows, raw);
-      await this.file.write([...rows, ...envelopes.map(rowOf)]);
+      const rows = v.parse(Rows, await this.rows());
+      await this.file.write([...rows, ...events.map(rowOf)]);
     });
+  }
+
+  async of(objectId: string): Promise<readonly LoggedRecord[]> {
+    const rows = v.parse(RecordRows, await this.rows());
+    return rows.filter((row) => row.objectId === objectId).map(recordOf);
+  }
+
+  /** Файла ещё нет — и строк нет. */
+  private async rows(): Promise<unknown> {
+    const raw = await this.file.read();
+    return raw === undefined ? [] : raw;
   }
 }

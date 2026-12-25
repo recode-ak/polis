@@ -1,8 +1,11 @@
+import { EventMemory } from '@polis/be-app';
 import { createArtifactsModule, SessionSqliteRepo } from '@polis/be-artifacts';
+import { createHistoryModule } from '@polis/be-history';
 import { createLaborModule, WorkSqliteRepo } from '@polis/be-labor';
 import { createPolisModule, PolisMemoryRepo } from '@polis/be-polis';
 import { createProjectsModule, ProjectMemoryRepo } from '@polis/be-projects';
 import { ArtifactsModuleDef } from '@polis/domain/artifacts/contract';
+import { HistoryModuleDef } from '@polis/domain/history/contract';
 import { LaborModuleDef } from '@polis/domain/labor/contract';
 import { PolisModuleDef } from '@polis/domain/polis/contract';
 import { ProjectsModuleDef } from '@polis/domain/projects/contract';
@@ -29,12 +32,6 @@ import type { CompaniesSource } from './open-polis';
 
 /** Журнал операций ведёт сервис; в журнале приложения им не место. */
 const NO_LOG = { append: async () => {} };
-
-/**
- * События сервиса остаются у него: между приложениями они не доставляются.
- * Дошли бы здесь — реакция приложения срабатывала бы только в разработке.
- */
-const NO_EVENTS = { put: async () => {} };
 
 /**
  * «Труд» спрашивает «Артефакты», что ещё идёт. В памяти сессий нет и принять
@@ -92,12 +89,17 @@ export class CompaniesTransport implements CommandTransport<Identified> {
     // Хранилища «Труда» и «Артефактов» — настоящие, база в памяти.
     const workRepo = new WorkSqliteRepo(':memory:');
     const sessionRepo = new SessionSqliteRepo(':memory:');
-    this.seeded = Promise.all(
-      examples.works.map((work) => workRepo.save(work)),
-    );
+    // События сервиса остаются у него: между приложениями они не доставляются.
+    // Дошли бы до шины приложения — его реакция срабатывала бы только в
+    // разработке.
+    const events = new EventMemory();
+    this.seeded = Promise.all([
+      events.put(examples.events),
+      ...examples.works.map((work) => workRepo.save(work)),
+    ]);
     // Номер запроса занят в хранилище приложения: общее отвергло бы действие.
     const replay = new InProcReplayStore({ clock: app.clock });
-    const inner = { ...app, replay, outbox: NO_EVENTS, oplog: NO_LOG };
+    const inner = { ...app, replay, outbox: events, oplog: NO_LOG };
     this.service = new ApiApp<Identified>(inner, [
       users({ people }),
       {
@@ -116,6 +118,10 @@ export class CompaniesTransport implements CommandTransport<Identified> {
       {
         def: LaborModuleDef,
         create: (deps) => createLaborModule({ ...deps, workRepo }),
+      },
+      {
+        def: HistoryModuleDef,
+        create: (deps) => createHistoryModule({ ...deps, records: events }),
       },
     ]);
   }

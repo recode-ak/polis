@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import type { EventEnvelope } from 'dmg-core/app';
 import { useTempDir } from 'dmg-core/testing';
 import { EventFile } from './event-file';
+import { EventMemory } from './event-memory';
 
 const dir = useTempDir('event-file-');
 
@@ -44,18 +45,52 @@ describe('EventFile', () => {
     ]);
   });
 
-  it('память вместо файла: строки те же', async () => {
-    let rows: unknown;
-    const events = new EventFile({
-      read: async () => rows,
-      write: async (next) => {
-        rows = next;
-      },
+  it('записи объекта — свои, по порядку; вид и чей объект — из имени события', async () => {
+    const path = dir().file('events.json');
+    const at = Date.UTC(2027, 0, 11);
+    const head = (no: number) => ({ no, at: at + no, by: 'вера' });
+    const said = (aggregateId: string, name: string, payload: object) => ({
+      name,
+      payload,
+      eventId: `${aggregateId}-${name}`,
+      aggregateId,
     });
+    await new EventFile(path).put([
+      said('a', 'polis.polis.registered', { ...head(1), name: 'u7' }),
+      said('b', 'projects.project.created', { ...head(1), name: 'Сайт' }),
+      said('a', 'polis.polis.left', head(2)),
+      said('b', 'projects.project.completed', head(2)),
+    ]);
 
-    await events.put([event('a', 1)]);
-    await events.put([event('a', 2)]);
+    const events = new EventFile(path);
 
-    expect(rows).toEqual([row('a', 1), row('a', 2)]);
+    expect(await events.of('a')).toEqual([
+      { object: 'polis', kind: 'registered', ...head(1), name: 'u7' },
+      { object: 'polis', kind: 'left', ...head(2) },
+    ]);
+    expect(await events.of('b')).toEqual([
+      { object: 'project', kind: 'created', ...head(1), name: 'Сайт' },
+      { object: 'project', kind: 'completed', ...head(2) },
+    ]);
+  });
+
+  it('id незнаком или файла ещё нет — записей нет', async () => {
+    const path = dir().file('events.json');
+    expect(await new EventFile(path).of('a')).toEqual([]);
+    const at = Date.UTC(2027, 0, 11);
+    const known = { ...event('a', 1), payload: { no: 1, at, by: 'вера' } };
+    await new EventFile(path).put([known]);
+    expect(await new EventFile(path).of('b')).toEqual([]);
+  });
+
+  it('в памяти — то же, и у каждой своё', async () => {
+    const [events, other] = [new EventMemory(), new EventMemory()];
+    const payload = { no: 1, at: Date.UTC(2027, 0, 11), by: 'вера' };
+    await events.put([{ ...event('a', 1), payload }]);
+    await events.put([{ ...event('a', 2), payload: { ...payload, no: 2 } }]);
+
+    const record = { object: 'polis', kind: 'renamed', ...payload };
+    expect(await events.of('a')).toEqual([record, { ...record, no: 2 }]);
+    expect(await other.of('a')).toEqual([]);
   });
 });

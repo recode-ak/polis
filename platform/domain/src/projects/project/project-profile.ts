@@ -1,6 +1,6 @@
+import { RecordWords } from '@polis/kernel';
 import type { ProjectNow } from './project.ar.types';
 import type { ProjectRecordVo, ProjectState, RecordOf } from './project.state';
-import { ProjectTexts } from './project-texts';
 
 /** Новое, если его назвали; `null` — снять. */
 const renewed = (
@@ -15,7 +15,7 @@ export class ProjectProfile {
   /** Проект, каким его завели; `texts` — слова тех записей, что применят. */
   constructor(
     { name, result, customer, managerId, due }: RecordOf<'created'>,
-    private readonly texts: ProjectTexts,
+    private readonly texts: RecordWords,
   ) {
     this.current = {
       name,
@@ -33,7 +33,7 @@ export class ProjectProfile {
 
   /** Проект после всех записей. */
   static of(records: ProjectState['records']): ProjectNow {
-    const profile = new ProjectProfile(records[0], new ProjectTexts(records));
+    const profile = new ProjectProfile(records[0], new RecordWords(records));
     for (const record of records) profile.apply(record);
     return profile.now();
   }

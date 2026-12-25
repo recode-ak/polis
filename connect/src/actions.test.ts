@@ -209,13 +209,15 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
       'excluded — Анна',
       'left — Борис',
     ]);
+    expect(history).toMatchObject({ object: 'polis' });
+    // Исправление основания своего события ещё не оставляет — Ф3.
     expect(history.records[8]).toMatchObject({
       person: { personId: VERA, name: 'Вера' },
       previousLeader: { personId: ANNA, name: 'Анна' },
-      text: `${MINUTES}5`,
-      previous: [{ text: MINUTES }],
+      basis: { text: MINUTES },
     });
-    const { records } = expectOk(await app.projectHistory(site));
+    const { object, records } = expectOk(await app.history(site));
+    expect(object).toBe('project');
     expect(authors(records)).toEqual([
       'created — Анна',
       'changed — Вера',
@@ -237,6 +239,10 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
       'managerAssigned — Анна',
       'completed — Анна',
     ]);
+    expect(records[1]).toMatchObject({
+      reason: { text: 'Добавили оплату', previous: [{ text: reason }] },
+      was: { due: null },
+    });
     // События между приложениями не ходят: и в памяти тоже.
     expect(app.published).toEqual([]);
     expect(app.logs).toEqual([]);
@@ -265,7 +271,7 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
       BORIS,
     );
 
-    const { records } = expectOk(await app.projectHistory(own));
+    const { records } = expectOk(await app.history(own));
     expect(records.at(-1)).toMatchObject({
       kind: 'changed',
       by: { personId: BORIS },
@@ -307,7 +313,7 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
       ]);
     }
 
-    const { records } = expectOk(await app.projectHistory(projectId));
+    const { records } = expectOk(await app.history(projectId));
     const read: { kind: string; reason?: unknown }[] = JSON.parse(
       JSON.stringify(records.slice(2)),
     );

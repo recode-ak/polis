@@ -1,0 +1,230 @@
+import { beforeEach, describe, expect, it } from 'bun:test';
+import type { LoggedRecord } from '@polis/be-app';
+import { HistoryModuleDef } from '@polis/domain/history';
+import type { PolisEvents } from '@polis/domain/polis/contract';
+import type { ProjectEvents } from '@polis/domain/projects/contract';
+import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
+import { CoreErrors, GuestCaller, ok } from 'dmg-core';
+import { ModuleFacades } from 'dmg-core/app';
+import {
+  expectErr,
+  expectOk,
+  StubFacade,
+  TEST_TRACE,
+  testAppContext,
+  testUuid,
+} from 'dmg-core/testing';
+import { GetHistoryUc } from './get-history.uc';
+
+const LEADER = testUuid('nurbolat');
+const VERA = testUuid('vera');
+/** Сервис людей его не знает. */
+const OLEG = testUuid('oleg');
+const ID = testUuid('object');
+const T1 = Date.UTC(2027, 1, 1);
+
+const leader = { personId: LEADER, name: 'Нурболат' };
+const vera = { personId: VERA, name: 'Вера' };
+const oleg = { personId: OLEG };
+
+let users: StubFacade<typeof UserModuleDef>;
+let uc: GetHistoryUc;
+let records: LoggedRecord[];
+beforeEach(() => {
+  records = [];
+  users = new StubFacade(UserModuleDef);
+  users.answer(GetUsersByIdsUcDef, ({ userIds }) => {
+    const known = [leader, vera].filter((p) => userIds.includes(p.personId));
+    const rest = { telegramId: 1001, nick: 'nick', createdAt: 0 };
+    return ok({
+      users: known.map(({ personId: uuid, name }) => ({ uuid, name, ...rest })),
+      unavailable: [],
+    });
+  });
+  const deps = {
+    app: testAppContext().app,
+    facades: new ModuleFacades([users]),
+    records: { of: async (id: string) => (id === ID ? records : []) },
+  };
+  uc = new GetHistoryUc(deps, HistoryModuleDef);
+});
+
+const get = (input: object = {}) =>
+  uc.handle({ objectId: ID, ...input }, new GuestCaller(), TEST_TRACE);
+
+/** Ответ как есть: сравнивается весь, тип записи тут мешал бы. */
+const answer = async (): Promise<unknown> => expectOk(await get());
+
+/** Что хранит событие и что вместо этого в ответе; остальное — как хранится. */
+type Case = { readonly stored: object; readonly shown?: object };
+const said = (text: string) => ({ text, at: T1 });
+
+const about = { personId: OLEG, basis: 'дизайн' };
+const aboutShown = { person: oleg, basis: said('дизайн') };
+const text = { name: 'u8' };
+
+/** Вид без строки не соберётся: таблица — договор с приложением. */
+const POLIS: Record<keyof typeof PolisEvents, Case> = {
+  registered: {
+    stored: { name: 'u7', personId: LEADER },
+    shown: { name: 'u7', person: leader },
+  },
+  described: { stored: { description: 'Полис', was: { description: null } } },
+  voicePath: { stored: { voicePath: 'Дело', was: { voicePath: 'Полгода' } } },
+  renamed: { stored: { ...text, was: { name: 'u7' } } },
+  accepted: {
+    stored: { ...about, voice: true },
+    shown: { ...aboutShown, voice: true },
+  },
+  voiceGranted: { stored: about, shown: aboutShown },
+  voiceRevoked: { stored: about, shown: aboutShown },
+  excluded: { stored: about, shown: aboutShown },
+  left: { stored: about, shown: aboutShown },
+  organizerAdded: { stored: about, shown: aboutShown },
+  organizerRemoved: { stored: about, shown: aboutShown },
+  leaderChanged: {
+    stored: { personId: VERA, previousLeaderId: OLEG, basis: 'Решили.\nВсе' },
+    shown: { person: vera, previousLeader: oleg, basis: said('Решили.\nВсе') },
+  },
+};
+
+const stage = 1;
+const why = { reason: 'так' };
+const whyShown = { reason: said('так') };
+const PROJECT: Record<keyof typeof ProjectEvents, Case> = {
+  created: {
+    stored: { name: 'Сайт', result: 'Есть', managerId: VERA },
+    shown: { name: 'Сайт', result: 'Есть', manager: vera },
+  },
+  changed: {
+    stored: {
+      ...{ customer: 'Клиника', due: null, ...why },
+      was: { customer: null, due: '2027-03-01' },
+    },
+    shown: {
+      ...{ customer: 'Клиника', due: null, ...whyShown },
+      was: { customer: null, due: '2027-03-01' },
+    },
+  },
+  managerAssigned: {
+    stored: { managerId: VERA, ...why, was: { managerId: OLEG } },
+    shown: { manager: vera, ...whyShown, was: { manager: oleg } },
+  },
+  stageAdded: {
+    stored: {
+      ...{ stage, name: 'Показ', result: 'Есть', check: 'Глазами' },
+      ...{ due: '2027-03-01', before: 3, splitFrom: 2 },
+    },
+  },
+  stageChanged: { stored: { stage, name: 'Суть', was: { name: 'Показ' } } },
+  stageDueMoved: {
+    stored: { stage, due: null, ...why, was: { due: '2027-03-01' } },
+    shown: { stage, due: null, ...whyShown, was: { due: '2027-03-01' } },
+  },
+  stageSplit: { stored: { stage, ...why }, shown: { stage, ...whyShown } },
+  stageRemoved: { stored: { stage, ...why }, shown: { stage, ...whyShown } },
+  stageStarted: { stored: { stage } },
+  stageSubmitted: {
+    stored: { stage, ready: 'Текст', where: 'docs' },
+    shown: { stage, ready: said('Текст'), where: said('docs') },
+  },
+  stageAccepted: {
+    stored: { stage, words: 'Да', customer: 'Клиника' },
+    shown: { stage, words: said('Да'), customer: 'Клиника' },
+  },
+  stageReturned: {
+    stored: { stage, words: 'Нет цен' },
+    shown: { stage, words: said('Нет цен') },
+  },
+  completed: { stored: {} },
+  stopped: { stored: why, shown: whyShown },
+  wordsCorrected: {
+    stored: { record: 2, field: 'ready', text: 'Б', was: { text: 'А' } },
+  },
+};
+
+const KINDS = [
+  ...Object.entries(POLIS).map((row) => ['polis', ...row] as const),
+  ...Object.entries(PROJECT).map((row) => ['project', ...row] as const),
+];
+
+describe('GetHistoryUc', () => {
+  it.each(KINDS)('%s, %s: событие → запись в ответе', async (...row) => {
+    const [object, kind, { stored, shown = stored }] = row;
+    const head = { kind, no: 7, at: T1 };
+    records = [{ object, ...head, by: LEADER, ...stored }];
+
+    expect(await answer()).toStrictEqual({
+      object,
+      records: [{ ...head, by: leader, ...shown }],
+    });
+  });
+
+  it('срока стадии не было — null: и нового, и прежнего поля всегда есть', async () => {
+    const moved = { stage, due: '2027-03-01', was: { due: null } };
+    const head = { kind: 'stageDueMoved', no: 3, at: T1 };
+    records = [{ object: 'project', ...head, by: VERA, ...moved }];
+    expect(await answer()).toStrictEqual({
+      object: 'project',
+      records: [{ ...head, by: vera, ...moved }],
+    });
+  });
+
+  /** Регистрация и два приёма, день за днём. */
+  const seedCompany = () => {
+    const row = (kind: string, no: number, fields: object) => ({
+      ...{ object: 'polis', kind, no, at: T1 + no, by: LEADER },
+      ...fields,
+    });
+    records = [
+      row('registered', 1, POLIS.registered.stored),
+      row('accepted', 2, { ...about, personId: VERA, voice: false }),
+      row('accepted', 3, { ...about, voice: false }),
+    ];
+  };
+
+  it('отборы доходят до записей: человек и миг', async () => {
+    seedCompany();
+    const numbers = async (input: object) =>
+      expectOk(await get(input)).records.map(({ no }) => no);
+
+    expect(await numbers({ personId: VERA })).toEqual([2]);
+    expect(await numbers({ since: T1 + 2 })).toEqual([2, 3]);
+    expect(await numbers({ personId: VERA, since: T1 + 3 })).toEqual([]);
+  });
+
+  it('людей спрашивает один раз', async () => {
+    seedCompany();
+    expectOk(await get());
+    expect(users.received).toHaveLength(1);
+  });
+
+  it('id незнаком — HISTORY_NOT_FOUND, людей не спрашивают', async () => {
+    const objectId = testUuid('missing');
+    const error = expectErr(await get({ objectId }), 'HISTORY_NOT_FOUND');
+    expect(error.payload).toEqual({ objectId });
+    expect(users.received).toEqual([]);
+  });
+
+  it('опечатка в отборе — отказ, а не вся история', async () => {
+    seedCompany();
+    expectErr(await get({ personID: VERA }), 'INPUT_VALIDATION');
+  });
+
+  it('сервис людей молчит — записи без имён, а не отказ', async () => {
+    seedCompany();
+    users.answer(GetUsersByIdsUcDef, () =>
+      CoreErrors.SERVICE_UNAVAILABLE.err({ service: 'user' }),
+    );
+    const [, accepted] = expectOk(await get()).records;
+    expect(accepted).toMatchObject({ no: 2, basis: { text: 'дизайн' } });
+    expect(accepted?.by).toStrictEqual({ personId: LEADER });
+    expect(accepted).toHaveProperty('person', { personId: VERA });
+  });
+
+  it('сервис людей сломался — его отказ как есть', async () => {
+    seedCompany();
+    users.answer(GetUsersByIdsUcDef, () => CoreErrors.SERVER_INTERNAL.err());
+    expectErr(await get(), 'SERVER_INTERNAL');
+  });
+});

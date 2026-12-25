@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import * as history from './history';
 import * as labor from './labor';
 import * as polis from './polis';
 import * as projects from './projects';
@@ -9,6 +10,7 @@ describe.each([
   { entry: 'polis', def: polis.PolisModuleDef, out: polis },
   { entry: 'projects', def: projects.ProjectsModuleDef, out: projects },
   { entry: 'labor', def: labor.LaborModuleDef, out: labor },
+  { entry: 'history', def: history.HistoryModuleDef, out: history },
 ])('вход open-polis/$entry', ({ def, out }) => {
   it('отдаёт каждую операцию договора под её именем, и только их', () => {
     const given = Object.entries(out)

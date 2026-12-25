@@ -5,7 +5,8 @@ import { consumer } from './consumer.fixture';
 import { LiveService } from './live-service.fixture';
 
 // Предел длины стоит только во входе действий. Записанное раньше — без
-// предела — читается из файлов всеми чтениями и историей, как лежит.
+// предела — читается из файлов всеми чтениями и историей, как лежит: запись — и
+// в самом объекте, и событием.
 
 const [ANNA, BORIS, VERA] = [testUuid(1), testUuid(2), testUuid(3)];
 const POLIS = testUuid('polis');
@@ -23,39 +24,52 @@ const long = (label: string) => {
   return text;
 };
 
+type Said = { readonly kind: string; readonly [field: string]: unknown };
+
 /** Строка файла: записи нумеруются по порядку, автор — названный. */
-const row = (uuid: string, fields: object, records: object[]) => ({
+const row = (uuid: string, fields: object, records: Said[]) => ({
   uuid,
   createdAt: TEST_NOW,
   updatedAt: TEST_NOW,
   version: 1,
   ...fields,
-  records: records.map((record, at) => ({
-    no: at + 1,
-    at: TEST_NOW,
-    by: ANNA,
-    ...record,
-  })),
+  records: records.map(
+    (record, at): Said => ({ no: at + 1, at: TEST_NOW, by: ANNA, ...record }),
+  ),
 });
 
 const company = () => {
   companyName = long('имя компании');
-  const basis = long('основание');
   return row(POLIS, { leaderId: ANNA }, [
     { kind: 'registered', name: companyName },
     { kind: 'described', text: long('описание') },
     { kind: 'voicePath', text: long('путь к голосу') },
     {
-      kind: 'accepted',
-      personId: BORIS,
-      voice: false,
-      basis,
-      previousBasis: [
-        { text: long('прежнее основание'), correctedAt: TEST_NOW },
-      ],
+      ...{ kind: 'accepted', personId: BORIS, voice: false },
+      ...{ basis: long('основание') },
     },
   ]);
 };
+
+type Row = ReturnType<typeof row>;
+
+/** Записи строки — событиями: своё имя у текста и что было до перемены. */
+const eventsOf = (group: string, { uuid: objectId, records }: Row) =>
+  records.map((record) => {
+    const { kind, text, ...said } = record;
+    const extra: Record<string, object> = {
+      registered: { personId: ANNA },
+      described: { description: text, was: { description: null } },
+      voicePath: { voicePath: text, was: { voicePath: null } },
+      changed: { was: {} },
+      managerAssigned: { was: { managerId: BORIS } },
+      stageChanged: { was: {} },
+      stageDueMoved: { was: { due: null } },
+      wordsCorrected: { text, was: { text: 'было' } },
+    };
+    const head = { uuid: crypto.randomUUID(), objectId };
+    return { ...head, event: `${group}.${kind}`, ...said, ...extra[kind] };
+  });
 
 const stage = (label: string) => ({
   name: long(`имя стадии ${label}`),
@@ -126,8 +140,14 @@ const project = () => {
 beforeEach(async () => {
   said = [];
   const { path } = dir();
-  await Bun.write(`${path}/polis.polis.json`, JSON.stringify([company()]));
-  await Bun.write(`${path}/projects.project.json`, JSON.stringify([project()]));
+  const [made, planned] = [company(), project()];
+  await Bun.write(`${path}/polis.polis.json`, JSON.stringify([made]));
+  await Bun.write(`${path}/projects.project.json`, JSON.stringify([planned]));
+  const events = [
+    ...eventsOf('polis.polis', made),
+    ...eventsOf('projects.project', planned),
+  ];
+  await Bun.write(`${path}/events.json`, JSON.stringify(events));
   service = new LiveService(path, {
     people: [
       person({ uuid: ANNA, name: 'Анна', telegramId: 1 }),
@@ -151,7 +171,7 @@ describe('записанное раньше длиннее предела', () =
       expectOk(await app.list()),
       expectOk(await app.project(PROJECT)),
       expectOk(await app.projects(POLIS)),
-      expectOk(await app.projectHistory(PROJECT)),
+      expectOk(await app.history(PROJECT)),
     ]);
 
     expect(said.filter((text) => !answers.includes(text))).toEqual([]);

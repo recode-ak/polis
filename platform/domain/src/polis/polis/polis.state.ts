@@ -212,22 +212,3 @@ export const PolisInputFields = {
   basis: TextLimits.line(PolisFields.basis),
   leaderBasis: TextLimits.block(LeaderChangedVo.entries.basis),
 };
-
-/** Вид записи истории — для контракта чтения. */
-export const PolisRecordKind = F.picklist(
-  [
-    'registered',
-    'described',
-    'voicePath',
-    'renamed',
-    'accepted',
-    'voiceGranted',
-    'voiceRevoked',
-    'excluded',
-    'left',
-    'organizerAdded',
-    'organizerRemoved',
-    'leaderChanged',
-  ],
-  'Вид записи',
-);

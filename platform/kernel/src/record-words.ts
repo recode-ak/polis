@@ -1,11 +1,19 @@
 import { F, type Timestamp } from 'dmg-core';
 import * as v from 'valibot';
-import type { ProjectRecordVo, WordsField } from './project.state';
 
-type TextSchema = v.GenericSchema<string>;
+/** Запись истории объекта: что общего у любого вида; остальное — у каждого своё. */
+export type ObjectRecord = {
+  readonly kind: string;
+  /** Место в истории объекта, с единицы. */
+  readonly no: number;
+  readonly at: Timestamp;
+  /** Кто записал. */
+  readonly by: string;
+  readonly [field: string]: unknown;
+};
 
 /** Слова записи в ответах: нынешние и, если их исправляли, прежние. */
-export function wordsVo(text: TextSchema, label: string) {
+export function wordsVo(text: v.GenericSchema<string>, label: string) {
   return v.pipe(
     v.object({
       text,
@@ -31,14 +39,27 @@ export function wordsVo(text: TextSchema, label: string) {
 /** Слова записи и день, когда их написали; рядом — прежние редакции. */
 export type Words = v.InferOutput<ReturnType<typeof wordsVo>>;
 
+/** Исправление: чьи слова, какие и новый текст. */
+type Correction = ObjectRecord & {
+  readonly record: number;
+  readonly field: string;
+  readonly text: string;
+};
+
+const isCorrection = (record: ObjectRecord): record is Correction =>
+  record.kind === 'wordsCorrected';
+
 /** Чьи слова: номер записи и её день. */
-type RecordHead = { readonly no: number; readonly at: Timestamp };
+type RecordHead = Pick<ObjectRecord, 'no' | 'at'>;
 
-/** Слова записей с учётом исправлений: сами записи хранят первую редакцию. */
-export class ProjectTexts {
-  constructor(private readonly records: readonly ProjectRecordVo[]) {}
+/**
+ * Слова записей с учётом исправлений: сама запись хранит первую редакцию,
+ * каждая следующая — своей записью `wordsCorrected`.
+ */
+export class RecordWords {
+  constructor(private readonly records: readonly ObjectRecord[]) {}
 
-  words<F extends WordsField>(
+  words<F extends string>(
     record: RecordHead & Record<F, string>,
     field: F,
   ): Words {
@@ -46,25 +67,23 @@ export class ProjectTexts {
   }
 
   /** Слова записи по номеру; нет записи или таких слов — `undefined`. */
-  find(no: number, field: WordsField): Words | undefined {
+  find(no: number, field: string): Words | undefined {
     const record = this.records.find((r) => r.no === no);
-    if (!record) return undefined;
-    const said: { readonly [F in WordsField]?: string } & RecordHead = record;
-    const original = said[field];
-    return original === undefined
-      ? undefined
-      : this.editions(record, field, original);
+    const original = record?.[field];
+    return record && typeof original === 'string'
+      ? this.editions(record, field, original)
+      : undefined;
   }
 
   private editions(
     { no, at }: RecordHead,
-    field: WordsField,
+    field: string,
     original: string,
   ): Words {
     const previous: { text: string; at: Timestamp }[] = [];
     let current = { text: original, at };
     for (const record of this.records) {
-      if (record.kind !== 'wordsCorrected') continue;
+      if (!isCorrection(record)) continue;
       if (record.record !== no || record.field !== field) continue;
       previous.push(current);
       current = { text: record.text, at: record.at };

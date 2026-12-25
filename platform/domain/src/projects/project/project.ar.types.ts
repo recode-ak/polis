@@ -1,3 +1,4 @@
+import type { Words } from '@polis/kernel';
 import type { Timestamp } from 'dmg-core';
 import type {
   AcceptanceBasis,
@@ -7,7 +8,6 @@ import type {
   StageState,
   WordsField,
 } from './project.state';
-import type { Words } from './project-texts';
 
 /** Вход заведения проекта. */
 export type CreateProject = {

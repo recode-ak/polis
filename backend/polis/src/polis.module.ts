@@ -9,7 +9,6 @@ import { CorrectBasisUc } from './polis/uc/correct-basis.uc';
 import { DescribePolisUc } from './polis/uc/describe-polis.uc';
 import { ExcludeMemberUc } from './polis/uc/exclude-member.uc';
 import { GetPolisUc } from './polis/uc/get-polis.uc';
-import { GetPolisHistoryUc } from './polis/uc/get-polis-history.uc';
 import { GrantVoiceUc } from './polis/uc/grant-voice.uc';
 import { LeavePolisUc } from './polis/uc/leave-polis.uc';
 import { ListPolisesUc } from './polis/uc/list-polises.uc';
@@ -44,7 +43,6 @@ export const polisMap = {
     correctBasis: CorrectBasisUc,
     listPolises: ListPolisesUc,
     getPolis: GetPolisUc,
-    getPolisHistory: GetPolisHistoryUc,
     // gen:defs:useCases
   },
   reactions: {

@@ -3,5 +3,9 @@
 
 /** Кто: сборка приложения. Зачем: перемены остаются событиями в одном файле. */
 export { EventFile } from './event-file';
+/** Кто: сборка без сервиса — компании в памяти. Зачем: то же без диска. */
+export { EventMemory } from './event-memory';
+/** Кто: «История». Зачем: записи объекта из событий. */
+export type { LoggedRecord, RecordLog } from './record-log';
 /** Кто: хранилища модулей. Зачем: агрегаты в SQLite (D-PL-30). */
 export { type SqliteColumns, SqliteRepo } from './sqlite-repo';
