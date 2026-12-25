@@ -91,6 +91,8 @@ export {
   ExternalSubmitStageUcDef,
   SubmitStageUcDef,
 } from './project/uc/submit-stage.uc';
+/** Кто: транспорт. Зачем: передать проект другому полису. */
+export { TransferProjectUcDef } from './project/uc/transfer-project.uc';
 /** Кто: сборка приложения и `dependsOn` других модулей; `External…` — пакет `open-polis`. Зачем: паспорт модуля. */
 export {
   ExternalProjectsModuleDef,

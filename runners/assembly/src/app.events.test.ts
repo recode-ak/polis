@@ -217,14 +217,20 @@ describe('App: файл событий', () => {
       ]);
     }
 
-    // Выполненный не остановить: для этого — другой проект.
+    // Выполненный не передать и не остановить: для этого — другой проект.
     const other = await start(polisId, 'Касса');
+    const next = await register({ name: 'gis-expert' });
+    const moved = { projectId: other, polisId: next, reason };
+    const transferred = await added(async () =>
+      expectOk(await run(ProjectsModuleDef, 'transferProject', moved)),
+    );
+    expect(transferred).toEqual(['projects.project.changed']);
     const stopped = await added(() =>
       run(ProjectsModuleDef, 'stopProject', { projectId: other, reason }),
     );
     expect(stopped).toEqual(['projects.project.stopped']);
 
-    const apart = ['createProject', 'stopProject'];
+    const apart = ['createProject', 'transferProject', 'stopProject'];
     const tried = new Set([...apart, ...PROJECT_STEPS.map(([uc]) => uc)]);
     expect(tried).toEqual(new Set(actionsOf(ProjectsModuleDef)));
   });

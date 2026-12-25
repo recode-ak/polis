@@ -21,6 +21,7 @@ import { SplitStageUc } from './project/uc/split-stage.uc';
 import { StartStageUc } from './project/uc/start-stage.uc';
 import { StopProjectUc } from './project/uc/stop-project.uc';
 import { SubmitStageUc } from './project/uc/submit-stage.uc';
+import { TransferProjectUc } from './project/uc/transfer-project.uc';
 // gen:defs:imports
 
 /** Резолвер модуля: зависимости фреймворка (`ModuleDeps`), репозитории и события. */
@@ -36,6 +37,7 @@ export const projectsMap = {
     createProject: CreateProjectUc,
     changeProject: ChangeProjectUc,
     assignManager: AssignManagerUc,
+    transferProject: TransferProjectUc,
     completeProject: CompleteProjectUc,
     stopProject: StopProjectUc,
     addStage: AddStageUc,

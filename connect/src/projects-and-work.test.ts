@@ -73,7 +73,7 @@ describe('open-polis/projects, open-polis/labor и open-polis/history — дог
       def: ProjectsModuleDef,
       inner: InnerProjectsDef,
       needs: ['polis'],
-      closed: ['listOpenProjects'],
+      closed: ['transferProject', 'listOpenProjects'],
     },
     {
       def: LaborModuleDef,
