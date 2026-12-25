@@ -30,9 +30,11 @@
 - `listPolises` — `kind`, `parentId?`.
 - `kind` в ответах и событии — текст с перечнем в описании, а не закрытый перечень: новый вид прежний тег не сломает. В состоянии и на входе перечень закрытый.
 
-**Проекты.** `transferProject` — вход `projectId`, `polisId`, `reason`; право — организатор обоих полисов; `managerIsMember` и `nameFree` — по новому полису; тот же полис — `NOTHING_CHANGED`, закрыт — `CLOSED`. Событие `changed` — необязательные `polis` и `was.polis` (`polisId`, `name`). В договор пока не входит.
+**Проекты.** `transferProject` — вход `projectId`, `polisId`, `reason`; право — организатор обоих полисов; `managerIsMember` и `nameFree` — по новому полису; тот же полис — `NOTHING_CHANGED`, закрыт — `CLOSED`; сам проект из `others` исключён, иначе вместо `NOTHING_CHANGED` вышло бы `NAME_TAKEN`. Право — новое `ProjectPolicy.canTransfer` с контекстом `{ from, to }` из `load`; `fetch` отдаёт `{ company: to, managerId, name, others }`, и оба правила проверяют новый полис без переделки. Событие `changed` — необязательные `polis` и `was.polis` (`polisId`, `name`). В договор пока не входит.
 
 **История.** Новые поля — в ответе `getHistory`; `basis` у `registered` — со словами и редакциями, как у остальных.
+
+**Править заодно:** `polis.repo.fake.ts` и `polis.json-repo.ts` — `findByName` в обоих; `company-example.ts` — примеры для приложений должны знать вид и место; `project-uc.fixture.ts` — новые поля ответа; текст `BASIS_ABSENT`; `connect/src/polis.test.ts` — договор без `foundPolis`, как без `registerPolis`; `docs/guides/commands.md` — предел 150 строк. В описании `inside[].members`: поля нет — не спрашивали, а не «людей нет». Для теста прежнего тега — короткая копия схем `v0.7.0` в самом тесте.
 
 ## Фазы
 
@@ -54,3 +56,5 @@
 | люди внутренних полисов | списком по полисам, а не одним общим | приложение сложит само |
 
 ## Вердикты
+
+**Круг 1**, 2026-12-26, отдельная комната: architect, data-keeper, product согласны; tech-lead — с тремя замечаниями, внесены: право передачи, порядок отказов, список мест. По коду подтверждено: прежний тег переживает новые поля, столкновение `kind` настоящее, откат возможен до первой вложенной записи.
