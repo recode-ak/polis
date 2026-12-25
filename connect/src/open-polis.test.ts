@@ -146,5 +146,10 @@ describe('polis({ companies }) — компания в памяти', () => {
     );
     const twins = { companies: [workshop, workshop] };
     expect(() => consumer(twins)).toThrow('open-polis: негодный пример');
+    const members = [{ personId: VERA, voice: false, organizer: true }];
+    const mute = company({ ...workshop, members });
+    expect(() => consumer({ companies: [mute] })).toThrow(
+      'members.0.organizer — POLIS_ORGANIZER_NEEDS_VOICE: Организатору нужен голос',
+    );
   });
 });
