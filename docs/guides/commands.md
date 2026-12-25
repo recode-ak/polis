@@ -33,21 +33,22 @@ $P call polis.getPolis --input '{"name":"u7-dev"}'
 $P call polis.getPolisHistory --input '{"polisId":"<polisId>"}'
 ```
 
-Люди и голос: второй человек — ещё одна запись в `users.json`, `V` — его uuid. Голос снимает `revokeVoice`, исключает `excludeMember` — вход тот же, что у `grantVoice`; выходит человек сам, от своего имени:
+Люди и голос: второй человек — ещё одна запись в `users.json`, `V` — его uuid. Голос снимает `revokeVoice`, исключает `excludeMember` — вход тот же, что у `grantVoice`:
 
 ```bash
 $P call polis.acceptMember --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"voice\":false,\"basis\":\"ведёт стадию 2\"}"
 $P call polis.grantVoice --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"стадия 2 принята\"}"
-$P call polis.leavePolis --user $V --input '{"polisId":"<polisId>"}'
-$P call polis.getPolisHistory --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\"}"
 ```
 
-Организаторы: ведут компанию наравне с руководителем, его и меняют — на организатора с голосом. Причина смены — текст в несколько строк:
+Организаторы: ведут компанию наравне с руководителем, его и меняют — на организатора с голосом. Причина смены — текст в несколько строк. Выходит из компании человек сам, от своего имени; руководитель — сначала передав руководство:
 
 ```bash
 $P call polis.addOrganizer --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"ведёт проекты\"}"
 $P call polis.changeLeader --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"Решили на собрании.\\nПротокол — example.org/24\"}"
-$P call polis.removeOrganizer --user $V --input "{\"polisId\":\"<polisId>\",\"personId\":\"$U\",\"basis\":\"уехал\"}"
+$P call polis.changeLeader --user $V --input "{\"polisId\":\"<polisId>\",\"personId\":\"$U\",\"basis\":\"Вернулся\"}"
+$P call polis.removeOrganizer --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"уезжает\"}"
+$P call polis.leavePolis --user $V --input '{"polisId":"<polisId>"}'
+$P call polis.getPolisHistory --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\"}"
 ```
 
 Исправления: имя и описание меняет организатор, основание — автор записи; `record` — номер записи из истории. Прежние имя, описание и основание остаются в истории:
