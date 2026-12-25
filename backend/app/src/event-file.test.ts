@@ -84,6 +84,17 @@ describe('EventFile', () => {
     ]);
   });
 
+  it('опечатка в строке одного объекта закрывает только его', async () => {
+    const events = new EventMemory();
+    const payload = { no: 1, at: 0, by: VERA };
+    await events.put([
+      { ...event('a', 1), payload: { ...payload, no: 'один' } },
+      { ...event('b', 1), payload },
+    ]);
+    expect(await events.of('b')).toHaveLength(1);
+    await expect(events.of('a')).rejects.toThrow('Expected');
+  });
+
   it('id незнаком или файла ещё нет — записей нет', async () => {
     const path = dir().file('events.json');
     expect(await new EventFile(path).of('a')).toEqual([]);

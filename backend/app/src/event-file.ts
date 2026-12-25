@@ -5,6 +5,10 @@ import type { LoggedRecord, RecordLog } from './record-log';
 
 const Rows = v.array(v.unknown());
 
+/** Чья строка: до разбора остального, чтобы опечатка закрыла один объект. */
+const isOf = (row: unknown, objectId: string): boolean =>
+  v.is(v.object({ objectId: v.literal(objectId) }), row);
+
 /** Общее у строк любого события; остальные поля остаются как есть. */
 const RecordRows = v.array(
   v.looseObject({
@@ -65,8 +69,9 @@ export class EventFile implements Outbox, RecordLog {
   }
 
   async of(objectId: string): Promise<readonly LoggedRecord[]> {
-    const rows = v.parse(RecordRows, await this.rows());
-    return rows.filter((row) => row.objectId === objectId).map(recordOf);
+    const rows = v.parse(Rows, await this.rows());
+    const own = rows.filter((row) => isOf(row, objectId));
+    return v.parse(RecordRows, own).map(recordOf);
   }
 
   /** Файла ещё нет — и строк нет. */
