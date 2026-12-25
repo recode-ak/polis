@@ -37,10 +37,19 @@ export function examplesOf(
       return { projectId, name, people: members, stages: started, work };
     }),
   );
+  // Записи примера — события, как если бы их оставили действия.
+  const events = [...people.companies, ...made.projects].flatMap((object) =>
+    object.pullEvents().map((event) => ({
+      ...event,
+      eventId: crypto.randomUUID(),
+      aggregateId: object.uuid,
+    })),
+  );
   return {
     companies: people.companies,
     people: people.people,
     projects: made.projects,
     works,
+    events,
   };
 }

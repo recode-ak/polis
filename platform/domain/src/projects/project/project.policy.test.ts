@@ -86,7 +86,7 @@ describe('ProjectPolicy.canManage', () => {
 describe('права после смены руководителя проекта', () => {
   const ALIEN = testUuid('stranger');
   const SAULE = testUuid('saule');
-  /** Вела Вера, теперь ведёт Олег; запись 2 — Веры, запись 3 — о смене. */
+  /** Вела Вера, теперь ведёт Олег. */
   const handed = expectOk(
     ProjectAr.create(
       {
@@ -100,8 +100,6 @@ describe('права после смены руководителя проект
       0,
     ),
   );
-  const stage = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
-  expectOk(handed.addStage(stage, VERA, 1));
   const change = { managerId: OLEG, reason: 'так' };
   expectOk(handed.assignManager(change, LEADER, 2));
   const all = company(VERA, OLEG, SAULE);
@@ -125,38 +123,23 @@ describe('права после смены руководителя проект
     expect(canOrganize.evaluate({ uuid }, ctx).allowed).toBe(organize);
     expect(canManage.evaluate({ uuid }, ctx).allowed).toBe(manage);
   });
-
-  it('свою запись исправит и бывший руководитель проекта, новый прежнюю — нет', () => {
-    const may = (uuid: string, record: number) =>
-      ProjectPolicy.rules.canCorrect.evaluate(
-        { uuid },
-        { project: handed, record },
-      ).allowed;
-    expect([VERA, OLEG, LEADER].map((uuid) => may(uuid, 2))).toEqual([
-      true,
-      false,
-      false,
-    ]);
-    expect([VERA, OLEG, LEADER].map((uuid) => may(uuid, 3))).toEqual([
-      false,
-      false,
-      true,
-    ]);
-  });
 });
 
 describe('ProjectPolicy.canCorrect', () => {
-  const evaluate = (uuid: string, record: number) =>
-    ProjectPolicy.rules.canCorrect.evaluate({ uuid }, { project, record });
+  const evaluate = (uuid: string, record: { by?: string; app?: string }) =>
+    ProjectPolicy.rules.canCorrect.evaluate({ uuid }, { record });
 
-  it('автор записи — можно; о компании право не спрашивает', () => {
-    expect(evaluate(LEADER, 1)).toEqual(allowed);
+  it('автор записи — можно; ни о проекте, ни о компании право не спрашивает', () => {
+    expect(evaluate(VERA, { by: VERA })).toEqual(allowed);
   });
 
-  it('чужая запись — отказ, хоть проект и ведёшь', () => {
-    expect(evaluate(VERA, 1)).toMatchObject({
-      allowed: false,
-      rule: 'canCorrect',
-    });
+  it('чужая запись, а не то и записанная приложением, — отказ', () => {
+    for (const record of [{ by: OLEG }, { app: 'open-school' }]) {
+      expect(evaluate(VERA, record)).toMatchObject({
+        allowed: false,
+        rule: 'canCorrect',
+        denyMessage: 'Исправить можно только свои слова.',
+      });
+    }
   });
 });

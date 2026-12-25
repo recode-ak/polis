@@ -55,7 +55,6 @@ describe('ProjectAr.returnStage', () => {
       stage: 1,
       words: 'Нет цен',
     });
-    expect(project.pullEvents()).toEqual([]);
   });
 
   it('сдали ещё раз — видна новая сдача', () => {
@@ -89,8 +88,8 @@ describe('ProjectAr.moveStageDue', () => {
       stage: 1,
       due: '2027-03-10',
       reason,
+      was: { due: '2027-03-01' },
     });
-    expect(project.pullEvents()).toEqual([]);
   });
 
   it('назвали впервые — первый срок есть, переноса нет', () => {
@@ -151,9 +150,9 @@ describe('ProjectAr.changeStage', () => {
       result: 'Текст и цены',
       check: 'Прочесть',
       reason,
+      was: { result: 'готово: Замысел', check: 'открыть: Замысел' },
     });
     expect(stageOf(project, 2)).toMatchObject(stageInput('Показ'));
-    expect(project.pullEvents()).toEqual([]);
   });
 
   it('назвали одно имя — остальное прежнее', () => {
@@ -232,7 +231,6 @@ describe('ProjectAr.removeStage', () => {
     expect([progress.total, progress.removed]).toEqual([0, 1]);
     // Перенос у убранной не спрятать.
     expect(progress.dueMoves).toBe(1);
-    expect(project.pullEvents()).toEqual([]);
   });
 
   it('номер убранной не достаётся новой, и встать перед ней нельзя', () => {
@@ -290,7 +288,6 @@ describe('ProjectAr.splitStage', () => {
     ]);
     expect([progress.accepted, progress.total]).toEqual([0, 4]);
     expect([progress.split, progress.removed]).toEqual([1, 0]);
-    expect(project.pullEvents()).toEqual([]);
   });
 
   it('последняя стадия: части — в конце плана', () => {
@@ -395,13 +392,43 @@ describe('перемены плана — не ход', () => {
     ['удаление', (p: ProjectAr) => remove(p, 2, T4)],
     [
       'исправление слов',
-      (p: ProjectAr) =>
-        p.correctWords({ record: 6, field: 'words', text: 'да' }, LEADER, T4),
+      (p: ProjectAr) => {
+        const words = {
+          record: 6,
+          field: 'words',
+          was: 'всё понятно',
+        } as const;
+        return p.correctWords({ ...words, text: 'да' }, LEADER, T4);
+      },
     ],
   ] as const)('%s: дни хода и приёмки прежние', (_, act) => {
     const project = withFirst('accepted');
     expect(act(project).ok).toBe(true);
     const { lastMoveAt, lastAcceptedAt } = project.details();
     expect([lastMoveAt, lastAcceptedAt]).toEqual([T3, T3]);
+  });
+});
+
+describe('ход ушедшей стадии', () => {
+  const [first, second] = [stageInput('Макет'), stageInput('Запуск')];
+  it.each([
+    ['убрали', (p: ProjectAr) => remove(p, 1, T4)],
+    [
+      'разделили',
+      (p: ProjectAr) =>
+        p.splitStage({ stage: 1, parts: [first, second], reason }, VERA, T4),
+    ],
+  ] as const)('начатую %s — последний ход её же', (_, act) => {
+    const project = withFirst('started');
+    expect(act(project).ok).toBe(true);
+    expect(project.details().lastMoveAt).toBe(T1);
+  });
+
+  it('возвращённую убрали — последний ход её возврат, приёмки не было', () => {
+    const project = withFirst('submitted');
+    expectOk(project.returnStage({ stage: 1, words: 'Нет цен' }, LEADER, T3));
+    expectOk(remove(project, 1, T4));
+    const { lastMoveAt, lastAcceptedAt } = project.summary();
+    expect([lastMoveAt, lastAcceptedAt]).toEqual([T3, undefined]);
   });
 });

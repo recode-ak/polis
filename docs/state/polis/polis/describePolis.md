@@ -10,6 +10,7 @@
 
 ## Связи
 
+- → Публикует: [Описание записано](events.md#polis/described)
 - → Отказывает ошибкой: [Описание уже такое](errors.md#polis/POLIS_DESCRIPTION_SAME), [Компании нет](errors.md#polis/POLIS_NOT_FOUND)
 - → Работает с агрегатом: [Компания](polis.md)
 

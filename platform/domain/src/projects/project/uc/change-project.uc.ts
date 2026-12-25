@@ -4,6 +4,7 @@ import * as v from 'valibot';
 import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
+import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
 import { ProjectRules } from '../project.rules';
 import {
@@ -40,7 +41,7 @@ const CHANGE_PROJECT = {
     ProjectErrors.NOTHING_CHANGED,
     ProjectErrors.REASON_REQUIRED,
   ],
-  emits: [],
+  emits: [ProjectEvents.changed],
 } as const;
 
 export const ChangeProjectUcDef = UseCaseDef.define({

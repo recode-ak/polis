@@ -10,6 +10,7 @@
 
 ## Связи
 
+- → Публикует: [Слова исправлены](events.md#project/wordsCorrected)
 - → Отказывает ошибкой: [Ничего не меняется](errors.md#project/PROJECT_NOTHING_CHANGED), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Записи нет](errors.md#project/PROJECT_RECORD_NOT_FOUND), [У этой записи нет таких слов](errors.md#project/PROJECT_WORDS_ABSENT)
 - → Работает с агрегатом: [Проект](project.md)
 

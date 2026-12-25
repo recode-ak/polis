@@ -1,0 +1,142 @@
+import { PersonVo, wordsVo } from '@polis/kernel';
+import * as v from 'valibot';
+import { PolisEvents } from '../../polis/contract';
+import { ProjectEvents } from '../../projects/contract';
+import { kindVo, type RecordedEvent } from './history.state';
+
+const person = (label: string) => v.pipe(PersonVo, v.description(label));
+
+/** То, чего в записи может не быть. */
+const ifSaid = <S extends v.GenericSchema>(said: S, label: string) =>
+  v.pipe(v.optional(said), v.description(label));
+
+const was = <E extends v.ObjectEntries>(entries: E) =>
+  v.pipe(v.object(entries), v.description('Что было до этой записи'));
+
+/** Поля события, где лежит uuid человека: в ответе вместо них — человек. */
+const PEOPLE = ['by', 'personId', 'previousLeaderId', 'managerId'] as const;
+type PeopleField = (typeof PEOPLE)[number];
+
+/**
+ * Запись одного вида: поля события, вместо uuid — люди; `shown` — то, что
+ * читатель видит иначе: люди, слова с редакциями.
+ */
+function record<
+  const K extends string,
+  D extends RecordedEvent,
+  const S extends v.ObjectEntries,
+>(kind: K, { label, payload }: D, shown: S) {
+  const kept = Object.entries(payload.entries).filter(
+    ([field]) => !PEOPLE.some((known) => known === field),
+  );
+  return v.object({
+    kind: kindVo(kind, label),
+    // Какие поля остались, `Object.entries` не помнит.
+    ...(Object.fromEntries(kept) as Omit<
+      D['payload']['entries'],
+      PeopleField | keyof S
+    >),
+    by: ifSaid(
+      PersonVo,
+      'Кто записал; нет — записало приложение, его называет app',
+    ),
+    ...shown,
+  });
+}
+
+const about = person('О ком запись');
+const basis = wordsVo(PolisEvents.accepted.payload.entries.basis, 'Основание');
+
+/** Записи компании. */
+const PolisRecordVo = v.variant('kind', [
+  record('registered', PolisEvents.registered, {
+    person: person('Кто зарегистрировал, он же автор'),
+  }),
+  record('described', PolisEvents.described, {}),
+  record('voicePath', PolisEvents.voicePath, {}),
+  record('renamed', PolisEvents.renamed, {}),
+  record('accepted', PolisEvents.accepted, { person: about, basis }),
+  record('voiceGranted', PolisEvents.voiceGranted, { person: about, basis }),
+  record('voiceRevoked', PolisEvents.voiceRevoked, { person: about, basis }),
+  record('excluded', PolisEvents.excluded, { person: about, basis }),
+  record('left', PolisEvents.left, {
+    person: person('Кто вышел, он же автор'),
+    basis: ifSaid(basis, 'Причина; нет — вышел, не назвав её'),
+  }),
+  record('organizerAdded', PolisEvents.organizerAdded, {
+    person: about,
+    basis,
+  }),
+  record('organizerRemoved', PolisEvents.organizerRemoved, {
+    person: about,
+    basis,
+  }),
+  record('leaderChanged', PolisEvents.leaderChanged, {
+    person: person('Новый руководитель'),
+    previousLeader: person('Кто руководил до смены'),
+    basis: wordsVo(
+      PolisEvents.leaderChanged.payload.entries.basis,
+      'Причина смены руководителя; бывает в несколько строк',
+    ),
+  }),
+  record('wordsCorrected', PolisEvents.wordsCorrected, {}),
+]);
+
+const reason = wordsVo(ProjectEvents.stopped.payload.entries.reason, 'Причина');
+/** У правок проекта, стадии и срока её может не быть. */
+const changeReason = ifSaid(reason, 'Причина; нет — причину не назвали');
+const { ready, where } = ProjectEvents.stageSubmitted.payload.entries;
+
+/** Записи проекта. */
+const ProjectRecordVo = v.variant('kind', [
+  record('created', ProjectEvents.created, {
+    manager: person('Кого поставили вести проект'),
+  }),
+  record('changed', ProjectEvents.changed, { reason: changeReason }),
+  record('managerAssigned', ProjectEvents.managerAssigned, {
+    manager: person('Кто теперь ведёт проект'),
+    reason,
+    was: was({ manager: person('Кто вёл проект раньше') }),
+  }),
+  record('stageAdded', ProjectEvents.stageAdded, {}),
+  record('stageChanged', ProjectEvents.stageChanged, { reason: changeReason }),
+  record('stageDueMoved', ProjectEvents.stageDueMoved, {
+    reason: changeReason,
+  }),
+  record('stageSplit', ProjectEvents.stageSplit, { reason }),
+  record('stageRemoved', ProjectEvents.stageRemoved, { reason }),
+  record('stageStarted', ProjectEvents.stageStarted, {}),
+  record('stageSubmitted', ProjectEvents.stageSubmitted, {
+    ready: wordsVo(ready, 'Что готово'),
+    where: wordsVo(where, 'Где посмотреть'),
+  }),
+  record('stageAccepted', ProjectEvents.stageAccepted, {
+    words: wordsVo(
+      ProjectEvents.stageAccepted.payload.entries.words,
+      'Слова приёмки',
+    ),
+  }),
+  record('stageReturned', ProjectEvents.stageReturned, {
+    words: wordsVo(
+      ProjectEvents.stageReturned.payload.entries.words,
+      'Что доделать',
+    ),
+  }),
+  record('completed', ProjectEvents.completed, {}),
+  record('stopped', ProjectEvents.stopped, { reason }),
+  record('wordsCorrected', ProjectEvents.wordsCorrected, {}),
+]);
+
+const inOrder = 'Записи по порядку; номера — из полной истории';
+
+/** История в ответе: какие бывают записи, говорит `object`. */
+export const HistoryAnswer = v.variant('object', [
+  v.object({
+    object: v.pipe(v.literal('polis'), v.description('История компании')),
+    records: v.pipe(v.array(PolisRecordVo), v.description(inOrder)),
+  }),
+  v.object({
+    object: v.pipe(v.literal('project'), v.description('История проекта')),
+    records: v.pipe(v.array(ProjectRecordVo), v.description(inOrder)),
+  }),
+]);

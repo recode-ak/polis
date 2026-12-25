@@ -43,15 +43,12 @@ describe('ChangeLeaderUc', () => {
     expect(expectOk(await act())).toEqual({});
 
     const polis = stand.repo.restoredOrThrow(POLIS);
-    expect(polis.history().at(-1)).toMatchObject({
-      kind: 'leaderChanged',
-      at: T1,
-      by: VERA,
-      personId: MARAT,
-      text: 'так решили',
-    });
-    expect(stand.ctx.published.map((e) => e.name)).toEqual([
-      'polis.polis.leaderChanged',
+    expect(polis.details().leaderId).toBe(MARAT);
+    expect(stand.ctx.published).toMatchObject([
+      {
+        name: 'polis.polis.leaderChanged',
+        payload: { at: T1, by: VERA, personId: MARAT, basis: 'так решили' },
+      },
     ]);
   });
 
@@ -59,8 +56,7 @@ describe('ChangeLeaderUc', () => {
     const head = 'Решили на собрании.\n\nПротокол — example.org/24\n';
     const basis = head + 'я'.repeat(4000 - head.length);
     expectOk(await act(VERA, { basis }));
-    const polis = stand.repo.restoredOrThrow(POLIS);
-    expect(polis.history().at(-1)?.text).toBe(basis);
+    expect(stand.ctx.published).toMatchObject([{ payload: { basis } }]);
   });
 
   it('плохая причина — INPUT_VALIDATION', async () => {

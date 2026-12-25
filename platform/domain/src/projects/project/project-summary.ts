@@ -1,4 +1,4 @@
-import { PersonVo } from '@polis/kernel';
+import { PersonVo, wordsVo } from '@polis/kernel';
 import { F } from 'dmg-core';
 import * as v from 'valibot';
 import {
@@ -7,7 +7,6 @@ import {
   ProjectState,
   StageFields,
 } from './project.state';
-import { wordsVo } from './project-texts';
 
 const ClosingVo = v.object({
   by: v.pipe(PersonVo, v.description('Кто закрыл')),

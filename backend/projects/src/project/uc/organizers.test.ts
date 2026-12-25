@@ -86,9 +86,8 @@ describe('действия организатора над проектами', 
   it.each(ACTIONS)(
     '$uc: организатор, не руководитель, — можно, автор — он',
     async ({ uc }) => {
-      const res = expectOk(await act(uc, MARAT)) as { projectId?: string };
-      const project = stand.repo.restoredOrThrow(res.projectId ?? PROJECT);
-      expect(project.history().at(-1)?.by).toBe(MARAT);
+      expectOk(await act(uc, MARAT));
+      expect(stand.recorded().at(-1)?.by).toBe(MARAT);
     },
   );
 

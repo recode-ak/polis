@@ -36,7 +36,7 @@ describe('RemoveStageUc', () => {
     expect(expectOk(await remove())).toEqual({});
 
     const project = stand.repo.restoredOrThrow(PROJECT);
-    expect(project.snapshot().records.at(-1)).toMatchObject({
+    expect(stand.recorded().at(-1)).toMatchObject({
       kind: 'stageRemoved',
       at: T1,
       by: VERA,
@@ -47,7 +47,9 @@ describe('RemoveStageUc', () => {
     expect(stand.polis.received.map(({ input }) => input)).toEqual([
       { polisId: POLIS },
     ]);
-    expect(stand.ctx.published).toEqual([]);
+    expect(stand.ctx.published.map(({ name }) => name)).toEqual([
+      'projects.project.stageRemoved',
+    ]);
   });
 
   it('причины нет — отказ', async () => {

@@ -1,10 +1,11 @@
-/** Вход `open-polis/connect`: подключить компании polis, их проекты и работу. */
+/** Вход `open-polis/connect`: подключить компании polis, их проекты, работу и историю. */
 export type { WorkExample } from '@polis/be-labor';
 export type { CompanyExample, PersonExample } from '@polis/be-polis';
 export type { StageExample } from '@polis/be-projects';
 export {
   type CompaniesSource,
   company,
+  history,
   labor,
   type OpenPolisSource,
   type ProjectExample,

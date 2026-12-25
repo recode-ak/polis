@@ -34,15 +34,12 @@ describe('RemoveOrganizerUc', () => {
     expect(expectOk(await act())).toEqual({});
 
     const polis = stand.repo.restoredOrThrow(POLIS);
-    expect(polis.history().at(-1)).toMatchObject({
-      kind: 'organizerRemoved',
-      at: T1,
-      by: VERA,
-      personId: MARAT,
-      text: 'так решили',
-    });
-    expect(stand.ctx.published.map((e) => e.name)).toEqual([
-      'polis.polis.organizerRemoved',
+    expect(polis.isOrganizedBy(MARAT)).toBe(false);
+    expect(stand.ctx.published).toMatchObject([
+      {
+        name: 'polis.polis.organizerRemoved',
+        payload: { at: T1, by: VERA, personId: MARAT, basis: 'так решили' },
+      },
     ]);
   });
 

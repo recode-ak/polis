@@ -12,6 +12,7 @@
 
 - → Вызывает UC: [Компания](../polis/getPolis.md)
 - → Проверяет правило: [Руководитель проекта — член компании](project.md#managerIsMember), [Имя свободно в компании](project.md#nameFree)
+- → Публикует: [Проект заведён](events.md#project/created)
 - → Отказывает ошибкой: [Компании нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Вести проект может только член компании](errors.md#project/PROJECT_MANAGER_NOT_MEMBER), [Имя занято](errors.md#project/PROJECT_NAME_TAKEN)
 - → Работает с агрегатом: [Проект](project.md)
 

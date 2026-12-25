@@ -28,5 +28,5 @@ export const ExcludeMemberUcDef = UseCaseDef.define({
     PolisErrors.LEADER_PROTECTED,
     PolisErrors.NOT_MEMBER,
   ],
-  emits: [PolisEvents.memberExcluded],
+  emits: [PolisEvents.excluded],
 });

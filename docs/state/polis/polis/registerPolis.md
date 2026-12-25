@@ -11,7 +11,7 @@
 ## Связи
 
 - → Проверяет правило: [Имя свободно](polis.md#nameFree)
-- → Публикует: [Компания зарегистрирована](events.md#polis/registered)
+- → Публикует: [Описание записано](events.md#polis/described), [Компания зарегистрирована](events.md#polis/registered)
 - → Отказывает ошибкой: [Имя занято](errors.md#polis/POLIS_NAME_TAKEN)
 - → Работает с агрегатом: [Компания](polis.md)
 

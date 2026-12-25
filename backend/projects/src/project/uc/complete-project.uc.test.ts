@@ -38,7 +38,7 @@ describe('CompleteProjectUc', () => {
       { polisId: POLIS },
     ]);
     expect(stand.ctx.published).toMatchObject([
-      { name: 'projects.project.completed', payload: { projectId: PROJECT } },
+      { name: 'projects.project.completed', aggregateId: PROJECT },
     ]);
   });
 

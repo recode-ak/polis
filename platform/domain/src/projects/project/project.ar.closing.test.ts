@@ -7,7 +7,6 @@ import {
   allAccepted,
   create,
   expectUntouched,
-  ID,
   LEADER,
   lastRecord,
   OLEG,
@@ -25,7 +24,7 @@ import {
 const reason = 'Заказчик передумал';
 
 describe('ProjectAr.complete', () => {
-  it('приняты все — выполнен: кто и когда; дни хода прежние; событие одно', () => {
+  it('приняты все — выполнен: кто и когда; дни хода прежние', () => {
     const project = allAccepted();
 
     expectOk(project.complete(LEADER, T4));
@@ -41,9 +40,6 @@ describe('ProjectAr.complete', () => {
       at: T4,
       by: LEADER,
     });
-    expect(project.pullEvents()).toEqual([
-      { name: 'projects.project.completed', payload: { projectId: ID } },
-    ]);
   });
 
   it.each([
@@ -110,9 +106,6 @@ describe('ProjectAr.stop', () => {
         by: LEADER,
         reason,
       });
-      expect(project.pullEvents()).toEqual([
-        { name: 'projects.project.stopped', payload: { projectId: ID } },
-      ]);
     },
   );
 });
@@ -177,12 +170,11 @@ describe('закрытый проект больше не меняется', () 
       expectOk(completed.complete(LEADER, T4));
 
       for (const project of [stopped, completed]) {
-        project.pullEvents();
-        const { records } = project.snapshot();
+        const { lastRecord } = project.snapshot();
         const { state } = project.details();
         const { payload } = expectErr(act(project), 'PROJECT_CLOSED');
         expect(payload).toEqual({ state });
-        expectUntouched(project, records.length);
+        expectUntouched(project, lastRecord);
       }
     },
   );
@@ -205,8 +197,9 @@ describe('закрытый проект больше не меняется', () 
   it('слова исправляют и в нём: приёмку выполненного, причину остановки', () => {
     const completed = allAccepted({ customer: 'Мастерские' }, 'customer');
     expectOk(completed.complete(LEADER, T4));
-    const words = { record: 5, field: 'words', text: 'принята' } as const;
-    expectOk(completed.correctWords(words, LEADER, T4 + 1));
+    const words = { record: 5, field: 'words', was: 'да' } as const;
+    const fixed = { ...words, text: 'принята' };
+    expectOk(completed.correctWords(fixed, LEADER, T4 + 1));
     expect(completed.details()).toMatchObject({
       state: 'completed',
       closed: { by: LEADER, at: T4 },
@@ -222,8 +215,9 @@ describe('закрытый проект больше не меняется', () 
 
     const stopped = create();
     expectOk(stopped.stop(reason, LEADER, T2));
-    const why = { record: 2, field: 'reason', text: 'Нет денег' } as const;
-    expectOk(stopped.correctWords(why, LEADER, T4));
+    const why = { record: 2, field: 'reason', was: reason } as const;
+    const money = { ...why, text: 'Нет денег' };
+    expectOk(stopped.correctWords(money, LEADER, T4));
     expect(stopped.details().closed).toEqual({
       by: LEADER,
       at: T2,

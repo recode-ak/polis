@@ -6,13 +6,16 @@
     "./polis": "./src/polis.ts",
     "./projects": "./src/projects.ts",
     "./labor": "./src/labor.ts",
+    "./history": "./src/history.ts",
     "./connect": "./src/index.ts"
   },
   "scripts": {
     "test": "bun test --pass-with-no-tests"
   },
   "dependencies": {
+    "@polis/be-app": "workspace:*",
     "@polis/be-artifacts": "workspace:*",
+    "@polis/be-history": "workspace:*",
     "@polis/be-labor": "workspace:*",
     "@polis/be-polis": "workspace:*",
     "@polis/be-projects": "workspace:*",

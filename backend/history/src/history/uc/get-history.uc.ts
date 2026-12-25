@@ -1,0 +1,103 @@
+import {
+  GetHistoryUcDef,
+  HistoryAr,
+  HistoryErrors,
+  type HistoryList,
+  type HistoryModuleDef,
+} from '@polis/domain/history';
+import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
+import {
+  type ObjectRecord,
+  PeopleAnswer,
+  type PeopleNames,
+} from '@polis/kernel';
+import { type Caller, type Identified, ok } from 'dmg-core';
+import { type ParsedInputOf, type Trace, UseCaseFromDef } from 'dmg-core/app';
+import type { HistoryDeps } from '../../history.module';
+
+type Input = ParsedInputOf<typeof GetHistoryUcDef>;
+type Loaded = { readonly history: HistoryAr };
+type Fetched = { readonly names: PeopleNames };
+type RecordsOf<O> = Extract<HistoryList, { object: O }>['records'];
+
+/** Кто записал; записало приложение — человека нет, имя в самой записи. */
+const authorOf = ({ by }: Pick<ObjectRecord, 'by'>, names: PeopleNames) =>
+  by === undefined ? undefined : names.person(by);
+
+/** Записи компании: вместо uuid — люди. */
+const ofPolis = (records: RecordsOf<'polis'>, names: PeopleNames) =>
+  records.map((record) => {
+    const by = authorOf(record, names);
+    if (record.kind === 'leaderChanged') {
+      const { personId, previousLeaderId, ...changed } = record;
+      const person = names.person(personId);
+      const previousLeader = names.person(previousLeaderId);
+      return { ...changed, by, person, previousLeader };
+    }
+    if ('personId' in record) {
+      const { personId, ...said } = record;
+      return { ...said, by, person: names.person(personId) };
+    }
+    return { ...record, by };
+  });
+
+/** Записи проекта — так же. */
+const ofProject = (records: RecordsOf<'project'>, names: PeopleNames) =>
+  records.map((record) => {
+    const by = authorOf(record, names);
+    switch (record.kind) {
+      case 'created': {
+        const { managerId, ...created } = record;
+        return { ...created, by, manager: names.person(managerId) };
+      }
+      case 'managerAssigned': {
+        const { managerId, ...assigned } = record;
+        const was = { manager: names.person(record.was.managerId) };
+        return { ...assigned, by, manager: names.person(managerId), was };
+      }
+      default:
+        return { ...record, by };
+    }
+  });
+
+export class GetHistoryUc extends UseCaseFromDef<
+  typeof GetHistoryUcDef,
+  HistoryDeps,
+  Loaded,
+  Identified,
+  Fetched
+> {
+  constructor(deps: HistoryDeps, module: typeof HistoryModuleDef) {
+    super(GetHistoryUcDef, deps, module);
+  }
+
+  protected async load({ objectId }: Input) {
+    const [first, ...rest] = await this.resolve.records.of(objectId);
+    return first
+      ? ok({ history: HistoryAr.restore(objectId, [first, ...rest]) })
+      : HistoryErrors.NOT_FOUND.err({ objectId });
+  }
+
+  protected override async fetch(
+    _input: Input,
+    { history }: Loaded,
+    caller: Caller<Identified>,
+    trace: Trace,
+  ) {
+    const userIds = [...history.peopleIds()];
+    const res = await this.call(GetUsersByIdsUcDef, { userIds }, caller, trace);
+    return PeopleAnswer.names(res);
+  }
+
+  protected async execute(
+    { personId, since }: Input,
+    { history, names }: Loaded & Fetched,
+  ) {
+    const shown = history.list({ personId, since });
+    return ok(
+      shown.object === 'polis'
+        ? { object: shown.object, records: ofPolis(shown.records, names) }
+        : { object: shown.object, records: ofProject(shown.records, names) },
+    );
+  }
+}

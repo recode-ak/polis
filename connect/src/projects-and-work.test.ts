@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'bun:test';
+import { HistoryModuleDef as InnerHistoryDef } from '@polis/domain/history/contract';
 import { LaborModuleDef as InnerLaborDef } from '@polis/domain/labor/contract';
 import { ProjectsModuleDef as InnerProjectsDef } from '@polis/domain/projects/contract';
 import { expectErr, expectOk, TEST_NOW, testUuid } from 'dmg-core/testing';
 import { consumer } from './consumer.fixture';
+import { HistoryModuleDef } from './history';
 import { type CompaniesSource, company, project } from './index';
 import { LaborModuleDef } from './labor';
 import { ProjectsModuleDef } from './projects';
@@ -65,7 +67,7 @@ const source = { companies, projects: [site] };
 const boris = { personId: BORIS, name: 'Борис' };
 const stageOne = { stage: 1, name: 'Форма заказа' };
 
-describe('open-polis/projects и open-polis/labor — договоры', () => {
+describe('open-polis/projects, open-polis/labor и open-polis/history — договоры', () => {
   it.each([
     {
       def: ProjectsModuleDef,
@@ -79,6 +81,7 @@ describe('open-polis/projects и open-polis/labor — договоры', () => {
       needs: ['polis', 'projects'],
       closed: ['hideWork'],
     },
+    { def: HistoryModuleDef, inner: InnerHistoryDef, needs: [], closed: [] },
   ])(
     'внешний модуль: никого не зовёт, с экрана — $needs; закрыто — $closed',
     ({ def, inner, needs, closed }) => {
@@ -114,7 +117,7 @@ describe('projects({ companies, projects }) — в памяти', () => {
 
     const found = expectOk(await app.project(SITE));
     const [listed, ...others] = expectOk(await app.projects(POLIS));
-    const { records } = expectOk(await app.projectHistory(SITE));
+    const { records } = expectOk(await app.history(SITE));
 
     expect(found).toMatchObject({
       name: 'Сайт',

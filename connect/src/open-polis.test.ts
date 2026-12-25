@@ -67,38 +67,45 @@ describe('polis({ companies }) — компания в памяти', () => {
   it('история и список — тоже: список по дню регистрации', async () => {
     const app = consumer({ companies });
 
-    const { records } = expectOk(await app.history(POLIS));
+    const history = expectOk(await app.history(POLIS));
     const list = expectOk(await app.list());
 
-    expect(records.map(({ no, kind, person }) => [no, kind, person])).toEqual([
-      [1, 'registered', { personId: ANNA, name: 'Анна' }],
-      [2, 'accepted', { personId: BORIS, name: 'Борис' }],
-      [3, 'accepted', { personId: VERA }],
-      [4, 'organizerAdded', { personId: VERA }],
-    ]);
+    const at = TEST_NOW;
+    const anna = { personId: ANNA, name: 'Анна' };
+    const boris = { personId: BORIS, name: 'Борис' };
+    expect(history).toMatchObject({
+      object: 'polis',
+      records: [
+        { no: 1, kind: 'registered', at, by: anna, person: anna },
+        { no: 2, kind: 'accepted', at, by: anna, person: boris },
+        { no: 3, kind: 'accepted', person: { personId: VERA } },
+        { no: 4, kind: 'organizerAdded', person: { personId: VERA } },
+      ],
+    });
+    // Записи примеров — тоже события, и в шину приложения они не идут.
+    expect(app.published).toEqual([]);
     expect(list.map(({ name, withVoice }) => [name, withVoice])).toEqual([
       ['Пекарня', 1],
       ['Мастерская', 2],
     ]);
   });
 
-  it('компании нет — POLIS_NOT_FOUND, а не «недоступен»', async () => {
-    const res = await consumer({ companies }).polis({ polisId: ANNA });
-    expectErr(res, 'POLIS_NOT_FOUND');
+  it('компании нет — POLIS_NOT_FOUND, истории — HISTORY_NOT_FOUND, а не «недоступен»', async () => {
+    const app = consumer({ companies });
+    expectErr(await app.polis({ polisId: ANNA }), 'POLIS_NOT_FOUND');
+    expectErr(await app.history(ANNA), 'HISTORY_NOT_FOUND');
   });
 
   it('down — «недоступен» на каждое чтение; починили — отвечает', async () => {
     const source: CompaniesSource = { companies, down: true };
     const app = consumer(source);
 
-    for (const res of [
-      await app.polis({ polisId: POLIS }),
-      await app.history(POLIS),
-      await app.list(),
-    ]) {
+    for (const res of [await app.polis({ polisId: POLIS }), await app.list()]) {
       const { payload } = expectErr(res, 'SERVICE_UNAVAILABLE');
       expect(payload).toEqual({ service: 'polis' });
     }
+    const history = expectErr(await app.history(POLIS), 'SERVICE_UNAVAILABLE');
+    expect(history.payload).toEqual({ service: 'history' });
 
     source.down = false;
     expectOk(await app.list());

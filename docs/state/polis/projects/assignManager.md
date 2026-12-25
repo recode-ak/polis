@@ -12,6 +12,7 @@
 
 - → Вызывает UC: [Компания](../polis/getPolis.md)
 - → Проверяет правило: [Руководитель проекта — член компании](project.md#managerIsMember)
+- → Публикует: [Сменён руководитель проекта](events.md#project/managerAssigned)
 - → Отказывает ошибкой: [Компании нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [Вести проект может только член компании](errors.md#project/PROJECT_MANAGER_NOT_MEMBER), [Ничего не меняется](errors.md#project/PROJECT_NOTHING_CHANGED), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND)
 - → Работает с агрегатом: [Проект](project.md)
 

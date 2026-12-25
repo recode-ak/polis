@@ -7,10 +7,13 @@ import {
   expectUntouched,
   ID,
   LEADER,
+  lastRecord,
   NO_PROGRESS,
+  OLEG,
   order,
   POLIS,
   type ProjectError,
+  said,
   stageInput,
   submission,
   T0,
@@ -23,7 +26,7 @@ import {
 } from './project.ar.fixture';
 
 describe('ProjectAr.create', () => {
-  it('проект с заказчиком и сроком: план пуст, хода не было, события нет', () => {
+  it('проект с заказчиком и сроком: план пуст, хода не было', () => {
     const project = create({ customer: 'Мастерские', due: '2027-06-01' });
 
     expect(project.details()).toEqual({
@@ -46,7 +49,6 @@ describe('ProjectAr.create', () => {
       stages: [],
       dropped: [],
     });
-    expect(project.pullEvents()).toEqual([]);
   });
 
   it('заказчик и срок не названы — их нет, а не пустая строка', () => {
@@ -55,8 +57,8 @@ describe('ProjectAr.create', () => {
   });
 
   it('автор первой записи — кто завёл, а не руководитель проекта', () => {
-    const [first] = create().snapshot().records;
-    expect(first).toMatchObject({ kind: 'created', no: 1, at: T0, by: LEADER });
+    const mark = { kind: 'created', no: 1, at: T0, by: LEADER };
+    expect(said(create())).toMatchObject([mark]);
   });
 });
 
@@ -83,14 +85,13 @@ describe('ProjectAr.addStage', () => {
       ...NO_PROGRESS,
       total: 2,
     });
-    expect(project.snapshot().records.at(-1)).toMatchObject({
+    expect(lastRecord(project)).toMatchObject({
       kind: 'stageAdded',
       no: 3,
       at: T1,
       by: VERA,
       stage: 2,
     });
-    expect(project.pullEvents()).toEqual([]);
   });
 
   it('перед названной — встаёт на её место, номера прежних не сдвигаются', () => {
@@ -142,7 +143,7 @@ describe('ход стадии', () => {
       started: 1,
     });
     expect([lastMoveAt, lastAcceptedAt]).toEqual([T1, undefined]);
-    expect(project.snapshot().records.at(-1)).toEqual({
+    expect(lastRecord(project)).toEqual({
       kind: 'stageStarted',
       no: 4,
       at: T1,
@@ -193,23 +194,6 @@ describe('ход стадии', () => {
     expect([lastMoveAt, lastAcceptedAt]).toEqual([T3, T3]);
   });
 
-  it('событие — только у приёмки, с номером принятой стадии', () => {
-    const project = withFirst('next');
-    expectOk(project.startStage(2, VERA, T1));
-    expectOk(project.submitStage(submission(2), VERA, T2));
-    expect(project.pullEvents()).toEqual([]);
-
-    const said = { stage: 2, words: 'да', basis: 'own' } as const;
-    expectOk(project.acceptStage(said, LEADER, T3));
-
-    expect(project.pullEvents()).toEqual([
-      {
-        name: 'projects.project.stageAccepted',
-        payload: { projectId: ID, stage: 2 },
-      },
-    ]);
-  });
-
   it('идут несколько сразу', () => {
     const project = withFirst('started');
     expectOk(project.startStage(2, VERA, T2));
@@ -247,10 +231,27 @@ describe('ProjectAr.peopleIds', () => {
     }
     expect(new Set(project.peopleIds())).toEqual(new Set([VERA, LEADER]));
 
-    const oleg = testUuid('oleg');
-    const said = { stage: 2, words: 'да', basis: 'own' } as const;
-    expectOk(project.acceptStage(said, oleg, T2));
-    expect(new Set(project.peopleIds())).toEqual(new Set([VERA, LEADER, oleg]));
+    const accepted = { stage: 2, words: 'да', basis: 'own' } as const;
+    expectOk(project.acceptStage(accepted, OLEG, T2));
+    expect(new Set(project.peopleIds())).toEqual(new Set([VERA, LEADER, OLEG]));
+  });
+
+  it('руководитель проекта, который ничего не записал', () => {
+    expect(create().peopleIds()).toEqual([VERA]);
+  });
+
+  it('кто вернул, убрал стадию и закрыл проект', () => {
+    const project = withFirst('submitted');
+    expectOk(project.returnStage({ stage: 1, words: 'нет' }, OLEG, T3));
+    expect(project.peopleIds()).toContain(OLEG);
+
+    const reason = 'лишняя';
+    const [remover, closer] = [testUuid('remover'), testUuid('closer')];
+    expectOk(project.removeStage({ stage: 1, reason }, remover, T3));
+    expectOk(project.stop(reason, closer, T3));
+    expect(new Set(project.peopleIds())).toEqual(
+      new Set([VERA, OLEG, remover, closer]),
+    );
   });
 });
 

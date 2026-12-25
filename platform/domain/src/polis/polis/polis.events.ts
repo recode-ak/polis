@@ -1,70 +1,140 @@
+import { RecordFields, TextFields } from '@polis/kernel';
 import { EventDef, F } from 'dmg-core';
 import * as v from 'valibot';
+import { PolisFields } from './polis.state';
 
-/** О ком событие и в какой компании. */
-const MemberRef = {
-  polisId: F.uuid('компании'),
-  personId: F.uuid('человека'),
+/** Поля записи о человеке: кого касается и за что. */
+const AboutPersonFields = {
+  ...RecordFields,
+  personId: PolisFields.personId,
+  basis: PolisFields.basis,
 };
 
+/** Что было до перемены. */
+const was = <E extends v.ObjectEntries>(entries: E) =>
+  v.pipe(v.object(entries), v.description('Что было до этой записи'));
+
+/** Каждая запись истории — событие с её содержанием; имя — вид записи. */
 export const PolisEvents = EventDef.define('polis.polis', {
   registered: {
     label: 'Компания зарегистрирована',
     description:
       'Появилась компания; кто зарегистрировал — её руководитель, первый организатор и первый член с голосом.',
     payload: v.object({
-      polisId: F.uuid('компании'),
-      leaderId: F.uuid('руководителя'),
+      ...RecordFields,
+      name: PolisFields.name,
+      personId: F.uuid('зарегистрировавшего, он же автор'),
     }),
   },
-  memberAccepted: {
+  described: {
+    label: 'Описание записано',
+    description: 'У компании новое описание — целиком, а не правкой прежнего.',
+    payload: v.object({
+      ...RecordFields,
+      description: PolisFields.description,
+      was: was({
+        description: v.pipe(
+          v.nullable(PolisFields.description),
+          v.description('Прежнее описание; null — не было'),
+        ),
+      }),
+    }),
+  },
+  voicePath: {
+    label: 'Путь к голосу записан',
+    description: 'Компания по-новому сказала, как в ней получают голос.',
+    payload: v.object({
+      ...RecordFields,
+      voicePath: PolisFields.voicePath,
+      was: was({
+        voicePath: v.pipe(
+          v.nullable(PolisFields.voicePath),
+          v.description('Прежний путь к голосу; null — не был записан'),
+        ),
+      }),
+    }),
+  },
+  renamed: {
+    label: 'Компания переименована',
+    description: 'У компании новое имя; прежнее остаётся за ней.',
+    payload: v.object({
+      ...RecordFields,
+      name: PolisFields.name,
+      was: was({
+        name: v.pipe(PolisFields.name, v.description('Прежнее имя')),
+      }),
+    }),
+  },
+  accepted: {
     label: 'Человек принят',
     description:
       'В компании новый член. Принят сразу с голосом — отдельного события о голосе нет.',
-    payload: v.object({ ...MemberRef, voice: F.boolean('Сразу с голосом') }),
+    payload: v.object({
+      ...AboutPersonFields,
+      voice: PolisFields.voice,
+    }),
   },
   voiceGranted: {
     label: 'Голос дан',
     description: 'У члена компании появился голос.',
-    payload: v.object(MemberRef),
+    payload: v.object(AboutPersonFields),
   },
   voiceRevoked: {
     label: 'Голос снят',
     description: 'Член компании остался без голоса, но остался членом.',
-    payload: v.object(MemberRef),
+    payload: v.object(AboutPersonFields),
   },
-  memberExcluded: {
+  excluded: {
     label: 'Человек исключён',
     description:
       'Организатор исключил члена. Был голос или место среди организаторов — их тоже больше нет, отдельных событий нет.',
-    payload: v.object(MemberRef),
+    payload: v.object(AboutPersonFields),
   },
-  memberLeft: {
+  left: {
     label: 'Человек вышел',
     description:
       'Член вышел сам. Был голос или место среди организаторов — их тоже больше нет, отдельных событий нет.',
-    payload: v.object(MemberRef),
+    payload: v.object({
+      ...RecordFields,
+      basis: v.optional(PolisFields.basis),
+      personId: F.uuid('вышедшего, он же автор'),
+    }),
   },
   organizerAdded: {
     label: 'Взят в организаторы',
     description:
       'Член компании стал организатором: ведёт её наравне с руководителем.',
-    payload: v.object(MemberRef),
+    payload: v.object(AboutPersonFields),
   },
   organizerRemoved: {
     label: 'Выведен из организаторов',
     description:
       'Человек больше не организатор, но остался членом. Вышел или исключён — этого события нет.',
-    payload: v.object(MemberRef),
+    payload: v.object(AboutPersonFields),
   },
   leaderChanged: {
     label: 'Сменён руководитель',
     description:
       'Компанией руководит другой организатор; прежний остался в организаторах.',
     payload: v.object({
-      polisId: F.uuid('компании'),
-      leaderId: F.uuid('нового руководителя'),
+      ...RecordFields,
+      personId: F.uuid('нового руководителя'),
       previousLeaderId: F.uuid('прежнего руководителя'),
+      basis: PolisFields.leaderBasis,
+    }),
+  },
+  wordsCorrected: {
+    label: 'Слова исправлены',
+    description: 'Автор записи исправил её основание; сама запись не меняется.',
+    payload: v.object({
+      ...RecordFields,
+      record: F.int('Номер записи, чьи слова исправлены'),
+      field: v.pipe(
+        v.literal('basis'),
+        v.description('Какие слова: основание'),
+      ),
+      text: TextFields.block('Новые слова'),
+      was: was({ text: TextFields.block('Слова до этого исправления') }),
     }),
   },
 });

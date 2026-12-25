@@ -30,7 +30,7 @@ $P call polis.registerPolis --user $U --input '{"name":"u7-dev"}'   # ответ
 $P call polis.setVoicePath --user $U --input '{"polisId":"<polisId>","text":"Сдать стадию."}'
 $P call polis.listPolises
 $P call polis.getPolis --input '{"name":"u7-dev"}'
-$P call polis.getPolisHistory --input '{"polisId":"<polisId>"}'
+$P call history.getHistory --input '{"objectId":"<polisId>"}'   # и компании, и проекта
 ```
 
 Люди и голос: второй человек — ещё одна запись в `users.json`, `V` — его uuid. Голос снимает `revokeVoice`, исключает `excludeMember` — вход тот же, что у `grantVoice`:
@@ -48,7 +48,7 @@ $P call polis.changeLeader --user $U --input "{\"polisId\":\"<polisId>\",\"perso
 $P call polis.changeLeader --user $V --input "{\"polisId\":\"<polisId>\",\"personId\":\"$U\",\"basis\":\"Вернулся\"}"
 $P call polis.removeOrganizer --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"уезжает\"}"
 $P call polis.leavePolis --user $V --input '{"polisId":"<polisId>"}'
-$P call polis.getPolisHistory --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\"}"
+$P call history.getHistory --input "{\"objectId\":\"<polisId>\",\"personId\":\"$V\"}"
 ```
 
 Исправления: имя и описание меняет организатор, основание — автор записи; `record` — номер записи из истории. Прежние имя, описание и основание остаются в истории:
@@ -69,7 +69,7 @@ $P call projects.submitStage --user $U --input '{"projectId":"<projectId>","stag
 $P call projects.acceptStage --user $U --input '{"projectId":"<projectId>","stage":1,"basis":"customer","words":"посмотрела, всё понятно"}'
 $P call projects.getProject --input '{"projectId":"<projectId>"}'
 $P call projects.listProjects --input '{"polisId":"<polisId>"}'
-$P call projects.getProjectHistory --input '{"projectId":"<projectId>"}'
+$P call history.getHistory --input '{"objectId":"<projectId>"}'
 ```
 
 Сессия агента и её разбор — [приём и разбор сессий](./sessions.md).
@@ -100,7 +100,7 @@ $P call projects.getProjectHistory --input '{"projectId":"<projectId>"}'
 
 ## Сервис
 
-Другим приложениям этой же машины отвечает процесс сервиса; подключают его по [гайду](./connect.md). Открыты «Полис» и «Проекты» — чтения и действия — и чтения «Труда»; регистрация компании, «Артефакты» и люди отвечают `OPERATION_NOT_FOUND`. Команда рядом, на том же `APP_DATA_DIR`, правит те же данные:
+Другим приложениям этой же машины отвечает процесс сервиса; подключают его по [гайду](./connect.md). Открыты «Полис» и «Проекты» — чтения и действия — и чтения «Труда» и «Истории»; регистрация компании, «Артефакты» и люди отвечают `OPERATION_NOT_FOUND`. Команда рядом, на том же `APP_DATA_DIR`, правит те же данные:
 
 ```bash
 APP_MODE=development APP_PORT=4530 bun runners/service/src/main.ts   # APP_DATA_DIR — тот же

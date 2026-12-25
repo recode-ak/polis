@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import type { ProjectAr } from '@polis/domain/projects';
 import { testUuid } from 'dmg-core/testing';
 import { type ProjectExample, ProjectExamples } from './project-example';
 
@@ -24,6 +25,12 @@ const minimal: ProjectExample = {
 const read = (...examples: ProjectExample[]) =>
   new ProjectExamples(examples, [workshop, bakery], NOW);
 
+/** Что записано о проекте: вид, кто и когда. */
+const recorded = (project?: ProjectAr) =>
+  project
+    ?.pullEvents()
+    .map(({ name, payload: { by, at } }) => [name.split('.').at(-1), by, at]);
+
 const stage = (name: string) => ({
   name,
   result: 'Готово',
@@ -43,7 +50,7 @@ describe('ProjectExamples: пример → проект', () => {
       state: 'open',
       stages: [],
     });
-    expect(project?.history()).toMatchObject([{ kind: 'created', by: ANNA }]);
+    expect(recorded(project)).toEqual([['created', ANNA, NOW]]);
   });
 
   it('стадии во всех состояниях: ход — руководителя проекта, приёмка — руководителя компании', () => {
@@ -79,9 +86,7 @@ describe('ProjectExamples: пример → проект', () => {
     const by = (person: string, ...kinds: string[]) =>
       kinds.map((kind) => [kind, person, SINCE]);
     const added = 'stageAdded';
-    expect(
-      project?.history().map(({ kind, by, at }) => [kind, by, at]),
-    ).toEqual([
+    expect(recorded(project)).toEqual([
       ...by(ANNA, 'created'),
       ...by(BORIS, added, added, added, added),
       ...by(BORIS, 'stageStarted', 'stageSubmitted'),

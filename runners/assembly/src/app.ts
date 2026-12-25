@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { EventFile } from '@polis/be-app';
 import {
   createArtifactsModule,
   type LanguageModel,
@@ -8,6 +9,7 @@ import {
   SessionSqliteRepo,
   sessionReaders,
 } from '@polis/be-artifacts';
+import { createHistoryModule } from '@polis/be-history';
 import { createLaborModule, WorkSqliteRepo } from '@polis/be-labor';
 import { createPolisModule, PolisJsonRepo } from '@polis/be-polis';
 import { createProjectsModule, ProjectJsonRepo } from '@polis/be-projects';
@@ -15,6 +17,7 @@ import {
   ArtifactsModuleDef,
   ParseQuietSessionsJobDef,
 } from '@polis/domain/artifacts/contract';
+import { HistoryModuleDef } from '@polis/domain/history/contract';
 import { LaborModuleDef, RecordWorkJobDef } from '@polis/domain/labor/contract';
 import { PolisModuleDef } from '@polis/domain/polis/contract';
 import { ProjectsModuleDef } from '@polis/domain/projects/contract';
@@ -35,6 +38,7 @@ import {
   ApiApp,
   type AppContext,
   ConsoleLogger,
+  type EventBus,
   InProcEventBus,
   InProcInbox,
   InProcJobScheduler,
@@ -42,6 +46,7 @@ import {
   InProcReplayStore,
   JsonlOperationLog,
   type ModuleFactory,
+  type Outbox,
   systemClock,
 } from 'dmg-core/app';
 import { users } from 'open-users/connect';
@@ -82,7 +87,8 @@ export class App {
     this.lock = new DataLock(env.dataDir);
     this.polisFile = join(env.dataDir, 'polis.polis.json');
     this.polisRepo = new PolisJsonRepo(this.polisFile);
-    const context = App.context(env, ports);
+    const events = new EventFile(join(env.dataDir, 'events.json'));
+    const context = App.context(env, ports, events);
     this.context = context;
     // Фабрики модулей — из входа пакета реализации @polis/be-<m> (backend/<m>/src/index.ts)
     // с замыканием на репозитории. Вставляет `dmg-core gen module`
@@ -95,6 +101,7 @@ export class App {
           createPolisModule({
             ...deps,
             polisRepo: this.polisRepo,
+            records: events,
             // gen:repos:polis
           }),
       },
@@ -106,6 +113,7 @@ export class App {
             projectRepo: new ProjectJsonRepo(
               join(env.dataDir, 'projects.project.json'),
             ),
+            records: events,
             // gen:repos:projects
           }),
       },
@@ -130,6 +138,15 @@ export class App {
             ...deps,
             workRepo: new WorkSqliteRepo(join(env.dataDir, 'labor.db')),
             // gen:repos:labor
+          }),
+      },
+      {
+        def: HistoryModuleDef,
+        create: (deps) =>
+          createHistoryModule({
+            ...deps,
+            records: events,
+            // gen:repos:history
           }),
       },
       // gen:modules
@@ -261,13 +278,28 @@ export class App {
     });
   }
 
-  private static context(env: AppEnv, ports: AppPorts): AppContext {
+  /** Событие сначала в файл, затем в шину: реакция найдёт его записанным. */
+  private static outbox(events: EventFile, bus: EventBus): Outbox {
+    const reactions = new InProcOutbox(bus);
+    return {
+      put: async (envelopes) => {
+        await events.put(envelopes);
+        await reactions.put(envelopes);
+      },
+    };
+  }
+
+  private static context(
+    env: AppEnv,
+    ports: AppPorts,
+    events: EventFile,
+  ): AppContext {
     const logger = ports.logger ?? new ConsoleLogger();
     const bus = ports.bus ?? new InProcEventBus(logger);
     const clock = ports.clock ?? systemClock;
     return {
       bus,
-      outbox: new InProcOutbox(bus),
+      outbox: App.outbox(events, bus),
       inbox: new InProcInbox(),
       replay: new InProcReplayStore({ clock }),
       clock,

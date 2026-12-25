@@ -44,7 +44,7 @@ describe('StopProjectUc', () => {
       { polisId: POLIS },
     ]);
     expect(stand.ctx.published).toMatchObject([
-      { name: 'projects.project.stopped', payload: { projectId: PROJECT } },
+      { name: 'projects.project.stopped', aggregateId: PROJECT },
     ]);
   });
 

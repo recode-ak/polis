@@ -1,4 +1,4 @@
-import { ComparedName } from '@polis/kernel';
+import { ComparedName, nextRecord, reworded } from '@polis/kernel';
 import {
   Aggregate,
   AggregateDef,
@@ -18,9 +18,6 @@ import type {
   CreateProject,
   MoveStageDue,
   ProjectDetails,
-  ProjectHistoryRecord,
-  ProjectNow,
-  ProjectStage,
   ProjectSummary,
   RemoveStage,
   ReturnStage,
@@ -29,32 +26,20 @@ import type {
 } from './project.ar.types';
 import { ProjectErrors } from './project.errors';
 import { ProjectEvents } from './project.events';
-import {
-  type ProjectRecordVo,
-  ProjectState,
-  type StageState,
-} from './project.state';
-import { ProjectHistory } from './project-history';
-import { ProjectPlan } from './project-plan';
-import { ProjectProfile } from './project-profile';
-import { ProjectTexts } from './project-texts';
+import { ProjectState, type StageState, type StageVo } from './project.state';
+import { moveDue, ProjectPlan } from './project-plan';
 
 export const ProjectArDef = AggregateDef.define({
   name: 'project',
   label: 'Проект',
   description:
-    'Дело компании: результат, кто ведёт, стадии и их приёмка, чем закончено. Всё следует из записей истории; записи только добавляются, ни проект, ни стадия не удаляются.',
+    'Дело компании как сейчас: результат, кто ведёт, стадии и их приёмка, ушедшие из плана, чем закончено. Каждая перемена — ещё и событие: из них — история. Ни проект, ни стадия не удаляются.',
   state: ProjectState,
   events: ProjectEvents,
   errors: ProjectErrors,
 });
 
 type ProjectEvent = EventsOf<typeof ProjectArDef>;
-
-type Unnumbered<R> = R extends unknown ? Omit<R, 'no' | 'at'> : never;
-
-/** Запись без номера и дня: их ставит агрегат. */
-type NewRecord = Unnumbered<ProjectRecordVo>;
 
 /** Проект выполнен или остановлен: он больше не меняется. */
 type ClosedError = ErrorOf<typeof ProjectErrors.CLOSED>;
@@ -81,13 +66,56 @@ const OPEN: readonly StageState[] = ['next', 'started'];
 
 /** Срок уже называли, а причины его новой перемены нет. */
 const isReasonMissing = (
-  { firstDue }: Pick<ProjectStage, 'firstDue'>,
+  { firstDue }: { readonly firstDue?: string },
   reason: string | undefined,
 ): boolean => firstDue !== undefined && reason === undefined;
 
+/** Проект, если он открыт: закрытый больше не меняется. */
+const openOf = (project: ProjectState): Result<ProjectState, ClosedError> =>
+  project.state === 'open'
+    ? ok(project)
+    : ProjectErrors.CLOSED.err({ state: project.state });
+
+/** Стадия плана, если она в одном из состояний, где действие возможно. */
+function stageOf(
+  project: ProjectState,
+  no: number,
+  states: readonly StageState[],
+): Result<StageVo, MoveError> {
+  const open = openOf(project);
+  if (!open.ok) return open;
+  const found = project.stages.find(({ stage }) => stage === no);
+  if (!found) return ProjectErrors.STAGE_NOT_FOUND.err({ stage: no });
+  return states.includes(found.state)
+    ? ok(found)
+    : ProjectErrors.STAGE_WRONG_STATE.err({ stage: no, state: found.state });
+}
+
+/**
+ * Что из названного и правда новое и что было на его месте; всё прежнее —
+ * `undefined`.
+ */
+function renewal<T extends object>(said: Partial<T>, now: T) {
+  const changed: Partial<T> = {};
+  const was: Partial<T> = {};
+  for (const field of Object.keys(now) as (keyof T)[]) {
+    if (said[field] === undefined || said[field] === now[field]) continue;
+    changed[field] = said[field];
+    was[field] = now[field];
+  }
+  return Object.keys(changed).length > 0 ? { changed, was } : undefined;
+}
+
+/** Сказанное без номера записи: он нужен только исправлению. */
+function shown<S extends { readonly record: number }>(said: S | undefined) {
+  if (!said) return undefined;
+  const { record: _, ...rest } = said;
+  return rest;
+}
+
 export class ProjectAr extends Aggregate<typeof ProjectArDef> {
-  private constructor(state: ProjectState) {
-    super(ProjectArDef, state);
+  private constructor(state: ProjectState, events?: readonly ProjectEvent[]) {
+    super(ProjectArDef, state, events);
   }
 
   static create(
@@ -99,9 +127,19 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     const state: ProjectState = {
       ...ProjectAr.newState(uuid, at),
       polisId,
-      records: [{ kind: 'created', no: 1, at, by, ...content }],
+      ...content,
+      formerNames: [],
+      firstDue: content.due,
+      dueMoves: 0,
+      state: 'open',
+      stages: [],
+      dropped: [],
+      stageDueMoves: 0,
+      addedAfterStart: 0,
+      lastRecord: 0,
     };
-    return ok(new ProjectAr(state));
+    const created = { ...nextRecord(state, by, at), ...content };
+    return ok(new ProjectAr(state, [ProjectEvents.created.make(created)]));
   }
 
   static restore(snapshot: ProjectState): ProjectAr {
@@ -114,60 +152,58 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
 
   /** Имя сейчас. */
   get name(): string {
-    return this.profile().name;
+    return this.state.name;
   }
 
   /** Ведёт ли человек проект сейчас; прежний руководитель — уже нет. */
   isManagedBy(personId: string): boolean {
-    return this.profile().managerId === personId;
+    return this.state.managerId === personId;
   }
 
   /** Называется или назывался ли проект так: регистр и пробелы не в счёт. */
   hasHeldName(name: string): boolean {
     const wanted = new ComparedName(name);
-    return this.state.records.some(
-      (record) =>
-        (record.kind === 'created' || record.kind === 'changed') &&
-        record.name !== undefined &&
-        wanted.isSame(record.name),
-    );
-  }
-
-  hasRecord(no: number): boolean {
-    return this.state.records.some((record) => record.no === no);
-  }
-
-  isRecordedBy(no: number, personId: string): boolean {
-    return this.state.records.some(
-      (record) => record.no === no && record.by === personId,
-    );
+    const { formerNames, name: current } = this.state;
+    return [current, ...formerNames].some((held) => wanted.isSame(held));
   }
 
   /**
-   * Новые имя, результат, заказчик и срок; в запись — только новое. Перенести
+   * Новые имя, результат, заказчик и срок; в событие — только новое. Перенести
    * или снять срок — с причиной.
    */
   changeDetails(
-    { name, result, customer, due, reason }: ChangeProject,
+    { reason, ...said }: ChangeProject,
     by: string,
     at: Timestamp,
   ): Result<void, ClosedError | SameError | ReasonError> {
-    const open = this.expectOpen();
-    if (!open.ok) return open;
-    const now = open.value;
-    const changed = {
-      name: name === now.name ? undefined : name,
-      result: result === now.result ? undefined : result,
-      customer: customer === (now.customer ?? null) ? undefined : customer,
-      due: due === (now.due ?? null) ? undefined : due,
-    };
-    if (Object.values(changed).every((said) => said === undefined)) {
-      return ProjectErrors.NOTHING_CHANGED.err();
-    }
-    if (changed.due !== undefined && isReasonMissing(now, reason)) {
-      return ProjectErrors.REASON_REQUIRED.err();
-    }
-    return this.append({ kind: 'changed', by, ...changed, reason }, at);
+    return this.change(at, (draft, emit) => {
+      const open = openOf(draft);
+      if (!open.ok) return open;
+      const { name, result, customer = null, due = null } = draft;
+      const news = renewal(said, { name, result, customer, due });
+      if (!news) return ProjectErrors.NOTHING_CHANGED.err();
+      const { changed, was } = news;
+      if (changed.due !== undefined && isReasonMissing(draft, reason)) {
+        return ProjectErrors.REASON_REQUIRED.err();
+      }
+      if (changed.name !== undefined) {
+        draft.formerNames.push(name);
+        draft.name = changed.name;
+      }
+      if (changed.result !== undefined) {
+        draft.result = changed.result;
+        draft.resultChangedAt = at;
+      }
+      if (changed.customer !== undefined) {
+        draft.customer = changed.customer ?? undefined;
+      }
+      if (changed.due !== undefined) {
+        draft.dueMoves += moveDue(draft, changed.due);
+      }
+      const record = nextRecord(draft, by, at);
+      emit(ProjectEvents.changed.make({ ...record, ...changed, reason, was }));
+      return ok();
+    });
   }
 
   /** Вести проект будет другой; член ли он компании, сверяет правило. */
@@ -176,12 +212,18 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     by: string,
     at: Timestamp,
   ): Result<void, ClosedError | SameError> {
-    const open = this.expectOpen();
-    if (!open.ok) return open;
-    if (open.value.managerId === managerId) {
-      return ProjectErrors.NOTHING_CHANGED.err();
-    }
-    return this.append({ kind: 'managerAssigned', by, managerId, reason }, at);
+    return this.change(at, (draft, emit) => {
+      const open = openOf(draft);
+      if (!open.ok) return open;
+      const was = { managerId: draft.managerId };
+      if (was.managerId === managerId) {
+        return ProjectErrors.NOTHING_CHANGED.err();
+      }
+      draft.managerId = managerId;
+      const said = { ...nextRecord(draft, by, at), managerId, reason };
+      emit(ProjectEvents.managerAssigned.make({ ...said, was }));
+      return ok();
+    });
   }
 
   /** Выполнен: в плане есть стадии, и приняты все. */
@@ -192,28 +234,33 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     void,
     ClosedError | ErrorOf<typeof ProjectErrors.STAGES_NOT_ACCEPTED>
   > {
-    const open = this.expectOpen();
-    if (!open.ok) return open;
-    const { accepted, total } = this.plan().progress();
-    if (total === 0 || accepted < total) {
-      return ProjectErrors.STAGES_NOT_ACCEPTED.err({ accepted, total });
-    }
-    return this.append(
-      { kind: 'completed', by },
-      at,
-      ProjectEvents.completed.make({ projectId: this.uuid }),
-    );
+    return this.change(at, (draft, emit) => {
+      const open = openOf(draft);
+      if (!open.ok) return open;
+      const { accepted, total } = new ProjectPlan(draft).progress();
+      if (total === 0 || accepted < total) {
+        return ProjectErrors.STAGES_NOT_ACCEPTED.err({ accepted, total });
+      }
+      const said = nextRecord(draft, by, at);
+      draft.state = 'completed';
+      draft.closed = { record: said.no, by, at };
+      emit(ProjectEvents.completed.make(said));
+      return ok();
+    });
   }
 
   /** Остановлен, сколько бы стадий ни приняли: принятое остаётся видно. */
   stop(reason: string, by: string, at: Timestamp): Result<void, ClosedError> {
-    const open = this.expectOpen();
-    if (!open.ok) return open;
-    return this.append(
-      { kind: 'stopped', by, reason },
-      at,
-      ProjectEvents.stopped.make({ projectId: this.uuid }),
-    );
+    return this.change(at, (draft, emit) => {
+      const open = openOf(draft);
+      if (!open.ok) return open;
+      const said = nextRecord(draft, by, at);
+      const why = { text: reason, at };
+      draft.state = 'stopped';
+      draft.closed = { record: said.no, by, at, reason: why };
+      emit(ProjectEvents.stopped.make({ ...said, reason }));
+      return ok();
+    });
   }
 
   /** Новая стадия плана; возвращает её номер: он дан раз и навсегда. */
@@ -225,36 +272,43 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     number,
     ClosedError | ErrorOf<typeof ProjectErrors.STAGE_NOT_FOUND>
   > {
-    const open = this.expectOpen();
-    if (!open.ok) return open;
-    const { before } = input;
-    if (before !== undefined && !this.plan().stage(before)) {
-      return ProjectErrors.STAGE_NOT_FOUND.err({ stage: before });
-    }
-    return ok(this.add(input, by, at));
+    return this.change(at, (draft, emit) => {
+      const open = openOf(draft);
+      if (!open.ok) return open;
+      const { before } = input;
+      if (
+        before !== undefined &&
+        !draft.stages.some(({ stage }) => stage === before)
+      ) {
+        return ProjectErrors.STAGE_NOT_FOUND.err({ stage: before });
+      }
+      const stage = new ProjectPlan(draft).add(input);
+      const said = nextRecord(draft, by, at);
+      emit(ProjectEvents.stageAdded.make({ ...said, stage, ...input }));
+      return ok(stage);
+    });
   }
 
-  /** Новый текст стадии; в запись идёт только то, что изменилось. */
+  /** Новый текст стадии; в событие идёт только то, что изменилось. */
   changeStage(
-    { stage, name, result, check, reason }: ChangeStage,
+    { stage, reason, ...said }: ChangeStage,
     by: string,
     at: Timestamp,
   ): Result<void, ChangeError> {
-    const open = this.expectStage(stage, OPEN);
-    if (!open.ok) return open;
-    const now = open.value;
-    const changed = {
-      name: name === now.name ? undefined : name,
-      result: result === now.result ? undefined : result,
-      check: check === now.check ? undefined : check,
-    };
-    if (Object.values(changed).every((text) => text === undefined)) {
-      return ProjectErrors.NOTHING_CHANGED.err();
-    }
-    return this.append(
-      { kind: 'stageChanged', by, stage, ...changed, reason },
-      at,
-    );
+    return this.change(at, (draft, emit) => {
+      const found = stageOf(draft, stage, OPEN);
+      if (!found.ok) return found;
+      const { name, result, check } = found.value;
+      const news = renewal(said, { name, result, check });
+      if (!news) return ProjectErrors.NOTHING_CHANGED.err();
+      const { changed, was } = news;
+      Object.assign(found.value, changed, { changedAt: at });
+      const record = { ...nextRecord(draft, by, at), stage };
+      emit(
+        ProjectEvents.stageChanged.make({ ...record, ...changed, reason, was }),
+      );
+      return ok();
+    });
   }
 
   /** Назвать срок; перенести или снять (`null`) — с причиной. */
@@ -263,36 +317,43 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     by: string,
     at: Timestamp,
   ): Result<void, ChangeError | ReasonError> {
-    const open = this.expectStage(stage, OPEN);
-    if (!open.ok) return open;
-    if ((open.value.due ?? null) === due) {
-      return ProjectErrors.NOTHING_CHANGED.err();
-    }
-    if (isReasonMissing(open.value, reason)) {
-      return ProjectErrors.REASON_REQUIRED.err();
-    }
-    return this.append({ kind: 'stageDueMoved', by, stage, due, reason }, at);
+    return this.change(at, (draft, emit) => {
+      const found = stageOf(draft, stage, OPEN);
+      if (!found.ok) return found;
+      const was = { due: found.value.due ?? null };
+      if (was.due === due) return ProjectErrors.NOTHING_CHANGED.err();
+      if (isReasonMissing(found.value, reason)) {
+        return ProjectErrors.REASON_REQUIRED.err();
+      }
+      draft.stageDueMoves += moveDue(found.value, due);
+      const said = { ...nextRecord(draft, by, at), stage, due, reason };
+      emit(ProjectEvents.stageDueMoved.make({ ...said, was }));
+      return ok();
+    });
   }
 
   /**
-   * Прежняя уходит из плана, части встают на её место — перед той, что шла
-   * следом. Возвращает номера частей.
+   * Прежняя уходит из плана, части встают на её место; о каждой — своя запись,
+   * следом за записью о делении. Возвращает номера частей.
    */
   splitStage(
     { stage, parts, reason }: SplitStage,
     by: string,
     at: Timestamp,
   ): Result<number[], MoveError> {
-    const open = this.expectStage(stage, OPEN);
-    if (!open.ok) return open;
-    const { due } = open.value;
-    const before = this.plan().nextTo(stage);
-    this.append({ kind: 'stageSplit', by, stage, reason }, at);
-    return ok(
-      parts.map((part) =>
-        this.add({ ...part, due, before, splitFrom: stage }, by, at),
-      ),
-    );
+    return this.change(at, (draft, emit) => {
+      const found = stageOf(draft, stage, OPEN);
+      if (!found.ok) return found;
+      const said = nextRecord(draft, by, at);
+      emit(ProjectEvents.stageSplit.make({ ...said, stage, reason }));
+      const why = { record: said.no, by, at, reason: { text: reason, at } };
+      const added = new ProjectPlan(draft).split(found.value, parts, why);
+      for (const part of added) {
+        const record = nextRecord(draft, by, at);
+        emit(ProjectEvents.stageAdded.make({ ...record, ...part }));
+      }
+      return ok(added.map((part) => part.stage));
+    });
   }
 
   /** Стадия уходит из плана, но не из истории. */
@@ -301,9 +362,15 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     by: string,
     at: Timestamp,
   ): Result<void, MoveError> {
-    const open = this.expectStage(stage, OPEN);
-    if (!open.ok) return open;
-    return this.append({ kind: 'stageRemoved', by, stage, reason }, at);
+    return this.change(at, (draft, emit) => {
+      const found = stageOf(draft, stage, OPEN);
+      if (!found.ok) return found;
+      const said = nextRecord(draft, by, at);
+      const why = { record: said.no, by, at, reason: { text: reason, at } };
+      new ProjectPlan(draft).drop(found.value, 'removed', why);
+      emit(ProjectEvents.stageRemoved.make({ ...said, stage, reason }));
+      return ok();
+    });
   }
 
   /** Стадию взяли в работу; идти могут несколько сразу. */
@@ -312,20 +379,38 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     by: string,
     at: Timestamp,
   ): Result<void, MoveError> {
-    const ready = this.expectStage(stage, ['next']);
-    if (!ready.ok) return ready;
-    return this.append({ kind: 'stageStarted', by, stage }, at);
+    return this.change(at, (draft, emit) => {
+      const found = stageOf(draft, stage, ['next']);
+      if (!found.ok) return found;
+      found.value.state = 'started';
+      found.value.started = { by, at };
+      const said = nextRecord(draft, by, at);
+      emit(ProjectEvents.stageStarted.make({ ...said, stage }));
+      return ok();
+    });
   }
 
   /** Стадия готова, по мнению того, кто сдаёт: ждёт приёмки. */
   submitStage(
-    input: SubmitStage,
+    { stage, ready, where }: SubmitStage,
     by: string,
     at: Timestamp,
   ): Result<void, MoveError> {
-    const started = this.expectStage(input.stage, ['started']);
-    if (!started.ok) return started;
-    return this.append({ kind: 'stageSubmitted', by, ...input }, at);
+    return this.change(at, (draft, emit) => {
+      const found = stageOf(draft, stage, ['started']);
+      if (!found.ok) return found;
+      const said = nextRecord(draft, by, at);
+      found.value.state = 'submitted';
+      found.value.submission = {
+        record: said.no,
+        by,
+        at,
+        ready: { text: ready, at },
+        where: { text: where, at },
+      };
+      emit(ProjectEvents.stageSubmitted.make({ ...said, stage, ready, where }));
+      return ok();
+    });
   }
 
   /** Принята насовсем; со слов заказчика — запись помнит, кем он был. */
@@ -334,17 +419,28 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     by: string,
     at: Timestamp,
   ): Result<void, MoveError | ErrorOf<typeof ProjectErrors.CUSTOMER_ABSENT>> {
-    const submitted = this.expectStage(stage, ['submitted']);
-    if (!submitted.ok) return submitted;
-    const customer = basis === 'customer' ? this.profile().customer : undefined;
-    if (basis === 'customer' && customer === undefined) {
-      return ProjectErrors.CUSTOMER_ABSENT.err();
-    }
-    return this.append(
-      { kind: 'stageAccepted', by, stage, words, customer },
-      at,
-      ProjectEvents.stageAccepted.make({ projectId: this.uuid, stage }),
-    );
+    return this.change(at, (draft, emit) => {
+      const found = stageOf(draft, stage, ['submitted']);
+      if (!found.ok) return found;
+      const customer = basis === 'customer' ? draft.customer : undefined;
+      if (basis === 'customer' && customer === undefined) {
+        return ProjectErrors.CUSTOMER_ABSENT.err();
+      }
+      const said = nextRecord(draft, by, at);
+      found.value.state = 'accepted';
+      found.value.acceptance = {
+        record: said.no,
+        by,
+        at,
+        words: { text: words, at },
+        basis,
+        customer,
+      };
+      emit(
+        ProjectEvents.stageAccepted.make({ ...said, stage, words, customer }),
+      );
+      return ok();
+    });
   }
 
   /** Сдача не годится: стадия снова идёт. */
@@ -353,135 +449,109 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     by: string,
     at: Timestamp,
   ): Result<void, MoveError> {
-    const submitted = this.expectStage(stage, ['submitted']);
-    if (!submitted.ok) return submitted;
-    return this.append({ kind: 'stageReturned', by, stage, words }, at);
+    return this.change(at, (draft, emit) => {
+      const found = stageOf(draft, stage, ['submitted']);
+      if (!found.ok) return found;
+      const said = nextRecord(draft, by, at);
+      const times = (found.value.returned?.times ?? 0) + 1;
+      found.value.state = 'started';
+      found.value.submission = undefined;
+      found.value.returned = {
+        record: said.no,
+        times,
+        by,
+        at,
+        words: { text: words, at },
+      };
+      emit(ProjectEvents.stageReturned.make({ ...said, stage, words }));
+      return ok();
+    });
   }
 
   /**
-   * Новая редакция слов — своей записью: исходная не меняется. Что исправляет
-   * автор, решает право `canCorrect`.
+   * Новая редакция слов — своей записью; что в них сейчас, называет вызывающий
+   * по событиям. Лежат эти слова и в самом проекте — меняются и там. Что
+   * исправляет автор, решает право `canCorrect`.
    */
   correctWords(
-    { record, field, text }: CorrectWords,
+    { record, field, was, text }: CorrectWords,
     by: string,
     at: Timestamp,
   ): Result<
     void,
     ErrorOf<
-      | typeof ProjectErrors.RECORD_NOT_FOUND
-      | typeof ProjectErrors.WORDS_ABSENT
-      | typeof ProjectErrors.NOTHING_CHANGED
+      typeof ProjectErrors.WORDS_ABSENT | typeof ProjectErrors.NOTHING_CHANGED
     >
   > {
-    if (!this.hasRecord(record)) {
-      return ProjectErrors.RECORD_NOT_FOUND.err({ record });
+    if (was === undefined) {
+      return ProjectErrors.WORDS_ABSENT.err({ record, field });
     }
-    const words = new ProjectTexts(this.state.records).find(record, field);
-    if (!words) return ProjectErrors.WORDS_ABSENT.err({ record, field });
-    if (words.text === text) return ProjectErrors.NOTHING_CHANGED.err();
-    return this.append({ kind: 'wordsCorrected', by, record, field, text }, at);
-  }
-
-  /** Проект строкой списка: счёт и сроки без самих стадий. */
-  summary(): ProjectSummary {
-    const { result, resultChangedAt, ...now } = this.profile();
-    const plan = this.plan();
-    return {
-      projectId: this.uuid,
-      since: this.state.records[0].at,
-      ...now,
-      progress: plan.progress(),
-      nextDue: now.state === 'open' ? plan.nextDue() : undefined,
-      lastMoveAt: plan.lastMoveAt(),
-      lastAcceptedAt: plan.lastAcceptedAt(),
-    };
-  }
-
-  /** Проект сейчас: чем он занят и как идёт план. */
-  details(): ProjectDetails {
-    const { polisId, records } = this.state;
-    const plan = this.plan();
-    return {
-      projectId: this.uuid,
-      polisId,
-      since: records[0].at,
-      ...this.profile(),
-      progress: plan.progress(),
-      lastMoveAt: plan.lastMoveAt(),
-      lastAcceptedAt: plan.lastAcceptedAt(),
-      stages: plan.stages(),
-      dropped: plan.dropped(),
-    };
-  }
-
-  /** Записи с мига `since`, включая его; не назван — вся история. */
-  history(since?: Timestamp): readonly ProjectHistoryRecord[] {
-    return new ProjectHistory(this.state.records).list(since);
-  }
-
-  /** Все, кого называют проект и его история; повторы возможны. */
-  peopleIds(): readonly string[] {
-    return this.state.records.flatMap((record) =>
-      'managerId' in record ? [record.managerId, record.by] : [record.by],
-    );
-  }
-
-  /** Проект сейчас, если он открыт: закрытый больше не меняется. */
-  private expectOpen(): Result<ProjectNow, ClosedError> {
-    const now = this.profile();
-    return now.state === 'open'
-      ? ok(now)
-      : ProjectErrors.CLOSED.err({ state: now.state });
-  }
-
-  /** Стадия плана, если она в одном из состояний, где действие возможно. */
-  private expectStage(
-    no: number,
-    states: readonly StageState[],
-  ): Result<ProjectStage, MoveError> {
-    const open = this.expectOpen();
-    if (!open.ok) return open;
-    const found = this.plan().stage(no);
-    if (!found) return ProjectErrors.STAGE_NOT_FOUND.err({ stage: no });
-    return states.includes(found.state)
-      ? ok(found)
-      : ProjectErrors.STAGE_WRONG_STATE.err({ stage: no, state: found.state });
-  }
-
-  /**
-   * Запись о новой стадии; возвращает её номер. Считаются записи, а не
-   * стадии плана: номер ушедшей не достаётся другой.
-   */
-  private add(
-    input: AddStage & { readonly splitFrom?: number },
-    by: string,
-    at: Timestamp,
-  ): number {
-    const added = this.state.records.filter((r) => r.kind === 'stageAdded');
-    const stage = added.length + 1;
-    this.append({ kind: 'stageAdded', by, stage, ...input }, at);
-    return stage;
-  }
-
-  /** Новая запись — следующим номером; `event` — если её ждут другие. */
-  private append(
-    record: NewRecord,
-    at: Timestamp,
-    event?: ProjectEvent,
-  ): Result<void, never> {
+    if (was === text) return ProjectErrors.NOTHING_CHANGED.err();
     return this.change(at, (draft, emit) => {
-      draft.records.push({ ...record, no: draft.records.length + 1, at });
-      if (event) emit(event);
+      const said = new ProjectPlan(draft).said();
+      const place = said.find((one) => one.record === record);
+      const words = place?.[field];
+      if (words) place[field] = reworded(words, text, at);
+      const fix = { ...nextRecord(draft, by, at), record, field, text };
+      emit(ProjectEvents.wordsCorrected.make({ ...fix, was: { text: was } }));
       return ok();
     });
   }
 
-  private profile(): ProjectNow {
-    return ProjectProfile.of(this.state.records);
+  /** Проект строкой списка: счёт и сроки без самих стадий. */
+  summary(): ProjectSummary {
+    const plan = new ProjectPlan(this.state);
+    const isOpen = this.state.state === 'open';
+    return { ...this.heading(), nextDue: isOpen ? plan.nextDue() : undefined };
   }
 
-  private plan(): ProjectPlan {
-    return ProjectPlan.of(this.state.records);
+  /** Проект сейчас: чем он занят и как идёт план. */
+  details(): ProjectDetails {
+    const { polisId, result, resultChangedAt, stages, dropped } = this.state;
+    return {
+      ...this.heading(),
+      polisId,
+      result,
+      resultChangedAt,
+      stages: stages.map(({ returned, submission, acceptance, ...stage }) => ({
+        ...stage,
+        returned: shown(returned),
+        submission: shown(submission),
+        acceptance: shown(acceptance),
+      })),
+      dropped: dropped.map(({ record: _, returned, ...stage }) => ({
+        ...stage,
+        returned: shown(returned),
+      })),
+    };
+  }
+
+  /** Все, кого называет проект сейчас; повторы возможны. */
+  peopleIds(): readonly string[] {
+    const { managerId, closed } = this.state;
+    const people = new ProjectPlan(this.state).peopleIds();
+    return closed ? [managerId, closed.by, ...people] : [managerId, ...people];
+  }
+
+  /** Что говорят и список, и сам проект. */
+  private heading() {
+    const { name, customer, managerId, due, firstDue, dueMoves } = this.state;
+    const { uuid, createdAt, state, closed } = this.state;
+    const plan = new ProjectPlan(this.state);
+    return {
+      projectId: uuid,
+      since: createdAt,
+      name,
+      customer,
+      managerId,
+      due,
+      firstDue,
+      dueMoves,
+      state,
+      closed: shown(closed),
+      progress: plan.progress(),
+      lastMoveAt: plan.lastMoveAt(),
+      lastAcceptedAt: plan.lastAcceptedAt(),
+    };
   }
 }

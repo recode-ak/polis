@@ -1,3 +1,4 @@
+import type { ObjectRecord } from '@polis/kernel';
 import { PolicyDef, type ReadonlyAr, Rule } from 'dmg-core';
 import type { Company } from './company';
 import type { ProjectAr } from './project.ar';
@@ -10,10 +11,8 @@ export type ProjectCtx = CompanyCtx & {
   readonly project: ReadonlyAr<ProjectAr>;
 };
 
-/** Контекст права исправить слова: проект и номер записи. */
-export type ProjectRecordCtx = Pick<ProjectCtx, 'project'> & {
-  readonly record: number;
-};
+/** Контекст права исправить слова: чья запись. */
+export type ProjectRecordCtx = { readonly record: Pick<ObjectRecord, 'by'> };
 
 const canOrganize = Rule.of({
   name: 'canOrganize',
@@ -58,8 +57,8 @@ export const ProjectPolicy = PolicyDef.define({
       denyMessage: 'Исправить можно только свои слова.',
       check: (
         subject: { readonly uuid: string },
-        { project, record }: ProjectRecordCtx,
-      ) => project.isRecordedBy(record, subject.uuid),
+        { record }: ProjectRecordCtx,
+      ) => record.by === subject.uuid,
     }),
   },
 });

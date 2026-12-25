@@ -47,7 +47,7 @@ describe('AddStageUc', () => {
     const project = stand.repo.restoredOrThrow(PROJECT);
     expect(project.details().stages.map(({ stage }) => stage)).toEqual([2, 1]);
     const { projectId, ...said } = VALID;
-    expect(project.snapshot().records.at(-1)).toMatchObject({
+    expect(stand.recorded().at(-1)).toMatchObject({
       kind: 'stageAdded',
       at: T1,
       by: VERA,

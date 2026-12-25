@@ -32,7 +32,7 @@ const ACCEPT_MEMBER = {
     PolisErrors.PERSON_UNKNOWN,
     PolisErrors.ALREADY_MEMBER,
   ],
-  emits: [PolisEvents.memberAccepted],
+  emits: [PolisEvents.accepted],
 } as const;
 
 export const AcceptMemberUcDef = UseCaseDef.define({

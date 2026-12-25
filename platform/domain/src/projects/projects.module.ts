@@ -35,10 +35,6 @@ import {
   ExternalGetProjectUcDef,
   GetProjectUcDef,
 } from './project/uc/get-project.uc';
-import {
-  ExternalGetProjectHistoryUcDef,
-  GetProjectHistoryUcDef,
-} from './project/uc/get-project-history.uc';
 import { ListOpenProjectsUcDef } from './project/uc/list-open-projects.uc';
 import {
   ExternalListProjectsUcDef,
@@ -78,7 +74,7 @@ export const ProjectsModuleDef = ModuleDef.define({
   name: 'projects',
   label: 'Проекты',
   description:
-    'Проекты компании, их стадии и приёмка с историей, которую нельзя подчистить. Кто организатор и кто член компании, спрашивает у «Полиса»; состава людей не хранит.',
+    'Проекты компании, их стадии и приёмка. Каждая перемена остаётся событием, которое нельзя подчистить: прочесть их — в «Истории». Кто организатор и кто член компании, спрашивает у «Полиса»; состава людей не хранит.',
   dependsOn: [
     UserModuleDef,
     PolisModuleDef,
@@ -106,7 +102,6 @@ export const ProjectsModuleDef = ModuleDef.define({
     CorrectWordsUcDef,
     ListProjectsUcDef,
     GetProjectUcDef,
-    GetProjectHistoryUcDef,
     ListOpenProjectsUcDef,
     // gen:defs:useCases
   ],
@@ -126,7 +121,7 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
   name: ProjectsModuleDef.name,
   label: 'Проекты (open-polis)',
   description:
-    'Проекты компании, их стадии, приёмка и история: прочитать и изменить от имени человека, право проверяет open-polis. Всё заведённое сейчас — цели: ими управляют организаторы компании, свою правит и её руководитель. Проект как автономная команда появится позже новыми необязательными полями.',
+    'Проекты компании, их стадии и приёмка: прочитать и изменить от имени человека, право проверяет open-polis. Всё заведённое сейчас — цели: ими управляют организаторы компании, свою правит и её руководитель. Проект как автономная команда появится позже новыми необязательными полями.',
   external: true,
   dependsOn: [ExternalPolisModuleDef],
   aggregates: [ProjectArDef],
@@ -148,7 +143,6 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
     CorrectWordsUcDef,
     ExternalGetProjectUcDef,
     ExternalListProjectsUcDef,
-    ExternalGetProjectHistoryUcDef,
   ],
   reactions: [],
   jobs: [],

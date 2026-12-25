@@ -37,7 +37,7 @@ describe('MoveStageDueUc', () => {
     expect(expectOk(await move())).toEqual({});
 
     const project = stand.repo.restoredOrThrow(PROJECT);
-    expect(project.snapshot().records.at(-1)).toMatchObject({
+    expect(stand.recorded().at(-1)).toMatchObject({
       kind: 'stageDueMoved',
       at: T1,
       by: VERA,
@@ -48,7 +48,9 @@ describe('MoveStageDueUc', () => {
     expect(stand.polis.received.map(({ input }) => input)).toEqual([
       { polisId: POLIS },
     ]);
-    expect(stand.ctx.published).toEqual([]);
+    expect(stand.ctx.published.map(({ name }) => name)).toEqual([
+      'projects.project.stageDueMoved',
+    ]);
   });
 
   it('прошедший день и 29 февраля високосного — сроки как написаны', async () => {
@@ -80,18 +82,15 @@ describe('MoveStageDueUc', () => {
   it('без причины: назвать впервые — записано, перенести — PROJECT_REASON_REQUIRED', async () => {
     stand.seed();
     expectOk(await move(VERA, { reason: undefined }));
-    const { records } = stand.repo.restoredOrThrow(PROJECT).snapshot();
-    expect(records.at(-1)).toMatchObject({
-      kind: 'stageDueMoved',
-      due: VALID.due,
-      reason: undefined,
-    });
+    const recorded = stand.recorded();
+    expect(recorded).toMatchObject([
+      { kind: 'stageDueMoved', due: VALID.due, reason: undefined },
+    ]);
 
     const moved = await move(VERA, { due: '2027-04-01', reason: undefined });
 
     expectErr(moved, 'PROJECT_REASON_REQUIRED');
-    const after = stand.repo.restoredOrThrow(PROJECT).snapshot();
-    expect(after.records).toHaveLength(records.length);
+    expect(stand.recorded()).toEqual(recorded);
   });
 
   it('срока нет, причина пуста — отказ', async () => {

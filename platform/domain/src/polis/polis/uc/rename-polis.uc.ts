@@ -3,6 +3,7 @@ import { UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
+import { PolisEvents } from '../polis.events';
 import { PolisPolicy } from '../polis.policy';
 import { PolisRules } from '../polis.rules';
 import { PolisInputFields, PolisState } from '../polis.state';
@@ -28,5 +29,5 @@ export const RenamePolisUcDef = UseCaseDef.define({
     PolisErrors.NAME_TAKEN,
     PolisErrors.NAME_SAME,
   ],
-  emits: [],
+  emits: [PolisEvents.renamed],
 });

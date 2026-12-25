@@ -38,7 +38,7 @@ describe('ChangeStageUc', () => {
     expect(expectOk(await change())).toEqual({});
 
     const project = stand.repo.restoredOrThrow(PROJECT);
-    expect(project.snapshot().records.at(-1)).toMatchObject({
+    expect(stand.recorded().at(-1)).toMatchObject({
       kind: 'stageChanged',
       at: T1,
       by: VERA,
@@ -49,7 +49,9 @@ describe('ChangeStageUc', () => {
     expect(stand.polis.received.map(({ input }) => input)).toEqual([
       { polisId: POLIS },
     ]);
-    expect(stand.ctx.published).toEqual([]);
+    expect(stand.ctx.published.map(({ name }) => name)).toEqual([
+      'projects.project.stageChanged',
+    ]);
   });
 
   it('причину не назвали — записано без неё', async () => {
@@ -58,7 +60,7 @@ describe('ChangeStageUc', () => {
     expectOk(await change(VERA, { reason: undefined }));
 
     const project = stand.repo.restoredOrThrow(PROJECT);
-    expect(project.snapshot().records.at(-1)).toMatchObject({
+    expect(stand.recorded().at(-1)).toMatchObject({
       kind: 'stageChanged',
       result: VALID.result,
       reason: undefined,

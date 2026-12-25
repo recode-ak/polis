@@ -1,27 +1,196 @@
+import { RecordFields } from '@polis/kernel';
 import { EventDef, F } from 'dmg-core';
 import * as v from 'valibot';
-import { StageFields } from './project.state';
+import { ProjectFields, StageFields, WordsFields } from './project.state';
 
+/** Что было до перемены. */
+const was = <E extends v.ObjectEntries>(entries: E) =>
+  v.pipe(v.object(entries), v.description('Что было до этой записи'));
+
+/** Запись о стадии: о какой. */
+const AboutStageFields = { ...RecordFields, stage: StageFields.stage };
+
+/**
+ * Каждая запись истории — событие с её содержанием; имя — вид записи. Слова в
+ * нём первые: их исправление — своё событие.
+ */
 export const ProjectEvents = EventDef.define('projects.project', {
+  created: {
+    label: 'Проект заведён',
+    description:
+      'Организатор компании завёл проект и назвал, кто его ведёт. Стадий в нём ещё нет.',
+    payload: v.object({
+      ...RecordFields,
+      name: ProjectFields.name,
+      result: ProjectFields.result,
+      managerId: ProjectFields.managerId,
+      customer: ProjectFields.customer,
+      due: ProjectFields.due,
+    }),
+  },
+  changed: {
+    label: 'Проект изменён',
+    description:
+      'У проекта новое имя, результат, заказчик или срок; названо только то, что изменилось.',
+    payload: v.object({
+      ...RecordFields,
+      name: ProjectFields.newName,
+      result: ProjectFields.newResult,
+      customer: ProjectFields.newCustomer,
+      due: ProjectFields.newDue,
+      reason: ProjectFields.changeReason,
+      was: was({
+        name: v.pipe(
+          ProjectFields.newName,
+          v.description('Прежнее имя; нет — имя не меняли'),
+        ),
+        result: v.pipe(
+          ProjectFields.newResult,
+          v.description('Прежний результат; нет — не меняли'),
+        ),
+        customer: v.pipe(
+          ProjectFields.newCustomer,
+          v.description(
+            'Прежний заказчик; null — проект был для себя; нет — не меняли',
+          ),
+        ),
+        due: v.pipe(
+          ProjectFields.newDue,
+          v.description('Прежний срок; null — не был назван; нет — не меняли'),
+        ),
+      }),
+    }),
+  },
+  managerAssigned: {
+    label: 'Сменён руководитель проекта',
+    description: 'Проект ведёт другой член компании.',
+    payload: v.object({
+      ...RecordFields,
+      managerId: ProjectFields.managerId,
+      reason: ProjectFields.reason,
+      was: was({ managerId: F.uuid('прежнего руководителя проекта') }),
+    }),
+  },
+  stageAdded: {
+    label: 'Стадия добавлена',
+    description:
+      'В плане новая стадия. Часть разделённой называет, из какой она выделена.',
+    payload: v.object({
+      ...AboutStageFields,
+      name: StageFields.name,
+      result: StageFields.result,
+      check: StageFields.check,
+      due: StageFields.due,
+      before: StageFields.before,
+      splitFrom: StageFields.splitFrom,
+    }),
+  },
+  stageChanged: {
+    label: 'Стадия изменена',
+    description:
+      'У стадии новое имя, обещанное или способ проверки; названо только то, что изменилось.',
+    payload: v.object({
+      ...AboutStageFields,
+      name: StageFields.newName,
+      result: StageFields.newResult,
+      check: StageFields.newCheck,
+      reason: StageFields.changeReason,
+      was: was({
+        name: v.pipe(
+          StageFields.newName,
+          v.description('Прежнее имя; нет — имя не меняли'),
+        ),
+        result: v.pipe(
+          StageFields.newResult,
+          v.description('Что обещали раньше; нет — не меняли'),
+        ),
+        check: v.pipe(
+          StageFields.newCheck,
+          v.description('Как хотели проверить раньше; нет — не меняли'),
+        ),
+      }),
+    }),
+  },
+  stageDueMoved: {
+    label: 'Срок стадии изменён',
+    description: 'Срок стадии назвали, перенесли или сняли.',
+    payload: v.object({
+      ...AboutStageFields,
+      due: StageFields.newDue,
+      reason: StageFields.dueReason,
+      was: was({
+        due: v.pipe(
+          StageFields.newDue,
+          v.description('Прежний срок; null — не был назван'),
+        ),
+      }),
+    }),
+  },
+  stageSplit: {
+    label: 'Стадия разделена',
+    description:
+      'Стадия ушла из плана; её части — следом, событиями о новых стадиях.',
+    payload: v.object({ ...AboutStageFields, reason: StageFields.reason }),
+  },
+  stageRemoved: {
+    label: 'Стадия убрана',
+    description: 'Стадия ушла из плана; номер её другой не достаётся.',
+    payload: v.object({ ...AboutStageFields, reason: StageFields.reason }),
+  },
+  stageStarted: {
+    label: 'Стадия начата',
+    description: 'Стадию взяли в работу; идти могут несколько сразу.',
+    payload: v.object(AboutStageFields),
+  },
+  stageSubmitted: {
+    label: 'Стадия сдана',
+    description: 'Стадия готова, по мнению сдавшего, и ждёт приёмки.',
+    payload: v.object({
+      ...AboutStageFields,
+      ready: StageFields.ready,
+      where: StageFields.where,
+    }),
+  },
   stageAccepted: {
     label: 'Стадия принята',
     description:
       'Организатор компании принял сданную стадию. Приёмка не откатывается: второй раз о той же стадии события не будет.',
     payload: v.object({
-      projectId: F.uuid('проекта'),
-      stage: StageFields.stage,
+      ...AboutStageFields,
+      words: StageFields.words,
+      customer: StageFields.acceptedFor,
     }),
+  },
+  stageReturned: {
+    label: 'Стадия возвращена',
+    description: 'Сдача не годится: стадия снова идёт.',
+    payload: v.object({ ...AboutStageFields, words: StageFields.remark }),
   },
   completed: {
     label: 'Проект выполнен',
     description:
       'Организатор компании закрыл проект: приняты все стадии плана. Закрытый не открывается.',
-    payload: v.object({ projectId: F.uuid('проекта') }),
+    payload: v.object(RecordFields),
   },
   stopped: {
     label: 'Проект остановлен',
     description:
-      'Организатор компании остановил проект; причина — в истории. Закрытый не открывается.',
-    payload: v.object({ projectId: F.uuid('проекта') }),
+      'Организатор компании остановил проект и сказал почему. Закрытый не открывается.',
+    payload: v.object({ ...RecordFields, reason: ProjectFields.reason }),
+  },
+  wordsCorrected: {
+    label: 'Слова исправлены',
+    description:
+      'Автор записи исправил свои слова; сама запись не меняется. Бывает и у закрытого проекта.',
+    payload: v.object({
+      ...RecordFields,
+      ...WordsFields,
+      was: was({
+        text: v.pipe(
+          WordsFields.text,
+          v.description('Слова до этого исправления'),
+        ),
+      }),
+    }),
   },
 });

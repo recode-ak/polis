@@ -41,7 +41,7 @@ describe('AssignManagerUc', () => {
 
     const project = stand.repo.restoredOrThrow(PROJECT);
     expect(project.details().managerId).toBe(OLEG);
-    expect(project.snapshot().records.at(-1)).toMatchObject({
+    expect(stand.recorded().at(-1)).toMatchObject({
       kind: 'managerAssigned',
       at: T1,
       by: LEADER,
@@ -51,7 +51,9 @@ describe('AssignManagerUc', () => {
     expect(stand.polis.received.map(({ input }) => input)).toEqual([
       { polisId: POLIS },
     ]);
-    expect(stand.ctx.published).toEqual([]);
+    expect(stand.ctx.published.map(({ name }) => name)).toEqual([
+      'projects.project.managerAssigned',
+    ]);
   });
 
   it('руководителя проекта, который вышел, меняют так же', async () => {

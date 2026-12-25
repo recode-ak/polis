@@ -44,20 +44,20 @@ describe('ProjectAr.changeDetails', () => {
     ['результат', { result: 'Работает' }],
     ['заказчик', { customer: 'Клиника' }],
     ['срок', { due: '2027-07-01' }],
-  ])('%s: новое, остальное прежнее; в записи — только оно', (_, said) => {
+  ])('%s: новое, остальное прежнее; в событии — только оно', (_, said) => {
     const project = create(before);
-    const was = project.details();
+    const first = project.details();
 
     expectOk(change(project, said));
 
     const changedAt = 'result' in said ? { resultChangedAt: T1 } : {};
     const moved = 'due' in said ? { dueMoves: 1 } : {};
-    const now = { ...was, ...said, ...changedAt, ...moved };
+    const now = { ...first, ...said, ...changedAt, ...moved };
     expect(project.details()).toEqual(now);
-    const { kind, no, at, by, ...own } = lastRecord(project) ?? {};
-    expect([kind, no, at, by]).toEqual(['changed', 2, T1, LEADER]);
-    expect(JSON.parse(JSON.stringify(own))).toEqual({ ...said, reason });
-    expect(project.pullEvents()).toEqual([]);
+    const [field] = Object.keys(said) as (keyof typeof first)[];
+    const was = field && { [field]: first[field] };
+    const mark = { kind: 'changed', no: 2, at: T1, by: LEADER };
+    expect(lastRecord(project)).toEqual({ ...mark, ...said, reason, was });
   });
 
   it.each([
@@ -71,28 +71,27 @@ describe('ProjectAr.changeDetails', () => {
     expectOk(change(project, { [field]: first }, T2));
 
     expect(project.details()).toHaveProperty(field, first);
-    expect(lastRecord(project)).toHaveProperty(field, first);
-    const [back] = project.history(T2);
-    expect(back?.kind === 'changed' && back.was).toHaveProperty(field, next);
+    expect(lastRecord(project)).toMatchObject({
+      [field]: first,
+      was: { [field]: next },
+    });
   });
 
-  it('всё сразу, а часть — прежняя: в записи только новое', () => {
+  it('всё сразу, а часть — прежняя: в событии только новое', () => {
     const project = create(before);
     const { name, result } = project.details();
     const said = { name, result, customer: 'Клиника', due: before.due };
 
     expectOk(change(project, said));
 
-    const { customer, ...rest } = JSON.parse(
-      JSON.stringify(lastRecord(project)),
-    );
-    expect(customer).toBe('Клиника');
-    expect(Object.keys(rest).sort()).toEqual(
-      ['kind', 'no', 'at', 'by', 'reason'].sort(),
-    );
+    expect(lastRecord(project)).toEqual({
+      ...{ kind: 'changed', no: 2, at: T1, by: LEADER, reason },
+      customer: 'Клиника',
+      was: { customer: 'Мастерские' },
+    });
   });
 
-  it('заказчика и срок сняли — их нет, а в записи null', () => {
+  it('заказчика и срок сняли — их нет, а в событии null', () => {
     const project = create(before);
 
     expectOk(change(project, { customer: null, due: null }));
@@ -284,6 +283,7 @@ describe('ProjectAr.hasHeldName', () => {
       false,
     ]);
     expect(project.name).toBe('Полис');
+    expect(project.snapshot().formerNames).toEqual(['open-polis', 'Портал']);
   });
 
   it('вернуть своё прежнее имя можно', () => {
@@ -312,8 +312,8 @@ describe('ProjectAr.assignManager', () => {
       by: LEADER,
       managerId: OLEG,
       reason,
+      was: { managerId: VERA },
     });
-    expect(project.pullEvents()).toEqual([]);
   });
 
   it('тот же, что и сейчас, — отказ; прежнего вернуть можно', () => {

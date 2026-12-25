@@ -5,7 +5,14 @@ import {
   PolisInputFields,
   type PolisModuleDef,
 } from '@polis/domain/polis';
-import { CoreErrors, IssueText, ok } from 'dmg-core';
+import { type ObjectRecord, RecordWords } from '@polis/kernel';
+import {
+  type Caller,
+  CoreErrors,
+  type Identified,
+  IssueText,
+  ok,
+} from 'dmg-core';
 import {
   type ParsedInputOf,
   type UnitOfWork,
@@ -16,8 +23,12 @@ import type { PolisDeps } from '../../polis.module';
 
 type Input = ParsedInputOf<typeof CorrectBasisUcDef>;
 
-/** Контекст права `canCorrect`. */
-type Loaded = { readonly polis: PolisAr; readonly record: number };
+/** Запись — для права `canCorrect`; `was` — её основание сейчас. */
+type Loaded = {
+  readonly polis: PolisAr;
+  readonly record: ObjectRecord;
+  readonly was: string | undefined;
+};
 
 export class CorrectBasisUc extends UseCaseFromDef<
   typeof CorrectBasisUcDef,
@@ -29,22 +40,27 @@ export class CorrectBasisUc extends UseCaseFromDef<
   }
 
   /** Нет такой записи — отказ до права: иначе опечатка звучала бы как «чужое». */
-  protected async load({ polisId, record }: Input) {
+  protected async load({ polisId, record: no }: Input) {
     const polis = await this.resolve.polisRepo.findById(polisId);
     if (!polis) return PolisErrors.NOT_FOUND.err({ polisId });
-    return polis.hasRecord(record)
-      ? ok({ polis, record })
-      : PolisErrors.RECORD_NOT_FOUND.err({ record });
+    const said = new RecordWords(await this.resolve.records.of(polisId));
+    const record = said.record(no);
+    return record
+      ? ok({ polis, record, was: said.find(no, 'basis')?.text })
+      : PolisErrors.RECORD_NOT_FOUND.err({ record: no });
   }
 
   protected async execute(
     { basis }: Input,
-    { polis, record }: Loaded,
+    { polis, record: { kind, no }, was }: Loaded,
     uow: UnitOfWork,
+    caller: Caller<Identified>,
   ) {
-    const fits = CorrectBasisUc.checkBasis(polis.isLeaderChange(record), basis);
+    const fits = CorrectBasisUc.checkBasis(kind === 'leaderChanged', basis);
     if (!fits.ok) return fits;
-    const res = polis.correctBasis({ record, basis }, this.now());
+    const correction = { record: no, was, basis };
+    const by = this.subject(caller).uuid;
+    const res = polis.correctBasis(correction, by, this.now());
     if (!res.ok) return res;
     uow.register(polis, this.resolve.polisRepo);
     return ok({});

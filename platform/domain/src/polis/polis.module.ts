@@ -11,10 +11,6 @@ import { CorrectBasisUcDef } from './polis/uc/correct-basis.uc';
 import { DescribePolisUcDef } from './polis/uc/describe-polis.uc';
 import { ExcludeMemberUcDef } from './polis/uc/exclude-member.uc';
 import { ExternalGetPolisUcDef, GetPolisUcDef } from './polis/uc/get-polis.uc';
-import {
-  ExternalGetPolisHistoryUcDef,
-  GetPolisHistoryUcDef,
-} from './polis/uc/get-polis-history.uc';
 import { GrantVoiceUcDef } from './polis/uc/grant-voice.uc';
 import { LeavePolisUcDef } from './polis/uc/leave-polis.uc';
 import {
@@ -32,7 +28,7 @@ export const PolisModuleDef = ModuleDef.define({
   name: 'polis',
   label: 'Полис',
   description:
-    'Компания, её руководитель, организаторы, члены, голос, путь к нему и история, которую нельзя подчистить. О долях и проектах не знает.',
+    'Компания, её руководитель, организаторы, члены, голос и путь к нему. Каждая перемена остаётся событием, которое нельзя подчистить: прочесть их — в «Истории». О долях и проектах не знает.',
   dependsOn: [
     UserModuleDef,
     // gen:defs:dependsOn
@@ -57,7 +53,6 @@ export const PolisModuleDef = ModuleDef.define({
     CorrectBasisUcDef,
     ListPolisesUcDef,
     GetPolisUcDef,
-    GetPolisHistoryUcDef,
     // gen:defs:useCases
   ],
   reactions: [
@@ -77,7 +72,7 @@ export const ExternalPolisModuleDef = ModuleDef.define({
   name: PolisModuleDef.name,
   label: 'Полис (open-polis)',
   description:
-    'Компания, её руководитель, организаторы, члены, голос, путь к нему и история: прочитать и изменить от имени человека, право проверяет open-polis. Регистрируют компанию только там.',
+    'Компания, её руководитель, организаторы, члены, голос и путь к нему: прочитать и изменить от имени человека, право проверяет open-polis. Регистрируют компанию только там.',
   external: true,
   dependsOn: [],
   aggregates: [PolisArDef],
@@ -95,7 +90,6 @@ export const ExternalPolisModuleDef = ModuleDef.define({
     ChangeLeaderUcDef,
     CorrectBasisUcDef,
     ExternalGetPolisUcDef,
-    ExternalGetPolisHistoryUcDef,
     ExternalListPolisesUcDef,
   ],
   reactions: [],

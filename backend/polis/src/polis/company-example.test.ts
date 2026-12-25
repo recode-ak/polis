@@ -64,14 +64,15 @@ describe('CompanyExamples: пример → компания', () => {
         ],
       },
     ]);
-    const records = companies[0]?.history() ?? [];
-    expect(records.map(({ kind, by, text }) => [kind, by, text])).toEqual([
-      ['registered', ANNA, 'Мастерская'],
-      ['described', ANNA, 'Чиним мебель'],
-      ['voicePath', ANNA, 'Сделать дело.\nРешает руководитель.'],
-      ['accepted', ANNA, 'Пример'],
-      ['accepted', ANNA, 'Пример'],
-      ['organizerAdded', ANNA, 'Пример'],
+    const said = { at: SINCE, by: ANNA };
+    const basis = 'Пример';
+    expect(companies[0]?.pullEvents()).toMatchObject([
+      { name: 'polis.polis.registered', payload: said },
+      { name: 'polis.polis.described', payload: said },
+      { name: 'polis.polis.voicePath', payload: said },
+      { name: 'polis.polis.accepted', payload: { ...said, basis } },
+      { name: 'polis.polis.accepted', payload: { ...said, basis } },
+      { name: 'polis.polis.organizerAdded', payload: { ...said, basis } },
     ]);
   });
 
@@ -79,7 +80,7 @@ describe('CompanyExamples: пример → компания', () => {
     const [polis] = read(minimal).companies;
 
     expect(polis?.summary()).toMatchObject({ since: NOW, withVoice: 1 });
-    expect(polis?.history()).toHaveLength(1);
+    expect(polis?.pullEvents()).toHaveLength(1);
   });
 
   it('organizer: false — то же, что не назвать', () => {

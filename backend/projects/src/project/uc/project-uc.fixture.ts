@@ -1,4 +1,5 @@
 import { expect } from 'bun:test';
+import { EventMemory } from '@polis/be-app';
 import { GetPolisUcDef, PolisModuleDef } from '@polis/domain/polis/contract';
 import { ProjectAr, ProjectsModuleDef } from '@polis/domain/projects';
 import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
@@ -63,6 +64,8 @@ type Act = (project: ProjectAr) => Result<unknown, DomainError>;
 export class ProjectUcStand {
   readonly module = ProjectsModuleDef;
   readonly repo = new ProjectRepoFake();
+  /** Прошлое проектов: его читает только исправление слов. */
+  readonly events = new EventMemory();
   readonly polis = new StubFacade(PolisModuleDef);
   readonly users = new StubFacade(UserModuleDef);
   readonly ctx = testAppContext({ at: T1 });
@@ -70,6 +73,7 @@ export class ProjectUcStand {
     app: this.ctx.app,
     facades: new ModuleFacades([this.polis, this.users]),
     projectRepo: this.repo,
+    records: this.events,
   };
 
   constructor() {
@@ -164,6 +168,14 @@ export class ProjectUcStand {
     const project = this.repo.restoredOrThrow(PROJECT);
     for (const act of acts) expectOk(act(project));
     this.repo.seed(project.snapshot());
+  }
+
+  /** Что записали действия: вид записи и её содержание, по порядку. */
+  recorded() {
+    return this.ctx.published.map(({ name, payload }) => ({
+      kind: name.replace('projects.project.', ''),
+      ...(payload as { readonly by?: string }),
+    }));
   }
 
   /** Отказ ничего не оставил: ни записи проекта, ни события. */

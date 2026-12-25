@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
 import { PolisAr } from './polis.ar';
+import { said } from './polis.ar.fixture';
 
 const ID = testUuid('polis');
 const LEADER = testUuid('nurbolat');
@@ -18,10 +19,13 @@ const create = (description?: string) =>
     ),
   );
 
-const REGISTERED = { no: 1, kind: 'registered', at: T0, by: LEADER } as const;
+const REGISTERED = {
+  ...{ no: 1, kind: 'registered', at: T0, by: LEADER },
+  ...{ name: 'u7-dev', personId: LEADER },
+};
 
 describe('PolisAr.create', () => {
-  it('кто зарегистрировал — руководитель, организатор и член с голосом; запись 1 и событие', () => {
+  it('кто зарегистрировал — руководитель, организатор и член с голосом; запись 1', () => {
     const polis = create();
 
     expect(polis.details()).toEqual({
@@ -41,29 +45,23 @@ describe('PolisAr.create', () => {
         },
       ],
     });
-    expect(polis.history()).toEqual([
-      { ...REGISTERED, personId: LEADER, text: 'u7-dev' },
-    ]);
-    expect(polis.pullEvents()).toEqual([
-      {
-        name: 'polis.polis.registered',
-        payload: { polisId: ID, leaderId: LEADER },
-      },
-    ]);
+    expect(said(polis)).toEqual([REGISTERED]);
   });
 
-  it('с описанием — запись 2 того же дня и автора; событие одно', () => {
+  it('с описанием — запись 2 того же дня и автора', () => {
     const polis = create('Приложения');
 
     expect(polis.details().description).toEqual({
       text: 'Приложения',
       since: T0,
     });
-    expect(polis.history()).toEqual([
-      { ...REGISTERED, personId: LEADER, text: 'u7-dev' },
-      { no: 2, kind: 'described', at: T0, by: LEADER, text: 'Приложения' },
+    expect(said(polis)).toEqual([
+      REGISTERED,
+      {
+        ...{ no: 2, kind: 'described', at: T0, by: LEADER },
+        ...{ description: 'Приложения', was: { description: null } },
+      },
     ]);
-    expect(polis.pullEvents()).toHaveLength(1);
   });
 });
 
@@ -77,16 +75,13 @@ describe('PolisAr.setVoicePath', () => {
       text: 'Полгода в компании.',
       since: T1,
     });
-    expect(polis.history().at(-1)).toEqual({
-      no: 2,
-      kind: 'voicePath',
-      at: T1,
-      by: LEADER,
-      text: 'Полгода в компании.',
+    expect(said(polis).at(-1)).toEqual({
+      ...{ no: 2, kind: 'voicePath', at: T1, by: LEADER },
+      ...{ voicePath: 'Полгода в компании.', was: { voicePath: null } },
     });
   });
 
-  it('новая редакция действует со своего дня, прежняя остаётся в истории', () => {
+  it('новая редакция действует со своего дня, прежняя — в записи о ней', () => {
     const polis = create();
     expectOk(polis.setVoicePath('Полгода в компании.', LEADER, T1));
 
@@ -96,26 +91,26 @@ describe('PolisAr.setVoicePath', () => {
       text: 'Сдать стадию.',
       since: T2,
     });
-    expect(polis.history().map((r) => [r.no, r.at, r.text])).toEqual([
-      [1, T0, 'u7-dev'],
-      [2, T1, 'Полгода в компании.'],
-      [3, T2, 'Сдать стадию.'],
-    ]);
+    expect(said(polis).at(-1)).toMatchObject({
+      ...{ no: 3, at: T2, voicePath: 'Сдать стадию.' },
+      was: { voicePath: 'Полгода в компании.' },
+    });
   });
 
   it('тот же текст, что действует, — отказ без записи; вернуть прежний можно', () => {
     const polis = create();
     expectOk(polis.setVoicePath('Полгода.', LEADER, T1));
+    polis.pullEvents();
 
     expectErr(
       polis.setVoicePath('Полгода.', LEADER, T2),
       'POLIS_VOICE_PATH_SAME',
     );
-    expect(polis.history()).toHaveLength(2);
+    expectUntouched(polis, 2);
 
     expectOk(polis.setVoicePath('Стадия.', LEADER, T2));
     expectOk(polis.setVoicePath('Полгода.', LEADER, T2));
-    expect(polis.history()).toHaveLength(4);
+    expect(said(polis)).toMatchObject([{ no: 3 }, { no: 4 }]);
   });
 });
 
@@ -130,57 +125,41 @@ const withVera = (voice = false) => {
 };
 
 const about = (personId: string) => ({ personId, basis: 'так решил' });
-const VERA_REF = { polisId: ID, personId: VERA };
 
-/** Отказ ничего не оставил: ни записи, ни события. */
+/** Отказ ничего не оставил: ни события, ни занятого номера. */
 function expectUntouched(polis: PolisAr, records: number) {
-  expect(polis.history()).toHaveLength(records);
+  expect(polis.snapshot().lastRecord).toBe(records);
   expect(polis.pullEvents()).toEqual([]);
 }
 
 describe('PolisAr.accept', () => {
-  it.each([false, true])(
-    'член со дня записи, голос: %p; запись и событие',
-    (voice) => {
-      const polis = create();
-      polis.pullEvents();
-      const accepted = { personId: VERA, voice, basis: 'ведёт стадию' };
+  it.each([false, true])('член со дня записи, голос: %p; запись', (voice) => {
+    const polis = create();
+    const accepted = { personId: VERA, voice, basis: 'ведёт стадию' };
 
-      expectOk(polis.accept(accepted, LEADER, T1));
+    expectOk(polis.accept(accepted, LEADER, T1));
 
-      expect(polis.details().members).toEqual([
-        {
-          personId: LEADER,
-          since: T0,
-          voice: true,
-          voiceSince: T0,
-          organizerSince: T0,
-        },
-        {
-          personId: VERA,
-          since: T1,
-          voice,
-          voiceSince: voice ? T1 : undefined,
-          organizerSince: undefined,
-        },
-      ]);
-      expect(polis.history().at(-1)).toEqual({
-        no: 2,
-        kind: 'accepted',
-        at: T1,
-        by: LEADER,
+    expect(polis.details().members).toEqual([
+      {
+        personId: LEADER,
+        since: T0,
+        voice: true,
+        voiceSince: T0,
+        organizerSince: T0,
+      },
+      {
         personId: VERA,
+        since: T1,
         voice,
-        text: 'ведёт стадию',
-      });
-      expect(polis.pullEvents()).toEqual([
-        {
-          name: 'polis.polis.memberAccepted',
-          payload: { ...VERA_REF, voice },
-        },
-      ]);
-    },
-  );
+        voiceSince: voice ? T1 : undefined,
+        organizerSince: undefined,
+      },
+    ]);
+    expect(said(polis).at(-1)).toEqual({
+      ...{ no: 2, kind: 'accepted', at: T1, by: LEADER },
+      ...accepted,
+    });
+  });
 
   it('уже член, в том числе руководитель, — POLIS_ALREADY_MEMBER без записи', () => {
     const polis = withVera();
@@ -193,7 +172,7 @@ describe('PolisAr.accept', () => {
 });
 
 describe('PolisAr.grantVoice, revokeVoice', () => {
-  it('голос дан: запись и событие, день вступления прежний', () => {
+  it('голос дан: запись, день вступления прежний', () => {
     const polis = withVera();
 
     expectOk(polis.grantVoice(about(VERA), LEADER, T2));
@@ -205,20 +184,12 @@ describe('PolisAr.grantVoice, revokeVoice', () => {
       voiceSince: T2,
       organizerSince: undefined,
     });
-    expect(polis.history().at(-1)).toEqual({
-      no: 3,
-      kind: 'voiceGranted',
-      at: T2,
-      by: LEADER,
-      personId: VERA,
-      text: 'так решил',
-    });
-    expect(polis.pullEvents()).toEqual([
-      { name: 'polis.polis.voiceGranted', payload: VERA_REF },
+    expect(said(polis)).toEqual([
+      { no: 3, kind: 'voiceGranted', at: T2, by: LEADER, ...about(VERA) },
     ]);
   });
 
-  it('голос снят: человек остаётся членом; запись и событие', () => {
+  it('голос снят: человек остаётся членом; запись', () => {
     const polis = withVera(true);
 
     expectOk(polis.revokeVoice(about(VERA), LEADER, T2));
@@ -230,14 +201,8 @@ describe('PolisAr.grantVoice, revokeVoice', () => {
       voiceSince: undefined,
       organizerSince: undefined,
     });
-    expect(polis.history().at(-1)).toMatchObject({
-      kind: 'voiceRevoked',
-      at: T2,
-      personId: VERA,
-      text: 'так решил',
-    });
-    expect(polis.pullEvents()).toEqual([
-      { name: 'polis.polis.voiceRevoked', payload: VERA_REF },
+    expect(said(polis)).toEqual([
+      { no: 3, kind: 'voiceRevoked', at: T2, by: LEADER, ...about(VERA) },
     ]);
   });
 
@@ -269,21 +234,14 @@ describe('PolisAr.grantVoice, revokeVoice', () => {
 });
 
 describe('PolisAr.exclude, leave', () => {
-  it('исключён: в составе нет; запись и событие', () => {
+  it('исключён: в составе нет; запись', () => {
     const polis = withVera(true);
 
     expectOk(polis.exclude(about(VERA), LEADER, T2));
 
     expect(polis.details().members.map((m) => m.personId)).toEqual([LEADER]);
-    expect(polis.history().at(-1)).toMatchObject({
-      kind: 'excluded',
-      at: T2,
-      by: LEADER,
-      personId: VERA,
-      text: 'так решил',
-    });
-    expect(polis.pullEvents()).toEqual([
-      { name: 'polis.polis.memberExcluded', payload: VERA_REF },
+    expect(said(polis)).toEqual([
+      { no: 3, kind: 'excluded', at: T2, by: LEADER, ...about(VERA) },
     ]);
   });
 
@@ -295,16 +253,8 @@ describe('PolisAr.exclude, leave', () => {
       expectOk(polis.leave(basis, VERA, T2));
 
       expect(polis.details().members.map((m) => m.personId)).toEqual([LEADER]);
-      expect(polis.history().at(-1)).toEqual({
-        no: 3,
-        kind: 'left',
-        at: T2,
-        by: VERA,
-        personId: VERA,
-        text: basis,
-      });
-      expect(polis.pullEvents()).toEqual([
-        { name: 'polis.polis.memberLeft', payload: VERA_REF },
+      expect(said(polis)).toEqual([
+        { no: 3, kind: 'left', at: T2, by: VERA, personId: VERA, basis },
       ]);
     },
   );
@@ -332,7 +282,7 @@ describe('PolisAr.exclude, leave', () => {
   });
 });
 
-describe('PolisAr: состав и история людей', () => {
+describe('PolisAr: вернувшийся', () => {
   /** Вера: приём с голосом → выход → снова приём, без голоса; рядом — Олег. */
   const returned = () => {
     const polis = withVera(true);
@@ -344,7 +294,7 @@ describe('PolisAr: состав и история людей', () => {
     return polis;
   };
 
-  it('принят снова: день новый, прежнего голоса нет, прежние записи на месте', () => {
+  it('принят снова: день новый, место — последнее, прежнего голоса нет', () => {
     const polis = returned();
 
     expect(polis.details().members).toEqual([
@@ -371,68 +321,22 @@ describe('PolisAr: состав и история людей', () => {
       },
     ]);
     expect(polis.summary()).toMatchObject({ withVoice: 2, withoutVoice: 1 });
-    expect(polis.history().map((r) => r.kind)).toEqual([
-      'registered',
-      'accepted',
-      'left',
-      'accepted',
-      'accepted',
-    ]);
-  });
-
-  it('история одного человека — записи о нём с прежними номерами', () => {
-    const polis = returned();
-    expectOk(polis.setVoicePath('Сдать стадию.', LEADER, T2));
-    expectOk(polis.describe('Приложения', LEADER, T2));
-    const numbers = (id: string) => polis.history(id).map((r) => r.no);
-
-    expect(numbers(VERA)).toEqual([2, 3, 5]);
-    expect(numbers(LEADER)).toEqual([1]);
-    expect(numbers(testUuid('stranger'))).toEqual([]);
-  });
-
-  it('peopleIds называет и того, кого в составе уже нет', () => {
-    const polis = withVera();
-    expectOk(polis.exclude(about(VERA), LEADER, T2));
-    expect(new Set(polis.peopleIds())).toEqual(new Set([LEADER, VERA]));
   });
 });
 
-describe('PolisAr: чужая запись в хранилище', () => {
-  const stored = create().snapshot();
+describe('PolisAr: чужая строка в хранилище', () => {
+  const stored = create('Приложения').snapshot();
+  const [leader] = stored.members;
+  const newer = { text: 'Приложения', since: T0, by: LEADER };
   const restore = (row: object) => () =>
     PolisAr.restore({ ...stored, ...row } as typeof stored);
 
-  it('поле новой версии — исключение: молча стёрлось бы при записи', () => {
-    expect(restore({ parentId: ID })).toThrow();
-  });
-
-  it('поле новой версии в записи любого вида — исключение', () => {
-    const polis = withVera();
-    expectOk(polis.setVoicePath('Полгода.', LEADER, T1));
-    expectOk(polis.describe('Приложения', LEADER, T1));
-    expectOk(polis.grantVoice(about(VERA), LEADER, T1));
-    expectOk(polis.revokeVoice(about(VERA), LEADER, T1));
-    expectOk(polis.exclude(about(VERA), LEADER, T1));
-    const again = { personId: VERA, voice: false, basis: 'вернулась' };
-    expectOk(polis.accept(again, LEADER, T1));
-    expectOk(polis.leave(undefined, VERA, T1));
-    const { records } = polis.snapshot();
-    expect(restore({ records })).not.toThrow();
-
-    for (const record of records) {
-      const newer = records.map((r) => (r === record ? { ...r, extra: 1 } : r));
-      expect(restore({ records: newer }), record.kind).toThrow();
-    }
-  });
-
-  it('незнакомый вид записи и история без регистрации — исключение', () => {
-    const [first] = stored.records;
-    const unknown = { ...REGISTERED, no: 2, kind: 'merged' };
-    const path = { ...REGISTERED, kind: 'voicePath', text: 'Полгода.' };
-
-    expect(restore({ records: [first, unknown] })).toThrow();
-    expect(restore({ records: [] })).toThrow();
-    expect(restore({ records: [path] })).toThrow();
+  it.each([
+    ['компании', { parentId: ID }],
+    ['члена', { members: [{ ...leader, share: 1 }] }],
+    ['описания', { description: newer }],
+  ])('поле новой версии у %s — исключение: молча стёрлось бы', (_, row) => {
+    expect(restore({})).not.toThrow();
+    expect(restore(row)).toThrow();
   });
 });

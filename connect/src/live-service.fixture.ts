@@ -1,9 +1,11 @@
+import { EventFile } from '@polis/be-app';
 import {
   createArtifactsModule,
   MemoryOpenTurns,
   SessionSqliteRepo,
   sessionReaders,
 } from '@polis/be-artifacts';
+import { createHistoryModule } from '@polis/be-history';
 import { createLaborModule, WorkSqliteRepo } from '@polis/be-labor';
 import { createPolisModule, PolisJsonRepo } from '@polis/be-polis';
 import { createProjectsModule, ProjectJsonRepo } from '@polis/be-projects';
@@ -11,6 +13,10 @@ import {
   ArtifactsModuleDef,
   ParseQuietSessionsJobDef,
 } from '@polis/domain/artifacts/contract';
+import {
+  ExternalHistoryModuleDef,
+  HistoryModuleDef,
+} from '@polis/domain/history/contract';
 import {
   ExternalLaborModuleDef,
   LaborModuleDef,
@@ -52,7 +58,8 @@ export class LiveService {
     const { app, oplog, setNow } = testAppContext();
     this.operations = oplog.records;
     this.setNow = setNow;
-    this.api = new ApiApp<Identified>(app, [
+    const events = new EventFile(`${dir}/events.json`);
+    this.api = new ApiApp<Identified>({ ...app, outbox: events }, [
       users(people),
       {
         def: PolisModuleDef,
@@ -60,6 +67,7 @@ export class LiveService {
           createPolisModule({
             ...deps,
             polisRepo: new PolisJsonRepo(`${dir}/polis.polis.json`),
+            records: events,
           }),
       },
       {
@@ -68,6 +76,7 @@ export class LiveService {
           createProjectsModule({
             ...deps,
             projectRepo: new ProjectJsonRepo(`${dir}/projects.project.json`),
+            records: events,
           }),
       },
       {
@@ -89,6 +98,10 @@ export class LiveService {
             workRepo: new WorkSqliteRepo(`${dir}/labor.db`),
           }),
       },
+      {
+        def: HistoryModuleDef,
+        create: (deps) => createHistoryModule({ ...deps, records: events }),
+      },
     ]);
     const endpoint = new CommandEndpoint(
       this.api,
@@ -96,6 +109,7 @@ export class LiveService {
         ExternalPolisModuleDef,
         ExternalProjectsModuleDef,
         ExternalLaborModuleDef,
+        ExternalHistoryModuleDef,
       ],
       app.logger,
     );

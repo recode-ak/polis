@@ -21,20 +21,19 @@ function seedOther() {
 }
 
 describe('RenamePolisUc', () => {
-  it('имя новое: автор — вызывающий, день — часы; события нет', async () => {
+  it('имя новое: автор — вызывающий, день — часы; событие', async () => {
     stand.seed();
 
     expect(expectOk(await rename())).toEqual({});
 
     const polis = stand.repo.restoredOrThrow(POLIS);
-    expect(polis.history().at(-1)).toEqual({
-      no: 2,
-      kind: 'renamed',
-      at: T1,
-      by: LEADER,
-      text: 'u7',
-    });
-    expect(stand.ctx.published).toEqual([]);
+    expect(polis.details().name).toBe('u7');
+    expect(stand.ctx.published).toMatchObject([
+      {
+        name: 'polis.polis.renamed',
+        payload: { no: 2, at: T1, by: LEADER, name: 'u7' },
+      },
+    ]);
   });
 
   it('плохое имя — INPUT_VALIDATION', async () => {

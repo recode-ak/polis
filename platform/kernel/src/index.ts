@@ -3,8 +3,17 @@ export { actionInput } from './action-input';
 export type { AppUser } from './app-user';
 export { ComparedName } from './compared-name';
 export { InvisibleChars } from './invisible-chars';
+export { nextRecord } from './next-record';
 export { PeopleAnswer } from './people-answer';
 export { PeopleNames } from './people-names';
 export { PersonVo } from './person';
+export { RecordFields } from './record-fields';
+export {
+  type ObjectRecord,
+  RecordWords,
+  reworded,
+  type Words,
+  wordsVo,
+} from './record-words';
 export { TextFields } from './text-fields';
 export { TextLimits } from './text-limits';

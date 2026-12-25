@@ -1,11 +1,13 @@
 /**
  * Контракт модуля polis (D-45) — вход для остального кода: паспорт модуля,
- * Def внешних операций и ошибки. Ar, Policy, ArDef и схемы entity сюда не
- * входят.
+ * Def внешних операций, события и ошибки. Ar, Policy, ArDef и схемы entity
+ * сюда не входят.
  */
 
 /** Кто: транспорт. Зачем: ветвление по коду отказа. */
 export { PolisErrors } from './polis/polis.errors';
+/** Кто: «История». Зачем: записи компании — это её события. */
+export { PolisEvents } from './polis/polis.events';
 /** Кто: транспорт, процесс `membership`; `External…` — другие приложения. Зачем: принять человека. */
 export {
   AcceptMemberUcDef,
@@ -26,11 +28,6 @@ export {
   ExternalGetPolisUcDef,
   GetPolisUcDef,
 } from './polis/uc/get-polis.uc';
-/** Кто: транспорт; `External…` — другие приложения. Зачем: записи компании по порядку. */
-export {
-  ExternalGetPolisHistoryUcDef,
-  GetPolisHistoryUcDef,
-} from './polis/uc/get-polis-history.uc';
 /** Кто: транспорт, процесс `membership`, другие приложения. Зачем: дать голос. */
 export { GrantVoiceUcDef } from './polis/uc/grant-voice.uc';
 /** Кто: транспорт, процесс `membership`, другие приложения. Зачем: выйти самому. */

@@ -137,12 +137,12 @@ describe('кто начал и что вернули', () => {
   it('слова возврата исправили дважды — обе прежние редакции рядом', () => {
     const project = withFirst('submitted');
     giveBack(project, 'Нет цен', LEADER, T3);
-    const correct = (text: string, at: number) =>
-      expectOk(
-        project.correctWords({ record: 6, field: 'words', text }, LEADER, at),
-      );
-    correct('Нет сроков', day(1));
-    correct('Нет цен', day(2));
+    const correct = (was: string, text: string, at: number) => {
+      const words = { record: 6, field: 'words', was, text } as const;
+      expectOk(project.correctWords(words, LEADER, at));
+    };
+    correct('Нет цен', 'Нет сроков', day(1));
+    correct('Нет сроков', 'Нет цен', day(2));
 
     expect(stageOf(project, 1)?.returned).toEqual({
       times: 1,
@@ -161,8 +161,8 @@ describe('кто начал и что вернули', () => {
 
   it('исправили слова прежнего возврата — последний не меняется', () => {
     const project = thrice();
-    const first = { record: 6, field: 'words', text: 'Мало' } as const;
-    expectOk(project.correctWords(first, LEADER, day(6)));
+    const first = { record: 6, field: 'words', was: 'Нет цен' } as const;
+    expectOk(project.correctWords({ ...first, text: 'Мало' }, LEADER, day(6)));
     expect(stageOf(project, 1)?.returned).toEqual(THIRD);
   });
 

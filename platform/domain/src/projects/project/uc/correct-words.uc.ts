@@ -3,6 +3,7 @@ import { UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
+import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
 import { ProjectState, WordsFields, WordsInputFields } from '../project.state';
 
@@ -30,5 +31,5 @@ export const CorrectWordsUcDef = UseCaseDef.define({
     ProjectErrors.WORDS_ABSENT,
     ProjectErrors.NOTHING_CHANGED,
   ],
-  emits: [],
+  emits: [ProjectEvents.wordsCorrected],
 });

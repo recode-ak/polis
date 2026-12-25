@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Снимок компаний, проектов, сессий и записей работы — контракт бэкапа
-# (backup.contract), SDK — server-ops.
+# Снимок компаний, проектов, их событий, сессий и записей работы — контракт
+# бэкапа (backup.contract), SDK — server-ops.
 #
 # Файлы JSON заменяются целиком (rename), а базы пишут на месте, поэтому базу
 # копирует сам SQLite (VACUUM INTO): копия при работающих сервисе и команде —
@@ -21,6 +21,7 @@ POLIS="data/polis.polis.json"
 PROJECTS="data/projects.project.json"
 SESSIONS="data/artifacts.db"
 WORKS="data/labor.db"
+EVENTS="data/events.json"
 LOST="docs/guides/deploy.md, «Данных не стало»"
 
 fail() {
@@ -44,10 +45,11 @@ def rows(path):
     return [{"uuid": uuid} for (uuid,) in db.execute(f"SELECT uuid FROM {table}")]
 '
 
-# «<компаний> <проектов> <сессий> <записей работы>» в каталоге.
+# «<компаний> <проектов> <сессий> <записей работы> <событий>» в каталоге;
+# снимок старше events.json — «событий — 0».
 counts() {
   python3 -c "$ROWS"'print(*(len(rows(os.path.join(sys.argv[1], name))) for name in sys.argv[2:]))' \
-    "$1" "$POLIS" "$PROJECTS" "$SESSIONS" "$WORKS" 2>/dev/null
+    "$1" "$POLIS" "$PROJECTS" "$SESSIONS" "$WORKS" "$EVENTS" 2>/dev/null
 }
 
 # Сколько записей первого каталога нет во втором, в том же порядке.
@@ -56,7 +58,7 @@ lost() {
 def ids(root, name):
     return {row["uuid"] for row in rows(os.path.join(root, name))}
 print(*(len(ids(sys.argv[1], name) - ids(sys.argv[2], name)) for name in sys.argv[3:]))' \
-    "$1" "$2" "$POLIS" "$PROJECTS" "$SESSIONS" "$WORKS"
+    "$1" "$2" "$POLIS" "$PROJECTS" "$SESSIONS" "$WORKS" "$EVENTS"
 }
 
 # Копию базы делает SQLite и при этом ждёт соседнюю запись. `mode=rw` базу не
@@ -83,7 +85,7 @@ latest() {
 }
 
 verify() {
-  local snap="${1%/}" now companies projects sessions works
+  local snap="${1%/}" now companies projects sessions works events
   # На битом манифесте SDK отвечает «цел».
   python3 -c 'import json, sys
 files = json.load(open(sys.argv[1] + "/manifest.json"))["files"]
@@ -91,8 +93,8 @@ assert any(f["path"] == sys.argv[2] for f in files)' "$snap" "$POLIS" 2>/dev/nul
     fail "манифест не читается или без компаний: $snap"
   bc_verify_snapshot "$snap" || fail "снимок повреждён: $snap"
   now="$(counts "$snap")" || fail "данные в снимке не читаются: $snap"
-  read -r companies projects sessions works <<<"$now"
-  echo "Снимок цел: компаний — $companies, проектов — $projects, сессий — $sessions, записей работы — $works"
+  read -r companies projects sessions works events <<<"$now"
+  echo "Снимок цел: компаний — $companies, проектов — $projects, событий — $events, сессий — $sessions, записей работы — $works"
 }
 
 case "${1:-}" in
@@ -110,8 +112,10 @@ LAST="$(latest)"
 SNAP="$(bc_new_snapshot)"
 # Недоделанный снимок не остаётся: его приняли бы за настоящий.
 trap 'rm -rf "${SNAP:?}"' EXIT
-# Сначала то, что ссылается, потом то, на что: кусок сессии подтверждают после
-# записи работы, работу пишут после проекта, проект заводят после компании.
+# Сначала то, что ссылается, потом то, на что: событие пишут после самой
+# перемены, кусок сессии подтверждают после записи работы, работу пишут после
+# проекта, проект заводят после компании.
+if [ -e "$EVENTS" ]; then cp -p "$EVENTS" "$SNAP/data/"; fi
 for db in "$SESSIONS" "$WORKS"; do
   if [ -e "$db" ]; then copy_db "$db" "$SNAP/$db" || fail "база не скопирована — $LOST"; fi
 done
@@ -127,14 +131,15 @@ for db in "$SESSIONS" "$WORKS"; do
   fi
 done
 NOW="$(counts "$SNAP")" || fail "файл данных не читается — $LOST"
-GONE="0 0 0 0"
+NONE="0 0 0 0 0"
+GONE="$NONE"
 if [ -n "$LAST" ]; then GONE="$(lost "$LAST" "$SNAP")" || fail "записи без uuid — $LOST"; fi
-if [ "$GONE" != "0 0 0 0" ]; then
-  read -r companies projects sessions works <<<"$GONE"
-  fail "пропали записи снимка $LAST: компаний — $companies, проектов — $projects, сессий — $sessions, записей работы — $works. $LOST"
+if [ "$GONE" != "$NONE" ]; then
+  read -r companies projects sessions works events <<<"$GONE"
+  fail "пропали записи снимка $LAST: компаний — $companies, проектов — $projects, событий — $events, сессий — $sessions, записей работы — $works. $LOST"
 fi
 
-if [ "$NOW" = "0 0 0 0" ]; then
+if [ "$NOW" = "$NONE" ]; then
   echo "⏭️  Компаний ещё не заводили"
   exit 10
 fi
