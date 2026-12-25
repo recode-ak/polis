@@ -6,6 +6,10 @@ import {
   ArtifactsModuleDef,
 } from '@polis/domain/artifacts/contract';
 import {
+  ListOpenProjectsUcDef,
+  ProjectsModuleDef,
+} from '@polis/domain/projects/contract';
+import {
   CoreErrors,
   type DomainError,
   ErrorDef,
@@ -19,11 +23,10 @@ import type { IntakeKeys } from './intake-keys';
 
 /** Наружу приём выводит nginx той же машины. */
 const HOSTNAME = '127.0.0.1';
-const PATH = '/session-parts';
 
 /**
  * Предел тела, и сжатого, и распакованного: 8 МБ строк в JSON занимают до 16,
- * остальное — адреса репозиториев и первая строка файла.
+ * остальное — каталоги проектов и первая строка файла.
  */
 const MAX_BODY_BYTES = 20 * 1024 * 1024;
 
@@ -46,10 +49,20 @@ export type IntakeSpec = {
   readonly keys: IntakeKeys;
 };
 
+type Named = { readonly name: string };
+type Route = readonly [module: Named, uc: Named];
+
+/** Всё, что можно по ключу: адрес → операция. */
+const ROUTES = new Map<string, Route>([
+  ['POST /session-parts', [ArtifactsModuleDef, AcceptSessionPartUcDef]],
+  ['GET /projects', [ProjectsModuleDef, ListOpenProjectsUcDef]],
+]);
+
 /**
- * Приём сессий из сети (D-PL-31): один путь, одна операция. Кто отдаёт,
- * говорит ключ, а не тело или заголовок; без ключа тело не читается. Причина
- * отказа — без ключа и без слов части: они осели бы в логе.
+ * Приём сессий из сети (D-PL-31) и список открытых проектов: агент на машине
+ * называет их словами. Кто спрашивает, говорит ключ, а не тело или заголовок;
+ * без ключа тело не читается. Причина отказа — без ключа и без слов части: они
+ * осели бы в логе.
  * @see docs/guides/sessions.md
  */
 export class IntakeServer {
@@ -84,34 +97,35 @@ export class IntakeServer {
 
   private async handle(request: Request): Promise<Response> {
     // Негодный `Host` — не адрес: исключение ушло бы страницей с кодом.
-    const pathname = URL.parse(request.url)?.pathname;
-    if (request.method !== 'POST' || pathname !== PATH) {
-      return new Response('нет такого адреса', { status: 404 });
-    }
+    const address = `${request.method} ${URL.parse(request.url)?.pathname}`;
+    const route = ROUTES.get(address);
+    if (!route) return new Response('нет такого адреса', { status: 404 });
     const { keys } = this.spec;
     const personId = keys.personOf(request.headers.get('authorization'));
     if (!personId) return this.refuse(401, 'ключ неизвестен');
-    const body = await unpacked(request);
+    const body =
+      request.method === 'GET' ? { input: {} } : await unpacked(request);
     if ('status' in body) return this.refuse(body.status, body.reason);
+    const [module, uc] = route;
     try {
-      return respond(await this.accept(personId, body.input));
+      const command = { uc: uc.name, input: body.input };
+      return respond(await this.dispatch(personId, module.name, command));
     } catch (error) {
       this.logger.error('intake', 'Непредвиденный сбой', serializeError(error));
       return respond(CoreErrors.SERVER_INTERNAL.err());
     }
   }
 
-  private async accept(
+  private async dispatch(
     personId: string,
-    input: unknown,
+    module: string,
+    command: { uc: string; input: unknown },
   ): Promise<Result<unknown, DomainError>> {
     // Без id клиента: команду с ним отсев повторов держал бы в памяти сутки.
     const trace = Trace.fromRequest({ channel: { name: 'intake' } }, () => {});
     const who = await this.app.callers.resolve(personId, trace);
     if (!who.ok) return who;
-    const command = { uc: AcceptSessionPartUcDef.name, input };
-    const { name } = ArtifactsModuleDef;
-    return this.app.dispatchByName(name, command, who.value, trace);
+    return this.app.dispatchByName(module, command, who.value, trace);
   }
 
   private refuse(status: number, reason: string): Response {

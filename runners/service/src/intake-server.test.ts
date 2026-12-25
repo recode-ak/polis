@@ -15,7 +15,13 @@ import { App } from '@polis/assembly';
 import { AcceptSessionPartUcDef } from '@polis/domain/artifacts/contract';
 import { UserCaller } from 'dmg-core';
 import { InProcReplayStore, Trace } from 'dmg-core/app';
-import { MemoryLogger, testUuid, useTempDir } from 'dmg-core/testing';
+import {
+  expectOk,
+  MemoryLogger,
+  testTrace,
+  testUuid,
+  useTempDir,
+} from 'dmg-core/testing';
 import { person, type UsersSource } from 'open-users/connect';
 import { IntakeKeys } from './intake-keys';
 import { IntakeServer } from './intake-server';
@@ -74,7 +80,7 @@ const part = (over: object = {}) => ({
   from: 0,
   // Вторая реплика закрывает первый ход: принятое уже не с нуля.
   text: human('раз') + human('два'),
-  repos: [{ dir: '/w/polis', repo: 'host.test/u7/polis' }],
+  projects: [{ dir: '/w/polis', project: 'u7/polis' }],
   ...over,
 });
 
@@ -182,6 +188,46 @@ describe('часть по ключу', () => {
   });
 });
 
+describe('открытые проекты по ключу', () => {
+  const ask = async (key?: string) => {
+    const headers = key ? { authorization: `Bearer ${key}` } : undefined;
+    const res = await fetch(`${server.url}/projects`, { headers });
+    return { status: res.status, said: await res.text() };
+  };
+  const act = async (module: string, uc: string, input: object) => {
+    const ann = new UserCaller({ uuid: ANN ?? '' });
+    const command = { uc, input };
+    const res = await app.dispatchByName(module, command, ann, testTrace());
+    return expectOk(res) as Record<string, string>;
+  };
+
+  it('ответ операции: имя и непринятые стадии — любому, у кого ключ', async () => {
+    const { polisId } = await act('polis', 'registerPolis', { name: 'u7' });
+    const plan = { polisId, name: 'завод', result: 'Есть', managerId: ANN };
+    const { projectId } = await act('projects', 'createProject', plan);
+    const stage = { projectId, name: 'Цех', result: 'Есть', check: 'Видно' };
+    await act('projects', 'addStage', stage);
+
+    const { status, said } = await ask(OLEG_KEY);
+
+    expect(status).toBe(200);
+    const stages = [{ stage: 1, name: 'Цех', state: 'next' }];
+    const value = [{ projectId, address: 'u7/завод', stages }];
+    expect(JSON.parse(said)).toEqual({ ok: true, value });
+  });
+
+  it('без ключа и с чужим — 401 без слов; человека нет в людях — UNAUTHORIZED', async () => {
+    for (const key of [undefined, 'x'.repeat(43)]) {
+      expect(await ask(key)).toEqual({ status: 401, said: 'ключ неизвестен' });
+    }
+    const { status, said } = await ask(STRANGER_KEY);
+    expect([status, JSON.parse(said).error.code]).toEqual([
+      401,
+      'UNAUTHORIZED',
+    ]);
+  });
+});
+
 describe('отказ до тела', () => {
   /** Заголовки обещают тело, но его нет: ответ — значит, не ждали. */
   const promised = (request: string, headers: string[]) =>
@@ -245,6 +291,8 @@ describe('отказ до тела', () => {
     const auth = `Authorization: Bearer ${ANN_KEY}`;
     for (const request of [
       'GET /session-parts',
+      'POST /projects',
+      'GET /projects/',
       'PUT /session-parts',
       'POST /',
       'POST /session-parts/',
@@ -313,7 +361,7 @@ describe('негодное тело', () => {
     ['не объект', JSON.stringify(WORDS)],
     ['поле не того типа', JSON.stringify(part({ text: { [WORDS]: 1 } }))],
     ['имя с каталогом', JSON.stringify(part({ file: `/w/${WORDS}` }))],
-    ['каталог не полный', JSON.stringify(part({ repos: [{ dir: WORDS }] }))],
+    ['каталог не полный', JSON.stringify(part({ projects: [{ dir: WORDS }] }))],
     ['незнакомое поле', JSON.stringify(part({ path: `/w/${WORDS}` }))],
   ])(
     '%s — 422, слов нет ни в ответе, ни в журнале, ни в логе',
@@ -329,9 +377,9 @@ describe('негодное тело', () => {
 
   it('взятая и отказанная часть: ключа, слов и адресов нет нигде', async () => {
     const text = human(WORDS) + human(WORDS);
-    const repos = [{ dir: `/w/${WORDS}`, repo: `host.test/${WORDS}` }];
-    const taken = await post(gzip(JSON.stringify(part({ text, repos }))));
-    const again = await post(gzip(JSON.stringify(part({ text, repos }))));
+    const projects = [{ dir: `/w/${WORDS}`, project: 'u7/завод' }];
+    const taken = await post(gzip(JSON.stringify(part({ text, projects }))));
+    const again = await post(gzip(JSON.stringify(part({ text, projects }))));
 
     expect([taken.status, again.status]).toEqual([200, 409]);
     const places = taken.said + again.said + leftovers();
