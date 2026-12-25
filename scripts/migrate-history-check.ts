@@ -178,6 +178,7 @@ async function compare(
   oldData: string,
   old: Read,
   fresh: Read,
+  isService: boolean,
 ): Promise<number> {
   let [reads, records, differences] = [0, 0, 0];
   const people = new Set<string>();
@@ -224,7 +225,10 @@ async function compare(
       projectHistory,
     );
   }
-  for (const person of people) await same('listOpenProjects', {}, person);
+  // Другим приложениям сервис этого чтения не открывает.
+  if (!isService) {
+    for (const person of people) await same('listOpenProjects', {}, person);
+  }
   console.log(
     differences === 0
       ? `✅ равно: чтений — ${reads}, прежних записей истории — ${records}`
@@ -242,10 +246,12 @@ if (!oldCode || !oldData || !now) {
 }
 try {
   const old = await readerOf(oldCode, oldData);
-  const fresh = now.startsWith('http')
+  const isService = now.startsWith('http');
+  const fresh = isService
     ? serviceReader(now)
     : await readerOf(join(import.meta.dir, '..'), now);
-  process.exitCode = (await compare(oldData, old, fresh)) > 0 ? 1 : 0;
+  process.exitCode =
+    (await compare(oldData, old, fresh, isService)) > 0 ? 1 : 0;
 } finally {
   for (const dir of temporary) rmSync(dir, { recursive: true });
 }
