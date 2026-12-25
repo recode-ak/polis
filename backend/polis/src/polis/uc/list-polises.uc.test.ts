@@ -3,7 +3,7 @@ import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
 import { CoreErrors, GuestCaller } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { ListPolisesUc } from './list-polises.uc';
-import { LEADER, POLIS, PolisUcStand, T0, T1 } from './polis-uc.fixture';
+import { LEADER, POLIS, PolisUcStand, T0, T1, VERA } from './polis-uc.fixture';
 
 let stand: PolisUcStand;
 let uc: ListPolisesUc;
@@ -28,11 +28,25 @@ describe('ListPolisesUc', () => {
     expect(polises[0]).toEqual({
       polisId: POLIS,
       name: 'u7-dev',
+      kind: 'company',
       since: T0,
       leader: { personId: LEADER, name: 'Нурболат' },
       withVoice: 1,
       withoutVoice: 0,
     });
+  });
+
+  it('вложенный — с видом и родителем; счёт членов — только свои', async () => {
+    stand.seed();
+    const vera = { personId: VERA, voice: true, basis: 'дизайн' };
+    const school = stand.seedInside('школа', 'project');
+    expectOk(school.accept(vera, LEADER, T1));
+    stand.repo.seed(school.snapshot());
+
+    expect(expectOk(await list())).toMatchObject([
+      { name: 'u7-dev', kind: 'company', withVoice: 1 },
+      { name: 'школа', kind: 'project', parentId: POLIS, withVoice: 2 },
+    ]);
   });
 
   it('порядок — по дню регистрации, а не по месту в хранилище', async () => {

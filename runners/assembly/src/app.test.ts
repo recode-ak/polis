@@ -331,6 +331,7 @@ describe('App: путь людей в компании', () => {
       {
         polisId,
         name: 'u7-dev',
+        kind: 'company',
         since: T0,
         leader,
         withVoice: 1,
@@ -340,6 +341,8 @@ describe('App: путь людей в компании', () => {
     expect(await ask(GetPolisUcDef, { polisId })).toEqual({
       polisId,
       name: 'u7-dev',
+      kind: 'company',
+      inside: [],
       description: { text: 'Живём как полис', since: T0 },
       since: T0,
       leader,

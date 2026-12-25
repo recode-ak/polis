@@ -35,6 +35,8 @@ describe('polis({ companies }) — компания в памяти', () => {
     expect(polis).toStrictEqual({
       polisId: POLIS,
       name: 'Мастерская',
+      kind: 'company',
+      inside: [],
       since: TEST_NOW,
       leader: { personId: ANNA, name: 'Анна' },
       members: [

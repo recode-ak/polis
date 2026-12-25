@@ -4,14 +4,36 @@ import * as v from 'valibot';
 import { GetUsersByIdsUcDef } from '../../../user/contract';
 import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
-import { PolisFields, PolisState } from '../polis.state';
+import { PolisFields, PolisKindText, PolisState } from '../polis.state';
 
-/** Открыто всем, и гостю. Компанию называют идентификатором или именем. */
+const nested = v.pipe(
+  v.optional(F.boolean('Показать и людей вложенных компаний')),
+  v.description(
+    'Показать и людей вложенных компаний, и всё, что внутри них; нет — вложенная компания без людей и без своих вложенных',
+  ),
+);
+
+/** Член полиса, о котором спросили, и член вложенного — одного вида. */
+const Member = v.object({
+  person: PersonVo,
+  since: F.timestamp('вступления'),
+  voice: F.boolean('Есть голос'),
+  voiceSince: v.pipe(
+    v.optional(F.timestamp('получения голоса')),
+    v.description('С какого дня голос; нет — голоса нет'),
+  ),
+  organizerSince: v.pipe(
+    v.optional(F.timestamp('вступления в организаторы')),
+    v.description('С какого дня организатор; нет — не организатор'),
+  ),
+});
+
+/** Открыто всем, и гостю. Полис называют идентификатором или именем. */
 const GET_POLIS = {
   name: 'getPolis',
-  label: 'Компания',
+  label: 'Полис',
   description:
-    'Компания сейчас: руководитель, описание и путь к голосу с днём, с которого действуют, члены и день, с которого у них голос и с которого они организаторы. Организаторы ведут компанию наравне с руководителем, он среди них всегда. Описания или пути нет в ответе — компания их не записала. Находится и по прежнему имени.',
+    'Компания, проект-полис или отдел-полис сейчас: вид, внутри кого стоит, руководитель, описание и путь к голосу с днём, с которого действуют, члены и день, с которого у них голос и с которого они организаторы. Организаторы ведут полис наравне с руководителем, он среди них всегда. Описания или пути нет в ответе — полис их не записал. В `inside` — полисы внутри с их людьми, среди своих членов тех людей нет; вложенная компания — без людей, пока не спросили `nested`. По имени, и по прежнему, находится только компания, что стоит сама; полис внутри — по идентификатору.',
   type: 'query',
   aggregate: PolisArDef,
   callers: ['guest', 'user', 'system'],
@@ -19,14 +41,21 @@ const GET_POLIS = {
   policy: allowAll,
   input: v.union(
     [
-      actionInput({ polisId: PolisState.entries.uuid }),
-      actionInput({ name: PolisFields.name }),
+      actionInput({ polisId: PolisState.entries.uuid, nested }),
+      actionInput({ name: PolisFields.name, nested }),
     ],
     'Нужно одно из двух: идентификатор компании или имя',
   ),
   output: v.object({
     polisId: PolisState.entries.uuid,
     name: PolisFields.name,
+    kind: PolisKindText,
+    parent: v.pipe(
+      v.optional(
+        v.object({ polisId: PolisState.entries.uuid, name: PolisFields.name }),
+      ),
+      v.description('Внутри кого стоит, под нынешним именем; нет — стоит сам'),
+    ),
     description: v.pipe(
       v.optional(
         v.object({
@@ -34,7 +63,7 @@ const GET_POLIS = {
           since: F.timestamp('начала действия'),
         }),
       ),
-      v.description('Описание компании; нет — не записано'),
+      v.description('Описание полиса; нет — не записано'),
     ),
     since: F.timestamp('регистрации'),
     leader: PersonVo,
@@ -48,22 +77,25 @@ const GET_POLIS = {
       v.description('Как здесь получают голос; нет — не записано'),
     ),
     members: v.pipe(
+      v.array(Member),
+      v.description('Свои члены полиса, без людей вложенных'),
+    ),
+    inside: v.pipe(
       v.array(
         v.object({
-          person: PersonVo,
-          since: F.timestamp('вступления'),
-          voice: F.boolean('Есть голос'),
-          voiceSince: v.pipe(
-            v.optional(F.timestamp('получения голоса')),
-            v.description('С какого дня голос; нет — голоса нет'),
-          ),
-          organizerSince: v.pipe(
-            v.optional(F.timestamp('вступления в организаторы')),
-            v.description('С какого дня организатор; нет — не организатор'),
+          polisId: PolisState.entries.uuid,
+          name: PolisFields.name,
+          kind: PolisKindText,
+          parentId: F.uuid('полиса, внутри которого стоит'),
+          members: v.pipe(
+            v.optional(v.array(Member)),
+            v.description(
+              'Его члены; поля нет — это компания, а людей вложенных компаний не спрашивали',
+            ),
           ),
         }),
       ),
-      v.description('Члены компании'),
+      v.description('Полисы внутри на любой глубине: родитель раньше своих'),
     ),
   }),
   errors: [PolisErrors.NOT_FOUND],

@@ -101,6 +101,8 @@ export class ProjectUcStand {
       ok({
         polisId: POLIS,
         name: 'u7-dev',
+        kind: 'company',
+        inside: [],
         since: T0,
         leader: { personId: LEADER },
         members: ids.map((personId) => ({

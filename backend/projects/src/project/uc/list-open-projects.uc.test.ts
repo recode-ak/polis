@@ -26,7 +26,7 @@ let uc: ListOpenProjectsUc;
 beforeEach(() => {
   stand = new ProjectUcStand();
   uc = new ListOpenProjectsUc(stand.deps, stand.module);
-  const about = { since: T0, withVoice: 1, withoutVoice: 0 };
+  const about = { kind: 'company', since: T0, withVoice: 1, withoutVoice: 0 };
   const leader = { personId: LEADER };
   stand.polis.answer(ListPolisesUcDef, () =>
     ok([
