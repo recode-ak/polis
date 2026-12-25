@@ -26,7 +26,6 @@ export class ProjectProfile {
       due,
       firstDue: due,
       dueMoves: 0,
-      repos: [],
       state: 'open',
       closed: undefined,
     };
@@ -53,18 +52,6 @@ export class ProjectProfile {
       case 'managerAssigned':
         this.update({ managerId: record.managerId });
         break;
-      case 'repoConnected': {
-        const connected = { repo: record.repo, by, at };
-        this.update({ repos: [...this.current.repos, connected] });
-        break;
-      }
-      case 'repoDisconnected': {
-        const { repos } = this.current;
-        this.update({
-          repos: repos.filter(({ repo }) => repo !== record.repo),
-        });
-        break;
-      }
       case 'completed':
         this.update({ state: 'completed', closed: { by, at } });
         break;

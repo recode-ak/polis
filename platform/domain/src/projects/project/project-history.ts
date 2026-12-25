@@ -82,7 +82,6 @@ export class ProjectHistory {
       }
       case 'stageSplit':
       case 'stageRemoved':
-      case 'repoDisconnected':
       case 'stopped':
         return { ...record, reason: texts.words(record, 'reason') };
       case 'stageSubmitted':

@@ -9,7 +9,6 @@ import {
   LEADER,
   lastRecord,
   OLEG,
-  repo,
   submission,
   T0,
   T1,
@@ -29,8 +28,6 @@ const change = (project: ProjectAr, said: object, at = T1) =>
 
 const assign = (project: ProjectAr, managerId: string, at = T1) =>
   project.assignManager({ managerId, reason }, LEADER, at);
-
-const POLIS_REPO = 'github.com/recode-ak/polis';
 
 /** Переносы срока проекта: в нём самом и в списке. */
 const moves = (project: ProjectAr) => [
@@ -205,16 +202,12 @@ describe('ProjectAr.changeDetails', () => {
     },
   );
 
-  it('ведущий, репозиторий, выполнение — счёт переносов прежний', () => {
+  it('ведущий, выполнение — счёт переносов прежний', () => {
     const project = allAccepted(before);
-    const address = repo(POLIS_REPO);
     expectOk(change(project, { due: '2027-07-01' }));
     expectOk(change(project, { due: before.due }));
     const acts = {
       ведущий: () => assign(project, OLEG, T4),
-      подключён: () => project.connectRepo(address, OLEG, T4),
-      отключён: () =>
-        project.disconnectRepo({ repo: address, reason }, LEADER, T4),
       выполнен: () => project.complete(LEADER, T4),
     };
     for (const [name, act] of Object.entries(acts)) {
@@ -239,14 +232,11 @@ describe('ProjectAr.changeDetails', () => {
     expect([dueMoves, progress.dueMoves]).toEqual([0, 1]);
   });
 
-  it('правка проекта, смена ведущего и репозитории — не ход и не перенос', () => {
+  it('правка проекта и смена ведущего — не ход и не перенос', () => {
     const project = withFirst('accepted', before);
     const { lastMoveAt, lastAcceptedAt, progress } = project.details();
-    const address = repo(POLIS_REPO);
     expectOk(change(project, { name: 'polis', due: '2027-07-01' }, T4));
     expectOk(assign(project, OLEG, T4));
-    expectOk(project.connectRepo(address, OLEG, T4));
-    expectOk(project.disconnectRepo({ repo: address, reason }, LEADER, T4));
     expect(project.details()).toMatchObject({
       lastMoveAt,
       lastAcceptedAt,
@@ -337,97 +327,8 @@ describe('ProjectAr.assignManager', () => {
   });
 });
 
-describe('репозитории проекта', () => {
-  const connect = (project: ProjectAr, said: string, by = VERA, at = T1) =>
-    project.connectRepo(repo(said), by, at);
-  const disconnect = (project: ProjectAr, said: string) =>
-    project.disconnectRepo({ repo: repo(said), reason }, LEADER, T2);
-
-  it('кто подключил и когда — у каждого свои; адрес — в одном виде', () => {
-    const project = create();
-    expect(project.details().repos).toEqual([]);
-
-    expectOk(connect(project, 'git@github.com:Recode-AK/Polis.git', OLEG));
-    expectOk(connect(project, 'gitlab.com/team/app', LEADER, T2));
-
-    expect(project.details().repos).toEqual([
-      { repo: POLIS_REPO, by: OLEG, at: T1 },
-      { repo: 'gitlab.com/team/app', by: LEADER, at: T2 },
-    ]);
-    expect(project.pullEvents()).toEqual([]);
-  });
-
-  it('ведущего сменили — подключившим остаётся прежний', () => {
-    const project = create();
-    expectOk(connect(project, POLIS_REPO));
-
-    expectOk(assign(project, OLEG, T2));
-
-    expect(project.details().repos).toEqual([
-      { repo: POLIS_REPO, by: VERA, at: T1 },
-    ]);
-  });
-
-  it('уже подключён, хоть и записан иначе, — PROJECT_NOTHING_CHANGED', () => {
-    const project = create();
-    expectOk(connect(project, POLIS_REPO));
-    const again = connect(project, `https://${POLIS_REPO}`);
-    expectErr(again, 'PROJECT_NOTHING_CHANGED');
-    expectUntouched(project, 2);
-  });
-
-  it('отключили другим написанием — нет только его; подключили снова — новый день', () => {
-    const project = create();
-    expectOk(connect(project, POLIS_REPO));
-    expectOk(connect(project, 'gitlab.com/team/app'));
-
-    expectOk(disconnect(project, `https://${POLIS_REPO}.git`));
-
-    expect(lastRecord(project)).toEqual({
-      kind: 'repoDisconnected',
-      no: 4,
-      at: T2,
-      by: LEADER,
-      repo: POLIS_REPO,
-      reason,
-    });
-    const other = { repo: 'gitlab.com/team/app', by: VERA, at: T1 };
-    expect(project.details().repos).toEqual([other]);
-
-    expectOk(connect(project, POLIS_REPO, OLEG, T3));
-    expect(project.details().repos).toEqual([
-      other,
-      { repo: POLIS_REPO, by: OLEG, at: T3 },
-    ]);
-  });
-
-  it('не подключён или уже отключён — PROJECT_REPO_NOT_CONNECTED', () => {
-    const project = create();
-    const missing = expectErr(
-      disconnect(project, POLIS_REPO),
-      'PROJECT_REPO_NOT_CONNECTED',
-    );
-    expect(missing.payload).toEqual({ repo: POLIS_REPO });
-    expectOk(connect(project, POLIS_REPO));
-    expectOk(disconnect(project, POLIS_REPO));
-    expectErr(disconnect(project, POLIS_REPO), 'PROJECT_REPO_NOT_CONNECTED');
-    expectUntouched(project, 3);
-  });
-
-  it('occupies: подключён к открытому — да; отключён или другой — нет', () => {
-    const project = create();
-    const address = repo(POLIS_REPO);
-    expect(project.occupies(address)).toBe(false);
-    expectOk(connect(project, POLIS_REPO));
-    expect(project.occupies(address)).toBe(true);
-    expect(project.occupies(repo('gitlab.com/team/app'))).toBe(false);
-    expectOk(disconnect(project, POLIS_REPO));
-    expect(project.occupies(address)).toBe(false);
-  });
-});
-
 describe('ProjectAr.summary', () => {
-  it('то же, что у проекта, и ближайший срок; стадий и репозиториев нет', () => {
+  it('то же, что у проекта, и ближайший срок; стадий нет', () => {
     const project = withDue('2027-02-15');
     const { nextDue, ...summary } = project.summary();
     const details = project.details();

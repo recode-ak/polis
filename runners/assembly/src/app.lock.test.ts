@@ -151,12 +151,6 @@ describe('два действия разом', () => {
       name,
       reason: 'Уточнили',
     });
-  const connect = (at: number) =>
-    act(app, ProjectsModuleDef, 'connectRepo', {
-      projectId: projects[at],
-      repo: 'https://github.com/recode-ak/polis',
-    });
-
   it.each([
     [
       'одно имя, две регистрации',
@@ -177,11 +171,6 @@ describe('два действия разом', () => {
       'одно имя, заведение и правка проекта',
       () => [create('Касса'), change('Касса')],
       'PROJECT_NAME_TAKEN',
-    ],
-    [
-      'один репозиторий у двух проектов',
-      () => [connect(0), connect(1)],
-      'PROJECT_REPO_TAKEN',
     ],
   ] as const)(
     '%s — прошло одно, другому отказ правила',

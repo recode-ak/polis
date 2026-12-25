@@ -2,7 +2,6 @@ import { DomainRuleDef, ok, type ReadonlyAr, RulesDef } from 'dmg-core';
 import type { ProjectAr } from './project.ar';
 import { ProjectErrors } from './project.errors';
 import type { CompanyCtx } from './project.policy';
-import type { RepoAddress } from './repo-address';
 
 /** Имя, которое хотят взять, и остальные проекты той же компании. */
 export type ProjectNameCtx = {
@@ -38,30 +37,10 @@ const managerIsMember = DomainRuleDef.define({
       : ProjectErrors.MANAGER_NOT_MEMBER.err({ managerId }),
 });
 
-/** Репозиторий, который хотят подключить, и остальные проекты всех компаний. */
-export type RepoCtx = {
-  readonly repo: RepoAddress;
-  readonly others: readonly ReadonlyAr<ProjectAr>[];
-};
-
-const repoFree = DomainRuleDef.define({
-  name: 'repoFree',
-  label: 'Репозиторий свободен',
-  description:
-    'Репозитория нет ни у одного другого открытого проекта, какой бы компании он ни был. Отключённый и репозиторий закрытого проекта свободны.',
-  error: ProjectErrors.REPO_TAKEN,
-  check: ({ repo, others }: RepoCtx) => {
-    const holder = others.find((project) => project.occupies(repo));
-    if (!holder) return ok();
-    const { uuid: projectId, name } = holder;
-    return ProjectErrors.REPO_TAKEN.err({ repo: repo.text, projectId, name });
-  },
-});
-
 export const ProjectRules = RulesDef.define({
   name: 'project',
   label: 'Правила проектов',
   description:
     'Допустимость действий при нынешних проектах и составе компании.',
-  rules: { managerIsMember, nameFree, repoFree },
+  rules: { managerIsMember, nameFree },
 });

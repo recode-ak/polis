@@ -5,7 +5,6 @@ import {
   create,
   LEADER,
   OLEG,
-  repo,
   stageInput,
   submission,
   T0,
@@ -199,14 +198,6 @@ describe('ProjectAr.history: исправленные слова у записи
     p.assignManager({ managerId: OLEG, reason }, LEADER, T3),
   );
   const stopped = affair((p) => p.stop(reason, LEADER, T3));
-  const disconnected = () => {
-    const project = create();
-    const address = repo('github.com/recode-ak/polis');
-    expectOk(project.connectRepo(address, VERA, T2));
-    const input = { repo: address, reason };
-    expectOk(project.disconnectRepo(input, VERA, T3));
-    return project;
-  };
   const submitted = () => withFirst('submitted');
   const accepted = () => withFirst('accepted');
 
@@ -217,7 +208,6 @@ describe('ProjectAr.history: исправленные слова у записи
     ['причина удаления', removed, 4, 'reason', reason, T3],
     ['причина правки проекта', renamed, 2, 'reason', reason, T3],
     ['причина смены ведущего', handed, 2, 'reason', reason, T3],
-    ['причина отключения', disconnected, 3, 'reason', reason, T3],
     ['причина остановки', stopped, 2, 'reason', reason, T3],
     ['что готово в сдаче', submitted, 5, 'ready', ready, T2],
     ['где посмотреть сдачу', submitted, 5, 'where', where, T2],
@@ -317,26 +307,13 @@ describe('ProjectAr.history: дела проекта', () => {
     expect(project.history(T2)).toMatchObject([{ was: { managerId: OLEG } }]);
   });
 
-  it('репозиторий подключили и отключили, проект выполнен', () => {
+  it('проект выполнен', () => {
     const project = withFirst('accepted');
     expectOk(project.removeStage({ stage: 2, reason }, VERA, T3));
-    const address = repo('https://github.com/Recode-AK/polis.git');
-    expectOk(project.connectRepo(address, VERA, T4));
-    expectOk(project.disconnectRepo({ repo: address, reason }, LEADER, T4));
     expectOk(project.complete(LEADER, T4));
 
-    const text = 'github.com/recode-ak/polis';
     expect(project.history(T4)).toEqual([
-      { kind: 'repoConnected', no: 8, at: T4, by: VERA, repo: text },
-      {
-        kind: 'repoDisconnected',
-        no: 9,
-        at: T4,
-        by: LEADER,
-        repo: text,
-        reason: { text: reason, at: T4 },
-      },
-      { kind: 'completed', no: 10, at: T4, by: LEADER },
+      { kind: 'completed', no: 8, at: T4, by: LEADER },
     ]);
   });
 });

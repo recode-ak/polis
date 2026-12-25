@@ -86,28 +86,6 @@ const ManagerAssignedVo = v.strictObject({
   reason,
 });
 
-/** Адрес — в одном виде: его даёт `RepoAddress`. */
-const repo = TextFields.line('Репозиторий');
-
-const RepoConnectedVo = v.strictObject({
-  kind: v.pipe(
-    v.literal('repoConnected'),
-    v.description('Вид: репозиторий подключён'),
-  ),
-  ...RecordFields,
-  repo,
-});
-
-const RepoDisconnectedVo = v.strictObject({
-  kind: v.pipe(
-    v.literal('repoDisconnected'),
-    v.description('Вид: репозиторий отключён'),
-  ),
-  ...RecordFields,
-  repo,
-  reason,
-});
-
 /** Закрыт насовсем: после этой записи — только исправления слов. */
 const CompletedVo = v.strictObject({
   kind: v.pipe(v.literal('completed'), v.description('Вид: проект выполнен')),
@@ -265,8 +243,6 @@ export const ProjectRecords = {
   stageSubmitted: StageSubmittedVo,
   stageAccepted: StageAcceptedVo,
   stageReturned: StageReturnedVo,
-  repoConnected: RepoConnectedVo,
-  repoDisconnected: RepoDisconnectedVo,
   completed: CompletedVo,
   stopped: StoppedVo,
   wordsCorrected: WordsCorrectedVo,
@@ -285,8 +261,6 @@ const ProjectRecordVo = v.variant('kind', [
   StageSubmittedVo,
   StageAcceptedVo,
   StageReturnedVo,
-  RepoConnectedVo,
-  RepoDisconnectedVo,
   CompletedVo,
   StoppedVo,
   WordsCorrectedVo,
@@ -327,7 +301,6 @@ export const ProjectFields = {
   newResult: ChangedVo.entries.result,
   newCustomer: ChangedVo.entries.customer,
   newDue: ChangedVo.entries.due,
-  repo,
   reason,
 };
 

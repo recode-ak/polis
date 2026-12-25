@@ -8,11 +8,8 @@ import { AssignManagerUc } from './project/uc/assign-manager.uc';
 import { ChangeProjectUc } from './project/uc/change-project.uc';
 import { ChangeStageUc } from './project/uc/change-stage.uc';
 import { CompleteProjectUc } from './project/uc/complete-project.uc';
-import { ConnectRepoUc } from './project/uc/connect-repo.uc';
 import { CorrectWordsUc } from './project/uc/correct-words.uc';
 import { CreateProjectUc } from './project/uc/create-project.uc';
-import { DisconnectRepoUc } from './project/uc/disconnect-repo.uc';
-import { FindProjectsByReposUc } from './project/uc/find-projects-by-repos.uc';
 import { GetProjectUc } from './project/uc/get-project.uc';
 import { GetProjectHistoryUc } from './project/uc/get-project-history.uc';
 import { ListOpenProjectsUc } from './project/uc/list-open-projects.uc';
@@ -38,8 +35,6 @@ export const projectsMap = {
     createProject: CreateProjectUc,
     changeProject: ChangeProjectUc,
     assignManager: AssignManagerUc,
-    connectRepo: ConnectRepoUc,
-    disconnectRepo: DisconnectRepoUc,
     completeProject: CompleteProjectUc,
     stopProject: StopProjectUc,
     addStage: AddStageUc,
@@ -55,7 +50,6 @@ export const projectsMap = {
     listProjects: ListProjectsUc,
     getProject: GetProjectUc,
     getProjectHistory: GetProjectHistoryUc,
-    findProjectsByRepos: FindProjectsByReposUc,
     listOpenProjects: ListOpenProjectsUc,
     // gen:defs:useCases
   },

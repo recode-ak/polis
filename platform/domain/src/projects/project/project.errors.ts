@@ -32,29 +32,6 @@ export const ProjectErrors = ErrorDef.define('PROJECT', {
       total: F.int('Сколько стадий в плане'),
     }),
   },
-  REPO_ADDRESS_INVALID: {
-    kind: 'validation',
-    label: 'Адрес репозитория не разобрать',
-    description:
-      'Нужен адрес вида github.com/компания/репозиторий; подходят и https://…, ssh://…, git@хост:путь. Логин, пароль, токен, «?», «#» и псевдоним хоста не подходят; у github.com — ровно владелец и репозиторий.',
-  },
-  REPO_TAKEN: {
-    kind: 'conflict',
-    label: 'Репозиторий уже у другого проекта',
-    description:
-      'Репозиторий подключён к другому открытому проекту этой или другой компании. Освободится, когда его там отключат или проект закроют.',
-    payload: v.object({
-      repo: ProjectFields.repo,
-      projectId: F.uuid('проекта, у которого репозиторий'),
-      name: ProjectFields.name,
-    }),
-  },
-  REPO_NOT_CONNECTED: {
-    kind: 'not_found',
-    label: 'Такого репозитория у проекта нет',
-    description: 'Репозиторий к проекту не подключали или уже отключили.',
-    payload: v.object({ repo: ProjectFields.repo }),
-  },
   NAME_TAKEN: {
     kind: 'conflict',
     label: 'Имя занято',
@@ -98,7 +75,7 @@ export const ProjectErrors = ErrorDef.define('PROJECT', {
     kind: 'conflict',
     label: 'У этой записи нет таких слов',
     description:
-      'Исправлять нечего: причина есть у перемены плана или проекта, у смены ведущего, отключения репозитория и остановки, «что готово» и «где посмотреть» — у сдачи, слова — у приёмки и возврата. Исправление исправляют в той же записи, что и в первый раз.',
+      'Исправлять нечего: причина есть у перемены плана или проекта, у смены ведущего и остановки, «что готово» и «где посмотреть» — у сдачи, слова — у приёмки и возврата. Исправление исправляют в той же записи, что и в первый раз.',
     payload: v.object({
       record: WordsFields.record,
       field: WordsFields.field,
