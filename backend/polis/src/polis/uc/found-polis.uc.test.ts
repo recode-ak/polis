@@ -147,10 +147,20 @@ describe('FoundPolisUc', () => {
 
   it('кого-то из названных сервис людей не знает — POLIS_PERSON_UNKNOWN', async () => {
     stand.seedOrganized();
-    const res = await found({ organizerIds: [OLEG, LEADER, OLEG] });
-    expect(expectErr(res, 'POLIS_PERSON_UNKNOWN').payload).toEqual({
-      personIds: [OLEG],
-    });
+    for (const input of [
+      { leaderId: OLEG },
+      { organizerIds: [OLEG, LEADER, OLEG] },
+    ]) {
+      const error = expectErr(await found(input), 'POLIS_PERSON_UNKNOWN');
+      expect(error.payload).toEqual({ personIds: [OLEG] });
+    }
+    stand.expectNothingWritten();
+  });
+
+  it('сервис людей молчит — SERVICE_UNAVAILABLE, полиса нет', async () => {
+    stand.seedOrganized();
+    stand.silence();
+    expectErr(await found(), 'SERVICE_UNAVAILABLE');
     stand.expectNothingWritten();
   });
 });
