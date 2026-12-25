@@ -9,7 +9,6 @@ export {
   ExternalChangeStageUcDef as ChangeStageUcDef,
   ExternalCompleteProjectUcDef as CompleteProjectUcDef,
   ExternalCreateProjectUcDef as CreateProjectUcDef,
-  ExternalGetProjectHistoryUcDef as GetProjectHistoryUcDef,
   ExternalGetProjectUcDef as GetProjectUcDef,
   ExternalListProjectsUcDef as ListProjectsUcDef,
   ExternalMoveStageDueUcDef as MoveStageDueUcDef,

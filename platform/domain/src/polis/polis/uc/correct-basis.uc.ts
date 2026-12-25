@@ -3,6 +3,7 @@ import { UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
+import { PolisEvents } from '../polis.events';
 import { PolisPolicy } from '../polis.policy';
 import { PolisFields, PolisState } from '../polis.state';
 
@@ -15,7 +16,7 @@ export const CorrectBasisUcDef = UseCaseDef.define({
   name: 'correctBasis',
   label: 'Исправить основание',
   description:
-    'Меняет слова основания в своей записи: чужое не исправить, даже организатору. Вид и предел — как у самой записи: в одну строку до 500 знаков, у смены руководителя — в несколько строк до 4000. Прежние слова и день исправления остаются в истории и видны всем.',
+    'Меняет слова основания в своей записи: чужое не исправить, даже организатору. Вид и предел — как у самой записи: в одну строку до 500 знаков, у смены руководителя — в несколько строк до 4000. Прежние слова остаются в истории и видны всем, а само исправление — ещё одна запись: кто, когда, что было.',
   type: 'command',
   aggregate: PolisArDef,
   callers: ['user', 'system'],
@@ -35,5 +36,5 @@ export const CorrectBasisUcDef = UseCaseDef.define({
     PolisErrors.BASIS_ABSENT,
     PolisErrors.BASIS_SAME,
   ],
-  emits: [],
+  emits: [PolisEvents.wordsCorrected],
 });

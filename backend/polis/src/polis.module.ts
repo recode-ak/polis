@@ -1,3 +1,4 @@
+import type { RecordLog } from '@polis/be-app';
 import { PolisModuleDef } from '@polis/domain/polis';
 import type { Identified } from 'dmg-core';
 import { type ModuleDeps, ModuleFromDef, type ModuleMap } from 'dmg-core/app';
@@ -9,7 +10,6 @@ import { CorrectBasisUc } from './polis/uc/correct-basis.uc';
 import { DescribePolisUc } from './polis/uc/describe-polis.uc';
 import { ExcludeMemberUc } from './polis/uc/exclude-member.uc';
 import { GetPolisUc } from './polis/uc/get-polis.uc';
-import { GetPolisHistoryUc } from './polis/uc/get-polis-history.uc';
 import { GrantVoiceUc } from './polis/uc/grant-voice.uc';
 import { LeavePolisUc } from './polis/uc/leave-polis.uc';
 import { ListPolisesUc } from './polis/uc/list-polises.uc';
@@ -20,9 +20,10 @@ import { RevokeVoiceUc } from './polis/uc/revoke-voice.uc';
 import { SetVoicePathUc } from './polis/uc/set-voice-path.uc';
 // gen:defs:imports
 
-/** Резолвер модуля: зависимости фреймворка (`ModuleDeps`) + репозитории. */
+/** Резолвер модуля: зависимости фреймворка (`ModuleDeps`), репозитории и события. */
 export type PolisDeps = ModuleDeps & {
   readonly polisRepo: PolisRepo;
+  readonly records: RecordLog;
   // gen:deps
 };
 
@@ -44,7 +45,6 @@ export const polisMap = {
     correctBasis: CorrectBasisUc,
     listPolises: ListPolisesUc,
     getPolis: GetPolisUc,
-    getPolisHistory: GetPolisHistoryUc,
     // gen:defs:useCases
   },
   reactions: {

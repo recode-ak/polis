@@ -1,4 +1,5 @@
 import type { CompanyExample } from '@polis/be-polis';
+import { ExternalHistoryModuleDef } from '@polis/domain/history/contract';
 import { ExternalLaborModuleDef } from '@polis/domain/labor/contract';
 import { ExternalPolisModuleDef } from '@polis/domain/polis/contract';
 import { ExternalProjectsModuleDef } from '@polis/domain/projects/contract';
@@ -71,6 +72,13 @@ export function labor<U extends Identified>(
   source: OpenPolisSource,
 ): ModuleFactory<U> {
   return external(ExternalLaborModuleDef, source);
+}
+
+/** Модуль «История» — так же: что менялось в компании или проекте. */
+export function history<U extends Identified>(
+  source: OpenPolisSource,
+): ModuleFactory<U> {
+  return external(ExternalHistoryModuleDef, source);
 }
 
 function external<M extends AnyModuleDef, U extends Identified>(

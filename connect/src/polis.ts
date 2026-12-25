@@ -6,7 +6,6 @@ export {
   DescribePolisUcDef,
   ExcludeMemberUcDef,
   ExternalAcceptMemberUcDef as AcceptMemberUcDef,
-  ExternalGetPolisHistoryUcDef as GetPolisHistoryUcDef,
   ExternalGetPolisUcDef as GetPolisUcDef,
   ExternalListPolisesUcDef as ListPolisesUcDef,
   ExternalPolisModuleDef as PolisModuleDef,

@@ -1,11 +1,13 @@
 /**
  * Контракт модуля projects (D-45) — вход для остального кода: паспорт модуля,
- * Def внешних операций и ошибки. Ar, Policy, ArDef и схемы entity сюда не
- * входят.
+ * Def внешних операций, события и ошибки. Ar, Policy, ArDef и схемы entity
+ * сюда не входят.
  */
 
 /** Кто: транспорт. Зачем: ветвление по коду отказа. */
 export { ProjectErrors } from './project/project.errors';
+/** Кто: «История». Зачем: записи проекта — это его события. */
+export { ProjectEvents } from './project/project.events';
 /** Кто: транспорт, процесс `stage-acceptance`; `External…` — другие приложения. Зачем: принять стадию. */
 export {
   AcceptStageUcDef,
@@ -48,11 +50,6 @@ export {
   ExternalGetProjectUcDef,
   GetProjectUcDef,
 } from './project/uc/get-project.uc';
-/** Кто: транспорт; `External…` — другие приложения. Зачем: что менялось в проекте. */
-export {
-  ExternalGetProjectHistoryUcDef,
-  GetProjectHistoryUcDef,
-} from './project/uc/get-project-history.uc';
 export { ListOpenProjectsUcDef } from './project/uc/list-open-projects.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: проекты компании. */
 export {

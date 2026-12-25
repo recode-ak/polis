@@ -1,4 +1,4 @@
-import { actionInput, PersonVo } from '@polis/kernel';
+import { actionInput, PersonVo, wordsVo } from '@polis/kernel';
 import { allowAll, F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
@@ -10,10 +10,10 @@ import {
   ProjectFields,
   ProjectState,
   StageFields,
+  StagePromise,
   StageState,
 } from '../project.state';
 import { ProjectSummaryFields } from '../project-summary';
-import { wordsVo } from '../project-texts';
 
 const SubmissionVo = v.object({
   by: v.pipe(PersonVo, v.description('Кто сдал')),
@@ -34,28 +34,6 @@ const AcceptanceVo = v.object({
   ),
   customer: StageFields.acceptedFor,
 });
-
-/** Что обещает стадия: и та, что в плане, и ушедшая. */
-const promise = {
-  stage: StageFields.stage,
-  name: StageFields.name,
-  result: StageFields.result,
-  check: StageFields.check,
-  due: StageFields.due,
-  firstDue: v.pipe(
-    StageFields.due,
-    v.description(
-      'Первый названный срок, у части — от разделённой; остаётся, даже когда срок сняли; нет — срок не называли',
-    ),
-  ),
-  changedAt: v.pipe(
-    v.optional(F.timestamp('последней правки текста')),
-    v.description(
-      'Когда правили имя, обещанное или проверку; нет — не правили',
-    ),
-  ),
-  splitFrom: StageFields.splitFrom,
-};
 
 const StartVo = v.object({
   by: v.pipe(PersonVo, v.description('Кто начал')),
@@ -86,7 +64,7 @@ const path = {
 };
 
 const StageVo = v.object({
-  ...promise,
+  ...StagePromise,
   ...path,
   state: StageState,
   submission: v.pipe(
@@ -102,7 +80,7 @@ const StageVo = v.object({
 });
 
 const DroppedVo = v.object({
-  ...promise,
+  ...StagePromise,
   ...path,
   state: F.picklist(['removed', 'split'], 'Убрана или разделена на части'),
   by: v.pipe(PersonVo, v.description('Кто убрал или разделил')),

@@ -9,6 +9,7 @@
     "@polis/be-projects": "file:./backend/projects",
     "@polis/be-artifacts": "file:./backend/artifacts",
     "@polis/be-labor": "file:./backend/labor",
+    "@polis/be-history": "file:./backend/history",
     "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.2"
   },
   "peerDependencies": {
@@ -23,7 +24,7 @@
     "typescript": "^7.0.2",
     "@types/bun": "latest"
   },
-  "version": "0.6.0",
+  "version": "0.7.0",
   "type": "module",
   "workspaces": [
     "platform/*",
@@ -35,6 +36,7 @@
     "./polis": "./connect/src/polis.ts",
     "./projects": "./connect/src/projects.ts",
     "./labor": "./connect/src/labor.ts",
+    "./history": "./connect/src/history.ts",
     "./connect": "./connect/src/index.ts"
   },
   "files": [
@@ -46,6 +48,7 @@
     "platform/domain/src/projects",
     "platform/domain/src/artifacts",
     "platform/domain/src/labor",
+    "platform/domain/src/history",
     "platform/domain/package.json",
     "backend/app/src",
     "backend/app/package.json",
@@ -57,6 +60,8 @@
     "backend/artifacts/package.json",
     "backend/labor/src",
     "backend/labor/package.json",
+    "backend/history/src",
+    "backend/history/package.json",
     "docs/guides/connect.md",
     "docs/guides/connect-actions.md",
     "CHANGELOG.md",

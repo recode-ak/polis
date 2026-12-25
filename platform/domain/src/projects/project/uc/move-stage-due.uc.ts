@@ -4,6 +4,7 @@ import * as v from 'valibot';
 import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
+import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
 import { ProjectState, StageFields, StageInputFields } from '../project.state';
 
@@ -33,7 +34,7 @@ const MOVE_STAGE_DUE = {
     ProjectErrors.NOTHING_CHANGED,
     ProjectErrors.REASON_REQUIRED,
   ],
-  emits: [],
+  emits: [ProjectEvents.stageDueMoved],
 } as const;
 
 export const MoveStageDueUcDef = UseCaseDef.define({

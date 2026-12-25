@@ -1,11 +1,12 @@
+import type { ObjectRecord } from '@polis/kernel';
 import { PolicyDef, type ReadonlyAr, Rule } from 'dmg-core';
 import type { PolisAr } from './polis.ar';
 
 /** Контекст прав: компания, над которой действие. */
 export type PolisCtx = { readonly polis: ReadonlyAr<PolisAr> };
 
-/** Контекст права исправить: ещё и номер записи. */
-export type PolisRecordCtx = PolisCtx & { readonly record: number };
+/** Контекст права исправить: чья запись. */
+export type PolisRecordCtx = { readonly record: Pick<ObjectRecord, 'by'> };
 
 export const PolisPolicy = PolicyDef.define({
   name: 'polis',
@@ -33,10 +34,8 @@ export const PolisPolicy = PolicyDef.define({
       name: 'canCorrect',
       label: 'Автор записи',
       denyMessage: 'Исправить можно только своё основание.',
-      check: (
-        subject: { readonly uuid: string },
-        { polis, record }: PolisRecordCtx,
-      ) => polis.isRecordedBy(record, subject.uuid),
+      check: (subject: { readonly uuid: string }, { record }: PolisRecordCtx) =>
+        record.by === subject.uuid,
     }),
   },
 });

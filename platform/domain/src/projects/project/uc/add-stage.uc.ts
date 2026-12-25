@@ -4,6 +4,7 @@ import * as v from 'valibot';
 import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
+import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
 import { ProjectState, StageFields, StageInputFields } from '../project.state';
 
@@ -32,7 +33,7 @@ const ADD_STAGE = {
     ProjectErrors.CLOSED,
     ProjectErrors.STAGE_NOT_FOUND,
   ],
-  emits: [],
+  emits: [ProjectEvents.stageAdded],
 } as const;
 
 export const AddStageUcDef = UseCaseDef.define({

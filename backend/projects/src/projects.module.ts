@@ -1,3 +1,4 @@
+import type { RecordLog } from '@polis/be-app';
 import { ProjectsModuleDef } from '@polis/domain/projects';
 import type { Identified } from 'dmg-core';
 import { type ModuleDeps, ModuleFromDef, type ModuleMap } from 'dmg-core/app';
@@ -11,7 +12,6 @@ import { CompleteProjectUc } from './project/uc/complete-project.uc';
 import { CorrectWordsUc } from './project/uc/correct-words.uc';
 import { CreateProjectUc } from './project/uc/create-project.uc';
 import { GetProjectUc } from './project/uc/get-project.uc';
-import { GetProjectHistoryUc } from './project/uc/get-project-history.uc';
 import { ListOpenProjectsUc } from './project/uc/list-open-projects.uc';
 import { ListProjectsUc } from './project/uc/list-projects.uc';
 import { MoveStageDueUc } from './project/uc/move-stage-due.uc';
@@ -23,9 +23,10 @@ import { StopProjectUc } from './project/uc/stop-project.uc';
 import { SubmitStageUc } from './project/uc/submit-stage.uc';
 // gen:defs:imports
 
-/** Резолвер модуля: зависимости фреймворка (`ModuleDeps`) + репозитории. */
+/** Резолвер модуля: зависимости фреймворка (`ModuleDeps`), репозитории и события. */
 export type ProjectsDeps = ModuleDeps & {
   readonly projectRepo: ProjectRepo;
+  readonly records: RecordLog;
   // gen:deps
 };
 
@@ -49,7 +50,6 @@ export const projectsMap = {
     correctWords: CorrectWordsUc,
     listProjects: ListProjectsUc,
     getProject: GetProjectUc,
-    getProjectHistory: GetProjectHistoryUc,
     listOpenProjects: ListOpenProjectsUc,
     // gen:defs:useCases
   },

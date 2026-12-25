@@ -3,6 +3,7 @@ import { UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
+import { PolisEvents } from '../polis.events';
 import { PolisPolicy } from '../polis.policy';
 import { PolisInputFields, PolisState } from '../polis.state';
 
@@ -22,5 +23,5 @@ export const DescribePolisUcDef = UseCaseDef.define({
   }),
   output: v.object({}),
   errors: [PolisErrors.NOT_FOUND, PolisErrors.DESCRIPTION_SAME],
-  emits: [],
+  emits: [PolisEvents.described],
 });
