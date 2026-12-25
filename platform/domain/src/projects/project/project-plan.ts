@@ -1,219 +1,177 @@
-import { RecordWords } from '@polis/kernel';
+import type { Words } from '@polis/kernel';
 import type { Timestamp } from 'dmg-core';
+import type { AddStage, NextDue, ProjectProgress } from './project.ar.types';
 import type {
-  DroppedStage,
-  NextDue,
-  ProjectProgress,
-  ProjectStage,
-  StageAcceptance,
-  StageReturn,
-} from './project.ar.types';
-import type { ProjectRecordVo, RecordOf, StageState } from './project.state';
+  DroppedStageVo,
+  ProjectState,
+  StageState,
+  StageVo,
+  WordsField,
+} from './project.state';
 
-/** Запись о стадии: о какой и когда. */
-type StageMark = { readonly stage: number; readonly at: Timestamp };
+/** Срок проекта или стадии: нынешний и первый названный. */
+type Dues = { due?: string; firstDue?: string };
 
-/** План проекта по его записям: стадии по порядку, ход по ним и перемены. */
+/** Сказанное в записи: её номер и слова, какие в ней есть. */
+type Said = { readonly record: number } & { [F in WordsField]?: Words };
+
+/** Новая стадия; у части разделённой — из какой она. */
+type NewStage = AddStage & { readonly splitFrom?: number };
+
+const defined = <T>(list: readonly (T | undefined)[]): T[] =>
+  list.filter((one) => one !== undefined);
+
+/** Самый поздний из дней; ни одного — `undefined`. */
+const latest = (days: readonly Timestamp[]): Timestamp | undefined =>
+  days.length > 0 ? Math.max(...days) : undefined;
+
+/**
+ * Новый срок. Назвать впервые — не перенос; снять названный — перенос.
+ * Возвращает, сколько переносов прибавилось.
+ */
+export function moveDue(of: Dues, due: string | null): number {
+  const moves = of.firstDue === undefined ? 0 : 1;
+  of.due = due ?? undefined;
+  of.firstDue ??= of.due;
+  return moves;
+}
+
+/**
+ * План проекта — стадии и ушедшие из него: что из них следует и как они
+ * меняются. Меняют черновик состояния, а не сам проект.
+ */
 export class ProjectPlan {
-  private list: readonly ProjectStage[] = [];
-  private gone: readonly DroppedStage[] = [];
-  private movedAt: Timestamp | undefined;
-  private acceptedAt: Timestamp | undefined;
-  private begun = false;
-  private addedAfterStart = 0;
-  private dueMoves = 0;
-
-  /** План пустой; `texts` — слова тех записей, что к нему применят. */
-  constructor(private readonly texts: RecordWords) {}
-
-  /** План после всех записей. */
-  static of(records: readonly ProjectRecordVo[]): ProjectPlan {
-    const plan = new ProjectPlan(new RecordWords(records));
-    for (const record of records) plan.apply(record);
-    return plan;
-  }
-
-  /** Стадия плана по номеру; ушедшей из плана здесь нет. */
-  stage(no: number): ProjectStage | undefined {
-    return this.list.find(({ stage }) => stage === no);
-  }
-
-  /** Номер стадии, которая идёт следом; у последней — `undefined`. */
-  nextTo(no: number): number | undefined {
-    const place = this.list.findIndex(({ stage }) => stage === no);
-    return this.list[place + 1]?.stage;
-  }
-
-  /** Стадии в том порядке, в котором их делают. */
-  stages(): readonly ProjectStage[] {
-    return this.list;
-  }
-
-  /** Убранные и разделённые, в порядке ухода из плана. */
-  dropped(): readonly DroppedStage[] {
-    return this.gone;
-  }
+  constructor(private readonly state: ProjectState) {}
 
   /** Сколько стадий в каждом состоянии и сколько было перемен плана. */
   progress(): ProjectProgress {
     return {
       accepted: this.count('accepted'),
-      total: this.list.length,
+      total: this.state.stages.length,
       submitted: this.count('submitted'),
       started: this.count('started'),
-      addedAfterStart: this.addedAfterStart,
-      removed: this.countGone('removed'),
-      split: this.countGone('split'),
-      dueMoves: this.dueMoves,
+      addedAfterStart: this.state.addedAfterStart,
+      removed: this.countDropped('removed'),
+      split: this.countDropped('split'),
+      dueMoves: this.state.stageDueMoves,
     };
   }
 
-  /** День последнего хода: начала, сдачи, возврата или приёмки. Перемена плана — не ход. */
+  /**
+   * День последнего хода: начала, сдачи, возврата или приёмки. Перемена плана —
+   * не ход, и ход ушедшей стадии остаётся.
+   */
   lastMoveAt(): Timestamp | undefined {
-    return this.movedAt;
+    return latest(this.moves().map(({ at }) => at));
   }
 
   lastAcceptedAt(): Timestamp | undefined {
-    return this.acceptedAt;
+    const accepted = this.state.stages.map(({ acceptance }) => acceptance?.at);
+    return latest(defined(accepted));
   }
 
   /** Непринятая стадия с самым ранним сроком; из равных — первая в плане. */
   nextDue(): NextDue | undefined {
     let next: NextDue | undefined;
-    for (const { stage, name, state, due, firstDue } of this.list) {
+    for (const { stage, name, state, due, firstDue } of this.state.stages) {
       if (state === 'accepted' || due === undefined) continue;
       if (!next || due < next.due) next = { stage, name, due, firstDue };
     }
     return next;
   }
 
-  private count(state: StageState): number {
-    return this.list.filter((stage) => stage.state === state).length;
+  /** Все, кого план называет; повторы возможны. */
+  peopleIds(): string[] {
+    return [...this.moves(), ...this.state.dropped].map(({ by }) => by);
   }
 
-  private countGone(state: DroppedStage['state']): number {
-    return this.gone.filter((stage) => stage.state === state).length;
+  /** Сказанное, что лежит в состоянии: у стадий, у ушедших и при закрытии. */
+  said(): Said[] {
+    const { closed, stages, dropped } = this.state;
+    return defined<Said>([
+      closed,
+      ...stages.flatMap(({ submission, acceptance, returned }) => [
+        submission,
+        acceptance,
+        returned,
+      ]),
+      ...dropped.flatMap((stage) => [stage, stage.returned]),
+    ]);
   }
 
-  /** Следующая запись по порядку; её перемена ложится на план. */
-  apply(record: ProjectRecordVo): void {
-    switch (record.kind) {
-      case 'stageAdded':
-        this.add(record);
-        break;
-      case 'stageChanged':
-        this.change(record);
-        break;
-      case 'stageDueMoved':
-        this.moveDue(record);
-        break;
-      case 'stageSplit':
-        this.drop(record, 'split');
-        break;
-      case 'stageRemoved':
-        this.drop(record, 'removed');
-        break;
-      case 'stageStarted': {
-        const { by, at } = record;
-        this.begun = true;
-        this.move(record, { state: 'started', started: { by, at } });
-        break;
-      }
-      case 'stageSubmitted': {
-        const { by, at } = record;
-        const ready = this.texts.words(record, 'ready');
-        const where = this.texts.words(record, 'where');
-        const submission = { by, at, ready, where };
-        this.move(record, { state: 'submitted', submission });
-        break;
-      }
-      case 'stageAccepted':
-        this.move(record, {
-          state: 'accepted',
-          acceptance: this.acceptanceOf(record),
-        });
-        this.acceptedAt = record.at;
-        break;
-      case 'stageReturned':
-        this.move(record, {
-          state: 'started',
-          submission: undefined,
-          returned: this.returnOf(record),
-        });
-        break;
+  /** Добавленная сама, а не часть: после начала первой — на виду. */
+  add(input: AddStage): number {
+    const { stages, dropped } = this.state;
+    if ([...stages, ...dropped].some(({ started }) => started)) {
+      this.state.addedAfterStart += 1;
     }
+    return this.place(input, input.due);
   }
 
-  /** Заказчик в записи есть — приняли с его слов, нет — своими. */
-  private acceptanceOf(record: RecordOf<'stageAccepted'>): StageAcceptance {
-    const { by, at, customer } = record;
-    const words = this.texts.words(record, 'words');
-    const basis = customer === undefined ? 'own' : 'customer';
-    return { by, at, words, basis, customer };
-  }
-
-  private returnOf(record: RecordOf<'stageReturned'>): StageReturn {
-    const { by, at } = record;
-    const words = this.texts.words(record, 'words');
-    const before = this.stage(record.stage)?.returned?.times ?? 0;
-    return { times: before + 1, by, at, words };
-  }
-
-  private move(mark: StageMark, change: Partial<ProjectStage>): void {
-    this.update(mark.stage, change);
-    this.movedAt = mark.at;
-  }
-
-  private update(no: number, change: Partial<ProjectStage>): void {
-    this.list = this.list.map((stage) =>
-      stage.stage === no ? { ...stage, ...change } : stage,
-    );
-  }
-
-  /** Часть разделённой берёт её первый срок и новой стадией не считается. */
-  private add(record: RecordOf<'stageAdded'>): void {
-    const { stage, name, result, check, due, before, splitFrom } = record;
-    const whole = this.gone.find((gone) => gone.stage === splitFrom);
-    const firstDue = whole ? whole.firstDue : due;
-    if (this.begun && !whole) this.addedAfterStart += 1;
-    const place =
-      before === undefined
-        ? this.list.length
-        : this.list.findIndex((next) => next.stage === before);
-    const text = { name, result, check };
-    const state = 'next';
-    const added = { stage, ...text, state, due, firstDue, splitFrom } as const;
-    this.list = this.list.toSpliced(place, 0, added);
-  }
-
-  private change(record: RecordOf<'stageChanged'>): void {
-    const stage = this.stage(record.stage);
-    this.update(record.stage, {
-      name: record.name ?? stage?.name,
-      result: record.result ?? stage?.result,
-      check: record.check ?? stage?.check,
-      changedAt: record.at,
+  /**
+   * Стадия уходит из плана, части встают на её место: срок у них её, и первый
+   * тоже. Возвращает части — с номером и тем, что о них запишут.
+   */
+  split(
+    whole: StageVo,
+    parts: readonly AddStage[],
+    said: Pick<DroppedStageVo, 'record' | 'by' | 'at' | 'reason'>,
+  ): (NewStage & { readonly stage: number })[] {
+    const { stages } = this.state;
+    const { stage: splitFrom, due, firstDue } = whole;
+    const before = stages[stages.indexOf(whole) + 1]?.stage;
+    this.drop(whole, 'split', said);
+    return parts.map((part) => {
+      const input = { ...part, due, before, splitFrom };
+      return { stage: this.place(input, firstDue), ...input };
     });
   }
 
-  /** Назвать срок впервые — не перенос; снять названный — перенос. */
-  private moveDue({ stage: no, due }: RecordOf<'stageDueMoved'>): void {
-    const named = due ?? undefined;
-    const firstDue = this.stage(no)?.firstDue;
-    if (firstDue !== undefined) this.dueMoves += 1;
-    this.update(no, { due: named, firstDue: firstDue ?? named });
+  /** Стадия ушла из плана, но видна отдельно; сдачи у неё уже нет. */
+  drop(
+    stage: StageVo,
+    state: DroppedStageVo['state'],
+    said: Pick<DroppedStageVo, 'record' | 'by' | 'at' | 'reason'>,
+  ): void {
+    const { submission: _, acceptance: __, ...kept } = stage;
+    this.state.dropped.push({ ...kept, state, ...said });
+    this.state.stages = this.state.stages.filter((next) => next !== stage);
   }
 
-  private drop(
-    record: RecordOf<'stageSplit' | 'stageRemoved'>,
-    state: DroppedStage['state'],
-  ): void {
-    const { by, at } = record;
-    const reason = this.texts.words(record, 'reason');
-    const stage = this.stage(record.stage);
-    if (!stage) return;
-    const { submission: _, acceptance: __, ...kept } = stage;
-    this.gone = [...this.gone, { ...kept, state, by, at, reason }];
-    this.list = this.list.filter((next) => next !== stage);
+  /** Новая стадия — на своём месте; номер ушедшей ей не достаётся. */
+  private place(
+    { before, ...content }: NewStage,
+    firstDue: string | undefined,
+  ): number {
+    const { stages, dropped } = this.state;
+    const stage = stages.length + dropped.length + 1;
+    const place =
+      before === undefined
+        ? stages.length
+        : stages.findIndex((next) => next.stage === before);
+    stages.splice(place, 0, { stage, ...content, firstDue, state: 'next' });
+    return stage;
+  }
+
+  private count(state: StageState): number {
+    return this.state.stages.filter((stage) => stage.state === state).length;
+  }
+
+  private countDropped(state: DroppedStageVo['state']): number {
+    return this.state.dropped.filter((stage) => stage.state === state).length;
+  }
+
+  /** Начала, сдачи, возвраты и приёмки — и у ушедших из плана. */
+  private moves() {
+    const { stages, dropped } = this.state;
+    return defined([
+      ...stages.flatMap(({ started, submission, returned, acceptance }) => [
+        started,
+        submission,
+        returned,
+        acceptance,
+      ]),
+      ...dropped.flatMap(({ started, returned }) => [started, returned]),
+    ]);
   }
 }

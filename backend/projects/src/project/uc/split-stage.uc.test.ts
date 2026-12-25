@@ -43,7 +43,7 @@ describe('SplitStageUc', () => {
     expect(expectOk(await split())).toEqual({ stages: [2, 3] });
 
     const project = stand.repo.restoredOrThrow(PROJECT);
-    expect(project.snapshot().records.slice(-3)).toMatchObject([
+    expect(stand.recorded()).toMatchObject([
       { kind: 'stageSplit', at: T1, by: VERA, stage: 1, reason: VALID.reason },
       { kind: 'stageAdded', at: T1, by: VERA, stage: 2, ...part('Макет') },
       { kind: 'stageAdded', at: T1, by: VERA, stage: 3, ...part('Запуск') },

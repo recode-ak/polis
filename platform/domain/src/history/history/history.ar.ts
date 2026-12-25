@@ -64,10 +64,11 @@ export class HistoryAr extends Aggregate<typeof HistoryArDef> {
 
   /** Все, кого история называет; повторы возможны. */
   peopleIds(): readonly string[] {
-    return this.state.records.flatMap((record) => [
-      record.by,
-      ...peopleOf(record),
-    ]);
+    return this.state.records.flatMap((record) =>
+      record.by === undefined
+        ? peopleOf(record)
+        : [record.by, ...peopleOf(record)],
+    );
   }
 
   private read<R extends StoredRecord>(

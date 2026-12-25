@@ -89,8 +89,13 @@ describe('GetProjectUc', () => {
     expectOk(project.addStage(extra, VERA, T0));
     const removed = { stage: 2, reason: 'Не нужен' };
     expectOk(project.removeStage(removed, OLEG, T1));
-    const where = { record: 4, field: 'where', text: 'docs/a.md' } as const;
-    expectOk(project.correctWords(where, VERA, T1));
+    const where = {
+      record: 4,
+      field: 'where',
+      was: 'docs/concept.md',
+    } as const;
+    const fixed = { ...where, text: 'docs/a.md' };
+    expectOk(project.correctWords(fixed, VERA, T1));
     stand.repo.seed(project.snapshot());
 
     const { stages, dropped } = expectOk(await get());
@@ -143,7 +148,8 @@ describe('GetProjectUc', () => {
     stand.seed();
     const done = { stage: 1, ready: 'Текст', where: 'docs/a.md' };
     const [stage, reason] = [1, 'так'];
-    const fixed = { record: 7, field: 'words', text: 'Нет сроков' } as const;
+    const remark = { record: 7, field: 'words', was: 'Нет цен' } as const;
+    const fixed = { ...remark, text: 'Нет сроков' };
     stand.given(
       (p) => p.startStage(stage, OLEG, T0 + 1),
       (p) => p.moveStageDue({ stage, due: '2027-02-15', reason }, VERA, T0 + 2),

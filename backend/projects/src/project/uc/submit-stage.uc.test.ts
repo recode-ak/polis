@@ -38,7 +38,7 @@ describe('SubmitStageUc', () => {
 
     const { projectId, stage, ...said } = VALID;
     const project = stand.repo.restoredOrThrow(PROJECT);
-    expect(project.snapshot().records.at(-1)).toMatchObject({
+    expect(stand.recorded().at(-1)).toMatchObject({
       kind: 'stageSubmitted',
       at: T1,
       by: VERA,

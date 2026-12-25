@@ -218,11 +218,10 @@ describe('действия', () => {
       value: {},
     });
 
-    const [project] = await Bun.file(
-      dir().file('projects.project.json'),
-    ).json();
-    expect(project.records.at(-1)).toMatchObject({
-      kind: 'changed',
+    const events = await Bun.file(dir().file('events.json')).json();
+    expect(events.at(-1)).toMatchObject({
+      objectId: projectId,
+      event: 'projects.project.changed',
       by: BORIS,
       due: '2027-06-01',
     });

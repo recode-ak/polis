@@ -166,6 +166,20 @@ describe('GetHistoryUc', () => {
     });
   });
 
+  it.each(KINDS)(
+    '%s, %s: записало приложение — app, а не by',
+    async (...row) => {
+      const [object, kind, { stored }] = row;
+      const head = { kind, no: 7, at: T1, app: 'open-school' };
+      records = [{ object, ...head, ...stored }];
+
+      const [record] = expectOk(await get()).records;
+
+      expect(record).toMatchObject(head);
+      expect(record?.by).toBeUndefined();
+    },
+  );
+
   it('срока стадии не было — null: и нового, и прежнего поля всегда есть', async () => {
     const moved = { stage, due: '2027-03-01', was: { due: null } };
     const head = { kind: 'stageDueMoved', no: 3, at: T1 };

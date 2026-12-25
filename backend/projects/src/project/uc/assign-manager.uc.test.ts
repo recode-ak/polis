@@ -41,7 +41,7 @@ describe('AssignManagerUc', () => {
 
     const project = stand.repo.restoredOrThrow(PROJECT);
     expect(project.details().managerId).toBe(OLEG);
-    expect(project.snapshot().records.at(-1)).toMatchObject({
+    expect(stand.recorded().at(-1)).toMatchObject({
       kind: 'managerAssigned',
       at: T1,
       by: LEADER,

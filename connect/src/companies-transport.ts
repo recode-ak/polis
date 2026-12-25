@@ -109,7 +109,8 @@ export class CompaniesTransport implements CommandTransport<Identified> {
       },
       {
         def: ProjectsModuleDef,
-        create: (deps) => createProjectsModule({ ...deps, projectRepo }),
+        create: (deps) =>
+          createProjectsModule({ ...deps, projectRepo, records: events }),
       },
       {
         def: ArtifactsModuleDef,

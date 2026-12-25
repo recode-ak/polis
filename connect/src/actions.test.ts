@@ -153,8 +153,9 @@ const course = (projectId: string): Step[] => {
 
 /** Кто записал: имя, а не uuid, — так расхождение видно сразу. */
 const authors = (
-  records: readonly { kind: string; by: { personId: string } }[],
-) => records.map(({ kind, by }) => `${kind} — ${NAMES.get(by.personId)}`);
+  records: readonly { kind: string; by?: { personId: string } }[],
+) =>
+  records.map(({ kind, by }) => `${kind} — ${NAMES.get(by?.personId ?? '')}`);
 
 describe.each(ROUTES)('действия: $where', ({ open, how }) => {
   /** Шаг человека; из операции — сначала без него: отказ и никакого следа. */

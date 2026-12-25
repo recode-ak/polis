@@ -78,6 +78,7 @@
     "backend/projects": {
       "name": "@polis/be-projects",
       "dependencies": {
+        "@polis/be-app": "workspace:*",
         "@polis/domain": "workspace:*",
         "@polis/kernel": "workspace:*",
         "dmg-core": "^0.28.0",

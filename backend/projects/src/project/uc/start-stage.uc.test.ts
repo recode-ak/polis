@@ -29,7 +29,7 @@ describe('StartStageUc', () => {
     expect(expectOk(await start())).toEqual({});
 
     const project = stand.repo.restoredOrThrow(PROJECT);
-    expect(project.snapshot().records.at(-1)).toMatchObject({
+    expect(stand.recorded().at(-1)).toMatchObject({
       kind: 'stageStarted',
       at: T1,
       by: VERA,

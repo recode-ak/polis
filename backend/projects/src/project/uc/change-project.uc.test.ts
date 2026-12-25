@@ -46,7 +46,7 @@ describe('ChangeProjectUc', () => {
     const project = stand.repo.restoredOrThrow(PROJECT);
     const { projectId, reason, ...said } = VALID;
     expect(project.details()).toMatchObject({ projectId, ...said });
-    expect(project.snapshot().records.at(-1)).toMatchObject({
+    expect(stand.recorded().at(-1)).toMatchObject({
       kind: 'changed',
       at: T1,
       by: LEADER,
@@ -90,7 +90,7 @@ describe('ChangeProjectUc', () => {
 
     const project = stand.repo.restoredOrThrow(PROJECT);
     expect(project.name).toBe('Полис');
-    expect(project.snapshot().records.at(-1)).toMatchObject({
+    expect(stand.recorded().at(-1)).toMatchObject({
       kind: 'changed',
       by: VERA,
       reason: undefined,
@@ -139,8 +139,7 @@ describe('ChangeProjectUc', () => {
   it('руководитель проекта правит свой: автор записи — он', async () => {
     stand.seed();
     expectOk(await change(VERA));
-    const { records } = stand.repo.restoredOrThrow(PROJECT).snapshot();
-    expect(records.at(-1)).toMatchObject({ kind: 'changed', by: VERA });
+    expect(stand.recorded()).toMatchObject([{ kind: 'changed', by: VERA }]);
   });
 
   it('проект сменил руководителя: прежний больше не правит, новый — да', async () => {

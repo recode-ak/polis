@@ -6,7 +6,11 @@ import {
   type HistoryModuleDef,
 } from '@polis/domain/history';
 import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
-import { PeopleAnswer, type PeopleNames } from '@polis/kernel';
+import {
+  type ObjectRecord,
+  PeopleAnswer,
+  type PeopleNames,
+} from '@polis/kernel';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import { type ParsedInputOf, type Trace, UseCaseFromDef } from 'dmg-core/app';
 import type { HistoryDeps } from '../../history.module';
@@ -16,10 +20,14 @@ type Loaded = { readonly history: HistoryAr };
 type Fetched = { readonly names: PeopleNames };
 type RecordsOf<O> = Extract<HistoryList, { object: O }>['records'];
 
+/** Кто записал; записало приложение — человека нет, имя в самой записи. */
+const authorOf = ({ by }: Pick<ObjectRecord, 'by'>, names: PeopleNames) =>
+  by === undefined ? undefined : names.person(by);
+
 /** Записи компании: вместо uuid — люди. */
 const ofPolis = (records: RecordsOf<'polis'>, names: PeopleNames) =>
   records.map((record) => {
-    const by = names.person(record.by);
+    const by = authorOf(record, names);
     if (record.kind === 'leaderChanged') {
       const { personId, previousLeaderId, ...changed } = record;
       const person = names.person(personId);
@@ -36,7 +44,7 @@ const ofPolis = (records: RecordsOf<'polis'>, names: PeopleNames) =>
 /** Записи проекта — так же. */
 const ofProject = (records: RecordsOf<'project'>, names: PeopleNames) =>
   records.map((record) => {
-    const by = names.person(record.by);
+    const by = authorOf(record, names);
     switch (record.kind) {
       case 'created': {
         const { managerId, ...created } = record;

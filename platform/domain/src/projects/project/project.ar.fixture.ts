@@ -126,12 +126,20 @@ export const order = (project: ProjectAr) =>
 export const stageOf = (project: ProjectAr, no: number) =>
   project.details().stages.find(({ stage }) => stage === no);
 
-export const lastRecord = (project: ProjectAr) =>
-  project.snapshot().records.at(-1);
+type Recorded = { readonly kind: string; readonly [field: string]: unknown };
 
-/** Отказ ничего не оставил: ни записи, ни события — есть только прежние. */
+/** Что записано с прошлого вопроса: вид записи и её содержание, по порядку. */
+export const said = (project: ProjectAr): readonly Recorded[] =>
+  project.pullEvents().map(({ name, payload }) => ({
+    kind: name.replace('projects.project.', ''),
+    ...payload,
+  }));
+
+export const lastRecord = (project: ProjectAr) => said(project).at(-1);
+
+/** Отказ ничего не оставил: ни события, ни занятого номера. */
 export function expectUntouched(project: ProjectAr, records: number) {
-  expect(project.snapshot().records).toHaveLength(records);
+  expect(project.snapshot().lastRecord).toBe(records);
   const events = project.pullEvents();
   expect(events.filter(({ payload }) => payload.no > records)).toEqual([]);
 }

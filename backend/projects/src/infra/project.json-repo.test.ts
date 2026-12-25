@@ -57,195 +57,68 @@ new RepoContract<ProjectAr, ProjectRow, ProjectRepo>({
 
 const dir = useTempDir('projects-repo-');
 
-/** Проект, где есть записи каждого вида, кроме «выполнен». */
+const plan = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
+const reason = 'так нужно';
+
+/** Остановленный проект, в состоянии которого есть всё, что в нём бывает. */
 const full = () => {
   const project = create(U1);
-  const plan = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
-  const reason = 'так нужно';
-  expectOk(project.addStage(plan, LEADER, T0));
-  expectOk(project.addStage(plan, LEADER, T0));
-  const split = { stage: 2, parts: [plan, plan], reason };
-  expectOk(project.splitStage(split, LEADER, T0));
-  expectOk(project.removeStage({ stage: 3, reason }, LEADER, T0));
-  const change = { stage: 1, name: 'Суть', reason };
-  expectOk(project.changeStage(change, LEADER, T0));
-  const move = { stage: 1, due: '2027-03-01', reason };
-  expectOk(project.moveStageDue(move, LEADER, T0));
-  expectOk(project.moveStageDue({ ...move, due: null }, LEADER, T0));
-  expectOk(project.startStage(1, LEADER, T0));
+  const said = { result: 'Живёт', customer: 'Мастерские', due: '2027-06-01' };
+  expectOk(project.changeDetails({ name: 'polis', ...said }, LEADER, T0));
+  for (const due of ['2027-02-15', undefined, undefined]) {
+    expectOk(project.addStage({ ...plan, due }, LEADER, T0));
+  }
   const done = { stage: 1, ready: 'Текст', where: 'docs/concept.md' };
-  expectOk(project.submitStage(done, LEADER, T0));
-  expectOk(project.returnStage({ stage: 1, words: 'нет' }, LEADER, T0));
-  const fixed = { record: 4, field: 'reason', text: 'иначе' } as const;
-  expectOk(project.correctWords(fixed, LEADER, T0));
+  for (const stage of [1, 2]) {
+    expectOk(project.startStage(stage, LEADER, T0));
+    expectOk(project.submitStage({ ...done, stage }, LEADER, T0));
+    expectOk(project.returnStage({ stage, words: 'нет' }, LEADER, T0));
+  }
+  const first = { stage: 1, name: 'Суть', reason };
+  expectOk(project.changeStage(first, LEADER, T0));
   expectOk(project.submitStage(done, LEADER, T0));
   expectOk(project.acceptStage(ACCEPTED, LEADER, T0));
-  const cleared = { name: 'polis', customer: 'Мастерские', due: '2027-06-01' };
-  expectOk(project.changeDetails({ ...cleared, reason }, LEADER, T0));
-  const nobody = { customer: null, due: null, reason };
-  expectOk(project.changeDetails(nobody, LEADER, T0));
-  const managerId = testUuid('vera');
-  expectOk(project.assignManager({ managerId, reason }, LEADER, T0));
+  const fix = { field: 'words', was: 'да', text: 'принято' } as const;
+  const record = project.snapshot().lastRecord;
+  expectOk(project.correctWords({ ...fix, record }, LEADER, T0));
+  expectOk(project.removeStage({ stage: 2, reason }, LEADER, T0));
+  const split = { stage: 3, parts: [plan, plan], reason };
+  expectOk(project.splitStage(split, LEADER, T0));
   expectOk(project.stop(reason, LEADER, T0));
   return project.snapshot();
 };
 
-/** Выполненный проект: последняя запись — «выполнен». */
-const completed = () => {
-  const project = create(U1);
-  const plan = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
-  expectOk(project.addStage(plan, LEADER, T0));
-  expectOk(project.startStage(1, LEADER, T0));
-  const done = { stage: 1, ready: 'Текст', where: 'docs/concept.md' };
-  expectOk(project.submitStage(done, LEADER, T0));
-  expectOk(project.acceptStage(ACCEPTED, LEADER, T0));
-  expectOk(project.complete(LEADER, T0));
-  return project.snapshot();
+/** То же значение, где в одном из объектов, на любой глубине, — лишнее поле. */
+const spoiled = (value: unknown): unknown[] => {
+  if (typeof value !== 'object' || value === null) return [];
+  const inside = Object.entries(value).flatMap(([key, part]) =>
+    spoiled(part).map((bad) =>
+      Array.isArray(value)
+        ? value.with(Number(key), bad)
+        : { ...value, [key]: bad },
+    ),
+  );
+  return Array.isArray(value) ? inside : [{ ...value, percent: 90 }, ...inside];
 };
 
-it('незнакомый вид записи или поле — отказ чтения, а не потеря', async () => {
+it('проект возвращается тем же; лишнее поле на любой глубине — отказ, а не потеря', async () => {
   const path = dir().file('projects.project.json');
   const repo = new ProjectJsonRepo(path);
-  const row = full();
-  const done = completed();
-  for (const stored of [row, done]) {
-    await Bun.write(path, JSON.stringify([stored]));
-    expect((await repo.findById(U1))?.snapshot()).toEqual(stored);
-  }
+  const row = JSON.parse(JSON.stringify(full()));
+  await Bun.write(path, JSON.stringify([row]));
+  expect((await repo.findById(U1))?.snapshot()).toEqual(row);
 
-  const frozen = {
-    kind: 'stageFrozen',
-    no: row.records.length + 1,
-    at: T0,
-    by: LEADER,
-    stage: 1,
-  };
-  const changed = [
-    [{ ...row, records: [...row.records, frozen] }, 'stageFrozen'],
-    [{ ...row, percent: 90 }, 'percent'],
-    ...row.records.map((record, i) => {
-      const records = row.records.with(i, { ...record, ...{ percent: 90 } });
-      return [{ ...row, records }, 'percent'] as const;
-    }),
-    [
-      {
-        ...done,
-        records: done.records.with(-1, {
-          ...done.records[5],
-          ...{ percent: 90 },
-        } as (typeof done.records)[number]),
-      },
-      'percent',
-    ],
-  ] as const;
-  for (const [stored, named] of changed) {
+  const bad = spoiled(row);
+  // Проект, закрытие, пять стадий и ушедших, у них — сказанное и слова.
+  expect(bad.length).toBeGreaterThan(20);
+  for (const stored of bad) {
     await Bun.write(path, JSON.stringify([stored]));
-    await expect(repo.findById(U1)).rejects.toThrow(named);
+    await expect(repo.findById(U1)).rejects.toThrow('percent');
   }
 });
 
-/** То, что увидит клиент: полей, которых нет, в JSON тоже нет. */
-const historyOf = (project: ProjectAr | undefined) =>
-  JSON.parse(JSON.stringify(project?.history()));
-
-it('файл, где причина есть у каждой правки, — та же история', async () => {
-  const mark = { by: LEADER, at: T0 };
-  // Буквально, как писал код до `v0.6.0`: схема прежних записей не ломает.
-  const records = [
-    {
-      kind: 'created',
-      no: 1,
-      ...mark,
-      managerId: LEADER,
-      name: 'open-polis',
-      result: 'Работает',
-    },
-    { kind: 'changed', no: 2, ...mark, name: 'polis', reason: 'Короче' },
-    {
-      kind: 'stageAdded',
-      no: 3,
-      ...mark,
-      stage: 1,
-      name: 'Замысел',
-      result: 'Текст',
-      check: 'Прочесть',
-    },
-    {
-      kind: 'stageChanged',
-      no: 4,
-      ...mark,
-      stage: 1,
-      name: 'Суть',
-      reason: 'Опечатка',
-    },
-    {
-      kind: 'stageDueMoved',
-      no: 5,
-      ...mark,
-      stage: 1,
-      due: '2027-03-01',
-      reason: 'Договорились',
-    },
-    {
-      kind: 'wordsCorrected',
-      no: 6,
-      ...mark,
-      record: 2,
-      field: 'reason',
-      text: 'Имя длинное',
-    },
-  ] as const;
-  const [created, changed, added, edited, moved, corrected] = records;
-  const base = { uuid: U1, version: 5, createdAt: T0, updatedAt: T0 };
+it('файл прежнего вида, с записями в проекте, — отказ чтения', async () => {
   const path = dir().file('projects.project.json');
-  await Bun.write(path, JSON.stringify([{ ...base, polisId: POLIS, records }]));
-
-  const project = await new ProjectJsonRepo(path).findById(U1);
-
-  expect(historyOf(project)).toEqual([
-    created,
-    {
-      ...changed,
-      reason: {
-        text: 'Имя длинное',
-        at: T0,
-        previous: [{ text: 'Короче', at: T0 }],
-      },
-      was: { name: 'open-polis' },
-    },
-    added,
-    {
-      ...edited,
-      reason: { text: 'Опечатка', at: T0 },
-      was: { name: 'Замысел' },
-    },
-    { ...moved, reason: { text: 'Договорились', at: T0 }, was: {} },
-    { ...corrected, was: { text: 'Короче' } },
-  ]);
-});
-
-it('правки без причины: в файле ключа нет, прочитанная история та же', async () => {
-  const path = dir().file('projects.project.json');
-  const repo = new ProjectJsonRepo(path);
-  const project = create(U1);
-  const plan = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
-  expectOk(project.addStage(plan, LEADER, T0));
-  const said = { name: 'polis', due: '2027-06-01' };
-  expectOk(project.changeDetails(said, LEADER, T0));
-  expectOk(project.changeStage({ stage: 1, name: 'Суть' }, LEADER, T0));
-  const due = '2027-03-01';
-  expectOk(project.moveStageDue({ stage: 1, due }, LEADER, T0));
-
-  await repo.save(project);
-
-  const [{ records }] = await Bun.file(path).json();
-  expect(records.map(({ kind }: { kind: string }) => kind)).toEqual([
-    'created',
-    'stageAdded',
-    'changed',
-    'stageChanged',
-    'stageDueMoved',
-  ]);
-  expect(records.filter((record: object) => 'reason' in record)).toEqual([]);
-  expect(historyOf(await repo.findById(U1))).toEqual(historyOf(project));
+  await Bun.write(path, JSON.stringify([{ ...full(), records: [] }]));
+  await expect(new ProjectJsonRepo(path).findAll()).rejects.toThrow('records');
 });

@@ -1,14 +1,7 @@
-import { TextFields } from '@polis/kernel';
+import { RecordFields, TextFields } from '@polis/kernel';
 import { EventDef, F } from 'dmg-core';
 import * as v from 'valibot';
 import { PolisFields } from './polis.state';
-
-/** Поля любой записи; день и автора ставит система. */
-const RecordFields = {
-  no: PolisFields.recordNo,
-  at: F.timestamp('записи'),
-  by: F.uuid('автора записи'),
-};
 
 /** Поля записи о человеке: кого касается и за что. */
 const AboutPersonFields = {

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { HistoryModuleDef } from '@polis/domain/history/contract';
 import {
   PolisModuleDef,
   RegisterPolisUcDef,
@@ -247,6 +248,56 @@ describe('App: файл событий', () => {
     expectErr(await rename('u7', VERA), 'ACCESS_DENIED');
     expectErr(await rename('u7-dev', LEADER), 'POLIS_NAME_SAME');
 
+    expect(readFileSync(file(), 'utf8')).toBe(before);
+  });
+
+  it('запись от имени приложения, положенная руками: история её отдаёт, слова её человеку не исправить', async () => {
+    const polisId = await register();
+    const projectId = await start(polisId);
+    const app = 'open-school';
+    const why = '30 дней без занятий';
+    const head = { uuid: testUuid('row'), no: 2, at: T0, app };
+    const excluded = { personId: VERA, basis: why };
+    const byHand = [
+      ...rows(),
+      {
+        ...head,
+        objectId: polisId,
+        event: 'polis.polis.excluded',
+        ...excluded,
+      },
+      {
+        ...{ ...head, objectId: projectId, event: 'projects.project.stopped' },
+        reason: why,
+      },
+    ];
+    writeFileSync(file(), JSON.stringify(byHand));
+    /** Последняя запись — и вся история, и отбор по названному в ней. */
+    const last = async (input: object) => {
+      const res = await run(HistoryModuleDef, 'getHistory', input);
+      const { records } = expectOk(res) as { records: object[] };
+      return JSON.parse(JSON.stringify(records.at(-1)));
+    };
+
+    const said = { no: 2, at: T0, app };
+    const words = { text: why, at: T0 };
+    const person = { personId: VERA, name: 'Человек 1' };
+    const shown = { kind: 'excluded', ...said, person, basis: words };
+    expect(await last({ objectId: polisId })).toEqual(shown);
+    expect(await last({ objectId: polisId, personId: VERA })).toEqual(shown);
+    expect(await last({ objectId: projectId })).toEqual({
+      ...{ kind: 'stopped', ...said, reason: words },
+    });
+
+    const before = readFileSync(file(), 'utf8');
+    const basis = { polisId, record: 2, basis: 'иначе' };
+    const reason = { projectId, record: 2, field: 'reason', text: 'иначе' };
+    for (const res of [
+      await run(PolisModuleDef, 'correctBasis', basis),
+      await run(ProjectsModuleDef, 'correctWords', reason),
+    ]) {
+      expectErr(res, 'ACCESS_DENIED');
+    }
     expect(readFileSync(file(), 'utf8')).toBe(before);
   });
 

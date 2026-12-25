@@ -168,6 +168,77 @@ describe('App: projects → polis, user', () => {
     });
   });
 
+  it('в файле проекта — как сейчас, а не история: записей нет', async () => {
+    const input = { polisId, name: 'open-polis', result: 'Работает' };
+    const started = { ...input, managerId: VERA };
+    const made = await act('createProject', started, LEADER, day(1, 2));
+    const { projectId } = expectOk(made) as { projectId: string };
+    const plan = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
+    const first = { projectId, stage: 1 };
+    const sent = { ...first, ready: 'Текст', where: 'docs' };
+    const returned = { ...first, words: 'Нет цен' };
+    const fix = { projectId, record: 6, field: 'words', text: 'Нет сроков' };
+    const steps: readonly [string, object, string][] = [
+      ['changeProject', { projectId, name: 'Портал' }, VERA],
+      ['addStage', { projectId, ...plan }, VERA],
+      ['startStage', first, VERA],
+      ['submitStage', sent, VERA],
+      ['returnStage', returned, LEADER],
+      ['correctWords', fix, LEADER],
+      ['submitStage', sent, VERA],
+      ['addStage', { projectId, ...plan, due: '2027-02-15' }, VERA],
+      ['removeStage', { projectId, stage: 2, reason: 'лишняя' }, LEADER],
+    ];
+    for (const [at, [uc, said, by]] of steps.entries()) {
+      expectOk(await act(uc, said, by, day(1, 3 + at)));
+    }
+
+    const path = dir().file('projects.project.json');
+    expect(await Bun.file(path).json()).toEqual([
+      {
+        uuid: projectId,
+        version: 9,
+        createdAt: day(1, 2),
+        updatedAt: day(1, 11),
+        polisId,
+        name: 'Портал',
+        formerNames: ['open-polis'],
+        result: 'Работает',
+        managerId: VERA,
+        dueMoves: 0,
+        state: 'open',
+        stages: [
+          {
+            ...{ stage: 1, ...plan, state: 'submitted' },
+            started: { by: VERA, at: day(1, 5) },
+            returned: {
+              ...{ record: 6, times: 1, by: LEADER, at: day(1, 7) },
+              words: {
+                ...{ text: 'Нет сроков', at: day(1, 8) },
+                previous: [{ text: 'Нет цен', at: day(1, 7) }],
+              },
+            },
+            submission: {
+              ...{ record: 8, by: VERA, at: day(1, 9) },
+              ready: { text: 'Текст', at: day(1, 9) },
+              where: { text: 'docs', at: day(1, 9) },
+            },
+          },
+        ],
+        dropped: [
+          {
+            ...{ stage: 2, ...plan, due: '2027-02-15', firstDue: '2027-02-15' },
+            ...{ state: 'removed', record: 10, by: LEADER, at: day(1, 11) },
+            reason: { text: 'лишняя', at: day(1, 11) },
+          },
+        ],
+        stageDueMoves: 0,
+        addedAfterStart: 1,
+        lastRecord: 10,
+      },
+    ]);
+  });
+
   it('остановленный проект гость видит в списке', async () => {
     const input = { polisId, name: 'open-polis', result: 'Работает' };
     const started = { ...input, managerId: LEADER };

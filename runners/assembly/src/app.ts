@@ -113,6 +113,7 @@ export class App {
             projectRepo: new ProjectJsonRepo(
               join(env.dataDir, 'projects.project.json'),
             ),
+            records: events,
             // gen:repos:projects
           }),
       },

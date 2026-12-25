@@ -6,7 +6,7 @@ import { kindVo, type RecordedEvent } from './history.state';
 
 const person = (label: string) => v.pipe(PersonVo, v.description(label));
 
-/** Слова, которых в записи может не быть. */
+/** То, чего в записи может не быть. */
 const ifSaid = <S extends v.GenericSchema>(said: S, label: string) =>
   v.pipe(v.optional(said), v.description(label));
 
@@ -36,7 +36,10 @@ function record<
       D['payload']['entries'],
       PeopleField | keyof S
     >),
-    by: person('Кто записал'),
+    by: ifSaid(
+      PersonVo,
+      'Кто записал; нет — записало приложение, его называет app',
+    ),
     ...shown,
   });
 }

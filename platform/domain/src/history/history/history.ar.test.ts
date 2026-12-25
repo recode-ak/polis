@@ -11,13 +11,20 @@ const OLEG = testUuid('oleg');
 const ID = testUuid('object');
 const day = (date: number) => Date.UTC(2027, 0, date);
 
-type Row = readonly [kind: string, date: number, by: string, said?: object];
+/** Автор — uuid человека, а у записи приложения — `null`. */
+type Row = readonly [
+  kind: string,
+  date: number,
+  by: string | null,
+  said?: object,
+];
 
 /** История объекта: номера по порядку. */
 const historyOf = (object: string, rows: readonly Row[]) => {
   const [first, ...rest] = rows.map(
     ([kind, date, by, said], i): ObjectRecord => ({
-      ...{ object, kind, no: i + 1, at: day(date), by },
+      ...{ object, kind, no: i + 1, at: day(date) },
+      ...(by === null ? { app: 'open-school' } : { by }),
       ...said,
     }),
   );
@@ -88,6 +95,22 @@ describe('HistoryAr.list: отборы', () => {
     expect(numbers(project(), { personId: VERA })).toEqual([1, 3]);
     expect(numbers(project(), { personId: OLEG })).toEqual([3]);
     expect(numbers(project(), { personId: LEADER })).toEqual([]);
+  });
+
+  it('запись приложения: находится по тому, кто в ней назван', () => {
+    const excluded = { personId: VERA, basis };
+    const school = historyOf('polis', [
+      ['registered', 1, LEADER, { name: 'u7', personId: LEADER }],
+      ['excluded', 2, null, excluded],
+    ]);
+    expect(school.list({ personId: VERA }).records).toEqual([
+      {
+        ...{ kind: 'excluded', no: 2, at: day(2), app: 'open-school' },
+        ...{ personId: VERA, basis: { text: basis, at: day(2) } },
+      },
+    ]);
+    // Автора-человека у неё нет: спрашивать о нём некого.
+    expect(school.peopleIds()).toEqual([LEADER, LEADER, VERA]);
   });
 
   it('с мига — и сама запись этого мига, с её номером', () => {

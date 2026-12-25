@@ -43,7 +43,7 @@ describe('CreateProjectUc', () => {
     const project = stand.repo.restoredOrThrow(projectId);
     const { polisId, ...said } = VALID;
     expect(project.details()).toMatchObject({ polisId, ...said, since: T1 });
-    expect(project.snapshot().records).toMatchObject([
+    expect(stand.recorded()).toMatchObject([
       { kind: 'created', at: T1, by: LEADER },
     ]);
     expect(stand.polis.received.map(({ input }) => input)).toEqual([
@@ -63,8 +63,9 @@ describe('CreateProjectUc', () => {
     const empty = { customer: undefined, due: undefined };
     const { projectId } = expectOk(await create(LEADER, empty));
 
-    const { records } = stand.repo.restoredOrThrow(projectId).snapshot();
-    expect(JSON.stringify(records)).not.toMatch(/customer|due/);
+    expect(JSON.stringify(stand.recorded())).not.toMatch(/customer|due/);
+    const { customer, due } = stand.repo.restoredOrThrow(projectId).details();
+    expect([customer, due]).toEqual([undefined, undefined]);
   });
 
   it('имя и заказчик — в одну строку', async () => {

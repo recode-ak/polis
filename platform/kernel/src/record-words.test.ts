@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { type ObjectRecord, RecordWords } from './record-words';
+import { type ObjectRecord, RecordWords, reworded } from './record-words';
 
 const day = (month: number) => Date.UTC(2027, month, 1);
 const [T1, T2, T3, T4] = [day(1), day(2), day(3), day(4)] as const;
@@ -29,17 +29,14 @@ describe('RecordWords', () => {
   const words = new RecordWords(RECORDS);
 
   it('исправлено дважды — действует последнее, прежние от старой к новой', () => {
-    const said = {
+    expect(words.find(1, 'ready')).toEqual({
       text: 'Текст',
       at: T4,
       previous: [
         { text: 'Текст', at: T1 },
         { text: 'Весь текст', at: T2 },
       ],
-    };
-    expect(words.find(1, 'ready')).toEqual(said);
-    const first = { no: 1, at: T1, ready: 'Текст' };
-    expect(words.words(first, 'ready')).toEqual(said);
+    });
   });
 
   it('чужие исправления не в счёт: ни другого поля, ни другой записи', () => {
@@ -62,4 +59,18 @@ describe('RecordWords', () => {
     expect(words.find(1, 'stage')).toBeUndefined();
     expect(words.find(7, 'ready')).toBeUndefined();
   });
+});
+
+it('reworded: новые слова, прежние — рядом, от старых к новым; исходные целы', () => {
+  const first = { text: 'раз', at: T1 };
+  const second = reworded(first, 'два', T2);
+  const third = reworded(second, 'раз', T3);
+
+  expect(third).toEqual({
+    text: 'раз',
+    at: T3,
+    previous: [first, { text: 'два', at: T2 }],
+  });
+  expect(second.previous).toEqual([first]);
+  expect(first).toEqual({ text: 'раз', at: T1 });
 });

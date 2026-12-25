@@ -38,7 +38,7 @@ describe('ChangeStageUc', () => {
     expect(expectOk(await change())).toEqual({});
 
     const project = stand.repo.restoredOrThrow(PROJECT);
-    expect(project.snapshot().records.at(-1)).toMatchObject({
+    expect(stand.recorded().at(-1)).toMatchObject({
       kind: 'stageChanged',
       at: T1,
       by: VERA,
@@ -60,7 +60,7 @@ describe('ChangeStageUc', () => {
     expectOk(await change(VERA, { reason: undefined }));
 
     const project = stand.repo.restoredOrThrow(PROJECT);
-    expect(project.snapshot().records.at(-1)).toMatchObject({
+    expect(stand.recorded().at(-1)).toMatchObject({
       kind: 'stageChanged',
       result: VALID.result,
       reason: undefined,

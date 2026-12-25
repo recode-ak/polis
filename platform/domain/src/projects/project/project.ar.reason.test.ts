@@ -17,7 +17,6 @@ import {
   T4,
   VERA,
   withDue,
-  withFirst,
   withStages,
 } from './project.ar.fixture';
 
@@ -36,10 +35,7 @@ const move = (project: ProjectAr, due: string | null, stage = 1) =>
 const rewrite = (project: ProjectAr, said: object, stage = 1) =>
   project.changeStage({ stage, ...said }, VERA, T1);
 
-/** Как это прочтёт клиент: полей, которых нет, в JSON тоже нет. */
-const asJson = (value: unknown) => JSON.parse(JSON.stringify(value));
-
-const count = (project: ProjectAr) => project.snapshot().records.length;
+const count = (project: ProjectAr) => project.snapshot().lastRecord;
 
 /** Отказ «нужна причина», и записей не прибавилось. */
 function expectReasonAsked(
@@ -51,7 +47,7 @@ function expectReasonAsked(
   expectUntouched(project, records);
 }
 
-describe('правка без причины: записана, причины в записи и истории нет', () => {
+describe('правка без причины: записана, причины в событии нет', () => {
   it.each([
     ['имя', { name: 'polis' }, { name: 'open-polis' }],
     ['результат', { result: 'Р' }, { result: 'Любая компания живёт полисом' }],
@@ -63,8 +59,7 @@ describe('правка без причины: записана, причины �
     expectOk(change(project, said));
 
     const record = { kind: 'changed', no: 2, at: T1, by: LEADER, ...said };
-    expect(asJson(lastRecord(project))).toEqual(record);
-    expect(asJson(project.history(T1))).toEqual([{ ...record, was }]);
+    expect(lastRecord(project)).toEqual({ ...record, was });
   });
 
   it.each([
@@ -78,8 +73,7 @@ describe('правка без причины: записана, причины �
 
     const was = { [field]: stageInput('Замысел')[field] };
     const mark = { kind: 'stageChanged', no: 3, at: T1, by: VERA, stage: 1 };
-    expect(asJson(lastRecord(project))).toEqual({ ...mark, ...said });
-    expect(asJson(project.history(T1))).toEqual([{ ...mark, ...said, was }]);
+    expect(lastRecord(project)).toEqual({ ...mark, ...said, was });
   });
 });
 
@@ -89,25 +83,23 @@ describe('срок назвали впервые — причина не нуж�
       const project = create();
       expectOk(change(project, said));
       expect(project.details()).toMatchObject({ ...said, firstDue: JUNE });
-      expect(asJson(project.history(T1)[0])).not.toHaveProperty('reason');
+      expect(lastRecord(project)?.reason).toBeUndefined();
     }
   });
 
-  it('у стадии: в истории — новый срок и ничего до него', () => {
+  it('у стадии: в событии — новый срок, а раньше его не было', () => {
     const project = withStages(['Показ']);
     expectOk(move(project, JUNE));
     expect(stageOf(project, 1)?.firstDue).toBe(JUNE);
-    expect(asJson(project.history(T1))).toEqual([
-      {
-        kind: 'stageDueMoved',
-        no: 3,
-        at: T1,
-        by: VERA,
-        stage: 1,
-        due: JUNE,
-        was: {},
-      },
-    ]);
+    expect(lastRecord(project)).toEqual({
+      kind: 'stageDueMoved',
+      no: 3,
+      at: T1,
+      by: VERA,
+      stage: 1,
+      due: JUNE,
+      was: { due: null },
+    });
   });
 
   it('у части стадии, которой срока не называли', () => {
@@ -171,12 +163,13 @@ describe('срок перенесли или сняли без причины �
 it('срок прежний, а имя новое — это не перенос: записано без причины', () => {
   const project = create({ due: JUNE });
   expectOk(change(project, { name: 'polis', due: JUNE }));
-  expect(asJson(lastRecord(project))).toEqual({
+  expect(lastRecord(project)).toEqual({
     kind: 'changed',
     no: 2,
     at: T1,
     by: LEADER,
     name: 'polis',
+    was: { name: 'open-polis' },
   });
 });
 
@@ -218,40 +211,5 @@ describe('прежние отказы идут раньше отказа о пр
     const records = count(project);
     expectErr(act(project), code);
     expectUntouched(project, records);
-  });
-});
-
-describe('причину, которую не назвали, позже не добавить', () => {
-  const correct = (project: ProjectAr, record: number) =>
-    project.correctWords({ record, field: 'reason', text: 'иначе' }, VERA, T4);
-
-  it.each<[string, (p: ProjectAr) => Result<unknown, ProjectError>]>([
-    ['правка проекта', (p) => change(p, { name: 'polis' })],
-    ['правка стадии', (p) => rewrite(p, { name: 'Суть' })],
-    ['первый срок стадии', (p) => move(p, JUNE)],
-  ])('%s — PROJECT_WORDS_ABSENT', (_, act) => {
-    const project = withFirst('next');
-    expectOk(act(project));
-
-    const { payload } = expectErr(correct(project, 4), 'PROJECT_WORDS_ABSENT');
-
-    expect(payload).toEqual({ record: 4, field: 'reason' });
-    expectUntouched(project, 4);
-  });
-
-  it('у соседней правки причина есть — исправляется только она', () => {
-    const project = create();
-    expectOk(change(project, { name: 'А' }));
-    expectOk(change(project, { name: 'Б', reason }, T2));
-
-    expectOk(correct(project, 3));
-
-    const [bare, said] = project.history(T1);
-    expect(asJson(bare)).not.toHaveProperty('reason');
-    expect(said).toHaveProperty('reason', {
-      text: 'иначе',
-      at: T4,
-      previous: [{ text: reason, at: T2 }],
-    });
   });
 });

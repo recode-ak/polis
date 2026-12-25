@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import type { DomainError, Result } from 'dmg-core';
 import {
   expectErr,
   expectOk,
@@ -69,6 +70,34 @@ describe('polis({ url, app }) — живой сервис', () => {
     ];
 
     expect(await answers(memory)).toStrictEqual(await answers(live()));
+  });
+
+  it('запись от имени приложения: в ответе app, а не by; слова её человеку не исправить', async () => {
+    const path = `${dir().path}/events.json`;
+    const about = { personId: BORIS, voice: false, basis: '30 дней занятий' };
+    const accepted = {
+      ...{ uuid: testUuid('row'), objectId: polisId },
+      ...{ event: 'polis.polis.accepted', no: 3, at: TEST_NOW },
+      ...{ app: 'open-school', ...about },
+    };
+    const rows = await Bun.file(path).json();
+    await Bun.write(path, JSON.stringify([...rows, accepted]));
+
+    const { records } = expectOk(await live().history(polisId));
+
+    expect(records.map(({ by, app }) => [by?.name, app])).toEqual([
+      ['Анна', undefined],
+      ['Анна', undefined],
+      [undefined, 'open-school'],
+    ]);
+    expect(records.at(-1)).toStrictEqual({
+      ...{ kind: 'accepted', no: 3, at: TEST_NOW, app: 'open-school' },
+      ...{ person: { personId: BORIS, name: 'Борис' }, voice: false },
+      basis: { text: '30 дней занятий', at: TEST_NOW },
+    });
+    const fix = { polisId, record: 3, basis: 'иначе' };
+    const res = await live().ask('polis', 'correctBasis', fix, ANNA);
+    expectErr(res as Result<unknown, DomainError>, 'ACCESS_DENIED');
   });
 
   it('проекты и работа: заведённые у сервиса и те же в памяти отвечают одинаково', async () => {

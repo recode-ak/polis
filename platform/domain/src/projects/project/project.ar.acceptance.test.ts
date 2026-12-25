@@ -18,12 +18,10 @@ const accept = (project: ProjectAr, basis: AcceptanceBasis) =>
 const change = (project: ProjectAr, customer: string | null) =>
   expectOk(project.changeDetails({ customer, reason: 'так' }, LEADER, T2));
 
-/** Как и с чьих слов: в проекте и в истории. */
+/** Как и с чьих слов: в проекте и в событии. */
 const seen = (project: ProjectAr) => {
   const { basis, customer } = stageOf(project, 1)?.acceptance ?? {};
-  const last = project.history().at(-1);
-  const recorded = last?.kind === 'stageAccepted' && last.customer;
-  return [basis, customer, recorded];
+  return [basis, customer, lastRecord(project)?.customer];
 };
 
 describe('как приняли, говорит принявший', () => {
@@ -36,7 +34,7 @@ describe('как приняли, говорит принявший', () => {
       undefined,
     ],
     ['для себя', {}, 'own', undefined],
-  ] as const)('%s: в проекте и в истории одно', (_, extra, basis, named) => {
+  ] as const)('%s: в проекте и в событии одно', (_, extra, basis, named) => {
     const project = withFirst('submitted', extra);
 
     expectOk(accept(project, basis));
@@ -44,7 +42,7 @@ describe('как приняли, говорит принявший', () => {
     expect(seen(project)).toEqual([basis, named, named]);
   });
 
-  it('пометка в запись не идёт: её говорит имя заказчика', () => {
+  it('пометка в событие не идёт: её говорит имя заказчика', () => {
     const project = withFirst('submitted', { customer: 'Мастерские' });
     expectOk(accept(project, 'customer'));
     expect(lastRecord(project)).toEqual({

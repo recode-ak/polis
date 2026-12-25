@@ -4,6 +4,7 @@ import {
   ProjectErrors,
   type ProjectsModuleDef,
 } from '@polis/domain/projects';
+import { type ObjectRecord, RecordWords } from '@polis/kernel';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import {
   type ParsedInputOf,
@@ -14,8 +15,12 @@ import type { ProjectsDeps } from '../../projects.module';
 
 type Input = ParsedInputOf<typeof CorrectWordsUcDef>;
 
-/** Контекст права `canCorrect`. */
-type Loaded = { readonly project: ProjectAr; readonly record: number };
+/** Запись — для права `canCorrect`; `was` — её слова сейчас. */
+type Loaded = {
+  readonly project: ProjectAr;
+  readonly record: ObjectRecord;
+  readonly was: string | undefined;
+};
 
 export class CorrectWordsUc extends UseCaseFromDef<
   typeof CorrectWordsUcDef,
@@ -27,23 +32,25 @@ export class CorrectWordsUc extends UseCaseFromDef<
   }
 
   /** Нет такой записи — отказ до права: иначе опечатка звучала бы как «чужое». */
-  protected async load({ projectId, record }: Input) {
+  protected async load({ projectId, record: no, field }: Input) {
     const project = await this.resolve.projectRepo.findById(projectId);
     if (!project) return ProjectErrors.NOT_FOUND.err({ projectId });
-    return project.hasRecord(record)
-      ? ok({ project, record })
-      : ProjectErrors.RECORD_NOT_FOUND.err({ record });
+    const said = new RecordWords(await this.resolve.records.of(projectId));
+    const record = said.record(no);
+    return record
+      ? ok({ project, record, was: said.find(no, field)?.text })
+      : ProjectErrors.RECORD_NOT_FOUND.err({ record: no });
   }
 
   protected async execute(
-    { record, field, text }: Input,
-    { project }: Loaded,
+    { field, text }: Input,
+    { project, record: { no }, was }: Loaded,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
     const by = this.subject(caller).uuid;
-    const input = { record, field, text };
-    const res = project.correctWords(input, by, this.now());
+    const correction = { record: no, field, was, text };
+    const res = project.correctWords(correction, by, this.now());
     if (!res.ok) return res;
     uow.register(project, this.resolve.projectRepo);
     return ok({});

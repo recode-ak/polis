@@ -1,3 +1,4 @@
+import { RecordFields } from '@polis/kernel';
 import { type EventEnvelope, JsonFile, Lock, type Outbox } from 'dmg-core/app';
 import * as v from 'valibot';
 import type { LoggedRecord, RecordLog } from './record-log';
@@ -10,9 +11,7 @@ const RecordRows = v.array(
     uuid: v.string(),
     objectId: v.string(),
     event: v.string(),
-    no: v.number(),
-    at: v.number(),
-    by: v.string(),
+    ...RecordFields,
   }),
 );
 

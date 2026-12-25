@@ -7,10 +7,13 @@ import {
   expectUntouched,
   ID,
   LEADER,
+  lastRecord,
   NO_PROGRESS,
+  OLEG,
   order,
   POLIS,
   type ProjectError,
+  said,
   stageInput,
   submission,
   T0,
@@ -54,8 +57,8 @@ describe('ProjectAr.create', () => {
   });
 
   it('автор первой записи — кто завёл, а не руководитель проекта', () => {
-    const [first] = create().snapshot().records;
-    expect(first).toMatchObject({ kind: 'created', no: 1, at: T0, by: LEADER });
+    const mark = { kind: 'created', no: 1, at: T0, by: LEADER };
+    expect(said(create())).toMatchObject([mark]);
   });
 });
 
@@ -82,7 +85,7 @@ describe('ProjectAr.addStage', () => {
       ...NO_PROGRESS,
       total: 2,
     });
-    expect(project.snapshot().records.at(-1)).toMatchObject({
+    expect(lastRecord(project)).toMatchObject({
       kind: 'stageAdded',
       no: 3,
       at: T1,
@@ -140,7 +143,7 @@ describe('ход стадии', () => {
       started: 1,
     });
     expect([lastMoveAt, lastAcceptedAt]).toEqual([T1, undefined]);
-    expect(project.snapshot().records.at(-1)).toEqual({
+    expect(lastRecord(project)).toEqual({
       kind: 'stageStarted',
       no: 4,
       at: T1,
@@ -228,10 +231,27 @@ describe('ProjectAr.peopleIds', () => {
     }
     expect(new Set(project.peopleIds())).toEqual(new Set([VERA, LEADER]));
 
-    const oleg = testUuid('oleg');
-    const said = { stage: 2, words: 'да', basis: 'own' } as const;
-    expectOk(project.acceptStage(said, oleg, T2));
-    expect(new Set(project.peopleIds())).toEqual(new Set([VERA, LEADER, oleg]));
+    const accepted = { stage: 2, words: 'да', basis: 'own' } as const;
+    expectOk(project.acceptStage(accepted, OLEG, T2));
+    expect(new Set(project.peopleIds())).toEqual(new Set([VERA, LEADER, OLEG]));
+  });
+
+  it('руководитель проекта, который ничего не записал', () => {
+    expect(create().peopleIds()).toEqual([VERA]);
+  });
+
+  it('кто вернул, убрал стадию и закрыл проект', () => {
+    const project = withFirst('submitted');
+    expectOk(project.returnStage({ stage: 1, words: 'нет' }, OLEG, T3));
+    expect(project.peopleIds()).toContain(OLEG);
+
+    const reason = 'лишняя';
+    const [remover, closer] = [testUuid('remover'), testUuid('closer')];
+    expectOk(project.removeStage({ stage: 1, reason }, remover, T3));
+    expectOk(project.stop(reason, closer, T3));
+    expect(new Set(project.peopleIds())).toEqual(
+      new Set([VERA, OLEG, remover, closer]),
+    );
   });
 });
 

@@ -1,16 +1,11 @@
 import { F, type Timestamp } from 'dmg-core';
 import * as v from 'valibot';
+import type { RecordFields } from './record-fields';
 
-/** Запись истории объекта: что общего у любого вида; остальное — у каждого своё. */
-export type ObjectRecord = {
-  readonly kind: string;
-  /** Место в истории объекта, с единицы. */
-  readonly no: number;
-  readonly at: Timestamp;
-  /** Кто записал. */
-  readonly by: string;
-  readonly [field: string]: unknown;
-};
+/** Запись истории объекта: общие поля; остальное — у каждого вида своё. */
+export type ObjectRecord = Readonly<
+  v.InferOutput<v.ObjectSchema<typeof RecordFields, undefined>>
+> & { readonly kind: string; readonly [field: string]: unknown };
 
 /** Слова записи в ответах: нынешние и, если их исправляли, прежние. */
 export function wordsVo(text: v.GenericSchema<string>, label: string) {
@@ -39,6 +34,15 @@ export function wordsVo(text: v.GenericSchema<string>, label: string) {
 /** Слова записи и день, когда их написали; рядом — прежние редакции. */
 export type Words = v.InferOutput<ReturnType<typeof wordsVo>>;
 
+/** Новая редакция слов; прежняя — рядом, после более старых. */
+export function reworded(
+  { text: was, at: since, previous = [] }: Words,
+  text: string,
+  at: Timestamp,
+): Words {
+  return { text, at, previous: [...previous, { text: was, at: since }] };
+}
+
 /** Исправление: чьи слова, какие и новый текст. */
 type Correction = ObjectRecord & {
   readonly record: number;
@@ -49,22 +53,12 @@ type Correction = ObjectRecord & {
 const isCorrection = (record: ObjectRecord): record is Correction =>
   record.kind === 'wordsCorrected';
 
-/** Чьи слова: номер записи и её день. */
-type RecordHead = Pick<ObjectRecord, 'no' | 'at'>;
-
 /**
  * Слова записей с учётом исправлений: сама запись хранит первую редакцию,
  * каждая следующая — своей записью `wordsCorrected`.
  */
 export class RecordWords {
   constructor(private readonly records: readonly ObjectRecord[]) {}
-
-  words<F extends string>(
-    record: RecordHead & Record<F, string>,
-    field: F,
-  ): Words {
-    return this.editions(record, field, record[field]);
-  }
 
   /** Запись по номеру; нет такой — `undefined`. */
   record(no: number): ObjectRecord | undefined {
@@ -73,26 +67,15 @@ export class RecordWords {
 
   /** Слова записи по номеру; нет записи или таких слов — `undefined`. */
   find(no: number, field: string): Words | undefined {
-    const record = this.record(no);
-    const original = record?.[field];
-    return record && typeof original === 'string'
-      ? this.editions(record, field, original)
-      : undefined;
-  }
-
-  private editions(
-    { no, at }: RecordHead,
-    field: string,
-    original: string,
-  ): Words {
-    const previous: { text: string; at: Timestamp }[] = [];
-    let current = { text: original, at };
+    const said = this.record(no);
+    const original = said?.[field];
+    if (!said || typeof original !== 'string') return undefined;
+    let words: Words = { text: original, at: said.at };
     for (const record of this.records) {
       if (!isCorrection(record)) continue;
       if (record.record !== no || record.field !== field) continue;
-      previous.push(current);
-      current = { text: record.text, at: record.at };
+      words = reworded(words, record.text, record.at);
     }
-    return previous.length > 0 ? { ...current, previous } : current;
+    return words;
   }
 }

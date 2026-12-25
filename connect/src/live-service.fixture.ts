@@ -76,6 +76,7 @@ export class LiveService {
           createProjectsModule({
             ...deps,
             projectRepo: new ProjectJsonRepo(`${dir}/projects.project.json`),
+            records: events,
           }),
       },
       {
