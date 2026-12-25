@@ -40,7 +40,7 @@ describe('LeavePolisUc', () => {
     ]);
   });
 
-  it('свой день или автор, плохое основание — INPUT_VALIDATION', async () => {
+  it('плохое основание — INPUT_VALIDATION', async () => {
     stand.seedWithVera(false);
     for (const { extra, issue } of REJECTED_DECISIONS) {
       const res = await leave(VERA, extra);

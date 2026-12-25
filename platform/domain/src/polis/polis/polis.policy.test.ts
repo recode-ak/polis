@@ -8,17 +8,42 @@ const LEADER = testUuid('nurbolat');
 const polis = expectOk(
   PolisAr.create({ uuid: testUuid('p'), name: 'u7-dev', leaderId: LEADER }, 0),
 );
-const { canCorrect, canLead, canLeave } = PolisPolicy.rules;
+const { canCorrect, canLeave, canOrganize } = PolisPolicy.rules;
 
-describe('PolisPolicy.canLead', () => {
-  it('руководитель этой компании — можно', () => {
-    expect(canLead.evaluate({ uuid: LEADER }, { polis })).toEqual(allowed);
+describe('PolisPolicy.canOrganize', () => {
+  const [VERA, OLEG] = [testUuid('vera'), testUuid('oleg')];
+  const led = expectOk(
+    PolisAr.create({ uuid: testUuid('o'), name: 'o', leaderId: LEADER }, 0),
+  );
+  for (const personId of [VERA, OLEG]) {
+    const member = { personId, voice: true, basis: 'дизайн' };
+    expectOk(led.accept(member, LEADER, 1));
+  }
+  expectOk(led.addOrganizer({ personId: VERA, basis: 'дела' }, LEADER, 2));
+  const evaluate = (uuid: string, of = led) =>
+    canOrganize.evaluate({ uuid }, { polis: of });
+
+  it('руководитель и организатор — можно', () => {
+    expect(evaluate(LEADER)).toEqual(allowed);
+    expect(evaluate(VERA)).toEqual(allowed);
   });
 
-  it('другой человек — отказ правилом canLead', () => {
-    expect(
-      canLead.evaluate({ uuid: testUuid('vera') }, { polis }),
-    ).toMatchObject({ allowed: false, rule: 'canLead' });
+  it.each([
+    ['член с голосом', OLEG, led],
+    ['посторонний', testUuid('stranger'), led],
+    ['организатор другой компании', VERA, polis],
+  ])('%s — отказ говорит, кто может', (_, uuid, of) => {
+    expect(evaluate(uuid, of)).toMatchObject({
+      allowed: false,
+      rule: 'canOrganize',
+      denyMessage: 'Это может только организатор этой компании.',
+    });
+  });
+
+  it('вышел — права нет сразу', () => {
+    const left = PolisAr.restore(led.snapshot());
+    expectOk(left.leave(undefined, VERA, 3));
+    expect(evaluate(VERA, left)).toMatchObject({ allowed: false });
   });
 });
 
@@ -69,8 +94,8 @@ describe('PolisPolicy.canCorrect', () => {
   });
 
   it.each([
-    ['руководитель — чужую причину выхода', LEADER, 3],
-    ['тот, о ком запись, — слова руководителя', VERA, 2],
+    ['организатор — чужую причину выхода', LEADER, 3],
+    ['тот, о ком запись, — слова организатора', VERA, 2],
     ['записи нет', LEADER, 4],
   ])('%s — отказ правилом canCorrect', (_, uuid, record) => {
     expect(evaluate(uuid, record)).toMatchObject({

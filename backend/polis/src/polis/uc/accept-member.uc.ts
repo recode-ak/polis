@@ -17,7 +17,7 @@ import type { PolisDeps } from '../../polis.module';
 
 type Input = ParsedInputOf<typeof AcceptMemberUcDef>;
 
-/** Контекст права `canLead`. */
+/** Контекст права `canOrganize`. */
 type Loaded = { readonly polis: PolisAr };
 
 /** Контекст правила `personKnown`: незнакомый сервису людей, если он такой. */

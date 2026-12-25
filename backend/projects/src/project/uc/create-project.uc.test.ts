@@ -10,7 +10,6 @@ import {
   oneLine,
   POLIS,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T1,
   VERA,
 } from './project-uc.fixture';
@@ -74,26 +73,23 @@ describe('CreateProjectUc', () => {
     }
   });
 
-  it('свой день, автор или процент; пустой результат; дня нет — отказ', async () => {
-    for (const { extra, issue } of REJECTED_FIELDS) {
-      expect(await issuesOf(extra)).toEqual([issue]);
-    }
+  it('пустой результат; дня нет — отказ', async () => {
     expect(await issuesOf({ result: ' ' })).toEqual([noText('result')]);
     expect(await issuesOf({ customer: '' })).toEqual([noText('customer')]);
     expect(await issuesOf({ due: '2027-02-30' })).toEqual([
-      { path: 'due', message: 'Нужен день в виде ГГГГ-ММ-ДД' },
+      { path: 'due', message: 'Такого дня нет в календаре' },
     ]);
     stand.expectNothingWritten();
   });
 
-  it('не руководитель — отказ права, даже когда имя занято', async () => {
+  it('не организатор компании — отказ права, даже когда имя занято', async () => {
     stand.seed();
     const res = await create(VERA, { name: 'open-polis' });
     expectErr(res, 'ACCESS_DENIED');
     stand.expectNothingWritten();
   });
 
-  it('ведущий не член компании — PROJECT_MANAGER_NOT_MEMBER', async () => {
+  it('руководитель проекта не член компании — PROJECT_MANAGER_NOT_MEMBER', async () => {
     const res = await create(LEADER, { managerId: testUuid('stranger') });
     expectErr(res, 'PROJECT_MANAGER_NOT_MEMBER');
     stand.expectNothingWritten();

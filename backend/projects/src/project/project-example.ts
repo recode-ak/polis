@@ -5,7 +5,13 @@ import {
   ProjectAr,
   ProjectErrors,
 } from '@polis/domain/projects';
-import { type DomainError, F, type Result, type Timestamp } from 'dmg-core';
+import {
+  type DomainError,
+  F,
+  IssueText,
+  type Result,
+  type Timestamp,
+} from 'dmg-core';
 import * as v from 'valibot';
 
 const EXTRA = 'поля нет либо оно лишнее';
@@ -102,7 +108,7 @@ export class ProjectExamples {
     const parsed = v.safeParse(Example, raw);
     if (parsed.success) return parsed.output;
     const reasons = parsed.issues.map(
-      (issue) => `${v.getDotPath(issue)} — ${issue.message}`,
+      (issue) => `${v.getDotPath(issue)} — ${IssueText.of(Example, issue)}`,
     );
     throw badExample(raw.name, reasons.join('; '));
   }
@@ -136,7 +142,7 @@ export class ProjectExamples {
     }
   }
 
-  /** Ход стадий — ведущего, приёмка — руководителя. */
+  /** Ход стадий — руководителя проекта, приёмка — руководителя компании. */
   private static create(
     example: Example,
     { leader }: Company,

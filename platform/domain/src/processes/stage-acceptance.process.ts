@@ -18,8 +18,11 @@ export const StageAcceptanceProcessDef = ProcessDef.define({
   name: 'stage-acceptance',
   label: 'Приёмка стадии',
   description:
-    'От места в плане до приёмки. Сдаёт ведущий или руководитель, принимает и возвращает только руководитель; принятая назад не возвращается, доделка — новая стадия. Пока стадия не сдана, её можно убрать или разделить; части идут своим путём сначала. Остановили проект — путь его стадий, кроме принятых, обрывается.',
-  actors: { leader: 'Руководитель', manager: 'Ведущий проекта' },
+    'От места в плане до приёмки. Сдаёт руководитель проекта или организатор компании, принимает и возвращает только организатор; принятая назад не возвращается, доделка — новая стадия. Пока стадия не сдана, её можно убрать или разделить; части идут своим путём сначала. Остановили проект — путь его стадий, кроме принятых, обрывается.',
+  actors: {
+    organizer: 'Организатор компании',
+    manager: 'Руководитель проекта',
+  },
   outcomes: {
     accepted: 'Принята',
     removed: 'Убрана из плана',
@@ -31,7 +34,7 @@ export const StageAcceptanceProcessDef = ProcessDef.define({
       label: 'Дальше по плану',
       description:
         'Стадию добавляют в план: что будет готово и как это проверить. Потом её начинают.',
-      who: ['manager', 'leader'],
+      who: ['manager', 'organizer'],
       operations: [
         AddStageUcDef,
         StartStageUcDef,
@@ -50,7 +53,7 @@ export const StageAcceptanceProcessDef = ProcessDef.define({
       label: 'Идёт',
       description:
         'Делают обещанное; готово — сдают и говорят, где посмотреть.',
-      who: ['manager', 'leader'],
+      who: ['manager', 'organizer'],
       operations: [
         SubmitStageUcDef,
         SplitStageUcDef,
@@ -67,8 +70,8 @@ export const StageAcceptanceProcessDef = ProcessDef.define({
     submitted: {
       label: 'Ждёт приёмки',
       description:
-        'Руководитель смотрит сам или показывает заказчику. Принимает — записывает слова приёмки и называет, с чьих слов принял: заказчика или своих; возвращает — записывает, что доделать.',
-      who: ['leader'],
+        'Организатор смотрит сам или показывает заказчику. Принимает — записывает слова приёмки и называет, с чьих слов принял: заказчика или своих; возвращает — записывает, что доделать.',
+      who: ['organizer'],
       operations: [AcceptStageUcDef, ReturnStageUcDef, StopProjectUcDef],
       next: [
         { when: 'принята', outcome: 'accepted' },

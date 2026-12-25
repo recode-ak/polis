@@ -1,0 +1,318 @@
+import { afterEach, describe, expect, it } from 'bun:test';
+import type { DomainError, Result } from 'dmg-core';
+import { expectErr, expectOk, testUuid, useTempDir } from 'dmg-core/testing';
+import { person } from 'open-users/connect';
+import { consumer } from './consumer.fixture';
+import { type CompaniesSource, company } from './index';
+import { LiveService } from './live-service.fixture';
+import { PolisModuleDef } from './polis';
+import { ProjectsModuleDef } from './projects';
+
+// Действия из приложения: живой HTTP и компания в памяти, человек напрямую и
+// из операции приложения. Правила самих действий — тесты `backend/*`.
+
+/** Анна заводит компанию и передаёт её Вере, которую примет; Борис — член. */
+const [ANNA, BORIS, VERA] = [testUuid(1), testUuid(2), testUuid(3)];
+const NAMES = new Map([
+  [ANNA, 'Анна'],
+  [BORIS, 'Борис'],
+  [VERA, 'Вера'],
+]);
+const DUE = '2027-06-01';
+
+const dir = useTempDir('open-polis-actions-');
+let service: LiveService | undefined;
+afterEach(async () => {
+  await service?.down();
+  service = undefined;
+});
+
+type App = ReturnType<typeof consumer>;
+type Opened = { readonly app: App; readonly polisId: string };
+
+/** Мастерская Анны, в ней Борис; Веру знает сервис людей. */
+const memorySource = (): CompaniesSource => ({
+  companies: [
+    company({
+      polisId: testUuid('polis'),
+      name: 'Мастерская',
+      leader: { personId: ANNA, name: 'Анна' },
+      members: [{ personId: BORIS, name: 'Борис', voice: false }],
+    }),
+    company({
+      polisId: testUuid('bakery'),
+      name: 'Пекарня',
+      leader: { personId: VERA, name: 'Вера' },
+    }),
+  ],
+});
+
+const inMemory = async (): Promise<Opened> => ({
+  app: consumer(memorySource()),
+  polisId: testUuid('polis'),
+});
+
+/** То же у живого сервиса — заведено его командой. */
+const onService = async (): Promise<Opened> => {
+  const people = [...NAMES].map(([uuid, name], at) =>
+    person({ uuid, name, telegramId: at + 1 }),
+  );
+  service = new LiveService(dir().path, { people });
+  const made = await service.act(ANNA, 'registerPolis', { name: 'Мастерская' });
+  const { polisId } = made as { polisId: string };
+  const member = { personId: BORIS, voice: false, basis: 'Пример' };
+  await service.act(ANNA, 'acceptMember', { polisId, ...member });
+  return { app: consumer({ url: service.url, app: 'shop' }), polisId };
+};
+
+const ROUTES = [
+  { where: 'живой сервис, человек напрямую', open: onService, how: 'ask' },
+  { where: 'живой сервис, из операции', open: onService, how: 'pass' },
+  { where: 'в памяти, человек напрямую', open: inMemory, how: 'ask' },
+  { where: 'в памяти, из операции', open: inMemory, how: 'pass' },
+] as const;
+
+const MODULES = [PolisModuleDef, ProjectsModuleDef];
+
+/** Действия — из договора: новое без шага в истории ниже не пройдёт. */
+const ACTIONS = MODULES.flatMap(({ name, useCases }) =>
+  useCases
+    .filter(({ type }) => type === 'command')
+    .map((uc) => `${name}.${uc.name}`),
+).sort();
+
+/** Кто и что сделал дальше; номера — из прошлых ответов. */
+type Step = readonly [who: string, action: string, input: object];
+
+const plan = { result: 'Готово', check: 'Посмотреть' };
+const reason = 'Договорились';
+const basis = 'Решили вместе';
+const MINUTES = 'Решили на собрании.\nПротокол — example.org/2';
+
+/**
+ * Действия компании: каждое по разу, смена руководителя — дважды. Руководит с
+ * середины Вера, Анна дальше действует как организатор; в `partings` она снова
+ * руководитель, а Вера уходит.
+ */
+const beginnings = (polisId: string): Step[] => [
+  [ANNA, 'polis.setVoicePath', { polisId, text: 'Сделать дело' }],
+  [ANNA, 'polis.renamePolis', { polisId, name: 'Мастерская 2' }],
+  [ANNA, 'polis.describePolis', { polisId, description: 'Чиним мебель' }],
+  [
+    ANNA,
+    'polis.acceptMember',
+    { polisId, personId: VERA, voice: false, basis },
+  ],
+  [ANNA, 'polis.grantVoice', { polisId, personId: VERA, basis }],
+  [ANNA, 'polis.addOrganizer', { polisId, personId: VERA, basis }],
+  [ANNA, 'polis.changeLeader', { polisId, personId: VERA, basis: MINUTES }],
+  [ANNA, 'polis.correctBasis', { polisId, record: 9, basis: `${MINUTES}5` }],
+];
+const partings = (polisId: string): Step[] => [
+  [ANNA, 'polis.changeLeader', { polisId, personId: ANNA, basis }],
+  [ANNA, 'polis.removeOrganizer', { polisId, personId: VERA, basis }],
+  [ANNA, 'polis.revokeVoice', { polisId, personId: VERA, basis }],
+  [ANNA, 'polis.excludeMember', { polisId, personId: VERA, basis }],
+  [BORIS, 'polis.leavePolis', { polisId }],
+];
+
+/** Ведёт Вера, которую только что приняли: «Проекты» это уже знают. */
+const creation = (polisId: string, name: string): Step => [
+  ANNA,
+  'projects.createProject',
+  { polisId, name, result: 'Заказы приходят с сайта', managerId: VERA },
+];
+const course = (projectId: string): Step[] => {
+  const first = { projectId, stage: 1 };
+  const second = { projectId, stage: 2 };
+  const sent = { ...first, ready: 'Текст', where: 'example.org' };
+  const parts = ['Вёрстка', 'Отправка'].map((name) => ({ name, ...plan }));
+  return [
+    [VERA, 'projects.changeProject', { projectId, due: DUE, reason }],
+    [VERA, 'projects.addStage', { projectId, name: 'Замысел', ...plan }],
+    [VERA, 'projects.addStage', { projectId, name: 'Форма', ...plan }],
+    [VERA, 'projects.changeStage', { ...second, name: 'Форма заказа', reason }],
+    [VERA, 'projects.moveStageDue', { ...second, due: DUE, reason }],
+    [VERA, 'projects.splitStage', { ...second, parts, reason }],
+    [VERA, 'projects.removeStage', { projectId, stage: 3, reason }],
+    [VERA, 'projects.removeStage', { projectId, stage: 4, reason }],
+    [VERA, 'projects.startStage', first],
+    [VERA, 'projects.submitStage', sent],
+    [ANNA, 'projects.returnStage', { ...first, words: 'Нет цен' }],
+    [VERA, 'projects.submitStage', sent],
+    [ANNA, 'projects.acceptStage', { ...first, words: 'Да', basis: 'own' }],
+    [
+      VERA,
+      'projects.correctWords',
+      { projectId, record: 2, field: 'reason', text: 'Добавили оплату' },
+    ],
+    [ANNA, 'projects.assignManager', { projectId, managerId: BORIS, reason }],
+    [ANNA, 'projects.completeProject', { projectId }],
+  ];
+};
+
+/** Кто записал: имя, а не uuid, — так расхождение видно сразу. */
+const authors = (
+  records: readonly { kind: string; by: { personId: string } }[],
+) => records.map(({ kind, by }) => `${kind} — ${NAMES.get(by.personId)}`);
+
+describe.each(ROUTES)('действия: $where', ({ open, how }) => {
+  /** Шаг человека; из операции — сначала без него: отказ и никакого следа. */
+  const take = async (app: App, [who, action, input]: Step) => {
+    const [module = '', uc = ''] = action.split('.');
+    if (how === 'pass') {
+      const nobody = await app.pass(module, uc, input);
+      expect([action, codeOf(nobody)]).toEqual([action, 'ACCESS_DENIED']);
+    }
+    const res = await app[how](module, uc, input, who);
+    expect([action, codeOf(res)]).toEqual([action, 'ok']);
+    return expectOk(res as Result<unknown, DomainError>);
+  };
+
+  it('каждое действие договора исполнено, автор записи — человек', async () => {
+    const { app, polisId } = await open();
+    const taken: string[] = [];
+    const go = async (steps: readonly Step[]) => {
+      for (const step of steps) {
+        await take(app, step);
+        taken.push(step[1]);
+      }
+    };
+    const create = async (name: string) => {
+      const made = await take(app, creation(polisId, name));
+      taken.push('projects.createProject');
+      return (made as { projectId: string }).projectId;
+    };
+
+    await go(beginnings(polisId));
+    const site = await create('Сайт');
+    await go(course(site));
+    const till = await create('Касса');
+    await go([[ANNA, 'projects.stopProject', { projectId: till, reason }]]);
+    await go(partings(polisId));
+
+    expect([...new Set(taken)].sort()).toEqual(ACTIONS);
+    const history = expectOk(await app.history(polisId));
+    expect(authors(history.records)).toEqual([
+      'registered — Анна',
+      'accepted — Анна',
+      'voicePath — Анна',
+      'renamed — Анна',
+      'described — Анна',
+      'accepted — Анна',
+      'voiceGranted — Анна',
+      'organizerAdded — Анна',
+      'leaderChanged — Анна',
+      'leaderChanged — Анна',
+      'organizerRemoved — Анна',
+      'voiceRevoked — Анна',
+      'excluded — Анна',
+      'left — Борис',
+    ]);
+    expect(history.records[8]).toMatchObject({
+      person: { personId: VERA, name: 'Вера' },
+      previousLeader: { personId: ANNA, name: 'Анна' },
+      text: `${MINUTES}5`,
+      previous: [{ text: MINUTES }],
+    });
+    const { records } = expectOk(await app.projectHistory(site));
+    expect(authors(records)).toEqual([
+      'created — Анна',
+      'changed — Вера',
+      'stageAdded — Вера',
+      'stageAdded — Вера',
+      'stageChanged — Вера',
+      'stageDueMoved — Вера',
+      'stageSplit — Вера',
+      'stageAdded — Вера',
+      'stageAdded — Вера',
+      'stageRemoved — Вера',
+      'stageRemoved — Вера',
+      'stageStarted — Вера',
+      'stageSubmitted — Вера',
+      'stageReturned — Анна',
+      'stageSubmitted — Вера',
+      'stageAccepted — Анна',
+      'wordsCorrected — Вера',
+      'managerAssigned — Анна',
+      'completed — Анна',
+    ]);
+    // События между приложениями не ходят: и в памяти тоже.
+    expect(app.published).toEqual([]);
+    expect(app.logs).toEqual([]);
+  });
+
+  it('руководитель проекта переносит срок своего; чужой — отказ говорит, кто может', async () => {
+    const { app, polisId } = await open();
+    const lead = { polisId, name: 'Сайт', result: 'Есть' };
+    const make = async (name: string, managerId: string) => {
+      const input = { ...lead, name, managerId };
+      const made = await take(app, [ANNA, 'projects.createProject', input]);
+      return (made as { projectId: string }).projectId;
+    };
+    const own = await make('Сайт', BORIS);
+    const alien = await make('Касса', ANNA);
+
+    await take(app, [
+      BORIS,
+      'projects.changeProject',
+      { projectId: own, due: DUE, reason },
+    ]);
+    const denied = await app[how](
+      'projects',
+      'changeProject',
+      { projectId: alien, due: DUE, reason },
+      BORIS,
+    );
+
+    const { records } = expectOk(await app.projectHistory(own));
+    expect(records.at(-1)).toMatchObject({
+      kind: 'changed',
+      by: { personId: BORIS },
+    });
+    const { payload } = expectErr(
+      denied as Result<unknown, DomainError>,
+      'ACCESS_DENIED',
+    );
+    expect(payload).toMatchObject({
+      denyMessage:
+        'Это может только организатор этой компании или руководитель проекта.',
+    });
+    expect(expectOk(await app.project(alien)).due).toBeUndefined();
+  });
+});
+
+describe('действия приложения', () => {
+  it.each([
+    ['живой сервис', onService],
+    ['в памяти', inMemory],
+  ])(
+    '%s: зарегистрировать компанию и спросить открытые проекты нельзя',
+    async (_, open) => {
+      const { app } = await open();
+      for (const [module, uc, input] of [
+        ['polis', 'registerPolis', { name: 'Чужая' }],
+        ['projects', 'listOpenProjects', {}],
+      ] as const) {
+        const res = await app.ask(module, uc, input, ANNA);
+        expect(codeOf(res)).toBe('OPERATION_NOT_FOUND');
+      }
+    },
+  );
+
+  it('в памяти: другое приложение с тем же источником начинает с примера', async () => {
+    const source = memorySource();
+    const polisId = testUuid('polis');
+    const [first, second] = [consumer(source), consumer(source)];
+
+    const said = { polisId, name: 'Мастерская 2' };
+    expectOk(await first.ask('polis', 'renamePolis', said, ANNA));
+
+    expect(expectOk(await first.polis({ polisId })).name).toBe('Мастерская 2');
+    expect(expectOk(await second.polis({ polisId })).name).toBe('Мастерская');
+  });
+});
+
+function codeOf(res: { ok: boolean; error?: unknown }): string {
+  return res.ok ? 'ok' : (res.error as DomainError).code;
+}

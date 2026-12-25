@@ -4,11 +4,9 @@ import { CoreErrors } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import {
   as,
-  OLEG,
   POLIS,
   PROJECT,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T1,
   VERA,
 } from './project-uc.fixture';
@@ -42,27 +40,10 @@ describe('StartStageUc', () => {
     ]);
   });
 
-  it('свой день, автор или процент — отказ', async () => {
-    stand.seed();
-    for (const { extra, issue } of REJECTED_FIELDS) {
-      const res = await start(VERA, extra);
-      expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
-        issue,
-      ]);
-    }
-    stand.expectNothingWritten();
-  });
-
   it('нет проекта — PROJECT_NOT_FOUND', async () => {
     const projectId = testUuid('missing');
     const res = await start(VERA, { projectId });
     expect(expectErr(res, 'PROJECT_NOT_FOUND').payload).toEqual({ projectId });
-  });
-
-  it('проекта не ведёт — отказ права', async () => {
-    stand.seed();
-    expectErr(await start(OLEG), 'ACCESS_DENIED');
-    stand.expectNothingWritten();
   });
 
   it('стадии нет или она уже идёт — отказ', async () => {

@@ -20,7 +20,7 @@ export type ServedApp = EndpointApi & {
   checkData(): Promise<number>;
 };
 
-/** Вход сервиса по HTTP: чтения договора и `/health`. */
+/** Вход сервиса по HTTP: операции договоров и `/health`. */
 export class PolisServer {
   private constructor(private readonly server: Bun.Server<undefined>) {}
 

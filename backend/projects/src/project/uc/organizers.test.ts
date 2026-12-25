@@ -1,0 +1,103 @@
+import { beforeEach, describe, expect, it } from 'bun:test';
+import { ProjectsModuleDef } from '@polis/domain/projects';
+import { expectErr, expectOk, TEST_TRACE } from 'dmg-core/testing';
+import { createProjectsModule } from '../../projects.module';
+import {
+  as,
+  MARAT,
+  OLEG,
+  POLIS,
+  PROJECT,
+  ProjectUcStand,
+  VERA,
+} from './project-uc.fixture';
+
+// Организатор компании ведёт её проекты наравне с руководителем. Что делает
+// каждое действие — в его тесте, здесь — кто вправе.
+
+const reason = 'Договорились';
+const plan = { name: 'Форма', result: 'Готово', check: 'Посмотреть' };
+const first = { projectId: PROJECT, stage: 1 };
+
+type Reached = Parameters<ProjectUcStand['seed']>[0];
+
+/** Действие и до чего дошла стадия перед ним; проект ведёт Вера. */
+const INPUTS: Readonly<Record<string, readonly [Reached, object]>> = {
+  createProject: [
+    'next',
+    { polisId: POLIS, name: 'Сайт', result: 'Работает', managerId: VERA },
+  ],
+  assignManager: ['next', { projectId: PROJECT, managerId: OLEG, reason }],
+  completeProject: ['accepted', { projectId: PROJECT }],
+  stopProject: ['next', { projectId: PROJECT, reason }],
+  acceptStage: ['submitted', { ...first, words: 'Да', basis: 'own' }],
+  returnStage: ['submitted', { ...first, words: 'Нет цен' }],
+  changeProject: ['next', { projectId: PROJECT, name: 'Полис', reason }],
+  addStage: ['next', { projectId: PROJECT, ...plan }],
+  changeStage: ['next', { ...first, name: 'Форма', reason }],
+  moveStageDue: ['next', { ...first, due: '2027-06-01', reason }],
+  splitStage: [
+    'next',
+    { ...first, parts: [plan, { ...plan, name: 'Касса' }], reason },
+  ],
+  removeStage: ['next', { ...first, reason }],
+  startStage: ['next', first],
+  submitStage: ['started', { ...first, ready: 'Текст', where: 'docs' }],
+};
+
+const DENIED: Readonly<Record<string, string>> = {
+  canOrganize: 'Это может только организатор этой компании.',
+  canManage:
+    'Это может только организатор этой компании или руководитель проекта.',
+};
+
+/** Из описаний модуля: новое действие без входа выше не пройдёт. */
+const ACTIONS = ProjectsModuleDef.useCases.flatMap(({ name, policy }) =>
+  'name' in policy && policy.name in DENIED
+    ? [{ uc: String(name), rule: policy.name }]
+    : [],
+);
+
+let stand: ProjectUcStand;
+beforeEach(() => {
+  stand = new ProjectUcStand();
+});
+
+const act = (uc: string, by: string) => {
+  const [reached, input] = INPUTS[uc] ?? ['next', {}];
+  stand.seed(reached);
+  return createProjectsModule(stand.deps).dispatch(
+    { uc, input } as never,
+    as(by),
+    TEST_TRACE,
+  );
+};
+
+describe('действия организатора над проектами', () => {
+  it('все действия, кроме правки своих слов', () => {
+    const names = ACTIONS.map(({ uc }) => uc);
+    expect(names.sort()).toEqual(Object.keys(INPUTS).sort());
+    const others = ProjectsModuleDef.useCases
+      .filter(({ type, name }) => type === 'command' && !(name in INPUTS))
+      .map(({ name }) => String(name));
+    expect(others).toEqual(['correctWords']);
+  });
+
+  it.each(ACTIONS)(
+    '$uc: организатор, не руководитель, — можно, автор — он',
+    async ({ uc }) => {
+      const res = expectOk(await act(uc, MARAT)) as { projectId?: string };
+      const project = stand.repo.restoredOrThrow(res.projectId ?? PROJECT);
+      expect(project.history().at(-1)?.by).toBe(MARAT);
+    },
+  );
+
+  it.each(ACTIONS)(
+    '$uc: член компании — отказ говорит, кто может',
+    async ({ uc, rule }) => {
+      const { payload } = expectErr(await act(uc, OLEG), 'ACCESS_DENIED');
+      expect(payload).toEqual({ rule, denyMessage: DENIED[rule] ?? '' });
+      stand.expectNothingWritten();
+    },
+  );
+});

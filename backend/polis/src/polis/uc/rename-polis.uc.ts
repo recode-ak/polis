@@ -14,7 +14,7 @@ import type { PolisDeps } from '../../polis.module';
 
 type Input = ParsedInputOf<typeof RenamePolisUcDef>;
 
-/** Контекст права `canLead` и правила `nameFree`: остальные — без своей. */
+/** Контекст права `canOrganize` и правила `nameFree`: остальные — без своей. */
 type Loaded = {
   readonly polis: PolisAr;
   readonly name: string;

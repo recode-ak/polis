@@ -8,15 +8,20 @@ import { ProjectPolicy } from './project.policy';
 const LEADER = testUuid('nurbolat');
 const VERA = testUuid('vera');
 const OLEG = testUuid('oleg');
+const MARAT = testUuid('marat');
 
-/** Компания Нурболата с названными членами. */
+/** Компания с названными членами; Нурболат и Марат в ней — организаторы. */
 const company = (...members: string[]) =>
   new Company({
-    leader: { personId: LEADER },
-    members: [...members, LEADER].map((personId) => ({
+    members: [
+      ...members.map((personId) => ({ personId, organizerSince: undefined })),
+      { personId: LEADER, organizerSince: 0 },
+      { personId: MARAT, organizerSince: 1 },
+    ].map(({ personId, organizerSince }) => ({
       person: { personId },
       since: 0,
       voice: false,
+      organizerSince,
     })),
   });
 
@@ -35,42 +40,50 @@ const project = expectOk(
   ),
 );
 
-const { canLead, canManage } = ProjectPolicy.rules;
+const { canManage, canOrganize } = ProjectPolicy.rules;
 
-describe('ProjectPolicy.canLead', () => {
-  it('руководитель компании — можно', () => {
+describe('ProjectPolicy.canOrganize', () => {
+  it('организатор, и не руководитель, — можно; день 0 — тоже день', () => {
     const ctx = { company: company(VERA) };
-    expect(canLead.evaluate({ uuid: LEADER }, ctx)).toEqual(allowed);
+    for (const uuid of [LEADER, MARAT]) {
+      expect(canOrganize.evaluate({ uuid }, ctx)).toEqual(allowed);
+    }
   });
 
-  it('другой член, хоть он и ведёт проект, — отказ правилом canLead', () => {
+  it('другой член, хоть он и ведёт проект, — отказ правилом canOrganize', () => {
     const ctx = { company: company(VERA), project };
-    expect(canLead.evaluate({ uuid: VERA }, ctx)).toMatchObject({
+    expect(canOrganize.evaluate({ uuid: VERA }, ctx)).toMatchObject({
       allowed: false,
-      rule: 'canLead',
+      rule: 'canOrganize',
+      denyMessage: 'Это может только организатор этой компании.',
     });
   });
 });
 
 describe('ProjectPolicy.canManage', () => {
-  it('руководитель и ведущий-член — можно', () => {
+  it('организатор и руководитель проекта, член компании, — можно', () => {
     const ctx = { company: company(VERA), project };
-    for (const uuid of [LEADER, VERA]) {
+    for (const uuid of [LEADER, MARAT, VERA]) {
       expect(canManage.evaluate({ uuid }, ctx)).toEqual(allowed);
     }
   });
 
   it.each([
-    ['ведущий, который вышел из компании', VERA, company(OLEG)],
+    ['руководитель проекта, который вышел из компании', VERA, company(OLEG)],
     ['член компании, который проект не ведёт', OLEG, company(VERA, OLEG)],
   ])('%s — отказ правилом canManage', (_, uuid, of) => {
     expect(
       canManage.evaluate({ uuid }, { company: of, project }),
-    ).toMatchObject({ allowed: false, rule: 'canManage' });
+    ).toMatchObject({
+      allowed: false,
+      rule: 'canManage',
+      denyMessage:
+        'Это может только организатор этой компании или руководитель проекта.',
+    });
   });
 });
 
-describe('права после смены ведущего', () => {
+describe('права после смены руководителя проекта', () => {
   const ALIEN = testUuid('stranger');
   const SAULE = testUuid('saule');
   /** Вела Вера, теперь ведёт Олег; запись 2 — Веры, запись 3 — о смене. */
@@ -94,19 +107,26 @@ describe('права после смены ведущего', () => {
   const all = company(VERA, OLEG, SAULE);
 
   it.each([
-    ['руководитель', LEADER, all, true, true],
-    ['ведущий', OLEG, all, false, true],
-    ['бывший ведущий', VERA, all, false, false],
+    ['руководитель компании', LEADER, all, true, true],
+    ['организатор, не руководитель', MARAT, all, true, true],
+    ['руководитель проекта', OLEG, all, false, true],
+    ['бывший руководитель проекта', VERA, all, false, false],
     ['член компании', SAULE, all, false, false],
     ['посторонний', ALIEN, all, false, false],
-    ['ведущий, который вышел', OLEG, company(VERA, SAULE), false, false],
-  ])('%s', (_, uuid, of, lead, manage) => {
+    [
+      'руководитель проекта, который вышел',
+      OLEG,
+      company(VERA, SAULE),
+      false,
+      false,
+    ],
+  ])('%s', (_, uuid, of, organize, manage) => {
     const ctx = { company: of, project: handed };
-    expect(canLead.evaluate({ uuid }, ctx).allowed).toBe(lead);
+    expect(canOrganize.evaluate({ uuid }, ctx).allowed).toBe(organize);
     expect(canManage.evaluate({ uuid }, ctx).allowed).toBe(manage);
   });
 
-  it('свою запись исправит и бывший ведущий, новый прежнюю — нет', () => {
+  it('свою запись исправит и бывший руководитель проекта, новый прежнюю — нет', () => {
     const may = (uuid: string, record: number) =>
       ProjectPolicy.rules.canCorrect.evaluate(
         { uuid },

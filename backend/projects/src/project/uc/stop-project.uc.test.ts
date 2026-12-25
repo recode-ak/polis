@@ -9,7 +9,6 @@ import {
   POLIS,
   PROJECT,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T0,
   T1,
   VERA,
@@ -29,7 +28,7 @@ const stop = (by = LEADER, input: object = {}) =>
   uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
 
 describe('StopProjectUc', () => {
-  it('руководитель остановил: причина, автор, день и событие', async () => {
+  it('руководитель компании остановил: причина, автор, день и событие', async () => {
     stand.seed('submitted');
 
     expect(expectOk(await stop())).toEqual({});
@@ -49,10 +48,9 @@ describe('StopProjectUc', () => {
     ]);
   });
 
-  it('свой день, автор или процент; ввод не того вида — отказ', async () => {
+  it('ввод не того вида — отказ', async () => {
     stand.seed();
     const rejected = [
-      ...REJECTED_FIELDS,
       { extra: { reason: ' ' }, issue: noText('reason') },
       { extra: { reason: undefined }, issue: noText('reason') },
     ];
@@ -71,11 +69,11 @@ describe('StopProjectUc', () => {
     expect(expectErr(res, 'PROJECT_NOT_FOUND').payload).toEqual({ projectId });
   });
 
-  it('ведущий сам не остановит — отказ права', async () => {
+  it('руководитель проекта сам не остановит — отказ права', async () => {
     stand.seed();
     const res = await stop(VERA);
     expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
-      denyMessage: 'Это может только руководитель этой компании.',
+      denyMessage: 'Это может только организатор этой компании.',
     });
     stand.expectNothingWritten();
   });

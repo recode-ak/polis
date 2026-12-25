@@ -4,21 +4,21 @@ import * as v from 'valibot';
 import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
 import { PolisPolicy } from '../polis.policy';
-import { PolisFields, PolisState } from '../polis.state';
+import { PolisInputFields, PolisState } from '../polis.state';
 
 export const SetVoicePathUcDef = UseCaseDef.define({
   name: 'setVoicePath',
   label: 'Записать путь к голосу',
   description:
-    'Записывает, как в компании получают голос. Действует со дня записи; прежняя редакция остаётся в истории и видна всем.',
+    'Записывает, как в компании получают голос. Действует со дня записи; прежняя редакция, день и автор остаются в истории и видны всем.',
   type: 'command',
   aggregate: PolisArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
-  policy: PolisPolicy.rules.canLead,
+  policy: PolisPolicy.rules.canOrganize,
   input: actionInput({
     polisId: PolisState.entries.uuid,
-    text: PolisFields.voicePath,
+    text: PolisInputFields.voicePath,
   }),
   output: v.object({}),
   errors: [PolisErrors.NOT_FOUND, PolisErrors.VOICE_PATH_SAME],

@@ -14,19 +14,19 @@ import { PolisRepoFake } from '../polis.repo.fake';
 
 export const LEADER = testUuid('nurbolat');
 export const VERA = testUuid('vera');
+/** Организатор с голосом, когда он в компании. */
+export const MARAT = testUuid('marat');
+/** Член с голосом, не организатор. */
+export const OLEG = testUuid('oleg');
 export const POLIS = testUuid('polis');
 export const T0 = Date.UTC(2026, 11, 23);
 export const T1 = Date.UTC(2027, 1, 1);
 
-const NO_FIELD =
-  'Такого поля нет: какие есть, сказано в описании операции; день и автора записи ставит система';
 const NO_TEXT = 'Нужен текст: пустое не подходит';
 const ONE_LINE = 'Текст в одну строку, без табуляции и служебных знаков';
 
-/** Чем нельзя дополнить вход команды о человеке и что она на это ответит. */
+/** Какое основание не подходит команде о человеке и что она на это ответит. */
 export const REJECTED_DECISIONS = [
-  { extra: { at: 0 }, issue: { path: 'at', message: NO_FIELD } },
-  { extra: { by: VERA }, issue: { path: 'by', message: NO_FIELD } },
   { extra: { basis: '' }, issue: { path: 'basis', message: NO_TEXT } },
   { extra: { basis: '   ' }, issue: { path: 'basis', message: NO_TEXT } },
   { extra: { basis: 5 }, issue: { path: 'basis', message: NO_TEXT } },
@@ -48,7 +48,7 @@ export function withoutBasis<I extends { readonly basis: string }>(
 /** Ответ команде, во входе которой основание не названо. */
 export const BASIS_MISSING = {
   path: 'basis',
-  message: 'Не заполнено: Основание',
+  message: 'Поле не заполнено',
 } as const;
 
 export const as = (uuid: string) => new UserCaller({ uuid });
@@ -102,6 +102,24 @@ export class PolisUcStand {
     const polis = this.seed();
     const vera = { personId: VERA, voice, basis: 'дизайн' };
     expectOk(polis.accept(vera, LEADER, T0));
+    this.repo.seed(polis.snapshot());
+    return polis;
+  }
+
+  /**
+   * Компания Нурболата с двумя организаторами — Вера без голоса, Марат с
+   * голосом; Олег — член с голосом. Записи 1–6.
+   */
+  seedOrganized(): PolisAr {
+    const polis = this.seedWithVera(false);
+    for (const personId of [MARAT, OLEG]) {
+      const member = { personId, voice: true, basis: 'код' };
+      expectOk(polis.accept(member, LEADER, T0));
+    }
+    for (const personId of [VERA, MARAT]) {
+      const organizer = { personId, basis: 'ведёт проекты' };
+      expectOk(polis.addOrganizer(organizer, LEADER, T0));
+    }
     this.repo.seed(polis.snapshot());
     return polis;
   }

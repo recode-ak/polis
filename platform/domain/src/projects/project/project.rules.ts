@@ -22,12 +22,12 @@ const nameFree = DomainRuleDef.define({
       : ok(),
 });
 
-/** Кого ставят ведущим и в какой компании. */
+/** Кого ставят руководителем проекта и в какой компании. */
 export type ManagerCtx = CompanyCtx & { readonly managerId: string };
 
 const managerIsMember = DomainRuleDef.define({
   name: 'managerIsMember',
-  label: 'Ведущий — член компании',
+  label: 'Руководитель проекта — член компании',
   description:
     'Вести проект может любой член компании, с голосом или без; посторонний — нет.',
   error: ProjectErrors.MANAGER_NOT_MEMBER,

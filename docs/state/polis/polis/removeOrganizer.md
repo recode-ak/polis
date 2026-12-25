@@ -1,0 +1,35 @@
+<!-- dmg-core docs gen — не править -->
+
+# Вывести из организаторов
+
+Вид: UC (`useCase`) · id: `polis/polis/removeOrganizer` · открыт человеку
+
+Выводит человека из организаторов, можно и себя; членом и с голосом он остаётся, взять снова можно. Руководителя не вывести: сначала передают руководство. Основание, день и автор видны всем и остаются в истории.
+
+Код: `platform/domain/src/polis/polis/uc/remove-organizer.uc.ts`, `backend/polis/src/polis/uc/remove-organizer.uc.ts`
+
+## Связи
+
+- → Публикует: [Выведен из организаторов](events.md#polis/organizerRemoved)
+- → Отказывает ошибкой: [Руководителя нельзя исключить, лишить голоса или вывести из организаторов](errors.md#polis/POLIS_LEADER_PROTECTED), [Компании нет](errors.md#polis/POLIS_NOT_FOUND), [Не организатор](errors.md#polis/POLIS_ORGANIZER_ABSENT)
+- → Работает с агрегатом: [Компания](polis.md)
+
+## Свойства
+
+- `type`: command
+- `callers`: user, system
+- `policy`: `canOrganize` — Организатор компании; отказ: «Это может только организатор этой компании.»
+
+### `input`
+
+| Поле | Тип | Обязательное | Описание |
+|---|---|---|---|
+| `polisId` | string (uuid) | да | Идентификатор сущности |
+| `personId` | string (uuid) | да | Идентификатор человека, о котором запись |
+| `basis` | string | да | Основание |
+
+Незнакомые поля — отказ.
+
+### `output`
+
+_Полей нет._

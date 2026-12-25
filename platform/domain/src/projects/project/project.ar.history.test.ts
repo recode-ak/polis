@@ -207,7 +207,7 @@ describe('ProjectAr.history: исправленные слова у записи
     ['причина деления', split, 4, 'reason', reason, T3],
     ['причина удаления', removed, 4, 'reason', reason, T3],
     ['причина правки проекта', renamed, 2, 'reason', reason, T3],
-    ['причина смены ведущего', handed, 2, 'reason', reason, T3],
+    ['причина смены руководителя проекта', handed, 2, 'reason', reason, T3],
     ['причина остановки', stopped, 2, 'reason', reason, T3],
     ['что готово в сдаче', submitted, 5, 'ready', ready, T2],
     ['где посмотреть сдачу', submitted, 5, 'where', where, T2],
@@ -277,7 +277,7 @@ describe('ProjectAr.history: дела проекта', () => {
     ]);
   });
 
-  it('смена ведущего: кого поставили и кто вёл до него, и без старых записей', () => {
+  it('смена руководителя проекта: кого поставили и кто вёл до него, и без старых записей', () => {
     const project = create();
     const assign = (managerId: string, at: number) =>
       expectOk(project.assignManager({ managerId, reason }, LEADER, at));
@@ -319,13 +319,13 @@ describe('ProjectAr.history: дела проекта', () => {
 });
 
 describe('ProjectAr.peopleIds: и те, кого в стадиях не видно', () => {
-  it('ведущий, который ничего не записал', () => {
+  it('руководитель проекта, который ничего не записал', () => {
     const project = create();
     expect(project.isRecordedBy(1, VERA)).toBe(false);
     expect(project.peopleIds()).toContain(VERA);
   });
 
-  it('прежний ведущий и новый, которые ничего не записали', () => {
+  it('прежний руководитель проекта и новый, которые ничего не записали', () => {
     const project = create();
     for (const managerId of [OLEG, LEADER]) {
       expectOk(project.assignManager({ managerId, reason }, LEADER, T1));

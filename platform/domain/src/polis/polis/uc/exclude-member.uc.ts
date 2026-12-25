@@ -5,22 +5,22 @@ import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
 import { PolisEvents } from '../polis.events';
 import { PolisPolicy } from '../polis.policy';
-import { PolisFields, PolisState } from '../polis.state';
+import { PolisFields, PolisInputFields, PolisState } from '../polis.state';
 
 export const ExcludeMemberUcDef = UseCaseDef.define({
   name: 'excludeMember',
   label: 'Исключить',
   description:
-    'Исключает члена компании вместе с голосом. Основание, день и автор видны всем и остаются в истории; принять снова можно. Приняли по ошибке — так и напиши в основании.',
+    'Исключает члена компании вместе с голосом и местом среди организаторов. Руководителя не исключить: сначала передают руководство. Основание, день и автор видны всем и остаются в истории; принять снова можно. Приняли по ошибке — так и напиши в основании.',
   type: 'command',
   aggregate: PolisArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
-  policy: PolisPolicy.rules.canLead,
+  policy: PolisPolicy.rules.canOrganize,
   input: actionInput({
     polisId: PolisState.entries.uuid,
     personId: PolisFields.personId,
-    basis: PolisFields.basis,
+    basis: PolisInputFields.basis,
   }),
   output: v.object({}),
   errors: [

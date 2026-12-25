@@ -6,7 +6,6 @@ import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { ListProjectsUc } from './list-projects.uc';
 import {
   LEADER,
-  noField,
   OLEG,
   POLIS,
   PROJECT,
@@ -144,7 +143,7 @@ describe('ListProjectsUc', () => {
     );
   });
 
-  it('ведущий вышел из компании — это видно', async () => {
+  it('руководитель проекта вышел из компании — это видно', async () => {
     stand.seed();
     stand.members(LEADER);
     const [project] = expectOk(await list());
@@ -173,12 +172,6 @@ describe('ListProjectsUc', () => {
     expect(stand.polis.received.map(({ input }) => input)).toEqual([
       { polisId: POLIS },
     ]);
-  });
-
-  it('лишнее поле — отказ', async () => {
-    const { extra, issue } = noField('at');
-    const rejected = expectErr(await list(extra), 'INPUT_VALIDATION');
-    expect(rejected.payload.issues).toEqual([issue]);
   });
 
   it('сервис людей молчит — список без имён, а не отказ', async () => {

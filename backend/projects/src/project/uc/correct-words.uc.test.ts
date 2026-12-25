@@ -8,7 +8,6 @@ import {
   OLEG,
   PROJECT,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T0,
   T1,
   VERA,
@@ -56,7 +55,7 @@ describe('CorrectWordsUc', () => {
     expect(stand.ctx.published).toEqual([]);
   });
 
-  it('руководитель, не ведущий, исправил свою приёмку: автор записи — он', async () => {
+  it('руководитель компании исправил свою приёмку: автор записи — он', async () => {
     stand.seed('accepted');
 
     const own = { record: 5, field: 'words', text: 'да, принято' };
@@ -76,7 +75,7 @@ describe('CorrectWordsUc', () => {
     expectOk(await correct());
   });
 
-  it('чужие слова — отказ права, даже руководителю', async () => {
+  it('чужие слова — отказ права, даже организатору компании', async () => {
     stand.seed('accepted');
     const others = [
       await correct(LEADER),
@@ -90,10 +89,9 @@ describe('CorrectWordsUc', () => {
     stand.expectNothingWritten();
   });
 
-  it('свой день, автор или процент; пустой текст — отказ', async () => {
+  it('пустой текст — отказ', async () => {
     stand.seed('submitted');
     const rejected = [
-      ...REJECTED_FIELDS,
       { extra: { text: ' ' }, issue: noText('text') },
       { extra: { text: undefined }, issue: noText('text') },
     ];
@@ -112,7 +110,7 @@ describe('CorrectWordsUc', () => {
     expect(expectErr(other, 'INPUT_VALIDATION').payload.issues).toEqual([
       {
         path: 'field',
-        message: 'Нужно одно из: reason, ready, where, words',
+        message: 'Нужно одно из значений: reason, ready, where, words',
       },
     ]);
     const { field: _, ...unsaid } = VALID;
@@ -120,8 +118,7 @@ describe('CorrectWordsUc', () => {
     expect(expectErr(missing, 'INPUT_VALIDATION').payload.issues).toEqual([
       {
         path: 'field',
-        message:
-          'Не заполнено: Какие слова записи: причина, что готово, где посмотреть, слова приёмки или возврата',
+        message: 'Поле не заполнено',
       },
     ]);
     stand.expectNothingWritten();

@@ -6,24 +6,27 @@ import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectPolicy } from '../project.policy';
 import { ProjectRules } from '../project.rules';
-import { ProjectFields, ProjectState } from '../project.state';
+import {
+  ProjectFields,
+  ProjectInputFields,
+  ProjectState,
+} from '../project.state';
 
-export const AssignManagerUcDef = UseCaseDef.define({
+const ASSIGN_MANAGER = {
   name: 'assignManager',
-  label: 'Сменить ведущего',
+  label: 'Сменить руководителя проекта',
   description:
-    'Ставит проекту другого ведущего: любого члена компании. Прежний, если он не руководитель, менять проект больше не может, но виден в истории и свои слова исправит. Причина обязательна. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
+    'Ставит проекту другого руководителя: любого члена компании. Прежний, если он не организатор компании, менять проект больше не может, но виден в истории и свои слова исправит. Причина обязательна. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
   type: 'command',
   aggregate: ProjectArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
-  policy: ProjectPolicy.rules.canLead,
+  policy: ProjectPolicy.rules.canOrganize,
   rules: [ProjectRules.rules.managerIsMember],
-  calls: [GetPolisUcDef],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     managerId: ProjectFields.managerId,
-    reason: ProjectFields.reason,
+    reason: ProjectInputFields.reason,
   }),
   output: v.object({}),
   errors: [
@@ -34,4 +37,12 @@ export const AssignManagerUcDef = UseCaseDef.define({
     ProjectErrors.NOTHING_CHANGED,
   ],
   emits: [],
+} as const;
+
+export const AssignManagerUcDef = UseCaseDef.define({
+  ...ASSIGN_MANAGER,
+  calls: [GetPolisUcDef],
 });
+
+/** Та же операция в договоре для других приложений: соседей он не знает. */
+export const ExternalAssignManagerUcDef = UseCaseDef.define(ASSIGN_MANAGER);

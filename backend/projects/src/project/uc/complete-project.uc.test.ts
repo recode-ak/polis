@@ -6,11 +6,9 @@ import { CompleteProjectUc } from './complete-project.uc';
 import {
   as,
   LEADER,
-  noField,
   POLIS,
   PROJECT,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T0,
   T1,
   VERA,
@@ -29,7 +27,7 @@ const complete = (by = LEADER, input: object = {}) =>
   uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
 
 describe('CompleteProjectUc', () => {
-  it('руководитель закрыл: автор, день и событие', async () => {
+  it('руководитель компании закрыл: автор, день и событие', async () => {
     stand.seed('accepted');
 
     expect(expectOk(await complete())).toEqual({});
@@ -44,29 +42,17 @@ describe('CompleteProjectUc', () => {
     ]);
   });
 
-  it('свой день, автор или процент; ввод не того вида — отказ', async () => {
-    stand.seed('accepted');
-    const rejected = [...REJECTED_FIELDS, noField('reason')];
-    for (const { extra, issue } of rejected) {
-      const res = await complete(LEADER, extra);
-      expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
-        issue,
-      ]);
-    }
-    stand.expectNothingWritten();
-  });
-
   it('нет проекта — PROJECT_NOT_FOUND', async () => {
     const projectId = testUuid('missing');
     const res = await complete(LEADER, { projectId });
     expect(expectErr(res, 'PROJECT_NOT_FOUND').payload).toEqual({ projectId });
   });
 
-  it('ведущий сам не закроет — отказ права', async () => {
+  it('руководитель проекта сам не закроет — отказ права', async () => {
     stand.seed('accepted');
     const res = await complete(VERA);
     expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
-      denyMessage: 'Это может только руководитель этой компании.',
+      denyMessage: 'Это может только организатор этой компании.',
     });
     stand.expectNothingWritten();
   });

@@ -59,7 +59,7 @@ export function polis<U extends Identified>(
   return external(ExternalPolisModuleDef, source);
 }
 
-/** Модуль «Проекты» — так же: только чтения. */
+/** Модуль «Проекты» — так же. */
 export function projects<U extends Identified>(
   source: OpenPolisSource,
 ): ModuleFactory<U> {
@@ -95,7 +95,7 @@ function transportOf<U extends Identified>(
   source: OpenPolisSource,
   { app }: ModuleDeps,
 ) {
-  if ('companies' in source) return new CompaniesTransport<U>(source, app);
+  if ('companies' in source) return CompaniesTransport.of(source, app);
   const service = new HttpCommandTransport<U>({
     url: source.url,
     app: source.app,

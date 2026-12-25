@@ -12,7 +12,6 @@ import {
   POLIS,
   PROJECT,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T1,
   VERA,
 } from './project-uc.fixture';
@@ -40,7 +39,7 @@ const issuesOf = async (input: object) =>
   expectErr(await add(VERA, input), 'INPUT_VALIDATION').payload.issues;
 
 describe('AddStageUc', () => {
-  it('ведущий добавил — номер в ответе, автор и день от системы, место названо', async () => {
+  it('руководитель проекта добавил — номер в ответе, автор и день от системы, место названо', async () => {
     stand.seed();
 
     expect(expectOk(await add())).toEqual({ stage: 2 });
@@ -59,17 +58,14 @@ describe('AddStageUc', () => {
     ]);
   });
 
-  it('свой день, автор или процент; пустые тексты; дня нет — отказ', async () => {
+  it('пустые тексты; дня нет — отказ', async () => {
     stand.seed();
-    for (const { extra, issue } of REJECTED_FIELDS) {
-      expect(await issuesOf(extra)).toEqual([issue]);
-    }
     for (const field of ['name', 'result', 'check']) {
       expect(await issuesOf({ [field]: ' ' })).toEqual([noText(field)]);
     }
     expect(await issuesOf({ name: 'раз\nдва' })).toEqual([oneLine('name')]);
     expect(await issuesOf({ due: '' })).toEqual([
-      { path: 'due', message: 'Нужен день в виде ГГГГ-ММ-ДД' },
+      { path: 'due', message: 'Поле не заполнено' },
     ]);
     stand.expectNothingWritten();
   });
@@ -81,13 +77,7 @@ describe('AddStageUc', () => {
     expect(stand.polis.received).toEqual([]);
   });
 
-  it('член компании, который проект не ведёт, — отказ права', async () => {
-    stand.seed();
-    expectErr(await add(OLEG), 'ACCESS_DENIED');
-    stand.expectNothingWritten();
-  });
-
-  it('ведущий вышел из компании — отказ права; руководитель может', async () => {
+  it('руководитель проекта вышел из компании — отказ права; руководитель компании может', async () => {
     stand.seed();
     stand.members(LEADER, OLEG);
     expectErr(await add(VERA), 'ACCESS_DENIED');

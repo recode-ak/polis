@@ -44,7 +44,7 @@ describe('GrantVoiceUc', () => {
     ]);
   });
 
-  it('свой день или автор, плохое основание — INPUT_VALIDATION', async () => {
+  it('плохое основание — INPUT_VALIDATION', async () => {
     stand.seedWithVera(false);
     for (const { extra, issue } of REJECTED_DECISIONS) {
       const res = await grant(LEADER, extra);
@@ -68,12 +68,6 @@ describe('GrantVoiceUc', () => {
     const polisId = testUuid('missing');
     const res = await grant(LEADER, { polisId });
     expect(expectErr(res, 'POLIS_NOT_FOUND').payload).toEqual({ polisId });
-    stand.expectNothingWritten();
-  });
-
-  it('не руководитель — ACCESS_DENIED', async () => {
-    stand.seedWithVera(false);
-    expectErr(await grant(VERA), 'ACCESS_DENIED');
     stand.expectNothingWritten();
   });
 

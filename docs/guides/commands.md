@@ -33,16 +33,25 @@ $P call polis.getPolis --input '{"name":"u7-dev"}'
 $P call polis.getPolisHistory --input '{"polisId":"<polisId>"}'
 ```
 
-Люди и голос: второй человек — ещё одна запись в `users.json`, `V` — его uuid. Голос снимает `revokeVoice`, исключает `excludeMember` — вход тот же, что у `grantVoice`; выходит человек сам, от своего имени:
+Люди и голос: второй человек — ещё одна запись в `users.json`, `V` — его uuid. Голос снимает `revokeVoice`, исключает `excludeMember` — вход тот же, что у `grantVoice`:
 
 ```bash
 $P call polis.acceptMember --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"voice\":false,\"basis\":\"ведёт стадию 2\"}"
 $P call polis.grantVoice --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"стадия 2 принята\"}"
+```
+
+Организаторы: ведут компанию наравне с руководителем, его и меняют — на организатора с голосом. Причина смены — текст в несколько строк. Выходит из компании человек сам, от своего имени; руководитель — сначала передав руководство:
+
+```bash
+$P call polis.addOrganizer --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"ведёт проекты\"}"
+$P call polis.changeLeader --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"Решили на собрании.\\nПротокол — example.org/24\"}"
+$P call polis.changeLeader --user $V --input "{\"polisId\":\"<polisId>\",\"personId\":\"$U\",\"basis\":\"Вернулся\"}"
+$P call polis.removeOrganizer --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"уезжает\"}"
 $P call polis.leavePolis --user $V --input '{"polisId":"<polisId>"}'
 $P call polis.getPolisHistory --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\"}"
 ```
 
-Исправления: имя и описание меняет руководитель, основание — автор записи; `record` — номер записи из истории. Прежние имя, описание и основание остаются в истории:
+Исправления: имя и описание меняет организатор, основание — автор записи; `record` — номер записи из истории. Прежние имя, описание и основание остаются в истории:
 
 ```bash
 $P call polis.renamePolis --user $U --input '{"polisId":"<polisId>","name":"u7"}'
@@ -50,7 +59,7 @@ $P call polis.describePolis --user $U --input '{"polisId":"<polisId>","descripti
 $P call polis.correctBasis --user $U --input '{"polisId":"<polisId>","record":3,"basis":"ведёт стадию 2 и дизайн"}'
 ```
 
-Проекты: ведёт любой член компании — `managerId`; заказчика и срока может не быть. Стадию называют номером из ответа `addStage`, запись истории — её `no`. Как приняли, говорит руководитель, `basis`: `customer` — со слов заказчика, `own` — проверили сами:
+Проекты: руководит любой член компании — `managerId`; имя, результат, заказчика и срок своего проекта меняет и он, `changeProject`; заказчика и срока может не быть. Стадию называют номером из ответа `addStage`, запись истории — её `no`. Как приняли, говорит организатор компании, `basis`: `customer` — со слов заказчика, `own` — проверили сами:
 
 ```bash
 $P call projects.createProject --user $U --input "{\"polisId\":\"<polisId>\",\"name\":\"open-polis\",\"result\":\"Компания живёт по принципам полиса\",\"managerId\":\"$U\",\"customer\":\"частная клиника\",\"due\":\"2027-06-01\"}"   # ответ — projectId
@@ -91,7 +100,7 @@ $P call projects.getProjectHistory --input '{"projectId":"<projectId>"}'
 
 ## Сервис
 
-Другим приложениям этой же машины отвечает процесс сервиса; подключают его по [гайду](./connect.md). Открыты чтения «Полиса», «Проектов» и «Труда», по три у каждого — запись, «Артефакты» и люди отвечают `OPERATION_NOT_FOUND`, правят всё командой рядом, на том же `APP_DATA_DIR`:
+Другим приложениям этой же машины отвечает процесс сервиса; подключают его по [гайду](./connect.md). Открыты «Полис» и «Проекты» — чтения и действия — и чтения «Труда»; регистрация компании, «Артефакты» и люди отвечают `OPERATION_NOT_FOUND`. Команда рядом, на том же `APP_DATA_DIR`, правит те же данные:
 
 ```bash
 APP_MODE=development APP_PORT=4530 bun runners/service/src/main.ts   # APP_DATA_DIR — тот же
@@ -133,9 +142,9 @@ curl http://127.0.0.1:4530/health   # 200 «компаний — 1»; 503 — д
 
 Пакет — сам репозиторий (D-PL-28): приложения ставят его по тегу и подключают по [гайду](./connect.md). Тег и push — с «да» Нурболата; выкатка сервиса — [другой шаг](./deploy.md).
 
-1. `version` в корневом `package.json`; тег в примере установки [гайда](./connect.md#установка); раздел версии в `CHANGELOG.md` из «Готовится» (сам он остаётся пустым, без единого слова: иначе `release-tree` откажет) — с порядком подъёма, если он не «сначала сервис» ([почему](../../platform/domain/docs/polis.md#границы)); `bun run check`; коммит в `main`.
+1. `version` в корневом `package.json`; тег в примере установки [гайда](./connect.md#установка); раздел версии в `CHANGELOG.md` из «Готовится» (сам он остаётся пустым, без единого слова: иначе `release-tree` откажет) — с новыми видами записи истории и с порядком подъёма, если он не «сначала сервис» ([почему](../../platform/domain/docs/polis.md#границы)); `bun run check`; коммит в `main`.
 2. `bunx dmg-core release-tree --branch release <sha>` печатает коммит выпуска, `bunx dmg-core release-tree --verify <коммит выпуска>` его сверяет.
-3. **Проба установки — каждый раз:** внутренние пакеты приложению отдаёт ссылка `file:`, а её держит только Bun. Тег — в своей временной копии репо, адрес — `git+file://<копия>#vX.Y.Z`. Ставить в чистые `dmg-core init` `single` и `monorepo` со своей операцией, которая зовёт `getPolis`, `getProject` и `getProjectWork`, и в копию приложения с экранами: у всех `bun run check` зелёный. Забытый в `files` каталог видно только здесь. Изменился гайд — его примеры и отказы прогоняются здесь же.
+3. **Проба установки — каждый раз:** внутренние пакеты приложению отдаёт ссылка `file:`, а её держит только Bun. Тег — в своей временной копии репо, адрес — `git+file://<копия>#vX.Y.Z`. Ставить в чистые `dmg-core init` `single` и `monorepo` со своей операцией, которая зовёт `getPolis`, `getProject` и `getProjectWork`, и второй, которая зовёт действие, и в копию приложения с экранами: у всех `bun run check` зелёный. Ещё одно приложение — на наименьшей `dmg-core` из `peerDependencies`: `init` ставит свежую, и завышенное обещание видно только так. Забытый в `files` каталог видно только здесь. Изменился гайд — его примеры и отказы прогоняются здесь же.
 4. `git tag vX.Y.Z <коммит выпуска>`, `git push origin main release vX.Y.Z`; установка по тегу с GitHub.
 
 Отправленный тег не двигается: сломался — новая версия. Состав пакета — `files` корневого `package.json`; новый модуль — ещё и вход в `exports`.

@@ -264,7 +264,7 @@ describe('App: путь людей в компании', () => {
       CLI,
     );
 
-  /** Шаг руководителя о Вере. */
+  /** Шаг Нурболата о Вере. */
   const lead = async (uc: string, at: number, basis: string, extra = {}) =>
     expectOk(
       await run(uc, { polisId, personId: VERA, basis, ...extra }, USER, at),
@@ -323,7 +323,13 @@ describe('App: путь людей в компании', () => {
       leader,
       voicePath: { text: path, since: day(2, 1) },
       members: [
-        { person: leader, since: T0, voice: true, voiceSince: T0 },
+        {
+          person: leader,
+          since: T0,
+          voice: true,
+          voiceSince: T0,
+          organizerSince: T0,
+        },
         { person: vera, since: day(1, 10), voice: false },
       ],
     });
@@ -362,7 +368,7 @@ describe('App: путь людей в компании', () => {
     ]);
   });
 
-  it('компания, записанная до дня голоса в ответе, читается с этим днём', async () => {
+  it('компания, записанная прежним кодом, читается: день голоса и организатор — из записей', async () => {
     const about = { by: USER, personId: VERA, basis: 'дизайн' };
     const row = {
       uuid: polisId,
@@ -381,9 +387,19 @@ describe('App: путь людей в компании', () => {
     const { members } = await ask(GetPolisUcDef, { polisId });
 
     expect(members).toEqual([
-      { person: leader, since: T0, voice: true, voiceSince: T0 },
+      {
+        person: leader,
+        since: T0,
+        voice: true,
+        voiceSince: T0,
+        organizerSince: T0,
+      },
       { person: vera, since: day(1, 1), voice: true, voiceSince: day(1, 2) },
     ]);
+    const input = { polisId, personId: VERA, basis: 'ведёт проекты' };
+    expectOk(await run('addOrganizer', input, USER, day(1, 3)));
+    const grown = await ask(GetPolisUcDef, { polisId });
+    expect(grown.members[1]?.organizerSince).toBe(day(1, 3));
   });
 
   it('приём, голос, снятие, исключение, снова приём, выход — состав и история', async () => {

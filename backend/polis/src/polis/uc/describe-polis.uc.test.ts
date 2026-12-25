@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { DescribePolisUc } from './describe-polis.uc';
-import { as, LEADER, POLIS, PolisUcStand, T1, VERA } from './polis-uc.fixture';
+import { as, LEADER, POLIS, PolisUcStand, T1 } from './polis-uc.fixture';
 
 let stand: PolisUcStand;
 let uc: DescribePolisUc;
@@ -32,11 +32,9 @@ describe('DescribePolisUc', () => {
     expect(stand.ctx.published).toEqual([]);
   });
 
-  it('свой день или автор, плохое описание — INPUT_VALIDATION', async () => {
+  it('плохое описание — INPUT_VALIDATION', async () => {
     stand.seed();
     const rejected = [
-      { at: 0 },
-      { by: VERA },
       { description: '   ' },
       { description: 'Приложения\u001b[1A' },
     ];
@@ -50,12 +48,6 @@ describe('DescribePolisUc', () => {
     const polisId = testUuid('missing');
     const res = await describePolis(LEADER, { polisId });
     expect(expectErr(res, 'POLIS_NOT_FOUND').payload).toEqual({ polisId });
-    stand.expectNothingWritten();
-  });
-
-  it('не руководитель, хоть и член с голосом, — ACCESS_DENIED', async () => {
-    stand.seedWithVera(true);
-    expectErr(await describePolis(VERA), 'ACCESS_DENIED');
     stand.expectNothingWritten();
   });
 

@@ -31,7 +31,7 @@ const stage = (name: string) => ({
 });
 
 describe('ProjectExamples: пример → проект', () => {
-  it('только обязательное — открытый проект без стадий, заведён руководителем в день сборки', () => {
+  it('только обязательное — открытый проект без стадий, заведён руководителем компании в день сборки', () => {
     const [project] = read(minimal).projects;
 
     expect(project?.details()).toMatchObject({
@@ -46,7 +46,7 @@ describe('ProjectExamples: пример → проект', () => {
     expect(project?.history()).toMatchObject([{ kind: 'created', by: ANNA }]);
   });
 
-  it('стадии во всех состояниях: ход — ведущего, приёмка — руководителя', () => {
+  it('стадии во всех состояниях: ход — руководителя проекта, приёмка — руководителя компании', () => {
     const [project] = read({
       ...minimal,
       customer: 'Частная клиника',
@@ -95,7 +95,7 @@ describe('ProjectExamples: пример → проект', () => {
     expect(details?.stages[0]?.acceptance?.customer).toBeUndefined();
   });
 
-  it('руководитель — тоже ведущий; разные имена в компании и одно в разных — можно', () => {
+  it('руководитель компании ведёт и сам; разные имена в компании и одно в разных — можно', () => {
     const other = {
       ...minimal,
       projectId: testUuid('second'),
@@ -117,7 +117,17 @@ describe('ProjectExamples: пример → проект', () => {
     ['поле лишнее', { owner: BORIS }, /«Сайт»: owner —/],
     ['имя пустое', { name: '  ' }, /name —/],
     ['uuid не тот', { projectId: 'p-1' }, /«Сайт»: projectId —/],
-    ['день не тот', { due: 'в июне' }, /due —/],
+    ['день не тот', { due: 'в июне' }, /due — Нужен день в виде ГГГГ-ММ-ДД/],
+    [
+      'дня нет в календаре',
+      { due: '2027-02-30' },
+      /due — Такого дня нет в календаре/,
+    ],
+    [
+      'текст длиннее предела',
+      { result: 'я'.repeat(4001) },
+      /result — Слишком длинно: можно до 4000 знаков/,
+    ],
     [
       'состояния нет',
       { stages: [{ ...stage('Замысел'), state: 'done' }] },
@@ -129,7 +139,11 @@ describe('ProjectExamples: пример → проект', () => {
       /stages\.0\.check —/,
     ],
     ['компании нет', { polisId: testUuid('nowhere') }, /«Сайт»: polisId —/],
-    ['ведущий не в компании', { manager: VERA }, /«Сайт»: manager —/],
+    [
+      'руководитель проекта не в компании',
+      { manager: VERA },
+      /«Сайт»: manager —/,
+    ],
   ])('%s — исключение с именем и полем', (_, broken, message) => {
     const example = { ...minimal, ...broken } as ProjectExample;
 

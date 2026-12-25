@@ -42,7 +42,8 @@ export const ProjectErrors = ErrorDef.define('PROJECT', {
   MANAGER_NOT_MEMBER: {
     kind: 'conflict',
     label: 'Вести проект может только член компании',
-    description: 'Человек, которого назвали ведущим, сейчас не член компании.',
+    description:
+      'Человек, которого назвали руководителем проекта, сейчас не член компании.',
     payload: v.object({ managerId: ProjectFields.managerId }),
   },
   STAGE_NOT_FOUND: {
@@ -75,7 +76,7 @@ export const ProjectErrors = ErrorDef.define('PROJECT', {
     kind: 'conflict',
     label: 'У этой записи нет таких слов',
     description:
-      'Исправлять нечего: причина есть у перемены плана или проекта, у смены ведущего и остановки, «что готово» и «где посмотреть» — у сдачи, слова — у приёмки и возврата. Исправление исправляют в той же записи, что и в первый раз.',
+      'Исправлять нечего: причина есть у перемены плана или проекта, у смены руководителя проекта и остановки, «что готово» и «где посмотреть» — у сдачи, слова — у приёмки и возврата. Исправление исправляют в той же записи, что и в первый раз.',
     payload: v.object({
       record: WordsFields.record,
       field: WordsFields.field,

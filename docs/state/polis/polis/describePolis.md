@@ -4,7 +4,7 @@
 
 Вид: UC (`useCase`) · id: `polis/polis/describePolis` · открыт человеку
 
-Записывает новое описание. Действует со дня записи; прежнее остаётся в истории и видно всем.
+Записывает новое описание. Действует со дня записи; прежнее, день и автор остаются в истории и видны всем.
 
 Код: `platform/domain/src/polis/polis/uc/describe-polis.uc.ts`, `backend/polis/src/polis/uc/describe-polis.uc.ts`
 
@@ -16,8 +16,8 @@
 ## Свойства
 
 - `type`: command
-- `callers`: user
-- `policy`: `canLead` — Руководитель компании; отказ: «Это может только руководитель этой компании.»
+- `callers`: user, system
+- `policy`: `canOrganize` — Организатор компании; отказ: «Это может только организатор этой компании.»
 
 ### `input`
 

@@ -47,10 +47,14 @@ export class GetPolisHistoryUc extends UseCaseFromDef<
   ) {
     const records = polis
       .history(personId)
-      .map(({ by, personId: about, ...record }) => ({
+      .map(({ by, personId: about, previousLeaderId, ...record }) => ({
         ...record,
         by: names.person(by),
         person: about === undefined ? undefined : names.person(about),
+        previousLeader:
+          previousLeaderId === undefined
+            ? undefined
+            : names.person(previousLeaderId),
       }));
     return ok({ records });
   }

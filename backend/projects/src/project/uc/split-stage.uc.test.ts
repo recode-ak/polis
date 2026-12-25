@@ -4,13 +4,10 @@ import { CoreErrors } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import {
   as,
-  noField,
   noText,
-  OLEG,
   POLIS,
   PROJECT,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T1,
   VERA,
 } from './project-uc.fixture';
@@ -40,7 +37,7 @@ const split = (by = VERA, input: object = {}) =>
   uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
 
 describe('SplitStageUc', () => {
-  it('ведущий разделил: номера частей в ответе, причина, автор и день', async () => {
+  it('руководитель проекта разделил: номера частей в ответе, причина, автор и день', async () => {
     stand.seed();
 
     expect(expectOk(await split())).toEqual({ stages: [2, 3] });
@@ -57,14 +54,9 @@ describe('SplitStageUc', () => {
     expect(stand.ctx.published).toEqual([]);
   });
 
-  it('срок у части, одна часть, пустые тексты, причины нет — отказ', async () => {
+  it('одна часть, пустые тексты, причины нет — отказ', async () => {
     stand.seed();
     const rejected = [
-      ...REJECTED_FIELDS,
-      ...['due', 'before', 'splitFrom'].map((field) => ({
-        extra: { parts: [part('Макет'), { ...part('Запуск'), [field]: 1 }] },
-        issue: noField(`parts.1.${field}`).issue,
-      })),
       ...[[], [part('Макет')], 'Макет'].map((parts) => ({
         extra: { parts },
         issue: { path: 'parts', message: 'Нужны хотя бы две части' },
@@ -89,16 +81,6 @@ describe('SplitStageUc', () => {
     const projectId = testUuid('missing');
     const res = await split(VERA, { projectId });
     expect(expectErr(res, 'PROJECT_NOT_FOUND').payload).toEqual({ projectId });
-  });
-
-  it('член компании, который проект не ведёт, — отказ права', async () => {
-    stand.seed();
-    const res = await split(OLEG);
-    expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
-      denyMessage:
-        'Это может только руководитель этой компании или ведущий проекта.',
-    });
-    stand.expectNothingWritten();
   });
 
   it('стадии нет или она уже принята — отказ', async () => {

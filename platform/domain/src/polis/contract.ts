@@ -6,13 +6,20 @@
 
 /** Кто: транспорт. Зачем: ветвление по коду отказа. */
 export { PolisErrors } from './polis/polis.errors';
-/** Кто: транспорт, процесс `membership`. Зачем: принять человека. */
-export { AcceptMemberUcDef } from './polis/uc/accept-member.uc';
-/** Кто: транспорт. Зачем: исправить слова основания. */
+/** Кто: транспорт, процесс `membership`; `External…` — другие приложения. Зачем: принять человека. */
+export {
+  AcceptMemberUcDef,
+  ExternalAcceptMemberUcDef,
+} from './polis/uc/accept-member.uc';
+/** Кто: транспорт, другие приложения. Зачем: взять в организаторы. */
+export { AddOrganizerUcDef } from './polis/uc/add-organizer.uc';
+/** Кто: транспорт, другие приложения. Зачем: сменить руководителя. */
+export { ChangeLeaderUcDef } from './polis/uc/change-leader.uc';
+/** Кто: транспорт, другие приложения. Зачем: исправить слова основания. */
 export { CorrectBasisUcDef } from './polis/uc/correct-basis.uc';
-/** Кто: транспорт. Зачем: изменить описание. */
+/** Кто: транспорт, другие приложения. Зачем: изменить описание. */
 export { DescribePolisUcDef } from './polis/uc/describe-polis.uc';
-/** Кто: транспорт, процесс `membership`. Зачем: исключить. */
+/** Кто: транспорт, процесс `membership`, другие приложения. Зачем: исключить. */
 export { ExcludeMemberUcDef } from './polis/uc/exclude-member.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: компания сейчас. */
 export {
@@ -24,9 +31,9 @@ export {
   ExternalGetPolisHistoryUcDef,
   GetPolisHistoryUcDef,
 } from './polis/uc/get-polis-history.uc';
-/** Кто: транспорт, процесс `membership`. Зачем: дать голос. */
+/** Кто: транспорт, процесс `membership`, другие приложения. Зачем: дать голос. */
 export { GrantVoiceUcDef } from './polis/uc/grant-voice.uc';
-/** Кто: транспорт, процесс `membership`. Зачем: выйти самому. */
+/** Кто: транспорт, процесс `membership`, другие приложения. Зачем: выйти самому. */
 export { LeavePolisUcDef } from './polis/uc/leave-polis.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: все компании. */
 export {
@@ -35,11 +42,13 @@ export {
 } from './polis/uc/list-polises.uc';
 /** Кто: транспорт. Зачем: завести компанию. */
 export { RegisterPolisUcDef } from './polis/uc/register-polis.uc';
-/** Кто: транспорт. Зачем: сменить имя. */
+/** Кто: транспорт, другие приложения. Зачем: вывести из организаторов. */
+export { RemoveOrganizerUcDef } from './polis/uc/remove-organizer.uc';
+/** Кто: транспорт, другие приложения. Зачем: сменить имя. */
 export { RenamePolisUcDef } from './polis/uc/rename-polis.uc';
-/** Кто: транспорт, процесс `membership`. Зачем: снять голос. */
+/** Кто: транспорт, процесс `membership`, другие приложения. Зачем: снять голос. */
 export { RevokeVoiceUcDef } from './polis/uc/revoke-voice.uc';
-/** Кто: транспорт. Зачем: записать, как получают голос. */
+/** Кто: транспорт, другие приложения. Зачем: записать, как получают голос. */
 export { SetVoicePathUcDef } from './polis/uc/set-voice-path.uc';
 /** Кто: сборка приложения и `dependsOn` других модулей; `External…` — пакет `open-polis`. Зачем: паспорт модуля. */
 export { ExternalPolisModuleDef, PolisModuleDef } from './polis.module';

@@ -54,7 +54,7 @@ describe('ProjectAr.create', () => {
     expect([customer, due]).toEqual([undefined, undefined]);
   });
 
-  it('автор первой записи — кто завёл, а не ведущий', () => {
+  it('автор первой записи — кто завёл, а не руководитель проекта', () => {
     const [first] = create().snapshot().records;
     expect(first).toMatchObject({ kind: 'created', no: 1, at: T0, by: LEADER });
   });
@@ -236,7 +236,7 @@ describe('ход стадии', () => {
 });
 
 describe('ProjectAr.peopleIds', () => {
-  it('ведущий, кто сдал и кто принял', () => {
+  it('руководитель проекта, кто сдал и кто принял', () => {
     const project = withStages(['Замысел', 'Показ']);
     for (const [stage, by] of [
       [1, LEADER],

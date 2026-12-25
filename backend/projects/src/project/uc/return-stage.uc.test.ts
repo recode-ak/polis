@@ -9,7 +9,6 @@ import {
   POLIS,
   PROJECT,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T1,
   VERA,
 } from './project-uc.fixture';
@@ -32,7 +31,7 @@ const giveBack = (by = LEADER, input: object = {}) =>
   uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
 
 describe('ReturnStageUc', () => {
-  it('руководитель вернул: замечание, автор и день; стадия снова идёт', async () => {
+  it('руководитель компании вернул: замечание, автор и день; стадия снова идёт', async () => {
     stand.seed('submitted');
 
     expect(expectOk(await giveBack())).toEqual({});
@@ -52,10 +51,9 @@ describe('ReturnStageUc', () => {
     expect(stand.ctx.published).toEqual([]);
   });
 
-  it('свой день, автор или процент; замечания нет — отказ', async () => {
+  it('замечания нет — отказ', async () => {
     stand.seed('submitted');
     const rejected = [
-      ...REJECTED_FIELDS,
       { extra: { words: ' ' }, issue: noText('words') },
       { extra: { words: undefined }, issue: noText('words') },
     ];
@@ -74,11 +72,11 @@ describe('ReturnStageUc', () => {
     expect(expectErr(res, 'PROJECT_NOT_FOUND').payload).toEqual({ projectId });
   });
 
-  it('ведущий сам не вернёт — отказ права', async () => {
+  it('руководитель проекта сам не вернёт — отказ права', async () => {
     stand.seed('submitted');
     const res = await giveBack(VERA);
     expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
-      denyMessage: 'Это может только руководитель этой компании.',
+      denyMessage: 'Это может только организатор этой компании.',
     });
     stand.expectNothingWritten();
   });

@@ -21,7 +21,7 @@ const create = (description?: string) =>
 const REGISTERED = { no: 1, kind: 'registered', at: T0, by: LEADER } as const;
 
 describe('PolisAr.create', () => {
-  it('кто зарегистрировал — руководитель и член с голосом; запись 1 и событие', () => {
+  it('кто зарегистрировал — руководитель, организатор и член с голосом; запись 1 и событие', () => {
     const polis = create();
 
     expect(polis.details()).toEqual({
@@ -31,7 +31,15 @@ describe('PolisAr.create', () => {
       since: T0,
       leaderId: LEADER,
       voicePath: undefined,
-      members: [{ personId: LEADER, since: T0, voice: true, voiceSince: T0 }],
+      members: [
+        {
+          personId: LEADER,
+          since: T0,
+          voice: true,
+          voiceSince: T0,
+          organizerSince: T0,
+        },
+      ],
     });
     expect(polis.history()).toEqual([
       { ...REGISTERED, personId: LEADER, text: 'u7-dev' },
@@ -141,12 +149,19 @@ describe('PolisAr.accept', () => {
       expectOk(polis.accept(accepted, LEADER, T1));
 
       expect(polis.details().members).toEqual([
-        { personId: LEADER, since: T0, voice: true, voiceSince: T0 },
+        {
+          personId: LEADER,
+          since: T0,
+          voice: true,
+          voiceSince: T0,
+          organizerSince: T0,
+        },
         {
           personId: VERA,
           since: T1,
           voice,
           voiceSince: voice ? T1 : undefined,
+          organizerSince: undefined,
         },
       ]);
       expect(polis.history().at(-1)).toEqual({
@@ -188,6 +203,7 @@ describe('PolisAr.grantVoice, revokeVoice', () => {
       since: T1,
       voice: true,
       voiceSince: T2,
+      organizerSince: undefined,
     });
     expect(polis.history().at(-1)).toEqual({
       no: 3,
@@ -212,6 +228,7 @@ describe('PolisAr.grantVoice, revokeVoice', () => {
       since: T1,
       voice: false,
       voiceSince: undefined,
+      organizerSince: undefined,
     });
     expect(polis.history().at(-1)).toMatchObject({
       kind: 'voiceRevoked',
@@ -331,9 +348,27 @@ describe('PolisAr: состав и история людей', () => {
     const polis = returned();
 
     expect(polis.details().members).toEqual([
-      { personId: LEADER, since: T0, voice: true, voiceSince: T0 },
-      { personId: OLEG, since: T1, voice: true, voiceSince: T1 },
-      { personId: VERA, since: T2, voice: false, voiceSince: undefined },
+      {
+        personId: LEADER,
+        since: T0,
+        voice: true,
+        voiceSince: T0,
+        organizerSince: T0,
+      },
+      {
+        personId: OLEG,
+        since: T1,
+        voice: true,
+        voiceSince: T1,
+        organizerSince: undefined,
+      },
+      {
+        personId: VERA,
+        since: T2,
+        voice: false,
+        voiceSince: undefined,
+        organizerSince: undefined,
+      },
     ]);
     expect(polis.summary()).toMatchObject({ withVoice: 2, withoutVoice: 1 });
     expect(polis.history().map((r) => r.kind)).toEqual([

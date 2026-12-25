@@ -23,7 +23,7 @@ describe('CompanyExamples: пример → компания', () => {
       voicePath: 'Сделать дело.\nРешает руководитель.',
       members: [
         { personId: BORIS, name: 'Борис', voice: true },
-        { personId: VERA, voice: false },
+        { personId: VERA, voice: false, organizer: true },
       ],
       since: SINCE,
     });
@@ -40,13 +40,26 @@ describe('CompanyExamples: пример → компания', () => {
           since: SINCE,
         },
         members: [
-          { personId: ANNA, since: SINCE, voice: true, voiceSince: SINCE },
-          { personId: BORIS, since: SINCE, voice: true, voiceSince: SINCE },
+          {
+            personId: ANNA,
+            since: SINCE,
+            voice: true,
+            voiceSince: SINCE,
+            organizerSince: SINCE,
+          },
+          {
+            personId: BORIS,
+            since: SINCE,
+            voice: true,
+            voiceSince: SINCE,
+            organizerSince: undefined,
+          },
           {
             personId: VERA,
             since: SINCE,
             voice: false,
             voiceSince: undefined,
+            organizerSince: SINCE,
           },
         ],
       },
@@ -58,6 +71,7 @@ describe('CompanyExamples: пример → компания', () => {
       ['voicePath', ANNA, 'Сделать дело.\nРешает руководитель.'],
       ['accepted', ANNA, 'Пример'],
       ['accepted', ANNA, 'Пример'],
+      ['organizerAdded', ANNA, 'Пример'],
     ]);
   });
 
@@ -66,6 +80,21 @@ describe('CompanyExamples: пример → компания', () => {
 
     expect(polis?.summary()).toMatchObject({ since: NOW, withVoice: 1 });
     expect(polis?.history()).toHaveLength(1);
+  });
+
+  it('organizer: false — то же, что не назвать', () => {
+    const boris = { personId: BORIS, voice: true };
+    const [said, silent] = read(
+      { ...minimal, members: [{ ...boris, organizer: false }] },
+      {
+        ...minimal,
+        polisId: testUuid('other'),
+        name: 'Пекарня',
+        members: [boris],
+      },
+    ).companies;
+    expect(said?.details().members).toEqual(silent?.details().members ?? []);
+    expect(said?.isOrganizedBy(BORIS)).toBe(false);
   });
 
   it('люди: кого назвали хоть раз, известен; по одному разу; без имени — нет', () => {
@@ -98,6 +127,11 @@ describe('CompanyExamples: негодный пример — исключени�
   it.each([
     ['uuid', { polisId: 'x' }, 'polisId — '],
     ['пустой текст', { description: ' ' }, 'description — Нужен текст'],
+    [
+      'текст длиннее предела',
+      { description: 'я'.repeat(4001) },
+      'description — Слишком длинно: можно до 4000 знаков',
+    ],
     [
       'имя в две строки',
       { leader: { personId: ANNA, name: 'Анна\nБорис' } },

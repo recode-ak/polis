@@ -202,12 +202,12 @@ describe('ProjectAr.changeDetails', () => {
     },
   );
 
-  it('ведущий, выполнение — счёт переносов прежний', () => {
+  it('руководитель проекта, выполнение — счёт переносов прежний', () => {
     const project = allAccepted(before);
     expectOk(change(project, { due: '2027-07-01' }));
     expectOk(change(project, { due: before.due }));
     const acts = {
-      ведущий: () => assign(project, OLEG, T4),
+      'руководитель проекта': () => assign(project, OLEG, T4),
       выполнен: () => project.complete(LEADER, T4),
     };
     for (const [name, act] of Object.entries(acts)) {
@@ -232,7 +232,7 @@ describe('ProjectAr.changeDetails', () => {
     expect([dueMoves, progress.dueMoves]).toEqual([0, 1]);
   });
 
-  it('правка проекта и смена ведущего — не ход и не перенос', () => {
+  it('правка проекта и смена руководителя проекта — не ход и не перенос', () => {
     const project = withFirst('accepted', before);
     const { lastMoveAt, lastAcceptedAt, progress } = project.details();
     expectOk(change(project, { name: 'polis', due: '2027-07-01' }, T4));

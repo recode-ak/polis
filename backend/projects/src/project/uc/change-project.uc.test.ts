@@ -7,13 +7,12 @@ import {
   ALIEN,
   as,
   LEADER,
-  noField,
   noText,
+  OLEG,
   oneLine,
   POLIS,
   PROJECT,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T0,
   T1,
   VERA,
@@ -39,7 +38,7 @@ const change = (by = LEADER, input: object = {}) =>
   uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
 
 describe('ChangeProjectUc', () => {
-  it('руководитель изменил: новое, причина, автор и день', async () => {
+  it('руководитель компании изменил: новое, причина, автор и день', async () => {
     stand.seed();
 
     expect(expectOk(await change())).toEqual({});
@@ -81,20 +80,18 @@ describe('ChangeProjectUc', () => {
     ]);
   });
 
-  it('свой день, автор или процент; ввод не того вида — отказ', async () => {
+  it('ввод не того вида — отказ', async () => {
     stand.seed();
     const rejected = [
-      ...REJECTED_FIELDS,
       { extra: { reason: ' ' }, issue: noText('reason') },
       { extra: { reason: undefined }, issue: noText('reason') },
       { extra: { name: 'раз\nдва' }, issue: oneLine('name') },
       { extra: { name: null }, issue: noText('name') },
       { extra: { result: ' ' }, issue: noText('result') },
       { extra: { customer: ' ' }, issue: noText('customer') },
-      noField('managerId'),
       {
         extra: { due: '2027-02-30' },
-        issue: { path: 'due', message: 'Нужен день в виде ГГГГ-ММ-ДД' },
+        issue: { path: 'due', message: 'Такого дня нет в календаре' },
       },
     ];
     for (const { extra, issue } of rejected) {
@@ -112,12 +109,30 @@ describe('ChangeProjectUc', () => {
     expect(expectErr(res, 'PROJECT_NOT_FOUND').payload).toEqual({ projectId });
   });
 
-  it('ведущий сам проект не правит — отказ права', async () => {
+  it('руководитель проекта правит свой: автор записи — он', async () => {
     stand.seed();
-    const res = await change(VERA);
-    expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
-      denyMessage: 'Это может только руководитель этой компании.',
-    });
+    expectOk(await change(VERA));
+    const { records } = stand.repo.restoredOrThrow(PROJECT).snapshot();
+    expect(records.at(-1)).toMatchObject({ kind: 'changed', by: VERA });
+  });
+
+  it('проект сменил руководителя: прежний больше не правит, новый — да', async () => {
+    stand.seed();
+    const handed = { managerId: OLEG, reason: 'так' };
+    stand.given((p) => p.assignManager(handed, LEADER, T0));
+    expectErr(await change(VERA), 'ACCESS_DENIED');
+    stand.expectNothingWritten();
+    expectOk(await change(OLEG));
+  });
+
+  it('член, который проект не ведёт, и руководитель проекта, вышедший из компании, — отказ говорит, кто может', async () => {
+    stand.seed();
+    const denyMessage =
+      'Это может только организатор этой компании или руководитель проекта.';
+    const { payload } = expectErr(await change(OLEG), 'ACCESS_DENIED');
+    expect(payload).toMatchObject({ denyMessage });
+    stand.members(LEADER, OLEG);
+    expectErr(await change(VERA), 'ACCESS_DENIED');
     stand.expectNothingWritten();
   });
 

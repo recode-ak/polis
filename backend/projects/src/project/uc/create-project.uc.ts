@@ -16,7 +16,7 @@ import type { ProjectsDeps } from '../../projects.module';
 
 type Input = ParsedInputOf<typeof CreateProjectUcDef>;
 
-/** Контекст права `canLead`. */
+/** Контекст права `canOrganize`. */
 type Loaded = { readonly company: Company };
 
 /** Контекст правил `managerIsMember` и `nameFree`. */

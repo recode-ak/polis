@@ -47,7 +47,7 @@ describe('AcceptMemberUc', () => {
     ]);
   });
 
-  it('свой день или автор, плохое основание — INPUT_VALIDATION', async () => {
+  it('плохое основание — INPUT_VALIDATION', async () => {
     stand.seed();
     for (const { extra, issue } of REJECTED_DECISIONS) {
       const res = await accept(LEADER, extra);
@@ -71,13 +71,6 @@ describe('AcceptMemberUc', () => {
     const polisId = testUuid('missing');
     const res = await accept(LEADER, { polisId });
     expect(expectErr(res, 'POLIS_NOT_FOUND').payload).toEqual({ polisId });
-    stand.expectNothingWritten();
-  });
-
-  it('не руководитель, хоть и член с голосом, — ACCESS_DENIED', async () => {
-    stand.seedWithVera(true);
-    const res = await accept(VERA, { personId: testUuid('oleg') });
-    expectErr(res, 'ACCESS_DENIED');
     stand.expectNothingWritten();
   });
 

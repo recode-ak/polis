@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { PolisModuleDef } from '@polis/domain/polis/contract';
+import {
+  GetPolisHistoryUcDef,
+  GetPolisUcDef,
+  PolisModuleDef,
+} from '@polis/domain/polis/contract';
 import {
   GetProjectUcDef,
   ListProjectsUcDef,
@@ -187,7 +191,89 @@ describe('App: projects → polis, user', () => {
     ]);
   });
 
-  it('руководитель другой компании — отказ говорит, чей руководитель нужен', async () => {
+  it('руководителя нет: организатор ведёт проект и передаёт компанию, прежний выходит', async () => {
+    const step = async (
+      module: { readonly name: string },
+      uc: string,
+      input: object,
+      by: string,
+      at: number,
+    ) => expectOk(await run(module, uc, { polisId, ...input }, by, at));
+    const about = { personId: VERA, basis: 'ведёт все проекты' };
+    await step(PolisModuleDef, 'grantVoice', about, LEADER, day(1, 2));
+    await step(PolisModuleDef, 'addOrganizer', about, LEADER, day(1, 2));
+
+    // Дальше — одна Вера, а руководит ещё Нурболат.
+    const said = { name: 'Портал', result: 'Работает', managerId: LEADER };
+    const { projectId } = (await step(
+      ProjectsModuleDef,
+      'createProject',
+      said,
+      VERA,
+      day(1, 3),
+    )) as { projectId: string };
+    const first = { projectId, stage: 1 };
+    const plan = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
+    const sent = { ...first, ready: 'Текст', where: 'docs' };
+    expectOk(await act('addStage', { projectId, ...plan }, LEADER, day(1, 3)));
+    expectOk(await act('startStage', first, LEADER, day(1, 3)));
+    expectOk(await act('submitStage', sent, LEADER, day(1, 4)));
+    const accepted = { ...first, words: 'Да', basis: 'own' };
+    expectOk(await act('acceptStage', accepted, VERA, day(1, 5)));
+    expectOk(await act('completeProject', { projectId }, VERA, day(1, 6)));
+
+    const early = await run(
+      PolisModuleDef,
+      'leavePolis',
+      { polisId },
+      LEADER,
+      day(1, 7),
+    );
+    expectErr(early, 'POLIS_LEADER_CANNOT_LEAVE');
+    const basis = 'Решили на собрании.\nПротокол — example.org/24';
+    const change = { personId: VERA, basis };
+    await step(PolisModuleDef, 'changeLeader', change, VERA, day(1, 7));
+    await step(PolisModuleDef, 'leavePolis', {}, LEADER, day(1, 8));
+
+    const app = appAt(day(2, 1));
+    const project = await app.dispatchByName(
+      ProjectsModuleDef.name,
+      GetProjectUcDef.command({ projectId }),
+      new GuestCaller(),
+      CLI,
+    );
+    expect(expectOk(project)).toMatchObject({
+      closed: { by: vera, at: day(1, 6) },
+      stages: [{ acceptance: { by: vera, at: day(1, 5) } }],
+    });
+    const company = await app.dispatchByName(
+      PolisModuleDef.name,
+      GetPolisUcDef.command({ polisId }),
+      new GuestCaller(),
+      CLI,
+    );
+    expect(expectOk(company)).toMatchObject({
+      leader: vera,
+      members: [{ person: vera, organizerSince: day(1, 2) }],
+    });
+    const history = await app.dispatchByName(
+      PolisModuleDef.name,
+      GetPolisHistoryUcDef.command({ polisId, personId: LEADER }),
+      new GuestCaller(),
+      CLI,
+    );
+    expect(expectOk(history).records.at(-2)).toEqual({
+      no: 5,
+      kind: 'leaderChanged',
+      at: day(1, 7),
+      by: vera,
+      person: vera,
+      previousLeader: leader,
+      text: basis,
+    });
+  });
+
+  it('организатор другой компании — отказ говорит, чей организатор нужен', async () => {
     const own = { name: 'open-school' };
     const at = day(1, 2);
     expectOk(await run(PolisModuleDef, 'registerPolis', own, VERA, at));
@@ -209,14 +295,14 @@ describe('App: projects → polis, user', () => {
       await act('addStage', { projectId, ...plan }, VERA, at),
     ].map((res) => expectErr(res, 'ACCESS_DENIED').payload);
 
-    const lead = {
-      denyMessage: 'Это может только руководитель этой компании.',
+    const organize = {
+      denyMessage: 'Это может только организатор этой компании.',
     };
-    expect(denied[0]).toMatchObject(lead);
-    expect(denied[1]).toMatchObject(lead);
+    expect(denied[0]).toMatchObject(organize);
+    expect(denied[1]).toMatchObject(organize);
     expect(denied[2]).toMatchObject({
       denyMessage:
-        'Это может только руководитель этой компании или ведущий проекта.',
+        'Это может только организатор этой компании или руководитель проекта.',
     });
   });
 

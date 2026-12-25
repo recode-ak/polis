@@ -5,11 +5,9 @@ import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import {
   as,
   noText,
-  OLEG,
   POLIS,
   PROJECT,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T1,
   VERA,
 } from './project-uc.fixture';
@@ -53,10 +51,9 @@ describe('SubmitStageUc', () => {
     ]);
   });
 
-  it('свой день, автор или процент; не сказано, что готово и где, — отказ', async () => {
+  it('не сказано, что готово и где, — отказ', async () => {
     stand.seed('started');
     const rejected = [
-      ...REJECTED_FIELDS,
       { extra: { ready: ' ' }, issue: noText('ready') },
       { extra: { where: '' }, issue: noText('where') },
     ];
@@ -73,12 +70,6 @@ describe('SubmitStageUc', () => {
     const projectId = testUuid('missing');
     const res = await submit(VERA, { projectId });
     expect(expectErr(res, 'PROJECT_NOT_FOUND').payload).toEqual({ projectId });
-  });
-
-  it('проекта не ведёт — отказ права', async () => {
-    stand.seed('started');
-    expectErr(await submit(OLEG), 'ACCESS_DENIED');
-    stand.expectNothingWritten();
   });
 
   it('стадии нет или она не идёт — отказ', async () => {

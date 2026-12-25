@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'bun:test';
+import { LaborModuleDef as InnerLaborDef } from '@polis/domain/labor/contract';
+import { ProjectsModuleDef as InnerProjectsDef } from '@polis/domain/projects/contract';
 import { expectErr, expectOk, TEST_NOW, testUuid } from 'dmg-core/testing';
 import { consumer } from './consumer.fixture';
 import { type CompaniesSource, company, project } from './index';
@@ -67,17 +69,19 @@ describe('open-polis/projects и open-polis/labor — договоры', () => {
   it.each([
     {
       def: ProjectsModuleDef,
+      inner: InnerProjectsDef,
       needs: ['polis'],
-      reads: ['getProject', 'listProjects', 'getProjectHistory'],
+      closed: ['listOpenProjects'],
     },
     {
       def: LaborModuleDef,
+      inner: InnerLaborDef,
       needs: ['polis', 'projects'],
-      reads: ['getProjectWork', 'listWork', 'getWork'],
+      closed: ['hideWork'],
     },
   ])(
-    'внешний модуль: только чтения, никого не зовёт, с экрана — $needs',
-    ({ def, needs, reads: names }) => {
+    'внешний модуль: никого не зовёт, с экрана — $needs; закрыто — $closed',
+    ({ def, inner, needs, closed }) => {
       const { external, dependsOn, useCases, jobs, reactions } = def;
 
       // Отказы соседа называют его в `dependsOn`: иначе ARC-04 у приложения.
@@ -87,15 +91,14 @@ describe('open-polis/projects и open-polis/labor — договоры', () => {
         jobs: [],
         reactions: [],
       });
-      const open = useCases.map(({ name, type, visible, calls }) => ({
-        name,
-        type,
-        visible,
-        calls,
-      }));
-      expect(open.map(({ name }) => String(name))).toEqual([...names]);
-      for (const uc of open) {
-        expect(uc).toMatchObject({ type: 'query', visible: true, calls: [] });
+      const open = inner.useCases
+        .map(({ name }) => String(name))
+        .filter((name) => !closed.some((one) => one === name));
+      expect(useCases.map(({ name }) => String(name)).sort()).toEqual(
+        open.sort(),
+      );
+      for (const uc of useCases) {
+        expect(uc).toMatchObject({ visible: true, calls: [] });
       }
     },
   );

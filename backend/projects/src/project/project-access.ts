@@ -3,7 +3,7 @@ import { Company, type ProjectAr, ProjectErrors } from '@polis/domain/projects';
 import { type OutputOf, ok, type Result } from 'dmg-core';
 import type { ProjectRepo } from './project.repo';
 
-/** Контекст прав команды над проектом: `canLead` и `canManage`. */
+/** Контекст прав команды над проектом: `canOrganize` и `canManage`. */
 export type ProjectAccess = {
   readonly project: ProjectAr;
   readonly company: Company;

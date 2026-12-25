@@ -12,7 +12,6 @@ import {
   POLIS,
   PROJECT,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T0,
   T1,
   VERA,
@@ -35,7 +34,7 @@ const assign = (by = LEADER, input: object = {}) =>
   uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
 
 describe('AssignManagerUc', () => {
-  it('руководитель сменил: ведёт новый; причина, автор и день', async () => {
+  it('руководитель компании сменил: ведёт новый; причина, автор и день', async () => {
     stand.seed();
 
     expect(expectOk(await assign())).toEqual({});
@@ -55,16 +54,15 @@ describe('AssignManagerUc', () => {
     expect(stand.ctx.published).toEqual([]);
   });
 
-  it('ведущего, который вышел, меняют так же', async () => {
+  it('руководителя проекта, который вышел, меняют так же', async () => {
     stand.seed();
     stand.members(LEADER, OLEG);
     expectOk(await assign());
   });
 
-  it('свой день, автор или процент; ввод не того вида — отказ', async () => {
+  it('ввод не того вида — отказ', async () => {
     stand.seed();
     const rejected = [
-      ...REJECTED_FIELDS,
       { extra: { reason: ' ' }, issue: noText('reason') },
       { extra: { reason: undefined }, issue: noText('reason') },
     ];
@@ -83,11 +81,11 @@ describe('AssignManagerUc', () => {
     expect(expectErr(res, 'PROJECT_NOT_FOUND').payload).toEqual({ projectId });
   });
 
-  it('ведущий сам себя не сменит — отказ права', async () => {
+  it('руководитель проекта сам себя не сменит — отказ права', async () => {
     stand.seed();
     const res = await assign(VERA);
     expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
-      denyMessage: 'Это может только руководитель этой компании.',
+      denyMessage: 'Это может только организатор этой компании.',
     });
     stand.expectNothingWritten();
   });

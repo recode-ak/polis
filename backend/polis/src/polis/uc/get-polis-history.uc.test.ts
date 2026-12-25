@@ -3,7 +3,15 @@ import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
 import { CoreErrors, GuestCaller } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { GetPolisHistoryUc } from './get-polis-history.uc';
-import { LEADER, POLIS, PolisUcStand, T0, T1, VERA } from './polis-uc.fixture';
+import {
+  LEADER,
+  MARAT,
+  POLIS,
+  PolisUcStand,
+  T0,
+  T1,
+  VERA,
+} from './polis-uc.fixture';
 
 let stand: PolisUcStand;
 let uc: GetPolisHistoryUc;
@@ -63,6 +71,41 @@ describe('GetPolisHistoryUc', () => {
       text: 'ведёт стадию',
       previous: [{ text: 'дизайн', correctedAt: T1 }],
     });
+  });
+
+  it('организаторы и смена руководителя: оба названы, запись находится по обоим', async () => {
+    const polis = stand.seedOrganized();
+    const why = 'Решили на собрании.\nПротокол — example.org/24';
+    const change = { personId: MARAT, basis: why };
+    expectOk(polis.changeLeader(change, VERA, T1));
+    const fixed = 'Решили все.\nПротокол — example.org/25';
+    expectOk(polis.correctBasis({ record: 7, basis: fixed }, T1));
+    const out = { personId: LEADER, basis: 'отпуск' };
+    expectOk(polis.removeOrganizer(out, VERA, T1));
+    stand.repo.seed(polis.snapshot());
+
+    const { records } = expectOk(await history());
+    expect(records.slice(4).map((r) => [r.kind, r.person?.personId])).toEqual([
+      ['organizerAdded', VERA],
+      ['organizerAdded', MARAT],
+      ['leaderChanged', MARAT],
+      ['organizerRemoved', LEADER],
+    ]);
+    expect(records[6]).toEqual({
+      no: 7,
+      kind: 'leaderChanged',
+      at: T1,
+      by: { personId: VERA, name: 'Вера' },
+      person: { personId: MARAT },
+      previousLeader: { personId: LEADER, name: 'Нурболат' },
+      text: fixed,
+      previous: [{ text: why, correctedAt: T1 }],
+    });
+    expect(records[5]?.previousLeader).toBeUndefined();
+    for (const personId of [LEADER, MARAT]) {
+      const about = expectOk(await history(POLIS, { personId })).records;
+      expect(about).toContainEqual(expect.objectContaining({ no: 7 }));
+    }
   });
 
   it('опечатка в отборе — отказ, а не вся история', async () => {

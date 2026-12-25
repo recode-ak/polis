@@ -6,11 +6,9 @@ import { MoveStageDueUc } from './move-stage-due.uc';
 import {
   as,
   noText,
-  OLEG,
   POLIS,
   PROJECT,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T1,
   VERA,
 } from './project-uc.fixture';
@@ -33,7 +31,7 @@ const move = (by = VERA, input: object = {}) =>
   uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
 
 describe('MoveStageDueUc', () => {
-  it('ведущий назвал срок: день, причина, автор и день записи', async () => {
+  it('руководитель проекта назвал срок: день, причина, автор и день записи', async () => {
     stand.seed();
 
     expect(expectOk(await move())).toEqual({});
@@ -53,6 +51,15 @@ describe('MoveStageDueUc', () => {
     expect(stand.ctx.published).toEqual([]);
   });
 
+  it('прошедший день и 29 февраля високосного — сроки как написаны', async () => {
+    stand.seed();
+    for (const due of ['1999-12-31', '2028-02-29']) {
+      expectOk(await move(VERA, { due }));
+      const project = stand.repo.restoredOrThrow(PROJECT);
+      expect(project.details().stages[0]?.due).toBe(due);
+    }
+  });
+
   it('null снимает срок; без поля — отказ, а не «снять»', async () => {
     stand.seed();
     expectOk(await move());
@@ -65,18 +72,26 @@ describe('MoveStageDueUc', () => {
 
     const { due: _, ...without } = VALID;
     const res = await uc.handle(without, as(VERA), TEST_TRACE);
-    const { issues } = expectErr(res, 'INPUT_VALIDATION').payload;
-    expect(issues).toMatchObject([{ path: 'due' }]);
-    expect(issues[0]?.message).toStartWith('Не заполнено: Новый срок');
+    expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
+      { path: 'due', message: 'Поле не заполнено' },
+    ]);
   });
 
-  it('свой день записи, автор или процент; срока или причины нет — отказ', async () => {
+  it('срока или причины нет — отказ', async () => {
     stand.seed();
     const rejected = [
-      ...REJECTED_FIELDS,
-      ...['', '2027-02-30', undefined].map((due) => ({
+      ...(
+        [
+          ['', 'Поле не заполнено'],
+          [undefined, 'Поле не заполнено'],
+          ['2027-02-30', 'Такого дня нет в календаре'],
+          ['в июне', 'Нужен день в виде ГГГГ-ММ-ДД'],
+          ['2027-13-01', 'Нужен день в виде ГГГГ-ММ-ДД'],
+          [5, 'Нужен текст'],
+        ] as const
+      ).map(([due, message]) => ({
         extra: { due },
-        issue: { path: 'due', message: 'Нужен день в виде ГГГГ-ММ-ДД' },
+        issue: { path: 'due', message },
       })),
       { extra: { reason: ' ' }, issue: noText('reason') },
       { extra: { reason: undefined }, issue: noText('reason') },
@@ -94,16 +109,6 @@ describe('MoveStageDueUc', () => {
     const projectId = testUuid('missing');
     const res = await move(VERA, { projectId });
     expect(expectErr(res, 'PROJECT_NOT_FOUND').payload).toEqual({ projectId });
-  });
-
-  it('член компании, который проект не ведёт, — отказ права', async () => {
-    stand.seed();
-    const res = await move(OLEG);
-    expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
-      denyMessage:
-        'Это может только руководитель этой компании или ведущий проекта.',
-    });
-    stand.expectNothingWritten();
   });
 
   it('стадии нет, она уже принята или срок тот же — отказ', async () => {

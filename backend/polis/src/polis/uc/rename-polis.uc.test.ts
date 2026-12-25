@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
-import { as, LEADER, POLIS, PolisUcStand, T1, VERA } from './polis-uc.fixture';
+import { as, LEADER, POLIS, PolisUcStand, T1 } from './polis-uc.fixture';
 import { RenamePolisUc } from './rename-polis.uc';
 
 let stand: PolisUcStand;
@@ -37,14 +37,9 @@ describe('RenamePolisUc', () => {
     expect(stand.ctx.published).toEqual([]);
   });
 
-  it('свой день или автор, плохое имя — INPUT_VALIDATION', async () => {
+  it('плохое имя — INPUT_VALIDATION', async () => {
     stand.seed();
-    const rejected = [
-      { at: 0 },
-      { by: VERA },
-      { name: '   ' },
-      { name: 'u7\n  2  чужая строка' },
-    ];
+    const rejected = [{ name: '   ' }, { name: 'u7\n  2  чужая строка' }];
     for (const input of rejected) {
       expectErr(await rename(LEADER, input), 'INPUT_VALIDATION');
     }
@@ -55,12 +50,6 @@ describe('RenamePolisUc', () => {
     const polisId = testUuid('missing');
     const res = await rename(LEADER, { polisId });
     expect(expectErr(res, 'POLIS_NOT_FOUND').payload).toEqual({ polisId });
-    stand.expectNothingWritten();
-  });
-
-  it('не руководитель, хоть и член с голосом, — ACCESS_DENIED', async () => {
-    stand.seedWithVera(true);
-    expectErr(await rename(VERA), 'ACCESS_DENIED');
     stand.expectNothingWritten();
   });
 

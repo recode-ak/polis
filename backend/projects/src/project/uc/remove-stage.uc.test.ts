@@ -5,11 +5,9 @@ import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import {
   as,
   noText,
-  OLEG,
   POLIS,
   PROJECT,
   ProjectUcStand,
-  REJECTED_FIELDS,
   T1,
   VERA,
 } from './project-uc.fixture';
@@ -32,7 +30,7 @@ const remove = (by = VERA, input: object = {}) =>
   uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
 
 describe('RemoveStageUc', () => {
-  it('ведущий убрал: причина, автор и день; в плане её нет', async () => {
+  it('руководитель проекта убрал: причина, автор и день; в плане её нет', async () => {
     stand.seed();
 
     expect(expectOk(await remove())).toEqual({});
@@ -52,10 +50,9 @@ describe('RemoveStageUc', () => {
     expect(stand.ctx.published).toEqual([]);
   });
 
-  it('свой день, автор или процент; причины нет — отказ', async () => {
+  it('причины нет — отказ', async () => {
     stand.seed();
     const rejected = [
-      ...REJECTED_FIELDS,
       { extra: { reason: ' ' }, issue: noText('reason') },
       { extra: { reason: undefined }, issue: noText('reason') },
     ];
@@ -72,16 +69,6 @@ describe('RemoveStageUc', () => {
     const projectId = testUuid('missing');
     const res = await remove(VERA, { projectId });
     expect(expectErr(res, 'PROJECT_NOT_FOUND').payload).toEqual({ projectId });
-  });
-
-  it('член компании, который проект не ведёт, — отказ права', async () => {
-    stand.seed();
-    const res = await remove(OLEG);
-    expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
-      denyMessage:
-        'Это может только руководитель этой компании или ведущий проекта.',
-    });
-    stand.expectNothingWritten();
   });
 
   it('стадии нет или она уже принята — отказ', async () => {

@@ -11,14 +11,14 @@ export const PolisPolicy = PolicyDef.define({
   name: 'polis',
   label: 'Права в компании',
   description:
-    'Кто может вести записи компании — её руководитель; кто может выйти — сам член; кто может исправить основание — автор записи.',
+    'Кто ведёт компанию — её организаторы, руководитель среди них всегда; кто может выйти — сам член; кто может исправить основание — автор записи.',
   rules: {
-    canLead: Rule.of({
-      name: 'canLead',
-      label: 'Руководитель компании',
-      denyMessage: 'Это может только руководитель этой компании.',
+    canOrganize: Rule.of({
+      name: 'canOrganize',
+      label: 'Организатор компании',
+      denyMessage: 'Это может только организатор этой компании.',
       check: (subject: { readonly uuid: string }, { polis }: PolisCtx) =>
-        polis.isLedBy(subject.uuid),
+        polis.isOrganizedBy(subject.uuid),
     }),
     /** Руководитель — тоже член: выйти ему не даёт агрегат. */
     canLeave: Rule.of({

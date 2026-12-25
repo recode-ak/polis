@@ -44,7 +44,7 @@ describe('RevokeVoiceUc', () => {
     ]);
   });
 
-  it('свой день или автор, плохое основание — INPUT_VALIDATION', async () => {
+  it('плохое основание — INPUT_VALIDATION', async () => {
     stand.seedWithVera(true);
     for (const { extra, issue } of REJECTED_DECISIONS) {
       const res = await revoke(LEADER, extra);
@@ -68,12 +68,6 @@ describe('RevokeVoiceUc', () => {
     const polisId = testUuid('missing');
     const res = await revoke(LEADER, { polisId });
     expect(expectErr(res, 'POLIS_NOT_FOUND').payload).toEqual({ polisId });
-    stand.expectNothingWritten();
-  });
-
-  it('не руководитель — ACCESS_DENIED', async () => {
-    stand.seedWithVera(true);
-    expectErr(await revoke(VERA), 'ACCESS_DENIED');
     stand.expectNothingWritten();
   });
 

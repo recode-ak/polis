@@ -5,24 +5,23 @@ import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectPolicy } from '../project.policy';
-import { ProjectState, StageFields } from '../project.state';
+import { ProjectState, StageFields, StageInputFields } from '../project.state';
 
-export const SubmitStageUcDef = UseCaseDef.define({
+const SUBMIT_STAGE = {
   name: 'submitStage',
   label: 'Сдать стадию',
   description:
-    'Сдаёт стадию на приёмку: что готово и где посмотреть. Сдана — ещё не принята: принимает руководитель. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
+    'Сдаёт стадию на приёмку: что готово и где посмотреть. Сдана — ещё не принята: принимает организатор компании. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
   type: 'command',
   aggregate: ProjectArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canManage,
-  calls: [GetPolisUcDef],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     stage: StageFields.stage,
-    ready: StageFields.ready,
-    where: StageFields.where,
+    ready: StageInputFields.ready,
+    where: StageInputFields.where,
   }),
   output: v.object({}),
   errors: [
@@ -33,4 +32,12 @@ export const SubmitStageUcDef = UseCaseDef.define({
     ProjectErrors.STAGE_WRONG_STATE,
   ],
   emits: [],
+} as const;
+
+export const SubmitStageUcDef = UseCaseDef.define({
+  ...SUBMIT_STAGE,
+  calls: [GetPolisUcDef],
 });
+
+/** Та же операция в договоре для других приложений: соседей он не знает. */
+export const ExternalSubmitStageUcDef = UseCaseDef.define(SUBMIT_STAGE);

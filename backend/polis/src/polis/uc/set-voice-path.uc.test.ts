@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
-import { as, LEADER, POLIS, PolisUcStand, T1, VERA } from './polis-uc.fixture';
+import { as, LEADER, POLIS, PolisUcStand, T1 } from './polis-uc.fixture';
 import { SetVoicePathUc } from './set-voice-path.uc';
 
 let stand: PolisUcStand;
@@ -26,11 +26,9 @@ describe('SetVoicePathUc', () => {
     });
   });
 
-  it('свой день или автор, пустой путь, служебный знак — INPUT_VALIDATION', async () => {
+  it('пустой путь, служебный знак — INPUT_VALIDATION', async () => {
     const valid = { polisId: POLIS, text: 'Сдать стадию.' };
     const rejected = [
-      { ...valid, at: 0 },
-      { ...valid, by: VERA },
       { ...valid, text: '   ' },
       { ...valid, text: 'Сдать\u001b[1A' },
     ];
@@ -46,11 +44,6 @@ describe('SetVoicePathUc', () => {
     const res = await set(LEADER, polisId);
 
     expect(expectErr(res, 'POLIS_NOT_FOUND').payload).toEqual({ polisId });
-    expect(stand.repo.saved).toEqual([]);
-  });
-
-  it('не руководитель — ACCESS_DENIED, ничего не записано', async () => {
-    expectErr(await set(VERA), 'ACCESS_DENIED');
     expect(stand.repo.saved).toEqual([]);
   });
 

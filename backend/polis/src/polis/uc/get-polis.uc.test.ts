@@ -4,9 +4,16 @@ import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
 import { CoreErrors, GuestCaller, type InputOf, ok } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { GetPolisUc } from './get-polis.uc';
-import { LEADER, POLIS, PolisUcStand, T0, T1, VERA } from './polis-uc.fixture';
-
-const OLEG = testUuid('oleg');
+import {
+  LEADER,
+  MARAT,
+  OLEG,
+  POLIS,
+  PolisUcStand,
+  T0,
+  T1,
+  VERA,
+} from './polis-uc.fixture';
 
 let stand: PolisUcStand;
 let uc: GetPolisUc;
@@ -34,10 +41,40 @@ describe('GetPolisUc', () => {
       leader,
       voicePath: { text: 'Сдать стадию.', since: T1 },
       members: [
-        { person: leader, since: T0, voice: true, voiceSince: T0 },
+        {
+          person: leader,
+          since: T0,
+          voice: true,
+          voiceSince: T0,
+          organizerSince: T0,
+        },
         { person: { personId: VERA, name: 'Вера' }, since: T0, voice: false },
       ],
     });
+  });
+
+  it('организаторы — с днём, и без голоса; у прочих поля нет; руководитель — новый', async () => {
+    const polis = stand.seedOrganized();
+    const change = { personId: MARAT, basis: 'решили' };
+    expectOk(polis.changeLeader(change, VERA, T1));
+    const again = { personId: VERA, basis: 'отпуск' };
+    expectOk(polis.removeOrganizer(again, MARAT, T1));
+    expectOk(polis.addOrganizer(again, MARAT, T1));
+    stand.repo.seed(polis.snapshot());
+
+    const { leader, members } = expectOk(await get({ polisId: POLIS }));
+
+    expect(leader.personId).toBe(MARAT);
+    const since = members.map(({ person, organizerSince }) => [
+      person.personId,
+      organizerSince,
+    ]);
+    expect(since).toEqual([
+      [LEADER, T0],
+      [VERA, T1],
+      [MARAT, T0],
+      [OLEG, undefined],
+    ]);
   });
 
   it('по имени — без регистра и лишних пробелов', async () => {

@@ -6,7 +6,6 @@ import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { GetProjectUc } from './get-project.uc';
 import {
   LEADER,
-  noField,
   OLEG,
   POLIS,
   PROJECT,
@@ -140,7 +139,7 @@ describe('GetProjectUc', () => {
     expect(gone).toMatchObject({ state: 'removed', by: leader, ...path });
   });
 
-  it('начал не ведущий, вернул один, принял другой — всё на виду и после приёмки', async () => {
+  it('начал не руководитель проекта, вернул один, принял другой — всё на виду и после приёмки', async () => {
     stand.seed();
     const done = { stage: 1, ready: 'Текст', where: 'docs/a.md' };
     const [stage, reason] = [1, 'так'];
@@ -213,7 +212,7 @@ describe('GetProjectUc', () => {
     });
   });
 
-  it('ведущий вышел из компании — это видно', async () => {
+  it('руководитель проекта вышел из компании — это видно', async () => {
     stand.seed();
     stand.members(LEADER);
     const { manager, managerLeft } = expectOk(await get());
@@ -238,13 +237,10 @@ describe('GetProjectUc', () => {
     ]);
   });
 
-  it('нет проекта — PROJECT_NOT_FOUND; лишнее поле — отказ', async () => {
+  it('нет проекта — PROJECT_NOT_FOUND', async () => {
     const projectId = testUuid('missing');
     const missing = expectErr(await get({ projectId }), 'PROJECT_NOT_FOUND');
     expect(missing.payload).toEqual({ projectId });
-    const { extra, issue } = noField('at');
-    const rejected = expectErr(await get(extra), 'INPUT_VALIDATION');
-    expect(rejected.payload.issues).toEqual([issue]);
   });
 
   it('сервис людей молчит — проект без имён, а не отказ', async () => {
