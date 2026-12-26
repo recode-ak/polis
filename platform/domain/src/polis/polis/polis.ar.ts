@@ -270,7 +270,9 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
       const said = nextRecord(draft, by, at);
       // Человек — либо член, либо участник; записи об уходе нет.
       const period = openPeriodOf(draft, personId);
-      if (period) period.gone = { at, how: 'accepted', record: said.no };
+      if (period) {
+        period.gone = { at, how: 'accepted', basis, record: said.no };
+      }
       emit(PolisEvents.accepted.make({ ...said, personId, voice, basis }));
       return ok();
     });

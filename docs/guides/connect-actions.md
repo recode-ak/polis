@@ -84,7 +84,7 @@ const left = await this.call(LeaveParticipationUcDef, { polisId, periodId, basis
 
 - **Называй `periodId`, когда заканчиваешь:** без него запоздавший повтор закроет новый период того, кто уже вернулся.
 - **`POLIS_PERIOD_ID_TAKEN` приходит раньше «уже участник» и «набор закрыт»,** и когда период закончен. Поля под тем же id polis не сравнивает: чей он, видно в `getParticipants`.
-- **Не «уже так»:** `POLIS_ENROLLMENT_CLOSED` у `joinPolis` — вступить не вышло; `POLIS_PERIOD_NOT_FOUND` — у этого человека такого периода нет, проверь id; `POLIS_ALREADY_MEMBER` — член участником не бывает.
+- **Не «уже так»,** ничего не записано: `POLIS_ENROLLMENT_CLOSED` у `joinPolis` — вступить не вышло; `POLIS_ALREADY_PARTICIPANT` при своём `periodId` — открыт другой период, например прежний уход не дошёл: сначала закончи его; `POLIS_NOT_PARTICIPANT` у `setOutcome` — итог не записан, человек участником не был (у ухода без id тот же код значит «уже так»); `POLIS_PERIOD_NOT_FOUND` — у этого человека такого периода нет, проверь id; `POLIS_ALREADY_MEMBER` — член участником не бывает.
 - **Причина** обязательна только у `endParticipation`. Итог, `outcome`, — твои слова; ставят его и ушедшему, участия он не заканчивает.
 - **Приняли участника в члены, `acceptMember`,** — период закончен сам, `gone.how` — `accepted`; записи об уходе в истории нет.
 

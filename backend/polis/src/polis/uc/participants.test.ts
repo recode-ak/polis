@@ -338,7 +338,7 @@ describe('чтения полиса', () => {
     expectOk(await send('acceptMember', member));
     expect(written()).toMatchObject([{ no: 4, by: LEADER, ...member }]);
     expect(stand.repo.restoredOrThrow(POLIS).participants()).toMatchObject([
-      { periods: [{ gone: { at: T1, how: 'accepted' } }] },
+      { periods: [{ gone: { at: T1, how: 'accepted', basis: 'дизайн' } }] },
     ]);
   });
 });

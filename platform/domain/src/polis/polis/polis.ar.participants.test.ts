@@ -271,7 +271,7 @@ describe('PolisAr.accept: участник стал членом', () => {
       {
         periodId: P2,
         came: { at: T1, how: 'added', basis: 'оплатила' },
-        gone: { at: T2, how: 'accepted' },
+        gone: { at: T2, how: 'accepted', basis: 'дизайн' },
       },
     ]);
     expect(periodsOf(polis, ERMEK)?.[0]).not.toHaveProperty('gone');
@@ -362,6 +362,33 @@ describe('PolisAr.correctBasis: причины участия', () => {
     expect(periodsOf(polis, AIDANA)).toMatchObject([
       { came: { basis: 'оплата 5 января' }, gone: { basis: 'переезд' } },
       { came: { basis: 'вернулась' } },
+    ]);
+  });
+
+  it('прекратили и приняли в члены: новая причина — у конца своего периода', () => {
+    const polis = withTwo();
+    const end = { personId: ERMEK, basis: 'срок' };
+    expectOk(polis.endParticipation(end, LEADER, T2));
+    const member = { personId: AIDANA, voice: true, basis: 'дизайн' };
+    expectOk(polis.accept(member, LEADER, T2));
+    const correct = (record: number, was: string, basis: string) =>
+      expectOk(polis.correctBasis({ record, was, basis }, LEADER, T3));
+
+    correct(4, 'срок', 'не платил');
+    correct(5, 'дизайн', 'дизайн и вёрстка');
+    expect(periodsOf(polis, ERMEK)).toEqual([
+      {
+        periodId: P1,
+        came: { at: T0, how: 'added' },
+        gone: { at: T2, how: 'ended', basis: 'не платил' },
+      },
+    ]);
+    expect(periodsOf(polis, AIDANA)).toEqual([
+      {
+        periodId: P2,
+        came: { at: T1, how: 'added', basis: 'оплатила' },
+        gone: { at: T2, how: 'accepted', basis: 'дизайн и вёрстка' },
+      },
     ]);
   });
 });
