@@ -69,6 +69,23 @@ describe('CorrectBasisUc', () => {
     expect(stand.repo.saved).toHaveLength(1);
   });
 
+  it('причина хозяина исправляется так же, сам хозяин прежний', async () => {
+    const polis = stand.seedWithVera(false);
+    const choice = { ownerApp: 'open-school', basis: 'ведём там' };
+    expectOk(polis.setOwnerApp(choice, LEADER, T0));
+    await store(polis);
+
+    expectOk(await correct(LEADER, { record: 3, basis: 'занятия там' }));
+
+    expect(stand.ctx.published).toMatchObject([
+      {
+        payload: { record: 3, text: 'занятия там', was: { text: 'ведём там' } },
+      },
+    ]);
+    const { ownerApp } = stand.repo.restoredOrThrow(POLIS).details();
+    expect(ownerApp).toBe('open-school');
+  });
+
   it('исправляют снова — от нынешних слов, а не от первых', async () => {
     await seedWithVera();
     expectOk(await correct());

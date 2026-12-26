@@ -10,7 +10,7 @@
 
 ## Связи
 
-- ← Работает с агрегатом: [Принять человека](acceptMember.md), [Взять в организаторы](addOrganizer.md), [Сменить руководителя](changeLeader.md), [Исправить основание](correctBasis.md), [Изменить описание компании](describePolis.md), [Исключить](excludeMember.md), [Завести полис внутри](foundPolis.md), [Полис](getPolis.md), [Дать голос](grantVoice.md), [Выйти из компании](leavePolis.md), [Список полисов](listPolises.md), [Зарегистрировать компанию](registerPolis.md), [Вывести из организаторов](removeOrganizer.md), [Сменить имя компании](renamePolis.md), [Снять голос](revokeVoice.md), [Записать путь к голосу](setVoicePath.md)
+- ← Работает с агрегатом: [Принять человека](acceptMember.md), [Взять в организаторы](addOrganizer.md), [Сменить руководителя](changeLeader.md), [Исправить основание](correctBasis.md), [Изменить описание компании](describePolis.md), [Исключить](excludeMember.md), [Завести полис внутри](foundPolis.md), [Полис](getPolis.md), [Дать голос](grantVoice.md), [Выйти из компании](leavePolis.md), [Список полисов](listPolises.md), [Зарегистрировать компанию](registerPolis.md), [Вывести из организаторов](removeOrganizer.md), [Сменить имя компании](renamePolis.md), [Снять голос](revokeVoice.md), [Назвать хозяина](setOwnerApp.md), [Записать путь к голосу](setVoicePath.md)
 
 ## Состав
 

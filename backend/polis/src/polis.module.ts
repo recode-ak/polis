@@ -18,6 +18,7 @@ import { RegisterPolisUc } from './polis/uc/register-polis.uc';
 import { RemoveOrganizerUc } from './polis/uc/remove-organizer.uc';
 import { RenamePolisUc } from './polis/uc/rename-polis.uc';
 import { RevokeVoiceUc } from './polis/uc/revoke-voice.uc';
+import { SetOwnerAppUc } from './polis/uc/set-owner-app.uc';
 import { SetVoicePathUc } from './polis/uc/set-voice-path.uc';
 // gen:defs:imports
 
@@ -44,6 +45,7 @@ export const polisMap = {
     addOrganizer: AddOrganizerUc,
     removeOrganizer: RemoveOrganizerUc,
     changeLeader: ChangeLeaderUc,
+    setOwnerApp: SetOwnerAppUc,
     correctBasis: CorrectBasisUc,
     listPolises: ListPolisesUc,
     getPolis: GetPolisUc,

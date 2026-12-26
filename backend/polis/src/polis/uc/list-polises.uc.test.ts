@@ -49,6 +49,21 @@ describe('ListPolisesUc', () => {
     ]);
   });
 
+  it('хозяин — у кого назван', async () => {
+    const parent = stand.seed();
+    stand.seedInside('школа', 'project');
+    const choice = { ownerApp: 'u7-dev', basis: 'ведём там' };
+    expectOk(parent.setOwnerApp(choice, LEADER, T1));
+    stand.repo.seed(parent.snapshot());
+
+    const polises = expectOk(await list());
+
+    expect(polises.map(({ name, ownerApp }) => [name, ownerApp])).toEqual([
+      ['u7-dev', 'u7-dev'],
+      ['школа', undefined],
+    ]);
+  });
+
   it('порядок — по дню регистрации, а не по месту в хранилище', async () => {
     // Записанная компания уходит в хранилище последней: первая — в конце.
     stand.seed('gis-expert', testUuid('gis'), T1);

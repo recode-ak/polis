@@ -4,7 +4,12 @@ import * as v from 'valibot';
 import { GetUsersByIdsUcDef } from '../../../user/contract';
 import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
-import { PolisFields, PolisKindText, PolisState } from '../polis.state';
+import {
+  OwnerAppText,
+  PolisFields,
+  PolisKindText,
+  PolisState,
+} from '../polis.state';
 
 const nested = v.pipe(
   v.optional(F.boolean('Показать и людей вложенных компаний')),
@@ -33,7 +38,7 @@ const GET_POLIS = {
   name: 'getPolis',
   label: 'Полис',
   description:
-    'Компания, проект-полис или отдел-полис сейчас: вид, внутри кого стоит, руководитель, описание и путь к голосу с днём, с которого действуют, члены и день, с которого у них голос и с которого они организаторы. Организаторы ведут полис наравне с руководителем, он среди них всегда. Описания или пути нет в ответе — полис их не записал. В `inside` — полисы внутри с их людьми, среди своих членов тех людей нет; вложенная компания — без людей, пока не спросили `nested`. По имени, и по прежнему, находится только компания, что стоит сама; полис внутри — по идентификатору.',
+    'Компания, проект-полис или отдел-полис сейчас: вид, внутри кого стоит, руководитель, приложение-хозяин, описание и путь к голосу с днём, с которого действуют, члены и день, с которого у них голос и с которого они организаторы. Организаторы ведут полис наравне с руководителем, он среди них всегда. Описания или пути нет в ответе — полис их не записал. В `inside` — полисы внутри с их людьми, среди своих членов тех людей нет; вложенная компания — без людей, пока не спросили `nested`. По имени, и по прежнему, находится только компания, что стоит сама; полис внутри — по идентификатору.',
   type: 'query',
   aggregate: PolisArDef,
   callers: ['guest', 'user', 'system'],
@@ -65,6 +70,7 @@ const GET_POLIS = {
       ),
       v.description('Описание полиса; нет — не записано'),
     ),
+    ownerApp: OwnerAppText,
     since: F.timestamp('регистрации'),
     leader: PersonVo,
     voicePath: v.pipe(
@@ -87,6 +93,7 @@ const GET_POLIS = {
           name: PolisFields.name,
           kind: PolisKindText,
           parentId: F.uuid('полиса, внутри которого стоит'),
+          ownerApp: OwnerAppText,
           members: v.pipe(
             v.optional(v.array(Member)),
             v.description(

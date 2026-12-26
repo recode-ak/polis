@@ -89,6 +89,7 @@ const POLIS_STEPS: readonly Step[] = [
   ['removeOrganizer', oleg, ['organizerRemoved']],
   ['revokeVoice', oleg, ['voiceRevoked']],
   ['changeLeader', vera, ['leaderChanged']],
+  ['setOwnerApp', { ownerApp: 'u7-dev', basis }, ['ownerAppSet']],
   ['excludeMember', oleg, ['excluded']],
   ['correctBasis', { record: 6, basis: 'ведёт стадию' }, ['wordsCorrected']],
   ['leavePolis', {}, ['left']],

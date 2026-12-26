@@ -75,6 +75,31 @@ describe('RegisterPolisUc', () => {
     stand.expectNothingWritten();
   });
 
+  it('хозяин назван — у полиса и в первой записи; не назван — поля нет', async () => {
+    const owned = expectOk(await register({ ownerApp: 'u7-dev' }));
+    const plain = expectOk(await register({ name: 'gis-expert' }));
+
+    const ownerOf = (id: string) =>
+      stand.repo.restoredOrThrow(id).details().ownerApp;
+    expect(ownerOf(owned.polisId)).toBe('u7-dev');
+    expect(ownerOf(plain.polisId)).toBeUndefined();
+    const [first, second] = stand.ctx.published.map(({ payload }) => payload);
+    expect(first).toMatchObject({ no: 1, ownerApp: 'u7-dev' });
+    expect(second).not.toHaveProperty('ownerApp');
+  });
+
+  it('имени хозяина нет в списке — отказ называет верные', async () => {
+    const res = await register({ ownerApp: 'openschool' });
+    expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
+      {
+        path: 'ownerApp',
+        message:
+          'Нужно одно из значений: polis, open-users, open-school, u7-dev',
+      },
+    ]);
+    stand.expectNothingWritten();
+  });
+
   it('руководитель или причина не названы, причина пустая — INPUT_VALIDATION', async () => {
     const rejected = [
       [{ leaderId: undefined }, 'leaderId'],

@@ -31,6 +31,7 @@ const TEXTS: Readonly<Record<string, number>> = {
   'addOrganizer.basis': LINE,
   'removeOrganizer.basis': LINE,
   'changeLeader.basis': BLOCK,
+  'setOwnerApp.basis': LINE,
 };
 
 /** Предел зависит от записи: ставит его операция, `correct-basis.uc.test.ts`. */
