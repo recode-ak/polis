@@ -1,0 +1,15 @@
+// history.getHistory {"objectId":"1847bce1-0f6e-4bcb-8379-96ae2ca4be7d"} — гость
+object: "project"
+records: [
+  {"kind":"created","no":1,"at":"2026-09-15 10:00","name":"open-polis","result":"Компания живёт по принципам полиса, и это видно всем","by":{"personId":"ff2497ad-4b9d-4146-b9b3-58a4fa90c97d","name":"Асель"},"manager":{"personId":"ff2497ad-4b9d-4146-b9b3-58a4fa90c97d","name":"Асель"}},
+  {"kind":"stageAdded","no":2,"at":"2026-09-15 10:00","stage":1,"name":"Замысел","result":"Описано, что строим и для кого","check":"Прочитать описание","by":{"personId":"ff2497ad-4b9d-4146-b9b3-58a4fa90c97d","name":"Асель"}},
+  {"kind":"stageAdded","no":3,"at":"2026-09-15 10:00","stage":2,"name":"Компании и проекты","result":"Компанию и её проекты можно завести","check":"Завести свою","by":{"personId":"ff2497ad-4b9d-4146-b9b3-58a4fa90c97d","name":"Асель"}},
+  {"kind":"stageAdded","no":4,"at":"2026-09-15 10:00","stage":3,"name":"Труд","result":"Сделанное за неделю видно без отчётов","check":"Открыть сводку недели","by":{"personId":"ff2497ad-4b9d-4146-b9b3-58a4fa90c97d","name":"Асель"}},
+  {"kind":"stageStarted","no":5,"at":"2026-09-16 10:00","stage":1,"by":{"personId":"ff2497ad-4b9d-4146-b9b3-58a4fa90c97d","name":"Асель"}},
+  {"kind":"stageSubmitted","no":6,"at":"2026-09-25 10:00","stage":1,"ready":{"text":"Описание готово","at":"2026-09-25 10:00"},"where":{"text":"docs/index.md","at":"2026-09-25 10:00"},"by":{"personId":"ff2497ad-4b9d-4146-b9b3-58a4fa90c97d","name":"Асель"}},
+  {"kind":"stageAccepted","no":7,"at":"2026-09-25 10:00","stage":1,"words":{"text":"Прочитал, понятно","at":"2026-09-25 10:00"},"by":{"personId":"e2d279cb-a45a-4a22-aa30-991a04f8fcc7","name":"Сергей"}},
+  {"kind":"stageStarted","no":8,"at":"2026-09-28 10:00","stage":2,"by":{"personId":"ff2497ad-4b9d-4146-b9b3-58a4fa90c97d","name":"Асель"}},
+  {"kind":"stageDueMoved","no":9,"at":"2026-09-28 10:00","stage":2,"due":"2026-11-01","was":{"due":null},"by":{"personId":"ff2497ad-4b9d-4146-b9b3-58a4fa90c97d","name":"Асель"}},
+  {"kind":"stageDueMoved","no":10,"at":"2026-10-30 10:00","stage":2,"due":"2026-12-01","reason":{"text":"Добавили приёмку со слов заказчика","at":"2026-10-30 10:00"},"was":{"due":"2026-11-01"},"by":{"personId":"ff2497ad-4b9d-4146-b9b3-58a4fa90c97d","name":"Асель"}},
+  {"kind":"changed","no":11,"at":"2026-12-26 16:30","polis":{"polisId":"bacfe69c-f0bc-4160-aa42-7ba755e5c50b","name":"gis-expert"},"reason":{"text":"open-polis делает gis-expert, а записан был за u7-dev","at":"2026-12-26 16:30"},"was":{"polis":{"polisId":"2dc29d05-6deb-45c4-b074-81e24357fb22","name":"u7-dev"}},"by":{"personId":"ff2497ad-4b9d-4146-b9b3-58a4fa90c97d","name":"Асель"}}
+]

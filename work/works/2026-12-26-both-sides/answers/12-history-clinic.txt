@@ -1,0 +1,18 @@
+// history.getHistory {"objectId":"5c2af2b7-4d84-40bd-b510-32dcc7900126"} — гость
+object: "project"
+records: [
+  {"kind":"created","no":1,"at":"2026-10-01 10:00","name":"Запись к врачу","result":"Пациент записывается без звонка","customer":"частная клиника","due":"2026-12-15","by":{"personId":"e2d279cb-a45a-4a22-aa30-991a04f8fcc7","name":"Сергей"},"manager":{"personId":"ece68042-3e38-48e6-b684-576860d1a391","name":"Нурлан"}},
+  {"kind":"stageAdded","no":2,"at":"2026-10-01 10:00","stage":1,"name":"Карта приёма","result":"Врач видит приёмы на неделю","check":"Открыть неделю","due":"2026-10-25","by":{"personId":"ece68042-3e38-48e6-b684-576860d1a391","name":"Нурлан"}},
+  {"kind":"stageAdded","no":3,"at":"2026-10-01 10:00","stage":2,"name":"Запись","result":"Пациент выбирает время сам","check":"Записаться с телефона","due":"2026-11-20","by":{"personId":"ece68042-3e38-48e6-b684-576860d1a391","name":"Нурлан"}},
+  {"kind":"stageAdded","no":4,"at":"2026-10-01 10:00","stage":3,"name":"Напоминания","result":"Пациенту приходит напоминание","check":"Дождаться своего","due":"2026-12-10","by":{"personId":"ece68042-3e38-48e6-b684-576860d1a391","name":"Нурлан"}},
+  {"kind":"stageStarted","no":5,"at":"2026-10-01 10:00","stage":1,"by":{"personId":"ece68042-3e38-48e6-b684-576860d1a391","name":"Нурлан"}},
+  {"kind":"stageSubmitted","no":6,"at":"2026-10-24 10:00","stage":1,"ready":{"text":"Неделя открывается","at":"2026-10-24 10:00"},"where":{"text":"проба у администратора","at":"2026-10-24 10:00"},"by":{"personId":"ece68042-3e38-48e6-b684-576860d1a391","name":"Нурлан"}},
+  {"kind":"stageReturned","no":7,"at":"2026-10-27 10:00","stage":1,"words":{"text":"Не видно, кто из врачей в отпуске","at":"2026-10-27 10:00"},"by":{"personId":"e2d279cb-a45a-4a22-aa30-991a04f8fcc7","name":"Сергей"}},
+  {"kind":"stageSubmitted","no":8,"at":"2026-11-05 10:00","stage":1,"ready":{"text":"Неделя открывается, отпуска видны","at":"2026-11-05 10:00"},"where":{"text":"проба у администратора","at":"2026-11-05 10:00"},"by":{"personId":"ece68042-3e38-48e6-b684-576860d1a391","name":"Нурлан"}},
+  {"kind":"stageAccepted","no":9,"at":"2026-11-05 10:00","stage":1,"words":{"text":"Администратор посмотрела, всё понятно","at":"2026-11-05 10:00"},"customer":"частная клиника","by":{"personId":"e2d279cb-a45a-4a22-aa30-991a04f8fcc7","name":"Сергей"}},
+  {"kind":"stageSplit","no":10,"at":"2026-11-06 10:00","stage":2,"reason":{"text":"Слишком большая","at":"2026-11-06 10:00"},"by":{"personId":"ece68042-3e38-48e6-b684-576860d1a391","name":"Нурлан"}},
+  {"kind":"stageAdded","no":11,"at":"2026-11-06 10:00","stage":4,"name":"Выбор времени","result":"Видно свободное время","check":"Открыть","due":"2026-11-20","before":3,"splitFrom":2,"by":{"personId":"ece68042-3e38-48e6-b684-576860d1a391","name":"Нурлан"}},
+  {"kind":"stageAdded","no":12,"at":"2026-11-06 10:00","stage":5,"name":"Отмена записи","result":"Запись можно отменить","check":"Отменить","due":"2026-11-20","before":3,"splitFrom":2,"by":{"personId":"ece68042-3e38-48e6-b684-576860d1a391","name":"Нурлан"}},
+  {"kind":"managerAssigned","no":13,"at":"2026-11-18 10:00","reason":{"text":"Так решили","at":"2026-11-18 10:00"},"was":{"manager":{"personId":"ece68042-3e38-48e6-b684-576860d1a391","name":"Нурлан"}},"by":{"personId":"e2d279cb-a45a-4a22-aa30-991a04f8fcc7","name":"Сергей"},"manager":{"personId":"c7f6d322-bc20-4f26-be15-3999e8d923b6","name":"Вера"}},
+  {"kind":"changed","no":14,"at":"2026-11-18 10:00","due":"2027-02-15","reason":{"text":"Не успеваем","at":"2026-11-18 10:00"},"was":{"due":"2026-12-15"},"by":{"personId":"e2d279cb-a45a-4a22-aa30-991a04f8fcc7","name":"Сергей"}}
+]

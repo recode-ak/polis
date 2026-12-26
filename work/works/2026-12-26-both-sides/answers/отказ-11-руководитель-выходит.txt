@@ -1,0 +1,3 @@
+// polis.leavePolis {"polisId":"2dc29d05-6deb-45c4-b074-81e24357fb22"} — Олег
+ok: false
+error: {"code":"POLIS_LEADER_CANNOT_LEAVE","kind":"conflict","label":"Руководитель не может выйти","description":"Компания без руководителя не остаётся. Сначала передай руководство другому организатору."}

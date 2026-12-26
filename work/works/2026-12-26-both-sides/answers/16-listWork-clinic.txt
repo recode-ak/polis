@@ -1,0 +1,4 @@
+// labor.listWork {"projectId":"5c2af2b7-4d84-40bd-b510-32dcc7900126"} — гость
+[
+  {"workId":"bb397cec-8319-4d16-abaa-f30625a815ae","person":{"personId":"ece68042-3e38-48e6-b684-576860d1a391","name":"Нурлан"},"agent":"claude-code","startedAt":"2026-10-01 10:00","endedAt":"2026-10-01 10:50","text":{"topic":"Карта приёма","phrase":"Врач видит свои приёмы на неделю","blocker":"Клиника не прислала список врачей"},"cut":[],"recordedAt":"2026-10-01 13:00"}
+]

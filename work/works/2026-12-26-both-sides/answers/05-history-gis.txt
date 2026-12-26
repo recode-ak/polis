@@ -1,0 +1,5 @@
+// history.getHistory {"objectId":"bacfe69c-f0bc-4160-aa42-7ba755e5c50b"} — гость
+object: "polis"
+records: [
+  {"kind":"registered","no":1,"at":"2026-09-10 10:00","name":"gis-expert","basis":{"text":"платформы для школ и сообществ","at":"2026-09-10 10:00"},"by":{"personId":"ff2497ad-4b9d-4146-b9b3-58a4fa90c97d","name":"Асель"},"person":{"personId":"ff2497ad-4b9d-4146-b9b3-58a4fa90c97d","name":"Асель"}}
+]

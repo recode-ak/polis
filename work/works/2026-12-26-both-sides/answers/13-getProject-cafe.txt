@@ -1,0 +1,20 @@
+// projects.getProject {"projectId":"4dfa8baa-bd37-4e5d-b8dd-7e0b7b4c3805"} — гость
+projectId: "4dfa8baa-bd37-4e5d-b8dd-7e0b7b4c3805"
+name: "Бот для кафе"
+customer: "кафе на набережной"
+manager: {"personId":"e2d279cb-a45a-4a22-aa30-991a04f8fcc7","name":"Сергей"}
+managerLeft: false
+state: "stopped"
+closed: {"by":{"personId":"e2d279cb-a45a-4a22-aa30-991a04f8fcc7","name":"Сергей"},"at":"2026-11-02 10:00","reason":{"text":"Заказчик передумал","at":"2026-11-02 10:00"}}
+due: undefined
+firstDue: undefined
+dueMoves: 0
+progress: {"accepted":0,"total":0,"submitted":0,"started":0,"addedAfterStart":0,"removed":0,"split":0,"dueMoves":0}
+lastMoveAt: undefined
+lastAcceptedAt: undefined
+polis: {"polisId":"2dc29d05-6deb-45c4-b074-81e24357fb22","name":"u7-dev"}
+result: "Гость заказывает столик"
+resultChangedAt: undefined
+since: "2026-10-05 10:00"
+stages: []
+dropped: []

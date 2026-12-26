@@ -1,0 +1,3 @@
+// projects.acceptStage {"projectId":"5c2af2b7-4d84-40bd-b510-32dcc7900126","stage":4,"words":"Да","basis":"own"} — Олег
+ok: false
+error: {"code":"PROJECT_STAGE_WRONG_STATE","kind":"conflict","label":"Стадия не в том состоянии","description":"Начинают ту, что дальше, сдают ту, что идёт, принимают и возвращают сданную; меняют, переносят, делят и убирают, пока стадия не сдана. Принятая не возвращается: доделка — новая стадия.","payload":{"stage":4,"state":"next"}}

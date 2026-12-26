@@ -1,0 +1,15 @@
+// polis.getPolis {"polisId":"bacfe69c-f0bc-4160-aa42-7ba755e5c50b","nested":true} — гость
+polisId: "bacfe69c-f0bc-4160-aa42-7ba755e5c50b"
+name: "gis-expert"
+kind: "company"
+description: undefined
+ownerApp: undefined
+since: "2026-09-10 10:00"
+leader: {"personId":"ff2497ad-4b9d-4146-b9b3-58a4fa90c97d","name":"Асель"}
+voicePath: undefined
+members: [
+  {"person":{"personId":"ff2497ad-4b9d-4146-b9b3-58a4fa90c97d","name":"Асель"},"since":"2026-09-10 10:00","voice":true,"voiceSince":"2026-09-10 10:00","organizerSince":"2026-09-10 10:00"}
+]
+inside: [
+  {"polisId":"2d1acae6-0fb4-4d7d-b9c6-76734e8f2211","name":"U7 School","kind":"project","parentId":"bacfe69c-f0bc-4160-aa42-7ba755e5c50b","ownerApp":"open-school","members":[{"person":{"personId":"ff2497ad-4b9d-4146-b9b3-58a4fa90c97d","name":"Асель"},"since":"2026-12-26 16:30","voice":true,"voiceSince":"2026-12-26 16:30","organizerSince":"2026-12-26 16:30"}]}
+]

@@ -1,0 +1,5 @@
+// projects.listProjects {"polisId":"2dc29d05-6deb-45c4-b074-81e24357fb22"} — гость
+[
+  {"projectId":"5c2af2b7-4d84-40bd-b510-32dcc7900126","name":"Запись к врачу","customer":"частная клиника","manager":{"personId":"c7f6d322-bc20-4f26-be15-3999e8d923b6","name":"Вера"},"managerLeft":false,"state":"open","due":"2027-02-15","firstDue":"2026-12-15","dueMoves":1,"progress":{"accepted":1,"total":4,"submitted":0,"started":0,"addedAfterStart":0,"removed":0,"split":1,"dueMoves":0},"lastMoveAt":"2026-11-05 10:00","lastAcceptedAt":"2026-11-05 10:00","nextDue":{"stage":4,"name":"Выбор времени","due":"2026-11-20","firstDue":"2026-11-20"}},
+  {"projectId":"4dfa8baa-bd37-4e5d-b8dd-7e0b7b4c3805","name":"Бот для кафе","customer":"кафе на набережной","manager":{"personId":"e2d279cb-a45a-4a22-aa30-991a04f8fcc7","name":"Сергей"},"managerLeft":false,"state":"stopped","closed":{"by":{"personId":"e2d279cb-a45a-4a22-aa30-991a04f8fcc7","name":"Сергей"},"at":"2026-11-02 10:00","reason":{"text":"Заказчик передумал","at":"2026-11-02 10:00"}},"dueMoves":0,"progress":{"accepted":0,"total":0,"submitted":0,"started":0,"addedAfterStart":0,"removed":0,"split":0,"dueMoves":0}}
+]
