@@ -17,9 +17,9 @@ export const ProjectErrors = ErrorDef.define('PROJECT', {
   },
   ID_TAKEN: {
     kind: 'conflict',
-    label: 'Id уже у проекта',
+    label: 'Id занят',
     description:
-      'Проект с таким id уже есть: своё заведение прошло раньше, если id дало само приложение. Второго проекта и записи не появилось.',
+      'По этому id уже есть проект — своё заведение прошло раньше — или полис: тогда нужен другой id. Что там, скажет getProject. Нового проекта и записи не появилось.',
     payload: v.object({ projectId: F.uuid('проекта') }),
   },
   OWN_POLIS_WRONG_PLACE: {

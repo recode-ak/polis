@@ -19,14 +19,22 @@ describe('PolisRules.idFree', () => {
   const all = [polis('gis-expert'), polis('u7-dev')];
 
   it('id не назван или ни у кого не стоит — можно', () => {
-    expectOk(idFree.check({ id: undefined, all }));
-    expectOk(idFree.check({ id: testUuid('open-school'), all }));
+    expectOk(idFree.check({ id: undefined, all, recorded: false }));
+    expectOk(
+      idFree.check({ id: testUuid('open-school'), all, recorded: false }),
+    );
   });
 
   it('id уже у полиса — POLIS_ID_TAKEN', () => {
     const id = testUuid('u7-dev');
-    const { payload } = expectErr(idFree.check({ id, all }), 'POLIS_ID_TAKEN');
-    expect(payload).toEqual({ polisId: id });
+    const res = idFree.check({ id, all, recorded: false });
+    expect(expectErr(res, 'POLIS_ID_TAKEN').payload).toEqual({ polisId: id });
+  });
+
+  it('полиса с таким id нет, а записи есть — POLIS_ID_TAKEN', () => {
+    const id = testUuid('goal');
+    const res = idFree.check({ id, all, recorded: true });
+    expect(expectErr(res, 'POLIS_ID_TAKEN').payload).toEqual({ polisId: id });
   });
 });
 

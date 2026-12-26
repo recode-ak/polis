@@ -266,64 +266,70 @@ export type DroppedStageVo = v.InferOutput<typeof DroppedStageVo>;
  * хода и ближайший срок считает `ProjectPlan`. Схема строгая: поле другой
  * версии — отказ, а не тихое стирание.
  */
-export const ProjectState = v.strictObject({
-  ...BaseEntityFields,
-  polisId: F.uuid('компании'),
-  ownPolisId: ProjectFields.ownPolisId,
-  name,
-  formerNames: v.pipe(
-    v.array(name),
-    v.description(
-      'Прежние имена, от старого к новому: другой проект компании их не возьмёт',
+export const ProjectState = v.pipe(
+  v.strictObject({
+    ...BaseEntityFields,
+    polisId: F.uuid('компании'),
+    ownPolisId: ProjectFields.ownPolisId,
+    name,
+    formerNames: v.pipe(
+      v.array(name),
+      v.description(
+        'Прежние имена, от старого к новому: другой проект компании их не возьмёт',
+      ),
     ),
-  ),
-  result,
-  resultChangedAt: v.pipe(
-    v.optional(F.timestamp('последней правки результата')),
-    v.description('Когда правили результат; нет — тот же, что при заведении'),
-  ),
-  customer: ProjectFields.customer,
-  managerId: v.pipe(
-    v.optional(ProjectFields.managerId),
-    v.description(
-      'Кто ведёт цель; у проекта со своим полисом поля нет: его ведёт руководитель полиса',
+    result,
+    resultChangedAt: v.pipe(
+      v.optional(F.timestamp('последней правки результата')),
+      v.description('Когда правили результат; нет — тот же, что при заведении'),
     ),
-  ),
-  due,
-  firstDue: v.pipe(
+    customer: ProjectFields.customer,
+    managerId: v.pipe(
+      v.optional(ProjectFields.managerId),
+      v.description(
+        'Кто ведёт цель; у проекта со своим полисом поля нет: его ведёт руководитель полиса',
+      ),
+    ),
     due,
-    v.description(
-      'Первый названный срок проекта: остаётся, даже когда срок сняли; нет — не называли',
+    firstDue: v.pipe(
+      due,
+      v.description(
+        'Первый названный срок проекта: остаётся, даже когда срок сняли; нет — не называли',
+      ),
     ),
-  ),
-  dueMoves: F.int('Переносы срока проекта; назвать впервые — не перенос'),
-  state: ProjectStanding,
-  closed: v.pipe(
-    v.optional(
-      v.strictObject({
-        ...said,
-        reason: v.pipe(
-          v.optional(words(reason, 'Причина')),
-          v.description('Почему остановили; нет — выполнен'),
-        ),
-      }),
+    dueMoves: F.int('Переносы срока проекта; назвать впервые — не перенос'),
+    state: ProjectStanding,
+    closed: v.pipe(
+      v.optional(
+        v.strictObject({
+          ...said,
+          reason: v.pipe(
+            v.optional(words(reason, 'Причина')),
+            v.description('Почему остановили; нет — выполнен'),
+          ),
+        }),
+      ),
+      v.description('Кто и когда закрыл; нет — открыт'),
     ),
-    v.description('Кто и когда закрыл; нет — открыт'),
+    stages: v.pipe(
+      v.array(StageVo),
+      v.description('План: стадии в том порядке, в котором их делают'),
+    ),
+    dropped: v.pipe(
+      v.array(DroppedStageVo),
+      v.description('Убранные и разделённые стадии, в порядке ухода из плана'),
+    ),
+    stageDueMoves: F.int('Переносы срока у всех стадий, и у ушедших'),
+    addedAfterStart: F.int(
+      'Сколько стадий добавили после начала первой; части разделённых не в счёт',
+    ),
+    lastRecord: F.int('Номер последней записи в истории'),
+  }),
+  v.check(
+    ({ managerId, ownPolisId }) => !managerId !== !ownPolisId,
+    'Нужно ровно одно: managerId — цель, ownPolisId — проект со своим полисом',
   ),
-  stages: v.pipe(
-    v.array(StageVo),
-    v.description('План: стадии в том порядке, в котором их делают'),
-  ),
-  dropped: v.pipe(
-    v.array(DroppedStageVo),
-    v.description('Убранные и разделённые стадии, в порядке ухода из плана'),
-  ),
-  stageDueMoves: F.int('Переносы срока у всех стадий, и у ушедших'),
-  addedAfterStart: F.int(
-    'Сколько стадий добавили после начала первой; части разделённых не в счёт',
-  ),
-  lastRecord: F.int('Номер последней записи в истории'),
-});
+);
 
 export type ProjectState = v.InferOutput<typeof ProjectState>;
 

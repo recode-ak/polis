@@ -8,16 +8,18 @@ export type PolisIdCtx = {
   /** Нет — id даст сервер. */
   readonly id: string | undefined;
   readonly all: readonly ReadonlyAr<PolisAr>[];
+  /** По id уже есть история: он может быть и у проекта. */
+  readonly recorded: boolean;
 };
 
 const idFree = DomainRuleDef.define({
   name: 'idFree',
   label: 'Id свободен',
   description:
-    'Полиса с названным id ещё нет — ни здесь, ни внутри другого родителя.',
+    'С названным id ещё нет ни полиса, ни проекта: история ищет по одному id.',
   error: PolisErrors.ID_TAKEN,
-  check: ({ id, all }: PolisIdCtx) =>
-    id !== undefined && all.some(({ uuid }) => uuid === id)
+  check: ({ id, all, recorded }: PolisIdCtx) =>
+    id !== undefined && (recorded || all.some(({ uuid }) => uuid === id))
       ? PolisErrors.ID_TAKEN.err({ polisId: id })
       : ok(),
 });

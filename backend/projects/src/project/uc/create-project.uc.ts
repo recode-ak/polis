@@ -25,6 +25,9 @@ type Loaded = {
 
 /** Контекст правил: id, свой полис, руководитель и имя. */
 type Fetched = {
+  /** Id от приложения; `recorded` — по нему уже есть история. */
+  readonly projectId: string | undefined;
+  readonly recorded: boolean;
   readonly same: ProjectAr | undefined;
   readonly polisId: string;
   readonly ownPolisId?: string;
@@ -58,10 +61,13 @@ export class CreateProjectUc extends UseCaseFromDef<
 
   protected override async fetch(input: Input) {
     const { projectId, polisId, ownPolisId, managerId, name } = input;
-    const { projectRepo } = this.resolve;
+    const { projectRepo, records } = this.resolve;
     const same = projectId ? await projectRepo.findById(projectId) : undefined;
+    const past = projectId ? await records.of(projectId) : [];
+    const recorded = past.length > 0;
     const others = await projectRepo.findByPolis(polisId);
-    return ok({ same, polisId, ownPolisId, managerId, name, others });
+    const id = { projectId, same, recorded };
+    return ok({ ...id, polisId, ownPolisId, managerId, name, others });
   }
 
   protected async execute(

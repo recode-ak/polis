@@ -13,7 +13,7 @@
 - → Вызывает UC: [Люди по списку uuid](../user/getUsersByIds.md) (внешний модуль)
 - → Проверяет правило: [Id свободен](polis.md#idFree), [Имя свободно](polis.md#nameFree), [Человека знает сервис людей](polis.md#personKnown), [Место подходит виду](polis.md#placeAllowed)
 - → Публикует: [Человек принят](events.md#polis/accepted), [Описание записано](events.md#polis/described), [Взят в организаторы](events.md#polis/organizerAdded), [Полис заведён](events.md#polis/registered)
-- → Отказывает ошибкой: [Id уже у полиса](errors.md#polis/POLIS_ID_TAKEN), [Имя занято](errors.md#polis/POLIS_NAME_TAKEN), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Человек не найден](errors.md#polis/POLIS_PERSON_UNKNOWN), [Здесь такой полис не заводится](errors.md#polis/POLIS_PLACE_FORBIDDEN)
+- → Отказывает ошибкой: [Id занят](errors.md#polis/POLIS_ID_TAKEN), [Имя занято](errors.md#polis/POLIS_NAME_TAKEN), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Человек не найден](errors.md#polis/POLIS_PERSON_UNKNOWN), [Здесь такой полис не заводится](errors.md#polis/POLIS_PLACE_FORBIDDEN)
 - → Работает с агрегатом: [Полис](polis.md)
 
 ## Свойства

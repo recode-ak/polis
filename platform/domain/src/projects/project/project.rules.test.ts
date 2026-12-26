@@ -102,15 +102,23 @@ const owning = expectOk(
 
 describe('ProjectRules.idFree', () => {
   it('id не занят — можно', () => {
-    expectOk(idFree.check({ same: undefined }));
+    const free = { same: undefined, recorded: false };
+    expectOk(idFree.check({ ...free, projectId: undefined }));
+    expectOk(idFree.check({ ...free, projectId: testUuid('deal') }));
   });
 
   it('проект с таким id есть — PROJECT_ID_TAKEN', () => {
-    const { payload } = expectErr(
-      idFree.check({ same: owning }),
-      'PROJECT_ID_TAKEN',
-    );
-    expect(payload).toEqual({ projectId: owning.uuid });
+    const projectId = owning.uuid;
+    const res = idFree.check({ projectId, same: owning, recorded: false });
+    const { payload } = expectErr(res, 'PROJECT_ID_TAKEN');
+    expect(payload).toEqual({ projectId });
+  });
+
+  it('проекта с таким id нет, а записи есть — PROJECT_ID_TAKEN', () => {
+    const projectId = POLIS;
+    const res = idFree.check({ projectId, same: undefined, recorded: true });
+    const { payload } = expectErr(res, 'PROJECT_ID_TAKEN');
+    expect(payload).toEqual({ projectId });
   });
 });
 

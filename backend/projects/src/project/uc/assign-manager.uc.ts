@@ -35,7 +35,7 @@ export class AssignManagerUc extends UseCaseFromDef<
     trace: Trace,
   ) {
     return projectAccess(this.resolve.projectRepo, projectId, (input) =>
-      // biome-ignore lint/plugin: API-07 — кто организатор компании, нужно праву
+      // biome-ignore lint/plugin: API-07 — кто организатор управляющего полиса, нужно праву
       this.call(GetPolisUcDef, input, caller, trace),
     );
   }

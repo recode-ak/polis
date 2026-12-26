@@ -128,6 +128,15 @@ describe('CreateProjectUc', () => {
     stand.expectNothingWritten();
   });
 
+  it('id занят не проектом, а полисом: по нему есть записи — PROJECT_ID_TAKEN', async () => {
+    await stand.recordOf(POLIS);
+    const res = await create(LEADER, { projectId: POLIS });
+    const { payload } = expectErr(res, 'PROJECT_ID_TAKEN');
+    expect(payload).toEqual({ projectId: POLIS });
+    expectOk(await create(LEADER, { projectId: testUuid('deal') }));
+    expectOk(await create(LEADER, { name: 'Касса' }));
+  });
+
   it('то же имя в другой компании — можно', async () => {
     stand.seed();
     const polisId = testUuid('other');
@@ -235,7 +244,12 @@ describe('CreateProjectUc: проект со своим полисом', () => {
   });
 
   it('организатор самого полиса, но не компании, — отказ права', async () => {
-    expectErr(await create(VERA, OWN), 'ACCESS_DENIED');
+    const { payload } = expectErr(await create(VERA, OWN), 'ACCESS_DENIED');
+    expect(payload).toMatchObject({
+      denyMessage: expect.stringContaining(
+        'Завести дело может организатор полиса, где оно будет стоять',
+      ),
+    });
     stand.expectNothingWritten();
   });
 });

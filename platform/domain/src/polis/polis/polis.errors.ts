@@ -15,9 +15,9 @@ export const PolisErrors = ErrorDef.define('POLIS', {
   },
   ID_TAKEN: {
     kind: 'conflict',
-    label: 'Id уже у полиса',
+    label: 'Id занят',
     description:
-      'Полис с таким id уже есть: своё заведение прошло раньше, если id дало само приложение. Второго полиса и записи не появилось.',
+      'По этому id уже есть полис — своё заведение прошло раньше — или проект: тогда нужен другой id. Что там, скажет getPolis. Нового полиса и записи не появилось.',
     payload: v.object({ polisId: F.uuid('полиса') }),
   },
   NAME_TAKEN: {

@@ -151,6 +151,17 @@ describe('FoundPolisUc', () => {
     stand.expectNothingWritten();
   });
 
+  it('id занят не полисом, а проектом: по нему есть записи — POLIS_ID_TAKEN', async () => {
+    stand.seedOrganized();
+    const polisId = testUuid('goal');
+    await stand.recordOf(polisId);
+    const { payload } = expectErr(await found({ polisId }), 'POLIS_ID_TAKEN');
+    expect(payload).toEqual({ polisId });
+    stand.expectNothingWritten();
+    expectOk(await found({ polisId: testUuid('stream') }));
+    expectOk(await found({ name: 'Осень' }));
+  });
+
   it('id занят, а заводит не организатор — отказ права', async () => {
     stand.seedOrganized();
     expectErr(await found({ polisId: POLIS }, OLEG), 'ACCESS_DENIED');

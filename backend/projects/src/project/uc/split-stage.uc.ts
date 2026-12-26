@@ -30,7 +30,7 @@ export class SplitStageUc extends UseCaseFromDef<
     trace: Trace,
   ) {
     return projectAccess(this.resolve.projectRepo, projectId, (input) =>
-      // biome-ignore lint/plugin: API-07 — кто организатор компании и член ли руководитель проекта, нужно праву
+      // biome-ignore lint/plugin: API-07 — кто организатор управляющего полиса и член ли руководитель проекта, нужно праву
       this.call(GetPolisUcDef, input, caller, trace),
     );
   }

@@ -136,7 +136,17 @@ export class ProjectUcStand {
   team(leaderId = VERA, kind = 'project', parentId = POLIS): void {
     const head = { polisId: TEAM, name: 'Команда' };
     const leader = { personId: leaderId, name: 'Ведущая' };
-    const inside = [{ ...head, kind, parentId, leader }];
+    // Соседняя команда — первой: своего ищут по id, а не берут, что попалось.
+    const next = { polisId: testUuid('next-team'), name: 'Соседи' };
+    const inside = [
+      {
+        ...next,
+        kind: 'project',
+        parentId: POLIS,
+        leader: { personId: MARAT },
+      },
+      { ...head, kind, parentId, leader },
+    ];
     this.polis.answer(GetPolisUcDef, (input) => {
       const polisId = 'polisId' in input ? input.polisId : undefined;
       if (polisId === TEAM) {
@@ -203,6 +213,15 @@ export class ProjectUcStand {
     for (const act of acts) expectOk(act(project));
     this.repo.seed(project.snapshot());
     return project;
+  }
+
+  /** По этому id уже есть запись истории, а проекта с ним нет. */
+  async recordOf(aggregateId: string): Promise<void> {
+    const basis = 'делаем приложения';
+    const payload = { no: 1, at: T0, by: LEADER, personId: LEADER, basis };
+    const name = 'polis.polis.registered';
+    const eventId = crypto.randomUUID();
+    await this.events.put([{ eventId, aggregateId, name, payload }]);
   }
 
   /** Меняет записанный проект так, будто это было раньше. */

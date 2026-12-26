@@ -106,6 +106,17 @@ describe('App: проект со своим полисом', () => {
     ]);
   });
 
+  it('две команды в компании — у каждого проекта руководитель своего полиса', async () => {
+    const first = await create({ ownPolisId: await found() });
+    const other = await found({ name: 'Касса', leaderId: MARAT });
+    const second = await create({ name: 'Касса', ownPolisId: other });
+
+    expect(await list()).toMatchObject([{ manager: vera }, { manager: marat }]);
+    expect(await get(first)).toMatchObject({ manager: vera });
+    expect(await get(second)).toMatchObject({ manager: marat });
+    expect(await history(second)).toMatchObject([{ manager: marat }]);
+  });
+
   it('организатор компании проект не меняет, пока не станет организатором его полиса', async () => {
     const team = await found();
     const projectId = await create({ ownPolisId: team });
@@ -156,6 +167,19 @@ describe('App: проект со своим полисом', () => {
       { kind: 'organizerAdded' },
     ]);
     expect(await history(projectId)).toHaveLength(1);
+  });
+
+  it('id полиса проекту не взять, id проекта — полису; истории обоих целы', async () => {
+    const goal = await create({ name: 'Сайт', managerId: LEADER });
+    const deal = { polisId: company, ...PROJECT, managerId: LEADER };
+    const asPolis = { ...deal, projectId: company };
+    const res = await send('projects.createProject', asPolis);
+    expectErr(res, 'PROJECT_ID_TAKEN');
+    const asGoal = { parentId: company, ...TEAM, polisId: goal };
+    expectErr(await send('polis.foundPolis', asGoal), 'POLIS_ID_TAKEN');
+
+    expect(await history(company)).toMatchObject([{ kind: 'registered' }]);
+    expect(await history(goal)).toMatchObject([{ kind: 'created' }]);
   });
 
   it('руководителя проекта меняют в его полисе, самого не передают', async () => {

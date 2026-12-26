@@ -30,7 +30,7 @@ export const ProjectEvents = EventDef.define('projects.project', {
   created: {
     label: 'Проект заведён',
     description:
-      'Организатор компании завёл проект и назвал, кто его ведёт; у проекта со своим полисом это руководитель полиса в день заведения. Стадий в нём ещё нет.',
+      'Организатор полиса завёл в нём проект и назвал, кто его ведёт; у проекта со своим полисом это руководитель полиса в день заведения. Стадий в нём ещё нет.',
     payload: v.object({
       ...RecordFields,
       name: ProjectFields.name,
@@ -168,7 +168,7 @@ export const ProjectEvents = EventDef.define('projects.project', {
   stageAccepted: {
     label: 'Стадия принята',
     description:
-      'Организатор компании принял сданную стадию. Приёмка не откатывается: второй раз о той же стадии события не будет.',
+      'Организатор управляющего полиса принял сданную стадию. Приёмка не откатывается: второй раз о той же стадии события не будет.',
     payload: v.object({
       ...AboutStageFields,
       words: StageFields.words,
@@ -183,13 +183,13 @@ export const ProjectEvents = EventDef.define('projects.project', {
   completed: {
     label: 'Проект выполнен',
     description:
-      'Организатор компании закрыл проект: приняты все стадии плана. Закрытый не открывается.',
+      'Организатор управляющего полиса закрыл проект: приняты все стадии плана. Закрытый не открывается.',
     payload: v.object(RecordFields),
   },
   stopped: {
     label: 'Проект остановлен',
     description:
-      'Организатор компании остановил проект и сказал почему. Закрытый не открывается.',
+      'Организатор управляющего полиса остановил проект и сказал почему. Закрытый не открывается.',
     payload: v.object({ ...RecordFields, reason: ProjectFields.reason }),
   },
   wordsCorrected: {

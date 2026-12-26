@@ -158,6 +158,15 @@ export class PolisUcStand {
     return polis;
   }
 
+  /** По этому id уже есть запись истории, а полиса с ним нет. */
+  async recordOf(aggregateId: string): Promise<void> {
+    const said = { no: 1, at: T0, by: LEADER, name: 'Сайт', result: 'Живёт' };
+    const payload = { ...said, managerId: VERA };
+    const name = 'projects.project.created';
+    const eventId = crypto.randomUUID();
+    await this.events.put([{ eventId, aggregateId, name, payload }]);
+  }
+
   /** Отказ ничего не оставил: ни записи компании, ни события. */
   expectNothingWritten(): void {
     expect(this.repo.saved).toEqual([]);

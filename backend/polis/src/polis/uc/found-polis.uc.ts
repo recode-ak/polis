@@ -31,8 +31,13 @@ type Loaded = {
   readonly others: readonly PolisAr[];
 };
 
-/** Контекст правила `personKnown`: названные, кого сервис людей не знает. */
-type Fetched = { readonly unknown: string[] };
+/** Контекст правил `idFree` и `personKnown`. */
+type Fetched = {
+  /** По id от приложения уже есть история — у полиса или у проекта. */
+  readonly recorded: boolean;
+  /** Названные, кого сервис людей не знает. */
+  readonly unknown: string[];
+};
 
 export class FoundPolisUc extends UseCaseFromDef<
   typeof FoundPolisUcDef,
@@ -54,14 +59,17 @@ export class FoundPolisUc extends UseCaseFromDef<
   }
 
   protected override async fetch(
-    { leaderId, organizerIds = [] }: Input,
+    { polisId, leaderId, organizerIds = [] }: Input,
     _loaded: Loaded,
     caller: Caller<Identified>,
     trace: Trace,
   ) {
     const userIds = [...new Set([leaderId, ...organizerIds])];
     const res = await this.call(GetUsersByIdsUcDef, { userIds }, caller, trace);
-    return PeopleAnswer.unknown(userIds, res);
+    const people = PeopleAnswer.unknown(userIds, res);
+    if (!people.ok) return people;
+    const records = polisId ? await this.resolve.records.of(polisId) : [];
+    return ok({ ...people.value, recorded: records.length > 0 });
   }
 
   protected async execute(

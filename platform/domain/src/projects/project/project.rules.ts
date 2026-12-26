@@ -3,18 +3,25 @@ import type { ProjectAr } from './project.ar';
 import { ProjectErrors } from './project.errors';
 import type { CompanyCtx } from './project.policy';
 
-/** Проект с тем id, который дало приложение; нет — id свободен. */
+/** Id, который дало приложение, и что по нему уже есть. */
 export type ProjectIdCtx = {
+  /** Нет — id даст сервер. */
+  readonly projectId: string | undefined;
   readonly same: ReadonlyAr<ProjectAr> | undefined;
+  /** По id уже есть история: он может быть и у полиса. */
+  readonly recorded: boolean;
 };
 
 const idFree = DomainRuleDef.define({
   name: 'idFree',
   label: 'Id свободен',
-  description: 'Проекта с названным id ещё нет — ни здесь, ни в другом полисе.',
+  description:
+    'С названным id ещё нет ни проекта, ни полиса: история ищет по одному id.',
   error: ProjectErrors.ID_TAKEN,
-  check: ({ same }: ProjectIdCtx) =>
-    same ? ProjectErrors.ID_TAKEN.err({ projectId: same.uuid }) : ok(),
+  check: ({ projectId, same, recorded }: ProjectIdCtx) =>
+    projectId !== undefined && (same || recorded)
+      ? ProjectErrors.ID_TAKEN.err({ projectId })
+      : ok(),
 });
 
 /** Полис, который называют своим для проекта; нет — заводят цель. */

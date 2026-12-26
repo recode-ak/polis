@@ -134,6 +134,18 @@ it('у цели хранится руководитель, у проекта —
   expect(read).toEqual(rows);
 });
 
+it('нет ни руководителя, ни своего полиса или есть оба — отказ чтения', async () => {
+  const path = dir().file('projects.project.json');
+  const row = JSON.parse(JSON.stringify(create(U1).snapshot()));
+  const { managerId: _, ...nobody } = row;
+  for (const stored of [nobody, { ...row, ownPolisId: OTHER }]) {
+    await Bun.write(path, JSON.stringify([stored]));
+    await expect(new ProjectJsonRepo(path).findAll()).rejects.toThrow(
+      'ровно одно',
+    );
+  }
+});
+
 it('файл прежнего вида, с записями в проекте, — отказ чтения', async () => {
   const path = dir().file('projects.project.json');
   await Bun.write(path, JSON.stringify([{ ...full(), records: [] }]));
