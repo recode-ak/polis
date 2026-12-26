@@ -48,6 +48,7 @@ export class ClosePolisUc extends UseCaseFromDef<
     if (!res.ok) return res;
     // Пишутся по порядку: сначала люди — в родителе, потом закрытие. Сбой между
     // ними оставит полис открытым, и повтор доведёт, не принимая дважды.
+    // Упала запись событий — `moved` и `closed` повтор уже не добавит (И18, 202).
     uow.register(parent, this.resolve.polisRepo);
     uow.register(polis, this.resolve.polisRepo);
     return ok({ moved: [...res.value.moved] });
