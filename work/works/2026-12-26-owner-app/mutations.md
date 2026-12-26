@@ -4,4 +4,4 @@
 
 | Дата | Коммит | База | Мутантов | Убито | Выжило | Отсеяно типами | Ложных | Пробелы | Время, с | dmg-core |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 2026-12-26 | 946a32c | e4e3e6e | 54 | 43 | 9 | 2 |  | пропущено: platform/domain/src/apps/app/app.state.ts — нет тестов; пропущено: platform/domain/src/history/history/history-answer.ts — нет тестов | 138.7 | 0.30.1 |
+| 2026-12-26 | 946a32c | e4e3e6e | 54 | 43 | 9 | 2 | 9 | пропущено: platform/domain/src/apps/app/app.state.ts — нет тестов; пропущено: platform/domain/src/history/history/history-answer.ts — нет тестов | 138.7 | 0.30.1 |
