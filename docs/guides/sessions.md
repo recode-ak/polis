@@ -8,7 +8,7 @@
 
 ```bash
 S=~/.claude/projects/<каталог>/<сессия>.jsonl
-send() { F=${2:-$S}; PART=$(mktemp); tail -c +$(($1 + 1)) $F | jq -Rs --argjson from $1 --arg s "$(basename $S .jsonl)" --arg f "$(basename $F)" --arg dir "$PWD" '{agent:"claude-code", session:$s, file:$f, from:$from, text:., projects:[{dir:$dir, project:"u7-dev/open-polis"}]}' > $PART
+send() { F=${2:-$S}; PART=$(mktemp); tail -c +$(($1 + 1)) $F | jq -Rs --argjson from $1 --arg s "$(basename $S .jsonl)" --arg f "$(basename $F)" --arg dir "$PWD" '{agent:"claude-code", session:$s, file:$f, from:$from, text:., projects:[{dir:$dir, project:"gis-expert/open-polis"}]}' > $PART
   $P call artifacts.acceptSessionPart --user $U --input-file $PART; rm $PART; }   # в PART — вся сессия, с выводом и секретами
 send 0        # первая подача, с начала файла: в ответе kept
 send <kept>   # вторая, через 15 минут или с новыми строками
@@ -90,7 +90,7 @@ db.run("DELETE FROM session_project WHERE session = ?", [id])'
 Агент закончил дело и позвал `polis work` ([как](./client.md#запись-агента)). Своей доставки у записи нет: команда печатает строку-метку, вывод лежит в файле сессии, файл уносит клиент.
 
 ```text
-  polis-work {"v":1,"at":<мс>,"project":"u7-dev/open-polis","explicit":true,"stage":3,"text":"…","blocker":"…"}
+  polis-work {"v":1,"at":<мс>,"project":"gis-expert/open-polis","explicit":true,"stage":3,"text":"…","blocker":"…"}
 ```
 
 | Кто | Что делает | Чего не делает |
