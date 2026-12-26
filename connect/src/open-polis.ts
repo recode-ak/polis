@@ -1,4 +1,5 @@
 import type { CompanyExample } from '@polis/be-polis';
+import { ExternalAppsModuleDef } from '@polis/domain/apps/contract';
 import { ExternalHistoryModuleDef } from '@polis/domain/history/contract';
 import { ExternalLaborModuleDef } from '@polis/domain/labor/contract';
 import { ExternalPolisModuleDef } from '@polis/domain/polis/contract';
@@ -79,6 +80,13 @@ export function history<U extends Identified>(
   source: OpenPolisSource,
 ): ModuleFactory<U> {
   return external(ExternalHistoryModuleDef, source);
+}
+
+/** Модуль «Приложения» — так же: какие приложения знает polis. */
+export function apps<U extends Identified>(
+  source: OpenPolisSource,
+): ModuleFactory<U> {
+  return external(ExternalAppsModuleDef, source);
 }
 
 function external<M extends AnyModuleDef, U extends Identified>(

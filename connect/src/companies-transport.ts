@@ -1,9 +1,11 @@
 import { EventMemory } from '@polis/be-app';
+import { createAppsModule } from '@polis/be-apps';
 import { createArtifactsModule, SessionSqliteRepo } from '@polis/be-artifacts';
 import { createHistoryModule } from '@polis/be-history';
 import { createLaborModule, WorkSqliteRepo } from '@polis/be-labor';
 import { createPolisModule, PolisMemoryRepo } from '@polis/be-polis';
 import { createProjectsModule, ProjectMemoryRepo } from '@polis/be-projects';
+import { AppsModuleDef } from '@polis/domain/apps/contract';
 import { ArtifactsModuleDef } from '@polis/domain/artifacts/contract';
 import { HistoryModuleDef } from '@polis/domain/history/contract';
 import { LaborModuleDef } from '@polis/domain/labor/contract';
@@ -125,6 +127,7 @@ export class CompaniesTransport implements CommandTransport<Identified> {
         def: HistoryModuleDef,
         create: (deps) => createHistoryModule({ ...deps, records: events }),
       },
+      { def: AppsModuleDef, create: createAppsModule },
     ]);
   }
 

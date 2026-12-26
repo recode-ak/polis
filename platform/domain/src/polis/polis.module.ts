@@ -22,6 +22,7 @@ import { RegisterPolisUcDef } from './polis/uc/register-polis.uc';
 import { RemoveOrganizerUcDef } from './polis/uc/remove-organizer.uc';
 import { RenamePolisUcDef } from './polis/uc/rename-polis.uc';
 import { RevokeVoiceUcDef } from './polis/uc/revoke-voice.uc';
+import { SetOwnerAppUcDef } from './polis/uc/set-owner-app.uc';
 import { SetVoicePathUcDef } from './polis/uc/set-voice-path.uc';
 // gen:defs:imports
 
@@ -29,7 +30,7 @@ export const PolisModuleDef = ModuleDef.define({
   name: 'polis',
   label: 'Полис',
   description:
-    'Компания, проект-полис или отдел-полис: внутри кого стоит, руководитель, организаторы, члены, голос и путь к нему. Каждая перемена остаётся событием, которое нельзя подчистить: прочесть их — в «Истории». О долях и проектах не знает.',
+    'Компания, проект-полис или отдел-полис: внутри кого стоит, руководитель, организаторы, члены, голос и путь к нему, приложение-хозяин. Каждая перемена остаётся событием, которое нельзя подчистить: прочесть их — в «Истории». О долях и проектах не знает.',
   dependsOn: [
     UserModuleDef,
     // gen:defs:dependsOn
@@ -52,6 +53,7 @@ export const PolisModuleDef = ModuleDef.define({
     AddOrganizerUcDef,
     RemoveOrganizerUcDef,
     ChangeLeaderUcDef,
+    SetOwnerAppUcDef,
     CorrectBasisUcDef,
     ListPolisesUcDef,
     GetPolisUcDef,
@@ -67,14 +69,14 @@ export const PolisModuleDef = ModuleDef.define({
 
 /**
  * Договор модуля для других приложений: чтения и действия, кроме
- * регистрации и заведения внутри. Подпись называет
- * продукт — граф приложения пишет лишь «внешний модуль».
+ * регистрации, заведения внутри и выбора хозяина. Подпись называет продукт —
+ * граф приложения пишет лишь «внешний модуль».
  */
 export const ExternalPolisModuleDef = ModuleDef.define({
   name: PolisModuleDef.name,
   label: 'Полис (open-polis)',
   description:
-    'Компания, проект-полис или отдел-полис: внутри кого стоит, руководитель, организаторы, члены, голос и путь к нему — прочитать и изменить от имени человека, право проверяет open-polis. Заводят полис только там.',
+    'Компания, проект-полис или отдел-полис: внутри кого стоит, руководитель, организаторы, члены, голос и путь к нему, приложение-хозяин — прочитать и изменить от имени человека, право проверяет open-polis. Заводят полис и называют его приложение-хозяина только там.',
   external: true,
   dependsOn: [],
   aggregates: [PolisArDef],

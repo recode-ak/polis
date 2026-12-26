@@ -47,6 +47,8 @@ export { RemoveOrganizerUcDef } from './polis/uc/remove-organizer.uc';
 export { RenamePolisUcDef } from './polis/uc/rename-polis.uc';
 /** Кто: транспорт, процесс `membership`, другие приложения. Зачем: снять голос. */
 export { RevokeVoiceUcDef } from './polis/uc/revoke-voice.uc';
+/** Кто: транспорт. Зачем: назвать приложение, которое ведёт полис. */
+export { SetOwnerAppUcDef } from './polis/uc/set-owner-app.uc';
 /** Кто: транспорт, другие приложения. Зачем: записать, как получают голос. */
 export { SetVoicePathUcDef } from './polis/uc/set-voice-path.uc';
 /** Кто: сборка приложения и `dependsOn` других модулей; `External…` — пакет `open-polis`. Зачем: паспорт модуля. */

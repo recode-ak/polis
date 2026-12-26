@@ -13,6 +13,7 @@ import type {
   BasisCorrection,
   CreatePolis,
   MemberDecision,
+  OwnerAppDecision,
   PolisDetails,
   PolisMember,
   PolisSummary,
@@ -25,7 +26,7 @@ export const PolisArDef = AggregateDef.define({
   name: 'polis',
   label: 'Полис',
   description:
-    'Компания, проект-полис или отдел-полис как сейчас: вид, внутри кого стоит, имя и прежние имена, описание, путь к голосу, руководитель, члены, их голос и место среди организаторов. Каждая перемена — ещё и событие: из них — история.',
+    'Компания, проект-полис или отдел-полис как сейчас: вид, внутри кого стоит, имя и прежние имена, описание, путь к голосу, приложение-хозяин, руководитель, члены, их голос и место среди организаторов. Каждая перемена — ещё и событие: из них — история.',
   state: PolisState,
   events: PolisEvents,
   errors: PolisErrors,
@@ -54,13 +55,14 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     by: string,
     at: Timestamp,
   ): Result<PolisAr, never> {
-    const { uuid, name, description, leaderId, basis, place } = input;
+    const { uuid, name, description, leaderId, basis, place, ownerApp } = input;
     const group = new Set([leaderId, ...(input.organizerIds ?? [])]);
     const days = { since: at, voiceSince: at, organizerSince: at };
     const state: PolisState = {
       ...PolisAr.newState(uuid, at),
       ...(place && { kind: place.kind, parentId: place.parent.polisId }),
       name,
+      ...(ownerApp !== undefined && { ownerApp }),
       formerNames: [],
       leaderId,
       members: [...group].map((personId) => ({ personId, ...days })),
@@ -69,6 +71,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     const registered = {
       ...{ ...nextRecord(state, by, at), name, personId: leaderId, basis },
       ...(place && { polisKind: place.kind, parent: place.parent }),
+      ...(ownerApp !== undefined && { ownerApp }),
     };
     const events: PolisEvent[] = [PolisEvents.registered.make(registered)];
     if (description !== undefined) {
@@ -168,6 +171,22 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
       draft.voicePath = { text, since: at };
       const said = nextRecord(draft, by, at);
       emit(PolisEvents.voicePath.make({ ...said, voicePath: text, was }));
+      return ok();
+    });
+  }
+
+  /** Приложение, которое ведёт полис: назвать или сменить; прав оно не даёт. */
+  setOwnerApp(
+    { ownerApp, basis }: OwnerAppDecision,
+    by: string,
+    at: Timestamp,
+  ): Result<void, ErrorOf<typeof PolisErrors.OWNER_APP_SAME>> {
+    return this.change(at, (draft, emit) => {
+      const was = { ownerApp: draft.ownerApp ?? null };
+      if (was.ownerApp === ownerApp) return PolisErrors.OWNER_APP_SAME.err();
+      draft.ownerApp = ownerApp;
+      const said = nextRecord(draft, by, at);
+      emit(PolisEvents.ownerAppSet.make({ ...said, ownerApp, basis, was }));
       return ok();
     });
   }
@@ -400,9 +419,10 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   }
 
   private heading() {
-    const { uuid: polisId, name, createdAt: since, leaderId } = this.state;
+    const { uuid: polisId, createdAt: since, ...now } = this.state;
+    const { name, leaderId, ownerApp } = now;
     const { kind, parentId } = this;
-    return { polisId, name, kind, parentId, since, leaderId };
+    return { polisId, name, kind, parentId, ownerApp, since, leaderId };
   }
 
   private members(): PolisMember[] {

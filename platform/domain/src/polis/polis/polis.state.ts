@@ -1,4 +1,4 @@
-import { TextFields, TextLimits } from '@polis/kernel';
+import { AppName, TextFields, TextLimits } from '@polis/kernel';
 import { BaseEntityFields, F } from 'dmg-core';
 import * as v from 'valibot';
 
@@ -32,7 +32,17 @@ export const PolisFields = {
   basis: TextFields.line('Основание'),
   /** Пояснение в несколько строк, документы — ссылками в нём. */
   leaderBasis: TextFields.block('Причина смены руководителя'),
+  /** Текст, а не перечень: убранное из списка имя читается, новое — тоже. */
+  ownerApp: F.string('Имя приложения-хозяина'),
 };
+
+/** Хозяин в состоянии, записях и ответах: его может не быть. */
+export const OwnerAppText = v.pipe(
+  v.optional(PolisFields.ownerApp),
+  v.description(
+    'Приложение, которое ведёт полис, — имя из listApps; прав не даёт. Нет — не назван: от родителя он не переходит',
+  ),
+);
 
 /** Действующий текст компании и с какого дня он действует. */
 const edition = <S extends v.GenericSchema<string>>(text: S) =>
@@ -82,6 +92,7 @@ export const PolisState = v.strictObject({
     v.optional(edition(PolisFields.voicePath)),
     v.description('Как здесь получают голос; нет — не записано'),
   ),
+  ownerApp: OwnerAppText,
   leaderId: F.uuid('руководителя'),
   members: v.pipe(
     v.array(PolisMemberVo),
@@ -102,9 +113,10 @@ export const PolisInputFields = {
   voicePath: TextLimits.block(PolisFields.voicePath),
   basis: TextLimits.line(PolisFields.basis),
   leaderBasis: TextLimits.block(PolisFields.leaderBasis),
+  ownerApp: AppName,
 };
 
-/** Зачем заводят полис и кто его ведёт — во входе обеих операций. */
+/** Зачем заводят полис, кто его ведёт и в каком приложении — во входе обеих операций. */
 export const FoundingFields = {
   basis: PolisInputFields.basis,
   leaderId: F.uuid('руководителя'),
@@ -113,5 +125,9 @@ export const FoundingFields = {
     v.description(
       'Другие организаторы, сразу с голосом; повтор и сам руководитель — не в счёт',
     ),
+  ),
+  ownerApp: v.pipe(
+    v.optional(PolisInputFields.ownerApp),
+    v.description('Приложение, которое ведёт полис; нет — не назван'),
   ),
 };

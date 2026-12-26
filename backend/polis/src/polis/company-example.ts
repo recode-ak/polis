@@ -9,7 +9,7 @@ import {
   RegisterPolisUcDef,
   SetVoicePathUcDef,
 } from '@polis/domain/polis';
-import { PersonVo } from '@polis/kernel';
+import { type AppName, PersonVo } from '@polis/kernel';
 import { type DomainError, F, type Result, type Timestamp } from 'dmg-core';
 import * as v from 'valibot';
 
@@ -31,6 +31,8 @@ export type CompanyExample = {
   readonly description?: string;
   /** Как здесь получают голос. */
   readonly voicePath?: string;
+  /** Приложение, которое ведёт компанию; нет — не названо. */
+  readonly ownerApp?: AppName;
   readonly leader: PersonExample;
   /** Кроме руководителя: он организатор и с голосом всегда. */
   readonly members?: readonly (PersonExample & {
@@ -46,7 +48,7 @@ export type CompanyExample = {
 };
 
 const EXTRA = 'поля нет либо оно лишнее';
-const { name, description } = RegisterPolisUcDef.input.entries;
+const { name, description, ownerApp } = RegisterPolisUcDef.input.entries;
 
 /** Поля — из входов операций: пример не мягче того, что примет сервис. */
 const Example = v.strictObject(
@@ -57,6 +59,7 @@ const Example = v.strictObject(
     parentId: v.optional(FoundPolisUcDef.input.entries.parentId),
     description,
     voicePath: v.optional(SetVoicePathUcDef.input.entries.text),
+    ownerApp,
     leader: v.strictObject(PersonVo.entries, EXTRA),
     members: v.optional(
       v.array(
@@ -164,6 +167,7 @@ export class CompanyExamples {
     now: Timestamp,
   ): PolisAr {
     const { polisId, name, description, voicePath, leader, members } = example;
+    const { ownerApp } = example;
     const at = example.since ?? now;
     const by = leader.personId;
     const must = <T>(res: Result<T, DomainError>, field: string): T => {
@@ -173,7 +177,8 @@ export class CompanyExamples {
     };
     const basis = 'Пример';
     const input = { uuid: polisId, name, description, leaderId: by, basis };
-    const polis = must(PolisAr.create({ ...input, place }, by, at), 'name');
+    const made = PolisAr.create({ ...input, ownerApp, place }, by, at);
+    const polis = must(made, 'name');
     if (voicePath !== undefined) {
       must(polis.setVoicePath(voicePath, by, at), 'voicePath');
     }
