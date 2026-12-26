@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'bun:test';
+import { IssueText } from 'dmg-core';
+import * as v from 'valibot';
+import { APPS, AppName } from './app-name';
+
+describe('AppName: приложения', () => {
+  it('четыре приложения, у каждого имя и подпись', () => {
+    expect(APPS).toEqual([
+      { name: 'polis', label: 'Open Polis' },
+      { name: 'open-users', label: 'Open Users' },
+      { name: 'open-school', label: 'Open School' },
+      { name: 'u7-dev', label: 'U7 Dev' },
+    ]);
+  });
+
+  it('вход берёт каждое имя из списка', () => {
+    for (const { name } of APPS) expect(v.parse(AppName, name)).toBe(name);
+  });
+
+  it.each(['openschool', 'Open-School', ' polis', ''])(
+    'имени «%s» в списке нет — отказ называет верные',
+    (name) => {
+      const { issues = [] } = v.safeParse(AppName, name);
+
+      expect(issues.map((issue) => IssueText.of(AppName, issue))).toEqual([
+        'Нужно одно из значений: polis, open-users, open-school, u7-dev',
+      ]);
+    },
+  );
+});

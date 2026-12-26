@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@polis/be-app": "workspace:*",
+    "@polis/be-apps": "workspace:*",
     "@polis/be-artifacts": "workspace:*",
     "@polis/be-history": "workspace:*",
     "@polis/be-labor": "workspace:*",

@@ -125,6 +125,23 @@ describe('polis({ companies }) — компания в памяти', () => {
     expectErr(await app.history(ANNA), 'HISTORY_NOT_FOUND');
   });
 
+  it('список приложений — гостю: имя и подпись', async () => {
+    const app = consumer({ companies: [] });
+
+    const { apps } = expectOk(await app.apps());
+
+    expect(apps.map(({ name }) => name)).toEqual([
+      'polis',
+      'open-users',
+      'open-school',
+      'u7-dev',
+    ]);
+    expect(apps[2]).toStrictEqual({
+      name: 'open-school',
+      label: 'Open School',
+    });
+  });
+
   it('down — «недоступен» на каждое чтение; починили — отвечает', async () => {
     const source: CompaniesSource = { companies, down: true };
     const app = consumer(source);
@@ -135,6 +152,7 @@ describe('polis({ companies }) — компания в памяти', () => {
     }
     const history = expectErr(await app.history(POLIS), 'SERVICE_UNAVAILABLE');
     expect(history.payload).toEqual({ service: 'history' });
+    expectErr(await app.apps(), 'SERVICE_UNAVAILABLE');
 
     source.down = false;
     expectOk(await app.list());

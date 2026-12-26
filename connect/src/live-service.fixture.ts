@@ -1,4 +1,5 @@
 import { EventFile } from '@polis/be-app';
+import { createAppsModule } from '@polis/be-apps';
 import {
   createArtifactsModule,
   MemoryOpenTurns,
@@ -9,6 +10,10 @@ import { createHistoryModule } from '@polis/be-history';
 import { createLaborModule, WorkSqliteRepo } from '@polis/be-labor';
 import { createPolisModule, PolisJsonRepo } from '@polis/be-polis';
 import { createProjectsModule, ProjectJsonRepo } from '@polis/be-projects';
+import {
+  AppsModuleDef,
+  ExternalAppsModuleDef,
+} from '@polis/domain/apps/contract';
 import {
   ArtifactsModuleDef,
   ParseQuietSessionsJobDef,
@@ -102,6 +107,7 @@ export class LiveService {
         def: HistoryModuleDef,
         create: (deps) => createHistoryModule({ ...deps, records: events }),
       },
+      { def: AppsModuleDef, create: createAppsModule },
     ]);
     const endpoint = new CommandEndpoint(
       this.api,
@@ -110,6 +116,7 @@ export class LiveService {
         ExternalProjectsModuleDef,
         ExternalLaborModuleDef,
         ExternalHistoryModuleDef,
+        ExternalAppsModuleDef,
       ],
       app.logger,
     );

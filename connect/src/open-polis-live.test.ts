@@ -80,6 +80,7 @@ describe('polis({ url, app }) — живой сервис', () => {
       expectOk(await app.polis({ name: 'Мастерская' })),
       expectOk(await app.history(polisId)),
       expectOk(await app.list()),
+      expectOk(await app.apps()),
     ];
 
     expect(await answers(memory)).toStrictEqual(await answers(live()));
