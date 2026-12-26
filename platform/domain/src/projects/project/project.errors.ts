@@ -71,6 +71,32 @@ export const ProjectErrors = ErrorDef.define('PROJECT', {
       total: F.int('Сколько стадий в плане'),
     }),
   },
+  INSIDE_OPEN: {
+    kind: 'conflict',
+    label: 'Внутри проекта ещё открыто',
+    description:
+      'Ничего не записано. Прямо в полисе проекта стоят открытые дела — projects — или полисы без своего дела — polises. Каждое дело сначала закрывают: выполнено, остановлено или отменено; его полис закроется с ним. Полису без дела заводят проект — createProject с ownPolisId — и отменяют его, cancelProject. Затем закрой этот проект снова.',
+    payload: v.object({
+      projects: v.pipe(
+        v.array(
+          v.object({
+            projectId: F.uuid('открытого дела'),
+            name: ProjectFields.name,
+          }),
+        ),
+        v.description('Открытые дела'),
+      ),
+      polises: v.pipe(
+        v.array(
+          v.object({
+            polisId: F.uuid('открытого полиса'),
+            name: v.pipe(v.string(), v.description('Имя полиса')),
+          }),
+        ),
+        v.description('Открытые полисы, у которых нет открытого дела'),
+      ),
+    }),
+  },
   NAME_TAKEN: {
     kind: 'conflict',
     label: 'Имя занято',

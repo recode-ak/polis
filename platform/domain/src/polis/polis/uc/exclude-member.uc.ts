@@ -25,6 +25,7 @@ export const ExcludeMemberUcDef = UseCaseDef.define({
   output: v.object({}),
   errors: [
     PolisErrors.NOT_FOUND,
+    PolisErrors.CLOSED,
     PolisErrors.LEADER_PROTECTED,
     PolisErrors.NOT_MEMBER,
   ],

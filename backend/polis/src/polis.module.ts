@@ -8,6 +8,7 @@ import { AddOrganizerUc } from './polis/uc/add-organizer.uc';
 import { AddParticipantUc } from './polis/uc/add-participant.uc';
 import { ChangeLeaderUc } from './polis/uc/change-leader.uc';
 import { CloseEnrollmentUc } from './polis/uc/close-enrollment.uc';
+import { ClosePolisUc } from './polis/uc/close-polis.uc';
 import { CorrectBasisUc } from './polis/uc/correct-basis.uc';
 import { DescribePolisUc } from './polis/uc/describe-polis.uc';
 import { EndParticipationUc } from './polis/uc/end-participation.uc';
@@ -65,6 +66,7 @@ export const polisMap = {
     listPolises: ListPolisesUc,
     getPolis: GetPolisUc,
     getParticipants: GetParticipantsUc,
+    closePolis: ClosePolisUc,
     // gen:defs:useCases
   },
   reactions: {

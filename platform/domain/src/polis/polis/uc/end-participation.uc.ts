@@ -31,6 +31,7 @@ export const EndParticipationUcDef = UseCaseDef.define({
   output: v.object({}),
   errors: [
     PolisErrors.NOT_FOUND,
+    PolisErrors.CLOSED,
     PolisErrors.NOT_PARTICIPANT,
     PolisErrors.PERIOD_ENDED,
     PolisErrors.PERIOD_NOT_FOUND,

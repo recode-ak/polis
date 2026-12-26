@@ -17,7 +17,7 @@ const CREATE_PROJECT = {
   name: 'createProject',
   label: 'Завести проект',
   description:
-    'Заводит дело полиса: результат, кто ведёт, заказчик и срок. Назван руководитель (managerId) — это цель: ею управляют организаторы полиса, где она стоит. Назван свой полис (ownPolisId) — это проект: управляют им организаторы его полиса, ведёт руководитель полиса; полис заводят раньше — foundPolis, вид project, прямо внутри того же polisId. Нужно одно из двух. Id можно дать свой: тогда повтор после обрыва ответит PROJECT_ID_TAKEN, а второго дела не появится. Заказчика нет — проект для себя, срока нет — не назван. Всё видно всем и остаётся в истории: секретов и чужих тайн не писать, заказчика можно назвать и без имени — «частная клиника».',
+    'Заводит дело полиса: результат, кто ведёт, заказчик и срок. Назван руководитель (managerId) — это цель: ею управляют организаторы полиса, где она стоит. Назван свой полис (ownPolisId) — это проект: управляют им организаторы его полиса, ведёт руководитель полиса; полис заводят раньше — foundPolis, вид project, прямо внутри того же polisId. Нужно одно из двух. Закрытый полис новых дел не берёт. Id можно дать свой: тогда повтор после обрыва ответит PROJECT_ID_TAKEN, а второго дела не появится. Заказчика нет — проект для себя, срока нет — не назван. Всё видно всем и остаётся в истории: секретов и чужих тайн не писать, заказчика можно назвать и без имени — «частная клиника».',
   type: 'command',
   aggregate: ProjectArDef,
   callers: ['user', 'system'],
@@ -25,6 +25,7 @@ const CREATE_PROJECT = {
   policy: ProjectPolicy.rules.canOrganize,
   rules: [
     ProjectRules.rules.idFree,
+    ProjectRules.rules.polisOpen,
     ProjectRules.rules.ownPolisHere,
     ProjectRules.rules.ownPolisIsProject,
     ProjectRules.rules.ownPolisFree,
@@ -62,6 +63,7 @@ const CREATE_PROJECT = {
   errors: [
     PolisErrors.NOT_FOUND,
     ProjectErrors.ID_TAKEN,
+    PolisErrors.CLOSED,
     ProjectErrors.OWN_POLIS_WRONG_PLACE,
     ProjectErrors.OWN_POLIS_WRONG_KIND,
     ProjectErrors.OWN_POLIS_BUSY,

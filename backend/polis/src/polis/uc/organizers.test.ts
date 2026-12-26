@@ -81,12 +81,13 @@ const act = (uc: string, by: string) => {
 };
 
 describe('действия организатора компании', () => {
-  it('все действия, кроме регистрации, правки своих слов и того, что каждый делает за себя', () => {
+  it('все действия, кроме регистрации, закрытия вслед за проектом, правки своих слов и того, что каждый делает за себя', () => {
     expect([...ACTIONS].sort()).toEqual(Object.keys(INPUTS).sort());
     const others = PolisModuleDef.useCases
       .filter(({ type, name }) => type === 'command' && !(name in INPUTS))
       .map(({ name }) => String(name));
     expect(others.sort()).toEqual([
+      'closePolis',
       'correctBasis',
       'joinPolis',
       'leaveParticipation',

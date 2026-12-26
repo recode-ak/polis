@@ -25,6 +25,7 @@ export const RemoveOrganizerUcDef = UseCaseDef.define({
   output: v.object({}),
   errors: [
     PolisErrors.NOT_FOUND,
+    PolisErrors.CLOSED,
     PolisErrors.LEADER_PROTECTED,
     PolisErrors.ORGANIZER_ABSENT,
   ],

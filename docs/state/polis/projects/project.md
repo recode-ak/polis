@@ -16,9 +16,9 @@
 
 | Вид | Узлов |
 |---|---|
-| Доменное правило | 8 |
+| Доменное правило | 9 |
 | [Событие](events.md) | 16 |
-| [Ошибка](errors.md) | 19 |
+| [Ошибка](errors.md) | 20 |
 
 ## Доменное правило
 
@@ -26,6 +26,7 @@
 |---|---|---|---|
 | <a id="acceptorIsHere"></a>Принимающий — организатор или участник полиса `polis/projects/project/acceptorIsHere` | Принимать может организатор или нынешний участник полиса, который управляет делом; член без этого, ушедший и посторонний — нет. |  | → Отказывает ошибкой: [Принимающий не из этого полиса](errors.md#project/PROJECT_ACCEPTOR_NOT_IN_POLIS)<br>← Проверяет правило: [Назвать, сменить или снять принимающего](assignAcceptor.md) |
 | <a id="idFree"></a>Id свободен `polis/projects/project/idFree` | С названным id ещё нет ни проекта, ни полиса: история ищет по одному id. |  | → Отказывает ошибкой: [Id занят](errors.md#project/PROJECT_ID_TAKEN)<br>← Проверяет правило: [Завести проект](createProject.md) |
+| <a id="insideClosed"></a>Внутри проекта всё закрыто `polis/projects/project/insideClosed` | Дела и полисы прямо внутри своего полиса проекта закрыты; у цели внутри ничего нет. |  | → Отказывает ошибкой: [Внутри проекта ещё открыто](errors.md#project/PROJECT_INSIDE_OPEN)<br>← Проверяет правило: [Отменить проект](cancelProject.md), [Закрыть проект выполненным](completeProject.md), [Остановить проект](stopProject.md) |
 | <a id="managerIsMember"></a>Руководитель проекта — член компании `polis/projects/project/managerIsMember` | Вести цель может любой член компании, с голосом или без; посторонний — нет. |  | → Отказывает ошибкой: [Вести проект может только член компании](errors.md#project/PROJECT_MANAGER_NOT_MEMBER)<br>← Проверяет правило: [Сменить руководителя цели](assignManager.md), [Завести проект](createProject.md), [Передать цель](transferProject.md) |
 | <a id="nameFree"></a>Имя свободно в компании `polis/projects/project/nameFree` | Имени нет и не было ни у одного другого проекта этой компании, и у закрытого; регистр и лишние пробелы не в счёт. У проектов других компаний имя может быть таким же. |  | → Отказывает ошибкой: [Имя занято](errors.md#project/PROJECT_NAME_TAKEN)<br>← Проверяет правило: [Изменить проект](changeProject.md), [Завести проект](createProject.md), [Передать цель](transferProject.md) |
 | <a id="noOwnPolis"></a>Это цель `polis/projects/project/noOwnPolis` | Руководителя меняют и другому полису передают только цель: проектом со своим полисом руководит тот, кто ведёт этот полис, и стоит он там же, где полис. |  | → Отказывает ошибкой: [У проекта свой полис](errors.md#project/PROJECT_HAS_OWN_POLIS)<br>← Проверяет правило: [Сменить руководителя цели](assignManager.md), [Передать цель](transferProject.md) |

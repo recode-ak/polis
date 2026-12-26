@@ -235,6 +235,28 @@ export const PolisEvents = EventDef.define('polis.polis', {
       }),
     }),
   },
+  closed: {
+    label: 'Полис закрыт',
+    description:
+      'Закрылся проект, чей это полис, — закрыт и полис, вместе с набором. Люди остались в нём как были; кого взял родитель, говорят записи `moved` у родителя.',
+    payload: v.object({ ...RecordFields, basis: PolisFields.basis }),
+  },
+  moved: {
+    label: 'Перешёл из закрытого полиса',
+    description:
+      'Полис внутри закрылся, и его человек теперь член здесь; был членом без голоса — получил голос, был участником — период закончен. Кому не прибавилось, о том записи нет.',
+    payload: v.object({
+      ...AboutPersonFields,
+      voice: F.boolean('Теперь с голосом'),
+      from: v.pipe(
+        v.object({
+          polisId: F.uuid('закрытого полиса'),
+          name: v.pipe(PolisFields.name, v.description('Его имя на тот день')),
+        }),
+        v.description('Из какого полиса перешёл'),
+      ),
+    }),
+  },
   wordsCorrected: {
     label: 'Слова исправлены',
     description: 'Автор записи исправил её основание; сама запись не меняется.',

@@ -11,7 +11,7 @@
 ## Связи
 
 - → Публикует: [Вступил в участники](events.md#polis/participantJoined)
-- → Отказывает ошибкой: [Уже член компании](errors.md#polis/POLIS_ALREADY_MEMBER), [Уже участник](errors.md#polis/POLIS_ALREADY_PARTICIPANT), [Набор закрыт](errors.md#polis/POLIS_ENROLLMENT_CLOSED), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Id периода занят](errors.md#polis/POLIS_PERIOD_ID_TAKEN)
+- → Отказывает ошибкой: [Уже член компании](errors.md#polis/POLIS_ALREADY_MEMBER), [Уже участник](errors.md#polis/POLIS_ALREADY_PARTICIPANT), [Полис закрыт](errors.md#polis/POLIS_CLOSED), [Набор закрыт](errors.md#polis/POLIS_ENROLLMENT_CLOSED), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Id периода занят](errors.md#polis/POLIS_PERIOD_ID_TAKEN)
 - → Работает с агрегатом: [Полис](polis.md)
 
 ## Свойства

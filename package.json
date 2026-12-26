@@ -70,6 +70,7 @@
     "docs/guides/connect.md",
     "docs/guides/connect-actions.md",
     "docs/guides/connect-answers.md",
+    "docs/guides/connect-projects.md",
     "CHANGELOG.md",
     "!**/*.test.ts",
     "!**/*.fixture.ts",

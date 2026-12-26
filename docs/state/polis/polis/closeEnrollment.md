@@ -11,7 +11,7 @@
 ## Связи
 
 - → Публикует: [Набор закрыт](events.md#polis/enrollmentClosed)
-- → Отказывает ошибкой: [Набор закрыт](errors.md#polis/POLIS_ENROLLMENT_CLOSED), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND)
+- → Отказывает ошибкой: [Полис закрыт](errors.md#polis/POLIS_CLOSED), [Набор закрыт](errors.md#polis/POLIS_ENROLLMENT_CLOSED), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND)
 - → Работает с агрегатом: [Полис](polis.md)
 
 ## Свойства

@@ -22,6 +22,10 @@ export const DescribePolisUcDef = UseCaseDef.define({
     description: PolisInputFields.description,
   }),
   output: v.object({}),
-  errors: [PolisErrors.NOT_FOUND, PolisErrors.DESCRIPTION_SAME],
+  errors: [
+    PolisErrors.NOT_FOUND,
+    PolisErrors.CLOSED,
+    PolisErrors.DESCRIPTION_SAME,
+  ],
   emits: [PolisEvents.described],
 });

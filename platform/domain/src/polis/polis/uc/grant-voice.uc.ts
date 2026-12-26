@@ -25,6 +25,7 @@ export const GrantVoiceUcDef = UseCaseDef.define({
   output: v.object({}),
   errors: [
     PolisErrors.NOT_FOUND,
+    PolisErrors.CLOSED,
     PolisErrors.NOT_MEMBER,
     PolisErrors.VOICE_ALREADY,
   ],

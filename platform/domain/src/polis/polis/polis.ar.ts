@@ -2,6 +2,8 @@ import { ComparedName, nextRecord } from '@polis/kernel';
 import {
   Aggregate,
   AggregateDef,
+  type DomainError,
+  type Err,
   type ErrorOf,
   type EventsOf,
   ok,
@@ -16,12 +18,14 @@ import type {
   EndParticipation,
   LeaveParticipation,
   MemberDecision,
+  MovedPerson,
   OutcomeDecision,
   OwnerAppDecision,
   PolisDetails,
   PolisMember,
   PolisParticipant,
   PolisSummary,
+  TakePeople,
 } from './polis.ar.types';
 import { PolisErrors } from './polis.errors';
 import { PolisEvents } from './polis.events';
@@ -31,7 +35,7 @@ export const PolisArDef = AggregateDef.define({
   name: 'polis',
   label: 'Полис',
   description:
-    'Компания, проект-полис или подразделение как сейчас: вид, внутри кого стоит, имя и прежние имена, описание, путь к голосу, приложение-хозяин, руководитель, члены, их голос и место среди организаторов; участники с периодами и итогом, открыт ли набор. Каждая перемена — ещё и событие: из них — история.',
+    'Компания, проект-полис или подразделение как сейчас: вид, внутри кого стоит, имя и прежние имена, описание, путь к голосу, приложение-хозяин, руководитель, члены, их голос и место среди организаторов; участники с периодами и итогом, открыт ли набор, закрыт ли сам. Каждая перемена — ещё и событие: из них — история.',
   state: PolisState,
   events: PolisEvents,
   errors: PolisErrors,
@@ -97,6 +101,16 @@ const shown = ({
   how,
   ...(basis !== undefined && { basis }),
 });
+
+/** Человек принят: участником он больше не остаётся, записи об уходе нет. */
+function endByAcceptance(
+  draft: Participants,
+  personId: string,
+  { at, basis, record }: Omit<NonNullable<Period['gone']>, 'how'>,
+): void {
+  const period = openPeriodOf(draft, personId);
+  if (period) period.gone = { at, how: 'accepted', basis, record };
+}
 
 /** Новый период: первый — вместе с участником, дальше — в конец. */
 function begin(draft: Participants, personId: string, period: Period): void {
@@ -173,6 +187,11 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     return this.state.parentId;
   }
 
+  /** Закрыт вслед за своим проектом; открыть его нельзя. */
+  get isClosed(): boolean {
+    return this.state.closed !== undefined;
+  }
+
   /** Ведёт ли человек компанию; руководитель — организатор всегда. */
   isOrganizedBy(personId: string): boolean {
     return memberOf(this.state, personId)?.organizerSince !== undefined;
@@ -197,8 +216,11 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     name: string,
     by: string,
     at: Timestamp,
-  ): Result<void, ErrorOf<typeof PolisErrors.NAME_SAME>> {
-    return this.change(at, (draft, emit) => {
+  ): Result<
+    void,
+    ErrorOf<typeof PolisErrors.CLOSED | typeof PolisErrors.NAME_SAME>
+  > {
+    return this.changeOpen(at, (draft, emit) => {
       const was = { name: draft.name };
       if (was.name === name) return PolisErrors.NAME_SAME.err();
       draft.formerNames.push(was.name);
@@ -214,8 +236,11 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     text: string,
     by: string,
     at: Timestamp,
-  ): Result<void, ErrorOf<typeof PolisErrors.DESCRIPTION_SAME>> {
-    return this.change(at, (draft, emit) => {
+  ): Result<
+    void,
+    ErrorOf<typeof PolisErrors.CLOSED | typeof PolisErrors.DESCRIPTION_SAME>
+  > {
+    return this.changeOpen(at, (draft, emit) => {
       const was = { description: draft.description?.text ?? null };
       if (was.description === text) return PolisErrors.DESCRIPTION_SAME.err();
       draft.description = { text, since: at };
@@ -230,8 +255,11 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     text: string,
     by: string,
     at: Timestamp,
-  ): Result<void, ErrorOf<typeof PolisErrors.VOICE_PATH_SAME>> {
-    return this.change(at, (draft, emit) => {
+  ): Result<
+    void,
+    ErrorOf<typeof PolisErrors.CLOSED | typeof PolisErrors.VOICE_PATH_SAME>
+  > {
+    return this.changeOpen(at, (draft, emit) => {
       const was = { voicePath: draft.voicePath?.text ?? null };
       if (was.voicePath === text) return PolisErrors.VOICE_PATH_SAME.err();
       draft.voicePath = { text, since: at };
@@ -262,17 +290,16 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     { personId, voice, basis }: AcceptMember,
     by: string,
     at: Timestamp,
-  ): Result<void, ErrorOf<typeof PolisErrors.ALREADY_MEMBER>> {
-    return this.change(at, (draft, emit) => {
+  ): Result<
+    void,
+    ErrorOf<typeof PolisErrors.CLOSED | typeof PolisErrors.ALREADY_MEMBER>
+  > {
+    return this.changeOpen(at, (draft, emit) => {
       if (memberOf(draft, personId)) return PolisErrors.ALREADY_MEMBER.err();
       const voiceSince = voice ? at : undefined;
       draft.members.push({ personId, since: at, voiceSince });
       const said = nextRecord(draft, by, at);
-      // Человек — либо член, либо участник; записи об уходе нет.
-      const period = openPeriodOf(draft, personId);
-      if (period) {
-        period.gone = { at, how: 'accepted', basis, record: said.no };
-      }
+      endByAcceptance(draft, personId, { at, basis, record: said.no });
       emit(PolisEvents.accepted.make({ ...said, personId, voice, basis }));
       return ok();
     });
@@ -284,9 +311,13 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     at: Timestamp,
   ): Result<
     void,
-    ErrorOf<typeof PolisErrors.NOT_MEMBER | typeof PolisErrors.VOICE_ALREADY>
+    ErrorOf<
+      | typeof PolisErrors.CLOSED
+      | typeof PolisErrors.NOT_MEMBER
+      | typeof PolisErrors.VOICE_ALREADY
+    >
   > {
-    return this.change(at, (draft, emit) => {
+    return this.changeOpen(at, (draft, emit) => {
       const member = memberOf(draft, personId);
       if (!member) return PolisErrors.NOT_MEMBER.err();
       if (member.voiceSince !== undefined) {
@@ -307,14 +338,15 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   ): Result<
     void,
     ErrorOf<
+      | typeof PolisErrors.CLOSED
       | typeof PolisErrors.LEADER_PROTECTED
       | typeof PolisErrors.NOT_MEMBER
       | typeof PolisErrors.ORGANIZER_NEEDS_VOICE
       | typeof PolisErrors.VOICE_ABSENT
     >
   > {
-    if (this.isLedBy(personId)) return PolisErrors.LEADER_PROTECTED.err();
-    return this.change(at, (draft, emit) => {
+    return this.changeOpen(at, (draft, emit) => {
+      if (this.isLedBy(personId)) return PolisErrors.LEADER_PROTECTED.err();
       const member = memberOf(draft, personId);
       if (!member) return PolisErrors.NOT_MEMBER.err();
       if (member.organizerSince !== undefined) {
@@ -336,11 +368,15 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     at: Timestamp,
   ): Result<
     void,
-    ErrorOf<typeof PolisErrors.LEADER_PROTECTED | typeof PolisErrors.NOT_MEMBER>
+    ErrorOf<
+      | typeof PolisErrors.CLOSED
+      | typeof PolisErrors.LEADER_PROTECTED
+      | typeof PolisErrors.NOT_MEMBER
+    >
   > {
-    if (this.isLedBy(personId)) return PolisErrors.LEADER_PROTECTED.err();
-    if (!this.hasMember(personId)) return PolisErrors.NOT_MEMBER.err();
-    return this.change(at, (draft, emit) => {
+    return this.changeOpen(at, (draft, emit) => {
+      if (this.isLedBy(personId)) return PolisErrors.LEADER_PROTECTED.err();
+      if (!this.hasMember(personId)) return PolisErrors.NOT_MEMBER.err();
       part(draft, personId);
       const said = nextRecord(draft, by, at);
       emit(PolisEvents.excluded.make({ ...said, personId, basis }));
@@ -356,12 +392,13 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   ): Result<
     void,
     ErrorOf<
+      | typeof PolisErrors.CLOSED
       | typeof PolisErrors.NOT_MEMBER
       | typeof PolisErrors.ORGANIZER_ALREADY
       | typeof PolisErrors.ORGANIZER_NEEDS_VOICE
     >
   > {
-    return this.change(at, (draft, emit) => {
+    return this.changeOpen(at, (draft, emit) => {
       const member = memberOf(draft, personId);
       if (!member) return PolisErrors.NOT_MEMBER.err();
       if (member.organizerSince !== undefined) {
@@ -385,11 +422,13 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   ): Result<
     void,
     ErrorOf<
-      typeof PolisErrors.LEADER_PROTECTED | typeof PolisErrors.ORGANIZER_ABSENT
+      | typeof PolisErrors.CLOSED
+      | typeof PolisErrors.LEADER_PROTECTED
+      | typeof PolisErrors.ORGANIZER_ABSENT
     >
   > {
-    if (this.isLedBy(personId)) return PolisErrors.LEADER_PROTECTED.err();
-    return this.change(at, (draft, emit) => {
+    return this.changeOpen(at, (draft, emit) => {
+      if (this.isLedBy(personId)) return PolisErrors.LEADER_PROTECTED.err();
       const member = memberOf(draft, personId);
       if (member?.organizerSince === undefined) {
         return PolisErrors.ORGANIZER_ABSENT.err();
@@ -409,11 +448,13 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   ): Result<
     void,
     ErrorOf<
-      typeof PolisErrors.LEADER_SAME | typeof PolisErrors.ORGANIZER_ABSENT
+      | typeof PolisErrors.CLOSED
+      | typeof PolisErrors.LEADER_SAME
+      | typeof PolisErrors.ORGANIZER_ABSENT
     >
   > {
-    if (this.isLedBy(personId)) return PolisErrors.LEADER_SAME.err();
-    return this.change(at, (draft, emit) => {
+    return this.changeOpen(at, (draft, emit) => {
+      if (this.isLedBy(personId)) return PolisErrors.LEADER_SAME.err();
       const member = memberOf(draft, personId);
       if (member?.organizerSince === undefined) {
         return PolisErrors.ORGANIZER_ABSENT.err();
@@ -445,8 +486,11 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   openEnrollment(
     by: string,
     at: Timestamp,
-  ): Result<void, ErrorOf<typeof PolisErrors.ENROLLMENT_OPEN>> {
-    return this.change(at, (draft, emit) => {
+  ): Result<
+    void,
+    ErrorOf<typeof PolisErrors.CLOSED | typeof PolisErrors.ENROLLMENT_OPEN>
+  > {
+    return this.changeOpen(at, (draft, emit) => {
       if (draft.enrollmentOpen) return PolisErrors.ENROLLMENT_OPEN.err();
       draft.enrollmentOpen = true;
       emit(PolisEvents.enrollmentOpened.make(nextRecord(draft, by, at)));
@@ -458,8 +502,11 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   closeEnrollment(
     by: string,
     at: Timestamp,
-  ): Result<void, ErrorOf<typeof PolisErrors.ENROLLMENT_CLOSED>> {
-    return this.change(at, (draft, emit) => {
+  ): Result<
+    void,
+    ErrorOf<typeof PolisErrors.CLOSED | typeof PolisErrors.ENROLLMENT_CLOSED>
+  > {
+    return this.changeOpen(at, (draft, emit) => {
       if (!draft.enrollmentOpen) return PolisErrors.ENROLLMENT_CLOSED.err();
       draft.enrollmentOpen = undefined;
       emit(PolisEvents.enrollmentClosed.make(nextRecord(draft, by, at)));
@@ -474,7 +521,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     at: Timestamp,
   ): Result<
     void,
-    | ErrorOf<typeof PolisErrors.ENROLLMENT_CLOSED>
+    | ErrorOf<typeof PolisErrors.CLOSED | typeof PolisErrors.ENROLLMENT_CLOSED>
     | ErrorOf<
         | typeof PolisErrors.ALREADY_MEMBER
         | typeof PolisErrors.ALREADY_PARTICIPANT
@@ -483,7 +530,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   > {
     const free = this.canBegin(by, periodId);
     if (!free.ok) return free;
-    return this.change(at, (draft, emit) => {
+    return this.changeOpen(at, (draft, emit) => {
       if (!draft.enrollmentOpen) return PolisErrors.ENROLLMENT_CLOSED.err();
       const said = nextRecord(draft, by, at);
       const came = { at, how: 'joined', record: said.no } as const;
@@ -502,6 +549,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   ): Result<
     void,
     ErrorOf<
+      | typeof PolisErrors.CLOSED
       | typeof PolisErrors.ALREADY_MEMBER
       | typeof PolisErrors.ALREADY_PARTICIPANT
       | typeof PolisErrors.PERIOD_ID_TAKEN
@@ -509,7 +557,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   > {
     const free = this.canBegin(personId, periodId);
     if (!free.ok) return free;
-    return this.change(at, (draft, emit) => {
+    return this.changeOpen(at, (draft, emit) => {
       const said = nextRecord(draft, by, at);
       const came = { at, how: 'added', basis, record: said.no } as const;
       begin(draft, personId, { periodId, came });
@@ -551,12 +599,13 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   ): Result<
     void,
     ErrorOf<
+      | typeof PolisErrors.CLOSED
       | typeof PolisErrors.NOT_PARTICIPANT
       | typeof PolisErrors.PERIOD_ENDED
       | typeof PolisErrors.PERIOD_NOT_FOUND
     >
   > {
-    return this.change(at, (draft, emit) => {
+    return this.changeOpen(at, (draft, emit) => {
       const period = periodToEnd(draft, personId, named);
       if (!period.ok) return period;
       const said = nextRecord(draft, by, at);
@@ -591,9 +640,9 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   }
 
   /**
-   * Новые слова основания — своей записью; причину участия полис хранит и сам,
-   * она меняется вместе с записью. Что было, называет вызывающий по событиям. Что исправляет автор, решает право
-   * `canCorrect`.
+   * Новые слова основания — своей записью; причину участия и закрытия полис
+   * хранит и сам, она меняется вместе с записью. Что было, называет вызывающий
+   * по событиям. Что исправляет автор, решает право `canCorrect`.
    */
   correctBasis(
     { record, was, basis }: BasisCorrection,
@@ -609,11 +658,55 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     return this.change(at, (draft, emit) => {
       const steps = (draft.participants ?? [])
         .flatMap(({ periods }) => periods)
-        .flatMap(({ came, gone }) => (gone ? [came, gone] : [came]));
-      const step = steps.find((one) => one.record === record);
+        .flatMap(({ came, gone }) => [came, gone]);
+      const step = [...steps, draft.closed].find(
+        (one) => one?.record === record,
+      );
       if (step) step.basis = basis;
       const said = { ...nextRecord(draft, by, at), ...words };
       emit(PolisEvents.wordsCorrected.make({ ...said, was: { text: was } }));
+      return ok();
+    });
+  }
+
+  /**
+   * Берёт людей закрытого полиса: чужой становится членом, член без голоса
+   * получает голос, если он был там; остальные — как были, без записи. Закрытый
+   * берёт тоже.
+   */
+  take(
+    { people, from, basis }: TakePeople,
+    by: string,
+    at: Timestamp,
+  ): Result<readonly MovedPerson[], never> {
+    const moved = people.flatMap(({ personId, voice }) => {
+      const member = memberOf(this.state, personId);
+      const gains = !member || (voice && member.voiceSince === undefined);
+      return gains ? [{ personId, voice }] : [];
+    });
+    if (moved.length === 0) return ok(moved);
+    return this.change(at, (draft, emit) => {
+      for (const { personId, voice } of moved) {
+        const voiceSince = voice ? at : undefined;
+        const member = memberOf(draft, personId);
+        if (member) member.voiceSince = voiceSince;
+        else draft.members.push({ personId, since: at, voiceSince });
+        const said = nextRecord(draft, by, at);
+        endByAcceptance(draft, personId, { at, basis, record: said.no });
+        const about = { personId, voice, from, basis };
+        emit(PolisEvents.moved.make({ ...said, ...about }));
+      }
+      return ok(moved);
+    });
+  }
+
+  /** Закрывает и набор; люди остаются, как были. Уже закрыт — смотрит `PolisClosing`. */
+  close(basis: string, by: string, at: Timestamp): Result<void, never> {
+    return this.change(at, (draft, emit) => {
+      const said = nextRecord(draft, by, at);
+      draft.enrollmentOpen = undefined;
+      draft.closed = { at, basis, record: said.no };
+      emit(PolisEvents.closed.make({ ...said, basis }));
       return ok();
     });
   }
@@ -681,15 +774,25 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     return ok();
   }
 
+  /** Перемена, которой закрытый полис уже не принимает. */
+  private changeOpen<R extends Result<void, DomainError>>(
+    at: Timestamp,
+    act: Parameters<typeof this.change<R>>[1],
+  ): R | Err<ErrorOf<typeof PolisErrors.CLOSED>> {
+    return this.isClosed ? PolisErrors.CLOSED.err() : this.change(at, act);
+  }
+
   private isLedBy(personId: string): boolean {
     return this.state.leaderId === personId;
   }
 
   private heading() {
     const { uuid: polisId, createdAt: since, ...now } = this.state;
-    const { name, leaderId, ownerApp } = now;
+    const { name, leaderId, ownerApp, closed: end } = now;
     const { kind, parentId } = this;
-    return { polisId, name, kind, parentId, ownerApp, since, leaderId };
+    const closed = end && { at: end.at, basis: end.basis };
+    const place = { polisId, name, kind, parentId };
+    return { ...place, ownerApp, closed, since, leaderId };
   }
 
   private members(): PolisMember[] {

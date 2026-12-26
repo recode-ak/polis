@@ -1,31 +1,38 @@
 import { actionInput } from '@polis/kernel';
 import { UseCaseDef } from 'dmg-core';
-import * as v from 'valibot';
-import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
+import {
+  ClosePolisUcDef,
+  GetPolisUcDef,
+  PolisErrors,
+} from '../../../polis/contract';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
+import { ProjectRules } from '../project.rules';
 import { ProjectInputFields, ProjectState } from '../project.state';
+import { ClosingOutput } from '../project-closing';
 
 const CANCEL_PROJECT = {
   name: 'cancelProject',
   label: 'Отменить проект',
   description:
-    'Передумали или завели по ошибке: закрывает проект насовсем, сколько бы стадий ни приняли, — принятое остаётся видно. Начали и не закончили — stopProject; что выбрать, решает человек, система не сверяет. Отменённый в ответах остановлен, state: stopped, и помечен: closed.cancelled. Открыть снова нельзя: после закрытия исправляют только слова записей. Причина обязательна. Имя остаётся за проектом. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
+    'Передумали или завели по ошибке: закрывает проект насовсем, сколько бы стадий ни приняли, — принятое остаётся видно. Начали и не закончили — stopProject; что выбрать, решает человек, система не сверяет. Отменённый в ответах остановлен, state: stopped, и помечен: closed.cancelled. У проекта со своим полисом сначала закрывают всё, что внутри; с ним закрывается и полис, а его члены становятся членами полиса, где проект стоит: у кого был голос — с голосом. Открыть снова нельзя: после закрытия исправляют только слова записей. Причина обязательна. Имя остаётся за проектом. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
   type: 'command',
   aggregate: ProjectArDef,
   callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canOrganize,
+  rules: [ProjectRules.rules.insideClosed],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     reason: ProjectInputFields.reason,
   }),
-  output: v.object({}),
+  output: ClosingOutput,
   errors: [
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
+    ProjectErrors.INSIDE_OPEN,
     ProjectErrors.CLOSED,
   ],
   emits: [ProjectEvents.stopped],
@@ -33,7 +40,7 @@ const CANCEL_PROJECT = {
 
 export const CancelProjectUcDef = UseCaseDef.define({
   ...CANCEL_PROJECT,
-  calls: [GetPolisUcDef],
+  calls: [GetPolisUcDef, ClosePolisUcDef],
 });
 
 /** Та же операция в договоре для других приложений: соседей он не знает. */

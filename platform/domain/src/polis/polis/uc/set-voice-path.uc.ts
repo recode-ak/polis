@@ -22,6 +22,10 @@ export const SetVoicePathUcDef = UseCaseDef.define({
     text: PolisInputFields.voicePath,
   }),
   output: v.object({}),
-  errors: [PolisErrors.NOT_FOUND, PolisErrors.VOICE_PATH_SAME],
+  errors: [
+    PolisErrors.NOT_FOUND,
+    PolisErrors.CLOSED,
+    PolisErrors.VOICE_PATH_SAME,
+  ],
   emits: [PolisEvents.voicePath],
 });

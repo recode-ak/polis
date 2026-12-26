@@ -21,6 +21,10 @@ export const CloseEnrollmentUcDef = UseCaseDef.define({
     polisId: PolisState.entries.uuid,
   }),
   output: v.object({}),
-  errors: [PolisErrors.NOT_FOUND, PolisErrors.ENROLLMENT_CLOSED],
+  errors: [
+    PolisErrors.NOT_FOUND,
+    PolisErrors.CLOSED,
+    PolisErrors.ENROLLMENT_CLOSED,
+  ],
   emits: [PolisEvents.enrollmentClosed],
 });

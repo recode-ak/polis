@@ -6,6 +6,7 @@ import { PolisArDef } from '../polis.ar';
 import {
   EnrollmentOpen,
   OwnerAppText,
+  PolisClosed,
   PolisFields,
   PolisKindText,
   PolisState,
@@ -16,7 +17,7 @@ const LIST_POLISES = {
   name: 'listPolises',
   label: 'Список полисов',
   description:
-    'Все компании, проекты-полисы и подразделения в порядке заведения: имя, вид, внутри кого стоит, день заведения, руководитель, приложение-хозяин, сколько своих членов с голосом и без — людей вложенных и участников в счёте нет, — открыт ли набор.',
+    'Все компании, проекты-полисы и подразделения в порядке заведения: имя, вид, внутри кого стоит, день заведения, руководитель, приложение-хозяин, сколько своих членов с голосом и без — людей вложенных и участников в счёте нет, — открыт ли набор, закрыт ли полис. Закрытые — в том же списке.',
   type: 'query',
   aggregate: PolisArDef,
   callers: ['guest', 'user', 'system'],
@@ -33,6 +34,7 @@ const LIST_POLISES = {
       ),
       ownerApp: OwnerAppText,
       enrollmentOpen: EnrollmentOpen,
+      closed: PolisClosed,
       since: F.timestamp('регистрации'),
       leader: PersonVo,
       withVoice: F.int('Сколько членов с голосом'),

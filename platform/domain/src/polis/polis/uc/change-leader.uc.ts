@@ -25,6 +25,7 @@ export const ChangeLeaderUcDef = UseCaseDef.define({
   output: v.object({}),
   errors: [
     PolisErrors.NOT_FOUND,
+    PolisErrors.CLOSED,
     PolisErrors.LEADER_SAME,
     PolisErrors.ORGANIZER_ABSENT,
   ],

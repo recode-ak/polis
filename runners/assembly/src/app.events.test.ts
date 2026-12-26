@@ -202,7 +202,8 @@ describe('App: файл событий', () => {
       ),
     );
 
-    const apart = ['registerPolis', 'foundPolis'];
+    // `closePolis` зовут «Проекты»: её записи — в `app.closing.test`.
+    const apart = ['registerPolis', 'foundPolis', 'closePolis'];
     const tried = new Set([...apart, ...POLIS_STEPS.map(([uc]) => uc)]);
     expect(tried).toEqual(new Set(actionsOf(PolisModuleDef)));
   });

@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 import { EventMemory } from '@polis/be-app';
 import {
+  ClosePolisUcDef,
   GetParticipantsUcDef,
   GetPolisUcDef,
   PolisModuleDef,
@@ -154,9 +155,21 @@ export class ProjectUcStand {
 
   /**
    * Внутри компании стоит полис-проект: ведёт его Вера, второй организатор —
-   * посторонний для компании, Олег — просто член.
+   * посторонний для компании, Олег — просто член. `own` — что ещё о ней скажет
+   * «Полис», если не это.
    */
-  team(leaderId = VERA, kind = 'project', parentId = POLIS): void {
+  team(
+    leaderId = VERA,
+    kind = 'project',
+    parentId = POLIS,
+    own: {
+      readonly organizers?: readonly string[];
+      readonly inside?: readonly Inside[];
+      readonly closed?: OutputOf<typeof GetPolisUcDef>['closed'];
+    } = {},
+  ): void {
+    // Закрывается без переходов; кто перешёл — отвечает тест закрытия.
+    this.polis.answer(ClosePolisUcDef, () => ok({ moved: [] }));
     const head = { polisId: TEAM, name: 'Команда' };
     const leader = { personId: leaderId, name: 'Ведущая' };
     // Соседняя команда — первой: своего ищут по id, а не берут, что попалось.
@@ -173,8 +186,10 @@ export class ProjectUcStand {
     this.polis.answer(GetPolisUcDef, (input) => {
       const polisId = 'polisId' in input ? input.polisId : undefined;
       if (polisId === TEAM) {
-        const people = [VERA, ALIEN];
-        return polisAnswer(head, [...people, OLEG], people);
+        const { organizers = [VERA, ALIEN], inside, closed } = own;
+        const people = [...organizers, OLEG];
+        const answer = polisAnswer(head, people, organizers, inside);
+        return ok({ ...answer.value, closed });
       }
       const company = { polisId: POLIS, name: 'u7-dev' };
       const people = [LEADER, VERA, OLEG, MARAT];

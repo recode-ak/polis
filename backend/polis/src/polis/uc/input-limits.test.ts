@@ -42,6 +42,9 @@ const TEXTS: Readonly<Record<string, number>> = {
 /** Предел зависит от записи: ставит его операция, `correct-basis.uc.test.ts`. */
 const BY_RECORD = ['correctBasis.basis'];
 
+/** Составляют «Проекты» из имени дела: длиннее имени, а человек их не вводит. */
+const BY_PROJECTS = ['closePolis.basis'];
+
 type Fields = Readonly<Record<string, v.GenericSchema>>;
 
 const hasFields = (schema: object): schema is { entries: Fields } =>
@@ -67,7 +70,8 @@ describe('пределы длины во входе действий «Поли�
       .filter(([, schema]) => v.safeParse(schema, 'a').success)
       .map(([name]) => name);
 
-    expect(texts.sort()).toEqual([...Object.keys(TEXTS), ...BY_RECORD].sort());
+    const known = [...Object.keys(TEXTS), ...BY_RECORD, ...BY_PROJECTS];
+    expect(texts.sort()).toEqual(known.sort());
   });
 
   it.each(Object.entries(TEXTS))('%s — до %i знаков', (name, max) => {

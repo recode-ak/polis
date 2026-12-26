@@ -60,6 +60,18 @@ const placeAllowed = DomainRuleDef.define({
       : ok(),
 });
 
+/** Внутри кого заводят. */
+export type PolisParentCtx = { readonly polis: ReadonlyAr<PolisAr> };
+
+const parentOpen = DomainRuleDef.define({
+  name: 'parentOpen',
+  label: 'Полис открыт',
+  description: 'Внутри закрытого полиса новый не заводят.',
+  error: PolisErrors.CLOSED,
+  check: ({ polis }: PolisParentCtx) =>
+    polis.isClosed ? PolisErrors.CLOSED.err() : ok(),
+});
+
 /** Кого из тех, кого касается действие, сервис людей не знает. */
 export type PeopleKnownCtx = { readonly unknown: string[] };
 
@@ -79,5 +91,5 @@ export const PolisRules = RulesDef.define({
   label: 'Правила компаний',
   description:
     'Допустимость действий при нынешних компаниях и ответе сервиса людей.',
-  rules: { idFree, nameFree, placeAllowed, personKnown },
+  rules: { idFree, nameFree, parentOpen, placeAllowed, personKnown },
 });

@@ -1,8 +1,8 @@
 import type { OutputOf } from 'dmg-core';
 import type { GetPolisUcDef } from '../../polis/contract';
 
-/** Что проекту нужно знать о компании: её члены, среди них — организаторы. */
-type CompanyPeople = Pick<OutputOf<typeof GetPolisUcDef>, 'members'>;
+/** Что проекту нужно знать о компании: её члены, среди них — организаторы, и закрыта ли. */
+type CompanyPeople = Pick<OutputOf<typeof GetPolisUcDef>, 'members' | 'closed'>;
 
 /**
  * Компания проекта по ответу «Полиса» на этот миг: организатор ли человек и
@@ -10,6 +10,11 @@ type CompanyPeople = Pick<OutputOf<typeof GetPolisUcDef>, 'members'>;
  */
 export class Company {
   constructor(private readonly people: CompanyPeople) {}
+
+  /** Закрыт ли полис вслед за своим проектом. */
+  get isClosed(): boolean {
+    return this.people.closed !== undefined;
+  }
 
   /** Ведёт ли человек компанию; её руководитель — организатор всегда. */
   isOrganizedBy(personId: string): boolean {

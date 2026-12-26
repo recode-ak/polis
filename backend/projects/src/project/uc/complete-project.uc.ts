@@ -1,4 +1,5 @@
 import {
+  ClosePolisUcDef,
   GetParticipantsUcDef,
   GetPolisUcDef,
 } from '@polis/domain/polis/contract';
@@ -6,7 +7,7 @@ import {
   CompleteProjectUcDef,
   type ProjectsModuleDef,
 } from '@polis/domain/projects';
-import { type Caller, type Identified, ok } from 'dmg-core';
+import type { Caller, Identified } from 'dmg-core';
 import {
   type ParsedInputOf,
   type Trace,
@@ -15,13 +16,16 @@ import {
 } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
 import { type AcceptanceAccess, acceptanceAccess } from '../project-access';
+import { closeOwnPolis, type Within, withinOf } from '../project-closing';
 
 type Input = ParsedInputOf<typeof CompleteProjectUcDef>;
 
 export class CompleteProjectUc extends UseCaseFromDef<
   typeof CompleteProjectUcDef,
   ProjectsDeps,
-  AcceptanceAccess
+  AcceptanceAccess,
+  Identified,
+  Within
 > {
   constructor(deps: ProjectsDeps, module: typeof ProjectsModuleDef) {
     super(CompleteProjectUcDef, deps, module);
@@ -42,16 +46,23 @@ export class CompleteProjectUc extends UseCaseFromDef<
     );
   }
 
+  protected override async fetch(_input: Input, access: AcceptanceAccess) {
+    return withinOf(this.resolve.projectRepo, access);
+  }
+
   protected async execute(
     { words }: Input,
-    { project }: AcceptanceAccess,
+    { project }: AcceptanceAccess & Within,
     uow: UnitOfWork,
     caller: Caller<Identified>,
+    trace: Trace,
   ) {
     const by = this.subject(caller).uuid;
     const res = project.complete(by, this.now(), words);
     if (!res.ok) return res;
     uow.register(project, this.resolve.projectRepo);
-    return ok({});
+    return closeOwnPolis(project, (input) =>
+      this.call(ClosePolisUcDef, input, caller, trace),
+    );
   }
 }

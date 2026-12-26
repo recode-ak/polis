@@ -74,6 +74,7 @@ describe('PolisBranch.inside', () => {
         kind: 'project',
         parentId: testUuid('отдел'),
         ownerApp: undefined,
+        closed: undefined,
         leaderId: VERA,
         members: [
           {
@@ -102,6 +103,16 @@ describe('PolisBranch.inside', () => {
       ['группа', undefined],
       ['звено', 'open-school'],
     ]);
+  });
+
+  it('закрытый — в той же ветви, с днём и основанием; и без людей', () => {
+    const [root, inner] = [polis('корень', 0), polis('дочерняя', 1, 'company')];
+    expectOk(inner.close('Проект «Заказ» выполнен', VERA, 5));
+    const [seen] = new PolisBranch([root, inner]).inside(root.uuid, false);
+    expect(seen).toMatchObject({
+      name: 'дочерняя',
+      closed: { at: 5, basis: 'Проект «Заказ» выполнен' },
+    });
   });
 
   it('спросили саму вложенную компанию — её ветвь видна и без «с вложенными»', () => {

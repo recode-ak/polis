@@ -1,6 +1,6 @@
 # Менять компанию и проекты из приложения
 
-**Назначение:** какие действия open-polis открыты приложению, кто вправе и что делать, когда исход неизвестен. Установка, сборка, примеры и отказы — [подключить open-polis](./connect.md).
+**Назначение:** какие действия open-polis открыты приложению, кто вправе, как вести участников и что делать, когда исход неизвестен. Свой полис проекта, принимающий и закрытие — [вести проект](./connect-projects.md). Установка, сборка, примеры и отказы — [подключить open-polis](./connect.md).
 
 ---
 
@@ -22,7 +22,7 @@
 | «Проекты» | `createProject` | организатор полиса, где дело будет стоять |
 | | `assignManager` — только у цели | организатор этого полиса |
 | | `stopProject`, `cancelProject`, `assignAcceptor` | организатор управляющего полиса |
-| | `acceptStage`, `returnStage`, `completeProject` | [принимающий](#принимающий); не назван — организатор управляющего полиса |
+| | `acceptStage`, `returnStage`, `completeProject` | [принимающий](./connect-projects.md#принимающий); не назван — организатор управляющего полиса |
 | | `changeProject` — имя, результат, заказчик, срок | организатор управляющего полиса или руководитель этого проекта |
 | | `addStage`, `changeStage`, `moveStageDue`, `splitStage`, `removeStage`, `startStage`, `submitStage` | он же или руководитель этого проекта |
 | | `correctWords` | автор записи |
@@ -41,25 +41,6 @@
 - **Присылай только то, что меняешь:** срок из твоей старой копии, который с тех пор сдвинули, — уже перенос.
 - **Пределы:** `name`, `customer`, `outcome`, `saidBy` и `basis` — строка до 500 знаков; `result`, `check`, `reason`, `ready`, `where`, `words`, `description`, `text` и `basis` у `changeLeader` — текст в несколько строк до 4000; `basis` у `acceptStage` и `returnStage` — выбор, а не текст. Знаки — `length` строки. Ссылки на документы о смене руководителя пиши в её основании; `correctBasis` держит вид и предел той записи, которую правит. Длиннее — `INPUT_VALIDATION`, ничего не записано.
 - **Только в самом open-polis:** зарегистрировать компанию, `registerPolis`, назвать хозяина полиса, `setOwnerApp`, передать цель другому полису, `transferProject`. В договоре их нет.
-
-## Проект со своим полисом
-
-Дело отдают команде в два действия: полис внутри компании, потом проект, который его называет. Оба id придумай и сохрани до первого вызова:
-
-```ts
-const [ownPolisId, projectId] = [crypto.randomUUID(), crypto.randomUUID()]; // разные
-const founded = await this.call(FoundPolisUcDef, { polisId: ownPolisId, parentId: companyId, kind: 'project',
-  name: 'Заказ', leaderId: vera, basis: 'Отдаём команде' }, caller, trace);
-const created = await this.call(CreateProjectUcDef, { projectId, polisId: companyId, ownPolisId,
-  name: 'Заказ', result: 'Приложение в магазине' }, caller, trace);
-```
-
-- **Одно из двух:** `ownPolisId` — проект, `managerId` — цель; оба или ни одного — `INPUT_VALIDATION`.
-- **Повтор с тем же id безопасен:** `POLIS_ID_TAKEN` и `PROJECT_ID_TAKEN` значат, что заведение уже прошло, — иди дальше: свой id больше никому не достанется. Без своего id повтор ответит «имя занято», и чьё оно, не понять.
-- **Id у полисов и проектов — разные:** история ищет по одному id. Равные `projectId` и `ownPolisId` — `INPUT_VALIDATION`; id, занятый другим полисом или проектом, — тот же `…_ID_TAKEN`. Поэтому новому — новый uuid, а не id из своей базы, который уже отдал другому.
-- **Место:** проект — внутри любого полиса, подразделение, `department`, и компания — только внутри компании, иначе `POLIS_PLACE_FORBIDDEN`. Полис проекта — вида `project`, стоит прямо в `polisId` и ведёт один проект: отказы `PROJECT_OWN_POLIS_WRONG_KIND`, `…_WRONG_PLACE`, `…_BUSY`.
-- **Руководитель проекта — руководитель его полиса:** меняй `changeLeader` с `ownPolisId`; `assignManager` ответит организатору этого полиса `PROJECT_HAS_OWN_POLIS`, организатору компании — `ACCESS_DENIED`. Кто завёл, сам в полис не входит: назови себя в `organizerIds`, если нужно.
-- **Закрыли проект — полис остаётся:** закрыть его пока нельзя.
 
 ## Участники, набор, итог
 
@@ -87,33 +68,8 @@ const left = await this.call(LeaveParticipationUcDef, { polisId, periodId, basis
 - **`POLIS_PERIOD_ID_TAKEN` приходит раньше «уже участник» и «набор закрыт»,** и когда период закончен. Поля под тем же id polis не сравнивает: чей он, видно в `getParticipants`.
 - **Не «уже так»,** ничего не записано: `POLIS_ENROLLMENT_CLOSED` у `joinPolis` — вступить не вышло; `POLIS_ALREADY_PARTICIPANT` при своём `periodId` — открыт другой период, например прежний уход не дошёл: сначала закончи его; `POLIS_NOT_PARTICIPANT` у `setOutcome` — итог не записан, человек участником не был (у ухода без id тот же код значит «уже так»); `POLIS_PERIOD_NOT_FOUND` — у этого человека такого периода нет, проверь id; `POLIS_ALREADY_MEMBER` — член участником не бывает.
 - **Причина** обязательна только у `endParticipation`. Итог, `outcome`, — твои слова; ставят его и ушедшему, участия он не заканчивает.
+- **Полис закрыт** — `POLIS_CLOSED`, не «уже так»: набор закрылся вместе с ним, приходить некуда. Уйти самому и поставить итог можно и там ([закрытие](./connect-projects.md#закрыть-проект)).
 - **Приняли участника в члены, `acceptMember`,** — период закончен сам, `gone.how` — `accepted`; записи об уходе в истории нет.
-
-## Принимающий
-
-Один на дело: организатор управляющего полиса или его нынешний участник, например заказчица. Назван — принимает, возвращает и закрывает выполненным только он; не назван — любой организатор. Кто назван — `acceptor` в `getProject` и `listProjects`, по нему и показывай кнопки:
-
-```ts
-const said = { projectId, acceptorId: gulnara, reason: 'Её слово решает' }; // снять — acceptorId: null
-const res = await this.call(AssignAcceptorUcDef, said, caller, trace);
-```
-
-| Операция | «Уже так» |
-|---|---|
-| `assignAcceptor` | `PROJECT_NOTHING_CHANGED`: он уже назван, а при `null` — никто и не назван |
-| `acceptStage` | `PROJECT_STAGE_WRONG_STATE` со `state: 'accepted'`; кто принял — в `getProject` |
-| `completeProject` | `PROJECT_CLOSED` со `state: 'completed'` |
-| `cancelProject` | `PROJECT_CLOSED` со `state: 'stopped'` и `cancelled: true` |
-| `stopProject` | `PROJECT_CLOSED` со `state: 'stopped'` без `cancelled` |
-
-- **Чем кончилось — три действия:** `completeProject` — приняты все стадии плана, а если их нет — в `words` названо, что приняли; `stopProject` — начали и не закончили; `cancelProject` — передумали или завели по ошибке. Две последние — с причиной, при любых стадиях; какую выбрать, решает человек. Отменённое в ответах — тоже `state: 'stopped'`, отличает его `closed.cancelled`. «Уже так» здесь — только о том, чем кончилось: слова и причину open-polis не сравнивает, а закрыть мог и другой, со своими словами или без них. Чьи записаны — `closed` в `getProject`.
-- **Не «уже так»,** этот вызов ничего не записал: `PROJECT_ACCEPTOR_NOT_IN_POLIS` — человек не организатор и не участник: постороннего — `addParticipant`, члена — `addOrganizer`, без голоса — сначала `grantVoice`; `PROJECT_ACCEPTOR_DECIDES` — принимающий назван, `basis: 'customer'` не годится, повтори с `own`; `PROJECT_CUSTOMER_ABSENT` — у дела нет заказчика; `PROJECT_STAGES_NOT_ACCEPTED` — приняты не все стадии, а при `total: 0` — их нет: повтори с `words`; `PROJECT_CLOSED` у `assignAcceptor` или с другим `state` или `cancelled`, чем в таблице, — дело уже закрыли, и иначе: кто и почему — `closed` в `getProject`; `ACCESS_DENIED` — решает другой или принимать некому.
-- **Отказ на повтор не значит, что не записалась первая попытка.** Между ними могло смениться многое, и тогда перечитай `getProject` и реши по нему:
-  - `ACCESS_DENIED` у `acceptStage`, `returnStage`, `completeProject` — принимающего сменили, он ушёл из полиса или принят в члены; у `cancelProject`, `stopProject` — человек больше не организатор управляющего полиса;
-  - `PROJECT_ACCEPTOR_NOT_IN_POLIS` у `assignAcceptor` — названный ушёл или принят в члены; `PROJECT_CLOSED` — дело закрыли. Кого называли, говорит `acceptor`, а сменили и его — история.
-- **`returnStage` вслепую не повторяй:** `state: 'started'` значит, что стадия идёт, — вернули её сейчас или ещё не сдавали, скажет `getProject`; а сдали заново — повтор вернёт и новую сдачу.
-- **Со слов заказчика** принимает и возвращает организатор, пока принимающий не назван: `basis: 'customer'` и, по желанию, `saidBy` — чьи слова. `saidBy` без `customer` — `INPUT_VALIDATION`. У `returnStage` `basis` необязателен.
-- **Ушёл из полиса или принят в члены, но не организатор,** — `ACCESS_DENIED` всем, и ему: организатор называет другого или снимает. Молчит — сданное ждёт, само не принимается.
 
 ## Откуда uuid человека
 
@@ -144,6 +100,6 @@ const res = await this.call(ChangeProjectUcDef, input, caller, trace);
 
 1. Подожди 10 секунд, даже если чтения уже отвечают: до того действие ещё может исполниться.
 2. Перечитай: компанию или проект, а лучше историю — там автор и время.
-3. Записи нет — повторяй. Заведение и приход участника со своим id повторяй сразу после первого шага: дважды не выйдет.
+3. Записи нет — повторяй. Закрытие проекта — [если дело ещё открыто](./connect-projects.md#закрыть-проект). Заведение и приход участника со своим id повторяй сразу после первого шага: дважды не выйдет.
 
 Исключение — `acceptMember` и `addParticipant` с `service: 'user'` в отказе: не ответил сервис людей, ничего не записано.

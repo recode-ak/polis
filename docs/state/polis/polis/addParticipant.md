@@ -13,7 +13,7 @@
 - → Вызывает UC: [Люди по списку uuid](../user/getUsersByIds.md) (внешний модуль)
 - → Проверяет правило: [Человека знает сервис людей](polis.md#personKnown)
 - → Публикует: [Добавлен в участники](events.md#polis/participantAdded)
-- → Отказывает ошибкой: [Уже член компании](errors.md#polis/POLIS_ALREADY_MEMBER), [Уже участник](errors.md#polis/POLIS_ALREADY_PARTICIPANT), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Id периода занят](errors.md#polis/POLIS_PERIOD_ID_TAKEN), [Человек не найден](errors.md#polis/POLIS_PERSON_UNKNOWN)
+- → Отказывает ошибкой: [Уже член компании](errors.md#polis/POLIS_ALREADY_MEMBER), [Уже участник](errors.md#polis/POLIS_ALREADY_PARTICIPANT), [Полис закрыт](errors.md#polis/POLIS_CLOSED), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Id периода занят](errors.md#polis/POLIS_PERIOD_ID_TAKEN), [Человек не найден](errors.md#polis/POLIS_PERSON_UNKNOWN)
 - → Работает с агрегатом: [Полис](polis.md)
 
 ## Свойства

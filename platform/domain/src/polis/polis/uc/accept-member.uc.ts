@@ -29,6 +29,7 @@ const ACCEPT_MEMBER = {
   output: v.object({}),
   errors: [
     PolisErrors.NOT_FOUND,
+    PolisErrors.CLOSED,
     PolisErrors.PERSON_UNKNOWN,
     PolisErrors.ALREADY_MEMBER,
   ],

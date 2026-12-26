@@ -34,6 +34,7 @@ const ADD_PARTICIPANT = {
   output: v.object({ periodId: PolisFields.periodId }),
   errors: [
     PolisErrors.NOT_FOUND,
+    PolisErrors.CLOSED,
     PolisErrors.PERSON_UNKNOWN,
     PolisErrors.PERIOD_ID_TAKEN,
     PolisErrors.ALREADY_MEMBER,

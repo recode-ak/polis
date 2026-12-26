@@ -127,6 +127,14 @@ const POLIS: Record<keyof typeof PolisEvents, Case> = {
     stored: { ...about, outcome: 'Пройден', was: { outcome: null } },
     shown: { ...aboutShown, outcome: 'Пройден', was: { outcome: null } },
   },
+  closed: {
+    stored: { basis: 'Проект «Заказ» выполнен' },
+    shown: { basis: said('Проект «Заказ» выполнен') },
+  },
+  moved: {
+    stored: { ...about, voice: true, from: { polisId: ID, name: 'gis' } },
+    shown: { ...aboutShown, voice: true, from: { polisId: ID, name: 'gis' } },
+  },
   wordsCorrected: {
     stored: {
       ...{ record: 2, field: 'basis', text: 'дизайн сайта' },

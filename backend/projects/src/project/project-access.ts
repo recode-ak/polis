@@ -22,6 +22,8 @@ export type ProjectAccess = {
   readonly company: Company;
   /** Полис, который управляет делом. */
   readonly polisId: string;
+  /** Кто стоит внутри него — правилу `insideClosed`. */
+  readonly inside: OutputOf<typeof GetPolisUcDef>['inside'];
 };
 
 /** Контекст права `canAccept`. */
@@ -44,9 +46,9 @@ export async function projectAccess<E>(
   if (!project) return ProjectErrors.NOT_FOUND.err({ projectId });
   const polisId = project.ownPolisId ?? project.polisId;
   const polis = await askPolis({ polisId });
-  return polis.ok
-    ? ok({ project, polisId, company: new Company(polis.value) })
-    : polis;
+  if (!polis.ok) return polis;
+  const { inside } = polis.value;
+  return ok({ project, polisId, inside, company: new Company(polis.value) });
 }
 
 /**

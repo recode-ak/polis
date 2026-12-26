@@ -12,6 +12,7 @@ import {
 } from './polis/uc/add-participant.uc';
 import { ChangeLeaderUcDef } from './polis/uc/change-leader.uc';
 import { CloseEnrollmentUcDef } from './polis/uc/close-enrollment.uc';
+import { ClosePolisUcDef } from './polis/uc/close-polis.uc';
 import { CorrectBasisUcDef } from './polis/uc/correct-basis.uc';
 import { DescribePolisUcDef } from './polis/uc/describe-polis.uc';
 import { EndParticipationUcDef } from './polis/uc/end-participation.uc';
@@ -82,6 +83,7 @@ export const PolisModuleDef = ModuleDef.define({
     ListPolisesUcDef,
     GetPolisUcDef,
     GetParticipantsUcDef,
+    ClosePolisUcDef,
     // gen:defs:useCases
   ],
   reactions: [

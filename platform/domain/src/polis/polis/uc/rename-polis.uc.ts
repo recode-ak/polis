@@ -26,6 +26,7 @@ export const RenamePolisUcDef = UseCaseDef.define({
   output: v.object({}),
   errors: [
     PolisErrors.NOT_FOUND,
+    PolisErrors.CLOSED,
     PolisErrors.NAME_TAKEN,
     PolisErrors.NAME_SAME,
   ],

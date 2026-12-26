@@ -25,6 +25,7 @@ export const AddOrganizerUcDef = UseCaseDef.define({
   output: v.object({}),
   errors: [
     PolisErrors.NOT_FOUND,
+    PolisErrors.CLOSED,
     PolisErrors.NOT_MEMBER,
     PolisErrors.ORGANIZER_ALREADY,
     PolisErrors.ORGANIZER_NEEDS_VOICE,

@@ -412,6 +412,55 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
     }
   });
 
+  it('проект закрыт — закрыт и его полис, люди в компании; завести внутри — отказ понятен', async () => {
+    const { app, polisId } = await open();
+    const [team, deal] = [testUuid('team'), testUuid('deal')];
+    const place = { parentId: polisId, polisId: team, kind: 'project' };
+    const own = { polisId, projectId: deal, ownPolisId: team };
+    const voiced = { polisId: team, personId: BORIS, voice: true, basis };
+    const words = 'Сайт открыт';
+    await take(app, [
+      ANNA,
+      'polis.foundPolis',
+      { ...place, name: 'Команда', leaderId: VERA, basis },
+    ]);
+    const site = { ...own, name: 'Сайт', result: 'Есть' };
+    await take(app, [ANNA, 'projects.createProject', site]);
+    await take(app, [VERA, 'polis.acceptMember', voiced]);
+
+    const done = { projectId: deal, words };
+    const answer = await take(app, [VERA, 'projects.completeProject', done]);
+
+    expect(answer).toEqual({
+      moved: [VERA, BORIS].map((personId) => ({ personId, voice: true })),
+    });
+    const closed = { basis: 'Проект «Сайт» выполнен' };
+    expect(expectOk(await app.polis({ polisId: team }))).toMatchObject({
+      closed,
+    });
+    const parent = expectOk(await app.polis({ polisId }));
+    expect(parent.inside).toMatchObject([{ polisId: team, closed }]);
+    expect(
+      parent.members.map(({ person, voice }) => [person.name, voice]),
+    ).toEqual([
+      ['Анна', true],
+      ['Борис', true],
+      ['Вера', true],
+    ]);
+    const { records } = expectOk(await app.history(polisId));
+    const from = { polisId: team, name: 'Команда' };
+    const moved = { kind: 'moved', by: { personId: VERA }, voice: true, from };
+    expect(records.slice(-2)).toMatchObject([
+      { ...moved, person: { personId: VERA } },
+      { ...moved, person: { personId: BORIS } },
+    ]);
+
+    const next = { parentId: team, kind: 'project', name: 'Ещё' };
+    const input = { ...next, leaderId: VERA, basis };
+    const res = await app[how]('polis', 'foundPolis', input, VERA);
+    expect(codeOf(res)).toBe('POLIS_CLOSED');
+  });
+
   it('причину можно не назвать, но срок без неё — только впервые', async () => {
     const { app, polisId } = await open();
     const lead = { polisId, name: 'Сайт', result: 'Есть', managerId: BORIS };
@@ -457,12 +506,13 @@ describe('действия приложения', () => {
     ['живой сервис', onService],
     ['в памяти', inMemory],
   ])(
-    '%s: зарегистрировать компанию, назвать хозяина и спросить открытые проекты нельзя',
+    '%s: зарегистрировать или закрыть компанию, назвать хозяина и спросить открытые проекты нельзя',
     async (_, open) => {
       const { app } = await open();
       for (const [module, uc, input] of [
         ['polis', 'registerPolis', { name: 'Чужая' }],
         ['polis', 'setOwnerApp', { ownerApp: 'u7-dev' }],
+        ['polis', 'closePolis', { polisId: testUuid('polis'), basis }],
         ['projects', 'listOpenProjects', {}],
       ] as const) {
         const res = await app.ask(module, uc, input, ANNA);

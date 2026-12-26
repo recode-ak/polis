@@ -108,6 +108,8 @@ const PolisRecordVo = v.variant('kind', [
     person: about,
     basis: ifSaid(basis, 'Причина; нет — не назвали'),
   }),
+  record('closed', PolisEvents.closed, { basis }),
+  record('moved', PolisEvents.moved, { person: about, basis }),
   record('wordsCorrected', PolisEvents.wordsCorrected, {}),
 ]);
 

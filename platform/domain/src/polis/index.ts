@@ -6,4 +6,5 @@ export type { CreatePolis, PolisMember } from './polis/polis.ar.types';
 export { PolisRules } from './polis/polis.rules';
 export { PolisInputFields, PolisKind } from './polis/polis.state';
 export { PolisBranch } from './polis/polis-branch';
+export { PolisClosing } from './polis/polis-closing';
 // gen:exports

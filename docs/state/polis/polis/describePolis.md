@@ -11,7 +11,7 @@
 ## Связи
 
 - → Публикует: [Описание записано](events.md#polis/described)
-- → Отказывает ошибкой: [Описание уже такое](errors.md#polis/POLIS_DESCRIPTION_SAME), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND)
+- → Отказывает ошибкой: [Полис закрыт](errors.md#polis/POLIS_CLOSED), [Описание уже такое](errors.md#polis/POLIS_DESCRIPTION_SAME), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND)
 - → Работает с агрегатом: [Полис](polis.md)
 
 ## Свойства

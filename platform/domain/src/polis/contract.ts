@@ -24,6 +24,8 @@ export {
 export { ChangeLeaderUcDef } from './polis/uc/change-leader.uc';
 /** Кто: транспорт, другие приложения. Зачем: закрыть набор. */
 export { CloseEnrollmentUcDef } from './polis/uc/close-enrollment.uc';
+/** Кто: «Проекты». Зачем: закрыть полис вслед за его проектом. */
+export { ClosePolisUcDef } from './polis/uc/close-polis.uc';
 /** Кто: транспорт, другие приложения. Зачем: исправить слова основания. */
 export { CorrectBasisUcDef } from './polis/uc/correct-basis.uc';
 /** Кто: транспорт, другие приложения. Зачем: изменить описание. */

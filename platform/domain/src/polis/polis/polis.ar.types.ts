@@ -105,6 +105,23 @@ export type PolisMember = {
   readonly organizerSince: Timestamp | undefined;
 };
 
+/** Когда и почему полис закрыт. */
+export type PolisEnd = { readonly at: Timestamp; readonly basis: string };
+
+/** Кого и откуда родитель берёт, когда полис внутри него закрывается. */
+export type TakePeople = {
+  readonly people: readonly MovedPerson[];
+  /** Имя — на день перехода: оно остаётся в записи. */
+  readonly from: { readonly polisId: string; readonly name: string };
+  readonly basis: string;
+};
+
+/** Кто перешёл и с голосом ли. */
+export type MovedPerson = {
+  readonly personId: string;
+  readonly voice: boolean;
+};
+
 /** Кто полис и внутри кого стоит. */
 type PolisHeading = {
   readonly polisId: string;
@@ -114,6 +131,8 @@ type PolisHeading = {
   readonly parentId: string | undefined;
   /** Приложение-хозяин; нет — не назван. */
   readonly ownerApp: string | undefined;
+  /** Нет — открыт. */
+  readonly closed: PolisEnd | undefined;
 };
 
 /** Полис в списке. */
@@ -146,6 +165,7 @@ export type PolisInside = {
   readonly kind: PolisKind;
   readonly parentId: string;
   readonly ownerApp: string | undefined;
+  readonly closed: PolisEnd | undefined;
   readonly leaderId?: string;
   readonly members?: readonly PolisMember[];
 };

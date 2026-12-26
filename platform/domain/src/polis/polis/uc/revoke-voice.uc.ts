@@ -25,6 +25,7 @@ export const RevokeVoiceUcDef = UseCaseDef.define({
   output: v.object({}),
   errors: [
     PolisErrors.NOT_FOUND,
+    PolisErrors.CLOSED,
     PolisErrors.LEADER_PROTECTED,
     PolisErrors.NOT_MEMBER,
     PolisErrors.ORGANIZER_NEEDS_VOICE,

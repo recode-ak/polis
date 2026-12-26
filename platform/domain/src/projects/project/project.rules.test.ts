@@ -9,12 +9,14 @@ const OLEG = testUuid('oleg');
 const {
   acceptorIsHere,
   idFree,
+  insideClosed,
   managerIsMember,
   nameFree,
   noOwnPolis,
   ownPolisFree,
   ownPolisHere,
   ownPolisIsProject,
+  polisOpen,
 } = ProjectRules.rules;
 
 const project = (name: string) =>
@@ -216,5 +218,58 @@ describe('ProjectRules.acceptorIsHere', () => {
       );
       expect(payload).toEqual({ acceptorId });
     }
+  });
+});
+
+describe('ProjectRules.polisOpen', () => {
+  const people = { members: [] };
+
+  it('открыт — можно; закрыт — POLIS_CLOSED', () => {
+    expectOk(polisOpen.check({ company: new Company(people) }));
+    const closed = { at: 0, basis: 'Проект «Заказ» выполнен' };
+    const company = new Company({ ...people, closed });
+    expectErr(polisOpen.check({ company }), 'POLIS_CLOSED');
+  });
+});
+
+describe('ProjectRules.insideClosed', () => {
+  const inside = (name: string, closed?: { at: number; basis: string }) => ({
+    ...{ polisId: testUuid(name), name, parentId: TEAM, closed },
+  });
+  const over = { at: 0, basis: 'так' };
+
+  it('внутри пусто, закрыто или стоит глубже — можно', () => {
+    const stopped = project('Касса');
+    expectOk(stopped.stop('так', VERA, 1));
+    const deep = { ...inside('Глубже'), parentId: testUuid('Школа') };
+    for (const ctx of [
+      { inside: [], within: [] },
+      { inside: [inside('Школа', over), deep], within: [stopped] },
+    ]) {
+      expectOk(insideClosed.check({ project: owning, ...ctx }));
+    }
+  });
+
+  it('у цели не спрашивают: что внутри её полиса, её не держит', () => {
+    const goal = project('Сайт');
+    const ctx = { inside: [inside('Школа')], within: [project('Касса')] };
+    expectOk(insideClosed.check({ project: goal, ...ctx }));
+  });
+
+  it('полис назван, только если открытого дела у него нет', () => {
+    const shop = { polisId: owning.ownPolisId ?? '', name: 'Заказ' };
+    const ctx = {
+      project: owning,
+      inside: [{ ...inside('Школа'), ...shop }, inside('Без дела')],
+      within: [owning],
+    };
+    const { payload } = expectErr(
+      insideClosed.check(ctx),
+      'PROJECT_INSIDE_OPEN',
+    );
+    expect(payload).toEqual({
+      projects: [{ projectId: owning.uuid, name: 'Заказ' }],
+      polises: [{ polisId: testUuid('Без дела'), name: 'Без дела' }],
+    });
   });
 });

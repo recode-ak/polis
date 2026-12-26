@@ -55,6 +55,23 @@ export const EnrollmentOpen = v.pipe(
   ),
 );
 
+/** День и основание закрытия; состояние хранит ещё номер записи. */
+const CLOSED_FIELDS = {
+  at: F.timestamp('закрытия'),
+  basis: v.pipe(
+    PolisFields.basis,
+    v.description('Каким проектом закрыт и чем тот кончился'),
+  ),
+};
+
+/** Закрытие в ответах. */
+export const PolisClosed = v.pipe(
+  v.optional(v.object(CLOSED_FIELDS)),
+  v.description(
+    'Полис закрыт вместе со своим проектом: когда и почему; нет — открыт',
+  ),
+);
+
 /** Действующий текст компании и с какого дня он действует. */
 const edition = <S extends v.GenericSchema<string>>(text: S) =>
   v.strictObject({ text, since: F.timestamp('начала действия') });
@@ -157,6 +174,12 @@ export const PolisState = v.strictObject({
     ),
   ),
   enrollmentOpen: EnrollmentOpen,
+  closed: v.pipe(
+    v.optional(
+      v.strictObject({ ...CLOSED_FIELDS, record: PolisFields.recordNo }),
+    ),
+    v.description('Закрыт вместе со своим проектом; нет — открыт'),
+  ),
   lastRecord: F.int('Номер последней записи в истории'),
 });
 

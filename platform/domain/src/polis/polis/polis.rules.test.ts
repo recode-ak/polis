@@ -2,9 +2,11 @@ import { describe, expect, it } from 'bun:test';
 import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
 import { PolisAr } from './polis.ar';
 import { PolisRules } from './polis.rules';
+import { PolisClosing } from './polis-closing';
 
 const VERA = testUuid('vera');
-const { idFree, nameFree, personKnown, placeAllowed } = PolisRules.rules;
+const { idFree, nameFree, parentOpen, personKnown, placeAllowed } =
+  PolisRules.rules;
 
 const polis = (name: string) =>
   expectOk(
@@ -110,5 +112,15 @@ describe('PolisRules.personKnown', () => {
     expect(expectErr(res, 'POLIS_PERSON_UNKNOWN').payload).toEqual({
       personIds: [VERA],
     });
+  });
+});
+
+describe('PolisRules.parentOpen', () => {
+  it('открыт — можно, закрыт — POLIS_CLOSED', () => {
+    const team = polis('Команда');
+    expectOk(parentOpen.check({ polis: team }));
+    const closing = new PolisClosing(team, polis('u7-dev'));
+    expectOk(closing.run('Проект «Заказ» выполнен', VERA, 1));
+    expectErr(parentOpen.check({ polis: team }), 'POLIS_CLOSED');
   });
 });

@@ -177,6 +177,10 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     return this.state.polisId;
   }
 
+  get isOpen(): boolean {
+    return this.state.state === 'open';
+  }
+
   /** Свой полис проекта; нет — это цель. */
   get ownPolisId(): string | undefined {
     return this.state.ownPolisId;
@@ -356,6 +360,13 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   /** Отменён — остановлен с признаком: прежний тег четвёртого состояния не знает. */
   cancel(reason: string, by: string, at: Timestamp): Result<void, ClosedError> {
     return this.halt(reason, by, at, { cancelled: true });
+  }
+
+  /** Чем кончилось — словами для закрытия своего полиса; дело уже закрыто. */
+  closingBasis(): string {
+    const { name, state, closed } = this.state;
+    const stopped = closed?.cancelled ? 'отменён' : 'остановлен';
+    return `Проект «${name}» ${state === 'completed' ? 'выполнен' : stopped}`;
   }
 
   /** Новая стадия плана; возвращает её номер: он дан раз и навсегда. */

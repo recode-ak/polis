@@ -1,4 +1,5 @@
 import { DomainRuleDef, ok, type ReadonlyAr, RulesDef } from 'dmg-core';
+import { PolisErrors } from '../../polis/contract';
 import type { Acceptors } from './company';
 import type { ProjectAr } from './project.ar';
 import { ProjectErrors } from './project.errors';
@@ -91,6 +92,50 @@ const noOwnPolis = DomainRuleDef.define({
       : ok(),
 });
 
+const polisOpen = DomainRuleDef.define({
+  name: 'polisOpen',
+  label: 'Полис открыт',
+  description: 'В закрытый полис дел не заводят и не передают.',
+  error: PolisErrors.CLOSED,
+  check: ({ company }: CompanyCtx) =>
+    company.isClosed ? PolisErrors.CLOSED.err() : ok(),
+});
+
+/** Проект, который закрывают, и что стоит в его полисе. */
+export type InsideCtx = {
+  readonly project: ReadonlyAr<ProjectAr>;
+  /** Полисы внутри, на любой глубине. */
+  readonly inside: readonly {
+    readonly polisId: string;
+    readonly name: string;
+    readonly parentId: string;
+    readonly closed?: unknown;
+  }[];
+  /** Дела, что стоят в полисе. */
+  readonly within: readonly ReadonlyAr<ProjectAr>[];
+};
+
+const insideClosed = DomainRuleDef.define({
+  name: 'insideClosed',
+  label: 'Внутри проекта всё закрыто',
+  description:
+    'Дела и полисы прямо внутри своего полиса проекта закрыты; у цели внутри ничего нет.',
+  error: ProjectErrors.INSIDE_OPEN,
+  check: ({ project: { ownPolisId }, inside, within }: InsideCtx) => {
+    if (ownPolisId === undefined) return ok();
+    const open = within.filter(({ isOpen }) => isOpen);
+    const projects = open.map(({ uuid, name }) => ({ projectId: uuid, name }));
+    // Полис с открытым делом закроется вместе с ним: дело уже названо.
+    const polises = inside
+      .filter(({ parentId, closed }) => parentId === ownPolisId && !closed)
+      .filter(({ polisId }) => !open.some((one) => one.ownPolisId === polisId))
+      .map(({ polisId, name }) => ({ polisId, name }));
+    return projects.length + polises.length > 0
+      ? ProjectErrors.INSIDE_OPEN.err({ projects, polises })
+      : ok();
+  },
+});
+
 /** Имя, которое хотят взять, и остальные проекты той же компании. */
 export type ProjectNameCtx = {
   /** Нет — имя не меняют. */
@@ -157,6 +202,8 @@ export const ProjectRules = RulesDef.define({
     ownPolisIsProject,
     ownPolisFree,
     noOwnPolis,
+    polisOpen,
+    insideClosed,
     managerIsMember,
     acceptorIsHere,
     nameFree,
