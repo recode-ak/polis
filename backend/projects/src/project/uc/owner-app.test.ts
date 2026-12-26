@@ -153,6 +153,24 @@ describe('управляющий полис ведёт названное при
     expectErr(await act('createProject', again, 'u7-dev'), 'PROJECT_ID_TAKEN');
   });
 
+  it('чужой и занятое имя — отказ называет хозяина, а не имя', async () => {
+    const { name } = stand.seed().snapshot();
+    const again = { ...LED.createProject?.[1], name };
+    const res = await act('createProject', again, 'u7-dev');
+    expectErr(res, 'POLIS_OWNER_APP_OTHER');
+    expectErr(await act('createProject', again, OWNER), 'PROJECT_NAME_TAKEN');
+  });
+
+  it('проект со своим полисом заводит хозяин места, а не этого полиса', async () => {
+    const site = { polisId: POLIS, name: 'Сайт', result: 'Работает' };
+    const input = { ...site, ownPolisId: TEAM };
+    const res = await act('createProject', input, 'u7-dev');
+    const { payload } = expectErr(res, 'POLIS_OWNER_APP_OTHER');
+    expect(payload).toEqual({ ownerApp: OWNER });
+    stand.expectNothingWritten();
+    expectOk(await act('createProject', input, OWNER));
+  });
+
   it('у проекта со своим полисом решает хозяин этого полиса, а не компании', async () => {
     stand.seed('next', { ownPolisId: TEAM });
     const res = await act('startStage', first, OWNER);

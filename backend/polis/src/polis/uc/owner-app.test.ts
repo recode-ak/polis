@@ -169,6 +169,21 @@ describe('полис ведёт названное приложение', () => 
     const repeated = await act('foundPolis', again, as(by), 'shop');
     expectErr(repeated, 'POLIS_ID_TAKEN');
   });
+
+  it.each(['foundPolis', 'renamePolis'])(
+    '%s: чужой и занятое имя — отказ называет хозяина, а не имя',
+    async (uc) => {
+      await seed(OWNER);
+      // Имя сверяют с соседями: у компании и у полиса внутри они разные.
+      stand.seed('Занято', testUuid('taken'));
+      stand.seedInside('Занято', 'project');
+      const [by, input] = LED[uc] ?? [LEADER, {}];
+      const taken = { ...input, name: 'Занято' };
+      const res = await act(uc, taken, as(by), 'u7-dev');
+      expectErr(res, 'POLIS_OWNER_APP_OTHER');
+      expectErr(await act(uc, taken, as(by), OWNER), 'POLIS_NAME_TAKEN');
+    },
+  );
 });
 
 const nobody = new SystemCaller<Identified>({
