@@ -197,6 +197,7 @@ export class ProjectUcStand {
         kind: 'project',
         parentId: POLIS,
         leader: { personId: MARAT },
+        members: polisAnswer(next, [MARAT], [MARAT]).value.members,
       },
       { ...head, kind, parentId, leader, members },
     ];

@@ -48,7 +48,6 @@ export type AssignManager = {
   readonly reason: string;
 };
 
-/** Кто будет принимать; `null` — снять. */
 /** Свой полис для цели; кто его ведёт и кто в нём вправе принимать. */
 export type GiveOwnPolis = {
   readonly ownPolis: { readonly polisId: string; readonly name: string };
@@ -56,6 +55,8 @@ export type GiveOwnPolis = {
   readonly reason: string;
   readonly acceptors: Acceptors;
 };
+
+/** Кто будет принимать; `null` — снять. */
 export type AssignAcceptor = {
   readonly acceptorId: string | null;
   readonly reason: string;

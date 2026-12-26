@@ -171,6 +171,7 @@ describe('GiveOwnPolisUc', () => {
     ['его нынешний участник', GULNARA, { [TEAM]: [GULNARA] }, GULNARA],
     ['просто член его', OLEG, {}, undefined],
     ['организатор только компании', LEADER, {}, undefined],
+    ['организатор соседнего полиса, а не даваемого', MARAT, {}, undefined],
     ['участник только компании', GULNARA, { [POLIS]: [GULNARA] }, undefined],
   ])('принимающий — %s', async (_, acceptorId, people, stays) => {
     stand.participants(people);
@@ -192,11 +193,16 @@ describe('GiveOwnPolisUc', () => {
     stand.expectNothingWritten();
   });
 
-  it('проекта нет, причина пустая, «Полис» не ответил — отказ', async () => {
+  it('проекта нет, причина пустая или не названа — отказ', async () => {
     const projectId = testUuid('missing');
     expectErr(await act({ projectId }), 'PROJECT_NOT_FOUND');
     const blank = expectErr(await act({ reason: ' ' }), 'INPUT_VALIDATION');
     expect(blank.payload.issues).toEqual([noText('reason')]);
+    const unsaid = expectErr(
+      await act({ reason: undefined }),
+      'INPUT_VALIDATION',
+    );
+    expect(unsaid.payload.issues).toMatchObject([{ path: 'reason' }]);
     stand.expectNothingWritten();
   });
 });
