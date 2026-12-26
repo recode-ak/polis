@@ -129,16 +129,21 @@ describe('CompanyExamples: пример → компания', () => {
     ]);
   });
 
-  it('хозяин — у компании и в её первой записи; к вложенной не переходит', () => {
+  it('хозяин — у компании и в её первой записи; у вложенной — свой или никакого', () => {
     const inside = { polisId: testUuid('shop'), parentId: POLIS };
     const { companies } = read(
       { ...minimal, ownerApp: 'open-school' },
       { ...minimal, ...inside, kind: 'project' },
+      {
+        ...{ ...minimal, name: 'Пекарня', kind: 'project' },
+        ...{ polisId: testUuid('bakery'), parentId: POLIS, ownerApp: 'u7-dev' },
+      },
     );
 
     expect(companies.map((polis) => polis.summary().ownerApp)).toEqual([
       'open-school',
       undefined,
+      'u7-dev',
     ]);
     expect(companies[0]?.pullEvents()).toMatchObject([
       { name: 'polis.polis.registered', payload: { ownerApp: 'open-school' } },

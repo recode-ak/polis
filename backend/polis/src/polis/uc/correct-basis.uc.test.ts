@@ -75,6 +75,8 @@ describe('CorrectBasisUc', () => {
     expectOk(polis.setOwnerApp(choice, LEADER, T0));
     await store(polis);
 
+    const lines = { record: 3, basis: 'занятия\nтам' };
+    expectErr(await correct(LEADER, lines), 'INPUT_VALIDATION');
     expectOk(await correct(LEADER, { record: 3, basis: 'занятия там' }));
 
     expect(stand.ctx.published).toMatchObject([
