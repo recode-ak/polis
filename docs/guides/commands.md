@@ -26,7 +26,7 @@ export APP_DATA_DIR=$(mktemp -d)   # сюда же — users.json
 P="bun runners/cli/src/main.ts"; U=5e3d1c2b-7a6f-4e8d-b9c0-a1f2e3d4c5b6
 $P call polis.registerPolis --user $U --input "{\"name\":\"u7-dev\",\"leaderId\":\"$U\",\"basis\":\"делаем приложения\"}"   # ответ — polisId
 $P call polis.foundPolis --user $U --input "{\"parentId\":\"<polisId>\",\"kind\":\"project\",\"name\":\"Школа\",\"leaderId\":\"$U\",\"basis\":\"учим людей\"}"   # внутри; ещё department, company
-$P call polis.setVoicePath --user $U --input '{"polisId":"<polisId>","text":"Сдать стадию."}'
+$P call polis.setOwnerApp --user $U --input '{"polisId":"<polisId>","ownerApp":"u7-dev","basis":"ведём там"}'   # имена — apps.listApps
 $P call polis.listPolises
 $P call polis.getPolis --input '{"name":"u7-dev"}'   # с людьми вложенных компаний — "nested":true
 $P call history.getHistory --input '{"objectId":"<polisId>"}'   # и компании, и проекта
@@ -50,7 +50,7 @@ $P call polis.leavePolis --user $V --input '{"polisId":"<polisId>"}'
 $P call history.getHistory --input "{\"objectId\":\"<polisId>\",\"personId\":\"$V\"}"
 ```
 
-Исправления: имя и описание меняет организатор, основание — автор записи; `record` — номер записи из истории. Прежние имя, описание и основание остаются в истории:
+Исправления: имя, описание и путь к голосу, `setVoicePath`, меняет организатор, основание — автор записи; `record` — номер записи из истории. Прежние имя, описание и основание остаются в истории:
 
 ```bash
 $P call polis.renamePolis --user $U --input '{"polisId":"<polisId>","name":"u7"}'
@@ -100,7 +100,7 @@ $P call history.getHistory --input '{"objectId":"<projectId>"}'
 
 ## Сервис
 
-Другим приложениям этой же машины отвечает процесс сервиса; подключают его по [гайду](./connect.md). Открыты «Полис» и «Проекты» — чтения и действия — и чтения «Труда» и «Истории»; регистрация компании, заведение внутри, передача проекта, «Артефакты» и люди отвечают `OPERATION_NOT_FOUND`. Команда рядом, на том же `APP_DATA_DIR`, правит те же данные:
+Другим приложениям этой же машины отвечает процесс сервиса; подключают его по [гайду](./connect.md). Открыты «Полис» и «Проекты» — чтения и действия — и чтения «Труда», «Истории» и «Приложений»; регистрация компании, заведение внутри, хозяин полиса, передача проекта, «Артефакты» и люди отвечают `OPERATION_NOT_FOUND`. Команда рядом, на том же `APP_DATA_DIR`, правит те же данные:
 
 ```bash
 APP_MODE=development APP_PORT=4530 bun runners/service/src/main.ts   # APP_DATA_DIR — тот же
