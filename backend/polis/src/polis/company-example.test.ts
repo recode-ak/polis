@@ -129,6 +129,22 @@ describe('CompanyExamples: пример → компания', () => {
     ]);
   });
 
+  it('хозяин — у компании и в её первой записи; к вложенной не переходит', () => {
+    const inside = { polisId: testUuid('shop'), parentId: POLIS };
+    const { companies } = read(
+      { ...minimal, ownerApp: 'open-school' },
+      { ...minimal, ...inside, kind: 'project' },
+    );
+
+    expect(companies.map((polis) => polis.summary().ownerApp)).toEqual([
+      'open-school',
+      undefined,
+    ]);
+    expect(companies[0]?.pullEvents()).toMatchObject([
+      { name: 'polis.polis.registered', payload: { ownerApp: 'open-school' } },
+    ]);
+  });
+
   it('люди: кого назвали хоть раз, известен; по одному разу; без имени — нет', () => {
     const { people } = read(
       {
@@ -173,6 +189,11 @@ describe('CompanyExamples: негодный пример — исключени�
       'нет обязательного',
       { members: [{ personId: BORIS }] },
       'members.0.voice — поля нет либо оно лишнее',
+    ],
+    [
+      'хозяина нет в списке',
+      { ownerApp: 'openschool' },
+      'ownerApp — Invalid type: Expected ("polis" | "open-users" | "open-school" | "u7-dev")',
     ],
     ['лишнее поле', { tgId: 1 }, 'tgId — поля нет либо оно лишнее'],
     [

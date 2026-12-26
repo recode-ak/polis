@@ -337,11 +337,12 @@ describe('действия приложения', () => {
     ['живой сервис', onService],
     ['в памяти', inMemory],
   ])(
-    '%s: зарегистрировать компанию и спросить открытые проекты нельзя',
+    '%s: зарегистрировать компанию, назвать хозяина и спросить открытые проекты нельзя',
     async (_, open) => {
       const { app } = await open();
       for (const [module, uc, input] of [
         ['polis', 'registerPolis', { name: 'Чужая' }],
+        ['polis', 'setOwnerApp', { ownerApp: 'u7-dev' }],
         ['projects', 'listOpenProjects', {}],
       ] as const) {
         const res = await app.ask(module, uc, input, ANNA);

@@ -304,6 +304,7 @@ describe('сервис людей молчит — компания без им�
 describe('не открыто', () => {
   it.each([
     ['запись', 'polis', 'registerPolis', { name: 'Чужая' }],
+    ['хозяин', 'polis', 'setOwnerApp', { ownerApp: 'u7-dev', basis: 'моё' }],
     ['передать проект', 'projects', 'transferProject', {}],
     ['открытые проекты', 'projects', 'listOpenProjects', {}],
     ['чей репозиторий', 'projects', 'findProjectsByRepos', { repos: [] }],

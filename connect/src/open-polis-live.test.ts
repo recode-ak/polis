@@ -41,7 +41,7 @@ beforeEach(async () => {
   });
   const input = {
     ...{ name: 'Мастерская', description: 'Чиним мебель' },
-    ...{ leaderId: ANNA, basis: 'Пример' },
+    ...{ leaderId: ANNA, basis: 'Пример', ownerApp: 'open-school' },
   };
   const made = await service.act(ANNA, 'registerPolis', input);
   ({ polisId } = made as { polisId: string });
@@ -66,6 +66,7 @@ describe('polis({ url, app }) — живой сервис', () => {
           name: 'Мастерская',
           description: 'Чиним мебель',
           voicePath: 'Сделать дело.',
+          ownerApp: 'open-school',
           leader: { personId: ANNA, name: 'Анна' },
           members: [
             { personId: BORIS, name: 'Борис', voice: true },
@@ -83,7 +84,16 @@ describe('polis({ url, app }) — живой сервис', () => {
       expectOk(await app.apps()),
     ];
 
-    expect(await answers(memory)).toStrictEqual(await answers(live()));
+    const served = await answers(live());
+    const owned = { ownerApp: 'open-school' };
+    expect(served).toMatchObject([
+      owned,
+      owned,
+      { records: [{ kind: 'registered', ...owned }, {}, {}, {}, {}] },
+      [owned],
+      {},
+    ]);
+    expect(await answers(memory)).toStrictEqual(served);
   });
 
   it('запись от имени приложения: в ответе app, а не by; слова её человеку не исправить', async () => {
@@ -190,6 +200,7 @@ describe('polis({ url, app }) — живой сервис', () => {
           polisId,
           name: 'Мастерская',
           description: 'Чиним мебель',
+          ownerApp: 'open-school',
           leader: { personId: ANNA, name: 'Анна' },
           members: [{ personId: BORIS, name: 'Борис', voice: false }],
           since: TEST_NOW,
