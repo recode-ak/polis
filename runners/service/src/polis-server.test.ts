@@ -3,6 +3,10 @@ import { rmSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { App } from '@polis/assembly';
 import {
+  ExternalAppsModuleDef,
+  ListAppsUcDef,
+} from '@polis/domain/apps/contract';
+import {
   ExternalGetHistoryUcDef,
   ExternalHistoryModuleDef,
 } from '@polis/domain/history/contract';
@@ -94,6 +98,7 @@ function live(users: UsersSource = { people }) {
   const projects = new ModuleApi(ExternalProjectsModuleDef, transport, logger);
   const labor = new ModuleApi(ExternalLaborModuleDef, transport, logger);
   const history = new ModuleApi(ExternalHistoryModuleDef, transport, logger);
+  const apps = new ModuleApi(ExternalAppsModuleDef, transport, logger);
   return {
     url,
     logger,
@@ -109,6 +114,7 @@ function live(users: UsersSource = { people }) {
         guest,
         testTrace(),
       ),
+    apps: () => apps.dispatch(ListAppsUcDef.command({}), guest, testTrace()),
     list: () =>
       api.dispatch(ExternalListPolisesUcDef.command({}), guest, testTrace()),
     /** Команда как есть, мимо договора. */
@@ -162,6 +168,19 @@ describe('чтения', () => {
       records: [{ no: 1, kind: 'created', by, manager: boris }],
     });
     expectErr(await history(ANNA), 'HISTORY_NOT_FOUND');
+  });
+});
+
+describe('приложения', () => {
+  it('список — гостю, у каждого имя и подпись', async () => {
+    expect(expectOk(await live().apps())).toStrictEqual({
+      apps: [
+        { name: 'polis', label: 'Open Polis' },
+        { name: 'open-users', label: 'Open Users' },
+        { name: 'open-school', label: 'Open School' },
+        { name: 'u7-dev', label: 'U7 Dev' },
+      ],
+    });
   });
 });
 
@@ -285,6 +304,7 @@ describe('сервис людей молчит — компания без им�
 describe('не открыто', () => {
   it.each([
     ['запись', 'polis', 'registerPolis', { name: 'Чужая' }],
+    ['хозяин', 'polis', 'setOwnerApp', { ownerApp: 'u7-dev', basis: 'моё' }],
     ['передать проект', 'projects', 'transferProject', {}],
     ['открытые проекты', 'projects', 'listOpenProjects', {}],
     ['чей репозиторий', 'projects', 'findProjectsByRepos', { repos: [] }],

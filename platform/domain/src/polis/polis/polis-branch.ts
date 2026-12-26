@@ -16,8 +16,8 @@ export class PolisBranch {
       .filter((polis) => polis.parentId === parentId)
       .map((polis) => polis.details())
       .toSorted((a, b) => a.since - b.since)
-      .flatMap(({ polisId, name, kind, members }) => {
-        const head = { polisId, name, kind, parentId };
+      .flatMap(({ polisId, name, kind, ownerApp, members }) => {
+        const head = { polisId, name, kind, parentId, ownerApp };
         if (kind === 'company' && !nested) return [head];
         return [{ ...head, members }, ...this.inside(polisId, nested)];
       });

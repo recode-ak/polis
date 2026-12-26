@@ -1,7 +1,7 @@
 import { RecordFields, TextFields } from '@polis/kernel';
 import { EventDef, F } from 'dmg-core';
 import * as v from 'valibot';
-import { PolisFields, PolisKindText } from './polis.state';
+import { OwnerAppText, PolisFields, PolisKindText } from './polis.state';
 
 /** Поля записи о человеке: кого касается и за что. */
 const AboutPersonFields = {
@@ -48,6 +48,7 @@ export const PolisEvents = EventDef.define('polis.polis', {
           'Зачем заведён; нет — запись прежняя, причину не называли',
         ),
       ),
+      ownerApp: OwnerAppText,
     }),
   },
   described: {
@@ -145,6 +146,25 @@ export const PolisEvents = EventDef.define('polis.polis', {
       personId: F.uuid('нового руководителя'),
       previousLeaderId: F.uuid('прежнего руководителя'),
       basis: PolisFields.leaderBasis,
+    }),
+  },
+  ownerAppSet: {
+    label: 'Назван хозяин',
+    description:
+      'Полис ведёт это приложение: его назвали впервые или вместо прежнего. Прав хозяин не даёт.',
+    payload: v.object({
+      ...RecordFields,
+      ownerApp: v.pipe(
+        PolisFields.ownerApp,
+        v.description('Приложение, которое теперь ведёт полис'),
+      ),
+      basis: PolisFields.basis,
+      was: was({
+        ownerApp: v.pipe(
+          v.nullable(PolisFields.ownerApp),
+          v.description('Прежний хозяин; null — не был назван'),
+        ),
+      }),
     }),
   },
   wordsCorrected: {

@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { EventFile } from '@polis/be-app';
+import { createAppsModule } from '@polis/be-apps';
 import {
   createArtifactsModule,
   type LanguageModel,
@@ -13,6 +14,7 @@ import { createHistoryModule } from '@polis/be-history';
 import { createLaborModule, WorkSqliteRepo } from '@polis/be-labor';
 import { createPolisModule, PolisJsonRepo } from '@polis/be-polis';
 import { createProjectsModule, ProjectJsonRepo } from '@polis/be-projects';
+import { AppsModuleDef } from '@polis/domain/apps/contract';
 import {
   ArtifactsModuleDef,
   ParseQuietSessionsJobDef,
@@ -148,6 +150,10 @@ export class App {
             records: events,
             // gen:repos:history
           }),
+      },
+      {
+        def: AppsModuleDef,
+        create: createAppsModule,
       },
       // gen:modules
     ];

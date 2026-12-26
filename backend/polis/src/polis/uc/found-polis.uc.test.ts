@@ -64,6 +64,37 @@ describe('FoundPolisUc', () => {
     expect(stand.repo.saved).toHaveLength(1);
   });
 
+  it('хозяин назван — у полиса и в первой записи; не назван — нет, и у родителя не берётся', async () => {
+    const parent = stand.seedOrganized();
+    const choice = { ownerApp: 'polis', basis: 'ведём тут' } as const;
+    expectOk(parent.setOwnerApp(choice, LEADER, T1));
+    stand.repo.seed(parent.snapshot());
+
+    const owned = expectOk(await found({ ownerApp: 'open-school' }));
+    const plain = expectOk(await found({ name: 'Отдел' }));
+
+    const ownerOf = (id: string) =>
+      stand.repo.restoredOrThrow(id).details().ownerApp;
+    expect(ownerOf(owned.polisId)).toBe('open-school');
+    expect(ownerOf(plain.polisId)).toBeUndefined();
+    const [first, second] = stand.ctx.published.map(({ payload }) => payload);
+    expect(first).toMatchObject({ no: 1, ownerApp: 'open-school' });
+    expect(second).not.toHaveProperty('ownerApp');
+  });
+
+  it('имени хозяина нет в списке — отказ называет верные', async () => {
+    stand.seedOrganized();
+    const res = await found({ ownerApp: 'openschool' });
+    expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
+      {
+        path: 'ownerApp',
+        message:
+          'Нужно одно из значений: polis, open-users, open-school, u7-dev',
+      },
+    ]);
+    stand.expectNothingWritten();
+  });
+
   it.each(['project', 'department'] as const)(
     'внутри %s — проект и отдел можно, компанию — POLIS_PLACE_FORBIDDEN',
     async (kind) => {

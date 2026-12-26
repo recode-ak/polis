@@ -7,11 +7,18 @@ import { PolisBranch } from './polis-branch';
 const VERA = testUuid('vera');
 
 /** Полис с днём `at`; родитель — по имени, нет — стоит сам. */
-const polis = (name: string, at: number, kind?: PolisKind, inside = 'корень') =>
+const polis = (
+  name: string,
+  at: number,
+  kind?: PolisKind,
+  inside = 'корень',
+  ownerApp?: string,
+) =>
   expectOk(
     PolisAr.create(
       {
         ...{ uuid: testUuid(name), name, leaderId: VERA, basis: 'так решили' },
+        ownerApp,
         place: kind && {
           kind,
           parent: { polisId: testUuid(inside), name: inside },
@@ -66,6 +73,7 @@ describe('PolisBranch.inside', () => {
         name: 'группа',
         kind: 'department',
         parentId: testUuid('отдел'),
+        ownerApp: undefined,
         members: [
           {
             ...{ personId: VERA, since: 6, voice: true },
@@ -73,6 +81,25 @@ describe('PolisBranch.inside', () => {
           },
         ],
       },
+    ]);
+  });
+
+  it('хозяин — свой у каждого: и у компании без людей, и глубже; от родителя не переходит', () => {
+    const owned = new PolisBranch([
+      polis('корень', 0, undefined, undefined, 'polis'),
+      polis('дочерняя', 1, 'company', 'корень', 'open-school'),
+      polis('отдел', 2, 'department', 'корень', 'u7-dev'),
+      polis('группа', 3, 'department', 'отдел'),
+      polis('звено', 4, 'department', 'отдел', 'open-school'),
+    ]);
+
+    const said = owned.inside(testUuid('корень'), false);
+
+    expect(said.map(({ name, ownerApp }) => [name, ownerApp])).toEqual([
+      ['дочерняя', 'open-school'],
+      ['отдел', 'u7-dev'],
+      ['группа', undefined],
+      ['звено', 'open-school'],
     ]);
   });
 

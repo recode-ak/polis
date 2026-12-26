@@ -124,6 +124,29 @@ describe('GetPolisUc', () => {
     });
   });
 
+  it('хозяин — у самого полиса и у вложенных; не назван — поля нет', async () => {
+    const parent = stand.seed();
+    const school = stand.seedInside('школа', 'project');
+    stand.seedInside('отдел', 'department');
+    const choice = { ownerApp: 'open-school', basis: 'ведём там' };
+    expectOk(school.setOwnerApp(choice, LEADER, T1));
+    stand.repo.seed(school.snapshot());
+
+    const before = expectOk(await get({ polisId: POLIS }));
+    expect(before.ownerApp).toBeUndefined();
+    const owners = before.inside.map(({ name, ownerApp }) => [name, ownerApp]);
+    expect(owners).toEqual([
+      ['школа', 'open-school'],
+      ['отдел', undefined],
+    ]);
+
+    expectOk(parent.setOwnerApp({ ...choice, ownerApp: 'polis' }, LEADER, T1));
+    stand.repo.seed(parent.snapshot());
+    const after = expectOk(await get({ polisId: POLIS }));
+    expect(after.ownerApp).toBe('polis');
+    expect(after.inside).toEqual(before.inside);
+  });
+
   it('по имени — только стоящая сама: вложенный с этим именем не найден', async () => {
     stand.seedInside('u7-dev', 'project', {
       ...{ polisId: testUuid('gis'), name: 'gis-expert' },

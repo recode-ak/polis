@@ -6,6 +6,7 @@
       "name": "open-polis",
       "dependencies": {
         "@polis/be-app": "file:./backend/app",
+        "@polis/be-apps": "file:./backend/apps",
         "@polis/be-artifacts": "file:./backend/artifacts",
         "@polis/be-history": "file:./backend/history",
         "@polis/be-labor": "file:./backend/labor",
@@ -31,6 +32,15 @@
     "backend/app": {
       "name": "@polis/be-app",
       "dependencies": {
+        "@polis/kernel": "workspace:*",
+        "dmg-core": "^0.28.0",
+        "valibot": "^1.5.0",
+      },
+    },
+    "backend/apps": {
+      "name": "@polis/be-apps",
+      "dependencies": {
+        "@polis/domain": "workspace:*",
         "@polis/kernel": "workspace:*",
         "dmg-core": "^0.28.0",
         "valibot": "^1.5.0",
@@ -89,6 +99,7 @@
       "name": "@polis/connect",
       "dependencies": {
         "@polis/be-app": "workspace:*",
+        "@polis/be-apps": "workspace:*",
         "@polis/be-artifacts": "workspace:*",
         "@polis/be-history": "workspace:*",
         "@polis/be-labor": "workspace:*",
@@ -119,6 +130,7 @@
       "name": "@polis/assembly",
       "dependencies": {
         "@polis/be-app": "workspace:*",
+        "@polis/be-apps": "workspace:*",
         "@polis/be-artifacts": "workspace:*",
         "@polis/be-history": "workspace:*",
         "@polis/be-labor": "workspace:*",
@@ -185,6 +197,8 @@
     "@polis/assembly": ["@polis/assembly@workspace:runners/assembly"],
 
     "@polis/be-app": ["@polis/be-app@workspace:backend/app"],
+
+    "@polis/be-apps": ["@polis/be-apps@workspace:backend/apps"],
 
     "@polis/be-artifacts": ["@polis/be-artifacts@workspace:backend/artifacts"],
 

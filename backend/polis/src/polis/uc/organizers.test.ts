@@ -35,6 +35,7 @@ const INPUTS: Readonly<Record<string, object>> = {
   addOrganizer: { personId: OLEG, basis },
   removeOrganizer: { personId: MARAT, basis },
   changeLeader: { personId: MARAT, basis },
+  setOwnerApp: { ownerApp: 'open-school', basis },
 };
 
 /** Из описаний модуля: новое действие без входа выше не пройдёт. */

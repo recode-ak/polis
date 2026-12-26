@@ -69,10 +69,12 @@ const POLIS: Record<keyof typeof PolisEvents, Case> = {
     stored: {
       ...{ name: 'u7', personId: LEADER, basis: 'дизайн' },
       ...{ polisKind: 'project', parent: { polisId: ID, name: 'gis' } },
+      ownerApp: 'open-school',
     },
     shown: {
       ...{ name: 'u7', person: leader, basis: said('дизайн') },
       ...{ polisKind: 'project', parent: { polisId: ID, name: 'gis' } },
+      ownerApp: 'open-school',
     },
   },
   described: { stored: { description: 'Полис', was: { description: null } } },
@@ -91,6 +93,16 @@ const POLIS: Record<keyof typeof PolisEvents, Case> = {
   leaderChanged: {
     stored: { personId: VERA, previousLeaderId: OLEG, basis: 'Решили.\nВсе' },
     shown: { person: vera, previousLeader: oleg, basis: said('Решили.\nВсе') },
+  },
+  ownerAppSet: {
+    stored: {
+      ...{ ownerApp: 'open-school', basis: 'переехали' },
+      was: { ownerApp: null },
+    },
+    shown: {
+      ...{ ownerApp: 'open-school', basis: said('переехали') },
+      was: { ownerApp: null },
+    },
   },
   wordsCorrected: {
     stored: {
@@ -186,7 +198,7 @@ describe('GetHistoryUc', () => {
     },
   );
 
-  it('прежняя запись о заведении — без вида, родителя и причины', async () => {
+  it('прежняя запись о заведении — без вида, родителя, причины и хозяина', async () => {
     const head = { kind: 'registered', no: 1, at: T1 };
     const old = { name: 'u7', personId: LEADER };
     records = [{ object: 'polis', ...head, by: LEADER, ...old }];

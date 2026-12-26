@@ -8,9 +8,17 @@ import {
 } from 'dmg-core';
 import { ApiApp, type AppMode } from 'dmg-core/app';
 import { testAppContext, testTrace } from 'dmg-core/testing';
+import { AppsModuleDef, ListAppsUcDef } from './apps';
 import { createDeskModule, DeskModuleDef, PassUcDef } from './desk.fixture';
 import { GetHistoryUcDef, HistoryModuleDef } from './history';
-import { history, labor, type OpenPolisSource, polis, projects } from './index';
+import {
+  apps,
+  history,
+  labor,
+  type OpenPolisSource,
+  polis,
+  projects,
+} from './index';
 import {
   GetProjectWorkUcDef,
   GetWorkUcDef,
@@ -37,6 +45,7 @@ export function consumer(source: OpenPolisSource, mode: AppMode = 'test') {
     projects(source),
     labor(source),
     history(source),
+    apps(source),
     { def: DeskModuleDef, create: createDeskModule },
   ]);
   const by = (uuid?: string): Caller<Identified> =>
@@ -78,6 +87,14 @@ export function consumer(source: OpenPolisSource, mode: AppMode = 'test') {
       api.dispatch(
         HistoryModuleDef,
         GetHistoryUcDef.command({ objectId }),
+        guest,
+        testTrace(),
+      ),
+    /** Какие приложения знает polis. */
+    apps: () =>
+      api.dispatch(
+        AppsModuleDef,
+        ListAppsUcDef.command({}),
         guest,
         testTrace(),
       ),

@@ -39,6 +39,7 @@ describe('PolisAr.create', () => {
       description: undefined,
       kind: 'company',
       parentId: undefined,
+      ownerApp: undefined,
       since: T0,
       leaderId: LEADER,
       voicePath: undefined,

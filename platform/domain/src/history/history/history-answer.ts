@@ -83,6 +83,7 @@ const PolisRecordVo = v.variant('kind', [
       'Причина смены руководителя; бывает в несколько строк',
     ),
   }),
+  record('ownerAppSet', PolisEvents.ownerAppSet, { basis }),
   record('wordsCorrected', PolisEvents.wordsCorrected, {}),
 ]);
 
