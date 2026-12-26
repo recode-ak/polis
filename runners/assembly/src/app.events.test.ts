@@ -183,8 +183,9 @@ describe('App: файл событий', () => {
     }
 
     // Заводит организатор — после ухода Нурболата это Вера.
-    const inside = await added(async () =>
-      expectOk(
+    let school = '';
+    const inside = await added(async () => {
+      const made = expectOk(
         await run(
           PolisModuleDef,
           'foundPolis',
@@ -194,16 +195,23 @@ describe('App: файл событий', () => {
           },
           VERA,
         ),
-      ),
-    );
+      );
+      school = (made as { polisId: string }).polisId;
+    });
     expect(inside).toEqual(
       ['registered', 'described', 'accepted', 'organizerAdded'].map(
         (name) => `polis.polis.${name}`,
       ),
     );
 
+    const entry = { polisId: school, basis };
+    const entered = await added(async () =>
+      expectOk(await run(PolisModuleDef, 'enterPolis', entry, VERA)),
+    );
+    expect(entered).toEqual(['polis.polis.entered']);
+
     // `closePolis` зовут «Проекты»: её записи — в `app.closing.test`.
-    const apart = ['registerPolis', 'foundPolis', 'closePolis'];
+    const apart = ['registerPolis', 'foundPolis', 'enterPolis', 'closePolis'];
     const tried = new Set([...apart, ...POLIS_STEPS.map(([uc]) => uc)]);
     expect(tried).toEqual(new Set(actionsOf(PolisModuleDef)));
   });
@@ -247,8 +255,21 @@ describe('App: файл событий', () => {
     );
     expect(cancelled).toEqual(['projects.project.stopped']);
 
+    const team = {
+      ...{ parentId: polisId, kind: 'project', name: 'Команда', basis },
+      ...{ leaderId: VERA, polisId: testUuid('team') },
+    };
+    expectOk(await run(PolisModuleDef, 'foundPolis', team));
+    const grown = { projectId: await start(polisId, 'Рост'), reason };
+    const own = { ...grown, ownPolisId: team.polisId };
+    const given = await added(async () =>
+      expectOk(await run(ProjectsModuleDef, 'giveOwnPolis', own)),
+    );
+    expect(given).toEqual(['projects.project.ownPolisGiven']);
+
     const ends = ['stopProject', 'cancelProject'];
-    const apart = ['createProject', 'transferProject', ...ends];
+    const moves = ['transferProject', 'giveOwnPolis'];
+    const apart = ['createProject', ...moves, ...ends];
     const tried = new Set([...apart, ...PROJECT_STEPS.map(([uc]) => uc)]);
     expect(tried).toEqual(new Set(actionsOf(ProjectsModuleDef)));
   });

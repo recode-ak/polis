@@ -35,6 +35,16 @@ const OWNER_RECORD = 10;
 
 type Before = (polis: PolisAr) => unknown;
 
+/** Входят во вложенный: Вера его не ведёт, а хозяин у него такой же. */
+function seedTeam(parent: PolisAr): void {
+  const team = stand.seedInside('поток', 'project');
+  const { ownerApp } = parent.details();
+  if (ownerApp !== undefined) {
+    expectOk(team.setOwnerApp({ ownerApp, basis: why }, LEADER, T0));
+  }
+  stand.repo.seed(team.snapshot());
+}
+
 /** Вход каждой команды: от кого, что; что сделать до неё. Все проходят. */
 const LED: Readonly<Record<string, readonly [string, object, Before?]>> = {
   foundPolis: [
@@ -53,6 +63,7 @@ const LED: Readonly<Record<string, readonly [string, object, Before?]>> = {
   excludeMember: [LEADER, { personId: OLEG, basis: why }],
   addOrganizer: [LEADER, { personId: OLEG, basis: why }],
   removeOrganizer: [LEADER, { personId: VERA, basis: why }],
+  enterPolis: [VERA, { polisId: testUuid('поток'), basis: why }, seedTeam],
   changeLeader: [LEADER, { personId: VERA, basis: why }],
   openEnrollment: [LEADER, {}, (polis) => polis.closeEnrollment(LEADER, T0)],
   closeEnrollment: [LEADER, {}],

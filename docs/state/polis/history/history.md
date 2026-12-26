@@ -31,7 +31,7 @@
 | `updatedAt` | integer | да | Время изменения |
 | `version` | integer | нет | Версия сущности (оптимистичная блокировка) |
 | `object` | "polis" | да | Чья история |
-| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток 8615) | да | Записи по порядку |
+| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток 8799) | да | Записи по порядку |
 
 Вариант 2:
 
@@ -42,4 +42,4 @@
 | `updatedAt` | integer | да | Время изменения |
 | `version` | integer | нет | Версия сущности (оптимистичная блокировка) |
 | `object` | "project" | да | Чья история |
-| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток ad84) | да | Записи по порядку |
+| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток e35e) | да | Записи по порядку |

@@ -30,6 +30,7 @@ const TEXTS: Readonly<Record<string, number>> = {
   'leavePolis.basis': LINE,
   'addOrganizer.basis': LINE,
   'removeOrganizer.basis': LINE,
+  'enterPolis.basis': LINE,
   'changeLeader.basis': BLOCK,
   'setOwnerApp.basis': LINE,
   'addParticipant.basis': LINE,

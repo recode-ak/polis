@@ -14,6 +14,7 @@ import { CompleteProjectUc } from './project/uc/complete-project.uc';
 import { CorrectWordsUc } from './project/uc/correct-words.uc';
 import { CreateProjectUc } from './project/uc/create-project.uc';
 import { GetProjectUc } from './project/uc/get-project.uc';
+import { GiveOwnPolisUc } from './project/uc/give-own-polis.uc';
 import { ListOpenProjectsUc } from './project/uc/list-open-projects.uc';
 import { ListProjectsUc } from './project/uc/list-projects.uc';
 import { MoveStageDueUc } from './project/uc/move-stage-due.uc';
@@ -40,6 +41,7 @@ export const projectsMap = {
     changeProject: ChangeProjectUc,
     assignManager: AssignManagerUc,
     assignAcceptor: AssignAcceptorUc,
+    giveOwnPolis: GiveOwnPolisUc,
     transferProject: TransferProjectUc,
     completeProject: CompleteProjectUc,
     stopProject: StopProjectUc,

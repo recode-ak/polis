@@ -32,6 +32,8 @@ export { CorrectBasisUcDef } from './polis/uc/correct-basis.uc';
 export { DescribePolisUcDef } from './polis/uc/describe-polis.uc';
 /** Кто: транспорт, другие приложения. Зачем: прекратить участие. */
 export { EndParticipationUcDef } from './polis/uc/end-participation.uc';
+/** Кто: транспорт, другие приложения. Зачем: войти в полис из его родителя. */
+export { EnterPolisUcDef } from './polis/uc/enter-polis.uc';
 /** Кто: транспорт, процесс `membership`, другие приложения. Зачем: исключить. */
 export { ExcludeMemberUcDef } from './polis/uc/exclude-member.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: завести полис внутри другого. */

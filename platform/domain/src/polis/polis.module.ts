@@ -16,6 +16,7 @@ import { ClosePolisUcDef } from './polis/uc/close-polis.uc';
 import { CorrectBasisUcDef } from './polis/uc/correct-basis.uc';
 import { DescribePolisUcDef } from './polis/uc/describe-polis.uc';
 import { EndParticipationUcDef } from './polis/uc/end-participation.uc';
+import { EnterPolisUcDef } from './polis/uc/enter-polis.uc';
 import { ExcludeMemberUcDef } from './polis/uc/exclude-member.uc';
 import {
   ExternalFoundPolisUcDef,
@@ -69,6 +70,7 @@ export const PolisModuleDef = ModuleDef.define({
     ExcludeMemberUcDef,
     LeavePolisUcDef,
     AddOrganizerUcDef,
+    EnterPolisUcDef,
     RemoveOrganizerUcDef,
     ChangeLeaderUcDef,
     SetOwnerAppUcDef,
@@ -103,7 +105,7 @@ export const ExternalPolisModuleDef = ModuleDef.define({
   name: PolisModuleDef.name,
   label: 'Полис (open-polis)',
   description:
-    'Компания, проект-полис или подразделение: внутри кого стоит, руководитель, организаторы, члены, голос и путь к нему, участники и набор, приложение-хозяин — прочитать и изменить от имени человека, право проверяет open-polis. Завести можно полис внутри другого; компанию, что стоит сама, регистрируют и приложение-хозяина меняют только там.',
+    'Компания, проект-полис или подразделение: внутри кого стоит, руководитель, организаторы, члены, голос и путь к нему, участники и набор, приложение-хозяин — прочитать и изменить от имени человека, право проверяет open-polis. Завести можно полис внутри другого, а войти в него организатором — из полиса уровнем выше; компанию, что стоит сама, регистрируют и приложение-хозяина меняют только там.',
   external: true,
   dependsOn: [],
   aggregates: [PolisArDef],
@@ -118,6 +120,7 @@ export const ExternalPolisModuleDef = ModuleDef.define({
     ExcludeMemberUcDef,
     LeavePolisUcDef,
     AddOrganizerUcDef,
+    EnterPolisUcDef,
     RemoveOrganizerUcDef,
     ChangeLeaderUcDef,
     OpenEnrollmentUcDef,

@@ -49,6 +49,7 @@ const COMMANDS: Readonly<Record<string, readonly [string, object, string]>> = {
   addParticipant: [LEADER, { personId: NEW }, 'POLIS_CLOSED'],
   endParticipation: [LEADER, { personId: ERMEK, basis: why }, 'POLIS_CLOSED'],
   setOwnerApp: [LEADER, { ownerApp: 'open-school', basis: why }, 'ok'],
+  enterPolis: [MARAT, { basis: why }, 'ok'],
   setOutcome: [LEADER, { personId: ERMEK, outcome: 'Прошёл' }, 'ok'],
   leaveParticipation: [ERMEK, {}, 'ok'],
   leavePolis: [OLEG, {}, 'ok'],
@@ -60,6 +61,11 @@ beforeEach(async () => {
   stand = new PolisUcStand();
   stand.know({ [NEW]: 'Сауле', [LEADER]: 'Нурболат' });
   const parent = stand.seed();
+  // Марат — организатор родителя: ему и входить.
+  const marat = { personId: MARAT, basis: why };
+  expectOk(parent.accept({ ...marat, voice: true }, LEADER, T0));
+  expectOk(parent.addOrganizer(marat, LEADER, T0));
+  stand.repo.seed(parent.snapshot());
   const team = stand.seedInside('команда', 'project');
   for (const [personId, voice] of [
     [VERA, true],

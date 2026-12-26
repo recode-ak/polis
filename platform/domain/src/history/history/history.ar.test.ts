@@ -125,6 +125,23 @@ describe('HistoryAr.list: отборы', () => {
     expect(new Set(history.peopleIds())).toEqual(new Set([LEADER, VERA, OLEG]));
   });
 
+  it('цели дали свой полис: и кто ведёт, и кто вёл, и снятый принимающий', () => {
+    const ownPolis = { polisId: testUuid('team'), name: 'Команда' };
+    const given = { ownPolis, managerId: VERA, acceptorId: null };
+    const was = { managerId: OLEG, acceptorId: LEADER };
+    const by = testUuid('marat');
+    const history = historyOf('project', [
+      ['ownPolisGiven', 1, by, { ...given, reason: 'выросла', was }],
+    ]);
+    for (const personId of [VERA, OLEG, LEADER]) {
+      expect(numbers(history, { personId })).toEqual([1]);
+    }
+    expect(numbers(history, { personId: by })).toEqual([]);
+    expect(new Set(history.peopleIds())).toEqual(
+      new Set([by, VERA, OLEG, LEADER]),
+    );
+  });
+
   it('запись приложения: находится по тому, кто в ней назван', () => {
     const excluded = { personId: VERA, basis };
     const school = historyOf('polis', [

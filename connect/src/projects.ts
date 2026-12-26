@@ -12,6 +12,7 @@ export {
   ExternalCompleteProjectUcDef as CompleteProjectUcDef,
   ExternalCreateProjectUcDef as CreateProjectUcDef,
   ExternalGetProjectUcDef as GetProjectUcDef,
+  ExternalGiveOwnPolisUcDef as GiveOwnPolisUcDef,
   ExternalListProjectsUcDef as ListProjectsUcDef,
   ExternalMoveStageDueUcDef as MoveStageDueUcDef,
   ExternalProjectsModuleDef as ProjectsModuleDef,

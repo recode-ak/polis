@@ -72,6 +72,14 @@ const ofProject = (records: RecordsOf<'project'>, names: PeopleNames) =>
         const left = { ...before, acceptor: names.person(acceptorId) };
         return { ...moved, by, acceptor, was: left };
       }
+      case 'ownPolisGiven': {
+        const { managerId, acceptorId: acceptor, was, ...given } = record;
+        const before = { manager: names.person(was.managerId) };
+        const said = { ...given, by, manager: names.person(managerId) };
+        if (was.acceptorId === undefined) return { ...said, was: before };
+        const left = { ...before, acceptor: names.person(was.acceptorId) };
+        return { ...said, acceptor, was: left };
+      }
       default:
         return { ...record, by };
     }

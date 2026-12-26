@@ -5,6 +5,9 @@ import type { PolisAr } from './polis.ar';
 /** Контекст прав: компания, над которой действие. */
 export type PolisCtx = { readonly polis: ReadonlyAr<PolisAr> };
 
+/** Контекст права войти: родитель полиса, в который входят. */
+export type PolisParentCtx = { readonly parent: ReadonlyAr<PolisAr> };
+
 /** Контекст права исправить: чья запись. */
 export type PolisRecordCtx = { readonly record: Pick<ObjectRecord, 'by'> };
 
@@ -12,7 +15,7 @@ export const PolisPolicy = PolicyDef.define({
   name: 'polis',
   label: 'Права в компании',
   description:
-    'Кто ведёт компанию — её организаторы, руководитель среди них всегда; кто может выйти — сам член; кто может исправить основание — автор записи. В участники вступают и уходят только за себя.',
+    'Кто ведёт компанию — её организаторы, руководитель среди них всегда; кто может выйти — сам член; кто может исправить основание — автор записи; кто может войти сверху — организатор полиса уровнем выше. В участники вступают и уходят только за себя.',
   rules: {
     canOrganize: Rule.of({
       name: 'canOrganize',
@@ -20,6 +23,15 @@ export const PolisPolicy = PolicyDef.define({
       denyMessage: 'Это может только организатор этой компании.',
       check: (subject: { readonly uuid: string }, { polis }: PolisCtx) =>
         polis.isOrganizedBy(subject.uuid),
+    }),
+    /** Прямой родитель, а не любой выше: через уровень входят по одному. */
+    canEnter: Rule.of({
+      name: 'canEnter',
+      label: 'Организатор родителя',
+      denyMessage:
+        'Войти может только организатор полиса уровнем выше. Организуешь полис ещё выше — сначала войди в тот, что между ними.',
+      check: (subject: { readonly uuid: string }, { parent }: PolisParentCtx) =>
+        parent.isOrganizedBy(subject.uuid),
     }),
     /** Руководитель — тоже член: выйти ему не даёт агрегат. */
     canLeave: Rule.of({

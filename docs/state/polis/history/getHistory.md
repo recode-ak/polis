@@ -25,7 +25,7 @@
 | Поле | Тип | Обязательное | Описание |
 |---|---|---|---|
 | `objectId` | string (uuid) | да | Идентификатор компании или проекта |
-| `personId` | string (uuid) | нет | Только записи об этом человеке; смена руководителя и принимающего — и о новом, и о прежнем; нет — обо всех |
+| `personId` | string (uuid) | нет | Только записи об этом человеке; смена руководителя и принимающего, и вместе со своим полисом, — и о новом, и о прежнем; нет — обо всех |
 | `since` | integer | нет | С какого мига, включая его; нет — с самого начала |
 
 Незнакомые поля — отказ.
@@ -37,11 +37,11 @@
 | Поле | Тип | Обязательное | Описание |
 |---|---|---|---|
 | `object` | "polis" | да | История компании |
-| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток 45da) | да | Записи по порядку; номера — из полной истории |
+| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток 4f17) | да | Записи по порядку; номера — из полной истории |
 
 Вариант 2:
 
 | Поле | Тип | Обязательное | Описание |
 |---|---|---|---|
 | `object` | "project" | да | История проекта |
-| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток 320b) | да | Записи по порядку; номера — из полной истории |
+| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток af77) | да | Записи по порядку; номера — из полной истории |

@@ -12,7 +12,8 @@ const polis = expectOk(
     0,
   ),
 );
-const { canCorrect, canLeave, canOrganize, isPerson } = PolisPolicy.rules;
+const { canCorrect, canEnter, canLeave, canOrganize, isPerson } =
+  PolisPolicy.rules;
 
 describe('PolisPolicy.canOrganize', () => {
   const [VERA, OLEG] = [testUuid('vera'), testUuid('oleg')];
@@ -52,6 +53,28 @@ describe('PolisPolicy.canOrganize', () => {
     const left = PolisAr.restore(led.snapshot());
     expectOk(left.leave(undefined, VERA, 3));
     expect(evaluate(VERA, left)).toMatchObject({ allowed: false });
+  });
+});
+
+describe('PolisPolicy.canEnter', () => {
+  const VERA = testUuid('vera');
+  const evaluate = (uuid: string) =>
+    canEnter.evaluate({ uuid }, { parent: polis });
+
+  it('организатор родителя — можно', () => {
+    expect(evaluate(LEADER)).toEqual(allowed);
+  });
+
+  it('не организатор, даже член родителя, — отказ говорит, кто может и что делать стоящему выше', () => {
+    const vera = { personId: VERA, voice: true, basis: 'дизайн' };
+    const joined = PolisAr.restore(polis.snapshot());
+    expectOk(joined.accept(vera, LEADER, 1));
+    const res = canEnter.evaluate({ uuid: VERA }, { parent: joined });
+    expect(res).toMatchObject({
+      ...{ allowed: false, rule: 'canEnter' },
+      denyMessage:
+        'Войти может только организатор полиса уровнем выше. Организуешь полис ещё выше — сначала войди в тот, что между ними.',
+    });
   });
 });
 

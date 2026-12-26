@@ -34,6 +34,7 @@ const LED: Readonly<Record<string, readonly [Reached, object]>> = {
     { polisId: POLIS, name: 'Сайт', result: 'Работает', managerId: VERA },
   ],
   transferProject: ['next', { projectId: PROJECT, polisId: TEAM, reason }],
+  giveOwnPolis: ['next', { projectId: PROJECT, ownPolisId: TEAM, reason }],
   assignManager: ['next', { projectId: PROJECT, managerId: OLEG, reason }],
   assignAcceptor: ['next', { projectId: PROJECT, acceptorId: MARAT, reason }],
   completeProject: ['accepted', { projectId: PROJECT }],
@@ -194,6 +195,13 @@ describe('управляющий полис ведёт названное при
     stand.seed('next', { ownPolisId: TEAM });
     const input = { projectId: PROJECT, polisId: TEAM, reason };
     const res = await act('transferProject', input, 'u7-dev');
+    expectErr(res, 'PROJECT_HAS_OWN_POLIS');
+  });
+
+  it('второго полиса ему не дать, что бы ни говорил хозяин компании', async () => {
+    stand.seed('next', { ownPolisId: TEAM });
+    const [, input] = LED.giveOwnPolis ?? ['next', {}];
+    const res = await act('giveOwnPolis', input, 'u7-dev');
     expectErr(res, 'PROJECT_HAS_OWN_POLIS');
   });
 

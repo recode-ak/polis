@@ -6,6 +6,7 @@ export {
   CorrectBasisUcDef,
   DescribePolisUcDef,
   EndParticipationUcDef,
+  EnterPolisUcDef,
   ExcludeMemberUcDef,
   ExternalAcceptMemberUcDef as AcceptMemberUcDef,
   ExternalAddParticipantUcDef as AddParticipantUcDef,

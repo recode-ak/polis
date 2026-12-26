@@ -103,6 +103,38 @@ export const ProjectEvents = EventDef.define('projects.project', {
       was: was({ managerId: F.uuid('прежнего руководителя проекта') }),
     }),
   },
+  ownPolisGiven: {
+    label: 'Цель стала проектом',
+    description:
+      'У дела появился свой полис: дальше управляют им организаторы этого полиса, а ведёт его руководитель. Стадии, приёмки, сроки и история — те же. Свой полис у дела насовсем, второй такой записи не будет.',
+    payload: v.object({
+      ...RecordFields,
+      ownPolis: v.pipe(
+        v.object({
+          polisId: F.uuid('своего полиса проекта'),
+          name: TextFields.line('Имя полиса на тот день'),
+        }),
+        v.description('Какой полис дали'),
+      ),
+      managerId: F.uuid('руководителя полиса на тот день: он ведёт проект'),
+      acceptorId: v.pipe(
+        v.optional(v.null()),
+        v.description(
+          'null — принимающий снят: в своём полисе его нет; нет поля — о нём запись не говорит',
+        ),
+      ),
+      reason: ProjectFields.reason,
+      was: was({
+        managerId: F.uuid('того, кто вёл цель'),
+        acceptorId: v.pipe(
+          v.optional(ProjectFields.acceptorId),
+          v.description(
+            'Кто принимал и не остался; нет — принимающего не сняли',
+          ),
+        ),
+      }),
+    }),
+  },
   acceptorAssigned: {
     label: 'Назван, сменён или снят принимающий',
     description:

@@ -30,7 +30,7 @@ const idFree = DomainRuleDef.define({
 /** Полис, который называют своим для проекта; нет — заводят цель. */
 type OwnPolis = { readonly ownPolisId?: string };
 
-/** Где заводят проект и кто стоит внутри, на любой глубине. */
+/** Где стоит дело и кто стоит внутри, на любой глубине. */
 export type OwnPolisCtx = OwnPolis & {
   readonly polisId: string;
   readonly inside: readonly {
@@ -43,7 +43,7 @@ export type OwnPolisCtx = OwnPolis & {
 const ownPolisHere = DomainRuleDef.define({
   name: 'ownPolisHere',
   label: 'Свой полис стоит там же, где проект',
-  description: 'Он стоит прямо внутри полиса, где заводят проект.',
+  description: 'Он стоит прямо внутри полиса, где стоит дело.',
   error: ProjectErrors.OWN_POLIS_WRONG_PLACE,
   check: ({ polisId, ownPolisId, inside }: OwnPolisCtx) =>
     ownPolisId === undefined ||
@@ -85,7 +85,7 @@ const noOwnPolis = DomainRuleDef.define({
   name: 'noOwnPolis',
   label: 'Это цель',
   description:
-    'Руководителя меняют и другому полису передают только цель: проектом со своим полисом руководит тот, кто ведёт этот полис, и стоит он там же, где полис.',
+    'Руководителя меняют, другому полису передают и свой полис дают только цели: проектом со своим полисом руководит тот, кто ведёт этот полис, стоит он там же, где полис, а второй полис ему не нужен.',
   error: ProjectErrors.HAS_OWN_POLIS,
   check: ({ project }: { readonly project: ReadonlyAr<ProjectAr> }) =>
     project.ownPolisId
@@ -205,7 +205,7 @@ const sentByPolisOwner = DomainRuleDef.define({
   name: 'sentByPolisOwner',
   label: 'Меняет приложение-хозяин',
   description:
-    'Дело меняют только из приложения, которое ведёт управляющий им полис, и командой `polis`; заводят и передают — где оно стоит. Хозяин не назван — из любого.',
+    'Дело меняют только из приложения, которое ведёт управляющий им полис, и командой `polis`; заводят, передают и дают цели свой полис — где оно стоит. Хозяин не назван — из любого.',
   error: PolisErrors.OWNER_APP_OTHER,
   check: ({ sender: { ownerApp, app } }: SenderCtx) =>
     ownerApp === undefined || isLedFrom(ownerApp, app)

@@ -25,8 +25,14 @@ function peopleOf(record: StoredRecord): string[] {
   if ('personId' in record) people.push(record.personId);
   if ('previousLeaderId' in record) people.push(record.previousLeaderId);
   if ('managerId' in record) people.push(record.managerId);
-  if (record.kind === 'managerAssigned') people.push(record.was.managerId);
-  if (record.kind === 'acceptorAssigned' || record.kind === 'changed') {
+  if (record.kind === 'managerAssigned' || record.kind === 'ownPolisGiven') {
+    people.push(record.was.managerId);
+  }
+  if (
+    record.kind === 'acceptorAssigned' ||
+    record.kind === 'changed' ||
+    record.kind === 'ownPolisGiven'
+  ) {
     people.push(record.acceptorId, record.was.acceptorId);
   }
   return people.filter((id) => typeof id === 'string');

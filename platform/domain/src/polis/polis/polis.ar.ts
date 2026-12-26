@@ -21,6 +21,7 @@ import type {
   BasisCorrection,
   CreatePolis,
   EndParticipation,
+  EnterPolis,
   LeaveParticipation,
   MemberDecision,
   MovedPerson,
@@ -426,6 +427,35 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
       member.organizerSince = at;
       const said = nextRecord(draft, by, at);
       emit(PolisEvents.organizerAdded.make({ ...said, personId, basis }));
+      return ok();
+    });
+  }
+
+  /**
+   * Входит автор записи — организатор родителя, право `canEnter`: теперь он
+   * обычный организатор с голосом. О членстве и голосе отдельных записей нет.
+   * Закрытый полис вход принимает: иначе его итоги назвать было бы некому.
+   */
+  enter(
+    { from, basis }: EnterPolis,
+    by: string,
+    at: Timestamp,
+  ): Result<void, ErrorOf<typeof PolisErrors.ORGANIZER_ALREADY>> {
+    return this.change(at, (draft, emit) => {
+      const member = memberOf(draft, by);
+      if (member?.organizerSince !== undefined) {
+        return PolisErrors.ORGANIZER_ALREADY.err();
+      }
+      const said = nextRecord(draft, by, at);
+      if (member) {
+        member.voiceSince ??= at;
+        member.organizerSince = at;
+      } else {
+        const days = { since: at, voiceSince: at, organizerSince: at };
+        draft.members.push({ personId: by, ...days });
+      }
+      endByAcceptance(draft, by, { at, basis, record: said.no });
+      emit(PolisEvents.entered.make({ ...said, personId: by, from, basis }));
       return ok();
     });
   }

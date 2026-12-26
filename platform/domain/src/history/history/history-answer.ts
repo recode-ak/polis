@@ -74,6 +74,10 @@ const PolisRecordVo = v.variant('kind', [
     person: about,
     basis,
   }),
+  record('entered', PolisEvents.entered, {
+    person: person('Кто вошёл, он же автор'),
+    basis,
+  }),
   record('organizerRemoved', PolisEvents.organizerRemoved, {
     person: about,
     basis,
@@ -141,6 +145,18 @@ const ProjectRecordVo = v.variant('kind', [
     manager: person('Кто теперь ведёт проект'),
     reason,
     was: was({ manager: person('Кто вёл проект раньше') }),
+  }),
+  record('ownPolisGiven', ProjectEvents.ownPolisGiven, {
+    manager: person('Руководитель полиса на тот день: он ведёт проект'),
+    acceptor: ifSaid(
+      v.null(),
+      'null — принимающий снят; нет поля — о нём запись не говорит',
+    ),
+    reason,
+    was: was({
+      manager: person('Кто вёл цель'),
+      acceptor: ifSaid(PersonVo, 'Кто принимал и не остался'),
+    }),
   }),
   record('acceptorAssigned', ProjectEvents.acceptorAssigned, {
     acceptor: v.pipe(

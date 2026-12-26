@@ -186,6 +186,9 @@ export class ProjectUcStand {
     this.polis.answer(ClosePolisUcDef, () => ok({ moved: [] }));
     const head = { polisId: TEAM, name: 'Команда' };
     const leader = { personId: leaderId, name: 'Ведущая' };
+    const { organizers = [VERA, ALIEN] } = own;
+    const people = [...organizers, OLEG];
+    const { members } = polisAnswer(head, people, organizers).value;
     // Соседняя команда — первой: своего ищут по id, а не берут, что попалось.
     const next = { polisId: testUuid('next-team'), name: 'Соседи' };
     const inside = [
@@ -195,13 +198,12 @@ export class ProjectUcStand {
         parentId: POLIS,
         leader: { personId: MARAT },
       },
-      { ...head, kind, parentId, leader },
+      { ...head, kind, parentId, leader, members },
     ];
     this.polis.answer(GetPolisUcDef, (input) => {
       const polisId = 'polisId' in input ? input.polisId : undefined;
       if (polisId === TEAM) {
-        const { organizers = [VERA, ALIEN], inside, closed } = own;
-        const people = [...organizers, OLEG];
+        const { inside, closed } = own;
         const answer = polisAnswer(
           this.owned(head),
           people,
@@ -211,8 +213,8 @@ export class ProjectUcStand {
         return ok({ ...answer.value, closed });
       }
       const company = { polisId: POLIS, name: 'u7-dev' };
-      const people = [LEADER, VERA, OLEG, MARAT];
-      return polisAnswer(this.owned(company), people, [LEADER, MARAT], inside);
+      const all = [LEADER, VERA, OLEG, MARAT];
+      return polisAnswer(this.owned(company), all, [LEADER, MARAT], inside);
     });
   }
 

@@ -131,6 +131,26 @@ export const PolisEvents = EventDef.define('polis.polis', {
       'Член компании стал организатором: ведёт её наравне с руководителем.',
     payload: v.object(AboutPersonFields),
   },
+  entered: {
+    label: 'Вошёл организатор родителя',
+    description:
+      'Организатор полиса уровнем выше сам вошёл сюда: теперь он член с голосом и организатор; был участником — период закончен. Отдельных событий о приёме, голосе и месте среди организаторов нет.',
+    payload: v.object({
+      ...RecordFields,
+      personId: F.uuid('вошедшего, он же автор'),
+      basis: PolisFields.basis,
+      from: v.pipe(
+        v.object({
+          polisId: F.uuid('родителя'),
+          name: v.pipe(
+            PolisFields.name,
+            v.description('Имя родителя на тот день'),
+          ),
+        }),
+        v.description('Из какого родителя вошёл: он там организатор'),
+      ),
+    }),
+  },
   organizerRemoved: {
     label: 'Выведен из организаторов',
     description:

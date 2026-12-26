@@ -91,6 +91,10 @@ const POLIS: Record<keyof typeof PolisEvents, Case> = {
   left: { stored: about, shown: aboutShown },
   organizerAdded: { stored: about, shown: aboutShown },
   organizerRemoved: { stored: about, shown: aboutShown },
+  entered: {
+    stored: { ...about, from: { polisId: ID, name: 'gis' } },
+    shown: { ...aboutShown, from: { polisId: ID, name: 'gis' } },
+  },
   leaderChanged: {
     stored: { personId: VERA, previousLeaderId: OLEG, basis: 'Решили.\nВсе' },
     shown: { person: vera, previousLeader: oleg, basis: said('Решили.\nВсе') },
@@ -168,6 +172,16 @@ const PROJECT: Record<keyof typeof ProjectEvents, Case> = {
   acceptorAssigned: {
     stored: { acceptorId: VERA, ...why, was: { acceptorId: OLEG } },
     shown: { acceptor: vera, ...whyShown, was: { acceptor: oleg } },
+  },
+  ownPolisGiven: {
+    stored: {
+      ...{ ownPolis: { polisId: ID, name: 'Команда' }, managerId: VERA },
+      ...{ ...why, was: { managerId: OLEG } },
+    },
+    shown: {
+      ...{ ownPolis: { polisId: ID, name: 'Команда' }, manager: vera },
+      ...{ ...whyShown, was: { manager: oleg } },
+    },
   },
   stageAdded: {
     stored: {
@@ -300,6 +314,24 @@ describe('GetHistoryUc', () => {
         {
           ...{ ...head, by: leader, polis, acceptor: null, ...whyShown },
           was: { ...from, acceptor: oleg },
+        },
+      ],
+    });
+  });
+
+  it('свой полис снял принимающего — кого, видно человеком', async () => {
+    const ownPolis = { polisId: testUuid('team'), name: 'Команда' };
+    const head = { kind: 'ownPolisGiven', no: 2, at: T1 };
+    const given = { ownPolis, managerId: VERA, acceptorId: null, ...why };
+    const was = { managerId: LEADER, acceptorId: OLEG };
+    records = [{ object: 'project', ...head, by: LEADER, ...given, was }];
+    expect(await answer()).toStrictEqual({
+      object: 'project',
+      records: [
+        {
+          ...{ ...head, by: leader, ownPolis, manager: vera },
+          ...{ acceptor: null, ...whyShown },
+          was: { manager: leader, acceptor: oleg },
         },
       ],
     });

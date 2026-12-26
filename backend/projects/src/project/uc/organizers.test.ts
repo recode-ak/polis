@@ -9,6 +9,7 @@ import {
   POLIS,
   PROJECT,
   ProjectUcStand,
+  TEAM,
   VERA,
 } from './project-uc.fixture';
 
@@ -27,6 +28,7 @@ const INPUTS: Readonly<Record<string, readonly [Reached, object]>> = {
     'next',
     { polisId: POLIS, name: 'Сайт', result: 'Работает', managerId: VERA },
   ],
+  giveOwnPolis: ['next', { projectId: PROJECT, ownPolisId: TEAM, reason }],
   assignManager: ['next', { projectId: PROJECT, managerId: OLEG, reason }],
   assignAcceptor: ['next', { projectId: PROJECT, acceptorId: MARAT, reason }],
   completeProject: ['accepted', { projectId: PROJECT }],
@@ -71,6 +73,7 @@ let stand: ProjectUcStand;
 beforeEach(() => {
   stand = new ProjectUcStand();
   stand.participants({});
+  stand.team();
 });
 
 const act = (uc: string, by: string) => {

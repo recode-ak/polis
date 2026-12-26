@@ -121,6 +121,7 @@ const partings = (polisId: string): Step[] => [
       ...{ name: 'Команда', leaderId: VERA, basis },
     },
   ],
+  [ANNA, 'polis.enterPolis', { polisId: testUuid('team'), basis }],
   [ANNA, 'polis.changeLeader', { polisId, personId: ANNA, basis }],
   [ANNA, 'polis.removeOrganizer', { polisId, personId: VERA, basis }],
   [ANNA, 'polis.revokeVoice', { polisId, personId: VERA, basis }],
@@ -230,7 +231,10 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
         { projectId: talk, record: 2, field: 'words', text: 'Ответили 12' },
       ],
     ]);
+    const shed = await create('Цех');
     await go(partings(polisId));
+    const own = { projectId: shed, ownPolisId: testUuid('team'), reason };
+    await go([[ANNA, 'projects.giveOwnPolis', own]]);
     await go(participation(polisId));
 
     expect([...new Set(taken)].sort()).toEqual(ACTIONS);
@@ -279,6 +283,16 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
       previousLeader: { personId: ANNA, name: 'Анна' },
       basis: { text: `${MINUTES}5`, previous: [{ text: MINUTES }] },
     });
+    const team = expectOk(await app.history(testUuid('team')));
+    expect(team.records.at(-1)).toMatchObject({
+      ...{ kind: 'entered', by: { personId: ANNA }, basis: { text: basis } },
+      from: { polisId, name: 'Мастерская 2' },
+    });
+    expect(expectOk(await app.history(shed)).records.at(-1)).toMatchObject({
+      ...{ kind: 'ownPolisGiven', manager: { personId: VERA, name: 'Вера' } },
+      ...{ ownPolis: { polisId: testUuid('team'), name: 'Команда' } },
+      ...{ reason: { text: reason }, was: { manager: { personId: VERA } } },
+    });
     const { object, records } = expectOk(await app.history(site));
     expect(object).toBe('project');
     expect(authors(records)).toEqual([
@@ -326,6 +340,7 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
         ...{ projectId: talk, state: 'completed' },
         closed: { words: { text: 'Ответили 12' } },
       },
+      { projectId: shed, ownPolisId: testUuid('team'), state: 'open' },
     ]);
     const again = { projectId: twin, reason };
     const res = await app[how]('projects', 'cancelProject', again, ANNA);

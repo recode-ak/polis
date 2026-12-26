@@ -60,6 +60,11 @@ export {
   ExternalGetProjectUcDef,
   GetProjectUcDef,
 } from './project/uc/get-project.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: дать цели свой полис. */
+export {
+  ExternalGiveOwnPolisUcDef,
+  GiveOwnPolisUcDef,
+} from './project/uc/give-own-polis.uc';
 export { ListOpenProjectsUcDef } from './project/uc/list-open-projects.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: проекты компании. */
 export {

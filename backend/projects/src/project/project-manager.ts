@@ -30,10 +30,17 @@ export class ProjectManagers {
 }
 
 /** Руководитель полиса-проекта, который стоит внутри `polis`. */
-export function leaderOf({ inside }: Pick<Polis, 'inside'>, polisId?: string) {
-  const leader = inside.find((own) => own.polisId === polisId)?.leader;
-  if (leader) return leader;
-  // ERR-01: недостижимо — свой полис сверен при заведении, места и вида полис
-  // не меняет, а у вложенного проекта руководитель есть всегда.
+export const leaderOf = (polis: Pick<Polis, 'inside'>, polisId?: string) =>
+  ownPolisOf(polis, polisId).leader;
+
+/** Свой полис проекта — среди стоящих внутри `polis`: имя и руководитель. */
+export function ownPolisOf(
+  { inside }: Pick<Polis, 'inside'>,
+  polisId?: string,
+) {
+  const own = inside.find((one) => one.polisId === polisId);
+  if (own?.leader) return { name: own.name, leader: own.leader };
+  // ERR-01: недостижимо — свой полис сверен, когда его назвали, места и вида
+  // полис не меняет, а у вложенного проекта руководитель есть всегда.
   throw new Error(`open-polis: у проекта нет руководителя, полис ${polisId}`);
 }

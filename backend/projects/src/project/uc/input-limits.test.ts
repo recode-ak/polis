@@ -33,6 +33,7 @@ const TEXTS: Readonly<Record<string, number>> = {
   'cancelProject.reason': BLOCK,
   'completeProject.words': BLOCK,
   'transferProject.reason': BLOCK,
+  'giveOwnPolis.reason': BLOCK,
   'addStage.name': LINE,
   'addStage.result': BLOCK,
   'addStage.check': BLOCK,

@@ -199,6 +199,80 @@ describe('App: проект со своим полисом', () => {
   });
 });
 
+describe('App: цель становится проектом', () => {
+  /** Цель Нурболата: стадия принята, вторая начата, принимает он же. */
+  const grown = async () => {
+    const goal = { name: 'Сайт', managerId: LEADER, due: '2027-06-01' };
+    const projectId = await create(goal);
+    const stage = { projectId, stage: 1 };
+    const sent = { ...stage, ready: 'Текст', where: 'docs' };
+    const yes = { ...stage, words: 'Да', basis: 'own' };
+    for (const [uc, input] of [
+      ['assignAcceptor', { projectId, acceptorId: LEADER, reason }],
+      ['addStage', { projectId, ...plan }],
+      ['addStage', { projectId, ...plan, name: 'Показ', due: '2027-05-01' }],
+      ['startStage', stage],
+      ['submitStage', sent],
+      ['acceptStage', yes],
+      ['startStage', { projectId, stage: 2 }],
+    ] as const) {
+      await act(`projects.${uc}`, input);
+    }
+    return projectId;
+  };
+  const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
+
+  it('id, стадии, сроки и история те же; ведёт руководитель полиса; принимающего, которого там нет, сняли — видно', async () => {
+    const projectId = await grown();
+    const [before, past] = [
+      plain(await get(projectId)),
+      await history(projectId),
+    ];
+    const team = await found();
+    const given = { projectId, ownPolisId: team, reason };
+
+    await act('projects.giveOwnPolis', given);
+
+    const { acceptor, ...same } = before;
+    expect(acceptor).toEqual(leader);
+    const after = plain(await get(projectId));
+    expect(after).toEqual({ ...same, manager: vera, ownPolisId: team });
+    const records = await history(projectId);
+    expect(records.slice(0, -1)).toEqual(past);
+    expect(plain(records.at(-1))).toEqual({
+      ...{ kind: 'ownPolisGiven', no: past.length + 1, at: T1, by: leader },
+      ...{ ownPolis: { polisId: team, name: 'Заказ' }, manager: vera },
+      ...{ acceptor: null, reason: { text: reason, at: T1 } },
+      was: { manager: leader, acceptor: leader },
+    });
+    expect(await list()).toMatchObject([{ projectId, manager: vera }]);
+
+    const again = await send('projects.giveOwnPolis', given);
+    expectErr(again, 'PROJECT_HAS_OWN_POLIS');
+    expect(await history(projectId)).toHaveLength(past.length + 1);
+  });
+
+  it('управляет дальше команда; организатор компании вошёл — снова может и он', async () => {
+    const projectId = await grown();
+    const team = await found();
+    await act('projects.giveOwnPolis', { projectId, ownPolisId: team, reason });
+    const second = { projectId, stage: 2 };
+    const sent = { ...second, ready: 'Экран', where: 'docs' };
+    expectErr(await send('projects.submitStage', sent), 'ACCESS_DENIED');
+    await act('projects.submitStage', sent, MARAT);
+
+    await act('polis.enterPolis', { polisId: team, basis: 'помогаю' });
+    const yes = { ...second, words: 'Да', basis: 'own' };
+    await act('projects.acceptStage', yes);
+    await act('projects.completeProject', { projectId });
+
+    expect(await get(projectId)).toMatchObject({ state: 'completed' });
+    expect(await act('polis.getPolis', { polisId: team })).toMatchObject({
+      closed: { basis: 'Проект «Сайт» выполнен' },
+    });
+  });
+});
+
 /** Ответы, какими их ждёт приложение на теге `v0.9.0`: короткая копия схем. */
 const Person = v.object({ personId: v.string(), name: v.optional(v.string()) });
 const Said = v.object({ text: v.string(), at: v.number() });

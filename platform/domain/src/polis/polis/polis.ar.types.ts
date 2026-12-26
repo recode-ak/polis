@@ -111,6 +111,11 @@ export type PolisMember = {
 export type PolisEnd = { readonly at: Timestamp; readonly basis: string };
 
 /** Кого и откуда родитель берёт, когда полис внутри него закрывается. */
+/** Из какого родителя вошёл его организатор и почему; имя — на тот день. */
+export type EnterPolis = {
+  readonly from: { readonly polisId: string; readonly name: string };
+  readonly basis: string;
+};
 export type TakePeople = {
   readonly people: readonly MovedPerson[];
   /** Имя — на день перехода: оно остаётся в записи. */

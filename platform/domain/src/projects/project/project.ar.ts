@@ -18,6 +18,7 @@ import type {
   CorrectWords,
   CreateProject,
   Decision,
+  GiveOwnPolis,
   MoveStageDue,
   ProjectDetails,
   ProjectSummary,
@@ -86,6 +87,15 @@ const openOf = (project: ProjectState): Result<ProjectState, ClosedError> =>
         state: project.state,
         ...(project.closed?.cancelled && { cancelled: true }),
       });
+
+/** Кто ведёт цель; у проекта со своим полисом такого человека нет. */
+function managerOf({ managerId }: ProjectState): string {
+  if (managerId !== undefined) return managerId;
+  // biome-ignore lint/plugin: ERR-01: недостижимо — проект со своим полисом отсеивает правило noOwnPolis
+  throw new Error(
+    'open-polis: у проекта со своим полисом руководитель — в нём',
+  );
+}
 
 /** Стадия плана, если она в одном из состояний, где действие возможно. */
 function stageOf(
@@ -259,13 +269,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     return this.change(at, (draft, emit) => {
       const open = openOf(draft);
       if (!open.ok) return open;
-      const previous = draft.managerId;
-      if (previous === undefined) {
-        // biome-ignore lint/plugin: ERR-01: недостижимо — руководителя нет только у проекта со своим полисом, его отсеивает правило noOwnPolis
-        throw new Error(
-          'open-polis: у проекта со своим полисом руководителя меняют в полисе',
-        );
-      }
+      const previous = managerOf(draft);
       if (previous === managerId) return ProjectErrors.NOTHING_CHANGED.err();
       draft.managerId = managerId;
       const said = { ...nextRecord(draft, by, at), managerId, reason };
@@ -291,6 +295,36 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       draft.acceptorId = acceptorId ?? undefined;
       const said = { ...nextRecord(draft, by, at), acceptorId, reason };
       emit(ProjectEvents.acceptorAssigned.make({ ...said, was }));
+      return ok();
+    });
+  }
+
+  /**
+   * Цель стала проектом: управляет ею теперь свой полис, и ведёт его
+   * руководитель; принимающий, которого там нет, снят. Остальное прежнее. Цель
+   * ли это и годится ли полис, сверяют правила.
+   */
+  giveOwnPolis(
+    { ownPolis, managerId, reason, acceptors }: GiveOwnPolis,
+    by: string,
+    at: Timestamp,
+  ): Result<void, ClosedError> {
+    return this.change(at, (draft, emit) => {
+      const open = openOf(draft);
+      if (!open.ok) return open;
+      const { acceptorId } = draft;
+      const was = { managerId: managerOf(draft) };
+      draft.ownPolisId = ownPolis.polisId;
+      draft.managerId = undefined;
+      const now = { ownPolis, managerId, reason };
+      const said = { ...nextRecord(draft, by, at), ...now };
+      if (acceptorId === undefined || acceptors.includes(acceptorId)) {
+        emit(ProjectEvents.ownPolisGiven.make({ ...said, was }));
+        return ok();
+      }
+      draft.acceptorId = undefined;
+      const left = { acceptorId: null, was: { ...was, acceptorId } };
+      emit(ProjectEvents.ownPolisGiven.make({ ...said, ...left }));
       return ok();
     });
   }

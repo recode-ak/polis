@@ -12,6 +12,7 @@ import { ClosePolisUc } from './polis/uc/close-polis.uc';
 import { CorrectBasisUc } from './polis/uc/correct-basis.uc';
 import { DescribePolisUc } from './polis/uc/describe-polis.uc';
 import { EndParticipationUc } from './polis/uc/end-participation.uc';
+import { EnterPolisUc } from './polis/uc/enter-polis.uc';
 import { ExcludeMemberUc } from './polis/uc/exclude-member.uc';
 import { FoundPolisUc } from './polis/uc/found-polis.uc';
 import { GetParticipantsUc } from './polis/uc/get-participants.uc';
@@ -52,6 +53,7 @@ export const polisMap = {
     excludeMember: ExcludeMemberUc,
     leavePolis: LeavePolisUc,
     addOrganizer: AddOrganizerUc,
+    enterPolis: EnterPolisUc,
     removeOrganizer: RemoveOrganizerUc,
     changeLeader: ChangeLeaderUc,
     setOwnerApp: SetOwnerAppUc,

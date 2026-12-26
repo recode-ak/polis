@@ -94,7 +94,8 @@ describe('TransferProjectUc', () => {
     const { payload } = expectErr(await transfer(by), 'ACCESS_DENIED');
     expect(payload).toEqual({
       rule: 'canTransfer',
-      denyMessage: 'Это может только организатор обоих полисов.',
+      denyMessage:
+        'Передать цель может только организатор обоих полисов: того, где она стоит, и того, куда её передают. Кто организатор, скажет getPolis: пусть передаст тот, кто ведёт оба, или стань организатором второго. Проект со своим полисом не передают никому.',
     });
     expectStayed();
   });

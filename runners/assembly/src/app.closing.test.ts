@@ -257,6 +257,70 @@ describe('App: внутри проекта открыто', () => {
   });
 });
 
+describe('App: организатор родителя вошёл', () => {
+  const enter = (polisId: string, by: string) =>
+    send('polis.enterPolis', { polisId, basis: 'ментор пропал' }, by);
+
+  it('ведущая пропала: сменил руководителя и закрыл проект; вход виден и после выхода', async () => {
+    const stop = () =>
+      send('projects.stopProject', { projectId: deal, reason });
+    expectErr(await stop(), 'ACCESS_DENIED');
+    expectOk(await enter(team, LEADER));
+    const inna = { polisId: team, personId: INNA, basis: why };
+    await act('polis.addOrganizer', inna);
+    await act('polis.changeLeader', inna);
+    expect(await act('projects.getProject', { projectId: deal })).toMatchObject(
+      {
+        manager: shown(INNA),
+      },
+    );
+
+    expectOk(await stop());
+
+    await act('polis.leavePolis', { polisId: team });
+    const entries = (await history(team)).filter(
+      ({ kind }) => kind === 'entered',
+    );
+    expect(entries).toEqual([
+      {
+        ...{ kind: 'entered', no: 7, at: now, by: shown(LEADER) },
+        ...{ person: shown(LEADER), basis: { text: 'ментор пропал', at: now } },
+        from: { polisId: company, name: 'u7-dev' },
+      },
+    ]);
+  });
+
+  it('внутри открыто чужое: вошёл из закрываемого полиса, отменил дело — внешний закрылся', async () => {
+    const shop = await found(team, 'Касса', ERMEK);
+    const inner = await create(team, 'Касса', { ownPolisId: shop });
+    const stop = () =>
+      send('projects.stopProject', { projectId: deal, reason }, VERA);
+    const cancel = () =>
+      send('projects.cancelProject', { projectId: inner, reason }, VERA);
+    expectErr(await stop(), 'PROJECT_INSIDE_OPEN');
+    expectErr(await cancel(), 'ACCESS_DENIED');
+
+    // Участница внешнего войти не может: ей — к его организатору.
+    expectErr(await enter(shop, GULNARA), 'ACCESS_DENIED');
+    expectOk(await enter(shop, VERA));
+    expectOk(await cancel());
+    expectOk(await stop());
+
+    expect((await polis(shop)).closed).toBeDefined();
+    expect((await polis(team)).closed).toBeDefined();
+  });
+
+  it('полису без дела завели проект; чтобы его отменить — вошли', async () => {
+    const bare = await found(team, 'Без дела', ERMEK);
+    const rest = await create(team, 'Лишний', { ownPolisId: bare });
+    const cancel = () =>
+      send('projects.cancelProject', { projectId: rest, reason }, VERA);
+    expectErr(await cancel(), 'ACCESS_DENIED');
+    expectOk(await enter(bare, VERA));
+    expectOk(await cancel());
+  });
+});
+
 describe('App: закрытый полис', () => {
   beforeEach(async () => {
     const outcome = { polisId: team, personId: ERMEK, outcome: 'Учится' };
@@ -271,6 +335,20 @@ describe('App: закрытый полис', () => {
     expect((await history(team)).at(-1)).toMatchObject({
       ...{ kind: 'outcomeSet', outcome: 'Прошёл', was: { outcome: 'Учится' } },
     });
+  });
+
+  it('организатор компании вошёл в закрытый и сменил итог; полис закрыт по-прежнему', async () => {
+    const outcome = { polisId: team, personId: ERMEK, outcome: 'Прошёл' };
+    expectErr(await send('polis.setOutcome', outcome), 'ACCESS_DENIED');
+    const before = (await polis(team)).closed;
+    await act('polis.enterPolis', { polisId: team, basis: 'итоги' });
+    await act('polis.setOutcome', outcome);
+
+    expect((await polis(team)).closed).toEqual(before);
+    expect((await history(team)).slice(-2)).toMatchObject([
+      { kind: 'entered', by: shown(LEADER) },
+      { kind: 'outcomeSet', by: shown(LEADER), was: { outcome: 'Учится' } },
+    ]);
   });
 
   it('ни дела, ни полиса внутри, ни передать туда; своим для нового дела он не станет', async () => {
