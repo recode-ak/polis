@@ -2,6 +2,7 @@ import { RecordFields, TextFields } from '@polis/kernel';
 import { EventDef, F } from 'dmg-core';
 import * as v from 'valibot';
 import {
+  ClosingFields,
   DecisionFields,
   ProjectFields,
   StageFields,
@@ -223,14 +224,24 @@ export const ProjectEvents = EventDef.define('projects.project', {
   completed: {
     label: 'Проект выполнен',
     description:
-      'Проект закрыл названный принимающий, а не назван — организатор управляющего полиса: приняты все стадии плана. Закрытый не открывается.',
-    payload: v.object(RecordFields),
+      'Проект закрыл названный принимающий, а не назван — организатор управляющего полиса: приняты все стадии плана, а если их нет — названо, что приняли. Закрытый не открывается.',
+    payload: v.object({
+      ...RecordFields,
+      words: v.pipe(
+        v.optional(ClosingFields.words),
+        v.description('Что приняли; нет — не назвали, позже не добавить'),
+      ),
+    }),
   },
   stopped: {
-    label: 'Проект остановлен',
+    label: 'Проект остановлен или отменён',
     description:
-      'Организатор управляющего полиса остановил проект и сказал почему. Закрытый не открывается.',
-    payload: v.object({ ...RecordFields, reason: ProjectFields.reason }),
+      'Организатор управляющего полиса остановил или отменил проект и сказал почему; отменённый — с признаком. Закрытый не открывается.',
+    payload: v.object({
+      ...RecordFields,
+      reason: ProjectFields.reason,
+      cancelled: ClosingFields.cancelled,
+    }),
   },
   wordsCorrected: {
     label: 'Слова исправлены',

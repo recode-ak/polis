@@ -6,6 +6,7 @@ export {
   ExternalAddStageUcDef as AddStageUcDef,
   ExternalAssignAcceptorUcDef as AssignAcceptorUcDef,
   ExternalAssignManagerUcDef as AssignManagerUcDef,
+  ExternalCancelProjectUcDef as CancelProjectUcDef,
   ExternalChangeProjectUcDef as ChangeProjectUcDef,
   ExternalChangeStageUcDef as ChangeStageUcDef,
   ExternalCompleteProjectUcDef as CompleteProjectUcDef,

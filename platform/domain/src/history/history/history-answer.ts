@@ -177,7 +177,15 @@ const ProjectRecordVo = v.variant('kind', [
       'Что доделать',
     ),
   }),
-  record('completed', ProjectEvents.completed, {}),
+  record('completed', ProjectEvents.completed, {
+    words: ifSaid(
+      wordsVo(
+        ProjectEvents.completed.payload.entries.words.wrapped,
+        'Что приняли',
+      ),
+      'Что приняли, закрывая выполненным; нет — не назвали',
+    ),
+  }),
   record('stopped', ProjectEvents.stopped, { reason }),
   record('wordsCorrected', ProjectEvents.wordsCorrected, {}),
 ]);

@@ -28,6 +28,11 @@ export {
   AssignManagerUcDef,
   ExternalAssignManagerUcDef,
 } from './project/uc/assign-manager.uc';
+/** Кто: транспорт, процесс `stage-acceptance`; `External…` — другие приложения. Зачем: отменить проект. */
+export {
+  CancelProjectUcDef,
+  ExternalCancelProjectUcDef,
+} from './project/uc/cancel-project.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: изменить проект. */
 export {
   ChangeProjectUcDef,

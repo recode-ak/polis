@@ -92,6 +92,31 @@ describe('ListProjectsUc', () => {
     ]);
   });
 
+  it('отменённое, остановленное и закрытое словами различимы и в списке', async () => {
+    const names = ['a', 'b', 'c'].map((id) => testUuid(id));
+    const [a = '', b = '', c = ''] = names;
+    stand.seedOther({ uuid: a, name: 'А', at: T0 }, (p) =>
+      p.cancel('Дубль', LEADER, T1),
+    );
+    stand.seedOther({ uuid: b, name: 'Б', at: T0 + 1 }, (p) =>
+      p.stop('Нет денег', LEADER, T1),
+    );
+    stand.seedOther({ uuid: c, name: 'В', at: T0 + 2 }, (p) =>
+      p.complete(LEADER, T1, 'Сайт открыт'),
+    );
+
+    const seen = expectOk(await list()).map((one) => [one.state, one.closed]);
+    const head = { by: leader, at: T1 };
+    expect(seen).toStrictEqual([
+      [
+        'stopped',
+        { ...head, cancelled: true, reason: { text: 'Дубль', at: T1 } },
+      ],
+      ['stopped', { ...head, reason: { text: 'Нет денег', at: T1 } }],
+      ['completed', { ...head, words: { text: 'Сайт открыт', at: T1 } }],
+    ]);
+  });
+
   it('добавил мелочь, убрал трудное, закрыл выполненным — в списке это видно', async () => {
     stand.seed('submitted');
     const hard = { name: 'Трудное', result: 'Р', check: 'П' };

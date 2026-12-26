@@ -10,7 +10,7 @@
 
 ## Связи
 
-- ← Работает с агрегатом: [Принять стадию](acceptStage.md), [Добавить стадию](addStage.md), [Назвать, сменить или снять принимающего](assignAcceptor.md), [Сменить руководителя цели](assignManager.md), [Изменить проект](changeProject.md), [Изменить стадию](changeStage.md), [Закрыть проект выполненным](completeProject.md), [Исправить свои слова](correctWords.md), [Завести проект](createProject.md), [Проект](getProject.md), [Открытые проекты](listOpenProjects.md), [Проекты компании](listProjects.md), [Перенести срок стадии](moveStageDue.md), [Убрать стадию](removeStage.md), [Вернуть стадию](returnStage.md), [Разделить стадию](splitStage.md), [Начать стадию](startStage.md), [Остановить проект](stopProject.md), [Сдать стадию](submitStage.md), [Передать цель](transferProject.md)
+- ← Работает с агрегатом: [Принять стадию](acceptStage.md), [Добавить стадию](addStage.md), [Назвать, сменить или снять принимающего](assignAcceptor.md), [Сменить руководителя цели](assignManager.md), [Отменить проект](cancelProject.md), [Изменить проект](changeProject.md), [Изменить стадию](changeStage.md), [Закрыть проект выполненным](completeProject.md), [Исправить свои слова](correctWords.md), [Завести проект](createProject.md), [Проект](getProject.md), [Открытые проекты](listOpenProjects.md), [Проекты компании](listProjects.md), [Перенести срок стадии](moveStageDue.md), [Убрать стадию](removeStage.md), [Вернуть стадию](returnStage.md), [Разделить стадию](splitStage.md), [Начать стадию](startStage.md), [Остановить проект](stopProject.md), [Сдать стадию](submitStage.md), [Передать цель](transferProject.md)
 
 ## Состав
 
@@ -55,8 +55,8 @@
 | `due` | string (date) | нет | Срок, день в виде ГГГГ-ММ-ДД; нет — не назван |
 | `firstDue` | string (date) | нет | Первый названный срок проекта: остаётся, даже когда срок сняли; нет — не называли |
 | `dueMoves` | integer | да | Переносы срока проекта; назвать впервые — не перенос |
-| `state` | "open" \| "completed" \| "stopped" | да | Состояние проекта: открыт, выполнен, остановлен |
-| `closed` | object (поля — в Def, отпечаток cf25) | нет | Кто и когда закрыл; нет — открыт |
+| `state` | "open" \| "completed" \| "stopped" | да | Состояние проекта: открыт, выполнен, остановлен; отменён — остановлен с признаком cancelled |
+| `closed` | object (поля — в Def, отпечаток 1430) | нет | Кто и когда закрыл; нет — открыт |
 | `stages` | object[] (поля — в Def, отпечаток 7d94) | да | План: стадии в том порядке, в котором их делают |
 | `dropped` | object[] (поля — в Def, отпечаток 2a38) | да | Убранные и разделённые стадии, в порядке ухода из плана |
 | `stageDueMoves` | integer | да | Переносы срока у всех стадий, и у ушедших |

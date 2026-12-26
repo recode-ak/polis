@@ -221,6 +221,22 @@ describe('GetProjectUc', () => {
     });
   });
 
+  it('отменённое и закрытое словами: признак и что приняли', async () => {
+    stand.seed();
+    stand.given((p) => p.cancel('Дубль', LEADER, T1));
+    expect(expectOk(await get())).toMatchObject({ state: 'stopped' });
+    expect(expectOk(await get()).closed).toStrictEqual({
+      ...{ by: leader, at: T1, cancelled: true },
+      reason: { text: 'Дубль', at: T1 },
+    });
+
+    stand.seed('accepted');
+    stand.given((p) => p.complete(LEADER, T1, 'Сайт открыт'));
+    expect(expectOk(await get()).closed).toStrictEqual({
+      ...{ by: leader, at: T1, words: { text: 'Сайт открыт', at: T1 } },
+    });
+  });
+
   it('руководитель проекта вышел из компании — это видно', async () => {
     stand.seed();
     stand.members(LEADER);

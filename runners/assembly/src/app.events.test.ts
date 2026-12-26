@@ -240,7 +240,14 @@ describe('App: файл событий', () => {
     );
     expect(stopped).toEqual(['projects.project.stopped']);
 
-    const apart = ['createProject', 'transferProject', 'stopProject'];
+    const twin = { projectId: await start(polisId, 'Дубль'), reason };
+    const cancelled = await added(async () =>
+      expectOk(await run(ProjectsModuleDef, 'cancelProject', twin)),
+    );
+    expect(cancelled).toEqual(['projects.project.stopped']);
+
+    const ends = ['stopProject', 'cancelProject'];
+    const apart = ['createProject', 'transferProject', ...ends];
     const tried = new Set([...apart, ...PROJECT_STEPS.map(([uc]) => uc)]);
     expect(tried).toEqual(new Set(actionsOf(ProjectsModuleDef)));
   });

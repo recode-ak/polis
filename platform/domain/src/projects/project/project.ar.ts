@@ -44,7 +44,7 @@ export const ProjectArDef = AggregateDef.define({
 
 type ProjectEvent = EventsOf<typeof ProjectArDef>;
 
-/** Проект выполнен или остановлен: он больше не меняется. */
+/** Проект выполнен, остановлен или отменён: он больше не меняется. */
 type ClosedError = ErrorOf<typeof ProjectErrors.CLOSED>;
 
 /** Ход не по порядку: стадии нет или она не в том состоянии. */
@@ -82,7 +82,10 @@ const isReasonMissing = (
 const openOf = (project: ProjectState): Result<ProjectState, ClosedError> =>
   project.state === 'open'
     ? ok(project)
-    : ProjectErrors.CLOSED.err({ state: project.state });
+    : ProjectErrors.CLOSED.err({
+        state: project.state,
+        ...(project.closed?.cancelled && { cancelled: true }),
+      });
 
 /** Стадия плана, если она в одном из состояний, где действие возможно. */
 function stageOf(
@@ -317,10 +320,11 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     });
   }
 
-  /** Выполнен: в плане есть стадии, и приняты все. */
+  /** Выполнен: приняты все стадии; нет ни одной — словами, что приняли. */
   complete(
     by: string,
     at: Timestamp,
+    words?: string,
   ): Result<
     void,
     ClosedError | ErrorOf<typeof ProjectErrors.STAGES_NOT_ACCEPTED>
@@ -329,29 +333,29 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       const open = openOf(draft);
       if (!open.ok) return open;
       const { accepted, total } = new ProjectPlan(draft).progress();
-      if (total === 0 || accepted < total) {
+      const isUnsaid = total === 0 && words === undefined;
+      if (isUnsaid || accepted < total) {
         return ProjectErrors.STAGES_NOT_ACCEPTED.err({ accepted, total });
       }
       const said = nextRecord(draft, by, at);
       draft.state = 'completed';
-      draft.closed = { record: said.no, by, at };
-      emit(ProjectEvents.completed.make(said));
+      draft.closed = {
+        ...{ record: said.no, by, at },
+        ...(words !== undefined && { words: { text: words, at } }),
+      };
+      emit(ProjectEvents.completed.make({ ...said, words }));
       return ok();
     });
   }
 
   /** Остановлен, сколько бы стадий ни приняли: принятое остаётся видно. */
   stop(reason: string, by: string, at: Timestamp): Result<void, ClosedError> {
-    return this.change(at, (draft, emit) => {
-      const open = openOf(draft);
-      if (!open.ok) return open;
-      const said = nextRecord(draft, by, at);
-      const why = { text: reason, at };
-      draft.state = 'stopped';
-      draft.closed = { record: said.no, by, at, reason: why };
-      emit(ProjectEvents.stopped.make({ ...said, reason }));
-      return ok();
-    });
+    return this.halt(reason, by, at, {});
+  }
+
+  /** Отменён — остановлен с признаком: прежний тег четвёртого состояния не знает. */
+  cancel(reason: string, by: string, at: Timestamp): Result<void, ClosedError> {
+    return this.halt(reason, by, at, { cancelled: true });
   }
 
   /** Новая стадия плана; возвращает её номер: он дан раз и навсегда. */
@@ -626,6 +630,25 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     return [managerId, acceptorId, closed?.by, ...people].filter(
       (id) => id !== undefined,
     );
+  }
+
+  /** Закрыт с причиной, а не выполнен; признак — только у отменённого. */
+  private halt(
+    reason: string,
+    by: string,
+    at: Timestamp,
+    mark: { readonly cancelled?: true },
+  ): Result<void, ClosedError> {
+    return this.change(at, (draft, emit) => {
+      const open = openOf(draft);
+      if (!open.ok) return open;
+      const said = nextRecord(draft, by, at);
+      const why = { text: reason, at };
+      draft.state = 'stopped';
+      draft.closed = { record: said.no, by, at, ...mark, reason: why };
+      emit(ProjectEvents.stopped.make({ ...said, ...mark, reason }));
+      return ok();
+    });
   }
 
   /** Что говорят и список, и сам проект. */

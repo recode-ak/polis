@@ -137,18 +137,29 @@ export const WordsFields = {
   record: F.int('Номер записи, чьи слова исправлены'),
   field: F.picklist(
     ['reason', 'ready', 'where', 'words'],
-    'Какие слова записи: причина, что готово, где посмотреть, слова приёмки или возврата',
+    'Какие слова записи: причина, что готово, где посмотреть, слова приёмки, возврата или закрытия выполненным',
   ),
   text: TextFields.block('Новые слова'),
 };
 
 export type WordsField = v.InferOutput<typeof WordsFields.field>;
 
-/** Открыт ли проект и чем закончен. */
+/** Открыт ли проект и чем закончен; четвёртого прежний тег не прочтёт. */
 export const ProjectStanding = F.picklist(
   ['open', 'completed', 'stopped'],
-  'Состояние проекта: открыт, выполнен, остановлен',
+  'Состояние проекта: открыт, выполнен, остановлен; отменён — остановлен с признаком cancelled',
 );
+
+/** Чем закрыли проект — для хранения, событий, ответов и отказов. */
+export const ClosingFields = {
+  cancelled: v.pipe(
+    v.optional(F.boolean('Проект отменён')),
+    v.description(
+      'Да — отменён: передумали или завели по ошибке; нет — не отменяли',
+    ),
+  ),
+  words: TextFields.block('Что приняли'),
+};
 
 /** Состояние стадии плана. */
 export const StageState = F.picklist(
@@ -343,7 +354,12 @@ export const ProjectState = v.pipe(
           ...said,
           reason: v.pipe(
             v.optional(words(reason, 'Причина')),
-            v.description('Почему остановили; нет — выполнен'),
+            v.description('Почему остановили или отменили; нет — выполнен'),
+          ),
+          cancelled: ClosingFields.cancelled,
+          words: v.pipe(
+            v.optional(words(ClosingFields.words, 'Что приняли')),
+            v.description('Слова выполненного; нет — не назвали'),
           ),
         }),
       ),
@@ -386,6 +402,8 @@ export const ProjectInputFields = {
   newCustomer: TextLimits.line(ProjectFields.newCustomer),
   reason: TextLimits.block(ProjectFields.reason),
   changeReason: TextLimits.block(ProjectFields.changeReason),
+  /** Что приняли, закрывая выполненным. */
+  words: TextLimits.block(ClosingFields.words),
 };
 
 /** Тексты стадии на входе действий. */

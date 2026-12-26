@@ -2,6 +2,7 @@ import { PersonVo, wordsVo } from '@polis/kernel';
 import { F } from 'dmg-core';
 import * as v from 'valibot';
 import {
+  ClosingFields,
   ProjectFields,
   ProjectStanding,
   ProjectState,
@@ -13,7 +14,14 @@ const ClosingVo = v.object({
   at: F.timestamp('закрытия'),
   reason: v.pipe(
     v.optional(wordsVo(ProjectFields.reason, 'Почему остановили')),
-    v.description('Почему остановили; нет — проект выполнен'),
+    v.description('Почему остановили или отменили; нет — проект выполнен'),
+  ),
+  cancelled: ClosingFields.cancelled,
+  words: v.pipe(
+    v.optional(wordsVo(ClosingFields.words, 'Что приняли')),
+    v.description(
+      'Что приняли, закрывая выполненным; нет — не назвали или проект остановлен',
+    ),
   ),
 });
 

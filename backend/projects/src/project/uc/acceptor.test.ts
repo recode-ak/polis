@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import { GetParticipantsUcDef } from '@polis/domain/polis/contract';
 import { CoreErrors } from 'dmg-core';
-import { expectErr, expectOk, TEST_TRACE } from 'dmg-core/testing';
+import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { createProjectsModule } from '../../projects.module';
 import {
   as,
@@ -94,6 +94,26 @@ describe.each(ACTIONS)('%s: принимающий назван', (uc, reached, 
     );
     expectErr(await act(uc, input, GULNARA), 'SERVER_INTERNAL');
     stand.expectNothingWritten();
+  });
+});
+
+describe('стадий нет, принимающий назван', () => {
+  it('закрывает словами он: организатору — отказ права', async () => {
+    stand.seedOther({}, (p) =>
+      p.assignAcceptor({ acceptorId: GULNARA, reason }, LEADER, T0),
+    );
+    stand.participants({ [POLIS]: [GULNARA] });
+    const input = { projectId: testUuid('other-project'), words: 'Удобно' };
+
+    const denied = await act('completeProject', input, LEADER);
+    const { payload } = expectErr(denied, 'ACCESS_DENIED');
+    expect(payload).toMatchObject({ rule: 'isAcceptor' });
+    stand.expectNothingWritten();
+
+    expectOk(await act('completeProject', input, GULNARA));
+    expect(stand.recorded().at(-1)).toMatchObject({
+      ...{ by: GULNARA, words: 'Удобно' },
+    });
   });
 });
 

@@ -30,6 +30,8 @@ const TEXTS: Readonly<Record<string, number>> = {
   'assignManager.reason': BLOCK,
   'assignAcceptor.reason': BLOCK,
   'stopProject.reason': BLOCK,
+  'cancelProject.reason': BLOCK,
+  'completeProject.words': BLOCK,
   'transferProject.reason': BLOCK,
   'addStage.name': LINE,
   'addStage.result': BLOCK,

@@ -187,8 +187,14 @@ const PROJECT: Record<keyof typeof ProjectEvents, Case> = {
     stored: { stage, words: 'Нет цен' },
     shown: { stage, words: said('Нет цен') },
   },
-  completed: { stored: {} },
-  stopped: { stored: why, shown: whyShown },
+  completed: {
+    stored: { words: 'Сайт открыт' },
+    shown: { words: said('Сайт открыт') },
+  },
+  stopped: {
+    stored: { ...why, cancelled: true },
+    shown: { ...whyShown, cancelled: true },
+  },
   wordsCorrected: {
     stored: { record: 2, field: 'ready', text: 'Б', was: { text: 'А' } },
   },
@@ -222,6 +228,21 @@ describe('GetHistoryUc', () => {
 
       expect(record).toMatchObject(head);
       expect(record?.by).toBeUndefined();
+    },
+  );
+
+  it.each([
+    ['completed', {}, {}],
+    ['stopped', why, whyShown],
+  ] as const)(
+    '%s без слов или признака отмены — полей нет, и у прежних записей',
+    async (kind, stored, shown) => {
+      const head = { kind, no: 7, at: T1 };
+      records = [{ object: 'project', ...head, by: LEADER, ...stored }];
+      expect(await answer()).toStrictEqual({
+        object: 'project',
+        records: [{ ...head, by: leader, ...shown }],
+      });
     },
   );
 

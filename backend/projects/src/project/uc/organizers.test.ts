@@ -31,6 +31,7 @@ const INPUTS: Readonly<Record<string, readonly [Reached, object]>> = {
   assignAcceptor: ['next', { projectId: PROJECT, acceptorId: MARAT, reason }],
   completeProject: ['accepted', { projectId: PROJECT }],
   stopProject: ['next', { projectId: PROJECT, reason }],
+  cancelProject: ['next', { projectId: PROJECT, reason }],
   acceptStage: ['submitted', { ...first, words: 'Да', basis: 'own' }],
   returnStage: ['submitted', { ...first, words: 'Нет цен' }],
   changeProject: ['next', { projectId: PROJECT, name: 'Полис', reason }],

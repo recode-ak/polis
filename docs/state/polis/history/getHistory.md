@@ -44,4 +44,4 @@
 | Поле | Тип | Обязательное | Описание |
 |---|---|---|---|
 | `object` | "project" | да | История проекта |
-| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток a8ef) | да | Записи по порядку; номера — из полной истории |
+| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток 320b) | да | Записи по порядку; номера — из полной истории |

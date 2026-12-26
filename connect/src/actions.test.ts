@@ -218,6 +218,18 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
     await go(course(site));
     const till = await create('Касса');
     await go([[ANNA, 'projects.stopProject', { projectId: till, reason }]]);
+    const twin = await create('Витрина');
+    await go([[ANNA, 'projects.cancelProject', { projectId: twin, reason }]]);
+    const talk = await create('Опрос');
+    const words = 'Ответили все';
+    await go([
+      [ANNA, 'projects.completeProject', { projectId: talk, words }],
+      [
+        ANNA,
+        'projects.correctWords',
+        { projectId: talk, record: 2, field: 'words', text: 'Ответили 12' },
+      ],
+    ]);
     await go(partings(polisId));
     await go(participation(polisId));
 
@@ -295,6 +307,33 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
       reason: { text: 'Добавили оплату', previous: [{ text: reason }] },
       was: { due: null },
     });
+    const last = async (projectId: string, no = 1) =>
+      expectOk(await app.history(projectId)).records[no];
+    expect(await last(till)).not.toHaveProperty('cancelled');
+    expect(await last(twin)).toMatchObject({
+      ...{ kind: 'stopped', cancelled: true, reason: { text: reason } },
+    });
+    expect(await last(talk)).toMatchObject({
+      kind: 'completed',
+      words: { text: 'Ответили 12', previous: [{ text: words }] },
+    });
+    const listed = await app.ask('projects', 'listProjects', { polisId }, ANNA);
+    expect(expectOk(listed as Result<unknown, DomainError>)).toMatchObject([
+      { projectId: site, state: 'completed' },
+      { projectId: till, state: 'stopped', closed: { reason: {} } },
+      { projectId: twin, state: 'stopped', closed: { cancelled: true } },
+      {
+        ...{ projectId: talk, state: 'completed' },
+        closed: { words: { text: 'Ответили 12' } },
+      },
+    ]);
+    const again = { projectId: twin, reason };
+    const res = await app[how]('projects', 'cancelProject', again, ANNA);
+    const { payload } = expectErr(
+      res as Result<unknown, DomainError>,
+      'PROJECT_CLOSED',
+    );
+    expect(payload).toMatchObject({ state: 'stopped', cancelled: true });
     // События между приложениями не ходят: и в памяти тоже.
     expect(app.published).toEqual([]);
     expect(app.logs).toEqual([]);

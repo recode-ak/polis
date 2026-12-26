@@ -10,13 +10,13 @@ import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
-import { ProjectState } from '../project.state';
+import { ProjectInputFields, ProjectState } from '../project.state';
 
 const COMPLETE_PROJECT = {
   name: 'completeProject',
   label: 'Закрыть проект выполненным',
   description:
-    'Закрывает проект насовсем, когда в плане есть стадии и приняты все; убранные и разделённые видны рядом. Назван принимающий — закрывает только он, не назван — организатор. Открыть снова нельзя: после закрытия исправляют только слова записей. Имя остаётся за проектом. День и автор видны всем и остаются в истории.',
+    'Закрывает проект насовсем, когда приняты все стадии плана; убранные и разделённые видны рядом. Стадий в плане нет — нужны слова, что приняли, words; есть — слова по желанию. Не назвал их сразу — позже не добавить. Назван принимающий — закрывает только он, не назван — организатор. Открыть снова нельзя: после закрытия исправляют только слова записей. Имя остаётся за проектом. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
   type: 'command',
   aggregate: ProjectArDef,
   callers: ['user', 'system'],
@@ -24,6 +24,10 @@ const COMPLETE_PROJECT = {
   policy: ProjectPolicy.rules.canAccept,
   input: actionInput({
     projectId: ProjectState.entries.uuid,
+    words: v.pipe(
+      v.optional(ProjectInputFields.words),
+      v.description('Что приняли; нет — не назвали, без стадий так нельзя'),
+    ),
   }),
   output: v.object({}),
   errors: [

@@ -19,6 +19,10 @@ import {
   ExternalAssignManagerUcDef,
 } from './project/uc/assign-manager.uc';
 import {
+  CancelProjectUcDef,
+  ExternalCancelProjectUcDef,
+} from './project/uc/cancel-project.uc';
+import {
   ChangeProjectUcDef,
   ExternalChangeProjectUcDef,
 } from './project/uc/change-project.uc';
@@ -97,6 +101,7 @@ export const ProjectsModuleDef = ModuleDef.define({
     TransferProjectUcDef,
     CompleteProjectUcDef,
     StopProjectUcDef,
+    CancelProjectUcDef,
     AddStageUcDef,
     StartStageUcDef,
     SubmitStageUcDef,
@@ -139,6 +144,7 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
     ExternalAssignAcceptorUcDef,
     ExternalCompleteProjectUcDef,
     ExternalStopProjectUcDef,
+    ExternalCancelProjectUcDef,
     ExternalAddStageUcDef,
     ExternalStartStageUcDef,
     ExternalSubmitStageUcDef,
