@@ -136,6 +136,13 @@ const steps = (school: string): Step[] => {
       'POLIS_OUTCOME_SAME',
     ],
     [VERA, 'polis.closeEnrollment', of, 'POLIS_ENROLLMENT_CLOSED'],
+    // Сняла себя — права повторить уже нет.
+    [
+      ANNA,
+      'polis.removeOrganizer',
+      { ...inna, personId: ANNA },
+      'ACCESS_DENIED',
+    ],
     [ANNA, 'polis.leavePolis', of, 'ACCESS_DENIED'],
     [
       ANNA,

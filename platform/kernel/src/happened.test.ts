@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import * as v from 'valibot';
 import {
+  dayOf,
   HappenedVo,
   ImportedInput,
   LateInput,
@@ -45,5 +46,18 @@ describe('день события на входе', () => {
 
   it('в хранении поле другой версии — отказ, а не тихое стирание', () => {
     expect(v.is(HappenedVo, { day, author: 'x' })).toBe(false);
+  });
+});
+
+describe('dayOf', () => {
+  // 20:00 UTC — в Астане уже 15 мая.
+  const at = Date.UTC(2025, 4, 14, 20);
+
+  it('не назван — день записи по UTC, а не по местному поясу', () => {
+    expect(dayOf({ at })).toBe('2025-05-14');
+  });
+
+  it('назван — он', () => {
+    expect(dayOf({ at, happened: { day: '2025-05-01' } })).toBe('2025-05-01');
   });
 });

@@ -25,9 +25,9 @@
 | `foundPolis` | организатор родителя | `POLIS_ID_TAKEN` |
 | `renamePolis`, `describePolis`, `setVoicePath` | организатор | `POLIS_NAME_SAME`, `POLIS_DESCRIPTION_SAME`, `POLIS_VOICE_PATH_SAME` |
 | `acceptMember` | организатор | `POLIS_ALREADY_MEMBER` |
-| `excludeMember` | организатор | `POLIS_NOT_MEMBER` |
+| `excludeMember` | организатор | `POLIS_NOT_MEMBER`; исключил сам себя — `ACCESS_DENIED`, проверь `members` в `getPolis` |
 | `grantVoice`, `revokeVoice` | организатор | `POLIS_VOICE_ALREADY`, `POLIS_VOICE_ABSENT` |
-| `addOrganizer`, `removeOrganizer` | организатор | `POLIS_ORGANIZER_ALREADY`, `POLIS_ORGANIZER_ABSENT` |
+| `addOrganizer`, `removeOrganizer` | организатор | `POLIS_ORGANIZER_ALREADY`, `POLIS_ORGANIZER_ABSENT`; снял сам себя — `ACCESS_DENIED`, проверь `organizerSince` в `members` |
 | `changeLeader` | организатор | `POLIS_LEADER_SAME` |
 | `enterPolis` | организатор родителя | `POLIS_ORGANIZER_ALREADY` |
 | `openEnrollment`, `closeEnrollment` | организатор | `POLIS_ENROLLMENT_OPEN`, `POLIS_ENROLLMENT_CLOSED` |
