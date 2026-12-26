@@ -97,6 +97,26 @@ describe.each(ACTIONS)('%s: принимающий назван', (uc, reached, 
   });
 });
 
+describe.each(['stopProject', 'cancelProject'])(
+  '%s: принимающий назван',
+  (uc) => {
+    it('решает по-прежнему организатор, а не он', async () => {
+      stand.seed('submitted');
+      name();
+      stand.participants({ [POLIS]: [GULNARA] });
+      const input = { projectId: PROJECT, reason: 'Передумали' };
+
+      const denied = await act(uc, input, GULNARA);
+      const { payload } = expectErr(denied, 'ACCESS_DENIED');
+      expect(payload).toMatchObject({ rule: 'canOrganize' });
+      stand.expectNothingWritten();
+
+      expectOk(await act(uc, input, LEADER));
+      expect(stand.recorded().at(-1)?.by).toBe(LEADER);
+    });
+  },
+);
+
 describe('стадий нет, принимающий назван', () => {
   it('закрывает словами он: организатору — отказ права', async () => {
     stand.seedOther({}, (p) =>

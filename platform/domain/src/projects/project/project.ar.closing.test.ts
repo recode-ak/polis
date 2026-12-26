@@ -107,8 +107,9 @@ describe('ProjectAr.complete', () => {
     expectUntouched(half, 6);
   });
 
-  it('отказ «приняты не все» называет выход и там, где стадий нет', () => {
-    const { description } = ProjectErrors.STAGES_NOT_ACCEPTED;
+  it('отказ «выполненным не закрыть» называет выход и там, где стадий нет', () => {
+    const { label, description } = ProjectErrors.STAGES_NOT_ACCEPTED;
+    expect(label).toContain('не сказано, что приняли');
     for (const way of ['words', 'stopProject', 'cancelProject', 'total: 0']) {
       expect(description).toContain(way);
     }
