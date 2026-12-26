@@ -104,7 +104,10 @@ const res = await this.call(AssignAcceptorUcDef, said, caller, trace);
 | `acceptStage` | `PROJECT_STAGE_WRONG_STATE` со `state: 'accepted'`; кто принял — в `getProject` |
 | `completeProject` | `PROJECT_CLOSED` со `state: 'completed'` |
 
-- **Не «уже так»,** ничего не записано: `PROJECT_ACCEPTOR_NOT_IN_POLIS` — человек не организатор и не участник, сначала `addParticipant`; `PROJECT_ACCEPTOR_DECIDES` — принимающий назван, `basis: 'customer'` не годится, повтори с `own`; `PROJECT_CUSTOMER_ABSENT` — у дела нет заказчика; `PROJECT_CLOSED` у `assignAcceptor` — дело закрыто; `ACCESS_DENIED` — решает другой. Сменили принимающего между попытками — прежний на повтор получит `ACCESS_DENIED`, даже если первая записалась: перечитай.
+- **Не «уже так»,** этот вызов ничего не записал: `PROJECT_ACCEPTOR_NOT_IN_POLIS` — человек не организатор и не участник: постороннего — `addParticipant`, члена — `addOrganizer`, без голоса — сначала `grantVoice`; `PROJECT_ACCEPTOR_DECIDES` — принимающий назван, `basis: 'customer'` не годится, повтори с `own`; `PROJECT_CUSTOMER_ABSENT` — у дела нет заказчика; `PROJECT_CLOSED` у `assignAcceptor` — дело закрыто; `ACCESS_DENIED` — решает другой или принимать некому.
+- **Отказ на повтор не значит, что не записалась первая попытка.** Между ними могло смениться многое, и тогда перечитай `getProject` и реши по нему:
+  - `ACCESS_DENIED` у `acceptStage`, `returnStage`, `completeProject` — принимающего сменили, он ушёл из полиса или принят в члены;
+  - `PROJECT_ACCEPTOR_NOT_IN_POLIS` у `assignAcceptor` — названный ушёл или принят в члены; `PROJECT_CLOSED` — дело закрыли. Кого называли, говорит `acceptor`, а сменили и его — история.
 - **`returnStage` вслепую не повторяй:** `state: 'started'` значит, что стадия идёт, — вернули её сейчас или ещё не сдавали, скажет `getProject`; а сдали заново — повтор вернёт и новую сдачу.
 - **Со слов заказчика** принимает и возвращает организатор, пока принимающий не назван: `basis: 'customer'` и, по желанию, `saidBy` — чьи слова. `saidBy` без `customer` — `INPUT_VALIDATION`. У `returnStage` `basis` необязателен.
 - **Ушёл из полиса или принят в члены, но не организатор,** — `ACCESS_DENIED` всем, и ему: организатор называет другого или снимает. Молчит — сданное ждёт, само не принимается.
