@@ -17,6 +17,7 @@ const {
   ownPolisHere,
   ownPolisIsProject,
   polisOpen,
+  sentByPolisOwner,
 } = ProjectRules.rules;
 
 const project = (name: string) =>
@@ -271,5 +272,25 @@ describe('ProjectRules.insideClosed', () => {
       projects: [{ projectId: owning.uuid, name: 'Заказ' }],
       polises: [{ polisId: testUuid('Без дела'), name: 'Без дела' }],
     });
+  });
+});
+
+describe('ProjectRules.sentByPolisOwner', () => {
+  const ownerApp = 'open-school';
+
+  it('хозяин не назван, пишет он сам или команда polis — можно', () => {
+    expectOk(sentByPolisOwner.check({ sender: {} }));
+    expectOk(sentByPolisOwner.check({ sender: { app: 'shop' } }));
+    expectOk(sentByPolisOwner.check({ sender: { ownerApp, app: ownerApp } }));
+    expectOk(sentByPolisOwner.check({ sender: { ownerApp, app: 'cli' } }));
+  });
+
+  it('другое приложение и безымянное — POLIS_OWNER_APP_OTHER', () => {
+    for (const sender of [{ ownerApp, app: 'shop' }, { ownerApp }]) {
+      const res = sentByPolisOwner.check({ sender });
+      expect(expectErr(res, 'POLIS_OWNER_APP_OTHER').payload).toEqual({
+        ownerApp,
+      });
+    }
   });
 });

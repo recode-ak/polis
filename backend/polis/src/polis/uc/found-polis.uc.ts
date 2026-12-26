@@ -14,15 +14,15 @@ import {
   UseCaseFromDef,
 } from 'dmg-core/app';
 import type { PolisDeps } from '../../polis.module';
+import type { LedPolis } from '../led-polis';
 
 type Input = ParsedInputOf<typeof FoundPolisUcDef>;
 
 /**
- * Контекст права `canOrganize` и правил `idFree`, `placeAllowed`, `nameFree`:
+ * Контекст права `canOrganize` и правил `idFree`, `sentByOwner`, `placeAllowed`, `nameFree`:
  * `polis` — родитель, `others` — те, кто уже стоит внутри него.
  */
-type Loaded = {
-  readonly polis: PolisAr;
+type Loaded = LedPolis & {
   /** Id от приложения: сверяют его со всеми полисами. */
   readonly id: string | undefined;
   readonly all: readonly PolisAr[];
@@ -50,12 +50,24 @@ export class FoundPolisUc extends UseCaseFromDef<
     super(FoundPolisUcDef, deps, module);
   }
 
-  protected async load({ parentId, polisId, kind, name }: Input) {
+  protected async load(
+    { parentId, polisId, kind, name }: Input,
+    _caller: Caller<Identified>,
+    trace: Trace,
+  ) {
     const all = await this.resolve.polisRepo.findAll();
     const polis = all.find(({ uuid }) => uuid === parentId);
     if (!polis) return PolisErrors.NOT_FOUND.err({ polisId: parentId });
     const others = all.filter((other) => other.parentId === parentId);
-    return ok({ polis, id: polisId, all, kind, name, others });
+    return ok({
+      polis,
+      app: trace.channel?.name,
+      id: polisId,
+      all,
+      kind,
+      name,
+      others,
+    });
   }
 
   protected override async fetch(

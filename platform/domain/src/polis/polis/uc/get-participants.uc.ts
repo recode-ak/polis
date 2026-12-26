@@ -41,7 +41,7 @@ const GET_PARTICIPANTS = {
                 came: v.pipe(
                   step(
                     'прихода',
-                    'joined — вступил сам, added — добавил организатор',
+                    'joined — вступил сам, added — добавили: организатор или приложение-хозяин',
                   ),
                   v.description('Начало периода'),
                 ),
@@ -49,7 +49,7 @@ const GET_PARTICIPANTS = {
                   v.optional(
                     step(
                       'конца',
-                      'left — ушёл сам, ended — прекратил организатор, accepted — принят в члены',
+                      'left — ушёл сам, ended — прекратили: организатор или приложение-хозяин, accepted — принят в члены',
                     ),
                   ),
                   v.description('Конец периода; нет — участник сейчас'),
@@ -63,7 +63,16 @@ const GET_PARTICIPANTS = {
               v.object({
                 text: PolisFields.outcome,
                 at: F.timestamp('итога'),
-                by: PersonVo,
+                by: v.pipe(
+                  v.optional(PersonVo),
+                  v.description('Кто назвал; нет — приложение `app`'),
+                ),
+                app: v.pipe(
+                  v.optional(v.string()),
+                  v.description(
+                    'Приложение, назвавшее итог само; нет — назвал человек',
+                  ),
+                ),
               }),
             ),
             v.description('Итог сейчас: слова, день и автор; нет — не назван'),

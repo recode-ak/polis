@@ -43,7 +43,7 @@ export const PolisFields = {
 export const OwnerAppText = v.pipe(
   v.optional(PolisFields.ownerApp),
   v.description(
-    'Приложение, которое ведёт полис, — имя из listApps; прав не даёт. Нет — не назван: от родителя он не переходит',
+    'Приложение, которое ведёт полис, — имя из listApps: меняют полис и его дела только из него. Нет — не назван, меняют из любого: от родителя хозяин не переходит',
   ),
 );
 
@@ -51,7 +51,7 @@ export const OwnerAppText = v.pipe(
 export const EnrollmentOpen = v.pipe(
   v.optional(F.boolean('Набор открыт')),
   v.description(
-    'Набор открыт: в участники вступают сами; нет — закрыт, добавляет организатор',
+    'Набор открыт: в участники вступают сами; нет — закрыт, добавляет организатор или приложение-хозяин',
   ),
 );
 
@@ -124,10 +124,17 @@ const ParticipantVo = v.strictObject({
       v.strictObject({
         text: PolisFields.outcome,
         at: F.timestamp('итога'),
-        by: F.uuid('назвавшего итог'),
+        by: v.pipe(
+          v.optional(F.uuid('назвавшего итог')),
+          v.description('Нет — итог назвало приложение'),
+        ),
+        app: v.pipe(
+          v.optional(F.string('Приложение, назвавшее итог')),
+          v.description('Нет — итог назвал человек'),
+        ),
       }),
     ),
-    v.description('Итог сейчас; нет — не назван'),
+    v.description('Итог сейчас, автор — `by` или `app`; нет — не назван'),
   ),
 });
 

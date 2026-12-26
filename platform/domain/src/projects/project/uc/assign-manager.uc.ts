@@ -23,7 +23,11 @@ const ASSIGN_MANAGER = {
   callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canOrganize,
-  rules: [ProjectRules.rules.noOwnPolis, ProjectRules.rules.managerIsMember],
+  rules: [
+    ProjectRules.rules.sentByPolisOwner,
+    ProjectRules.rules.noOwnPolis,
+    ProjectRules.rules.managerIsMember,
+  ],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     managerId: ProjectFields.managerId,
@@ -33,6 +37,7 @@ const ASSIGN_MANAGER = {
   errors: [
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
+    PolisErrors.OWNER_APP_OTHER,
     ProjectErrors.HAS_OWN_POLIS,
     ProjectErrors.CLOSED,
     ProjectErrors.MANAGER_NOT_MEMBER,

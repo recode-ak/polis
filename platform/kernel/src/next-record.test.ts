@@ -12,3 +12,10 @@ it('номер — следующий за последним, и у запис�
   ]);
   expect(object).toEqual({ name: 'u7', lastRecord: 6 });
 });
+
+it('записало приложение само — app вместо by', () => {
+  const said = nextRecord({ lastRecord: 0 }, { app: 'open-school' }, 10);
+
+  expect(said).toEqual({ no: 1, at: 10, app: 'open-school' });
+  expect(said).not.toHaveProperty('by');
+});

@@ -27,6 +27,7 @@ const FOUND_POLIS = {
   policy: PolisPolicy.rules.canOrganize,
   rules: [
     PolisRules.rules.idFree,
+    PolisRules.rules.sentByOwner,
     PolisRules.rules.parentOpen,
     PolisRules.rules.placeAllowed,
     PolisRules.rules.nameFree,
@@ -46,6 +47,7 @@ const FOUND_POLIS = {
   output: v.object({ polisId: PolisState.entries.uuid }),
   errors: [
     PolisErrors.NOT_FOUND,
+    PolisErrors.OWNER_APP_OTHER,
     PolisErrors.ID_TAKEN,
     PolisErrors.CLOSED,
     PolisErrors.PLACE_FORBIDDEN,

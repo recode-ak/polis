@@ -1,3 +1,4 @@
+import { isLedFrom } from '@polis/kernel';
 import { DomainRuleDef, ok, type ReadonlyAr, RulesDef } from 'dmg-core';
 import type { PolisAr } from './polis.ar';
 import type { PolisPlace } from './polis.ar.types';
@@ -86,10 +87,36 @@ const personKnown = DomainRuleDef.define({
       : ok(),
 });
 
+/** Полис, который меняют, и откуда. */
+export type SentByCtx = {
+  readonly polis: ReadonlyAr<PolisAr>;
+  /** Имя, которым приложение подписало запрос; нет — не назвалось. */
+  readonly app: string | undefined;
+};
+
+const sentByOwner = DomainRuleDef.define({
+  name: 'sentByOwner',
+  label: 'Меняет приложение-хозяин',
+  description:
+    'Полис меняют только из приложения, которое его ведёт, и командой `polis`; хозяин не назван — из любого.',
+  error: PolisErrors.OWNER_APP_OTHER,
+  check: ({ polis: { ownerApp }, app }: SentByCtx) =>
+    ownerApp === undefined || isLedFrom(ownerApp, app)
+      ? ok()
+      : PolisErrors.OWNER_APP_OTHER.err({ ownerApp }),
+});
+
 export const PolisRules = RulesDef.define({
   name: 'polis',
   label: 'Правила компаний',
   description:
     'Допустимость действий при нынешних компаниях и ответе сервиса людей.',
-  rules: { idFree, nameFree, parentOpen, placeAllowed, personKnown },
+  rules: {
+    idFree,
+    sentByOwner,
+    nameFree,
+    parentOpen,
+    placeAllowed,
+    personKnown,
+  },
 });

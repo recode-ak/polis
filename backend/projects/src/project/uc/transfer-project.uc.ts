@@ -18,7 +18,7 @@ import {
   UseCaseFromDef,
 } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
-import { acceptorsOf } from '../project-access';
+import { acceptorsOf, type ProjectAccess, senderOf } from '../project-access';
 
 type Input = ParsedInputOf<typeof TransferProjectUcDef>;
 
@@ -27,6 +27,8 @@ type Loaded = {
   readonly project: ProjectAr;
   readonly from: Company;
   readonly to: Company;
+  /** Спрашивают хозяина прежнего полиса: новый только принимает. */
+  readonly sender: ProjectAccess['sender'];
   readonly fromName: string;
   readonly toName: string;
 };
@@ -73,6 +75,7 @@ export class TransferProjectUc extends UseCaseFromDef<
       project,
       from: new Company(from.value),
       to: new Company(to.value),
+      sender: senderOf(from.value, trace),
       fromName: from.value.name,
       toName: to.value.name,
     });

@@ -23,7 +23,10 @@ const ASSIGN_ACCEPTOR = {
   callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canOrganize,
-  rules: [ProjectRules.rules.acceptorIsHere],
+  rules: [
+    ProjectRules.rules.sentByPolisOwner,
+    ProjectRules.rules.acceptorIsHere,
+  ],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     acceptorId: ProjectEvents.acceptorAssigned.payload.entries.acceptorId,
@@ -33,6 +36,7 @@ const ASSIGN_ACCEPTOR = {
   errors: [
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
+    PolisErrors.OWNER_APP_OTHER,
     ProjectErrors.ACCEPTOR_NOT_IN_POLIS,
     ProjectErrors.CLOSED,
     ProjectErrors.NOTHING_CHANGED,

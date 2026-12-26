@@ -4,14 +4,15 @@
 
 Вид: UC (`useCase`) · id: `polis/polis/endParticipation` · открыт человеку
 
-Заканчивает период участника с причиной; итог остаётся. Добавить снова можно, это новый период. Причина, день и автор видны всем и остаются в истории.
+Заканчивает период участника с причиной; итог остаётся. Добавить снова можно, это новый период. Причина, день и автор видны всем и остаются в истории. Человека за вызовом нет — это может приложение, которое ведёт полис; автор записи — оно.
 
 Код: `platform/domain/src/polis/polis/uc/end-participation.uc.ts`, `backend/polis/src/polis/uc/end-participation.uc.ts`
 
 ## Связи
 
+- → Проверяет правило: [Меняет приложение-хозяин](polis.md#sentByOwner)
 - → Публикует: [Участие прекращено](events.md#polis/participationEnded)
-- → Отказывает ошибкой: [Полис закрыт](errors.md#polis/POLIS_CLOSED), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Не участник](errors.md#polis/POLIS_NOT_PARTICIPANT), [Этот период уже закончен](errors.md#polis/POLIS_PERIOD_ENDED), [Периода нет](errors.md#polis/POLIS_PERIOD_NOT_FOUND)
+- → Отказывает ошибкой: [Полис закрыт](errors.md#polis/POLIS_CLOSED), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Не участник](errors.md#polis/POLIS_NOT_PARTICIPANT), [Полис ведёт другое приложение](errors.md#polis/POLIS_OWNER_APP_OTHER), [Этот период уже закончен](errors.md#polis/POLIS_PERIOD_ENDED), [Периода нет](errors.md#polis/POLIS_PERIOD_NOT_FOUND)
 - → Работает с агрегатом: [Полис](polis.md)
 
 ## Свойства

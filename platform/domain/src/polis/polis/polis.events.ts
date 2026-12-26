@@ -175,7 +175,7 @@ export const PolisEvents = EventDef.define('polis.polis', {
   enrollmentClosed: {
     label: 'Набор закрыт',
     description:
-      'Сами больше не вступают, добавляет организатор. Нынешние участники остались.',
+      'Сами больше не вступают, добавляет организатор или приложение-хозяин. Нынешние участники остались.',
     payload: v.object(RecordFields),
   },
   participantJoined: {

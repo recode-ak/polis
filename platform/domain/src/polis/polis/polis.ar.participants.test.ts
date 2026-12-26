@@ -392,3 +392,39 @@ describe('PolisAr.correctBasis: причины участия', () => {
     ]);
   });
 });
+
+describe('PolisAr: приложение действует само', () => {
+  const SCHOOL = { app: 'open-school' };
+
+  it('добавило, прекратило, назвало итог — автор записей и итога приложение', () => {
+    const polis = create();
+    const about = { personId: ERMEK, basis: 'по правилам потока' };
+    expectOk(polis.addParticipant({ ...about, periodId: P1 }, SCHOOL, T0));
+    expectOk(polis.endParticipation(about, SCHOOL, T1));
+    const outcome = { ...about, outcome: 'Не закончил' };
+    expectOk(polis.setOutcome(outcome, SCHOOL, T2));
+
+    const [ermek] = polis.participants();
+    expect(ermek?.outcome).toEqual({ text: 'Не закончил', at: T2, ...SCHOOL });
+    const records = said(polis) as object[];
+    expect(records).toEqual([
+      expect.objectContaining({ kind: 'participantAdded', no: 2, ...SCHOOL }),
+      expect.objectContaining({ kind: 'participationEnded', no: 3, ...SCHOOL }),
+      expect.objectContaining({ kind: 'outcomeSet', no: 4, ...SCHOOL }),
+    ]);
+    for (const record of records) expect(record).not.toHaveProperty('by');
+    const restored = PolisAr.restore(polis.snapshot());
+    expect(restored.participants()).toEqual(polis.participants());
+  });
+
+  it('без причины — POLIS_BASIS_REQUIRED раньше прочих отказов; человеку она не нужна', () => {
+    const polis = withTwo();
+    const again = () => polis.addParticipant(add(ERMEK, P1), SCHOOL, T2);
+    refuses(polis, again, 'POLIS_BASIS_REQUIRED');
+    const never = { personId: INNA, outcome: 'Пройден' };
+    const set = () => polis.setOutcome(never, SCHOOL, T2);
+    refuses(polis, set, 'POLIS_BASIS_REQUIRED');
+
+    expectOk(polis.setOutcome({ ...never, personId: ERMEK }, LEADER, T2));
+  });
+});

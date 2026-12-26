@@ -5,7 +5,7 @@ import {
   ProjectAr,
   type ProjectsModuleDef,
 } from '@polis/domain/projects';
-import { type Caller, type Identified, type OutputOf, ok } from 'dmg-core';
+import { type Caller, type Identified, ok } from 'dmg-core';
 import {
   type ParsedInputOf,
   type Trace,
@@ -13,15 +13,13 @@ import {
   UseCaseFromDef,
 } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
+import { type ProjectAccess, senderOf } from '../project-access';
 import { leaderOf } from '../project-manager';
 
 type Input = ParsedInputOf<typeof CreateProjectUcDef>;
 
-/** Контекст права `canOrganize`; `inside` — правилам своего полиса. */
-type Loaded = {
-  readonly company: Company;
-  readonly inside: OutputOf<typeof GetPolisUcDef>['inside'];
-};
+/** Контекст права `canOrganize`; `inside` — правилам своего полиса, `sender` — `sentByPolisOwner`. */
+type Loaded = Pick<ProjectAccess, 'company' | 'inside' | 'sender'>;
 
 /** Контекст правил: id, свой полис, руководитель и имя. */
 type Fetched = {
@@ -56,7 +54,8 @@ export class CreateProjectUc extends UseCaseFromDef<
     const polis = await this.call(GetPolisUcDef, { polisId }, caller, trace);
     if (!polis.ok) return polis;
     const { inside } = polis.value;
-    return ok({ company: new Company(polis.value), inside });
+    const sender = senderOf(polis.value, trace);
+    return ok({ company: new Company(polis.value), inside, sender });
   }
 
   protected override async fetch(input: Input) {

@@ -14,6 +14,7 @@ import {
   type OutputOf,
   ok,
   type Result,
+  Trace,
   UserCaller,
 } from 'dmg-core';
 import { ModuleFacades } from 'dmg-core/app';
@@ -65,11 +66,22 @@ export const oneLine = (path: string) => ({
 
 export const as = (uuid: string) => new UserCaller({ uuid });
 
+/** След действия из приложения; имя не названо — безымянное. */
+export const fromApp = (name?: string) =>
+  Trace.fromRequest({
+    requestId: crypto.randomUUID(),
+    ...(name !== undefined && { channel: { name } }),
+  });
+
 type Inside = OutputOf<typeof GetPolisUcDef>['inside'][number];
 
 /** Ответ «Полиса» о полисе: кто в нём член и кто из них организатор. */
 export const polisAnswer = (
-  polis: { readonly polisId: string; readonly name: string },
+  polis: {
+    readonly polisId: string;
+    readonly name: string;
+    readonly ownerApp?: string;
+  },
   members: readonly string[],
   organizers: readonly string[],
   inside: readonly Inside[] = [],
@@ -102,6 +114,8 @@ export class ProjectUcStand {
   readonly events = new EventMemory();
   readonly polis = new StubFacade(PolisModuleDef);
   readonly users = new StubFacade(UserModuleDef);
+  /** Приложения-хозяева: полис → имя; полиса здесь нет — хозяин не назван. */
+  owners: Readonly<Record<string, string>> = {};
   readonly ctx = testAppContext({ at: T1 });
   readonly deps: ProjectsDeps = {
     app: this.ctx.app,
@@ -133,7 +147,7 @@ export class ProjectUcStand {
   members(...ids: string[]): void {
     const polis = { polisId: POLIS, name: 'u7-dev' };
     this.polis.answer(GetPolisUcDef, () =>
-      polisAnswer(polis, ids, [LEADER, MARAT]),
+      polisAnswer(this.owned(polis), ids, [LEADER, MARAT]),
     );
   }
 
@@ -188,13 +202,22 @@ export class ProjectUcStand {
       if (polisId === TEAM) {
         const { organizers = [VERA, ALIEN], inside, closed } = own;
         const people = [...organizers, OLEG];
-        const answer = polisAnswer(head, people, organizers, inside);
+        const answer = polisAnswer(
+          this.owned(head),
+          people,
+          organizers,
+          inside,
+        );
         return ok({ ...answer.value, closed });
       }
       const company = { polisId: POLIS, name: 'u7-dev' };
       const people = [LEADER, VERA, OLEG, MARAT];
-      return polisAnswer(company, people, [LEADER, MARAT], inside);
+      return polisAnswer(this.owned(company), people, [LEADER, MARAT], inside);
     });
+  }
+
+  private owned<P extends { readonly polisId: string }>(polis: P) {
+    return { ...polis, ownerApp: this.owners[polis.polisId] };
   }
 
   /** Проект Веры с одной стадией в названном состоянии — записан раньше. */

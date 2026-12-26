@@ -4,14 +4,15 @@
 
 Вид: UC (`useCase`) · id: `polis/polis/setOutcome` · открыт человеку
 
-Чем участие кончилось — словами приложения. Итог у человека один: новый встаёт вместо прежнего, прежний остаётся в истории с днём и автором. Назвать можно и ушедшему; участия итог не заканчивает. Причина — по желанию.
+Чем участие кончилось — словами приложения. Итог у человека один: новый встаёт вместо прежнего, прежний остаётся в истории с днём и автором. Назвать можно и ушедшему; участия итог не заканчивает. Причина — по желанию. Человека за вызовом нет — это может приложение, которое ведёт полис, и только с причиной; автор записи — оно.
 
 Код: `platform/domain/src/polis/polis/uc/set-outcome.uc.ts`, `backend/polis/src/polis/uc/set-outcome.uc.ts`
 
 ## Связи
 
+- → Проверяет правило: [Меняет приложение-хозяин](polis.md#sentByOwner)
 - → Публикует: [Итог назван](events.md#polis/outcomeSet)
-- → Отказывает ошибкой: [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Не участник](errors.md#polis/POLIS_NOT_PARTICIPANT), [Итог уже такой](errors.md#polis/POLIS_OUTCOME_SAME)
+- → Отказывает ошибкой: [Нужна причина](errors.md#polis/POLIS_BASIS_REQUIRED), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Не участник](errors.md#polis/POLIS_NOT_PARTICIPANT), [Итог уже такой](errors.md#polis/POLIS_OUTCOME_SAME), [Полис ведёт другое приложение](errors.md#polis/POLIS_OWNER_APP_OTHER)
 - → Работает с агрегатом: [Полис](polis.md)
 
 ## Свойства

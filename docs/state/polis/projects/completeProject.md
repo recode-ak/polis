@@ -11,9 +11,9 @@
 ## Связи
 
 - → Вызывает UC: [Закрыть полис вслед за проектом](../polis/closePolis.md), [Участники полиса](../polis/getParticipants.md), [Полис](../polis/getPolis.md)
-- → Проверяет правило: [Внутри проекта всё закрыто](project.md#insideClosed)
+- → Проверяет правило: [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner), [Внутри проекта всё закрыто](project.md#insideClosed)
 - → Публикует: [Проект выполнен](events.md#project/completed)
-- → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [Внутри проекта ещё открыто](errors.md#project/PROJECT_INSIDE_OPEN), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Выполненным не закрыть: принято не всё или не сказано, что приняли](errors.md#project/PROJECT_STAGES_NOT_ACCEPTED)
+- → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [Внутри проекта ещё открыто](errors.md#project/PROJECT_INSIDE_OPEN), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Выполненным не закрыть: принято не всё или не сказано, что приняли](errors.md#project/PROJECT_STAGES_NOT_ACCEPTED)
 - → Работает с агрегатом: [Проект](project.md)
 
 ## Свойства

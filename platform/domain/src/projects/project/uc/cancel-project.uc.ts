@@ -23,7 +23,7 @@ const CANCEL_PROJECT = {
   callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canOrganize,
-  rules: [ProjectRules.rules.insideClosed],
+  rules: [ProjectRules.rules.sentByPolisOwner, ProjectRules.rules.insideClosed],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     reason: ProjectInputFields.reason,
@@ -32,6 +32,7 @@ const CANCEL_PROJECT = {
   errors: [
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
+    PolisErrors.OWNER_APP_OTHER,
     ProjectErrors.INSIDE_OPEN,
     ProjectErrors.CLOSED,
   ],

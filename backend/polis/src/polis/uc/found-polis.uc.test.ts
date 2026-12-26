@@ -3,6 +3,7 @@ import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { FoundPolisUc } from './found-polis.uc';
 import {
   as,
+  fromApp,
   LEADER,
   MARAT,
   OLEG,
@@ -25,8 +26,8 @@ const VALID = {
   ...{ basis: 'учим людей', leaderId: VERA },
 } as const;
 
-const found = (input = {}, by = MARAT) =>
-  uc.handle({ ...VALID, ...input }, as(by), TEST_TRACE);
+const found = (input = {}, by = MARAT, trace = TEST_TRACE) =>
+  uc.handle({ ...VALID, ...input }, as(by), trace);
 
 describe('FoundPolisUc', () => {
   it('полис внутри: ведёт названный, заводящий в него не входит; события', async () => {
@@ -70,8 +71,10 @@ describe('FoundPolisUc', () => {
     expectOk(parent.setOwnerApp(choice, LEADER, T1));
     stand.repo.seed(parent.snapshot());
 
-    const owned = expectOk(await found({ ownerApp: 'open-school' }));
-    const plain = expectOk(await found({ name: 'Осень' }));
+    const from = fromApp('polis');
+    const school = { ownerApp: 'open-school' };
+    const owned = expectOk(await found(school, MARAT, from));
+    const plain = expectOk(await found({ name: 'Осень' }, MARAT, from));
 
     const ownerOf = (id: string) =>
       stand.repo.restoredOrThrow(id).details().ownerApp;

@@ -32,7 +32,7 @@ export class StopProjectUc extends UseCaseFromDef<
     caller: Caller<Identified>,
     trace: Trace,
   ) {
-    return projectAccess(this.resolve.projectRepo, projectId, (input) =>
+    return projectAccess(this.resolve.projectRepo, projectId, trace, (input) =>
       // biome-ignore lint/plugin: API-07 — кто организатор управляющего полиса, нужно праву
       this.call(GetPolisUcDef, input, caller, trace),
     );

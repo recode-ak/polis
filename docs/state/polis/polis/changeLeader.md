@@ -10,8 +10,9 @@
 
 ## Связи
 
+- → Проверяет правило: [Меняет приложение-хозяин](polis.md#sentByOwner)
 - → Публикует: [Сменён руководитель](events.md#polis/leaderChanged)
-- → Отказывает ошибкой: [Полис закрыт](errors.md#polis/POLIS_CLOSED), [Уже руководитель](errors.md#polis/POLIS_LEADER_SAME), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Не организатор](errors.md#polis/POLIS_ORGANIZER_ABSENT)
+- → Отказывает ошибкой: [Полис закрыт](errors.md#polis/POLIS_CLOSED), [Уже руководитель](errors.md#polis/POLIS_LEADER_SAME), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Не организатор](errors.md#polis/POLIS_ORGANIZER_ABSENT), [Полис ведёт другое приложение](errors.md#polis/POLIS_OWNER_APP_OTHER)
 - → Работает с агрегатом: [Полис](polis.md)
 
 ## Свойства

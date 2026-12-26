@@ -1,6 +1,5 @@
 import {
   AddParticipantUcDef,
-  type PolisAr,
   PolisErrors,
   type PolisModuleDef,
 } from '@polis/domain/polis';
@@ -14,11 +13,12 @@ import {
   UseCaseFromDef,
 } from 'dmg-core/app';
 import type { PolisDeps } from '../../polis.module';
+import { checkAlone, type LedPolis, ownerAlone } from '../led-polis';
 
 type Input = ParsedInputOf<typeof AddParticipantUcDef>;
 
-/** Контекст права `canOrganize`. */
-type Loaded = { readonly polis: PolisAr };
+/** Контекст права `canOrganize` и правила `sentByOwner`. */
+type Loaded = LedPolis;
 
 /** Контекст правила `personKnown`: незнакомый сервису людей, если он такой. */
 type Fetched = { readonly unknown: string[] };
@@ -34,9 +34,22 @@ export class AddParticipantUc extends UseCaseFromDef<
     super(AddParticipantUcDef, deps, module);
   }
 
-  protected async load({ polisId }: Input) {
+  protected async load(
+    { polisId }: Input,
+    _caller: Caller<Identified>,
+    trace: Trace,
+  ) {
     const polis = await this.resolve.polisRepo.findById(polisId);
-    return polis ? ok({ polis }) : PolisErrors.NOT_FOUND.err({ polisId });
+    return polis
+      ? ok({ polis, app: trace.channel?.name })
+      : PolisErrors.NOT_FOUND.err({ polisId });
+  }
+
+  /** Без человека — только хозяин; человека проверяет право. */
+  protected override checkPolicy(led: Loaded, caller: Caller<Identified>) {
+    return caller.person() === undefined
+      ? checkAlone(led, caller)
+      : super.checkPolicy(led, caller);
   }
 
   protected override async fetch(
@@ -52,11 +65,12 @@ export class AddParticipantUc extends UseCaseFromDef<
 
   protected async execute(
     { personId, periodId = crypto.randomUUID(), basis }: Input,
-    { polis }: Loaded & Fetched,
+    led: Loaded & Fetched,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
-    const by = this.subject(caller).uuid;
+    const { polis } = led;
+    const by = ownerAlone(led, caller) ?? this.subject(caller).uuid;
     const added = { personId, periodId, basis };
     const res = polis.addParticipant(added, by, this.now());
     if (!res.ok) return res;

@@ -26,6 +26,7 @@ export const TransferProjectUcDef = UseCaseDef.define({
   policy: ProjectPolicy.rules.canTransfer,
   rules: [
     ProjectRules.rules.noOwnPolis,
+    ProjectRules.rules.sentByPolisOwner,
     ProjectRules.rules.polisOpen,
     ProjectRules.rules.managerIsMember,
     ProjectRules.rules.nameFree,
@@ -39,6 +40,7 @@ export const TransferProjectUcDef = UseCaseDef.define({
   errors: [
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
+    PolisErrors.OWNER_APP_OTHER,
     ProjectErrors.HAS_OWN_POLIS,
     PolisErrors.CLOSED,
     ProjectErrors.MANAGER_NOT_MEMBER,

@@ -32,7 +32,7 @@ $P call polis.getPolis --input '{"name":"u7-dev"}'   # с людьми влож�
 $P call history.getHistory --input '{"objectId":"<polisId>"}'   # и компании, и проекта
 ```
 
-Люди и голос: второй человек — ещё одна запись в `users.json`, `V` — его uuid. Голос снимает `revokeVoice`, исключает `excludeMember` — вход тот же, что у `grantVoice`:
+Хозяин, `ownerApp`, назван — менять полис может только это приложение; команде можно всегда. Люди и голос: второй человек — ещё одна запись в `users.json`, `V` — его uuid. Голос снимает `revokeVoice`, исключает `excludeMember` — вход тот же, что у `grantVoice`:
 
 ```bash
 $P call polis.acceptMember --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"voice\":false,\"basis\":\"ведёт стадию 2\"}"

@@ -1,3 +1,4 @@
+import { isLedFrom } from '@polis/kernel';
 import { DomainRuleDef, ok, type ReadonlyAr, RulesDef } from 'dmg-core';
 import { PolisErrors } from '../../polis/contract';
 import type { Acceptors } from './company';
@@ -191,6 +192,27 @@ const acceptorIsHere = DomainRuleDef.define({
       : ProjectErrors.ACCEPTOR_NOT_IN_POLIS.err({ acceptorId }),
 });
 
+/** Из какого приложения меняют дело и кто ведёт полис, что за него отвечает. */
+export type SenderCtx = {
+  readonly sender: {
+    readonly ownerApp?: string;
+    /** Имя, которым приложение подписало запрос; нет — не назвалось. */
+    readonly app?: string;
+  };
+};
+
+const sentByPolisOwner = DomainRuleDef.define({
+  name: 'sentByPolisOwner',
+  label: 'Меняет приложение-хозяин',
+  description:
+    'Дело меняют только из приложения, которое ведёт управляющий им полис, и командой `polis`; заводят и передают — где оно стоит. Хозяин не назван — из любого.',
+  error: PolisErrors.OWNER_APP_OTHER,
+  check: ({ sender: { ownerApp, app } }: SenderCtx) =>
+    ownerApp === undefined || isLedFrom(ownerApp, app)
+      ? ok()
+      : PolisErrors.OWNER_APP_OTHER.err({ ownerApp }),
+});
+
 export const ProjectRules = RulesDef.define({
   name: 'project',
   label: 'Правила проектов',
@@ -198,6 +220,7 @@ export const ProjectRules = RulesDef.define({
     'Допустимость действий при нынешних проектах и составе компании.',
   rules: {
     idFree,
+    sentByPolisOwner,
     ownPolisHere,
     ownPolisIsProject,
     ownPolisFree,

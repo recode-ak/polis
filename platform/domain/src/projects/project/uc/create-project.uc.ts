@@ -25,6 +25,7 @@ const CREATE_PROJECT = {
   policy: ProjectPolicy.rules.canOrganize,
   rules: [
     ProjectRules.rules.idFree,
+    ProjectRules.rules.sentByPolisOwner,
     ProjectRules.rules.polisOpen,
     ProjectRules.rules.ownPolisHere,
     ProjectRules.rules.ownPolisIsProject,
@@ -62,6 +63,7 @@ const CREATE_PROJECT = {
   output: v.object({ projectId: ProjectState.entries.uuid }),
   errors: [
     PolisErrors.NOT_FOUND,
+    PolisErrors.OWNER_APP_OTHER,
     ProjectErrors.ID_TAKEN,
     PolisErrors.CLOSED,
     ProjectErrors.OWN_POLIS_WRONG_PLACE,

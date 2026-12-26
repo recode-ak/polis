@@ -11,9 +11,9 @@
 ## Связи
 
 - → Вызывает UC: [Полис](../polis/getPolis.md)
-- → Проверяет правило: [Полис открыт](../polis/polis.md#polisOpen), [Id свободен](project.md#idFree), [Руководитель проекта — член компании](project.md#managerIsMember), [Имя свободно в компании](project.md#nameFree), [У своего полиса ещё нет проекта](project.md#ownPolisFree), [Свой полис стоит там же, где проект](project.md#ownPolisHere), [Свой полис — полис-проект](project.md#ownPolisIsProject)
+- → Проверяет правило: [Полис открыт](../polis/polis.md#polisOpen), [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner), [Id свободен](project.md#idFree), [Руководитель проекта — член компании](project.md#managerIsMember), [Имя свободно в компании](project.md#nameFree), [У своего полиса ещё нет проекта](project.md#ownPolisFree), [Свой полис стоит там же, где проект](project.md#ownPolisHere), [Свой полис — полис-проект](project.md#ownPolisIsProject)
 - → Публикует: [Проект заведён](events.md#project/created)
-- → Отказывает ошибкой: [Полис закрыт](../polis/errors.md#polis/POLIS_CLOSED), [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Id занят](errors.md#project/PROJECT_ID_TAKEN), [Вести проект может только член компании](errors.md#project/PROJECT_MANAGER_NOT_MEMBER), [Имя занято](errors.md#project/PROJECT_NAME_TAKEN), [У полиса уже есть проект](errors.md#project/PROJECT_OWN_POLIS_BUSY), [Это не полис-проект](errors.md#project/PROJECT_OWN_POLIS_WRONG_KIND), [Полис проекта стоит не здесь](errors.md#project/PROJECT_OWN_POLIS_WRONG_PLACE)
+- → Отказывает ошибкой: [Полис закрыт](../polis/errors.md#polis/POLIS_CLOSED), [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Id занят](errors.md#project/PROJECT_ID_TAKEN), [Вести проект может только член компании](errors.md#project/PROJECT_MANAGER_NOT_MEMBER), [Имя занято](errors.md#project/PROJECT_NAME_TAKEN), [У полиса уже есть проект](errors.md#project/PROJECT_OWN_POLIS_BUSY), [Это не полис-проект](errors.md#project/PROJECT_OWN_POLIS_WRONG_KIND), [Полис проекта стоит не здесь](errors.md#project/PROJECT_OWN_POLIS_WRONG_PLACE)
 - → Работает с агрегатом: [Проект](project.md)
 
 ## Свойства

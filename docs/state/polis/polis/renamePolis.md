@@ -10,9 +10,9 @@
 
 ## Связи
 
-- → Проверяет правило: [Имя свободно](polis.md#nameFree)
+- → Проверяет правило: [Имя свободно](polis.md#nameFree), [Меняет приложение-хозяин](polis.md#sentByOwner)
 - → Публикует: [Компания переименована](events.md#polis/renamed)
-- → Отказывает ошибкой: [Полис закрыт](errors.md#polis/POLIS_CLOSED), [Имя уже такое](errors.md#polis/POLIS_NAME_SAME), [Имя занято](errors.md#polis/POLIS_NAME_TAKEN), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND)
+- → Отказывает ошибкой: [Полис закрыт](errors.md#polis/POLIS_CLOSED), [Имя уже такое](errors.md#polis/POLIS_NAME_SAME), [Имя занято](errors.md#polis/POLIS_NAME_TAKEN), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](errors.md#polis/POLIS_OWNER_APP_OTHER)
 - → Работает с агрегатом: [Полис](polis.md)
 
 ## Свойства

@@ -4,6 +4,7 @@ import {
   GuestCaller,
   type Identified,
   ok,
+  SystemCaller,
   UserCaller,
 } from 'dmg-core';
 import { ApiApp, type AppMode } from 'dmg-core/app';
@@ -33,6 +34,10 @@ import {
 } from './projects';
 
 const guest = new GuestCaller<Identified>();
+/** Приложение действует само: человека за вызовом нет. */
+const nobody = new SystemCaller<Identified>({
+  ...{ module: 'desk', kind: 'job', name: 'endSilent' },
+});
 
 /**
  * Приложение-потребитель: спрашивает компанию гостем, как бот; действует —
@@ -57,11 +62,25 @@ export function consumer(source: OpenPolisSource, mode: AppMode = 'test') {
     published,
     setNow,
     /** Операция по имени — от человека напрямую; `uuid` не назван — гость. */
-    ask: (module: string, uc: string, input: object, uuid?: string) =>
+    ask: (
+      module: string,
+      uc: string,
+      input: object,
+      uuid?: string,
+      trace = testTrace(),
+    ) =>
       api.dispatchByName<AnyUseCaseDef>(
         module,
         { uc, input } as never,
         by(uuid),
+        trace,
+      ),
+    /** Операция по имени — от самого приложения, без человека. */
+    alone: (module: string, uc: string, input: object) =>
+      api.dispatchByName<AnyUseCaseDef>(
+        module,
+        { uc, input } as never,
+        nobody,
         testTrace(),
       ),
     /** То же — из операции приложения, которую позвал этот человек. */

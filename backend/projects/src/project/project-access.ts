@@ -9,6 +9,7 @@ import {
   ProjectErrors,
 } from '@polis/domain/projects';
 import { type OutputOf, ok, type Result } from 'dmg-core';
+import type { Trace } from 'dmg-core/app';
 import type { ProjectRepo } from './project.repo';
 
 /** Вопрос «Полису» об одном полисе; задаёт его сама операция. */
@@ -16,10 +17,23 @@ type Ask<Answer, E> = (input: {
   polisId: string;
 }) => Promise<Result<Answer, E>>;
 
+type Sender = {
+  readonly ownerApp: string | undefined;
+  readonly app: string | undefined;
+};
+
+/** Хозяин полиса и приложение, подписавшее запрос: имя — на его слово. */
+export const senderOf = (
+  { ownerApp }: Pick<OutputOf<typeof GetPolisUcDef>, 'ownerApp'>,
+  trace: Trace,
+): Sender => ({ ownerApp, app: trace.channel?.name });
+
 /** Контекст прав команды над проектом: `canOrganize` и `canManage`. */
 export type ProjectAccess = {
   readonly project: ProjectAr;
   readonly company: Company;
+  /** Кто ведёт управляющий полис и откуда запрос — правилу `sentByPolisOwner`. */
+  readonly sender: Sender;
   /** Полис, который управляет делом. */
   readonly polisId: string;
   /** Кто стоит внутри него — правилу `insideClosed`. */
@@ -40,6 +54,7 @@ export type AcceptanceAccess = ProjectAccess & {
 export async function projectAccess<E>(
   repo: ProjectRepo,
   projectId: string,
+  trace: Trace,
   askPolis: Ask<OutputOf<typeof GetPolisUcDef>, E>,
 ) {
   const project = await repo.findById(projectId);
@@ -48,7 +63,9 @@ export async function projectAccess<E>(
   const polis = await askPolis({ polisId });
   if (!polis.ok) return polis;
   const { inside } = polis.value;
-  return ok({ project, polisId, inside, company: new Company(polis.value) });
+  const company = new Company(polis.value);
+  const sender = senderOf(polis.value, trace);
+  return ok({ project, polisId, inside, company, sender });
 }
 
 /**
@@ -72,10 +89,11 @@ export async function acceptorsOf<E>(
 export async function acceptanceAccess<E, P>(
   repo: ProjectRepo,
   projectId: string,
+  trace: Trace,
   askPolis: Ask<OutputOf<typeof GetPolisUcDef>, E>,
   askParticipants: Ask<OutputOf<typeof GetParticipantsUcDef>, P>,
 ) {
-  const access = await projectAccess(repo, projectId, askPolis);
+  const access = await projectAccess(repo, projectId, trace, askPolis);
   if (!access.ok) return access;
   const { company, polisId, project } = access.value;
   const { acceptorId } = project;

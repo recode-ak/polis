@@ -48,7 +48,7 @@ export type BasisCorrection = {
   readonly basis: string;
 };
 
-/** Кого добавляют в участники; причину называют по желанию. */
+/** Кого добавляют в участники; причину человек называет по желанию. */
 export type AddParticipant = {
   readonly personId: string;
   readonly periodId: string;
@@ -90,7 +90,9 @@ export type PolisParticipant = {
   readonly outcome?: {
     readonly text: string;
     readonly at: Timestamp;
-    readonly by: string;
+    /** Человек; нет — назвало приложение `app`. */
+    readonly by?: string;
+    readonly app?: string;
   };
 };
 

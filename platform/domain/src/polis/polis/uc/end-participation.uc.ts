@@ -5,18 +5,20 @@ import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
 import { PolisEvents } from '../polis.events';
 import { PolisPolicy } from '../polis.policy';
+import { PolisRules } from '../polis.rules';
 import { PolisFields, PolisInputFields, PolisState } from '../polis.state';
 
 export const EndParticipationUcDef = UseCaseDef.define({
   name: 'endParticipation',
   label: 'Прекратить участие',
   description:
-    'Заканчивает период участника с причиной; итог остаётся. Добавить снова можно, это новый период. Причина, день и автор видны всем и остаются в истории.',
+    'Заканчивает период участника с причиной; итог остаётся. Добавить снова можно, это новый период. Причина, день и автор видны всем и остаются в истории. Человека за вызовом нет — это может приложение, которое ведёт полис; автор записи — оно.',
   type: 'command',
   aggregate: PolisArDef,
   callers: ['user', 'system'],
   visible: true,
   policy: PolisPolicy.rules.canOrganize,
+  rules: [PolisRules.rules.sentByOwner],
   input: actionInput({
     polisId: PolisState.entries.uuid,
     personId: PolisFields.personId,
@@ -31,6 +33,7 @@ export const EndParticipationUcDef = UseCaseDef.define({
   output: v.object({}),
   errors: [
     PolisErrors.NOT_FOUND,
+    PolisErrors.OWNER_APP_OTHER,
     PolisErrors.CLOSED,
     PolisErrors.NOT_PARTICIPANT,
     PolisErrors.PERIOD_ENDED,

@@ -19,7 +19,7 @@ const ACCEPT_MEMBER = {
   callers: ['user', 'system'],
   visible: true,
   policy: PolisPolicy.rules.canOrganize,
-  rules: [PolisRules.rules.personKnown],
+  rules: [PolisRules.rules.sentByOwner, PolisRules.rules.personKnown],
   input: actionInput({
     polisId: PolisState.entries.uuid,
     personId: PolisFields.personId,
@@ -29,6 +29,7 @@ const ACCEPT_MEMBER = {
   output: v.object({}),
   errors: [
     PolisErrors.NOT_FOUND,
+    PolisErrors.OWNER_APP_OTHER,
     PolisErrors.CLOSED,
     PolisErrors.PERSON_UNKNOWN,
     PolisErrors.ALREADY_MEMBER,

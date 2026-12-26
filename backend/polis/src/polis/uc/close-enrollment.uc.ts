@@ -1,21 +1,22 @@
 import {
   CloseEnrollmentUcDef,
-  type PolisAr,
   PolisErrors,
   type PolisModuleDef,
 } from '@polis/domain/polis';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import {
   type ParsedInputOf,
+  type Trace,
   type UnitOfWork,
   UseCaseFromDef,
 } from 'dmg-core/app';
 import type { PolisDeps } from '../../polis.module';
+import type { LedPolis } from '../led-polis';
 
 type Input = ParsedInputOf<typeof CloseEnrollmentUcDef>;
 
-/** Контекст права `canOrganize`. */
-type Loaded = { readonly polis: PolisAr };
+/** Контекст права `canOrganize` и правила `sentByOwner`. */
+type Loaded = LedPolis;
 
 export class CloseEnrollmentUc extends UseCaseFromDef<
   typeof CloseEnrollmentUcDef,
@@ -26,9 +27,15 @@ export class CloseEnrollmentUc extends UseCaseFromDef<
     super(CloseEnrollmentUcDef, deps, module);
   }
 
-  protected async load({ polisId }: Input) {
+  protected async load(
+    { polisId }: Input,
+    _caller: Caller<Identified>,
+    trace: Trace,
+  ) {
     const polis = await this.resolve.polisRepo.findById(polisId);
-    return polis ? ok({ polis }) : PolisErrors.NOT_FOUND.err({ polisId });
+    return polis
+      ? ok({ polis, app: trace.channel?.name })
+      : PolisErrors.NOT_FOUND.err({ polisId });
   }
 
   protected async execute(

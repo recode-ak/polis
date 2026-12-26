@@ -10,6 +10,7 @@ import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
+import { ProjectRules } from '../project.rules';
 import {
   isSaidByCustomer,
   ProjectState,
@@ -29,6 +30,7 @@ const RETURN_STAGE = {
   callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canAccept,
+  rules: [ProjectRules.rules.sentByPolisOwner],
   input: v.pipe(
     actionInput({
       projectId: ProjectState.entries.uuid,
@@ -43,6 +45,7 @@ const RETURN_STAGE = {
   errors: [
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
+    PolisErrors.OWNER_APP_OTHER,
     ProjectErrors.CLOSED,
     ProjectErrors.STAGE_NOT_FOUND,
     ProjectErrors.STAGE_WRONG_STATE,

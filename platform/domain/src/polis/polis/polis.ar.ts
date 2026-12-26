@@ -1,4 +1,9 @@
-import { ComparedName, nextRecord } from '@polis/kernel';
+import {
+  type Author,
+  authorFields,
+  ComparedName,
+  nextRecord,
+} from '@polis/kernel';
 import {
   Aggregate,
   AggregateDef,
@@ -124,6 +129,12 @@ function begin(draft: Participants, personId: string, period: Period): void {
   }
 }
 
+/** Слова приложения без человека — единственное объяснение: причина нужна. */
+const explained = (by: Author, basis: string | undefined) =>
+  typeof by !== 'string' && basis === undefined
+    ? PolisErrors.BASIS_REQUIRED.err()
+    : ok();
+
 export class PolisAr extends Aggregate<typeof PolisArDef> {
   private constructor(state: PolisState, events?: readonly PolisEvent[]) {
     super(PolisArDef, state, events);
@@ -185,6 +196,11 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   /** Внутри кого стоит; нет — стоит сам. */
   get parentId(): string | undefined {
     return this.state.parentId;
+  }
+
+  /** Приложение, которое ведёт полис; нет — не названо. */
+  get ownerApp(): string | undefined {
+    return this.state.ownerApp;
   }
 
   /** Закрыт вслед за своим проектом; открыть его нельзя. */
@@ -269,7 +285,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     });
   }
 
-  /** Приложение, которое ведёт полис: назвать или сменить; прав оно не даёт. */
+  /** Приложение, которое ведёт полис: назвать или сменить; меняют полис из него. */
   setOwnerApp(
     { ownerApp, basis }: OwnerAppDecision,
     by: string,
@@ -541,20 +557,23 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     });
   }
 
-  /** Добавить можно и при закрытом наборе. */
+  /** Добавить можно и при закрытом наборе; приложение само — с причиной. */
   addParticipant(
     { personId, periodId, basis }: AddParticipant,
-    by: string,
+    by: Author,
     at: Timestamp,
   ): Result<
     void,
     ErrorOf<
+      | typeof PolisErrors.BASIS_REQUIRED
       | typeof PolisErrors.CLOSED
       | typeof PolisErrors.ALREADY_MEMBER
       | typeof PolisErrors.ALREADY_PARTICIPANT
       | typeof PolisErrors.PERIOD_ID_TAKEN
     >
   > {
+    const reason = explained(by, basis);
+    if (!reason.ok) return reason;
     const free = this.canBegin(personId, periodId);
     if (!free.ok) return free;
     return this.changeOpen(at, (draft, emit) => {
@@ -591,10 +610,10 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     });
   }
 
-  /** То же решает организатор — с причиной. */
+  /** То же решает организатор или приложение-хозяин — с причиной. */
   endParticipation(
     { personId, periodId: named, basis }: EndParticipation,
-    by: string,
+    by: Author,
     at: Timestamp,
   ): Result<
     void,
@@ -616,23 +635,27 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     });
   }
 
-  /** Итог у человека один, его называют и ушедшему; периода не заканчивает. */
+  /** Итог у человека один, его называют и ушедшему; периода не заканчивает. Приложение само — с причиной. */
   setOutcome(
     { personId, outcome, basis }: OutcomeDecision,
-    by: string,
+    by: Author,
     at: Timestamp,
   ): Result<
     void,
     ErrorOf<
-      typeof PolisErrors.NOT_PARTICIPANT | typeof PolisErrors.OUTCOME_SAME
+      | typeof PolisErrors.BASIS_REQUIRED
+      | typeof PolisErrors.NOT_PARTICIPANT
+      | typeof PolisErrors.OUTCOME_SAME
     >
   > {
+    const reason = explained(by, basis);
+    if (!reason.ok) return reason;
     return this.change(at, (draft, emit) => {
       const participant = participantOf(draft, personId);
       if (!participant) return PolisErrors.NOT_PARTICIPANT.err();
       const was = { outcome: participant.outcome?.text ?? null };
       if (was.outcome === outcome) return PolisErrors.OUTCOME_SAME.err();
-      participant.outcome = { text: outcome, at, by };
+      participant.outcome = { text: outcome, at, ...authorFields(by) };
       const said = { ...nextRecord(draft, by, at), personId, basis };
       emit(PolisEvents.outcomeSet.make({ ...said, outcome, was }));
       return ok();

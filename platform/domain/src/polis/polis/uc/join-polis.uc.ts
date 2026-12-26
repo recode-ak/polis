@@ -5,6 +5,7 @@ import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
 import { PolisEvents } from '../polis.events';
 import { PolisPolicy } from '../polis.policy';
+import { PolisRules } from '../polis.rules';
 import { PolisFields, PolisState } from '../polis.state';
 
 /** Вступает вызывающий: назвать другого нельзя — такого поля нет. */
@@ -18,6 +19,7 @@ export const JoinPolisUcDef = UseCaseDef.define({
   callers: ['user', 'system'],
   visible: true,
   policy: PolisPolicy.rules.isPerson,
+  rules: [PolisRules.rules.sentByOwner],
   input: actionInput({
     polisId: PolisState.entries.uuid,
     periodId: v.pipe(
@@ -30,6 +32,7 @@ export const JoinPolisUcDef = UseCaseDef.define({
   output: v.object({ periodId: PolisFields.periodId }),
   errors: [
     PolisErrors.NOT_FOUND,
+    PolisErrors.OWNER_APP_OTHER,
     PolisErrors.CLOSED,
     PolisErrors.PERIOD_ID_TAKEN,
     PolisErrors.ALREADY_MEMBER,

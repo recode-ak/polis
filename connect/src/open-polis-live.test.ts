@@ -49,6 +49,8 @@ beforeEach(async () => {
 afterEach(() => service.down());
 
 const live = () => consumer({ url: service.url, app: 'shop' });
+/** Приложение, которое ведёт «Мастерскую». */
+const school = () => consumer({ url: service.url, app: 'open-school' });
 
 describe('polis({ url, app }) — живой сервис', () => {
   it('смена источника: заведённая операциями и та же в памяти отвечают одинаково', async () => {
@@ -120,7 +122,7 @@ describe('polis({ url, app }) — живой сервис', () => {
       basis: { text: '30 дней занятий', at: TEST_NOW },
     });
     const fix = { polisId, record: 3, basis: 'иначе' };
-    const res = await live().ask('polis', 'correctBasis', fix, ANNA);
+    const res = await school().ask('polis', 'correctBasis', fix, ANNA);
     expectErr(res as Result<unknown, DomainError>, 'ACCESS_DENIED');
   });
 
@@ -356,7 +358,7 @@ describe('приложение на прежнем теге', () => {
     await service.act(ANNA, 'addOrganizer', about);
     const { app, logs } = testAppContext();
     const { logger } = app;
-    const spec = { url: service.url, app: 'shop', logger };
+    const spec = { url: service.url, app: 'open-school', logger };
     const client = new ModuleApi(
       OldPolisModuleDef,
       new HttpCommandTransport(spec),
@@ -373,7 +375,7 @@ describe('приложение на прежнем теге', () => {
     expectErr(res, 'SERVER_INTERNAL');
     expect(JSON.stringify(logs)).toContain('POLIS_ORGANIZER_NEEDS_VOICE');
     expect(expectOk(await live().history(polisId))).toEqual(before);
-    const now = await live().ask('polis', 'revokeVoice', about, ANNA);
+    const now = await school().ask('polis', 'revokeVoice', about, ANNA);
     expectErr(
       now as Result<unknown, DomainError>,
       'POLIS_ORGANIZER_NEEDS_VOICE',

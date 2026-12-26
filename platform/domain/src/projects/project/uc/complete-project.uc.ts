@@ -25,7 +25,7 @@ const COMPLETE_PROJECT = {
   callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canAccept,
-  rules: [ProjectRules.rules.insideClosed],
+  rules: [ProjectRules.rules.sentByPolisOwner, ProjectRules.rules.insideClosed],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     words: v.pipe(
@@ -37,6 +37,7 @@ const COMPLETE_PROJECT = {
   errors: [
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
+    PolisErrors.OWNER_APP_OTHER,
     ProjectErrors.INSIDE_OPEN,
     ProjectErrors.CLOSED,
     ProjectErrors.STAGES_NOT_ACCEPTED,

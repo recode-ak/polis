@@ -39,7 +39,7 @@ export class GetParticipantsUc extends UseCaseFromDef<
     const people = polis
       .participants()
       .flatMap(({ personId, outcome }) =>
-        outcome ? [personId, outcome.by] : [personId],
+        outcome?.by ? [personId, outcome.by] : [personId],
       );
     const userIds = [...new Set(people)];
     const res = await this.call(GetUsersByIdsUcDef, { userIds }, caller, trace);
@@ -53,7 +53,10 @@ export class GetParticipantsUc extends UseCaseFromDef<
         person: names.person(personId),
         periods: [...periods],
         ...(outcome && {
-          outcome: { ...outcome, by: names.person(outcome.by) },
+          outcome: {
+            ...outcome,
+            by: outcome.by === undefined ? undefined : names.person(outcome.by),
+          },
         }),
       }));
     return ok({ participants });

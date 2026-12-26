@@ -11,9 +11,9 @@
 ## Связи
 
 - → Вызывает UC: [Люди по списку uuid](../user/getUsersByIds.md) (внешний модуль)
-- → Проверяет правило: [Id свободен](polis.md#idFree), [Имя свободно](polis.md#nameFree), [Полис открыт](polis.md#parentOpen), [Человека знает сервис людей](polis.md#personKnown), [Место подходит виду](polis.md#placeAllowed)
+- → Проверяет правило: [Id свободен](polis.md#idFree), [Имя свободно](polis.md#nameFree), [Полис открыт](polis.md#parentOpen), [Человека знает сервис людей](polis.md#personKnown), [Место подходит виду](polis.md#placeAllowed), [Меняет приложение-хозяин](polis.md#sentByOwner)
 - → Публикует: [Человек принят](events.md#polis/accepted), [Описание записано](events.md#polis/described), [Взят в организаторы](events.md#polis/organizerAdded), [Полис заведён](events.md#polis/registered)
-- → Отказывает ошибкой: [Полис закрыт](errors.md#polis/POLIS_CLOSED), [Id занят](errors.md#polis/POLIS_ID_TAKEN), [Имя занято](errors.md#polis/POLIS_NAME_TAKEN), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Человек не найден](errors.md#polis/POLIS_PERSON_UNKNOWN), [Здесь такой полис не заводится](errors.md#polis/POLIS_PLACE_FORBIDDEN)
+- → Отказывает ошибкой: [Полис закрыт](errors.md#polis/POLIS_CLOSED), [Id занят](errors.md#polis/POLIS_ID_TAKEN), [Имя занято](errors.md#polis/POLIS_NAME_TAKEN), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](errors.md#polis/POLIS_OWNER_APP_OTHER), [Человек не найден](errors.md#polis/POLIS_PERSON_UNKNOWN), [Здесь такой полис не заводится](errors.md#polis/POLIS_PLACE_FORBIDDEN)
 - → Работает с агрегатом: [Полис](polis.md)
 
 ## Свойства

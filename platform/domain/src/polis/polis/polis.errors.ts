@@ -87,6 +87,19 @@ export const PolisErrors = ErrorDef.define('POLIS', {
     label: 'Хозяин уже этот',
     description: 'Полис и так ведёт это приложение.',
   },
+  OWNER_APP_OTHER: {
+    kind: 'conflict',
+    label: 'Полис ведёт другое приложение',
+    description:
+      'Менять полис и его дела может только приложение `ownerApp`: сделай это в нём. Это оно и есть — пусть назовёт себя этим именем в `app` источника. Сейчас ничего не записано; прошла ли прошлая попытка, скажет история.',
+    payload: v.object({ ownerApp: PolisFields.ownerApp }),
+  },
+  BASIS_REQUIRED: {
+    kind: 'conflict',
+    label: 'Нужна причина',
+    description:
+      'Приложение действует само, без человека: пусть назовёт причину в `basis` и повторит. Ничего не записано.',
+  },
   ALREADY_MEMBER: {
     kind: 'conflict',
     label: 'Уже член компании',

@@ -13,13 +13,13 @@ const ADD_PARTICIPANT = {
   name: 'addParticipant',
   label: 'Добавить участника',
   description:
-    'Делает человека участником полиса: без голоса и прав организатора. Набор может быть и закрыт. Вернувшийся начинает новый период. Причина — по желанию; имя, день, автор и причина видны всем и остаются в истории. Сервис людей не ответил, а раньше polis этого человека не видел, — отказ SERVICE_UNAVAILABLE, где `service` — «user»: ничего не записано, повторить можно.',
+    'Делает человека участником полиса: без голоса и прав организатора. Набор может быть и закрыт. Вернувшийся начинает новый период. Причина — по желанию. Человека за вызовом нет — это может приложение, которое ведёт полис, и только с причиной; автор записи — оно. Имя, день, автор и причина видны всем и остаются в истории. Сервис людей не ответил, а раньше polis этого человека не видел, — отказ SERVICE_UNAVAILABLE, где `service` — «user»: ничего не записано, повторить можно.',
   type: 'command',
   aggregate: PolisArDef,
   callers: ['user', 'system'],
   visible: true,
   policy: PolisPolicy.rules.canOrganize,
-  rules: [PolisRules.rules.personKnown],
+  rules: [PolisRules.rules.sentByOwner, PolisRules.rules.personKnown],
   input: actionInput({
     polisId: PolisState.entries.uuid,
     personId: PolisFields.personId,
@@ -34,6 +34,8 @@ const ADD_PARTICIPANT = {
   output: v.object({ periodId: PolisFields.periodId }),
   errors: [
     PolisErrors.NOT_FOUND,
+    PolisErrors.OWNER_APP_OTHER,
+    PolisErrors.BASIS_REQUIRED,
     PolisErrors.CLOSED,
     PolisErrors.PERSON_UNKNOWN,
     PolisErrors.PERIOD_ID_TAKEN,
