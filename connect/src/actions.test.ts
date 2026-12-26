@@ -156,6 +156,7 @@ const course = (projectId: string): Step[] => {
   const parts = ['Вёрстка', 'Отправка'].map((name) => ({ name, ...plan }));
   return [
     [VERA, 'projects.changeProject', { projectId, due: DUE, reason }],
+    [ANNA, 'projects.assignAcceptor', { projectId, acceptorId: ANNA, reason }],
     [VERA, 'projects.addStage', { projectId, name: 'Замысел', ...plan }],
     [VERA, 'projects.addStage', { projectId, name: 'Форма', ...plan }],
     [VERA, 'projects.changeStage', { ...second, name: 'Форма заказа', reason }],
@@ -271,6 +272,7 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
     expect(authors(records)).toEqual([
       'created — Анна',
       'changed — Вера',
+      'acceptorAssigned — Анна',
       'stageAdded — Вера',
       'stageAdded — Вера',
       'stageChanged — Вера',

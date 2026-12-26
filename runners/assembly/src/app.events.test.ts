@@ -112,6 +112,7 @@ const sent = { stage: 1, ready: 'Текст', where: 'docs' };
 const PROJECT_STEPS: readonly Step[] = [
   ['changeProject', { name: 'Портал' }, ['changed']],
   ['assignManager', { managerId: VERA, reason }, ['managerAssigned']],
+  ['assignAcceptor', { acceptorId: LEADER, reason }, ['acceptorAssigned']],
   ['addStage', plan, ['stageAdded']],
   ['addStage', part('Показ'), ['stageAdded']],
   ['changeStage', { stage: 1, name: 'Суть' }, ['stageChanged']],

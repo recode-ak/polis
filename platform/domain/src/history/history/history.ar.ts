@@ -19,14 +19,17 @@ export const HistoryArDef = AggregateDef.define({
   errors: HistoryErrors,
 });
 
-/** О ком запись, кроме автора; у смены руководителя — оба. */
+/** О ком запись, кроме автора; у смены руководителя и принимающего — оба. */
 function peopleOf(record: StoredRecord): string[] {
-  const people: string[] = [];
+  const people: (string | null | undefined)[] = [];
   if ('personId' in record) people.push(record.personId);
   if ('previousLeaderId' in record) people.push(record.previousLeaderId);
   if ('managerId' in record) people.push(record.managerId);
   if (record.kind === 'managerAssigned') people.push(record.was.managerId);
-  return people;
+  if (record.kind === 'acceptorAssigned' || record.kind === 'changed') {
+    people.push(record.acceptorId, record.was.acceptorId);
+  }
+  return people.filter((id) => typeof id === 'string');
 }
 
 export class HistoryAr extends Aggregate<typeof HistoryArDef> {

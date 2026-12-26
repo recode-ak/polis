@@ -5,6 +5,7 @@ import { CoreErrors, GuestCaller, ok } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { GetProjectUc } from './get-project.uc';
 import {
+  GULNARA,
   LEADER,
   OLEG,
   POLIS,
@@ -27,6 +28,7 @@ const get = (input: object = {}) =>
   uc.handle({ projectId: PROJECT, ...input }, new GuestCaller(), TEST_TRACE);
 
 const leader = { personId: LEADER, name: 'Нурболат' };
+const reason = 'Её слово решает';
 const vera = { personId: VERA, name: 'Вера' };
 const oleg = { personId: OLEG, name: 'Олег' };
 
@@ -228,20 +230,42 @@ describe('GetProjectUc', () => {
 
   it('соседей спрашивает по разу: о компании проекта и о тех, кого назовёт', async () => {
     stand.seed('accepted');
+    const said = { acceptorId: GULNARA, reason };
+    stand.given((p) => p.assignAcceptor(said, LEADER, T0));
     const asked: string[] = [];
     stand.users.answer(GetUsersByIdsUcDef, ({ userIds }) => {
       asked.push(...userIds);
       return ok({ users: [], unavailable: [] });
     });
 
-    const { manager } = expectOk(await get());
+    const { manager, acceptor } = expectOk(await get());
 
     expect(manager).toEqual({ personId: VERA });
-    expect(new Set(asked)).toEqual(new Set([VERA, LEADER]));
+    expect(acceptor).toEqual({ personId: GULNARA });
+    expect(new Set(asked)).toEqual(new Set([VERA, GULNARA, LEADER]));
     expect(stand.users.received).toHaveLength(1);
     expect(stand.polis.received.map(({ input }) => input)).toEqual([
       { polisId: POLIS },
     ]);
+  });
+
+  it('принимающий назван — с именем; решил он — видно у возврата и приёмки, и чем вернули', async () => {
+    stand.seed('submitted');
+    expect(expectOk(await get()).acceptor).toBeUndefined();
+    const said = { stage: 1, words: 'Да', basis: 'own' } as const;
+    const sent = { stage: 1, ready: 'Текст', where: 'docs' };
+    stand.given(
+      (p) => p.assignAcceptor({ acceptorId: GULNARA, reason }, LEADER, T0),
+      (p) => p.returnStage(said, GULNARA, T0),
+      (p) => p.submitStage(sent, VERA, T0),
+      (p) => p.acceptStage(said, GULNARA, T0),
+    );
+    const gulnara = { personId: GULNARA, name: 'Гульнара' };
+    const { acceptor, stages, ...rest } = expectOk(await get());
+    expect(acceptor).toEqual(gulnara);
+    expect(rest).not.toHaveProperty('acceptorId');
+    const decided = { by: gulnara, basis: 'own', byAcceptor: true };
+    expect(stages[0]).toMatchObject({ returned: decided, acceptance: decided });
   });
 
   it('нет проекта — PROJECT_NOT_FOUND', async () => {

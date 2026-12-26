@@ -1,4 +1,5 @@
 import type { Timestamp } from 'dmg-core';
+import type { Acceptors } from './company';
 import type {
   AcceptanceBasis,
   DroppedStageVo,
@@ -38,10 +39,18 @@ export type TransferProject = {
   /** Имя полиса, где проект сейчас. */
   readonly fromName: string;
   readonly reason: string;
+  /** Кто вправе принимать в новом полисе. */
+  readonly acceptors: Acceptors;
 };
 
 export type AssignManager = {
   readonly managerId: string;
+  readonly reason: string;
+};
+
+/** Кто будет принимать; `null` — снять. */
+export type AssignAcceptor = {
+  readonly acceptorId: string | null;
   readonly reason: string;
 };
 
@@ -90,15 +99,24 @@ export type SubmitStage = {
   readonly where: string;
 };
 
+/** Чьё это решение: своё или со слов заказчика и кто из его людей сказал. */
+export type Decision = {
+  readonly basis?: AcceptanceBasis;
+  readonly saidBy?: string;
+};
+
 /** Приёмка: какая стадия, с какими словами и с чьих слов. */
-export type AcceptStage = {
+export type AcceptStage = Decision & {
   readonly stage: number;
   readonly words: string;
   readonly basis: AcceptanceBasis;
 };
 
-/** Возврат сданной: какая стадия и что доделать. */
-export type ReturnStage = { readonly stage: number; readonly words: string };
+/** Возврат сданной: какая стадия, что доделать и с чьих слов. */
+export type ReturnStage = Decision & {
+  readonly stage: number;
+  readonly words: string;
+};
 
 /** Исправление: какая запись, какие её слова, что в них сейчас и новый текст. */
 export type CorrectWords = {
@@ -153,6 +171,7 @@ type ProjectHeading = Pick<
   | 'ownPolisId'
   | 'customer'
   | 'managerId'
+  | 'acceptorId'
   | 'due'
   | 'firstDue'
   | 'dueMoves'

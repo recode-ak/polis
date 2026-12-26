@@ -1,4 +1,5 @@
 import { DomainRuleDef, ok, type ReadonlyAr, RulesDef } from 'dmg-core';
+import type { Acceptors } from './company';
 import type { ProjectAr } from './project.ar';
 import { ProjectErrors } from './project.errors';
 import type { CompanyCtx } from './project.policy';
@@ -127,6 +128,24 @@ const managerIsMember = DomainRuleDef.define({
       : ProjectErrors.MANAGER_NOT_MEMBER.err({ managerId }),
 });
 
+/** Кого называют принимающим; `null` — снимают. */
+export type AcceptorCtx = {
+  readonly acceptorId: string | null;
+  readonly acceptors: Acceptors;
+};
+
+const acceptorIsHere = DomainRuleDef.define({
+  name: 'acceptorIsHere',
+  label: 'Принимающий — организатор или участник полиса',
+  description:
+    'Принимать может организатор или нынешний участник полиса, который управляет делом; член без этого, ушедший и посторонний — нет.',
+  error: ProjectErrors.ACCEPTOR_NOT_IN_POLIS,
+  check: ({ acceptorId, acceptors }: AcceptorCtx) =>
+    acceptorId === null || acceptors.includes(acceptorId)
+      ? ok()
+      : ProjectErrors.ACCEPTOR_NOT_IN_POLIS.err({ acceptorId }),
+});
+
 export const ProjectRules = RulesDef.define({
   name: 'project',
   label: 'Правила проектов',
@@ -139,6 +158,7 @@ export const ProjectRules = RulesDef.define({
     ownPolisFree,
     noOwnPolis,
     managerIsMember,
+    acceptorIsHere,
     nameFree,
   },
 });

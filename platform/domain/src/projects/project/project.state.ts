@@ -36,6 +36,7 @@ export const ProjectFields = {
       'Свой полис проекта: руководит проектом тот, кто ведёт этот полис; нет — это цель, её ведёт названный человек',
     ),
   ),
+  acceptorId: F.uuid('принимающего'),
   customer: v.pipe(
     v.optional(customerName),
     v.description('Заказчик, как его назвали; нет — проект для себя'),
@@ -112,7 +113,21 @@ export const StageFields = {
   /** Заказчик на день приёмки: сменят его позже — здесь прежний. */
   acceptedFor: v.pipe(
     v.optional(customerName),
-    v.description('С чьих слов приняли; нет — своими'),
+    v.description(
+      'Заказчик проекта, с чьих слов решили; нет — своими или не сказано',
+    ),
+  ),
+  saidBy: v.pipe(
+    v.optional(TextFields.line('Чьи слова')),
+    v.description(
+      'Кто из людей заказчика это сказал, как его назвали; нет — не названо',
+    ),
+  ),
+  byAcceptor: v.pipe(
+    v.optional(F.boolean('Решил названный принимающий')),
+    v.description(
+      'Да — решил названный принимающий; нет — организатор, принимающего не было',
+    ),
   ),
   remark: TextFields.block('Что доделать'),
 };
@@ -150,6 +165,21 @@ export const AcceptanceBasis = F.picklist(
 );
 
 export type AcceptanceBasis = v.InferOutput<typeof AcceptanceBasis>;
+
+/** Чьё это решение — о приёмке и о возврате. */
+export const DecisionFields = {
+  customer: StageFields.acceptedFor,
+  saidBy: StageFields.saidBy,
+  byAcceptor: StageFields.byAcceptor,
+};
+
+/** Основание возврата: прежние возвраты его не знают. */
+export const ReturnBasis = v.pipe(
+  v.optional(AcceptanceBasis),
+  v.description(
+    'Как решили вернуть: customer — со слов заказчика, own — сами; нет — не сказано',
+  ),
+);
 
 /** Слова сейчас и прежние редакции: строгая схема, как и всё состояние. */
 const words = (text: v.GenericSchema<string>, label: string) =>
@@ -215,6 +245,8 @@ const path = {
         ...said,
         times: F.int('Сколько раз возвращали'),
         words: words(StageFields.remark, 'Что доделать'),
+        basis: ReturnBasis,
+        ...DecisionFields,
       }),
     ),
     v.description('Последний возврат; нет — не возвращали'),
@@ -241,7 +273,7 @@ const StageVo = v.strictObject({
         ...said,
         words: words(StageFields.words, 'Слова приёмки'),
         basis: AcceptanceBasis,
-        customer: StageFields.acceptedFor,
+        ...DecisionFields,
       }),
     ),
     v.description('Приёмка; нет — не принята'),
@@ -288,6 +320,12 @@ export const ProjectState = v.pipe(
       v.optional(ProjectFields.managerId),
       v.description(
         'Кто ведёт цель; у проекта со своим полисом поля нет: его ведёт руководитель полиса',
+      ),
+    ),
+    acceptorId: v.pipe(
+      v.optional(ProjectFields.acceptorId),
+      v.description(
+        'Кто принимает, возвращает и закрывает выполненным; нет — любой организатор управляющего полиса',
       ),
     ),
     due,
@@ -362,7 +400,17 @@ export const StageInputFields = {
   where: TextLimits.block(StageFields.where),
   words: TextLimits.block(StageFields.words),
   remark: TextLimits.block(StageFields.remark),
+  saidBy: TextLimits.line(StageFields.saidBy),
 };
+
+/** Чьи слова говорят, только когда решали со слов заказчика. */
+export const isSaidByCustomer = (said: {
+  readonly basis?: AcceptanceBasis;
+  readonly saidBy?: string;
+}): boolean => said.saidBy === undefined || said.basis === 'customer';
+
+export const SAID_BY_ALONE =
+  'saidBy — чьи слова — только вместе с basis: customer, со слов заказчика';
 
 /** Новая редакция слов на входе действия. */
 export const WordsInputFields = {

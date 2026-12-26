@@ -13,6 +13,7 @@
 - → Вызывает UC: [Люди по списку uuid](../user/getUsersByIds.md) (внешний модуль)
 - → Отказывает ошибкой: [Полиса нет](errors.md#polis/POLIS_NOT_FOUND)
 - → Работает с агрегатом: [Полис](polis.md)
+- ← Вызывает UC: [Принять стадию](../projects/acceptStage.md), [Назвать, сменить или снять принимающего](../projects/assignAcceptor.md), [Закрыть проект выполненным](../projects/completeProject.md), [Вернуть стадию](../projects/returnStage.md), [Передать цель](../projects/transferProject.md)
 
 ## Свойства
 

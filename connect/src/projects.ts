@@ -4,6 +4,7 @@ export {
   CorrectWordsUcDef,
   ExternalAcceptStageUcDef as AcceptStageUcDef,
   ExternalAddStageUcDef as AddStageUcDef,
+  ExternalAssignAcceptorUcDef as AssignAcceptorUcDef,
   ExternalAssignManagerUcDef as AssignManagerUcDef,
   ExternalChangeProjectUcDef as ChangeProjectUcDef,
   ExternalChangeStageUcDef as ChangeStageUcDef,

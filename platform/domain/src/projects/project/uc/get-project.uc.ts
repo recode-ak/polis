@@ -7,8 +7,10 @@ import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import {
   AcceptanceBasis,
+  DecisionFields,
   ProjectFields,
   ProjectState,
+  ReturnBasis,
   StageFields,
   StagePromise,
   StageState,
@@ -32,7 +34,7 @@ const AcceptanceVo = v.object({
       'Со слов заказчика или своими: так сказал принявший, система слов не проверяет',
     ),
   ),
-  customer: StageFields.acceptedFor,
+  ...DecisionFields,
 });
 
 const StartVo = v.object({
@@ -45,6 +47,8 @@ const ReturnVo = v.object({
   by: v.pipe(PersonVo, v.description('Кто вернул')),
   at: F.timestamp('возврата'),
   words: wordsVo(StageFields.remark, 'Что доделать'),
+  basis: ReturnBasis,
+  ...DecisionFields,
 });
 
 /** Кто начал и что вернули: и у той, что в плане, и у ушедшей. */
@@ -93,7 +97,7 @@ const GET_PROJECT = {
   name: 'getProject',
   label: 'Проект',
   description:
-    'Проект сейчас: результат, кто ведёт, заказчик, срок, открыт или чем закончен, стадии по порядку и сколько из них принято; рядом — сколько стадий добавили после начала, убрали и разделили и сколько раз переносили сроки стадий и самого проекта. Сдана и принята — разное: принимает организатор полиса, который управляет делом: у проекта со своим полисом это `ownPolisId`, у цели — `polis`. Процента готовности нет. Прошёл ли срок, решает клиент: день у каждого свой.',
+    'Проект сейчас: результат, кто ведёт, заказчик, срок, открыт или чем закончен, стадии по порядку и сколько из них принято; рядом — сколько стадий добавили после начала, убрали и разделили и сколько раз переносили сроки стадий и самого проекта. Сдана и принята — разное: принимает `acceptor`, а нет его — организатор полиса, который управляет делом: у проекта со своим полисом это `ownPolisId`, у цели — `polis`. Процента готовности нет. Прошёл ли срок, решает клиент: день у каждого свой.',
   type: 'query',
   aggregate: ProjectArDef,
   callers: ['guest', 'user', 'system'],

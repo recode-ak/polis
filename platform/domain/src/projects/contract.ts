@@ -18,6 +18,11 @@ export {
   AddStageUcDef,
   ExternalAddStageUcDef,
 } from './project/uc/add-stage.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: назвать, сменить или снять принимающего. */
+export {
+  AssignAcceptorUcDef,
+  ExternalAssignAcceptorUcDef,
+} from './project/uc/assign-acceptor.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: сменить руководителя проекта. */
 export {
   AssignManagerUcDef,

@@ -1,6 +1,6 @@
 import type { ObjectRecord } from '@polis/kernel';
 import { PolicyDef, type ReadonlyAr, Rule } from 'dmg-core';
-import type { Company } from './company';
+import type { Acceptors, Company } from './company';
 import type { ProjectAr } from './project.ar';
 
 /** Контекст права организатора: полис, который управляет делом. */
@@ -10,6 +10,9 @@ export type CompanyCtx = { readonly company: Company };
 export type ProjectCtx = CompanyCtx & {
   readonly project: ReadonlyAr<ProjectAr>;
 };
+
+/** Контекст права принимать: ещё и кто им может быть. */
+export type AcceptanceCtx = ProjectCtx & { readonly acceptors: Acceptors };
 
 /** Контекст права передать проект: где он сейчас и куда его передают. */
 export type TransferCtx = { readonly from: Company; readonly to: Company };
@@ -37,11 +40,42 @@ const isManager = Rule.of({
   ) => project.isManagedBy(subject.uuid) && company.hasMember(subject.uuid),
 });
 
+/** Принимающего не назвали — решает организатор, как всегда. */
+const organizerAccepts = Rule.of({
+  ...canOrganize.texts(),
+  label: 'Организатор управляющего полиса, пока принимающий не назван',
+  check: (subject: { readonly uuid: string }, ctx: ProjectCtx) =>
+    ctx.project.acceptorId !== undefined ||
+    ctx.company.isOrganizedBy(subject.uuid),
+});
+
+/** Названный ушёл из полиса: никто за него не решает, пока не назовут другого. */
+const acceptorHere = Rule.of({
+  name: 'acceptorHere',
+  label: 'Названный принимающий — организатор или участник полиса',
+  denyMessage:
+    'Принимать некому: названный принимающий больше не организатор и не участник полиса, который управляет делом. Организатор этого полиса может назвать другого или снять его, с причиной; кто назван, сказано в деле — поле acceptor.',
+  check: (
+    _: { readonly uuid: string },
+    { project, acceptors }: AcceptanceCtx,
+  ) =>
+    project.acceptorId === undefined || acceptors.includes(project.acceptorId),
+});
+
+const isAcceptor = Rule.of({
+  name: 'isAcceptor',
+  label: 'Названный принимающий, если он назван',
+  denyMessage:
+    'Принимает, возвращает и закрывает выполненным только названный принимающий. Кто это, сказано в деле — поле acceptor. Сменить или снять его может организатор полиса, который управляет делом, с причиной.',
+  check: (subject: { readonly uuid: string }, { project }: ProjectCtx) =>
+    project.acceptorId === undefined || project.acceptorId === subject.uuid,
+});
+
 export const ProjectPolicy = PolicyDef.define({
   name: 'project',
   label: 'Права в проекте',
   description:
-    'Делом управляет один полис: проектом — его собственный, целью — тот, где она стоит. Заводит дело организатор полиса, где оно будет стоять; закрывает, ставит цели руководителя, принимает и возвращает стадии организатор управляющего; правит, меняет план, начинает и сдаёт стадии он же или руководитель; передаёт цель другому полису организатор обоих; слова записи исправляет только её автор.',
+    'Делом управляет один полис: проектом — его собственный, целью — тот, где она стоит. Заводит дело организатор полиса, где оно будет стоять; останавливает, ставит цели руководителя и называет принимающего организатор управляющего; принимает, возвращает стадии и закрывает выполненным названный принимающий, а не назван — тот же организатор; правит, меняет план, начинает и сдаёт стадии он же или руководитель; передаёт цель другому полису организатор обоих; слова записи исправляет только её автор.',
   rules: {
     canOrganize,
     canManage: Rule.anyOf(
@@ -54,6 +88,7 @@ export const ProjectPolicy = PolicyDef.define({
       canOrganize,
       isManager,
     ),
+    canAccept: Rule.allOf(organizerAccepts, acceptorHere, isAcceptor),
     /** Одного полиса мало: проект не забирают и не навязывают. */
     canTransfer: Rule.of({
       name: 'canTransfer',

@@ -1,7 +1,12 @@
 import { RecordFields, TextFields } from '@polis/kernel';
 import { EventDef, F } from 'dmg-core';
 import * as v from 'valibot';
-import { ProjectFields, StageFields, WordsFields } from './project.state';
+import {
+  DecisionFields,
+  ProjectFields,
+  StageFields,
+  WordsFields,
+} from './project.state';
 
 /** Что было до перемены. */
 const was = <E extends v.ObjectEntries>(entries: E) =>
@@ -51,6 +56,12 @@ export const ProjectEvents = EventDef.define('projects.project', {
       customer: ProjectFields.newCustomer,
       due: ProjectFields.newDue,
       polis: polis('Какому полису передан; нет — не передавали'),
+      acceptorId: v.pipe(
+        v.optional(v.null()),
+        v.description(
+          'null — передача сняла принимающего: в новом полисе его нет; нет поля — о нём запись не говорит',
+        ),
+      ),
       reason: ProjectFields.changeReason,
       was: was({
         name: v.pipe(
@@ -72,6 +83,12 @@ export const ProjectEvents = EventDef.define('projects.project', {
           v.description('Прежний срок; null — не был назван; нет — не меняли'),
         ),
         polis: polis('Из какого полиса передан; нет — не передавали'),
+        acceptorId: v.pipe(
+          v.optional(ProjectFields.acceptorId),
+          v.description(
+            'Кто принимал до передачи и не остался; нет — принимающего она не сняла',
+          ),
+        ),
       }),
     }),
   },
@@ -83,6 +100,25 @@ export const ProjectEvents = EventDef.define('projects.project', {
       managerId: ProjectFields.managerId,
       reason: ProjectFields.reason,
       was: was({ managerId: F.uuid('прежнего руководителя проекта') }),
+    }),
+  },
+  acceptorAssigned: {
+    label: 'Назван, сменён или снят принимающий',
+    description:
+      'Принимать, возвращать и закрывать выполненным теперь будет названный; сняли — снова любой организатор управляющего полиса.',
+    payload: v.object({
+      ...RecordFields,
+      acceptorId: v.pipe(
+        v.nullable(ProjectFields.acceptorId),
+        v.description('Кто теперь принимает; null — сняли'),
+      ),
+      reason: ProjectFields.reason,
+      was: was({
+        acceptorId: v.pipe(
+          v.nullable(ProjectFields.acceptorId),
+          v.description('Кто принимал раньше; null — не был назван'),
+        ),
+      }),
     }),
   },
   stageAdded: {
@@ -168,22 +204,26 @@ export const ProjectEvents = EventDef.define('projects.project', {
   stageAccepted: {
     label: 'Стадия принята',
     description:
-      'Организатор управляющего полиса принял сданную стадию. Приёмка не откатывается: второй раз о той же стадии события не будет.',
+      'Сданную стадию принял названный принимающий, а не назван — организатор управляющего полиса. Приёмка не откатывается: второй раз о той же стадии события не будет.',
     payload: v.object({
       ...AboutStageFields,
       words: StageFields.words,
-      customer: StageFields.acceptedFor,
+      ...DecisionFields,
     }),
   },
   stageReturned: {
     label: 'Стадия возвращена',
     description: 'Сдача не годится: стадия снова идёт.',
-    payload: v.object({ ...AboutStageFields, words: StageFields.remark }),
+    payload: v.object({
+      ...AboutStageFields,
+      words: StageFields.remark,
+      ...DecisionFields,
+    }),
   },
   completed: {
     label: 'Проект выполнен',
     description:
-      'Организатор управляющего полиса закрыл проект: приняты все стадии плана. Закрытый не открывается.',
+      'Проект закрыл названный принимающий, а не назван — организатор управляющего полиса: приняты все стадии плана. Закрытый не открывается.',
     payload: v.object(RecordFields),
   },
   stopped: {

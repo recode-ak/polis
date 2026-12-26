@@ -157,6 +157,10 @@ const PROJECT: Record<keyof typeof ProjectEvents, Case> = {
     stored: { managerId: VERA, ...why, was: { managerId: OLEG } },
     shown: { manager: vera, ...whyShown, was: { manager: oleg } },
   },
+  acceptorAssigned: {
+    stored: { acceptorId: VERA, ...why, was: { acceptorId: OLEG } },
+    shown: { acceptor: vera, ...whyShown, was: { acceptor: oleg } },
+  },
   stageAdded: {
     stored: {
       ...{ stage, name: 'Показ', result: 'Есть', check: 'Глазами' },
@@ -253,6 +257,63 @@ describe('GetHistoryUc', () => {
       records: [{ ...head, by: leader, ...moved, ...whyShown }],
     });
   });
+
+  it('передача сняла принимающего — кого, видно человеком', async () => {
+    const polis = { polisId: testUuid('gis'), name: 'gis-expert' };
+    const from = { polis: { polisId: ID, name: 'u7' } };
+    const head = { kind: 'changed', no: 2, at: T1 };
+    const moved = { polis, acceptorId: null, ...why };
+    const was = { ...from, acceptorId: OLEG };
+    records = [{ object: 'project', ...head, by: LEADER, ...moved, was }];
+    expect(await answer()).toStrictEqual({
+      object: 'project',
+      records: [
+        {
+          ...{ ...head, by: leader, polis, acceptor: null, ...whyShown },
+          was: { ...from, acceptor: oleg },
+        },
+      ],
+    });
+  });
+
+  it.each([
+    ['назвали', VERA, null, vera, null],
+    ['сняли', null, OLEG, null, oleg],
+  ])(
+    'принимающего %s — где никого, там null',
+    async (_, to, from, now, then) => {
+      const head = { kind: 'acceptorAssigned', no: 2, at: T1 };
+      const stored = { acceptorId: to, ...why, was: { acceptorId: from } };
+      records = [{ object: 'project', ...head, by: LEADER, ...stored }];
+      expect(await answer()).toStrictEqual({
+        object: 'project',
+        records: [
+          {
+            ...{ ...head, by: leader, acceptor: now, ...whyShown },
+            was: { acceptor: then },
+          },
+        ],
+      });
+    },
+  );
+
+  it.each(['stageAccepted', 'stageReturned'] as const)(
+    '%s: чьи слова и пометка о принимающем доходят до ответа',
+    async (kind) => {
+      const head = { kind, no: 7, at: T1, stage };
+      for (const whose of [
+        { customer: 'Клиника', saidBy: 'Гульнара' },
+        { byAcceptor: true },
+      ]) {
+        const row = { ...head, by: LEADER, words: 'Да', ...whose };
+        records = [{ object: 'project', ...row }];
+        expect(await answer()).toStrictEqual({
+          object: 'project',
+          records: [{ ...head, by: leader, words: said('Да'), ...whose }],
+        });
+      }
+    },
+  );
 
   it('срока стадии не было — null: и нового, и прежнего поля всегда есть', async () => {
     const moved = { stage, due: '2027-03-01', was: { due: null } };

@@ -5,6 +5,7 @@ import { CoreErrors, GuestCaller, ok } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { ListProjectsUc } from './list-projects.uc';
 import {
+  GULNARA,
   LEADER,
   OLEG,
   POLIS,
@@ -171,6 +172,19 @@ describe('ListProjectsUc', () => {
     stand.seedOther({ ownPolisId: TEAM });
     stand.team(testUuid('stranger'));
     expect(expectOk(await list())[0]?.managerLeft).toBe(false);
+  });
+
+  it('принимающий назван — с именем, не назван — поля нет', async () => {
+    stand.seed();
+    const said = { acceptorId: GULNARA, reason };
+    stand.given((p) => p.assignAcceptor(said, LEADER, T0));
+    stand.seedOther({ at: T0 + 1 });
+
+    const [named, other] = expectOk(await list());
+
+    expect(named?.acceptor).toEqual({ personId: GULNARA, name: 'Гульнара' });
+    expect(named).not.toHaveProperty('acceptorId');
+    expect(other?.acceptor).toBeUndefined();
   });
 
   it('проектов нет или они чужие — список пуст', async () => {

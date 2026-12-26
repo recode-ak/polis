@@ -5,6 +5,7 @@ import { type ModuleDeps, ModuleFromDef, type ModuleMap } from 'dmg-core/app';
 import type { ProjectRepo } from './project/project.repo';
 import { AcceptStageUc } from './project/uc/accept-stage.uc';
 import { AddStageUc } from './project/uc/add-stage.uc';
+import { AssignAcceptorUc } from './project/uc/assign-acceptor.uc';
 import { AssignManagerUc } from './project/uc/assign-manager.uc';
 import { ChangeProjectUc } from './project/uc/change-project.uc';
 import { ChangeStageUc } from './project/uc/change-stage.uc';
@@ -37,6 +38,7 @@ export const projectsMap = {
     createProject: CreateProjectUc,
     changeProject: ChangeProjectUc,
     assignManager: AssignManagerUc,
+    assignAcceptor: AssignAcceptorUc,
     transferProject: TransferProjectUc,
     completeProject: CompleteProjectUc,
     stopProject: StopProjectUc,

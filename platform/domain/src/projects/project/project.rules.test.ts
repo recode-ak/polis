@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
-import { Company } from './company';
+import { Acceptors, Company } from './company';
 import { ProjectAr } from './project.ar';
 import { ProjectRules } from './project.rules';
 
 const VERA = testUuid('vera');
 const OLEG = testUuid('oleg');
 const {
+  acceptorIsHere,
   idFree,
   managerIsMember,
   nameFree,
@@ -177,5 +178,43 @@ describe('ProjectRules.noOwnPolis', () => {
     const res = noOwnPolis.check({ project: owning });
     const { payload } = expectErr(res, 'PROJECT_HAS_OWN_POLIS');
     expect(payload).toEqual({ ownPolisId: TEAM });
+  });
+});
+
+describe('ProjectRules.acceptorIsHere', () => {
+  const GULNARA = testUuid('gulnara');
+  const DANA = testUuid('dana');
+  const LEADER = testUuid('nurbolat');
+  const company = new Company({
+    members: [
+      {
+        person: { personId: LEADER },
+        since: 0,
+        voice: true,
+        organizerSince: 0,
+      },
+      { person: { personId: OLEG }, since: 0, voice: true },
+    ],
+  });
+  const acceptors = new Acceptors(company, [
+    { person: { personId: GULNARA }, periods: [{ gone: {} }, {}] },
+    { person: { personId: DANA }, periods: [{ gone: {} }] },
+    { person: { personId: VERA }, periods: [] },
+  ]);
+
+  it('организатор, нынешний участник — можно; снять — всегда', () => {
+    for (const acceptorId of [LEADER, GULNARA, null]) {
+      expectOk(acceptorIsHere.check({ acceptorId, acceptors }));
+    }
+  });
+
+  it('член без группы, ушедший, без периодов и посторонний — PROJECT_ACCEPTOR_NOT_IN_POLIS', () => {
+    for (const acceptorId of [OLEG, DANA, VERA, testUuid('stranger')]) {
+      const { payload } = expectErr(
+        acceptorIsHere.check({ acceptorId, acceptors }),
+        'PROJECT_ACCEPTOR_NOT_IN_POLIS',
+      );
+      expect(payload).toEqual({ acceptorId });
+    }
   });
 });

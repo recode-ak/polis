@@ -1,7 +1,11 @@
 import { actionInput } from '@polis/kernel';
 import { UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
-import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
+import {
+  GetParticipantsUcDef,
+  GetPolisUcDef,
+  PolisErrors,
+} from '../../../polis/contract';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectEvents } from '../project.events';
@@ -12,12 +16,12 @@ const COMPLETE_PROJECT = {
   name: 'completeProject',
   label: 'Закрыть проект выполненным',
   description:
-    'Закрывает проект насовсем, когда в плане есть стадии и приняты все; убранные и разделённые видны рядом. Открыть снова нельзя: после закрытия исправляют только слова записей. Имя остаётся за проектом. День и автор видны всем и остаются в истории.',
+    'Закрывает проект насовсем, когда в плане есть стадии и приняты все; убранные и разделённые видны рядом. Назван принимающий — закрывает только он, не назван — организатор. Открыть снова нельзя: после закрытия исправляют только слова записей. Имя остаётся за проектом. День и автор видны всем и остаются в истории.',
   type: 'command',
   aggregate: ProjectArDef,
   callers: ['user', 'system'],
   visible: true,
-  policy: ProjectPolicy.rules.canOrganize,
+  policy: ProjectPolicy.rules.canAccept,
   input: actionInput({
     projectId: ProjectState.entries.uuid,
   }),
@@ -33,7 +37,7 @@ const COMPLETE_PROJECT = {
 
 export const CompleteProjectUcDef = UseCaseDef.define({
   ...COMPLETE_PROJECT,
-  calls: [GetPolisUcDef],
+  calls: [GetPolisUcDef, GetParticipantsUcDef],
 });
 
 /** Та же операция в договоре для других приложений: соседей он не знает. */

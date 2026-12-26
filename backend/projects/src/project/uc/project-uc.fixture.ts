@@ -1,6 +1,10 @@
 import { expect } from 'bun:test';
 import { EventMemory } from '@polis/be-app';
-import { GetPolisUcDef, PolisModuleDef } from '@polis/domain/polis/contract';
+import {
+  GetParticipantsUcDef,
+  GetPolisUcDef,
+  PolisModuleDef,
+} from '@polis/domain/polis/contract';
 import { ProjectAr, ProjectsModuleDef } from '@polis/domain/projects';
 import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
 import {
@@ -30,6 +34,8 @@ export const OLEG = testUuid('oleg');
 export const MARAT = testUuid('marat');
 /** В компании не состоит. */
 export const ALIEN = testUuid('stranger');
+/** В членах не состоит: участница полиса, которую называют принимающей. */
+export const GULNARA = testUuid('gulnara');
 export const POLIS = testUuid('polis');
 export const PROJECT = testUuid('project');
 /** Полис-проект внутри компании: команда, которая сама ведёт своё дело. */
@@ -41,6 +47,7 @@ const NAMES: Readonly<Record<string, string>> = {
   [LEADER]: 'Нурболат',
   [VERA]: 'Вера',
   [OLEG]: 'Олег',
+  [GULNARA]: 'Гульнара',
 };
 
 /** Ответ полю текста, где пусто. */
@@ -126,6 +133,22 @@ export class ProjectUcStand {
     const polis = { polisId: POLIS, name: 'u7-dev' };
     this.polis.answer(GetPolisUcDef, () =>
       polisAnswer(polis, ids, [LEADER, MARAT]),
+    );
+  }
+
+  /**
+   * Нынешние участники полисов; о неназванном полисе — никого. Пока не сказано,
+   * вопрос об участниках — ошибка: без принимающего его не задают.
+   */
+  participants(of: Readonly<Record<string, readonly string[]>>): void {
+    const came = { at: T0, how: 'added' };
+    this.polis.answer(GetParticipantsUcDef, ({ polisId }) =>
+      ok({
+        participants: (of[polisId] ?? []).map((personId) => ({
+          person: { personId },
+          periods: [{ periodId: testUuid(personId), came }],
+        })),
+      }),
     );
   }
 

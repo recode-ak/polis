@@ -64,10 +64,9 @@ describe('AcceptStageUc', () => {
     expectOk(await accept());
 
     const project = stand.repo.restoredOrThrow(PROJECT);
-    expect(project.details().stages[0]?.acceptance).toMatchObject({
-      basis: 'own',
-      customer: undefined,
-    });
+    const { acceptance } = project.details().stages[0] ?? {};
+    expect(acceptance?.basis).toBe('own');
+    expect(acceptance?.customer).toBeUndefined();
   });
 
   it('со слов заказчика, которого нет, — PROJECT_CUSTOMER_ABSENT', async () => {

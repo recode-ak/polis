@@ -24,6 +24,10 @@ type RecordsOf<O> = Extract<HistoryList, { object: O }>['records'];
 const authorOf = ({ by }: Pick<ObjectRecord, 'by'>, names: PeopleNames) =>
   by === undefined ? undefined : names.person(by);
 
+/** Человек или никого. */
+const personOf = (id: string | null, names: PeopleNames) =>
+  id === null ? null : names.person(id);
+
 /** Записи компании: вместо uuid — люди. */
 const ofPolis = (records: RecordsOf<'polis'>, names: PeopleNames) =>
   records.map((record) => {
@@ -54,6 +58,19 @@ const ofProject = (records: RecordsOf<'project'>, names: PeopleNames) =>
         const { managerId, ...assigned } = record;
         const was = { manager: names.person(record.was.managerId) };
         return { ...assigned, by, manager: names.person(managerId), was };
+      }
+      case 'acceptorAssigned': {
+        const { acceptorId, ...assigned } = record;
+        const was = { acceptor: personOf(record.was.acceptorId, names) };
+        return { ...assigned, by, acceptor: personOf(acceptorId, names), was };
+      }
+      case 'changed': {
+        const { was, ...changed } = record;
+        const { acceptorId, ...before } = was;
+        if (acceptorId === undefined) return { ...changed, by, was: before };
+        const { acceptorId: acceptor, ...moved } = changed;
+        const left = { ...before, acceptor: names.person(acceptorId) };
+        return { ...moved, by, acceptor, was: left };
       }
       default:
         return { ...record, by };

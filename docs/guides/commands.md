@@ -63,14 +63,15 @@ $P call polis.describePolis --user $U --input '{"polisId":"<polisId>","descripti
 $P call polis.correctBasis --user $U --input '{"polisId":"<polisId>","record":3,"basis":"ведёт стадию 2 и дизайн"}'
 ```
 
-Проекты: руководит любой член компании — `managerId`; имя, результат, заказчика и срок своего проекта меняет и он, `changeProject`; заказчика и срока может не быть. Другому полису цель передаёт организатор обоих, руководитель её там уже член. Проект со своим полисом — `ownPolisId` вместо `managerId`: id полиса вида `project` из `foundPolis`, прямо внутри того же `polisId`; руководят им уже оттуда. Свой id новому делу и полису — `projectId`, `polisId`, повтор ответит «уже есть». Стадию называют номером из ответа `addStage`, запись истории — её `no`. Как приняли, говорит организатор управляющего полиса, `basis`: `customer` — со слов заказчика, `own` — проверили сами:
+Проекты: руководит любой член компании — `managerId`; имя, результат, заказчика и срок своего проекта меняет и он, `changeProject`; заказчика и срока может не быть. Другому полису цель передаёт организатор обоих, руководитель её там уже член. Проект со своим полисом — `ownPolisId` вместо `managerId`: id полиса вида `project` из `foundPolis`, прямо внутри того же `polisId`; руководят им уже оттуда. Свой id новому делу и полису — `projectId`, `polisId`, повтор ответит «уже есть». Стадию называют номером из ответа `addStage`, запись истории — её `no`. Как приняли или вернули, говорит организатор управляющего полиса, `basis`: `customer` — со слов заказчика, чьих — `saidBy`; `own` — проверили сами. Назван принимающий, `assignAcceptor`, — решает только он, с `own`; снять — `null`:
 
 ```bash
 $P call projects.createProject --user $U --input "{\"polisId\":\"<polisId>\",\"name\":\"open-polis\",\"result\":\"Компания живёт по принципам полиса\",\"managerId\":\"$U\",\"customer\":\"частная клиника\",\"due\":\"2027-06-01\"}"   # ответ — projectId
 $P call projects.addStage --user $U --input '{"projectId":"<projectId>","name":"Замысел","result":"Описано, что строим","check":"Прочитать описание"}'
 $P call projects.startStage --user $U --input '{"projectId":"<projectId>","stage":1}'
 $P call projects.submitStage --user $U --input '{"projectId":"<projectId>","stage":1,"ready":"Описание готово","where":"docs/index.md"}'
-$P call projects.acceptStage --user $U --input '{"projectId":"<projectId>","stage":1,"basis":"customer","words":"посмотрела, всё понятно"}'
+$P call projects.acceptStage --user $U --input '{"projectId":"<projectId>","stage":1,"basis":"customer","saidBy":"Гульнара","words":"посмотрела, всё понятно"}'
+$P call projects.assignAcceptor --user $U --input "{\"projectId\":\"<projectId>\",\"acceptorId\":\"$U\",\"reason\":\"дальше смотрит один\"}"   # организатор или участник
 $P call projects.getProject --input '{"projectId":"<projectId>"}'
 $P call projects.transferProject --user $U --input '{"projectId":"<projectId>","polisId":"<id нового>","reason":"Делает его уже школа"}'
 $P call projects.listProjects --input '{"polisId":"<polisId>"}'

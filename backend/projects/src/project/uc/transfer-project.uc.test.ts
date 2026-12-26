@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { GetPolisUcDef, PolisErrors } from '@polis/domain/polis/contract';
+import {
+  GetParticipantsUcDef,
+  GetPolisUcDef,
+  PolisErrors,
+} from '@polis/domain/polis/contract';
 import { TransferProjectUcDef } from '@polis/domain/projects';
 import { CoreErrors, GuestCaller } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
@@ -7,6 +11,7 @@ import { ChangeProjectUc } from './change-project.uc';
 import {
   ALIEN,
   as,
+  GULNARA,
   LEADER,
   MARAT,
   noText,
@@ -211,6 +216,57 @@ describe('TransferProjectUc', () => {
   it('зовёт только человек, и экрану операция видна', () => {
     const { callers, visible } = TransferProjectUcDef;
     expect({ callers, visible }).toEqual({ callers: ['user'], visible: true });
+  });
+
+  describe('принимающий', () => {
+    const named = (acceptorId: string) => {
+      stand.seed();
+      const said = { acceptorId, reason: 'Её слово решает' };
+      stand.given((p) => p.assignAcceptor(said, LEADER, T0));
+    };
+    const acceptor = () => stand.repo.restoredOrThrow(PROJECT).acceptorId;
+
+    it('участница прежнего полиса — снята той же записью; спросили об участниках нового', async () => {
+      named(GULNARA);
+      stand.participants({ [POLIS]: [GULNARA] });
+      expectOk(await transfer());
+      expect(acceptor()).toBeUndefined();
+      expect(stand.recorded()).toEqual([
+        expect.objectContaining({
+          ...{ kind: 'changed', acceptorId: null },
+          was: {
+            ...{ polis: { polisId: POLIS, name: 'u7-dev' } },
+            acceptorId: GULNARA,
+          },
+        }),
+      ]);
+      expect(stand.polis.received.at(-1)?.input).toEqual({ polisId: GIS });
+    });
+
+    it('участница нового или его организатор — остались', async () => {
+      stand.participants({ [GIS]: [GULNARA] });
+      for (const acceptorId of [GULNARA, MARAT]) {
+        named(acceptorId);
+        expectOk(await transfer());
+        expect(acceptor()).toBe(acceptorId);
+      }
+    });
+
+    it('организатор только прежнего — снят', async () => {
+      named(LEADER);
+      stand.participants({});
+      expectOk(await transfer());
+      expect(acceptor()).toBeUndefined();
+    });
+
+    it('об участниках «Полис» не ответил — его отказ как есть', async () => {
+      named(GULNARA);
+      stand.polis.answer(GetParticipantsUcDef, () =>
+        CoreErrors.SERVER_INTERNAL.err(),
+      );
+      expectErr(await transfer(), 'SERVER_INTERNAL');
+      expectStayed();
+    });
   });
 
   it('у проекта свой полис — PROJECT_HAS_OWN_POLIS раньше имени и руководителя', async () => {

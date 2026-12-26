@@ -1,4 +1,7 @@
-import { GetPolisUcDef } from '@polis/domain/polis/contract';
+import {
+  GetParticipantsUcDef,
+  GetPolisUcDef,
+} from '@polis/domain/polis/contract';
 import {
   AcceptStageUcDef,
   type ProjectsModuleDef,
@@ -11,14 +14,14 @@ import {
   UseCaseFromDef,
 } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
-import { type ProjectAccess, projectAccess } from '../project-access';
+import { type AcceptanceAccess, acceptanceAccess } from '../project-access';
 
 type Input = ParsedInputOf<typeof AcceptStageUcDef>;
 
 export class AcceptStageUc extends UseCaseFromDef<
   typeof AcceptStageUcDef,
   ProjectsDeps,
-  ProjectAccess
+  AcceptanceAccess
 > {
   constructor(deps: ProjectsDeps, module: typeof ProjectsModuleDef) {
     super(AcceptStageUcDef, deps, module);
@@ -29,20 +32,23 @@ export class AcceptStageUc extends UseCaseFromDef<
     caller: Caller<Identified>,
     trace: Trace,
   ) {
-    return projectAccess(this.resolve.projectRepo, projectId, (input) =>
+    return acceptanceAccess(
+      this.resolve.projectRepo,
+      projectId,
       // biome-ignore lint/plugin: API-07 — кто организатор управляющего полиса, нужно праву
-      this.call(GetPolisUcDef, input, caller, trace),
+      (input) => this.call(GetPolisUcDef, input, caller, trace),
+      // biome-ignore lint/plugin: API-07 — здесь ли ещё принимающий, нужно праву
+      (input) => this.call(GetParticipantsUcDef, input, caller, trace),
     );
   }
 
   protected async execute(
-    { stage, words, basis }: Input,
-    { project }: ProjectAccess,
+    { projectId: _, ...said }: Input,
+    { project }: AcceptanceAccess,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
     const by = this.subject(caller).uuid;
-    const said = { stage, words, basis };
     const accepted = project.acceptStage(said, by, this.now());
     if (!accepted.ok) return accepted;
     uow.register(project, this.resolve.projectRepo);

@@ -25,7 +25,7 @@
 | Поле | Тип | Обязательное | Описание |
 |---|---|---|---|
 | `objectId` | string (uuid) | да | Идентификатор компании или проекта |
-| `personId` | string (uuid) | нет | Только записи об этом человеке; смена руководителя — и о новом, и о прежнем; нет — обо всех |
+| `personId` | string (uuid) | нет | Только записи об этом человеке; смена руководителя и принимающего — и о новом, и о прежнем; нет — обо всех |
 | `since` | integer | нет | С какого мига, включая его; нет — с самого начала |
 
 Незнакомые поля — отказ.
@@ -44,4 +44,4 @@
 | Поле | Тип | Обязательное | Описание |
 |---|---|---|---|
 | `object` | "project" | да | История проекта |
-| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток 0be6) | да | Записи по порядку; номера — из полной истории |
+| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток a8ef) | да | Записи по порядку; номера — из полной истории |

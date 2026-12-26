@@ -45,7 +45,11 @@ export class ListProjectsUc extends UseCaseFromDef<
     const polis = await this.call(GetPolisUcDef, { polisId }, caller, trace);
     if (!polis.ok) return polis;
     const userIds = projects
-      .flatMap(({ managerId, closed }) => [managerId, closed?.by])
+      .flatMap(({ managerId, acceptorId, closed }) => [
+        managerId,
+        acceptorId,
+        closed?.by,
+      ])
       .filter((id) => id !== undefined);
     const res = await this.call(GetUsersByIdsUcDef, { userIds }, caller, trace);
     const named = PeopleAnswer.names(res);
@@ -62,9 +66,10 @@ export class ListProjectsUc extends UseCaseFromDef<
     return ok(
       projects
         .toSorted((a, b) => a.since - b.since)
-        .map(({ since: _, managerId, closed, ...summary }) => ({
+        .map(({ since: _, managerId, acceptorId, closed, ...summary }) => ({
           ...summary,
           ...managers.of({ managerId, ownPolisId: summary.ownPolisId }),
+          acceptor: acceptorId ? names.person(acceptorId) : undefined,
           closed: closed && { ...closed, by: names.person(closed.by) },
         })),
     );

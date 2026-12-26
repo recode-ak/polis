@@ -14,7 +14,10 @@ const was = <E extends v.ObjectEntries>(entries: E) =>
   v.pipe(v.object(entries), v.description('Что было до этой записи'));
 
 /** Поля события, где лежит uuid человека: в ответе вместо них — человек. */
-const PEOPLE = ['by', 'personId', 'previousLeaderId', 'managerId'] as const;
+const PEOPLE = [
+  ...(['by', 'personId', 'previousLeaderId'] as const),
+  ...(['managerId', 'acceptorId'] as const),
+] as const;
 type PeopleField = (typeof PEOPLE)[number];
 
 /**
@@ -111,6 +114,9 @@ const PolisRecordVo = v.variant('kind', [
 const reason = wordsVo(ProjectEvents.stopped.payload.entries.reason, 'Причина');
 /** У правок проекта, стадии и срока её может не быть. */
 const changeReason = ifSaid(reason, 'Причина; нет — причину не назвали');
+/** Что было до правки или передачи; о принимающем — человек, а не uuid. */
+const { acceptorId: _, ...changedWas } =
+  ProjectEvents.changed.payload.entries.was.entries;
 const { ready, where } = ProjectEvents.stageSubmitted.payload.entries;
 
 /** Записи проекта. */
@@ -118,11 +124,34 @@ const ProjectRecordVo = v.variant('kind', [
   record('created', ProjectEvents.created, {
     manager: person('Кого поставили вести проект'),
   }),
-  record('changed', ProjectEvents.changed, { reason: changeReason }),
+  record('changed', ProjectEvents.changed, {
+    reason: changeReason,
+    acceptor: ifSaid(
+      v.null(),
+      'null — передача сняла принимающего; нет поля — о нём запись не говорит',
+    ),
+    was: was({
+      ...changedWas,
+      acceptor: ifSaid(PersonVo, 'Кто принимал до передачи и не остался'),
+    }),
+  }),
   record('managerAssigned', ProjectEvents.managerAssigned, {
     manager: person('Кто теперь ведёт проект'),
     reason,
     was: was({ manager: person('Кто вёл проект раньше') }),
+  }),
+  record('acceptorAssigned', ProjectEvents.acceptorAssigned, {
+    acceptor: v.pipe(
+      v.nullable(PersonVo),
+      v.description('Кто теперь принимает; null — сняли'),
+    ),
+    reason,
+    was: was({
+      acceptor: v.pipe(
+        v.nullable(PersonVo),
+        v.description('Кто принимал раньше; null — не был назван'),
+      ),
+    }),
   }),
   record('stageAdded', ProjectEvents.stageAdded, {}),
   record('stageChanged', ProjectEvents.stageChanged, { reason: changeReason }),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { allowed } from 'dmg-core';
 import { expectOk, testUuid } from 'dmg-core/testing';
-import { Company } from './company';
+import { Acceptors, Company } from './company';
 import { ProjectAr } from './project.ar';
 import { ProjectPolicy } from './project.policy';
 
@@ -40,7 +40,7 @@ const project = expectOk(
   ),
 );
 
-const { canManage, canOrganize, canTransfer } = ProjectPolicy.rules;
+const { canAccept, canManage, canOrganize, canTransfer } = ProjectPolicy.rules;
 
 describe('ProjectPolicy.canOrganize', () => {
   it('организатор, и не руководитель, — можно; день 0 — тоже день', () => {
@@ -180,4 +180,69 @@ describe('ProjectPolicy.canCorrect', () => {
       });
     }
   });
+});
+
+describe('ProjectPolicy.canAccept', () => {
+  const GULNARA = testUuid('gulnara');
+  const DANA = testUuid('dana');
+  const people = company(VERA, OLEG);
+  /** Гульнара — участница, Дана ушла; у обеих есть и прежний период. */
+  const participants = [
+    { person: { personId: GULNARA }, periods: [{ gone: {} }, {}] },
+    { person: { personId: DANA }, periods: [{}, { gone: {} }] },
+  ];
+  const acceptors = new Acceptors(people, participants);
+  /** Право при названном принимающем; нет — не назван. */
+  const decide = (uuid: string, acceptorId?: string) => {
+    const of = ProjectAr.restore({ ...project.snapshot(), acceptorId });
+    const ctx = { company: people, project: of, acceptors };
+    return canAccept.evaluate({ uuid }, ctx);
+  };
+
+  it('не назван — любой организатор, прочим — прежний отказ canOrganize', () => {
+    for (const uuid of [LEADER, MARAT]) {
+      expect(decide(uuid)).toEqual(allowed);
+    }
+    for (const uuid of [VERA, OLEG, GULNARA, DANA]) {
+      expect(decide(uuid)).toMatchObject({
+        ...{ allowed: false, rule: 'canOrganize' },
+        denyMessage: canOrganize.texts().denyMessage,
+      });
+    }
+  });
+
+  it.each([
+    ['участница', GULNARA],
+    ['организатор', MARAT],
+  ])(
+    'названа %s — только она; прочим, и организатору, — isAcceptor',
+    (_, named) => {
+      expect(decide(named, named)).toEqual(allowed);
+      const others = [LEADER, VERA, OLEG, DANA, GULNARA, MARAT];
+      for (const uuid of others.filter((one) => one !== named)) {
+        expect(decide(uuid, named)).toMatchObject({
+          ...{ allowed: false, rule: 'isAcceptor' },
+          denyMessage:
+            'Принимает, возвращает и закрывает выполненным только названный принимающий. Кто это, сказано в деле — поле acceptor. Сменить или снять его может организатор полиса, который управляет делом, с причиной.',
+        });
+      }
+    },
+  );
+
+  it.each([
+    ['ушедшая участница', DANA],
+    ['член без группы организаторов', OLEG],
+    ['посторонний', testUuid('stranger')],
+  ])(
+    'названный — %s: отказ всем, и ему, — зовёт назвать другого',
+    (_, named) => {
+      for (const uuid of [named, LEADER, GULNARA]) {
+        expect(decide(uuid, named)).toMatchObject({
+          ...{ allowed: false, rule: 'acceptorHere' },
+          denyMessage:
+            'Принимать некому: названный принимающий больше не организатор и не участник полиса, который управляет делом. Организатор этого полиса может назвать другого или снять его, с причиной; кто назван, сказано в деле — поле acceptor.',
+        });
+      }
+    },
+  );
 });

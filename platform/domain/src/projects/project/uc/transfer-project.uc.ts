@@ -1,7 +1,11 @@
 import { actionInput } from '@polis/kernel';
 import { F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
-import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
+import {
+  GetParticipantsUcDef,
+  GetPolisUcDef,
+  PolisErrors,
+} from '../../../polis/contract';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectEvents } from '../project.events';
@@ -14,7 +18,7 @@ export const TransferProjectUcDef = UseCaseDef.define({
   name: 'transferProject',
   label: 'Передать цель',
   description:
-    'Передаёт цель другому полису — компании, подразделению или проекту-полису. Проект со своим полисом не передаётся: он стоит там же, где полис. Передаёт организатор обоих полисов. Руководитель цели уже должен быть членом нового полиса, а нынешнее имя — свободно там. Стадии, приёмки, сроки, руководитель, история и «Труд» остаются при ней; права дальше считаются по новому полису. По прежнему адресу «компания/проект» её больше не найти, имя там свободно. Откуда, куда, причина, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
+    'Передаёт цель другому полису — компании, подразделению или проекту-полису. Проект со своим полисом не передаётся: он стоит там же, где полис. Передаёт организатор обоих полисов. Руководитель цели уже должен быть членом нового полиса, а нынешнее имя — свободно там. Принимающий, если он не организатор и не участник нового полиса, снимается той же записью: назвать другого — assignAcceptor. Стадии, приёмки, сроки, руководитель, история и «Труд» остаются при ней; права дальше считаются по новому полису. По прежнему адресу «компания/проект» её больше не найти, имя там свободно. Откуда, куда, причина, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
   type: 'command',
   aggregate: ProjectArDef,
   callers: ['user'],
@@ -41,5 +45,5 @@ export const TransferProjectUcDef = UseCaseDef.define({
     ProjectErrors.NOTHING_CHANGED,
   ],
   emits: [ProjectEvents.changed],
-  calls: [GetPolisUcDef],
+  calls: [GetPolisUcDef, GetParticipantsUcDef],
 });

@@ -11,6 +11,10 @@ import {
   ExternalAddStageUcDef,
 } from './project/uc/add-stage.uc';
 import {
+  AssignAcceptorUcDef,
+  ExternalAssignAcceptorUcDef,
+} from './project/uc/assign-acceptor.uc';
+import {
   AssignManagerUcDef,
   ExternalAssignManagerUcDef,
 } from './project/uc/assign-manager.uc';
@@ -89,6 +93,7 @@ export const ProjectsModuleDef = ModuleDef.define({
     CreateProjectUcDef,
     ChangeProjectUcDef,
     AssignManagerUcDef,
+    AssignAcceptorUcDef,
     TransferProjectUcDef,
     CompleteProjectUcDef,
     StopProjectUcDef,
@@ -123,7 +128,7 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
   name: ProjectsModuleDef.name,
   label: 'Проекты (open-polis)',
   description:
-    'Проекты компании, их стадии и приёмка: прочитать и изменить от имени человека, право проверяет open-polis. Дело с `ownPolisId` — проект: им управляют организаторы его полиса. Без него — цель: ею управляют организаторы полиса, где она стоит, свою правит и её руководитель.',
+    'Проекты компании, их стадии и приёмка: прочитать и изменить от имени человека, право проверяет open-polis. Дело с `ownPolisId` — проект: им управляют организаторы его полиса. Без него — цель: ею управляют организаторы полиса, где она стоит, свою правит и её руководитель. Назван принимающий — принимает, возвращает и закрывает выполненным только он.',
   external: true,
   dependsOn: [ExternalPolisModuleDef],
   aggregates: [ProjectArDef],
@@ -131,6 +136,7 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
     ExternalCreateProjectUcDef,
     ExternalChangeProjectUcDef,
     ExternalAssignManagerUcDef,
+    ExternalAssignAcceptorUcDef,
     ExternalCompleteProjectUcDef,
     ExternalStopProjectUcDef,
     ExternalAddStageUcDef,

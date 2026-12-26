@@ -1,12 +1,32 @@
-import type { GetPolisUcDef } from '@polis/domain/polis/contract';
-import { Company, type ProjectAr, ProjectErrors } from '@polis/domain/projects';
+import type {
+  GetParticipantsUcDef,
+  GetPolisUcDef,
+} from '@polis/domain/polis/contract';
+import {
+  Acceptors,
+  Company,
+  type ProjectAr,
+  ProjectErrors,
+} from '@polis/domain/projects';
 import { type OutputOf, ok, type Result } from 'dmg-core';
 import type { ProjectRepo } from './project.repo';
+
+/** Вопрос «Полису» об одном полисе; задаёт его сама операция. */
+type Ask<Answer, E> = (input: {
+  polisId: string;
+}) => Promise<Result<Answer, E>>;
 
 /** Контекст прав команды над проектом: `canOrganize` и `canManage`. */
 export type ProjectAccess = {
   readonly project: ProjectAr;
   readonly company: Company;
+  /** Полис, который управляет делом. */
+  readonly polisId: string;
+};
+
+/** Контекст права `canAccept`. */
+export type AcceptanceAccess = ProjectAccess & {
+  readonly acceptors: Acceptors;
 };
 
 /**
@@ -18,13 +38,52 @@ export type ProjectAccess = {
 export async function projectAccess<E>(
   repo: ProjectRepo,
   projectId: string,
-  askPolis: (input: {
-    polisId: string;
-  }) => Promise<Result<OutputOf<typeof GetPolisUcDef>, E>>,
+  askPolis: Ask<OutputOf<typeof GetPolisUcDef>, E>,
 ) {
   const project = await repo.findById(projectId);
   if (!project) return ProjectErrors.NOT_FOUND.err({ projectId });
   const polisId = project.ownPolisId ?? project.polisId;
   const polis = await askPolis({ polisId });
-  return polis.ok ? ok({ project, company: new Company(polis.value) }) : polis;
+  return polis.ok
+    ? ok({ project, polisId, company: new Company(polis.value) })
+    : polis;
+}
+
+/**
+ * Кто в полисе вправе принимать. Участников спрашивают, только когда есть о
+ * ком: принимающий назван или его называют.
+ */
+export async function acceptorsOf<E>(
+  company: Company,
+  polisId: string,
+  acceptorId: string | null | undefined,
+  askParticipants: Ask<OutputOf<typeof GetParticipantsUcDef>, E>,
+) {
+  if (acceptorId === undefined || acceptorId === null) {
+    return ok(new Acceptors(company, []));
+  }
+  const res = await askParticipants({ polisId });
+  return res.ok ? ok(new Acceptors(company, res.value.participants)) : res;
+}
+
+/** Дело, управляющий им полис и кто в нём вправе принимать. */
+export async function acceptanceAccess<E, P>(
+  repo: ProjectRepo,
+  projectId: string,
+  askPolis: Ask<OutputOf<typeof GetPolisUcDef>, E>,
+  askParticipants: Ask<OutputOf<typeof GetParticipantsUcDef>, P>,
+) {
+  const access = await projectAccess(repo, projectId, askPolis);
+  if (!access.ok) return access;
+  const { company, polisId, project } = access.value;
+  const { acceptorId } = project;
+  const acceptors = await acceptorsOf(
+    company,
+    polisId,
+    acceptorId,
+    askParticipants,
+  );
+  return acceptors.ok
+    ? ok({ ...access.value, acceptors: acceptors.value })
+    : acceptors;
 }

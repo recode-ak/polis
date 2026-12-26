@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { ProjectsModuleDef } from '@polis/domain/projects';
+import { AcceptStageUcDef, ProjectsModuleDef } from '@polis/domain/projects';
 import { expectErr, expectOk, TEST_TRACE } from 'dmg-core/testing';
 import { createProjectsModule } from '../../projects.module';
 import {
@@ -28,6 +28,7 @@ const INPUTS: Readonly<Record<string, readonly [Reached, object]>> = {
     { polisId: POLIS, name: 'Сайт', result: 'Работает', managerId: VERA },
   ],
   assignManager: ['next', { projectId: PROJECT, managerId: OLEG, reason }],
+  assignAcceptor: ['next', { projectId: PROJECT, acceptorId: MARAT, reason }],
   completeProject: ['accepted', { projectId: PROJECT }],
   stopProject: ['next', { projectId: PROJECT, reason }],
   acceptStage: ['submitted', { ...first, words: 'Да', basis: 'own' }],
@@ -53,15 +54,22 @@ const DENIED: Readonly<Record<string, string>> = {
 };
 
 /** Из описаний модуля: новое действие без входа выше не пройдёт. */
-const ACTIONS = ProjectsModuleDef.useCases.flatMap(({ name, policy }) =>
-  'name' in policy && policy.name in DENIED
-    ? [{ uc: String(name), rule: policy.name }]
-    : [],
-);
+const ACTIONS = ProjectsModuleDef.useCases.flatMap(({ name, policy }) => {
+  // `canAccept` — три правила подряд, имени у него нет; пока принимающий не
+  // назван, отвечает первое — право организатора. Названный — `acceptor.test`.
+  const rule =
+    policy === AcceptStageUcDef.policy
+      ? 'canOrganize'
+      : 'name' in policy
+        ? policy.name
+        : '';
+  return rule in DENIED ? [{ uc: String(name), rule }] : [];
+});
 
 let stand: ProjectUcStand;
 beforeEach(() => {
   stand = new ProjectUcStand();
+  stand.participants({});
 });
 
 const act = (uc: string, by: string) => {

@@ -25,3 +25,34 @@ export class Company {
     );
   }
 }
+
+/** Что нужно знать об участниках полиса: чей период ещё идёт. */
+type Participants = readonly {
+  readonly person: { readonly personId: string };
+  readonly periods: readonly { readonly gone?: unknown }[];
+}[];
+
+/**
+ * Кто вправе быть принимающим: организатор полиса или его нынешний участник —
+ * у последнего периода нет конца.
+ */
+export class Acceptors {
+  constructor(
+    private readonly company: Company,
+    private readonly participants: Participants,
+  ) {}
+
+  includes(personId: string): boolean {
+    return (
+      this.company.isOrganizedBy(personId) ||
+      this.participants.some(({ person, periods }) => {
+        const last = periods.at(-1);
+        return (
+          person.personId === personId &&
+          last !== undefined &&
+          last.gone === undefined
+        );
+      })
+    );
+  }
+}
