@@ -1,18 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import {
   type DomainError,
-  GuestCaller,
   ModuleDef,
   type Result,
   UseCaseDef,
   UserCaller,
 } from 'dmg-core';
-import {
-  ApiApp,
-  HttpCommandTransport,
-  ModuleApi,
-  remoteModule,
-} from 'dmg-core/app';
+import { HttpCommandTransport, ModuleApi } from 'dmg-core/app';
 import {
   expectErr,
   expectOk,
@@ -23,9 +17,7 @@ import {
   useTempDir,
 } from 'dmg-core/testing';
 import { person } from 'open-users/connect';
-import * as v from 'valibot';
 import { consumer } from './consumer.fixture';
-import { GetHistoryUcDef, HistoryModuleDef } from './history';
 import { project } from './index';
 import { LiveService, TOLD } from './live-service.fixture';
 import { PolisErrors, PolisModuleDef, RevokeVoiceUcDef } from './polis';
@@ -386,68 +378,5 @@ describe('приложение на прежнем теге', () => {
       now as Result<unknown, DomainError>,
       'POLIS_ORGANIZER_NEEDS_VOICE',
     );
-  });
-
-  it('v0.8.0 вида ownerAppSet не знает: после смены хозяина вся история — SERVER_INTERNAL', async () => {
-    const { name, label, description, type, policy, input } = GetHistoryUcDef;
-    const Registered = v.object({ kind: v.literal('registered') });
-    const OldGetHistoryUcDef = UseCaseDef.define({
-      ...{ name, label, description, type, policy, input },
-      aggregate: HistoryModuleDef.aggregates[0],
-      callers: ['guest', 'user', 'system'],
-      output: v.object({
-        object: v.literal('polis'),
-        records: v.array(
-          v.variant('kind', [
-            Registered,
-            v.object({ kind: v.literal('described') }),
-          ]),
-        ),
-      }),
-      errors: [],
-    });
-    const OldHistoryModuleDef = ModuleDef.define({
-      ...{ name: 'history', label: 'История', description: 'Как в v0.8.0' },
-      external: true,
-      ...{ dependsOn: [], aggregates: [], reactions: [], jobs: [] },
-      useCases: [OldGetHistoryUcDef],
-    });
-    const { app } = testAppContext();
-    const { logger } = app;
-    const spec = { url: service.url, app: 'shop', logger };
-    const transport = new HttpCommandTransport(spec);
-    // Подключение прежнего тега целиком: ответ сверяет `remoteModule`.
-    const api = new ApiApp(app, [
-      {
-        def: OldHistoryModuleDef,
-        create: (deps) =>
-          remoteModule(
-            OldHistoryModuleDef,
-            new ModuleApi(OldHistoryModuleDef, transport, logger),
-            deps,
-          ),
-      },
-    ]);
-    const ask = () =>
-      api.dispatch(
-        OldHistoryModuleDef,
-        OldGetHistoryUcDef.command({ objectId: polisId }),
-        new GuestCaller(),
-        testTrace(),
-      );
-    expect(expectOk(await ask()).records).toEqual([
-      { kind: 'registered' },
-      { kind: 'described' },
-    ]);
-
-    const choice = { polisId, ownerApp: 'u7-dev', basis: 'Пример' };
-    await service.act(ANNA, 'setOwnerApp', choice);
-
-    expectErr(await ask(), 'SERVER_INTERNAL');
-    const { records } = expectOk(await live().history(polisId));
-    expect(records.at(-1)).toMatchObject({
-      ...{ kind: 'ownerAppSet', ownerApp: 'u7-dev' },
-      was: { ownerApp: 'open-school' },
-    });
   });
 });

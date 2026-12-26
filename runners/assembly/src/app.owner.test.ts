@@ -13,13 +13,17 @@ import {
   type Caller,
   GuestCaller,
   type Identified,
+  ModuleDef,
+  UseCaseDef,
   UserCaller,
 } from 'dmg-core';
+import { ApiApp, remoteModule } from 'dmg-core/app';
 import {
   AwaitingBus,
   expectErr,
   expectOk,
   MemoryLogger,
+  testAppContext,
   testTrace,
   testUuid,
   useTempDir,
@@ -330,5 +334,55 @@ describe('App: приложение на теге v0.8.0', () => {
     ]);
     expect(v.is(OldPolis, await ask(gis))).toBe(true);
     expect(v.is(OldList, await list())).toBe(true);
+  });
+
+  it('подключение на прежнем теге: история полиса после смены хозяина — SERVER_INTERNAL', async () => {
+    const { name, label, description, type, policy, input } = GetHistoryUcDef;
+    const OldGetHistoryUcDef = UseCaseDef.define({
+      ...{ name, label, description, type, policy, input },
+      aggregate: HistoryModuleDef.aggregates[0],
+      callers: ['guest', 'user', 'system'],
+      output: OldHistory,
+      errors: [],
+    });
+    const OldHistoryModuleDef = ModuleDef.define({
+      ...{ name: 'history', label: 'История', description: 'Как в v0.8.0' },
+      external: true,
+      ...{ dependsOn: [], aggregates: [], reactions: [], jobs: [] },
+      useCases: [OldGetHistoryUcDef],
+    });
+    const { app } = testAppContext();
+    const api = new ApiApp<Identified>(app, [
+      {
+        def: OldHistoryModuleDef,
+        create: (deps) =>
+          remoteModule(
+            OldHistoryModuleDef,
+            {
+              // Договор другой версии: ответ нынешнего сервиса как есть.
+              dispatch: (command, caller) =>
+                send(HistoryModuleDef.name, command, caller) as never,
+            },
+            deps,
+          ),
+      },
+    ]);
+    const askOld = () =>
+      api.dispatch(
+        OldHistoryModuleDef,
+        OldGetHistoryUcDef.command({ objectId: gis }),
+        new GuestCaller(),
+        testTrace(),
+      );
+    const [registered] = expectOk(await askOld()).records;
+    expect(registered).toMatchObject({
+      kind: 'registered',
+      name: 'gis-expert',
+    });
+    expect(registered).not.toHaveProperty('ownerApp');
+
+    expectOk(await choose(gis, 'u7-dev'));
+
+    expectErr(await askOld(), 'SERVER_INTERNAL');
   });
 });
