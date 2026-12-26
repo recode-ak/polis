@@ -34,6 +34,18 @@
 - **Пределы:** `name`, `customer` и `basis` — строка до 500 знаков; `result`, `check`, `reason`, `ready`, `where`, `words`, `description`, `text` и `basis` у `changeLeader` — текст в несколько строк до 4000; `basis` у `acceptStage` — выбор, а не текст. Знаки — `length` строки. Ссылки на документы о смене руководителя пиши в её основании; `correctBasis` держит вид и предел той записи, которую правит. Длиннее — `INPUT_VALIDATION`, ничего не записано.
 - **Только в самом open-polis:** завести компанию или полис внутри, `registerPolis` и `foundPolis`, назвать хозяина полиса, `setOwnerApp`, передать проект другому полису, `transferProject`. В договоре их нет.
 
+## Откуда uuid человека
+
+Из `open-users` — сервиса людей, общего для всех приложений; на сервере он на `http://127.0.0.1:4519`. Свой `uuid` не придумывай: незнакомого open-polis не примет. Подключение — `docs/guides/connect.md` пакета `open-users`; боту нужен оттуда `Visitors`:
+
+```ts
+const res = await visitors.byTelegram({ telegramId, name, nick }, trace, { register: true });
+if (!res.ok) return 'Попробуй позже';
+const { caller, user } = res.value; // caller — тому, кто действует; user.uuid — его personId в open-polis
+```
+
+`telegramId` — номер отправителя, а не чата. `register: true` заводит незнакомого; без него он гость. Того, кого принимают в компанию, тоже должен знать `open-users`: пусть сначала сам напишет боту.
+
 ## Вызов
 
 Из своей операции вида `command` — как чтение; человек, который позвал её, и станет автором записи:

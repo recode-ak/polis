@@ -1,3 +1,0 @@
-// projects.moveStageDue {"projectId":"5c2af2b7-4d84-40bd-b510-32dcc7900126","stage":3,"due":"2027-03-01"} — Вера
-ok: false
-error: {"code":"PROJECT_REASON_REQUIRED","kind":"conflict","label":"Нужна причина","description":"Перенести или снять срок можно только с причиной, назвать снова снятый — тоже. Ничего из этой правки не записано. Назвать срок впервые можно и без неё."}

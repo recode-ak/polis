@@ -1,3 +1,0 @@
-// projects.moveStageDue {"projectId":"5c2af2b7-4d84-40bd-b510-32dcc7900126","stage":4,"due":"2027-03-01","reason":"проба"} — Нурлан
-ok: false
-error: {"code":"ACCESS_DENIED","kind":"access","label":"Доступ запрещён","description":"Тому, кто вызвал операцию, это действие не разрешено. Причина — в `denyMessage`.","payload":{"rule":"canManage","denyMessage":"Это может только организатор этой компании или руководитель проекта."}}

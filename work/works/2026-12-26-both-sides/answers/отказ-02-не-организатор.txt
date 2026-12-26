@@ -1,3 +1,0 @@
-// polis.grantVoice {"polisId":"2dc29d05-6deb-45c4-b074-81e24357fb22","basis":"проба","personId":"ece68042-3e38-48e6-b684-576860d1a391"} — Вера
-ok: false
-error: {"code":"ACCESS_DENIED","kind":"access","label":"Доступ запрещён","description":"Тому, кто вызвал операцию, это действие не разрешено. Причина — в `denyMessage`.","payload":{"rule":"canOrganize","denyMessage":"Это может только организатор этой компании."}}

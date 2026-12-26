@@ -1,4 +1,0 @@
-// projects.listProjects {"polisId":"bacfe69c-f0bc-4160-aa42-7ba755e5c50b"} — гость
-[
-  {"projectId":"1847bce1-0f6e-4bcb-8379-96ae2ca4be7d","name":"open-polis","manager":{"personId":"ff2497ad-4b9d-4146-b9b3-58a4fa90c97d","name":"Асель"},"managerLeft":false,"state":"open","dueMoves":0,"progress":{"accepted":1,"total":3,"submitted":0,"started":1,"addedAfterStart":0,"removed":0,"split":0,"dueMoves":1},"lastMoveAt":"2026-09-28 10:00","lastAcceptedAt":"2026-09-25 10:00","nextDue":{"stage":2,"name":"Компании и проекты","due":"2026-12-01","firstDue":"2026-11-01"}}
-]

@@ -1,3 +1,0 @@
-// polis.changeLeader {"polisId":"2dc29d05-6deb-45c4-b074-81e24357fb22","basis":"проба","personId":"c7f6d322-bc20-4f26-be15-3999e8d923b6"} — Олег
-ok: false
-error: {"code":"POLIS_ORGANIZER_ABSENT","kind":"conflict","label":"Не организатор","description":"Человека нет в группе организаторов. Чтобы поставить его руководителем, сначала возьми его в организаторы."}

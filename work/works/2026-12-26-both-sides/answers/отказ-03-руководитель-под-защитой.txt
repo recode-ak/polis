@@ -1,3 +1,0 @@
-// polis.revokeVoice {"polisId":"2dc29d05-6deb-45c4-b074-81e24357fb22","basis":"проба","personId":"bb2feed5-f90a-4d02-a7c7-0df4835f9ff0"} — Сергей
-ok: false
-error: {"code":"POLIS_LEADER_PROTECTED","kind":"conflict","label":"Руководителя нельзя исключить, лишить голоса или вывести из организаторов","description":"Руководитель — всегда организатор, а организатор — член с голосом. Сначала передай руководство другому организатору."}

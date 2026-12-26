@@ -1,6 +1,0 @@
-// polis.listPolises {} — гость
-[
-  {"polisId":"2dc29d05-6deb-45c4-b074-81e24357fb22","name":"u7-dev","kind":"company","since":"2026-09-01 10:00","leader":{"personId":"bb2feed5-f90a-4d02-a7c7-0df4835f9ff0","name":"Олег"},"withVoice":4,"withoutVoice":1},
-  {"polisId":"bacfe69c-f0bc-4160-aa42-7ba755e5c50b","name":"gis-expert","kind":"company","since":"2026-09-10 10:00","leader":{"personId":"ff2497ad-4b9d-4146-b9b3-58a4fa90c97d","name":"Асель"},"withVoice":1,"withoutVoice":0},
-  {"polisId":"2d1acae6-0fb4-4d7d-b9c6-76734e8f2211","name":"U7 School","kind":"project","parentId":"bacfe69c-f0bc-4160-aa42-7ba755e5c50b","ownerApp":"open-school","since":"2026-12-26 16:30","leader":{"personId":"ff2497ad-4b9d-4146-b9b3-58a4fa90c97d","name":"Асель"},"withVoice":1,"withoutVoice":0}
-]

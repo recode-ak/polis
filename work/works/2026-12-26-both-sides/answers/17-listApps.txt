@@ -1,7 +1,0 @@
-// apps.listApps {} — гость
-apps: [
-  {"name":"polis","label":"Open Polis"},
-  {"name":"open-users","label":"Open Users"},
-  {"name":"open-school","label":"Open School"},
-  {"name":"u7-dev","label":"U7 Dev"}
-]

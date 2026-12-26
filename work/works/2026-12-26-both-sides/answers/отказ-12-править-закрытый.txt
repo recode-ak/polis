@@ -1,3 +1,0 @@
-// projects.changeProject {"projectId":"4dfa8baa-bd37-4e5d-b8dd-7e0b7b4c3805","name":"Бот"} — Олег
-ok: false
-error: {"code":"PROJECT_CLOSED","kind":"conflict","label":"Проект закрыт","description":"Проект выполнен или остановлен: он больше не меняется, исправить можно только слова записей. Открыть снова нельзя, новое дело — новый проект.","payload":{"state":"stopped"}}
