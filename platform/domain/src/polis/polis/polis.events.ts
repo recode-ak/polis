@@ -167,6 +167,74 @@ export const PolisEvents = EventDef.define('polis.polis', {
       }),
     }),
   },
+  enrollmentOpened: {
+    label: 'Набор открыт',
+    description: 'В участники вступают сами, пока набор не закроют.',
+    payload: v.object(RecordFields),
+  },
+  enrollmentClosed: {
+    label: 'Набор закрыт',
+    description:
+      'Сами больше не вступают, добавляет организатор. Нынешние участники остались.',
+    payload: v.object(RecordFields),
+  },
+  participantJoined: {
+    label: 'Вступил в участники',
+    description:
+      'Человек сам стал участником: набор был открыт. Вернувшийся начинает новый период.',
+    payload: v.object({
+      ...RecordFields,
+      personId: F.uuid('вступившего, он же автор'),
+      periodId: PolisFields.periodId,
+    }),
+  },
+  participantAdded: {
+    label: 'Добавлен в участники',
+    description:
+      'Организатор сделал человека участником. Вернувшийся начинает новый период.',
+    payload: v.object({
+      ...RecordFields,
+      personId: PolisFields.personId,
+      periodId: PolisFields.periodId,
+      basis: v.optional(PolisFields.basis),
+    }),
+  },
+  participantLeft: {
+    label: 'Ушёл из участников',
+    description: 'Участник ушёл сам: период закончен.',
+    payload: v.object({
+      ...RecordFields,
+      personId: F.uuid('ушедшего, он же автор'),
+      periodId: PolisFields.periodId,
+      basis: v.optional(PolisFields.basis),
+    }),
+  },
+  participationEnded: {
+    label: 'Участие прекращено',
+    description:
+      'Организатор закончил период участника. Приняли в члены — этого события нет: период закончил приём.',
+    payload: v.object({
+      ...AboutPersonFields,
+      periodId: PolisFields.periodId,
+    }),
+  },
+  outcomeSet: {
+    label: 'Итог назван',
+    description:
+      'Чем участие кончилось — словами приложения; назвали впервые или вместо прежнего. Периода итог не заканчивает.',
+    payload: v.object({
+      ...RecordFields,
+      personId: PolisFields.personId,
+      outcome: PolisFields.outcome,
+      basis: v.optional(PolisFields.basis),
+      was: was({
+        outcome: v.pipe(
+          v.nullable(PolisFields.outcome),
+          v.description('Прежний итог; null — не был назван'),
+        ),
+      }),
+    }),
+  },
   wordsCorrected: {
     label: 'Слова исправлены',
     description: 'Автор записи исправил её основание; сама запись не меняется.',

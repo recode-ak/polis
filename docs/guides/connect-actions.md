@@ -13,6 +13,9 @@
 | «Полис» | `renamePolis`, `describePolis`, `setVoicePath` | организатор компании |
 | | `acceptMember`, `grantVoice`, `revokeVoice`, `excludeMember` | организатор компании |
 | | `addOrganizer`, `removeOrganizer`, `changeLeader` | организатор компании |
+| | `openEnrollment`, `closeEnrollment`, `addParticipant`, `endParticipation`, `setOutcome` | организатор полиса |
+| | `joinPolis` — вступить в участники самому | любой, кто не член, пока набор открыт |
+| | `leaveParticipation` — уйти самому | участник |
 | | `leavePolis` — выйти самому | член компании, кроме руководителя: он сначала передаёт руководство |
 | | `foundPolis` — завести полис внутри | организатор родителя |
 | | `correctBasis` | автор записи |
@@ -35,7 +38,7 @@
 - **Причину правки можно не называть:** имя, результат и заказчик проекта, тексты стадии и срок, которого ещё не было, меняются и без `reason`. Перенести или снять срок без неё — `PROJECT_REASON_REQUIRED`, и не записано ничего, даже новое имя из той же правки. Меняешь срок — нужна ли причина, видно заранее: у проекта или стадии в `getProject` есть `firstDue` — срок уже называли, причина нужна. Смена руководителя, остановка, деление и удаление стадии — всегда с причиной.
 - **Не назвали причину — не присылай поля:** на пустую строку ответ — `INPUT_VALIDATION`. В истории у такой правки `reason` нет, и позже её не добавить: `correctWords` ответит `PROJECT_WORDS_ABSENT`. Скажи это человеку, когда предлагаешь пропустить.
 - **Присылай только то, что меняешь:** срок из твоей старой копии, который с тех пор сдвинули, — уже перенос.
-- **Пределы:** `name`, `customer` и `basis` — строка до 500 знаков; `result`, `check`, `reason`, `ready`, `where`, `words`, `description`, `text` и `basis` у `changeLeader` — текст в несколько строк до 4000; `basis` у `acceptStage` — выбор, а не текст. Знаки — `length` строки. Ссылки на документы о смене руководителя пиши в её основании; `correctBasis` держит вид и предел той записи, которую правит. Длиннее — `INPUT_VALIDATION`, ничего не записано.
+- **Пределы:** `name`, `customer`, `outcome` и `basis` — строка до 500 знаков; `result`, `check`, `reason`, `ready`, `where`, `words`, `description`, `text` и `basis` у `changeLeader` — текст в несколько строк до 4000; `basis` у `acceptStage` — выбор, а не текст. Знаки — `length` строки. Ссылки на документы о смене руководителя пиши в её основании; `correctBasis` держит вид и предел той записи, которую правит. Длиннее — `INPUT_VALIDATION`, ничего не записано.
 - **Только в самом open-polis:** зарегистрировать компанию, `registerPolis`, назвать хозяина полиса, `setOwnerApp`, передать цель другому полису, `transferProject`. В договоре их нет.
 
 ## Проект со своим полисом
@@ -56,6 +59,34 @@ const created = await this.call(CreateProjectUcDef, { projectId, polisId: compan
 - **Место:** проект — внутри любого полиса, подразделение, `department`, и компания — только внутри компании, иначе `POLIS_PLACE_FORBIDDEN`. Полис проекта — вида `project`, стоит прямо в `polisId` и ведёт один проект: отказы `PROJECT_OWN_POLIS_WRONG_KIND`, `…_WRONG_PLACE`, `…_BUSY`.
 - **Руководитель проекта — руководитель его полиса:** меняй `changeLeader` с `ownPolisId`; `assignManager` ответит организатору этого полиса `PROJECT_HAS_OWN_POLIS`, организатору компании — `ACCESS_DENIED`. Кто завёл, сам в полис не входит: назови себя в `organizerIds`, если нужно.
 - **Закрыли проект — полис остаётся:** закрыть его пока нельзя.
+
+## Участники, набор, итог
+
+Участник — человек за полисом, но не член: студент, заказчик. Голоса и прав он не получает, в `members` его нет — читай `getParticipants`. Вступает сам, пока набор открыт, или его добавляет организатор — набор для этого не нужен. Id периода придумай и сохрани до вызова, как и id полиса:
+
+```ts
+const periodId = crypto.randomUUID();
+const joined = await this.call(JoinPolisUcDef, { polisId, periodId }, caller, trace); // вступает сам caller
+const left = await this.call(LeaveParticipationUcDef, { polisId, periodId, basis: 'Переезд' }, caller, trace);
+```
+
+Человек нужен всем: вызов без него — `ACCESS_DENIED`. «Уже так» — отказ, после которого повтор можно считать удавшимся:
+
+| Операция | Кто человек | «Уже так» |
+|---|---|---|
+| `openEnrollment` | организатор | `POLIS_ENROLLMENT_OPEN` |
+| `closeEnrollment` | организатор | `POLIS_ENROLLMENT_CLOSED` |
+| `joinPolis` | кто вступает | со своим `periodId` — `POLIS_PERIOD_ID_TAKEN`; без него — `POLIS_ALREADY_PARTICIPANT` |
+| `addParticipant` | организатор | то же |
+| `leaveParticipation` | кто уходит | с `periodId` — `POLIS_PERIOD_ENDED`; без него — `POLIS_NOT_PARTICIPANT` |
+| `endParticipation` | организатор | то же |
+| `setOutcome` | организатор | `POLIS_OUTCOME_SAME` |
+
+- **Называй `periodId`, когда заканчиваешь:** без него запоздавший повтор закроет новый период того, кто уже вернулся.
+- **`POLIS_PERIOD_ID_TAKEN` приходит раньше «уже участник» и «набор закрыт»,** и когда период закончен. Поля под тем же id polis не сравнивает: чей он, видно в `getParticipants`.
+- **Не «уже так»:** `POLIS_ENROLLMENT_CLOSED` у `joinPolis` — вступить не вышло; `POLIS_PERIOD_NOT_FOUND` — у этого человека такого периода нет, проверь id; `POLIS_ALREADY_MEMBER` — член участником не бывает.
+- **Причина** обязательна только у `endParticipation`. Итог, `outcome`, — твои слова; ставят его и ушедшему, участия он не заканчивает.
+- **Приняли участника в члены, `acceptMember`,** — период закончен сам, `gone.how` — `accepted`; записи об уходе в истории нет.
 
 ## Откуда uuid человека
 
@@ -86,6 +117,6 @@ const res = await this.call(ChangeProjectUcDef, input, caller, trace);
 
 1. Подожди 10 секунд, даже если чтения уже отвечают: до того действие ещё может исполниться.
 2. Перечитай: компанию или проект, а лучше историю — там автор и время.
-3. Записи нет — повторяй. Заведение со своим id повторяй сразу после первого шага: дважды не выйдет.
+3. Записи нет — повторяй. Заведение и приход участника со своим id повторяй сразу после первого шага: дважды не выйдет.
 
-Исключение — `acceptMember` с `service: 'user'` в отказе: не ответил сервис людей, ничего не записано.
+Исключение — `acceptMember` и `addParticipant` с `service: 'user'` в отказе: не ответил сервис людей, ничего не записано.

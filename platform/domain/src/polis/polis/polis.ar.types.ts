@@ -48,6 +48,52 @@ export type BasisCorrection = {
   readonly basis: string;
 };
 
+/** Кого добавляют в участники; причину называют по желанию. */
+export type AddParticipant = {
+  readonly personId: string;
+  readonly periodId: string;
+  readonly basis?: string;
+};
+
+/** Какой период человек заканчивает сам; нет — открытый. */
+export type LeaveParticipation = {
+  readonly periodId?: string;
+  readonly basis?: string;
+};
+
+/** Чьё участие прекращает организатор; период не назван — открытый. */
+export type EndParticipation = MemberDecision & { readonly periodId?: string };
+
+/** Итог участника — слова приложения. */
+export type OutcomeDecision = {
+  readonly personId: string;
+  readonly outcome: string;
+  readonly basis?: string;
+};
+
+/** Начало или конец периода: день, как и почему. */
+export type ParticipantStep = {
+  readonly at: Timestamp;
+  readonly how: string;
+  readonly basis?: string;
+};
+
+/** Участник, и ушедший: периоды от старого к новому, итог сейчас. */
+export type PolisParticipant = {
+  readonly personId: string;
+  readonly periods: readonly {
+    readonly periodId: string;
+    readonly came: ParticipantStep;
+    /** Нет — участник сейчас. */
+    readonly gone?: ParticipantStep;
+  }[];
+  readonly outcome?: {
+    readonly text: string;
+    readonly at: Timestamp;
+    readonly by: string;
+  };
+};
+
 /** Член компании: с какого дня, есть ли голос, организатор ли. */
 export type PolisMember = {
   readonly personId: string;
@@ -72,6 +118,7 @@ type PolisHeading = {
 
 /** Полис в списке. */
 export type PolisSummary = PolisHeading & {
+  readonly enrollmentOpen?: boolean;
   readonly since: Timestamp;
   readonly leaderId: string;
   readonly withVoice: number;
@@ -83,6 +130,8 @@ export type PolisEdition = { readonly text: string; readonly since: Timestamp };
 
 /** Полис сейчас: что действует и кто в нём. */
 export type PolisDetails = PolisHeading & {
+  /** Вступают ли сами; нет — набор закрыт. */
+  readonly enrollmentOpen?: boolean;
   readonly description: PolisEdition | undefined;
   readonly since: Timestamp;
   readonly leaderId: string;

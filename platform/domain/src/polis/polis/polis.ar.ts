@@ -10,12 +10,17 @@ import {
 } from 'dmg-core';
 import type {
   AcceptMember,
+  AddParticipant,
   BasisCorrection,
   CreatePolis,
+  EndParticipation,
+  LeaveParticipation,
   MemberDecision,
+  OutcomeDecision,
   OwnerAppDecision,
   PolisDetails,
   PolisMember,
+  PolisParticipant,
   PolisSummary,
 } from './polis.ar.types';
 import { PolisErrors } from './polis.errors';
@@ -26,7 +31,7 @@ export const PolisArDef = AggregateDef.define({
   name: 'polis',
   label: 'Полис',
   description:
-    'Компания, проект-полис или подразделение как сейчас: вид, внутри кого стоит, имя и прежние имена, описание, путь к голосу, приложение-хозяин, руководитель, члены, их голос и место среди организаторов. Каждая перемена — ещё и событие: из них — история.',
+    'Компания, проект-полис или подразделение как сейчас: вид, внутри кого стоит, имя и прежние имена, описание, путь к голосу, приложение-хозяин, руководитель, члены, их голос и место среди организаторов; участники с периодами и итогом, открыт ли набор. Каждая перемена — ещё и событие: из них — история.',
   state: PolisState,
   events: PolisEvents,
   errors: PolisErrors,
@@ -42,6 +47,67 @@ function part(draft: Pick<PolisState, 'members'>, personId: string): void {
   draft.members = draft.members.filter(
     (member) => member.personId !== personId,
   );
+}
+
+type Participants = Pick<PolisState, 'participants'>;
+type Period = NonNullable<
+  PolisState['participants']
+>[number]['periods'][number];
+
+const participantOf = (
+  { participants = [] }: Readonly<Participants>,
+  personId: string,
+) => participants.find((participant) => participant.personId === personId);
+
+/** Период, который ещё идёт; нет — человек сейчас не участник. */
+const openPeriodOf = (state: Readonly<Participants>, personId: string) =>
+  participantOf(state, personId)?.periods.find(({ gone }) => !gone);
+
+/** Период, который заканчивают: названный или, без id, открытый. */
+function periodToEnd(
+  state: Readonly<Participants>,
+  personId: string,
+  periodId: string | undefined,
+): Result<
+  Period,
+  ErrorOf<
+    | typeof PolisErrors.NOT_PARTICIPANT
+    | typeof PolisErrors.PERIOD_ENDED
+    | typeof PolisErrors.PERIOD_NOT_FOUND
+  >
+> {
+  if (periodId === undefined) {
+    const open = openPeriodOf(state, personId);
+    return open ? ok(open) : PolisErrors.NOT_PARTICIPANT.err();
+  }
+  const named = participantOf(state, personId)?.periods.find(
+    (period) => period.periodId === periodId,
+  );
+  if (!named) return PolisErrors.PERIOD_NOT_FOUND.err({ periodId });
+  return named.gone ? PolisErrors.PERIOD_ENDED.err({ periodId }) : ok(named);
+}
+
+/** Номер записи — своё дело полиса: по нему меняют причину. */
+const shown = ({
+  at,
+  how,
+  basis,
+}: Period['came'] | NonNullable<Period['gone']>) => ({
+  at,
+  how,
+  ...(basis !== undefined && { basis }),
+});
+
+/** Новый период: первый — вместе с участником, дальше — в конец. */
+function begin(draft: Participants, personId: string, period: Period): void {
+  const known = participantOf(draft, personId);
+  if (known) known.periods.push(period);
+  else {
+    draft.participants = [
+      ...(draft.participants ?? []),
+      { personId, periods: [period] },
+    ];
+  }
 }
 
 export class PolisAr extends Aggregate<typeof PolisArDef> {
@@ -191,7 +257,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     });
   }
 
-  /** Новый член со дня `at`; вернувшийся — тоже, и встаёт в конец. */
+  /** Новый член со дня `at`; вернувшийся — тоже, и встаёт в конец; был участником — период закончен. */
   accept(
     { personId, voice, basis }: AcceptMember,
     by: string,
@@ -202,6 +268,9 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
       const voiceSince = voice ? at : undefined;
       draft.members.push({ personId, since: at, voiceSince });
       const said = nextRecord(draft, by, at);
+      // Человек — либо член, либо участник; записи об уходе нет.
+      const period = openPeriodOf(draft, personId);
+      if (period) period.gone = { at, how: 'accepted', record: said.no };
       emit(PolisEvents.accepted.make({ ...said, personId, voice, basis }));
       return ok();
     });
@@ -371,9 +440,157 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     });
   }
 
+  openEnrollment(
+    by: string,
+    at: Timestamp,
+  ): Result<void, ErrorOf<typeof PolisErrors.ENROLLMENT_OPEN>> {
+    return this.change(at, (draft, emit) => {
+      if (draft.enrollmentOpen) return PolisErrors.ENROLLMENT_OPEN.err();
+      draft.enrollmentOpen = true;
+      emit(PolisEvents.enrollmentOpened.make(nextRecord(draft, by, at)));
+      return ok();
+    });
+  }
+
+  /** Нынешние участники остаются. */
+  closeEnrollment(
+    by: string,
+    at: Timestamp,
+  ): Result<void, ErrorOf<typeof PolisErrors.ENROLLMENT_CLOSED>> {
+    return this.change(at, (draft, emit) => {
+      if (!draft.enrollmentOpen) return PolisErrors.ENROLLMENT_CLOSED.err();
+      draft.enrollmentOpen = undefined;
+      emit(PolisEvents.enrollmentClosed.make(nextRecord(draft, by, at)));
+      return ok();
+    });
+  }
+
+  /** Вступает автор записи, пока набор открыт. */
+  join(
+    periodId: string,
+    by: string,
+    at: Timestamp,
+  ): Result<
+    void,
+    | ErrorOf<typeof PolisErrors.ENROLLMENT_CLOSED>
+    | ErrorOf<
+        | typeof PolisErrors.ALREADY_MEMBER
+        | typeof PolisErrors.ALREADY_PARTICIPANT
+        | typeof PolisErrors.PERIOD_ID_TAKEN
+      >
+  > {
+    const free = this.canBegin(by, periodId);
+    if (!free.ok) return free;
+    return this.change(at, (draft, emit) => {
+      if (!draft.enrollmentOpen) return PolisErrors.ENROLLMENT_CLOSED.err();
+      const said = nextRecord(draft, by, at);
+      const came = { at, how: 'joined', record: said.no } as const;
+      begin(draft, by, { periodId, came });
+      const about = { personId: by, periodId };
+      emit(PolisEvents.participantJoined.make({ ...said, ...about }));
+      return ok();
+    });
+  }
+
+  /** Добавить можно и при закрытом наборе. */
+  addParticipant(
+    { personId, periodId, basis }: AddParticipant,
+    by: string,
+    at: Timestamp,
+  ): Result<
+    void,
+    ErrorOf<
+      | typeof PolisErrors.ALREADY_MEMBER
+      | typeof PolisErrors.ALREADY_PARTICIPANT
+      | typeof PolisErrors.PERIOD_ID_TAKEN
+    >
+  > {
+    const free = this.canBegin(personId, periodId);
+    if (!free.ok) return free;
+    return this.change(at, (draft, emit) => {
+      const said = nextRecord(draft, by, at);
+      const came = { at, how: 'added', basis, record: said.no } as const;
+      begin(draft, personId, { periodId, came });
+      const about = { personId, periodId, basis };
+      emit(PolisEvents.participantAdded.make({ ...said, ...about }));
+      return ok();
+    });
+  }
+
+  /** Уходит автор записи; назван прежний период — нынешний цел. */
+  leaveParticipation(
+    { periodId: named, basis }: LeaveParticipation,
+    by: string,
+    at: Timestamp,
+  ): Result<
+    void,
+    ErrorOf<
+      | typeof PolisErrors.NOT_PARTICIPANT
+      | typeof PolisErrors.PERIOD_ENDED
+      | typeof PolisErrors.PERIOD_NOT_FOUND
+    >
+  > {
+    return this.change(at, (draft, emit) => {
+      const period = periodToEnd(draft, by, named);
+      if (!period.ok) return period;
+      const said = nextRecord(draft, by, at);
+      period.value.gone = { at, how: 'left', basis, record: said.no };
+      const about = { personId: by, periodId: period.value.periodId, basis };
+      emit(PolisEvents.participantLeft.make({ ...said, ...about }));
+      return ok();
+    });
+  }
+
+  /** То же решает организатор — с причиной. */
+  endParticipation(
+    { personId, periodId: named, basis }: EndParticipation,
+    by: string,
+    at: Timestamp,
+  ): Result<
+    void,
+    ErrorOf<
+      | typeof PolisErrors.NOT_PARTICIPANT
+      | typeof PolisErrors.PERIOD_ENDED
+      | typeof PolisErrors.PERIOD_NOT_FOUND
+    >
+  > {
+    return this.change(at, (draft, emit) => {
+      const period = periodToEnd(draft, personId, named);
+      if (!period.ok) return period;
+      const said = nextRecord(draft, by, at);
+      period.value.gone = { at, how: 'ended', basis, record: said.no };
+      const about = { personId, periodId: period.value.periodId, basis };
+      emit(PolisEvents.participationEnded.make({ ...said, ...about }));
+      return ok();
+    });
+  }
+
+  /** Итог у человека один, его называют и ушедшему; периода не заканчивает. */
+  setOutcome(
+    { personId, outcome, basis }: OutcomeDecision,
+    by: string,
+    at: Timestamp,
+  ): Result<
+    void,
+    ErrorOf<
+      typeof PolisErrors.NOT_PARTICIPANT | typeof PolisErrors.OUTCOME_SAME
+    >
+  > {
+    return this.change(at, (draft, emit) => {
+      const participant = participantOf(draft, personId);
+      if (!participant) return PolisErrors.NOT_PARTICIPANT.err();
+      const was = { outcome: participant.outcome?.text ?? null };
+      if (was.outcome === outcome) return PolisErrors.OUTCOME_SAME.err();
+      participant.outcome = { text: outcome, at, by };
+      const said = { ...nextRecord(draft, by, at), personId, basis };
+      emit(PolisEvents.outcomeSet.make({ ...said, outcome, was }));
+      return ok();
+    });
+  }
+
   /**
-   * Новые слова основания — своей записью: в самой компании их нет, что было,
-   * называет вызывающий по событиям. Что исправляет автор, решает право
+   * Новые слова основания — своей записью; причину участия полис хранит и сам,
+   * она меняется вместе с записью. Что было, называет вызывающий по событиям. Что исправляет автор, решает право
    * `canCorrect`.
    */
   correctBasis(
@@ -388,6 +605,11 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     if (was === basis) return PolisErrors.BASIS_SAME.err();
     const words = { record, field: 'basis', text: basis } as const;
     return this.change(at, (draft, emit) => {
+      const steps = (draft.participants ?? [])
+        .flatMap(({ periods }) => periods)
+        .flatMap(({ came, gone }) => (gone ? [came, gone] : [came]));
+      const step = steps.find((one) => one.record === record);
+      if (step) step.basis = basis;
       const said = { ...nextRecord(draft, by, at), ...words };
       emit(PolisEvents.wordsCorrected.make({ ...said, was: { text: was } }));
       return ok();
@@ -399,19 +621,62 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     const withVoice = members.filter((member) => member.voice).length;
     return {
       ...this.heading(),
+      enrollmentOpen: this.state.enrollmentOpen,
       withVoice,
       withoutVoice: members.length - withVoice,
     };
   }
 
   details(): PolisDetails {
-    const { description, voicePath } = this.state;
+    const { description, voicePath, enrollmentOpen } = this.state;
     return {
       ...this.heading(),
+      enrollmentOpen,
       description,
       voicePath,
       members: this.members(),
     };
+  }
+
+  /** Все участники, и ушедшие, в порядке первого прихода. */
+  participants(): PolisParticipant[] {
+    const { participants = [] } = this.state;
+    return participants.map(({ personId, periods, outcome }) => ({
+      personId,
+      periods: periods.map(({ periodId, came, gone }) => ({
+        periodId,
+        came: shown(came),
+        ...(gone && { gone: shown(gone) }),
+      })),
+      ...(outcome && { outcome }),
+    }));
+  }
+
+  /**
+   * Может ли начаться период с этим id. Id — раньше всего: повтор услышит
+   * «уже так», даже если человек с тех пор ушёл или стал членом.
+   */
+  private canBegin(
+    personId: string,
+    periodId: string,
+  ): Result<
+    void,
+    ErrorOf<
+      | typeof PolisErrors.ALREADY_MEMBER
+      | typeof PolisErrors.ALREADY_PARTICIPANT
+      | typeof PolisErrors.PERIOD_ID_TAKEN
+    >
+  > {
+    const { participants = [] } = this.state;
+    const periods = participants.flatMap((participant) => participant.periods);
+    if (periods.some((period) => period.periodId === periodId)) {
+      return PolisErrors.PERIOD_ID_TAKEN.err({ periodId });
+    }
+    if (this.hasMember(personId)) return PolisErrors.ALREADY_MEMBER.err();
+    if (openPeriodOf(this.state, personId)) {
+      return PolisErrors.ALREADY_PARTICIPANT.err();
+    }
+    return ok();
   }
 
   private isLedBy(personId: string): boolean {

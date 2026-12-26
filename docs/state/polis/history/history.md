@@ -31,7 +31,7 @@
 | `updatedAt` | integer | да | Время изменения |
 | `version` | integer | нет | Версия сущности (оптимистичная блокировка) |
 | `object` | "polis" | да | Чья история |
-| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток e52f) | да | Записи по порядку |
+| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток 2333) | да | Записи по порядку |
 
 Вариант 2:
 

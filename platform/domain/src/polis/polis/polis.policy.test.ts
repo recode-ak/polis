@@ -12,7 +12,7 @@ const polis = expectOk(
     0,
   ),
 );
-const { canCorrect, canLeave, canOrganize } = PolisPolicy.rules;
+const { canCorrect, canLeave, canOrganize, isPerson } = PolisPolicy.rules;
 
 describe('PolisPolicy.canOrganize', () => {
   const [VERA, OLEG] = [testUuid('vera'), testUuid('oleg')];
@@ -85,6 +85,18 @@ describe('PolisPolicy.canLeave', () => {
     expect(canLeave.evaluate({ uuid: VERA }, { polis: joined })).toMatchObject({
       allowed: false,
       rule: 'canLeave',
+    });
+  });
+});
+
+describe('PolisPolicy.isPerson', () => {
+  it('посторонний — можно; человека нет — отказ', () => {
+    const uuid = testUuid('stranger');
+    expect(isPerson.evaluate({ uuid }, undefined)).toEqual(allowed);
+    expect(isPerson.evaluate(undefined, undefined)).toMatchObject({
+      allowed: false,
+      rule: 'isPerson',
+      denyMessage: 'Это человек делает сам за себя.',
     });
   });
 });

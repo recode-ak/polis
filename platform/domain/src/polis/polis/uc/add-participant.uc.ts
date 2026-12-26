@@ -1,0 +1,51 @@
+import { actionInput } from '@polis/kernel';
+import { UseCaseDef } from 'dmg-core';
+import * as v from 'valibot';
+import { GetUsersByIdsUcDef } from '../../../user/contract';
+import { PolisArDef } from '../polis.ar';
+import { PolisErrors } from '../polis.errors';
+import { PolisEvents } from '../polis.events';
+import { PolisPolicy } from '../polis.policy';
+import { PolisRules } from '../polis.rules';
+import { PolisFields, PolisInputFields, PolisState } from '../polis.state';
+
+const ADD_PARTICIPANT = {
+  name: 'addParticipant',
+  label: 'Добавить участника',
+  description:
+    'Делает человека участником полиса: без голоса и прав организатора. Набор может быть и закрыт. Вернувшийся начинает новый период. Причина — по желанию; имя, день, автор и причина видны всем и остаются в истории. Сервис людей не ответил, а раньше polis этого человека не видел, — отказ SERVICE_UNAVAILABLE, где `service` — «user»: ничего не записано, повторить можно.',
+  type: 'command',
+  aggregate: PolisArDef,
+  callers: ['user', 'system'],
+  visible: true,
+  policy: PolisPolicy.rules.canOrganize,
+  rules: [PolisRules.rules.personKnown],
+  input: actionInput({
+    polisId: PolisState.entries.uuid,
+    personId: PolisFields.personId,
+    periodId: v.pipe(
+      v.optional(PolisFields.periodId),
+      v.description(
+        'Id нового периода от приложения: повтор с ним второй записи не сделает; нет — даст polis',
+      ),
+    ),
+    basis: v.optional(PolisInputFields.basis),
+  }),
+  output: v.object({ periodId: PolisFields.periodId }),
+  errors: [
+    PolisErrors.NOT_FOUND,
+    PolisErrors.PERSON_UNKNOWN,
+    PolisErrors.PERIOD_ID_TAKEN,
+    PolisErrors.ALREADY_MEMBER,
+    PolisErrors.ALREADY_PARTICIPANT,
+  ],
+  emits: [PolisEvents.participantAdded],
+} as const;
+
+export const AddParticipantUcDef = UseCaseDef.define({
+  ...ADD_PARTICIPANT,
+  calls: [GetUsersByIdsUcDef],
+});
+
+/** Та же операция в договоре для других приложений: соседей он не знает. */
+export const ExternalAddParticipantUcDef = UseCaseDef.define(ADD_PARTICIPANT);

@@ -12,7 +12,7 @@ export const PolisPolicy = PolicyDef.define({
   name: 'polis',
   label: 'Права в компании',
   description:
-    'Кто ведёт компанию — её организаторы, руководитель среди них всегда; кто может выйти — сам член; кто может исправить основание — автор записи.',
+    'Кто ведёт компанию — её организаторы, руководитель среди них всегда; кто может выйти — сам член; кто может исправить основание — автор записи. В участники вступают и уходят только за себя.',
   rules: {
     canOrganize: Rule.of({
       name: 'canOrganize',
@@ -28,6 +28,13 @@ export const PolisPolicy = PolicyDef.define({
       denyMessage: 'Не член компании.',
       check: (subject: { readonly uuid: string }, { polis }: PolisCtx) =>
         polis.hasMember(subject.uuid),
+    }),
+    /** Что действие уместно, решает агрегат: повтор должен услышать «уже так». */
+    isPerson: Rule.of<{ readonly uuid: string }>({
+      name: 'isPerson',
+      label: 'Любой человек, за себя',
+      denyMessage: 'Это человек делает сам за себя.',
+      check: () => true,
     }),
     /** Членства не требует: причину выхода исправляет вышедший. */
     canCorrect: Rule.of({

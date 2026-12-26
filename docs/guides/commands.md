@@ -4,7 +4,7 @@
 
 | Команда | Что делает |
 |---|---|
-| `bun run check` | гейт любой правки: шаги ниже параллельно и до конца; проверок сверх него нет |
+| `bun run check` | гейт любой правки: шаги ниже параллельно и до конца; проверок сверх него нет. В свежей копии репозитория сначала `bun install` |
 | `bun run docs:check` | проверка документов; перед коммитом — через `&&`, без «;» и `\| tail`: они теряют код выхода, и красное уходит в ветку |
 | `bun run docs:gen` | пересборка состояния из графа — после правки манифестов; в гейте — `docs:gen:check` |
 | `bun run lock:check` | `bun.lock` сходится с `package.json` |
@@ -39,7 +39,7 @@ $P call polis.acceptMember --user $U --input "{\"polisId\":\"<polisId>\",\"perso
 $P call polis.grantVoice --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"стадия 2 принята\"}"
 ```
 
-Руководителя и организаторов, `organizerIds`, называют при заведении: заводящий сам собой в полис не входит. Организаторы ведут компанию наравне с руководителем, его и меняют — на другого из них; голос у них всегда: снять — сначала `removeOrganizer`. Причина смены — текст в несколько строк. Выходит из компании человек сам, от своего имени; руководитель — сначала передав руководство:
+Руководителя и организаторов, `organizerIds`, называют при заведении: заводящий сам собой в полис не входит. Организаторы ведут компанию наравне с руководителем, его и меняют — на другого из них; голос у них всегда: снять — сначала `removeOrganizer`. Причина смены — текст в несколько строк. Выходит из компании человек сам, от своего имени; руководитель — сначала передав руководство. Участник — не член: вступает сам, пока набор открыт, или его добавляет организатор, `addParticipant`; уходит сам, `leaveParticipation`:
 
 ```bash
 $P call polis.addOrganizer --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"ведёт проекты\"}"
@@ -47,6 +47,11 @@ $P call polis.changeLeader --user $U --input "{\"polisId\":\"<polisId>\",\"perso
 $P call polis.changeLeader --user $V --input "{\"polisId\":\"<polisId>\",\"personId\":\"$U\",\"basis\":\"Вернулся\"}"
 $P call polis.removeOrganizer --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"уезжает\"}"
 $P call polis.leavePolis --user $V --input '{"polisId":"<polisId>"}'
+$P call polis.openEnrollment --user $U --input '{"polisId":"<polisId>"}'
+$P call polis.joinPolis --user $V --input '{"polisId":"<polisId>"}'   # ответ — periodId
+$P call polis.endParticipation --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"занятия кончились\"}"
+$P call polis.setOutcome --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"outcome\":\"Прошёл курс\"}"
+$P call polis.getParticipants --input '{"polisId":"<polisId>"}'
 $P call history.getHistory --input "{\"objectId\":\"<polisId>\",\"personId\":\"$V\"}"
 ```
 
@@ -72,11 +77,9 @@ $P call projects.listProjects --input '{"polisId":"<polisId>"}'
 $P call history.getHistory --input '{"objectId":"<projectId>"}'
 ```
 
-Сессия агента и её разбор — [приём и разбор сессий](./sessions.md).
-
 Действия идут по одному на каталог данных: команда, пришедшая второй, ждёт первую и видит её запись. Ждёт дольше 10 секунд — отвечает `DATA_BUSY`: действие не исполнялось, повтори; в логе — какое и сколько ждало. Чтения не ждут. Держит очередь файл `.lock` в каталоге данных: удалять его не нужно, упавшая команда его отпускает.
 
-Ответы — JSON: человеку их показывает клиент API. Операции и их вход — [состояние](../state/index.md).
+Ответы — JSON: человеку их показывает клиент API. Сессия агента и её разбор — [приём и разбор сессий](./sessions.md). Операции и их вход — [состояние](../state/index.md).
 
 ### Люди
 
@@ -121,10 +124,6 @@ curl http://127.0.0.1:4530/health   # 200 «компаний — 1»; 503 — д
 - **Код выхода 3** и одна строка причины — настройка, занятый порт или файл компаний, который не читается.
 - **Правка командой видна сервису сразу,** перезапуск не нужен.
 - **Остановка** — `SIGTERM` или `SIGINT`: начатые запросы дорабатывают, код 0.
-
-## Свежая копия
-
-`bun install`, затем `bun run check`.
 
 ## Подъём пакета платформы
 

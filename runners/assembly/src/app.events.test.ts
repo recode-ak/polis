@@ -92,7 +92,15 @@ const POLIS_STEPS: readonly Step[] = [
   ['setOwnerApp', { ownerApp: 'u7-dev', basis }, ['ownerAppSet']],
   ['excludeMember', oleg, ['excluded']],
   ['correctBasis', { record: 6, basis: 'ведёт стадию' }, ['wordsCorrected']],
+  ['openEnrollment', {}, ['enrollmentOpened']],
+  ['closeEnrollment', {}, ['enrollmentClosed']],
+  ['openEnrollment', {}, ['enrollmentOpened']],
+  ['addParticipant', oleg, ['participantAdded']],
+  ['endParticipation', oleg, ['participationEnded']],
+  ['setOutcome', { ...oleg, outcome: 'Прошёл' }, ['outcomeSet']],
   ['leavePolis', {}, ['left']],
+  ['joinPolis', {}, ['participantJoined']],
+  ['leaveParticipation', {}, ['participantLeft']],
 ];
 
 const reason = 'ждём тексты';

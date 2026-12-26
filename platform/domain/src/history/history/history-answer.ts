@@ -84,6 +84,27 @@ const PolisRecordVo = v.variant('kind', [
     ),
   }),
   record('ownerAppSet', PolisEvents.ownerAppSet, { basis }),
+  record('enrollmentOpened', PolisEvents.enrollmentOpened, {}),
+  record('enrollmentClosed', PolisEvents.enrollmentClosed, {}),
+  record('participantJoined', PolisEvents.participantJoined, {
+    person: person('Кто вступил, он же автор'),
+  }),
+  record('participantAdded', PolisEvents.participantAdded, {
+    person: about,
+    basis: ifSaid(basis, 'Причина; нет — не назвали'),
+  }),
+  record('participantLeft', PolisEvents.participantLeft, {
+    person: person('Кто ушёл, он же автор'),
+    basis: ifSaid(basis, 'Причина; нет — ушёл, не назвав её'),
+  }),
+  record('participationEnded', PolisEvents.participationEnded, {
+    person: about,
+    basis,
+  }),
+  record('outcomeSet', PolisEvents.outcomeSet, {
+    person: about,
+    basis: ifSaid(basis, 'Причина; нет — не назвали'),
+  }),
   record('wordsCorrected', PolisEvents.wordsCorrected, {}),
 ]);
 

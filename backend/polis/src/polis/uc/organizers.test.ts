@@ -5,10 +5,12 @@ import { createPolisModule } from '../../polis.module';
 import {
   as,
   DANA,
+  LEADER,
   MARAT,
   OLEG,
   POLIS,
   PolisUcStand,
+  T0,
   VERA,
 } from './polis-uc.fixture';
 
@@ -16,6 +18,8 @@ import {
 // действие — в его тесте, здесь — кто вправе.
 
 const NEW = testUuid('saule');
+/** Участник с самого начала. */
+const ERMEK = testUuid('ermek');
 const basis = 'так решили';
 const RULE = 'canOrganize';
 
@@ -36,6 +40,11 @@ const INPUTS: Readonly<Record<string, object>> = {
   removeOrganizer: { personId: MARAT, basis },
   changeLeader: { personId: MARAT, basis },
   setOwnerApp: { ownerApp: 'open-school', basis },
+  openEnrollment: {},
+  closeEnrollment: {},
+  addParticipant: { personId: NEW },
+  endParticipation: { personId: ERMEK, basis },
+  setOutcome: { personId: ERMEK, outcome: 'Пройден' },
 };
 
 /** Из описаний модуля: новое действие без входа выше не пройдёт. */
@@ -47,11 +56,19 @@ let stand: PolisUcStand;
 beforeEach(() => {
   stand = new PolisUcStand();
   stand.know({ [NEW]: 'Сауле' });
-  stand.seedWithDana();
+  const polis = stand.seedWithDana();
+  const ermek = { personId: ERMEK, periodId: testUuid('p1') };
+  expectOk(polis.addParticipant(ermek, LEADER, T0));
+  stand.repo.seed(polis.snapshot());
 });
 
 /** Заводят внутри компании — она родитель; прочее — о ней самой. */
 const act = (uc: string, by: string) => {
+  if (uc === 'closeEnrollment') {
+    const polis = stand.repo.restoredOrThrow(POLIS);
+    expectOk(polis.openEnrollment(LEADER, T0));
+    stand.repo.seed(polis.snapshot());
+  }
   const input = {
     ...(uc !== 'foundPolis' && { polisId: POLIS }),
     ...INPUTS[uc],
@@ -64,13 +81,15 @@ const act = (uc: string, by: string) => {
 };
 
 describe('действия организатора компании', () => {
-  it('все действия, кроме регистрации, выхода и правки своих слов', () => {
+  it('все действия, кроме регистрации, правки своих слов и того, что каждый делает за себя', () => {
     expect([...ACTIONS].sort()).toEqual(Object.keys(INPUTS).sort());
     const others = PolisModuleDef.useCases
       .filter(({ type, name }) => type === 'command' && !(name in INPUTS))
       .map(({ name }) => String(name));
     expect(others.sort()).toEqual([
       'correctBasis',
+      'joinPolis',
+      'leaveParticipation',
       'leavePolis',
       'registerPolis',
     ]);

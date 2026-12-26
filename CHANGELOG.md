@@ -4,20 +4,26 @@
 
 ## Готовится
 
-Дело можно отдать команде: проект называет свой полис, и управляют им оттуда. Приложение само заводит полис внутри компании. **Порядок подъёма обычный — сначала сервис, потом тег:** прежние поля ответов на месте, новые необязательны, новых видов записей истории нет. На прежнем сервисе `foundPolis` — `OPERATION_NOT_FOUND`, а `ownPolisId`, `polisId` и `projectId` на входе — `INPUT_VALIDATION`.
+Дело можно отдать команде: проект называет свой полис, и управляют им оттуда. Приложение само заводит полис внутри компании. У полиса появились участники — люди за ним, но не члены. **Порядок подъёма обычный — сначала сервис, потом тег, но первого участника, набор и итог записывают, когда тег подняли все приложения:** историю полиса с такой записью прежний тег не прочтёт, `SERVER_INTERNAL`; сам полис, список и истории других полисов откроются и ему. Прежние поля ответов на месте, новые необязательны. На прежнем сервисе `foundPolis` и операции участников — `OPERATION_NOT_FOUND`, а `ownPolisId`, `polisId` и `projectId` на входе — `INPUT_VALIDATION`.
 
 - `foundPolis` — в договоре: заводит организатор родителя ([гайд](docs/guides/connect-actions.md#проект-со-своим-полисом)). Регистрация компании — по-прежнему в самом open-polis
+- **участники:** `openEnrollment`, `closeEnrollment`, `joinPolis`, `addParticipant`, `endParticipation`, `leaveParticipation`, `setOutcome` и чтение `getParticipants` ([гайд](docs/guides/connect-actions.md#участники-набор-итог)). Голоса и прав участник не получает, в `members` его нет
+- `getPolis` и `listPolises` — необязательный `enrollmentOpen`; нет — набор закрыт
+- `acceptMember` заканчивает участие того, кого приняли: в `getParticipants` — `accepted`; запись истории прежняя, `accepted`
+- **новые виды записей истории полиса:** `enrollmentOpened`, `enrollmentClosed`, `participantJoined`, `participantAdded`, `participantLeft`, `participationEnded`, `outcomeSet`. **Ломает сборку,** если разбираешь `kind` до последнего, — добавь их
 - `createProject` — `ownPolisId` вместо `managerId`: проект со своим полисом, ведёт его руководитель полиса. Нужно ровно одно из двух. **Тип `managerId` на входе стал необязательным:** забытое поле поймает не сборка, а `INPUT_VALIDATION`
 - свой id нового: `polisId` у `foundPolis`, `projectId` у `createProject`; повтор — `POLIS_ID_TAKEN`, `PROJECT_ID_TAKEN`, второй записи нет. Так же отвечает id, занятый другим полисом или проектом
 - `getProject`, `listProjects` — необязательный `ownPolisId`; нет — цель, как всё заведённое раньше. `manager` такого проекта — нынешний руководитель полиса, `managerLeft` — `false`
 - `getPolis`: у полисов в `inside` — необязательный `leader`; у вложенной компании — только с `nested`
 - **права над проектом со своим полисом — у организаторов этого полиса.** Организатор компании получит `ACCESS_DENIED`, и прежний тег тоже: кнопки он рисует по компании
 - `assignManager` у такого проекта отвечает организатору его полиса `PROJECT_HAS_OWN_POLIS`, организатору компании — `ACCESS_DENIED`: меняй `changeLeader` в его полисе
-- новые отказы: `POLIS_ID_TAKEN`, `PROJECT_ID_TAKEN`, `PROJECT_OWN_POLIS_WRONG_PLACE`, `PROJECT_OWN_POLIS_WRONG_KIND`, `PROJECT_OWN_POLIS_BUSY`, `PROJECT_HAS_OWN_POLIS`. **Прежний тег их не знает:** получит `SERVER_INTERNAL`, ничего не записано; встретить может только `PROJECT_HAS_OWN_POLIS`
+- отказы участников: `POLIS_ENROLLMENT_OPEN`, `POLIS_ENROLLMENT_CLOSED`, `POLIS_PERIOD_ID_TAKEN`, `POLIS_ALREADY_PARTICIPANT`, `POLIS_NOT_PARTICIPANT`, `POLIS_PERIOD_ENDED`, `POLIS_PERIOD_NOT_FOUND`, `POLIS_OUTCOME_SAME`. Их дают только новые операции, прежний тег их не встретит
+- слова отказов `POLIS_LEADER_CANNOT_LEAVE` — что делать, когда другого организатора нет, — `POLIS_ALREADY_MEMBER` и `POLIS_BASIS_ABSENT`; коды прежние
+- новые отказы полиса и проекта: `POLIS_ID_TAKEN`, `PROJECT_ID_TAKEN`, `PROJECT_OWN_POLIS_WRONG_PLACE`, `PROJECT_OWN_POLIS_WRONG_KIND`, `PROJECT_OWN_POLIS_BUSY`, `PROJECT_HAS_OWN_POLIS`. **Прежний тег их не знает:** получит `SERVER_INTERNAL`, ничего не записано; встретить может только `PROJECT_HAS_OWN_POLIS`
 - тексты `denyMessage` у прав на проект другие и у целей: называют управляющий полис, а у `createProject` — тот, где дело будет стоять. Имена правил прежние — не сверяй текст
 - подразделение, `department`, — только внутри компании, раньше — внутри любого полиса; в описаниях «отдел» стал «подразделением». После подъёма — `dmg-core docs gen`
 - в самом open-polis: `transferProject` передаёт только цели
-- **откат сервиса — только до первого проекта с `ownPolisId`:** прежний код файл с ним не прочтёт, дальше — снимком ([выкатка](https://github.com/recode-ak/polis/blob/main/docs/guides/deploy.md#новая-версия))
+- **откат сервиса — только до первого проекта с `ownPolisId`, участника или открытого набора:** прежний код файл с ними не прочтёт, дальше — снимком ([выкатка](https://github.com/recode-ak/polis/blob/main/docs/guides/deploy.md#новая-версия))
 
 ## [0.9.0] — 2026-12-26
 

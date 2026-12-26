@@ -32,6 +32,11 @@ const TEXTS: Readonly<Record<string, number>> = {
   'removeOrganizer.basis': LINE,
   'changeLeader.basis': BLOCK,
   'setOwnerApp.basis': LINE,
+  'addParticipant.basis': LINE,
+  'endParticipation.basis': LINE,
+  'leaveParticipation.basis': LINE,
+  'setOutcome.outcome': LINE,
+  'setOutcome.basis': LINE,
 };
 
 /** Предел зависит от записи: ставит его операция, `correct-basis.uc.test.ts`. */

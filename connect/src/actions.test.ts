@@ -128,6 +128,21 @@ const partings = (polisId: string): Step[] => [
   [BORIS, 'polis.leavePolis', { polisId }],
 ];
 
+/** Участники — Борис, когда вышел из членов, и Вера, которую исключили. */
+const participation = (polisId: string): Step[] => {
+  const boris = { polisId, personId: BORIS };
+  const vera = { polisId, personId: VERA };
+  return [
+    [ANNA, 'polis.openEnrollment', { polisId }],
+    [BORIS, 'polis.joinPolis', { polisId, periodId: testUuid('p1') }],
+    [ANNA, 'polis.closeEnrollment', { polisId }],
+    [ANNA, 'polis.addParticipant', { ...vera, periodId: testUuid('p2') }],
+    [BORIS, 'polis.leaveParticipation', { polisId }],
+    [ANNA, 'polis.endParticipation', { ...vera, basis }],
+    [ANNA, 'polis.setOutcome', { ...boris, outcome: 'Пройден' }],
+  ];
+};
+
 /** Ведёт Вера, которую только что приняли: «Проекты» это уже знают. */
 const creation = (polisId: string, name: string): Step => [
   ANNA,
@@ -203,6 +218,7 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
     const till = await create('Касса');
     await go([[ANNA, 'projects.stopProject', { projectId: till, reason }]]);
     await go(partings(polisId));
+    await go(participation(polisId));
 
     expect([...new Set(taken)].sort()).toEqual(ACTIONS);
     const history = expectOk(await app.history(polisId));
@@ -222,7 +238,28 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
       'voiceRevoked — Анна',
       'excluded — Анна',
       'left — Борис',
+      'enrollmentOpened — Анна',
+      'participantJoined — Борис',
+      'enrollmentClosed — Анна',
+      'participantAdded — Анна',
+      'participantLeft — Борис',
+      'participationEnded — Анна',
+      'outcomeSet — Анна',
     ]);
+    const asked = await app.ask('polis', 'getParticipants', { polisId }, ANNA);
+    expect(expectOk(asked as Result<unknown, DomainError>)).toMatchObject({
+      participants: [
+        {
+          person: { personId: BORIS, name: 'Борис' },
+          periods: [{ periodId: testUuid('p1'), gone: { how: 'left' } }],
+          outcome: { text: 'Пройден', by: { personId: ANNA, name: 'Анна' } },
+        },
+        {
+          person: { personId: VERA, name: 'Вера' },
+          periods: [{ periodId: testUuid('p2'), gone: { how: 'ended' } }],
+        },
+      ],
+    });
     expect(history).toMatchObject({ object: 'polis' });
     expect(history.records[8]).toMatchObject({
       person: { personId: VERA, name: 'Вера' },

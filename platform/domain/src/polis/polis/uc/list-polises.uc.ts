@@ -4,6 +4,7 @@ import * as v from 'valibot';
 import { GetUsersByIdsUcDef } from '../../../user/contract';
 import { PolisArDef } from '../polis.ar';
 import {
+  EnrollmentOpen,
   OwnerAppText,
   PolisFields,
   PolisKindText,
@@ -15,7 +16,7 @@ const LIST_POLISES = {
   name: 'listPolises',
   label: 'Список полисов',
   description:
-    'Все компании, проекты-полисы и подразделения в порядке заведения: имя, вид, внутри кого стоит, день заведения, руководитель, приложение-хозяин, сколько своих членов с голосом и без — людей вложенных в счёте нет.',
+    'Все компании, проекты-полисы и подразделения в порядке заведения: имя, вид, внутри кого стоит, день заведения, руководитель, приложение-хозяин, сколько своих членов с голосом и без — людей вложенных и участников в счёте нет, — открыт ли набор.',
   type: 'query',
   aggregate: PolisArDef,
   callers: ['guest', 'user', 'system'],
@@ -31,6 +32,7 @@ const LIST_POLISES = {
         v.description('Внутри кого стоит; нет — стоит сам'),
       ),
       ownerApp: OwnerAppText,
+      enrollmentOpen: EnrollmentOpen,
       since: F.timestamp('регистрации'),
       leader: PersonVo,
       withVoice: F.int('Сколько членов с голосом'),

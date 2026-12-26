@@ -62,6 +62,7 @@ const said = (text: string) => ({ text, at: T1 });
 const about = { personId: OLEG, basis: 'дизайн' };
 const aboutShown = { person: oleg, basis: said('дизайн') };
 const text = { name: 'u8' };
+const periodId = testUuid('period');
 
 /** Вид без строки не соберётся: таблица — договор с приложением. */
 const POLIS: Record<keyof typeof PolisEvents, Case> = {
@@ -103,6 +104,28 @@ const POLIS: Record<keyof typeof PolisEvents, Case> = {
       ...{ ownerApp: 'open-school', basis: said('переехали') },
       was: { ownerApp: null },
     },
+  },
+  enrollmentOpened: { stored: {} },
+  enrollmentClosed: { stored: {} },
+  participantJoined: {
+    stored: { personId: OLEG, periodId },
+    shown: { person: oleg, periodId },
+  },
+  participantAdded: {
+    stored: { ...about, periodId },
+    shown: { ...aboutShown, periodId },
+  },
+  participantLeft: {
+    stored: { ...about, periodId },
+    shown: { ...aboutShown, periodId },
+  },
+  participationEnded: {
+    stored: { ...about, periodId },
+    shown: { ...aboutShown, periodId },
+  },
+  outcomeSet: {
+    stored: { ...about, outcome: 'Пройден', was: { outcome: null } },
+    shown: { ...aboutShown, outcome: 'Пройден', was: { outcome: null } },
   },
   wordsCorrected: {
     stored: {
@@ -207,6 +230,18 @@ describe('GetHistoryUc', () => {
       records: [{ ...head, by: leader, name: 'u7', person: leader }],
     });
   });
+
+  it.each(['participantAdded', 'participantLeft', 'outcomeSet'] as const)(
+    '%s без причины — поля basis нет',
+    async (kind) => {
+      const head = { kind, no: 7, at: T1 };
+      const { basis: _, ...stored } = POLIS[kind].stored as typeof about;
+      records = [{ object: 'polis', ...head, by: LEADER, ...stored }];
+      const [record] = expectOk(await get()).records;
+      expect(record).toHaveProperty('person', oleg);
+      expect(record).not.toHaveProperty('basis');
+    },
+  );
 
   it('проект передан: причина — слова с редакциями, полисы — как записаны', async () => {
     const polis = { polisId: testUuid('gis'), name: 'gis-expert' };
