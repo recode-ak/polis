@@ -18,11 +18,14 @@ import type { PolisDeps } from '../../polis.module';
 type Input = ParsedInputOf<typeof FoundPolisUcDef>;
 
 /**
- * Контекст права `canOrganize` и правил `placeAllowed`, `nameFree`: `polis` —
- * родитель, `others` — те, кто уже стоит внутри него.
+ * Контекст права `canOrganize` и правил `idFree`, `placeAllowed`, `nameFree`:
+ * `polis` — родитель, `others` — те, кто уже стоит внутри него.
  */
 type Loaded = {
   readonly polis: PolisAr;
+  /** Id от приложения: сверяют его со всеми полисами. */
+  readonly id: string | undefined;
+  readonly all: readonly PolisAr[];
   readonly kind: Input['kind'];
   readonly name: string;
   readonly others: readonly PolisAr[];
@@ -42,12 +45,12 @@ export class FoundPolisUc extends UseCaseFromDef<
     super(FoundPolisUcDef, deps, module);
   }
 
-  protected async load({ parentId, kind, name }: Input) {
+  protected async load({ parentId, polisId, kind, name }: Input) {
     const all = await this.resolve.polisRepo.findAll();
     const polis = all.find(({ uuid }) => uuid === parentId);
     if (!polis) return PolisErrors.NOT_FOUND.err({ polisId: parentId });
     const others = all.filter((other) => other.parentId === parentId);
-    return ok({ polis, kind, name, others });
+    return ok({ polis, id: polisId, all, kind, name, others });
   }
 
   protected override async fetch(
@@ -62,14 +65,18 @@ export class FoundPolisUc extends UseCaseFromDef<
   }
 
   protected async execute(
-    { parentId, kind, ...input }: Input,
+    { parentId, polisId, kind, ...input }: Input,
     { polis }: Loaded & Fetched,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
     const parent = { polisId: parentId, name: polis.details().name };
     const created = PolisAr.create(
-      { uuid: crypto.randomUUID(), ...input, place: { kind, parent } },
+      {
+        uuid: polisId ?? crypto.randomUUID(),
+        ...input,
+        place: { kind, parent },
+      },
       this.subject(caller).uuid,
       this.now(),
     );

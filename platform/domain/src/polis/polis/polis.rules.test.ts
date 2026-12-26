@@ -4,7 +4,7 @@ import { PolisAr } from './polis.ar';
 import { PolisRules } from './polis.rules';
 
 const VERA = testUuid('vera');
-const { nameFree, personKnown, placeAllowed } = PolisRules.rules;
+const { idFree, nameFree, personKnown, placeAllowed } = PolisRules.rules;
 
 const polis = (name: string) =>
   expectOk(
@@ -14,6 +14,21 @@ const polis = (name: string) =>
       0,
     ),
   );
+
+describe('PolisRules.idFree', () => {
+  const all = [polis('gis-expert'), polis('u7-dev')];
+
+  it('id не назван или ни у кого не стоит — можно', () => {
+    expectOk(idFree.check({ id: undefined, all }));
+    expectOk(idFree.check({ id: testUuid('open-school'), all }));
+  });
+
+  it('id уже у полиса — POLIS_ID_TAKEN', () => {
+    const id = testUuid('u7-dev');
+    const { payload } = expectErr(idFree.check({ id, all }), 'POLIS_ID_TAKEN');
+    expect(payload).toEqual({ polisId: id });
+  });
+});
 
 describe('PolisRules.nameFree', () => {
   const others = [polis('gis-expert'), polis('u7-dev')];
@@ -56,8 +71,6 @@ describe('PolisRules.placeAllowed', () => {
     ['project', project],
     ['project', department],
     ['department', company],
-    ['department', project],
-    ['department', department],
     ['company', company],
     ['company', parentOf('company')],
   ] as const)('%s внутри — можно', (kind, parent) => {
@@ -65,12 +78,17 @@ describe('PolisRules.placeAllowed', () => {
   });
 
   it.each([
-    ['проекта', project],
-    ['отдела', department],
-  ])('компания внутри %s — POLIS_PLACE_FORBIDDEN', (_, parent) => {
-    const res = placeAllowed.check({ kind: 'company', polis: parent });
-    expectErr(res, 'POLIS_PLACE_FORBIDDEN');
-  });
+    ['company', project],
+    ['company', department],
+    ['department', project],
+    ['department', department],
+  ] as const)(
+    '%s не внутри компании — POLIS_PLACE_FORBIDDEN',
+    (kind, parent) => {
+      const res = placeAllowed.check({ kind, polis: parent });
+      expectErr(res, 'POLIS_PLACE_FORBIDDEN');
+    },
+  );
 });
 
 describe('PolisRules.personKnown', () => {

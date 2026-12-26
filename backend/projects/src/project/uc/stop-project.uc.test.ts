@@ -73,7 +73,8 @@ describe('StopProjectUc', () => {
     stand.seed();
     const res = await stop(VERA);
     expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
-      denyMessage: 'Это может только организатор этой компании.',
+      denyMessage:
+        'Это может только организатор полиса, который управляет делом. У проекта со своим полисом это его полис: нужно решать — стань организатором полиса проекта.',
     });
     stand.expectNothingWritten();
   });

@@ -71,7 +71,7 @@ describe('FoundPolisUc', () => {
     stand.repo.seed(parent.snapshot());
 
     const owned = expectOk(await found({ ownerApp: 'open-school' }));
-    const plain = expectOk(await found({ name: 'Отдел' }));
+    const plain = expectOk(await found({ name: 'Осень' }));
 
     const ownerOf = (id: string) =>
       stand.repo.restoredOrThrow(id).details().ownerApp;
@@ -96,24 +96,64 @@ describe('FoundPolisUc', () => {
   });
 
   it.each(['project', 'department'] as const)(
-    'внутри %s — проект и отдел можно, компанию — POLIS_PLACE_FORBIDDEN',
+    'внутри %s — проект можно, подразделение и компанию — POLIS_PLACE_FORBIDDEN',
     async (kind) => {
       stand.seed();
       const parentId = stand.seedInside('цех', kind).uuid;
-      const company = await found({ parentId, kind: 'company' }, LEADER);
-      expectErr(company, 'POLIS_PLACE_FORBIDDEN');
+      for (const inner of ['department', 'company']) {
+        const res = await found({ parentId, kind: inner }, LEADER);
+        expectErr(res, 'POLIS_PLACE_FORBIDDEN');
+      }
       stand.expectNothingWritten();
       expectOk(await found({ parentId }, LEADER));
-      const inner = { parentId, kind: 'department', name: 'смена' };
-      expectOk(await found(inner, LEADER));
     },
   );
 
-  it('компания внутри компании — можно', async () => {
-    stand.seed();
-    const { polisId } = expectOk(await found({ kind: 'company' }, LEADER));
-    const { kind, parentId } = stand.repo.restoredOrThrow(polisId);
-    expect({ kind, parentId }).toEqual({ kind: 'company', parentId: POLIS });
+  it.each(['department', 'company'])(
+    '%s внутри компании — можно',
+    async (inner) => {
+      stand.seed();
+      const { polisId } = expectOk(await found({ kind: inner }, LEADER));
+      const { kind, parentId } = stand.repo.restoredOrThrow(polisId);
+      expect({ kind, parentId }).toEqual({
+        kind: inner as 'company',
+        parentId: POLIS,
+      });
+    },
+  );
+
+  it('id дало приложение — он и у полиса; не дало — свой у каждого', async () => {
+    stand.seedOrganized();
+    const polisId = testUuid('stream');
+    expect(expectOk(await found({ polisId }))).toEqual({ polisId });
+    expect(stand.repo.restoredOrThrow(polisId).details().name).toBe(VALID.name);
+    const other = expectOk(await found({ name: 'Осень' }));
+    expect([polisId, POLIS]).not.toContain(other.polisId);
+  });
+
+  it('id уже у полиса, хоть и у другого родителя, — POLIS_ID_TAKEN, и раньше места, имени и людей', async () => {
+    stand.seedOrganized();
+    const gis = { polisId: testUuid('gis'), name: 'gis-expert' };
+    stand.seed(gis.name, gis.polisId);
+    const alien = stand.seedInside('u7 school', 'project', gis).uuid;
+    const own = stand.seedInside('цех', 'project');
+    const taken = { kind: 'company', name: 'цех', leaderId: OLEG };
+    for (const [polisId, by] of [
+      [alien, MARAT],
+      [POLIS, MARAT],
+      [own.uuid, LEADER],
+    ] as const) {
+      const parentId = by === LEADER ? own.uuid : POLIS;
+      const res = await found({ ...taken, polisId, parentId }, by);
+      const { payload } = expectErr(res, 'POLIS_ID_TAKEN');
+      expect(payload).toEqual({ polisId });
+    }
+    stand.expectNothingWritten();
+  });
+
+  it('id занят, а заводит не организатор — отказ права', async () => {
+    stand.seedOrganized();
+    expectErr(await found({ polisId: POLIS }, OLEG), 'ACCESS_DENIED');
   });
 
   it('не организатор родителя: член, посторонний, организатор родителя выше — ACCESS_DENIED', async () => {

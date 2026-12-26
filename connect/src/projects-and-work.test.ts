@@ -106,8 +106,10 @@ describe('open-polis/projects, open-polis/labor и open-polis/history — дог
     },
   );
 
-  it('договор «Проектов» говорит, что всё заведённое — цели', () => {
-    expect(ProjectsModuleDef.description).toContain('цели');
+  it('договор «Проектов» говорит, чем проект отличить от цели', () => {
+    expect(ProjectsModuleDef.description).toContain(
+      'Дело с `ownPolisId` — проект',
+    );
   });
 });
 

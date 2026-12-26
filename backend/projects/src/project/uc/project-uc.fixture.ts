@@ -6,6 +6,7 @@ import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
 import {
   CoreErrors,
   type DomainError,
+  type OutputOf,
   ok,
   type Result,
   UserCaller,
@@ -31,6 +32,8 @@ export const MARAT = testUuid('marat');
 export const ALIEN = testUuid('stranger');
 export const POLIS = testUuid('polis');
 export const PROJECT = testUuid('project');
+/** Полис-проект внутри компании: команда, которая сама ведёт своё дело. */
+export const TEAM = testUuid('team');
 export const T0 = Date.UTC(2026, 11, 23);
 export const T1 = Date.UTC(2027, 1, 1);
 
@@ -54,16 +57,19 @@ export const oneLine = (path: string) => ({
 
 export const as = (uuid: string) => new UserCaller({ uuid });
 
+type Inside = OutputOf<typeof GetPolisUcDef>['inside'][number];
+
 /** Ответ «Полиса» о полисе: кто в нём член и кто из них организатор. */
 export const polisAnswer = (
   polis: { readonly polisId: string; readonly name: string },
   members: readonly string[],
   organizers: readonly string[],
+  inside: readonly Inside[] = [],
 ) =>
   ok({
     ...polis,
     kind: 'company',
-    inside: [],
+    inside: [...inside],
     since: T0,
     leader: { personId: LEADER },
     members: members.map((personId) => ({
@@ -123,10 +129,30 @@ export class ProjectUcStand {
     );
   }
 
+  /**
+   * Внутри компании стоит полис-проект: ведёт его Вера, второй организатор —
+   * посторонний для компании, Олег — просто член.
+   */
+  team(leaderId = VERA, kind = 'project', parentId = POLIS): void {
+    const head = { polisId: TEAM, name: 'Команда' };
+    const leader = { personId: leaderId, name: 'Ведущая' };
+    const inside = [{ ...head, kind, parentId, leader }];
+    this.polis.answer(GetPolisUcDef, (input) => {
+      const polisId = 'polisId' in input ? input.polisId : undefined;
+      if (polisId === TEAM) {
+        const people = [VERA, ALIEN];
+        return polisAnswer(head, [...people, OLEG], people);
+      }
+      const company = { polisId: POLIS, name: 'u7-dev' };
+      const people = [LEADER, VERA, OLEG, MARAT];
+      return polisAnswer(company, people, [LEADER, MARAT], inside);
+    });
+  }
+
   /** Проект Веры с одной стадией в названном состоянии — записан раньше. */
   seed(
     state: Reached = 'next',
-    extra: { customer?: string } = {},
+    extra: { customer?: string; ownPolisId?: string } = {},
     basis: 'customer' | 'own' = 'own',
   ): ProjectAr {
     const input = {
@@ -155,7 +181,13 @@ export class ProjectUcStand {
 
   /** Другой проект; `acts` — что с ним успели сделать. */
   seedOther(
-    input: { uuid?: string; polisId?: string; name?: string; at?: number } = {},
+    input: {
+      uuid?: string;
+      polisId?: string;
+      ownPolisId?: string;
+      name?: string;
+      at?: number;
+    } = {},
     ...acts: readonly Act[]
   ): ProjectAr {
     const { at = T0, ...said } = input;

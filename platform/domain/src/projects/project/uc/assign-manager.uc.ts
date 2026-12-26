@@ -15,15 +15,15 @@ import {
 
 const ASSIGN_MANAGER = {
   name: 'assignManager',
-  label: 'Сменить руководителя проекта',
+  label: 'Сменить руководителя цели',
   description:
-    'Ставит проекту другого руководителя: любого члена компании. Прежний, если он не организатор компании, менять проект больше не может, но виден в истории и свои слова исправит. Причина обязательна. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
+    'Ставит цели другого руководителя: любого члена компании. У проекта со своим полисом руководителя меняют в самом полисе — changeLeader. Прежний, если он не организатор компании, менять цель больше не может, но виден в истории и свои слова исправит. Причина обязательна. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
   type: 'command',
   aggregate: ProjectArDef,
   callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canOrganize,
-  rules: [ProjectRules.rules.managerIsMember],
+  rules: [ProjectRules.rules.noOwnPolis, ProjectRules.rules.managerIsMember],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     managerId: ProjectFields.managerId,
@@ -33,6 +33,7 @@ const ASSIGN_MANAGER = {
   errors: [
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
+    ProjectErrors.HAS_OWN_POLIS,
     ProjectErrors.CLOSED,
     ProjectErrors.MANAGER_NOT_MEMBER,
     ProjectErrors.NOTHING_CHANGED,

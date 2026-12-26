@@ -30,6 +30,12 @@ export const ProjectFields = {
   name,
   result,
   managerId: F.uuid('руководителя проекта'),
+  ownPolisId: v.pipe(
+    v.optional(F.uuid('своего полиса проекта')),
+    v.description(
+      'Свой полис проекта: руководит проектом тот, кто ведёт этот полис; нет — это цель, её ведёт названный человек',
+    ),
+  ),
   customer: v.pipe(
     v.optional(customerName),
     v.description('Заказчик, как его назвали; нет — проект для себя'),
@@ -263,6 +269,7 @@ export type DroppedStageVo = v.InferOutput<typeof DroppedStageVo>;
 export const ProjectState = v.strictObject({
   ...BaseEntityFields,
   polisId: F.uuid('компании'),
+  ownPolisId: ProjectFields.ownPolisId,
   name,
   formerNames: v.pipe(
     v.array(name),
@@ -276,7 +283,12 @@ export const ProjectState = v.strictObject({
     v.description('Когда правили результат; нет — тот же, что при заведении'),
   ),
   customer: ProjectFields.customer,
-  managerId: ProjectFields.managerId,
+  managerId: v.pipe(
+    v.optional(ProjectFields.managerId),
+    v.description(
+      'Кто ведёт цель; у проекта со своим полисом поля нет: его ведёт руководитель полиса',
+    ),
+  ),
   due,
   firstDue: v.pipe(
     due,

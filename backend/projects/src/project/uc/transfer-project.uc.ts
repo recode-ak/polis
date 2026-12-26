@@ -26,10 +26,13 @@ type Loaded = {
   readonly toName: string;
 };
 
-/** Контекст правил `managerIsMember` и `nameFree`: `company` — новый полис. */
+/**
+ * Контекст правил `managerIsMember` и `nameFree`: `company` — новый полис.
+ * `managerId` нет у проекта со своим полисом — его раньше отсеет `noOwnPolis`.
+ */
 type Fetched = {
   readonly company: Company;
-  readonly managerId: string;
+  readonly managerId?: string;
   readonly name: string;
   readonly others: readonly ProjectAr[];
 };

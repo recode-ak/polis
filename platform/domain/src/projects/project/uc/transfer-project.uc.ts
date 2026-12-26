@@ -12,15 +12,19 @@ import { ProjectInputFields, ProjectState } from '../project.state';
 /** Правила сверяют проект с новым полисом, право — с обоими. */
 export const TransferProjectUcDef = UseCaseDef.define({
   name: 'transferProject',
-  label: 'Передать проект',
+  label: 'Передать цель',
   description:
-    'Передаёт проект другому полису — компании, отделу или проекту-полису. Передаёт организатор обоих полисов. Руководитель проекта уже должен быть членом нового полиса, а нынешнее имя проекта — свободно там. Стадии, приёмки, сроки, руководитель, история и «Труд» остаются при проекте; права дальше считаются по новому полису. По прежнему адресу «компания/проект» его больше не найти, имя там свободно. Откуда, куда, причина, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
+    'Передаёт цель другому полису — компании, подразделению или проекту-полису. Проект со своим полисом не передаётся: он стоит там же, где полис. Передаёт организатор обоих полисов. Руководитель цели уже должен быть членом нового полиса, а нынешнее имя — свободно там. Стадии, приёмки, сроки, руководитель, история и «Труд» остаются при ней; права дальше считаются по новому полису. По прежнему адресу «компания/проект» её больше не найти, имя там свободно. Откуда, куда, причина, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
   type: 'command',
   aggregate: ProjectArDef,
   callers: ['user'],
   visible: true,
   policy: ProjectPolicy.rules.canTransfer,
-  rules: [ProjectRules.rules.managerIsMember, ProjectRules.rules.nameFree],
+  rules: [
+    ProjectRules.rules.noOwnPolis,
+    ProjectRules.rules.managerIsMember,
+    ProjectRules.rules.nameFree,
+  ],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     polisId: F.uuid('полиса, которому передают'),
@@ -30,6 +34,7 @@ export const TransferProjectUcDef = UseCaseDef.define({
   errors: [
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
+    ProjectErrors.HAS_OWN_POLIS,
     ProjectErrors.MANAGER_NOT_MEMBER,
     ProjectErrors.NAME_TAKEN,
     ProjectErrors.CLOSED,

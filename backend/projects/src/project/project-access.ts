@@ -10,8 +10,10 @@ export type ProjectAccess = {
 };
 
 /**
- * Проект и его компания — контекст прав всех команд над проектом. «Полис»
- * спрашивает сама операция (`askPolis`): вызов соседа остаётся в её `this.call`.
+ * Дело и полис, который им управляет, — контекст прав всех команд над ним: у
+ * проекта это его свой полис, у цели — тот, где она стоит. Выбирают его только
+ * здесь. «Полис» спрашивает сама операция (`askPolis`): вызов соседа остаётся в
+ * её `this.call`.
  */
 export async function projectAccess<E>(
   repo: ProjectRepo,
@@ -22,6 +24,7 @@ export async function projectAccess<E>(
 ) {
   const project = await repo.findById(projectId);
   if (!project) return ProjectErrors.NOT_FOUND.err({ projectId });
-  const polis = await askPolis({ polisId: project.polisId });
+  const polisId = project.ownPolisId ?? project.polisId;
+  const polis = await askPolis({ polisId });
   return polis.ok ? ok({ project, company: new Company(polis.value) }) : polis;
 }

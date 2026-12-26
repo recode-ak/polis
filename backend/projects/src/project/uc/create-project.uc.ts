@@ -5,7 +5,7 @@ import {
   ProjectAr,
   type ProjectsModuleDef,
 } from '@polis/domain/projects';
-import { type Caller, type Identified, ok } from 'dmg-core';
+import { type Caller, type Identified, type OutputOf, ok } from 'dmg-core';
 import {
   type ParsedInputOf,
   type Trace,
@@ -13,15 +13,22 @@ import {
   UseCaseFromDef,
 } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
+import { leaderOf } from '../project-manager';
 
 type Input = ParsedInputOf<typeof CreateProjectUcDef>;
 
-/** Контекст права `canOrganize`. */
-type Loaded = { readonly company: Company };
+/** Контекст права `canOrganize`; `inside` — правилам своего полиса. */
+type Loaded = {
+  readonly company: Company;
+  readonly inside: OutputOf<typeof GetPolisUcDef>['inside'];
+};
 
-/** Контекст правил `managerIsMember` и `nameFree`. */
+/** Контекст правил: id, свой полис, руководитель и имя. */
 type Fetched = {
-  readonly managerId: string;
+  readonly same: ProjectAr | undefined;
+  readonly polisId: string;
+  readonly ownPolisId?: string;
+  readonly managerId?: string;
   readonly name: string;
   readonly others: readonly ProjectAr[];
 };
@@ -44,22 +51,32 @@ export class CreateProjectUc extends UseCaseFromDef<
   ) {
     // biome-ignore lint/plugin: API-07 — кто организатор компании, нужно праву
     const polis = await this.call(GetPolisUcDef, { polisId }, caller, trace);
-    return polis.ok ? ok({ company: new Company(polis.value) }) : polis;
+    if (!polis.ok) return polis;
+    const { inside } = polis.value;
+    return ok({ company: new Company(polis.value), inside });
   }
 
-  protected override async fetch({ polisId, managerId, name }: Input) {
-    const others = await this.resolve.projectRepo.findByPolis(polisId);
-    return ok({ managerId, name, others });
+  protected override async fetch(input: Input) {
+    const { projectId, polisId, ownPolisId, managerId, name } = input;
+    const { projectRepo } = this.resolve;
+    const same = projectId ? await projectRepo.findById(projectId) : undefined;
+    const others = await projectRepo.findByPolis(polisId);
+    return ok({ same, polisId, ownPolisId, managerId, name, others });
   }
 
   protected async execute(
-    input: Input,
-    _: Loaded & Fetched,
+    { projectId, ...input }: Input,
+    { inside }: Loaded & Fetched,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
     const created = ProjectAr.create(
-      { uuid: crypto.randomUUID(), ...input },
+      {
+        uuid: projectId ?? crypto.randomUUID(),
+        ...input,
+        managerId:
+          input.managerId ?? leaderOf({ inside }, input.ownPolisId).personId,
+      },
       this.subject(caller).uuid,
       this.now(),
     );

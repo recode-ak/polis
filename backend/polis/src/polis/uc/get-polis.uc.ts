@@ -74,10 +74,13 @@ export class GetPolisUc extends UseCaseFromDef<
       }),
       leader: names.person(leaderId),
       members: named(members),
-      inside: GetPolisUc.inside(input, loaded).map(({ members, ...head }) => ({
-        ...head,
-        ...(members && { members: named(members) }),
-      })),
+      inside: GetPolisUc.inside(input, loaded).map(
+        ({ leaderId, members, ...head }) => ({
+          ...head,
+          ...(leaderId && { leader: names.person(leaderId) }),
+          ...(members && { members: named(members) }),
+        }),
+      ),
     });
   }
 

@@ -1,6 +1,5 @@
 import { GetPolisUcDef } from '@polis/domain/polis/contract';
 import {
-  Company,
   GetProjectUcDef,
   type ProjectAr,
   ProjectErrors,
@@ -11,12 +10,13 @@ import { PeopleAnswer, type PeopleNames } from '@polis/kernel';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import { type ParsedInputOf, type Trace, UseCaseFromDef } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
+import { ProjectManagers } from '../project-manager';
 
 type Input = ParsedInputOf<typeof GetProjectUcDef>;
 type Loaded = { readonly project: ProjectAr };
 type Fetched = {
   readonly polisName: string;
-  readonly company: Company;
+  readonly managers: ProjectManagers;
   readonly names: PeopleNames;
 };
 
@@ -51,16 +51,14 @@ export class GetProjectUc extends UseCaseFromDef<
     const res = await this.call(GetUsersByIdsUcDef, { userIds }, caller, trace);
     const named = PeopleAnswer.names(res);
     if (!named.ok) return named;
-    return ok({
-      polisName: polis.value.name,
-      company: new Company(polis.value),
-      names: named.value.names,
-    });
+    const { names } = named.value;
+    const managers = new ProjectManagers(polis.value, names);
+    return ok({ polisName: polis.value.name, managers, names });
   }
 
   protected async execute(
     _input: Input,
-    { project, polisName, company, names }: Loaded & Fetched,
+    { project, polisName, managers, names }: Loaded & Fetched,
   ) {
     const { polisId, managerId, closed, stages, dropped, ...details } =
       project.details();
@@ -69,8 +67,7 @@ export class GetProjectUc extends UseCaseFromDef<
     return ok({
       ...details,
       polis: { polisId, name: polisName },
-      manager: names.person(managerId),
-      managerLeft: !company.hasMember(managerId),
+      ...managers.of({ managerId, ownPolisId: project.ownPolisId }),
       closed: signed(closed),
       stages: stages.map((stage) => ({
         ...stage,

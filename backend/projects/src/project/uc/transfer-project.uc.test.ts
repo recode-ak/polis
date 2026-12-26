@@ -17,6 +17,7 @@ import {
   polisAnswer,
   T0,
   T1,
+  TEAM,
   VERA,
 } from './project-uc.fixture';
 import { TransferProjectUc } from './transfer-project.uc';
@@ -210,5 +211,15 @@ describe('TransferProjectUc', () => {
   it('зовёт только человек, и экрану операция видна', () => {
     const { callers, visible } = TransferProjectUcDef;
     expect({ callers, visible }).toEqual({ callers: ['user'], visible: true });
+  });
+
+  it('у проекта свой полис — PROJECT_HAS_OWN_POLIS раньше имени и руководителя', async () => {
+    stand.seed('next', { ownPolisId: TEAM });
+    stand.seedOther({ polisId: GIS, name: 'open-polis' });
+    polises([MARAT]);
+    const { payload } = expectErr(await transfer(), 'PROJECT_HAS_OWN_POLIS');
+    expect(payload).toEqual({ ownPolisId: TEAM });
+    expectErr(await transfer(VERA), 'ACCESS_DENIED');
+    expectStayed();
   });
 });

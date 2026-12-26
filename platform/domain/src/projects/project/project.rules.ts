@@ -3,6 +3,86 @@ import type { ProjectAr } from './project.ar';
 import { ProjectErrors } from './project.errors';
 import type { CompanyCtx } from './project.policy';
 
+/** Проект с тем id, который дало приложение; нет — id свободен. */
+export type ProjectIdCtx = {
+  readonly same: ReadonlyAr<ProjectAr> | undefined;
+};
+
+const idFree = DomainRuleDef.define({
+  name: 'idFree',
+  label: 'Id свободен',
+  description: 'Проекта с названным id ещё нет — ни здесь, ни в другом полисе.',
+  error: ProjectErrors.ID_TAKEN,
+  check: ({ same }: ProjectIdCtx) =>
+    same ? ProjectErrors.ID_TAKEN.err({ projectId: same.uuid }) : ok(),
+});
+
+/** Полис, который называют своим для проекта; нет — заводят цель. */
+type OwnPolis = { readonly ownPolisId?: string };
+
+/** Где заводят проект и кто стоит внутри, на любой глубине. */
+export type OwnPolisCtx = OwnPolis & {
+  readonly polisId: string;
+  readonly inside: readonly {
+    readonly polisId: string;
+    readonly parentId: string;
+    readonly kind: string;
+  }[];
+};
+
+const ownPolisHere = DomainRuleDef.define({
+  name: 'ownPolisHere',
+  label: 'Свой полис стоит там же, где проект',
+  description: 'Он стоит прямо внутри полиса, где заводят проект.',
+  error: ProjectErrors.OWN_POLIS_WRONG_PLACE,
+  check: ({ polisId, ownPolisId, inside }: OwnPolisCtx) =>
+    ownPolisId === undefined ||
+    inside.some((own) => own.polisId === ownPolisId && own.parentId === polisId)
+      ? ok()
+      : ProjectErrors.OWN_POLIS_WRONG_PLACE.err({ ownPolisId }),
+});
+
+const ownPolisIsProject = DomainRuleDef.define({
+  name: 'ownPolisIsProject',
+  label: 'Свой полис — полис-проект',
+  description: 'Подразделение и компания своим полисом проекта не бывают.',
+  error: ProjectErrors.OWN_POLIS_WRONG_KIND,
+  check: ({ ownPolisId, inside }: OwnPolisCtx) => {
+    const own = inside.find(({ polisId }) => polisId === ownPolisId);
+    return own && own.kind !== 'project'
+      ? ProjectErrors.OWN_POLIS_WRONG_KIND.err({ ownPolisId: own.polisId })
+      : ok();
+  },
+});
+
+const ownPolisFree = DomainRuleDef.define({
+  name: 'ownPolisFree',
+  label: 'У своего полиса ещё нет проекта',
+  description: 'Один полис — один проект, и закрытый проект полис занимает.',
+  error: ProjectErrors.OWN_POLIS_BUSY,
+  check: ({
+    ownPolisId,
+    others,
+  }: OwnPolis & Pick<ProjectNameCtx, 'others'>) => {
+    const busy = others.find((project) => project.ownPolisId === ownPolisId);
+    return ownPolisId !== undefined && busy
+      ? ProjectErrors.OWN_POLIS_BUSY.err({ projectId: busy.uuid })
+      : ok();
+  },
+});
+
+const noOwnPolis = DomainRuleDef.define({
+  name: 'noOwnPolis',
+  label: 'Это цель',
+  description:
+    'Руководителя меняют и другому полису передают только цель: проектом со своим полисом руководит тот, кто ведёт этот полис, и стоит он там же, где полис.',
+  error: ProjectErrors.HAS_OWN_POLIS,
+  check: ({ project }: { readonly project: ReadonlyAr<ProjectAr> }) =>
+    project.ownPolisId
+      ? ProjectErrors.HAS_OWN_POLIS.err({ ownPolisId: project.ownPolisId })
+      : ok(),
+});
+
 /** Имя, которое хотят взять, и остальные проекты той же компании. */
 export type ProjectNameCtx = {
   /** Нет — имя не меняют. */
@@ -23,16 +103,19 @@ const nameFree = DomainRuleDef.define({
 });
 
 /** Кого ставят руководителем проекта и в какой компании. */
-export type ManagerCtx = CompanyCtx & { readonly managerId: string };
+export type ManagerCtx = CompanyCtx & {
+  /** Нет — ведёт руководитель своего полиса проекта. */
+  readonly managerId?: string;
+};
 
 const managerIsMember = DomainRuleDef.define({
   name: 'managerIsMember',
   label: 'Руководитель проекта — член компании',
   description:
-    'Вести проект может любой член компании, с голосом или без; посторонний — нет.',
+    'Вести цель может любой член компании, с голосом или без; посторонний — нет.',
   error: ProjectErrors.MANAGER_NOT_MEMBER,
   check: ({ managerId, company }: ManagerCtx) =>
-    company.hasMember(managerId)
+    managerId === undefined || company.hasMember(managerId)
       ? ok()
       : ProjectErrors.MANAGER_NOT_MEMBER.err({ managerId }),
 });
@@ -42,5 +125,13 @@ export const ProjectRules = RulesDef.define({
   label: 'Правила проектов',
   description:
     'Допустимость действий при нынешних проектах и составе компании.',
-  rules: { managerIsMember, nameFree },
+  rules: {
+    idFree,
+    ownPolisHere,
+    ownPolisIsProject,
+    ownPolisFree,
+    noOwnPolis,
+    managerIsMember,
+    nameFree,
+  },
 });

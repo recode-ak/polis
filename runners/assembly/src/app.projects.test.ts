@@ -371,13 +371,16 @@ describe('App: projects → polis, user', () => {
     ].map((res) => expectErr(res, 'ACCESS_DENIED').payload);
 
     const organize = {
-      denyMessage: 'Это может только организатор этой компании.',
+      denyMessage:
+        'Это может только организатор полиса, который управляет делом. У проекта со своим полисом это его полис: нужно решать — стань организатором полиса проекта.',
     };
     expect(denied[0]).toMatchObject(organize);
-    expect(denied[1]).toMatchObject(organize);
+    expect(denied[1]).toMatchObject({
+      denyMessage: 'Это может только организатор этой компании.',
+    });
     expect(denied[2]).toMatchObject({
       denyMessage:
-        'Это может только организатор этой компании или руководитель проекта.',
+        'Это может только организатор полиса, который управляет делом, или руководитель проекта. У проекта со своим полисом это его полис: нужно решать — стань организатором полиса проекта.',
     });
   });
 

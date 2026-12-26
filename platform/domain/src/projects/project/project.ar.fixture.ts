@@ -7,6 +7,8 @@ import type { AcceptanceBasis, StageState } from './project.state';
 
 export const ID = testUuid('project');
 export const POLIS = testUuid('polis');
+/** Свой полис проекта. */
+export const TEAM = testUuid('team');
 export const LEADER = testUuid('nurbolat');
 /** Ведёт проект. */
 export const VERA = testUuid('vera');
@@ -36,7 +38,9 @@ export const NO_PROGRESS = {
   dueMoves: 0,
 };
 
-export const create = (extra: { customer?: string; due?: string } = {}) =>
+export const create = (
+  extra: { customer?: string; due?: string; ownPolisId?: string } = {},
+) =>
   expectOk(
     ProjectAr.create(
       {

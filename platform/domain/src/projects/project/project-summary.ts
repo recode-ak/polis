@@ -37,9 +37,15 @@ export const ProjectSummaryFields = {
   projectId: ProjectState.entries.uuid,
   name: ProjectFields.name,
   customer: ProjectFields.customer,
-  manager: v.pipe(PersonVo, v.description('Руководитель проекта')),
+  ownPolisId: ProjectFields.ownPolisId,
+  manager: v.pipe(
+    PersonVo,
+    v.description(
+      'Руководитель: у проекта со своим полисом — нынешний руководитель полиса',
+    ),
+  ),
   managerLeft: F.boolean(
-    'Руководитель проекта вышел из компании: менять проект он уже не может',
+    'Руководитель цели вышел из компании: менять её он уже не может; у проекта со своим полисом — всегда нет',
   ),
   state: ProjectStanding,
   closed: v.pipe(

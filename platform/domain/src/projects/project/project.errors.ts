@@ -15,6 +15,41 @@ export const ProjectErrors = ErrorDef.define('PROJECT', {
     description: 'Проекта с таким идентификатором нет.',
     payload: v.object({ projectId: F.uuid('проекта') }),
   },
+  ID_TAKEN: {
+    kind: 'conflict',
+    label: 'Id уже у проекта',
+    description:
+      'Проект с таким id уже есть: своё заведение прошло раньше, если id дало само приложение. Второго проекта и записи не появилось.',
+    payload: v.object({ projectId: F.uuid('проекта') }),
+  },
+  OWN_POLIS_WRONG_PLACE: {
+    kind: 'conflict',
+    label: 'Полис проекта стоит не здесь',
+    description:
+      'Свой полис проекта стоит прямо внутри того полиса, где заводят проект. Названного там нет: он глубже, в другом месте или его нет вовсе.',
+    payload: v.object({ ownPolisId: F.uuid('своего полиса проекта') }),
+  },
+  OWN_POLIS_WRONG_KIND: {
+    kind: 'conflict',
+    label: 'Это не полис-проект',
+    description:
+      'Свой полис проекта — вида project; подразделение и компания им не бывают.',
+    payload: v.object({ ownPolisId: F.uuid('своего полиса проекта') }),
+  },
+  OWN_POLIS_BUSY: {
+    kind: 'conflict',
+    label: 'У полиса уже есть проект',
+    description:
+      'Один полис — один проект: названный уже ведёт другой, пусть и закрытый.',
+    payload: v.object({ projectId: F.uuid('проекта, чей это полис') }),
+  },
+  HAS_OWN_POLIS: {
+    kind: 'conflict',
+    label: 'У проекта свой полис',
+    description:
+      'Руководителя такого проекта меняют в его полисе — changeLeader, а другому полису его не передают: он стоит там же, где его полис.',
+    payload: v.object({ ownPolisId: F.uuid('своего полиса проекта') }),
+  },
   CLOSED: {
     kind: 'conflict',
     label: 'Проект закрыт',

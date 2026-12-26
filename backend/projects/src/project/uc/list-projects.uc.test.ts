@@ -12,6 +12,7 @@ import {
   ProjectUcStand,
   T0,
   T1,
+  TEAM,
   VERA,
 } from './project-uc.fixture';
 
@@ -148,6 +149,28 @@ describe('ListProjectsUc', () => {
     stand.members(LEADER);
     const [project] = expectOk(await list());
     expect([project?.manager, project?.managerLeft]).toEqual([vera, true]);
+  });
+
+  it('цель и проект рядом: у проекта — руководитель его полиса и сам полис; «Полис» спрошен один раз', async () => {
+    stand.seed();
+    stand.seedOther({ ownPolisId: TEAM, at: T0 + 1 });
+    stand.team(OLEG);
+
+    const [goal, project] = expectOk(await list());
+
+    expect(goal).toMatchObject({ manager: vera, managerLeft: false });
+    expect(goal?.ownPolisId).toBeUndefined();
+    expect(project).toMatchObject({
+      ...{ ownPolisId: TEAM, managerLeft: false },
+      manager: { personId: OLEG, name: 'Ведущая' },
+    });
+    expect(stand.polis.received).toHaveLength(1);
+  });
+
+  it('руководитель проекта в компании не состоит — «вышел» о нём не говорят', async () => {
+    stand.seedOther({ ownPolisId: TEAM });
+    stand.team(testUuid('stranger'));
+    expect(expectOk(await list())[0]?.managerLeft).toBe(false);
   });
 
   it('проектов нет или они чужие — список пуст', async () => {

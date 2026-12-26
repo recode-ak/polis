@@ -90,12 +90,13 @@ export type PolisDetails = PolisHeading & {
   readonly members: readonly PolisMember[];
 };
 
-/** Полис внутри другого; членов нет — их не спрашивали. */
+/** Полис внутри другого; руководителя и членов нет — о людях не спрашивали. */
 export type PolisInside = {
   readonly polisId: string;
   readonly name: string;
   readonly kind: PolisKind;
   readonly parentId: string;
   readonly ownerApp: string | undefined;
+  readonly leaderId?: string;
   readonly members?: readonly PolisMember[];
 };

@@ -13,7 +13,10 @@ export type CreateProject = {
   readonly polisId: string;
   readonly name: string;
   readonly result: string;
+  /** Кто ведёт; у проекта со своим полисом — руководитель полиса на этот день. */
   readonly managerId: string;
+  /** Нет — это цель. */
+  readonly ownPolisId?: string;
   /** Нет — проект для себя. */
   readonly customer?: string;
   readonly due?: string;
@@ -146,7 +149,14 @@ export type NextDue = Pick<StageVo, 'stage' | 'name' | 'firstDue'> & {
 /** Что о проекте говорят и список, и он сам. */
 type ProjectHeading = Pick<
   ProjectState,
-  'name' | 'customer' | 'managerId' | 'due' | 'firstDue' | 'dueMoves' | 'state'
+  | 'name'
+  | 'ownPolisId'
+  | 'customer'
+  | 'managerId'
+  | 'due'
+  | 'firstDue'
+  | 'dueMoves'
+  | 'state'
 > & {
   readonly projectId: string;
   readonly since: Timestamp;

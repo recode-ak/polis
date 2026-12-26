@@ -124,11 +124,13 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     by: string,
     at: Timestamp,
   ): Result<ProjectAr, never> {
-    const { uuid, polisId, ...content } = input;
+    const { uuid, polisId, ownPolisId, ...content } = input;
     const state: ProjectState = {
       ...ProjectAr.newState(uuid, at),
       polisId,
+      ownPolisId,
       ...content,
+      managerId: ownPolisId ? undefined : content.managerId,
       formerNames: [],
       firstDue: content.due,
       dueMoves: 0,
@@ -151,12 +153,20 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     return this.state.polisId;
   }
 
+  /** Свой полис проекта; нет — это цель. */
+  get ownPolisId(): string | undefined {
+    return this.state.ownPolisId;
+  }
+
   /** Имя сейчас. */
   get name(): string {
     return this.state.name;
   }
 
-  /** Ведёт ли человек проект сейчас; прежний руководитель — уже нет. */
+  /**
+   * Числится ли человек руководителем цели; прежний — уже нет. Проект со своим
+   * полисом не числит никого: его руководитель — организатор того полиса.
+   */
   isManagedBy(personId: string): boolean {
     return this.state.managerId === personId;
   }
@@ -207,7 +217,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     });
   }
 
-  /** Вести проект будет другой; член ли он компании, сверяет правило. */
+  /** Вести цель будет другой; цель ли это и член ли он компании — в правилах. */
   assignManager(
     { managerId, reason }: AssignManager,
     by: string,
@@ -216,12 +226,17 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     return this.change(at, (draft, emit) => {
       const open = openOf(draft);
       if (!open.ok) return open;
-      const was = { managerId: draft.managerId };
-      if (was.managerId === managerId) {
-        return ProjectErrors.NOTHING_CHANGED.err();
+      const previous = draft.managerId;
+      if (previous === undefined) {
+        // biome-ignore lint/plugin: ERR-01: недостижимо — руководителя нет только у проекта со своим полисом, его отсеивает правило noOwnPolis
+        throw new Error(
+          'open-polis: у проекта со своим полисом руководителя меняют в полисе',
+        );
       }
+      if (previous === managerId) return ProjectErrors.NOTHING_CHANGED.err();
       draft.managerId = managerId;
       const said = { ...nextRecord(draft, by, at), managerId, reason };
+      const was = { managerId: previous };
       emit(ProjectEvents.managerAssigned.make({ ...said, was }));
       return ok();
     });
@@ -554,16 +569,17 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   peopleIds(): readonly string[] {
     const { managerId, closed } = this.state;
     const people = new ProjectPlan(this.state).peopleIds();
-    return closed ? [managerId, closed.by, ...people] : [managerId, ...people];
+    return [managerId, closed?.by, ...people].filter((id) => id !== undefined);
   }
 
   /** Что говорят и список, и сам проект. */
   private heading() {
     const { name, customer, managerId, due, firstDue, dueMoves } = this.state;
-    const { uuid, createdAt, state, closed } = this.state;
+    const { uuid, ownPolisId, createdAt, state, closed } = this.state;
     const plan = new ProjectPlan(this.state);
     return {
       projectId: uuid,
+      ownPolisId,
       since: createdAt,
       name,
       customer,

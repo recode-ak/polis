@@ -4,32 +4,34 @@
 
 Вид: UC (`useCase`) · id: `polis/projects/createProject` · открыт человеку
 
-Заводит проект компании: результат, кто ведёт, заказчик и срок. Заказчика нет — проект для себя, срока нет — не назван. Всё видно всем и остаётся в истории: секретов и чужих тайн не писать, заказчика можно назвать и без имени — «частная клиника».
+Заводит дело полиса: результат, кто ведёт, заказчик и срок. Назван руководитель (managerId) — это цель: ею управляют организаторы полиса, где она стоит. Назван свой полис (ownPolisId) — это проект: управляют им организаторы его полиса, ведёт руководитель полиса; полис заводят раньше — foundPolis, вид project, прямо внутри того же polisId. Нужно одно из двух. Id можно дать свой: тогда повтор после обрыва ответит PROJECT_ID_TAKEN, а второго дела не появится. Заказчика нет — проект для себя, срока нет — не назван. Всё видно всем и остаётся в истории: секретов и чужих тайн не писать, заказчика можно назвать и без имени — «частная клиника».
 
 Код: `platform/domain/src/projects/project/uc/create-project.uc.ts`, `backend/projects/src/project/uc/create-project.uc.ts`
 
 ## Связи
 
 - → Вызывает UC: [Полис](../polis/getPolis.md)
-- → Проверяет правило: [Руководитель проекта — член компании](project.md#managerIsMember), [Имя свободно в компании](project.md#nameFree)
+- → Проверяет правило: [Id свободен](project.md#idFree), [Руководитель проекта — член компании](project.md#managerIsMember), [Имя свободно в компании](project.md#nameFree), [У своего полиса ещё нет проекта](project.md#ownPolisFree), [Свой полис стоит там же, где проект](project.md#ownPolisHere), [Свой полис — полис-проект](project.md#ownPolisIsProject)
 - → Публикует: [Проект заведён](events.md#project/created)
-- → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Вести проект может только член компании](errors.md#project/PROJECT_MANAGER_NOT_MEMBER), [Имя занято](errors.md#project/PROJECT_NAME_TAKEN)
+- → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Id уже у проекта](errors.md#project/PROJECT_ID_TAKEN), [Вести проект может только член компании](errors.md#project/PROJECT_MANAGER_NOT_MEMBER), [Имя занято](errors.md#project/PROJECT_NAME_TAKEN), [У полиса уже есть проект](errors.md#project/PROJECT_OWN_POLIS_BUSY), [Это не полис-проект](errors.md#project/PROJECT_OWN_POLIS_WRONG_KIND), [Полис проекта стоит не здесь](errors.md#project/PROJECT_OWN_POLIS_WRONG_PLACE)
 - → Работает с агрегатом: [Проект](project.md)
 
 ## Свойства
 
 - `type`: command
 - `callers`: user, system
-- `policy`: `canOrganize` — Организатор компании; отказ: «Это может только организатор этой компании.»
+- `policy`: `canOrganize` — Организатор управляющего полиса; отказ: «Это может только организатор полиса, который управляет делом. У проекта со своим полисом это его полис: нужно решать — стань организатором полиса проекта.»
 
 ### `input`
 
 | Поле | Тип | Обязательное | Описание |
 |---|---|---|---|
+| `projectId` | string (uuid) | нет | Id нового проекта от приложения; нет — даст сервер |
 | `polisId` | string (uuid) | да | Идентификатор компании |
 | `name` | string | да | Имя проекта |
 | `result` | string | да | Результат проекта |
-| `managerId` | string (uuid) | да | Идентификатор руководителя проекта |
+| `managerId` | string (uuid) | нет | Кто ведёт цель; нет — назван ownPolisId |
+| `ownPolisId` | string (uuid) | нет | Свой полис проекта: руководит проектом тот, кто ведёт этот полис; нет — это цель, её ведёт названный человек |
 | `customer` | string | нет | Заказчик, как его назвали; нет — проект для себя |
 | `due` | string (date) | нет | Срок, день в виде ГГГГ-ММ-ДД; нет — не назван |
 

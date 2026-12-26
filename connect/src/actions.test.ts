@@ -113,6 +113,14 @@ const beginnings = (polisId: string): Step[] => [
   [ANNA, 'polis.correctBasis', { polisId, record: 9, basis: `${MINUTES}5` }],
 ];
 const partings = (polisId: string): Step[] => [
+  [
+    ANNA,
+    'polis.foundPolis',
+    {
+      ...{ parentId: polisId, polisId: testUuid('team'), kind: 'project' },
+      ...{ name: 'Команда', leaderId: VERA, basis },
+    },
+  ],
   [ANNA, 'polis.changeLeader', { polisId, personId: ANNA, basis }],
   [ANNA, 'polis.removeOrganizer', { polisId, personId: VERA, basis }],
   [ANNA, 'polis.revokeVoice', { polisId, personId: VERA, basis }],
@@ -287,9 +295,43 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
     );
     expect(payload).toMatchObject({
       denyMessage:
-        'Это может только организатор этой компании или руководитель проекта.',
+        'Это может только организатор полиса, который управляет делом, или руководитель проекта. У проекта со своим полисом это его полис: нужно решать — стань организатором полиса проекта.',
     });
     expect(expectOk(await app.project(alien)).due).toBeUndefined();
+  });
+
+  it('полис внутри и проект с ним: id дало приложение, ведёт руководитель полиса; повтор — «уже так»', async () => {
+    const { app, polisId } = await open();
+    const [team, deal] = [testUuid('team'), testUuid('deal')];
+    const steps = [
+      [
+        'polis.foundPolis',
+        {
+          ...{ parentId: polisId, polisId: team, kind: 'project' },
+          ...{ name: 'Команда', leaderId: VERA, basis },
+        },
+        'POLIS_ID_TAKEN',
+      ],
+      [
+        'projects.createProject',
+        {
+          ...{ polisId, projectId: deal, ownPolisId: team },
+          ...{ name: 'Сайт', result: 'Есть' },
+        },
+        'PROJECT_ID_TAKEN',
+      ],
+    ] as const;
+    for (const [action, input] of steps) await take(app, [ANNA, action, input]);
+
+    expect(expectOk(await app.project(deal))).toMatchObject({
+      ...{ ownPolisId: team, polis: { polisId } },
+      manager: { personId: VERA, name: 'Вера' },
+    });
+    for (const [action, input, code] of steps) {
+      const [module = '', uc = ''] = action.split('.');
+      const again = await app[how](module, uc, input, ANNA);
+      expect([action, codeOf(again)]).toEqual([action, code]);
+    }
   });
 
   it('причину можно не назвать, но срок без неё — только впервые', async () => {

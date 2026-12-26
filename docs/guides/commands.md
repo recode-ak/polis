@@ -25,7 +25,7 @@
 export APP_DATA_DIR=$(mktemp -d)   # сюда же — users.json
 P="bun runners/cli/src/main.ts"; U=5e3d1c2b-7a6f-4e8d-b9c0-a1f2e3d4c5b6
 $P call polis.registerPolis --user $U --input "{\"name\":\"u7-dev\",\"leaderId\":\"$U\",\"basis\":\"делаем приложения\"}"   # ответ — polisId
-$P call polis.foundPolis --user $U --input "{\"parentId\":\"<polisId>\",\"kind\":\"project\",\"name\":\"Школа\",\"leaderId\":\"$U\",\"basis\":\"учим людей\"}"   # внутри; ещё department, company
+$P call polis.foundPolis --user $U --input "{\"parentId\":\"<polisId>\",\"kind\":\"project\",\"name\":\"Школа\",\"leaderId\":\"$U\",\"basis\":\"учим людей\"}"   # внутри; department и company — только в компании
 $P call polis.setOwnerApp --user $U --input '{"polisId":"<polisId>","ownerApp":"u7-dev","basis":"ведём там"}'   # имена — apps.listApps
 $P call polis.listPolises
 $P call polis.getPolis --input '{"name":"u7-dev"}'   # с людьми вложенных компаний — "nested":true
@@ -58,7 +58,7 @@ $P call polis.describePolis --user $U --input '{"polisId":"<polisId>","descripti
 $P call polis.correctBasis --user $U --input '{"polisId":"<polisId>","record":3,"basis":"ведёт стадию 2 и дизайн"}'
 ```
 
-Проекты: руководит любой член компании — `managerId`; имя, результат, заказчика и срок своего проекта меняет и он, `changeProject`; заказчика и срока может не быть. Другому полису проект передаёт организатор обоих, руководитель проекта там уже член. Стадию называют номером из ответа `addStage`, запись истории — её `no`. Как приняли, говорит организатор компании, `basis`: `customer` — со слов заказчика, `own` — проверили сами:
+Проекты: руководит любой член компании — `managerId`; имя, результат, заказчика и срок своего проекта меняет и он, `changeProject`; заказчика и срока может не быть. Другому полису цель передаёт организатор обоих, руководитель её там уже член. Проект со своим полисом — `ownPolisId` вместо `managerId`: id полиса вида `project` из `foundPolis`, прямо внутри того же `polisId`; руководят им уже оттуда. Свой id новому делу и полису — `projectId`, `polisId`, повтор ответит «уже есть». Стадию называют номером из ответа `addStage`, запись истории — её `no`. Как приняли, говорит организатор компании, `basis`: `customer` — со слов заказчика, `own` — проверили сами:
 
 ```bash
 $P call projects.createProject --user $U --input "{\"polisId\":\"<polisId>\",\"name\":\"open-polis\",\"result\":\"Компания живёт по принципам полиса\",\"managerId\":\"$U\",\"customer\":\"частная клиника\",\"due\":\"2027-06-01\"}"   # ответ — projectId
@@ -100,7 +100,7 @@ $P call history.getHistory --input '{"objectId":"<projectId>"}'
 
 ## Сервис
 
-Другим приложениям этой же машины отвечает процесс сервиса; подключают его по [гайду](./connect.md). Открыты «Полис» и «Проекты» — чтения и действия — и чтения «Труда», «Истории» и «Приложений»; регистрация компании, заведение внутри, хозяин полиса, передача проекта, «Артефакты» и люди отвечают `OPERATION_NOT_FOUND`. Команда рядом, на том же `APP_DATA_DIR`, правит те же данные:
+Другим приложениям этой же машины отвечает процесс сервиса; подключают его по [гайду](./connect.md). Открыты «Полис» и «Проекты» — чтения и действия — и чтения «Труда», «Истории» и «Приложений»; регистрация компании, хозяин полиса, передача цели, «Артефакты» и люди отвечают `OPERATION_NOT_FOUND`. Команда рядом, на том же `APP_DATA_DIR`, правит те же данные:
 
 ```bash
 APP_MODE=development APP_PORT=4530 bun runners/service/src/main.ts   # APP_DATA_DIR — тот же

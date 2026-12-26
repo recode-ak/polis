@@ -13,6 +13,13 @@ export const PolisErrors = ErrorDef.define('POLIS', {
       name: v.optional(PolisFields.name),
     }),
   },
+  ID_TAKEN: {
+    kind: 'conflict',
+    label: 'Id уже у полиса',
+    description:
+      'Полис с таким id уже есть: своё заведение прошло раньше, если id дало само приложение. Второго полиса и записи не появилось.',
+    payload: v.object({ polisId: F.uuid('полиса') }),
+  },
   NAME_TAKEN: {
     kind: 'conflict',
     label: 'Имя занято',
@@ -24,7 +31,7 @@ export const PolisErrors = ErrorDef.define('POLIS', {
     kind: 'conflict',
     label: 'Здесь такой полис не заводится',
     description:
-      'Компания внутри проекта или отдела не заводится: она стоит сама или внутри другой компании.',
+      'Компания и подразделение внутри проекта или подразделения не заводятся: подразделение стоит внутри компании, компания — сама или внутри другой компании.',
   },
   NAME_SAME: {
     kind: 'conflict',

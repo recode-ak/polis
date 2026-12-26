@@ -154,7 +154,7 @@ describe('ChangeProjectUc', () => {
   it('член, который проект не ведёт, и руководитель проекта, вышедший из компании, — отказ говорит, кто может', async () => {
     stand.seed();
     const denyMessage =
-      'Это может только организатор этой компании или руководитель проекта.';
+      'Это может только организатор полиса, который управляет делом, или руководитель проекта. У проекта со своим полисом это его полис: нужно решать — стань организатором полиса проекта.';
     const { payload } = expectErr(await change(OLEG), 'ACCESS_DENIED');
     expect(payload).toMatchObject({ denyMessage });
     stand.members(LEADER, OLEG);

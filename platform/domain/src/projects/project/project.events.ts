@@ -30,7 +30,7 @@ export const ProjectEvents = EventDef.define('projects.project', {
   created: {
     label: 'Проект заведён',
     description:
-      'Организатор компании завёл проект и назвал, кто его ведёт. Стадий в нём ещё нет.',
+      'Организатор компании завёл проект и назвал, кто его ведёт; у проекта со своим полисом это руководитель полиса в день заведения. Стадий в нём ещё нет.',
     payload: v.object({
       ...RecordFields,
       name: ProjectFields.name,

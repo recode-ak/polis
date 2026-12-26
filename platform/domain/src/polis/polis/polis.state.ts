@@ -2,10 +2,10 @@ import { AppName, TextFields, TextLimits } from '@polis/kernel';
 import { BaseEntityFields, F } from 'dmg-core';
 import * as v from 'valibot';
 
-/** Кто полис; отдел делят по функции, проект собирает разные (214). */
+/** Кто полис; подразделение делят по функции, проект собирает разные (214). */
 export const PolisKind = F.picklist(
   ['project', 'department', 'company'],
-  'Вид полиса: проект-полис, отдел-полис, компания',
+  'Вид полиса: проект-полис, подразделение, компания',
 );
 
 export type PolisKind = v.InferOutput<typeof PolisKind>;
@@ -17,7 +17,7 @@ export type PolisKind = v.InferOutput<typeof PolisKind>;
 export const PolisKindText = v.pipe(
   v.string(),
   v.description(
-    'Вид полиса: company — компания, project — проект-полис, department — отдел-полис; могут появиться новые',
+    'Вид полиса: company — компания, project — проект-полис, department — подразделение; могут появиться новые',
   ),
 );
 

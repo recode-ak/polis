@@ -1,26 +1,26 @@
 <!-- dmg-core docs gen — не править -->
 
-# Сменить руководителя проекта
+# Сменить руководителя цели
 
 Вид: UC (`useCase`) · id: `polis/projects/assignManager` · открыт человеку
 
-Ставит проекту другого руководителя: любого члена компании. Прежний, если он не организатор компании, менять проект больше не может, но виден в истории и свои слова исправит. Причина обязательна. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.
+Ставит цели другого руководителя: любого члена компании. У проекта со своим полисом руководителя меняют в самом полисе — changeLeader. Прежний, если он не организатор компании, менять цель больше не может, но виден в истории и свои слова исправит. Причина обязательна. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.
 
 Код: `platform/domain/src/projects/project/uc/assign-manager.uc.ts`, `backend/projects/src/project/uc/assign-manager.uc.ts`
 
 ## Связи
 
 - → Вызывает UC: [Полис](../polis/getPolis.md)
-- → Проверяет правило: [Руководитель проекта — член компании](project.md#managerIsMember)
+- → Проверяет правило: [Руководитель проекта — член компании](project.md#managerIsMember), [Это цель](project.md#noOwnPolis)
 - → Публикует: [Сменён руководитель проекта](events.md#project/managerAssigned)
-- → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [Вести проект может только член компании](errors.md#project/PROJECT_MANAGER_NOT_MEMBER), [Ничего не меняется](errors.md#project/PROJECT_NOTHING_CHANGED), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND)
+- → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [У проекта свой полис](errors.md#project/PROJECT_HAS_OWN_POLIS), [Вести проект может только член компании](errors.md#project/PROJECT_MANAGER_NOT_MEMBER), [Ничего не меняется](errors.md#project/PROJECT_NOTHING_CHANGED), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND)
 - → Работает с агрегатом: [Проект](project.md)
 
 ## Свойства
 
 - `type`: command
 - `callers`: user, system
-- `policy`: `canOrganize` — Организатор компании; отказ: «Это может только организатор этой компании.»
+- `policy`: `canOrganize` — Организатор управляющего полиса; отказ: «Это может только организатор полиса, который управляет делом. У проекта со своим полисом это его полис: нужно решать — стань организатором полиса проекта.»
 
 ### `input`
 

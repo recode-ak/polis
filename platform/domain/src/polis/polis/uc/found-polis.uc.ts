@@ -15,22 +15,27 @@ import {
 } from '../polis.state';
 
 /** Право — над родителем: заводит его организатор. */
-export const FoundPolisUcDef = UseCaseDef.define({
+const FOUND_POLIS = {
   name: 'foundPolis',
   label: 'Завести полис внутри',
   description:
-    'Заводит полис внутри другого: проект или отдел — внутри любого, компанию — только внутри компании. Заводит организатор родителя. Руководитель — кого назвали: он организатор и член с голосом; другие названные организаторы — тоже члены с голосом. Вызывающий сам собой в новый полис не входит, и прав в нём родитель не даёт. Вид и родитель потом не меняются. Можно сразу назвать приложение-хозяина — имя из listApps; не назвали — его нет, от родителя он не переходит. Имена, описание, даты и основания видны всем и остаются в истории. Сервис людей не ответил, а раньше polis кого-то из названных не видел, — отказ SERVICE_UNAVAILABLE, где `service` — «user»: ничего не записано, повторить можно.',
+    'Заводит полис внутри другого: проект — внутри любого, компанию и подразделение — только внутри компании. Заводит организатор родителя. Руководитель — кого назвали: он организатор и член с голосом; другие названные организаторы — тоже члены с голосом. Вызывающий сам собой в новый полис не входит, и прав в нём родитель не даёт. Вид и родитель потом не меняются. Можно сразу назвать приложение-хозяина — имя из listApps; не назвали — его нет, от родителя он не переходит. Id можно дать свой: тогда повтор после обрыва ответит POLIS_ID_TAKEN, а второго полиса не появится. Имена, описание, даты и основания видны всем и остаются в истории. Сервис людей не ответил, а раньше polis кого-то из названных не видел, — отказ SERVICE_UNAVAILABLE, где `service` — «user»: ничего не записано, повторить можно.',
   type: 'command',
   aggregate: PolisArDef,
-  callers: ['user'],
+  callers: ['user', 'system'],
   visible: true,
   policy: PolisPolicy.rules.canOrganize,
   rules: [
+    PolisRules.rules.idFree,
     PolisRules.rules.placeAllowed,
     PolisRules.rules.nameFree,
     PolisRules.rules.personKnown,
   ],
   input: actionInput({
+    polisId: v.pipe(
+      v.optional(PolisState.entries.uuid),
+      v.description('Id нового полиса от приложения; нет — даст сервер'),
+    ),
     parentId: F.uuid('полиса, внутри которого заводят'),
     kind: PolisKind,
     name: PolisInputFields.name,
@@ -40,6 +45,7 @@ export const FoundPolisUcDef = UseCaseDef.define({
   output: v.object({ polisId: PolisState.entries.uuid }),
   errors: [
     PolisErrors.NOT_FOUND,
+    PolisErrors.ID_TAKEN,
     PolisErrors.PLACE_FORBIDDEN,
     PolisErrors.NAME_TAKEN,
     PolisErrors.PERSON_UNKNOWN,
@@ -50,5 +56,12 @@ export const FoundPolisUcDef = UseCaseDef.define({
     PolisEvents.accepted,
     PolisEvents.organizerAdded,
   ],
+} as const;
+
+export const FoundPolisUcDef = UseCaseDef.define({
+  ...FOUND_POLIS,
   calls: [GetUsersByIdsUcDef],
 });
+
+/** Та же операция в договоре для других приложений: соседей он не знает. */
+export const ExternalFoundPolisUcDef = UseCaseDef.define(FOUND_POLIS);

@@ -15,7 +15,7 @@ import { type ProjectAccess, projectAccess } from '../project-access';
 
 type Input = ParsedInputOf<typeof AssignManagerUcDef>;
 
-/** Контекст правила `managerIsMember`. */
+/** Контекст правила `managerIsMember`; `noOwnPolis` хватает проекта. */
 type Fetched = { readonly managerId: string };
 
 export class AssignManagerUc extends UseCaseFromDef<

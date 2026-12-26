@@ -3,6 +3,25 @@ import type { PolisAr } from './polis.ar';
 import type { PolisPlace } from './polis.ar.types';
 import { PolisErrors } from './polis.errors';
 
+/** Id, который дало приложение, и все полисы. */
+export type PolisIdCtx = {
+  /** Нет — id даст сервер. */
+  readonly id: string | undefined;
+  readonly all: readonly ReadonlyAr<PolisAr>[];
+};
+
+const idFree = DomainRuleDef.define({
+  name: 'idFree',
+  label: 'Id свободен',
+  description:
+    'Полиса с названным id ещё нет — ни здесь, ни внутри другого родителя.',
+  error: PolisErrors.ID_TAKEN,
+  check: ({ id, all }: PolisIdCtx) =>
+    id !== undefined && all.some(({ uuid }) => uuid === id)
+      ? PolisErrors.ID_TAKEN.err({ polisId: id })
+      : ok(),
+});
+
 /** Имя, которое хотят взять, и остальные полисы того же родителя. */
 export type PolisNameCtx = {
   readonly name: string;
@@ -31,10 +50,10 @@ const placeAllowed = DomainRuleDef.define({
   name: 'placeAllowed',
   label: 'Место подходит виду',
   description:
-    'Проект и отдел стоят внутри любого полиса, компания — только внутри компании.',
+    'Проект стоит внутри любого полиса, компания и подразделение — только внутри компании.',
   error: PolisErrors.PLACE_FORBIDDEN,
   check: ({ kind, polis }: PolisPlaceCtx) =>
-    kind === 'company' && polis.kind !== 'company'
+    kind !== 'project' && polis.kind !== 'company'
       ? PolisErrors.PLACE_FORBIDDEN.err()
       : ok(),
 });
@@ -58,5 +77,5 @@ export const PolisRules = RulesDef.define({
   label: 'Правила компаний',
   description:
     'Допустимость действий при нынешних компаниях и ответе сервиса людей.',
-  rules: { nameFree, placeAllowed, personKnown },
+  rules: { idFree, nameFree, placeAllowed, personKnown },
 });

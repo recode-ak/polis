@@ -9,8 +9,10 @@ import {
   noText,
   oneLine,
   POLIS,
+  PROJECT,
   ProjectUcStand,
   T1,
+  TEAM,
   VERA,
 } from './project-uc.fixture';
 
@@ -106,6 +108,26 @@ describe('CreateProjectUc', () => {
     stand.expectNothingWritten();
   });
 
+  it('id дало приложение — он и у проекта', async () => {
+    const projectId = testUuid('deal');
+    const res = await create(LEADER, { projectId });
+    expect(expectOk(res)).toEqual({ projectId });
+    expect(stand.repo.restoredOrThrow(projectId).name).toBe(VALID.name);
+  });
+
+  it('id уже у проекта, и в другой компании, — PROJECT_ID_TAKEN раньше имени и руководителя', async () => {
+    stand.seed();
+    const { uuid } = stand.seedOther({ polisId: testUuid('other') });
+    const wrong = { name: 'open-polis', managerId: testUuid('stranger') };
+    for (const projectId of [PROJECT, uuid]) {
+      const res = await create(LEADER, { ...wrong, projectId });
+      const { payload } = expectErr(res, 'PROJECT_ID_TAKEN');
+      expect(payload).toEqual({ projectId });
+    }
+    expectErr(await create(VERA, { projectId: PROJECT }), 'ACCESS_DENIED');
+    stand.expectNothingWritten();
+  });
+
   it('то же имя в другой компании — можно', async () => {
     stand.seed();
     const polisId = testUuid('other');
@@ -119,6 +141,101 @@ describe('CreateProjectUc', () => {
     expectErr(await create(), 'POLIS_NOT_FOUND');
     stand.polis.answer(GetPolisUcDef, () => CoreErrors.SERVER_INTERNAL.err());
     expectErr(await create(), 'SERVER_INTERNAL');
+    stand.expectNothingWritten();
+  });
+});
+
+describe('CreateProjectUc: проект со своим полисом', () => {
+  const OWN = { managerId: undefined, ownPolisId: TEAM };
+  beforeEach(() => stand.team());
+
+  it('записан свой полис, а не руководитель; в событии — тот, кто ведёт полис; «Полис» спрошен один раз', async () => {
+    const { projectId } = expectOk(await create(LEADER, OWN));
+
+    const state = stand.repo.restoredOrThrow(projectId).snapshot();
+    expect(state).toMatchObject({ polisId: POLIS, ownPolisId: TEAM });
+    expect(state.managerId).toBeUndefined();
+    expect(stand.recorded()).toMatchObject([
+      { kind: 'created', by: LEADER, managerId: VERA },
+    ]);
+    expect(stand.recorded()[0]).not.toHaveProperty('ownPolisId');
+    expect(stand.polis.received.map(({ input }) => input)).toEqual([
+      { polisId: POLIS },
+    ]);
+  });
+
+  it('id дало приложение, и он не id полиса, — проект под ним', async () => {
+    const projectId = testUuid('deal');
+    const res = await create(LEADER, { ...OWN, projectId });
+    expect(expectOk(res)).toEqual({ projectId });
+  });
+
+  it('руководитель полиса в компании не состоит — не помеха', async () => {
+    stand.team(testUuid('stranger'));
+    expectOk(await create(LEADER, OWN));
+  });
+
+  it('назван и руководитель, и полис; ни того ни другого; id проекта — id полиса: отказ', async () => {
+    const one =
+      'Нужно одно из двух: managerId — цель, её ведёт этот человек; ownPolisId — проект, его ведёт свой полис';
+    const cases = [
+      [{ ownPolisId: TEAM }, one],
+      [{ managerId: undefined }, one],
+      [
+        { ...OWN, projectId: TEAM },
+        'projectId и ownPolisId — разные: у проекта и у его полиса своя история',
+      ],
+    ] as const;
+    for (const [input, message] of cases) {
+      const [issue] = await issuesOf(input);
+      expect(issue?.message).toBe(message);
+    }
+    stand.expectNothingWritten();
+  });
+
+  it('забытое поле отказ называет по имени, как раньше', async () => {
+    for (const path of ['name', 'result', 'polisId']) {
+      const [issue] = await issuesOf({ [path]: undefined });
+      expect(issue?.path).toBe(path);
+    }
+  });
+
+  it('полис не проект, стоит не там, такого нет — отказ, и раньше имени', async () => {
+    stand.seed();
+    const input = { ...OWN, name: 'open-polis' };
+    stand.team(VERA, 'department');
+    const kind = await create(LEADER, input);
+    expectErr(kind, 'PROJECT_OWN_POLIS_WRONG_KIND');
+    stand.team(VERA, 'project', testUuid('school'));
+    const deep = await create(LEADER, input);
+    expectErr(deep, 'PROJECT_OWN_POLIS_WRONG_PLACE');
+    stand.team();
+    for (const ownPolisId of [testUuid('missing'), POLIS]) {
+      const res = await create(LEADER, { ...input, ownPolisId });
+      expectErr(res, 'PROJECT_OWN_POLIS_WRONG_PLACE');
+    }
+    stand.expectNothingWritten();
+  });
+
+  it('у полиса уже есть проект, и закрытый, — PROJECT_OWN_POLIS_BUSY', async () => {
+    const { uuid } = stand.seedOther({ ownPolisId: TEAM }, (p) =>
+      p.stop('так', VERA, T1),
+    );
+    const { payload } = expectErr(
+      await create(LEADER, OWN),
+      'PROJECT_OWN_POLIS_BUSY',
+    );
+    expect(payload).toEqual({ projectId: uuid });
+  });
+
+  it('имя сверяется там, где проект стоит, — PROJECT_NAME_TAKEN', async () => {
+    stand.seed();
+    const res = await create(LEADER, { ...OWN, name: 'open-polis' });
+    expectErr(res, 'PROJECT_NAME_TAKEN');
+  });
+
+  it('организатор самого полиса, но не компании, — отказ права', async () => {
+    expectErr(await create(VERA, OWN), 'ACCESS_DENIED');
     stand.expectNothingWritten();
   });
 });

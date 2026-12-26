@@ -14,7 +14,7 @@ const [U1, U2, U3] = [testUuid(1), testUuid(2), testUuid(3)];
 const [POLIS, OTHER] = [testUuid('polis'), testUuid('other')];
 const ACCEPTED = { stage: 1, words: 'да', basis: 'own' } as const;
 
-const create = (uuid: string, polisId = POLIS) =>
+const create = (uuid: string, polisId = POLIS, ownPolisId?: string) =>
   expectOk(
     ProjectAr.create(
       {
@@ -23,6 +23,7 @@ const create = (uuid: string, polisId = POLIS) =>
         name: 'open-polis',
         result: 'Работает',
         managerId: LEADER,
+        ownPolisId,
       },
       LEADER,
       T0,
@@ -115,6 +116,22 @@ it('проект возвращается тем же; лишнее поле н�
     await Bun.write(path, JSON.stringify([stored]));
     await expect(repo.findById(U1)).rejects.toThrow('percent');
   }
+});
+
+it('у цели хранится руководитель, у проекта — его полис; оба возвращаются теми же', async () => {
+  const path = dir().file('projects.project.json');
+  const repo = new ProjectJsonRepo(path);
+  const rows = [create(U1), create(U2, POLIS, OTHER)].map((project) =>
+    JSON.parse(JSON.stringify(project.snapshot())),
+  );
+  const kept = rows.map(({ managerId, ownPolisId }) => [managerId, ownPolisId]);
+  expect(kept).toEqual([
+    [LEADER, undefined],
+    [undefined, OTHER],
+  ]);
+  await Bun.write(path, JSON.stringify(rows));
+  const read = (await repo.findAll()).map((project) => project.snapshot());
+  expect(read).toEqual(rows);
 });
 
 it('файл прежнего вида, с записями в проекте, — отказ чтения', async () => {

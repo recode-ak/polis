@@ -7,6 +7,7 @@ import {
   ALIEN,
   as,
   LEADER,
+  MARAT,
   noText,
   OLEG,
   POLIS,
@@ -14,6 +15,7 @@ import {
   ProjectUcStand,
   T0,
   T1,
+  TEAM,
   VERA,
 } from './project-uc.fixture';
 
@@ -87,8 +89,20 @@ describe('AssignManagerUc', () => {
     stand.seed();
     const res = await assign(VERA);
     expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
-      denyMessage: 'Это может только организатор этой компании.',
+      denyMessage: expect.stringContaining('организатор полиса, который'),
     });
+    stand.expectNothingWritten();
+  });
+
+  it('у проекта свой полис — PROJECT_HAS_OWN_POLIS, кого бы ни назвали; организатору компании — отказ права', async () => {
+    stand.seed('next', { ownPolisId: TEAM });
+    stand.team();
+    for (const managerId of [OLEG, MARAT]) {
+      const res = await assign(VERA, { managerId });
+      const { payload } = expectErr(res, 'PROJECT_HAS_OWN_POLIS');
+      expect(payload).toEqual({ ownPolisId: TEAM });
+    }
+    expectErr(await assign(LEADER), 'ACCESS_DENIED');
     stand.expectNothingWritten();
   });
 
