@@ -66,6 +66,7 @@ describe('PolisBranch.inside', () => {
         name: 'группа',
         kind: 'department',
         parentId: testUuid('отдел'),
+        ownerApp: undefined,
         members: [
           {
             ...{ personId: VERA, since: 6, voice: true },

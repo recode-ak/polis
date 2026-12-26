@@ -19,6 +19,8 @@ export type CreatePolis = {
   readonly organizerIds?: readonly string[];
   /** Зачем заводят. */
   readonly basis: string;
+  /** Приложение, которое ведёт полис; нет — не назвали. */
+  readonly ownerApp?: string;
   /** Нет — компания, что стоит сама. */
   readonly place?: PolisPlace;
 };
@@ -31,6 +33,12 @@ export type MemberDecision = {
 
 /** Приём: сразу с голосом или без него. */
 export type AcceptMember = MemberDecision & { readonly voice: boolean };
+
+/** Какое приложение ведёт полис и почему. */
+export type OwnerAppDecision = {
+  readonly ownerApp: string;
+  readonly basis: string;
+};
 
 /** Исправление основания: номер записи, её слова сейчас и новые. */
 export type BasisCorrection = {
@@ -58,6 +66,8 @@ type PolisHeading = {
   readonly kind: PolisKind;
   /** Нет — стоит сам. */
   readonly parentId: string | undefined;
+  /** Приложение-хозяин; нет — не назван. */
+  readonly ownerApp: string | undefined;
 };
 
 /** Полис в списке. */
@@ -86,5 +96,6 @@ export type PolisInside = {
   readonly name: string;
   readonly kind: PolisKind;
   readonly parentId: string;
+  readonly ownerApp: string | undefined;
   readonly members?: readonly PolisMember[];
 };

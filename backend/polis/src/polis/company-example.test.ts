@@ -34,6 +34,7 @@ describe('CompanyExamples: пример → компания', () => {
         name: 'Мастерская',
         kind: 'company',
         parentId: undefined,
+        ownerApp: undefined,
         since: SINCE,
         leaderId: ANNA,
         description: { text: 'Чиним мебель', since: SINCE },
