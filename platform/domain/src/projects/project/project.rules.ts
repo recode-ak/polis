@@ -1,4 +1,4 @@
-import { isLedFrom } from '@polis/kernel';
+import { type Happened, isLedFrom } from '@polis/kernel';
 import { DomainRuleDef, ok, type ReadonlyAr, RulesDef } from 'dmg-core';
 import { PolisErrors } from '../../polis/contract';
 import type { Acceptors } from './company';
@@ -213,6 +213,21 @@ const sentByPolisOwner = DomainRuleDef.define({
       : PolisErrors.OWNER_APP_OTHER.err({ ownerApp }),
 });
 
+const polisOwnerNamed = DomainRuleDef.define({
+  name: 'polisOwnerNamed',
+  label: 'День события называет хозяин',
+  description:
+    'День события, `happened`, принимают, только когда у полиса, который отвечает за дело, назван хозяин.',
+  error: PolisErrors.OWNER_APP_ABSENT,
+  check: ({
+    sender: { ownerApp },
+    happened,
+  }: SenderCtx & { readonly happened?: Happened }) =>
+    happened !== undefined && ownerApp === undefined
+      ? PolisErrors.OWNER_APP_ABSENT.err()
+      : ok(),
+});
+
 export const ProjectRules = RulesDef.define({
   name: 'project',
   label: 'Правила проектов',
@@ -221,6 +236,7 @@ export const ProjectRules = RulesDef.define({
   rules: {
     idFree,
     sentByPolisOwner,
+    polisOwnerNamed,
     ownPolisHere,
     ownPolisIsProject,
     ownPolisFree,

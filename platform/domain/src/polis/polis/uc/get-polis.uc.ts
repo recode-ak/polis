@@ -1,4 +1,4 @@
-import { actionInput, PersonVo } from '@polis/kernel';
+import { actionInput, HappenedField, PersonVo } from '@polis/kernel';
 import { allowAll, F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { GetUsersByIdsUcDef } from '../../../user/contract';
@@ -76,6 +76,7 @@ const GET_POLIS = {
     enrollmentOpen: EnrollmentOpen,
     closed: PolisClosed,
     since: F.timestamp('регистрации'),
+    happened: HappenedField,
     leader: PersonVo,
     voicePath: v.pipe(
       v.optional(

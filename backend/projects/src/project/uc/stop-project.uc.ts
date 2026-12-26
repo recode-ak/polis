@@ -38,19 +38,19 @@ export class StopProjectUc extends UseCaseFromDef<
     );
   }
 
-  protected override async fetch(_input: Input, access: ProjectAccess) {
-    return withinOf(this.resolve.projectRepo, access);
+  protected override async fetch({ happened }: Input, access: ProjectAccess) {
+    return withinOf(this.resolve.projectRepo, access, happened);
   }
 
   protected async execute(
-    { reason }: Input,
+    { reason, happened }: Input,
     { project }: ProjectAccess & Within,
     uow: UnitOfWork,
     caller: Caller<Identified>,
     trace: Trace,
   ) {
     const by = this.subject(caller).uuid;
-    const res = project.stop(reason, by, this.now());
+    const res = project.stop(reason, by, this.now(), happened);
     if (!res.ok) return res;
     uow.register(project, this.resolve.projectRepo);
     return closeOwnPolis(project, (input) =>

@@ -1,4 +1,4 @@
-import { actionInput } from '@polis/kernel';
+import { actionInput, ImportedInput } from '@polis/kernel';
 import { F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { GetUsersByIdsUcDef } from '../../../user/contract';
@@ -19,7 +19,7 @@ const FOUND_POLIS = {
   name: 'foundPolis',
   label: 'Завести полис внутри',
   description:
-    'Заводит полис внутри другого: проект — внутри любого, компанию и подразделение — только внутри компании. Заводит организатор родителя; закрытый полис новых не берёт. Руководитель — кого назвали: он организатор и член с голосом; другие названные организаторы — тоже члены с голосом. Вызывающий сам собой в новый полис не входит, и прав в нём родитель не даёт: понадобятся — его организатор входит сам, enterPolis. Вид и родитель потом не меняются. Можно сразу назвать приложение-хозяина — имя из listApps; не назвали — его нет, от родителя он не переходит. Id можно дать свой: тогда повтор после обрыва ответит POLIS_ID_TAKEN, а второго полиса не появится. Имена, описание, даты и основания видны всем и остаются в истории. Сервис людей не ответил, а раньше polis кого-то из названных не видел, — отказ SERVICE_UNAVAILABLE, где `service` — «user»: ничего не записано, повторить можно.',
+    'Заводит полис внутри другого: проект — внутри любого, компанию и подразделение — только внутри компании. Заводит организатор родителя; закрытый полис новых не берёт. Руководитель — кого назвали: он организатор и член с голосом; другие названные организаторы — тоже члены с голосом. Вызывающий сам собой в новый полис не входит, и прав в нём родитель не даёт: понадобятся — его организатор входит сам, enterPolis. Вид и родитель потом не меняются. Можно сразу назвать приложение-хозяина — имя из listApps; не назвали — его нет, от родителя он не переходит. Id можно дать свой: тогда повтор после обрыва ответит POLIS_ID_TAKEN, а второго полиса не появится. Полис завели раньше и теперь переносят — happened, от хозяина родителя. Имена, описание, даты и основания видны всем и остаются в истории. Сервис людей не ответил, а раньше polis кого-то из названных не видел, — отказ SERVICE_UNAVAILABLE, где `service` — «user»: ничего не записано, повторить можно.',
   type: 'command',
   aggregate: PolisArDef,
   callers: ['user', 'system'],
@@ -28,6 +28,7 @@ const FOUND_POLIS = {
   rules: [
     PolisRules.rules.idFree,
     PolisRules.rules.sentByOwner,
+    PolisRules.rules.ownerNamed,
     PolisRules.rules.parentOpen,
     PolisRules.rules.placeAllowed,
     PolisRules.rules.nameFree,
@@ -43,11 +44,13 @@ const FOUND_POLIS = {
     name: PolisInputFields.name,
     description: v.optional(PolisInputFields.description),
     ...FoundingFields,
+    happened: v.optional(ImportedInput),
   }),
   output: v.object({ polisId: PolisState.entries.uuid }),
   errors: [
     PolisErrors.NOT_FOUND,
     PolisErrors.OWNER_APP_OTHER,
+    PolisErrors.OWNER_APP_ABSENT,
     PolisErrors.ID_TAKEN,
     PolisErrors.CLOSED,
     PolisErrors.PLACE_FORBIDDEN,

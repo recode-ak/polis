@@ -1,6 +1,6 @@
 # Команды и гейт
 
-**Назначение:** какой командой что проверяется в проекте, как попробовать команду и сервис, подготовить свежую копию репозитория, поднять чужой пакет и выпустить свой.
+**Назначение:** какой командой что проверяется в проекте, как попробовать команду и сервис, подготовить свежую копию репозитория. Поднять чужой пакет и выпустить свой — [выпуск и подъём пакетов](./packages.md).
 
 | Команда | Что делает |
 |---|---|
@@ -32,7 +32,7 @@ $P call polis.getPolis --input '{"name":"u7-dev"}'   # с людьми влож�
 $P call history.getHistory --input '{"objectId":"<polisId>"}'   # и компании, и проекта
 ```
 
-Хозяин, `ownerApp`, назван — менять полис может только это приложение; команде можно всегда. Люди и голос: второй человек — ещё одна запись в `users.json`, `V` — его uuid. Голос снимает `revokeVoice`, исключает `excludeMember` — вход тот же, что у `grantVoice`:
+Хозяин, `ownerApp`, назван — менять полис может только это приложение; команде можно всегда. Без него не назвать день события, `happened`: `POLIS_OWNER_APP_ABSENT` ([когда он нужен](./connect-past.md)). Люди и голос: второй человек — ещё одна запись в `users.json`, `V` — его uuid. Голос снимает `revokeVoice`, исключает `excludeMember` — вход тот же, что у `grantVoice`:
 
 ```bash
 $P call polis.acceptMember --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"voice\":false,\"basis\":\"ведёт стадию 2\"}"
@@ -47,6 +47,8 @@ $P call polis.changeLeader --user $U --input "{\"polisId\":\"<polisId>\",\"perso
 $P call polis.changeLeader --user $V --input "{\"polisId\":\"<polisId>\",\"personId\":\"$U\",\"basis\":\"Вернулся\"}"
 $P call polis.removeOrganizer --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"уезжает\"}"
 $P call polis.leavePolis --user $V --input '{"polisId":"<polisId>"}'
+$P call polis.addParticipant --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"happened\":{\"day\":\"2025-05-14\",\"imported\":true}}"   # перенести прошлое: нужен хозяин
+$P call polis.endParticipation --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"happened\":{\"day\":\"2025-08-30\",\"imported\":true}}"
 $P call polis.openEnrollment --user $U --input '{"polisId":"<polisId>"}'
 $P call polis.joinPolis --user $V --input '{"polisId":"<polisId>"}'   # ответ — periodId
 $P call polis.endParticipation --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"занятия кончились\"}"
@@ -125,26 +127,3 @@ curl http://127.0.0.1:4530/health   # 200 «компаний — 1»; 503 — д
 - **Код выхода 3** и одна строка причины — настройка, занятый порт или файл компаний, который не читается.
 - **Правка командой видна сервису сразу,** перезапуск не нужен.
 - **Остановка** — `SIGTERM` или `SIGINT`: начатые запросы дорабатывают, код 0.
-
-## Подъём пакета платформы
-
-1. `CHANGELOG.md` пакета — от новой версии до своей; у «Ломает» — «Что сломано» и «Подъём» решения (`bunx dmg-core docs show D-<n>`).
-2. Новый тег — в корневом `package.json`: зависимость и `overrides`.
-3. `bun install`, `bun run docs:gen`, `bun run check`; `package.json` и `bun.lock` — одним коммитом.
-
-В `package.json` пакетов (`platform/*`, `backend/*`, `runners/*`, `connect`) стоит диапазон `^0.28.0`, а версию для всех задаёт `overrides` корня: при подъёме их не трогают. `gen module` пишет в новый пакет адрес из корня вместе с тегом — замени его на диапазон, как у соседей.
-
-## Подъём `open-users`
-
-Тег стоит в шести `package.json` — корень, `platform/domain`, `runners/assembly`, `runners/cli`, `runners/service`, `connect`: меняй во всех сразу, `overrides` для него нет. Сначала `CHANGELOG.md` пакета, затем `bun install`, `bun run docs:gen`, `bun run check`; `package.json`, `bun.lock` и состояние — одним коммитом.
-
-## Выпуск пакета `open-polis`
-
-Пакет — сам репозиторий (D-PL-28): приложения ставят его по тегу и подключают по [гайду](./connect.md). Тег и push — с «да» Нурболата; выкатка сервиса — [другой шаг](./deploy.md).
-
-1. До коммита релиза — приёмка глазами обеих групп и [«Знание оседает»](../../node_modules/dmg-core/docs/product/works.md#закрытие-работы): их правки уходят в этот же тег. `version` в корневом `package.json`; тег в примере установки [гайда](./connect.md#установка); раздел версии в `CHANGELOG.md` из «Готовится» (ссылки на файлы вне пакета — полным адресом на GitHub; сам он остаётся пустым, без единого слова: иначе `release-tree` откажет) — с новыми видами записи истории, с полями, которых у прежних видов теперь может не быть, и с порядком подъёма, если он не «сначала сервис» ([почему](../../platform/domain/docs/polis.md#границы)); `bun run check`; коммит в `main`.
-2. `bunx dmg-core release-tree --branch release <sha>` печатает коммит выпуска, `bunx dmg-core release-tree --verify <коммит выпуска>` его сверяет.
-3. **Проба установки — каждый раз:** внутренние пакеты приложению отдаёт ссылка `file:`, а её держит только Bun. Тег — в своей временной копии репо, адрес — `git+file://<копия>#vX.Y.Z`. Ставить в чистые `dmg-core init` `single` и `monorepo` со своей операцией, которая зовёт `getPolis`, `getProject`, `getProjectWork` и `listApps`, и второй, которая зовёт действие, и в копию приложения с экранами: у всех `bun run check` зелёный. Ещё одно приложение — на наименьшей `dmg-core` из `peerDependencies`: `init` ставит свежую, и завышенное обещание видно только так. И ещё одно — на теге, который стоит у приложений сейчас, против нового сервиса: какое чтение и после какой записи перестаёт отвечать — строкой в раздел версии. Забытый в `files` каталог видно только здесь. Изменился гайд — его примеры и отказы прогоняются здесь же.
-4. `git tag vX.Y.Z <коммит выпуска>`, `git push origin main release vX.Y.Z`; установка по тегу с GitHub.
-
-Отправленный тег не двигается: сломался — новая версия. Состав пакета — `files` корневого `package.json`; новый модуль — ещё и вход в `exports`.

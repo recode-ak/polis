@@ -1,4 +1,4 @@
-import { RecordFields, TextFields } from '@polis/kernel';
+import { HappenedField, RecordFields, TextFields } from '@polis/kernel';
 import { EventDef, F } from 'dmg-core';
 import * as v from 'valibot';
 import {
@@ -44,6 +44,7 @@ export const ProjectEvents = EventDef.define('projects.project', {
       managerId: ProjectFields.managerId,
       customer: ProjectFields.customer,
       due: ProjectFields.due,
+      happened: HappenedField,
     }),
   },
   changed: {
@@ -263,6 +264,7 @@ export const ProjectEvents = EventDef.define('projects.project', {
         v.optional(ClosingFields.words),
         v.description('Что приняли; нет — не назвали, позже не добавить'),
       ),
+      happened: HappenedField,
     }),
   },
   stopped: {
@@ -273,6 +275,7 @@ export const ProjectEvents = EventDef.define('projects.project', {
       ...RecordFields,
       reason: ProjectFields.reason,
       cancelled: ClosingFields.cancelled,
+      happened: HappenedField,
     }),
   },
   wordsCorrected: {

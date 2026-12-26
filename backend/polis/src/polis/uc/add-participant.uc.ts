@@ -4,7 +4,7 @@ import {
   type PolisModuleDef,
 } from '@polis/domain/polis';
 import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
-import { PeopleAnswer } from '@polis/kernel';
+import { type Happened, PeopleAnswer } from '@polis/kernel';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import {
   type ParsedInputOf,
@@ -17,8 +17,8 @@ import { checkAlone, type LedPolis, ownerAlone } from '../led-polis';
 
 type Input = ParsedInputOf<typeof AddParticipantUcDef>;
 
-/** Контекст права `canOrganize` и правила `sentByOwner`. */
-type Loaded = LedPolis;
+/** Контекст права `canOrganize` и правил `sentByOwner` и `ownerNamed`. */
+type Loaded = LedPolis & { readonly happened?: Happened };
 
 /** Контекст правила `personKnown`: незнакомый сервису людей, если он такой. */
 type Fetched = { readonly unknown: string[] };
@@ -35,13 +35,13 @@ export class AddParticipantUc extends UseCaseFromDef<
   }
 
   protected async load(
-    { polisId }: Input,
+    { polisId, happened }: Input,
     _caller: Caller<Identified>,
     trace: Trace,
   ) {
     const polis = await this.resolve.polisRepo.findById(polisId);
     return polis
-      ? ok({ polis, app: trace.channel?.name })
+      ? ok({ polis, app: trace.channel?.name, happened })
       : PolisErrors.NOT_FOUND.err({ polisId });
   }
 
@@ -64,14 +64,14 @@ export class AddParticipantUc extends UseCaseFromDef<
   }
 
   protected async execute(
-    { personId, periodId = crypto.randomUUID(), basis }: Input,
+    { polisId: _, periodId = crypto.randomUUID(), ...said }: Input,
     led: Loaded & Fetched,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
     const { polis } = led;
     const by = ownerAlone(led, caller) ?? this.subject(caller).uuid;
-    const added = { personId, periodId, basis };
+    const added = { ...said, periodId };
     const res = polis.addParticipant(added, by, this.now());
     if (!res.ok) return res;
     uow.register(polis, this.resolve.polisRepo);

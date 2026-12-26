@@ -1,3 +1,4 @@
+import type { Happened } from '@polis/kernel';
 import type { Timestamp } from 'dmg-core';
 import type { Acceptors } from './company';
 import type {
@@ -21,6 +22,8 @@ export type CreateProject = {
   /** Нет — проект для себя. */
   readonly customer?: string;
   readonly due?: string;
+  /** Прошлое переносят: когда завели на самом деле. */
+  readonly happened?: Happened;
 };
 
 /** Правка проекта: чего нет, то прежнее; `null` — для себя, срок снять. */

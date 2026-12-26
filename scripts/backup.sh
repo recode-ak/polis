@@ -22,7 +22,7 @@ PROJECTS="data/projects.project.json"
 SESSIONS="data/artifacts.db"
 WORKS="data/labor.db"
 EVENTS="data/events.json"
-LOST="docs/guides/deploy.md, «Данных не стало»"
+LOST="docs/guides/restore.md, «Данных не стало»"
 
 fail() {
   echo "❌ $*" >&2

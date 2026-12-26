@@ -1,4 +1,9 @@
-import { ComparedName, nextRecord, reworded } from '@polis/kernel';
+import {
+  ComparedName,
+  type Happened,
+  nextRecord,
+  reworded,
+} from '@polis/kernel';
 import {
   Aggregate,
   AggregateDef,
@@ -363,6 +368,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     by: string,
     at: Timestamp,
     words?: string,
+    happened?: Happened,
   ): Result<
     void,
     ClosedError | ErrorOf<typeof ProjectErrors.STAGES_NOT_ACCEPTED>
@@ -380,27 +386,40 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       draft.closed = {
         ...{ record: said.no, by, at },
         ...(words !== undefined && { words: { text: words, at } }),
+        ...(happened && { happened }),
       };
-      emit(ProjectEvents.completed.make({ ...said, words }));
+      emit(ProjectEvents.completed.make({ ...said, words, happened }));
       return ok();
     });
   }
 
   /** Остановлен, сколько бы стадий ни приняли: принятое остаётся видно. */
-  stop(reason: string, by: string, at: Timestamp): Result<void, ClosedError> {
-    return this.halt(reason, by, at, {});
+  stop(
+    reason: string,
+    by: string,
+    at: Timestamp,
+    happened?: Happened,
+  ): Result<void, ClosedError> {
+    return this.halt(reason, by, at, { ...(happened && { happened }) });
   }
 
   /** Отменён — остановлен с признаком: прежний тег четвёртого состояния не знает. */
-  cancel(reason: string, by: string, at: Timestamp): Result<void, ClosedError> {
-    return this.halt(reason, by, at, { cancelled: true });
+  cancel(
+    reason: string,
+    by: string,
+    at: Timestamp,
+    happened?: Happened,
+  ): Result<void, ClosedError> {
+    const mark = { cancelled: true, ...(happened && { happened }) } as const;
+    return this.halt(reason, by, at, mark);
   }
 
-  /** Чем кончилось — словами для закрытия своего полиса; дело уже закрыто. */
-  closingBasis(): string {
+  /** Чем и когда кончилось — для закрытия своего полиса; дело уже закрыто. */
+  closing(): { readonly basis: string; readonly happened?: Happened } {
     const { name, state, closed } = this.state;
     const stopped = closed?.cancelled ? 'отменён' : 'остановлен';
-    return `Проект «${name}» ${state === 'completed' ? 'выполнен' : stopped}`;
+    const basis = `Проект «${name}» ${state === 'completed' ? 'выполнен' : stopped}`;
+    return { basis, ...(closed?.happened && { happened: closed.happened }) };
   }
 
   /** Новая стадия плана; возвращает её номер: он дан раз и навсегда. */
@@ -650,8 +669,10 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   /** Проект сейчас: чем он занят и как идёт план. */
   details(): ProjectDetails {
     const { polisId, result, resultChangedAt, stages, dropped } = this.state;
+    const { happened } = this.state;
     return {
       ...this.heading(),
+      ...(happened && { happened }),
       polisId,
       result,
       resultChangedAt,
@@ -677,12 +698,12 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     );
   }
 
-  /** Закрыт с причиной, а не выполнен; признак — только у отменённого. */
+  /** Закрыт с причиной, а не выполнен; `cancelled` — только у отменённого. */
   private halt(
     reason: string,
     by: string,
     at: Timestamp,
-    mark: { readonly cancelled?: true },
+    mark: { readonly cancelled?: true; readonly happened?: Happened },
   ): Result<void, ClosedError> {
     return this.change(at, (draft, emit) => {
       const open = openOf(draft);

@@ -1,4 +1,4 @@
-import { TextFields, TextLimits } from '@polis/kernel';
+import { HappenedVo, TextFields, TextLimits } from '@polis/kernel';
 import { BaseEntityFields, F } from 'dmg-core';
 import * as v from 'valibot';
 
@@ -312,6 +312,8 @@ export type DroppedStageVo = v.InferOutput<typeof DroppedStageVo>;
 export const ProjectState = v.pipe(
   v.strictObject({
     ...BaseEntityFields,
+    /** Когда завели, если прошлое перенесли; день записи — `createdAt`. */
+    happened: v.optional(HappenedVo),
     polisId: F.uuid('компании'),
     ownPolisId: ProjectFields.ownPolisId,
     name,
@@ -361,6 +363,7 @@ export const ProjectState = v.pipe(
             v.optional(words(ClosingFields.words, 'Что приняли')),
             v.description('Слова выполненного; нет — не назвали'),
           ),
+          happened: v.optional(HappenedVo),
         }),
       ),
       v.description('Кто и когда закрыл; нет — открыт'),

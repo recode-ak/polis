@@ -1,4 +1,4 @@
-import { RecordFields, TextFields } from '@polis/kernel';
+import { HappenedField, RecordFields, TextFields } from '@polis/kernel';
 import { EventDef, F } from 'dmg-core';
 import * as v from 'valibot';
 import { OwnerAppText, PolisFields, PolisKindText } from './polis.state';
@@ -49,6 +49,7 @@ export const PolisEvents = EventDef.define('polis.polis', {
         ),
       ),
       ownerApp: OwnerAppText,
+      happened: HappenedField,
     }),
   },
   described: {
@@ -206,6 +207,7 @@ export const PolisEvents = EventDef.define('polis.polis', {
       ...RecordFields,
       personId: F.uuid('вступившего, он же автор'),
       periodId: PolisFields.periodId,
+      happened: HappenedField,
     }),
   },
   participantAdded: {
@@ -217,6 +219,7 @@ export const PolisEvents = EventDef.define('polis.polis', {
       personId: PolisFields.personId,
       periodId: PolisFields.periodId,
       basis: v.optional(PolisFields.basis),
+      happened: HappenedField,
     }),
   },
   participantLeft: {
@@ -227,6 +230,7 @@ export const PolisEvents = EventDef.define('polis.polis', {
       personId: F.uuid('ушедшего, он же автор'),
       periodId: PolisFields.periodId,
       basis: v.optional(PolisFields.basis),
+      happened: HappenedField,
     }),
   },
   participationEnded: {
@@ -234,8 +238,14 @@ export const PolisEvents = EventDef.define('polis.polis', {
     description:
       'Организатор закончил период участника. Приняли в члены — этого события нет: период закончил приём.',
     payload: v.object({
-      ...AboutPersonFields,
+      ...RecordFields,
+      personId: PolisFields.personId,
       periodId: PolisFields.periodId,
+      basis: v.pipe(
+        v.optional(PolisFields.basis),
+        v.description('Причина; нет — период перенесли из прошлого без неё'),
+      ),
+      happened: HappenedField,
     }),
   },
   outcomeSet: {
@@ -247,6 +257,7 @@ export const PolisEvents = EventDef.define('polis.polis', {
       personId: PolisFields.personId,
       outcome: PolisFields.outcome,
       basis: v.optional(PolisFields.basis),
+      happened: HappenedField,
       was: was({
         outcome: v.pipe(
           v.nullable(PolisFields.outcome),
@@ -259,7 +270,11 @@ export const PolisEvents = EventDef.define('polis.polis', {
     label: 'Полис закрыт',
     description:
       'Закрылся проект, чей это полис, — закрыт и полис, вместе с набором. Люди остались в нём как были; кого взял родитель, говорят записи `moved` у родителя.',
-    payload: v.object({ ...RecordFields, basis: PolisFields.basis }),
+    payload: v.object({
+      ...RecordFields,
+      basis: PolisFields.basis,
+      happened: HappenedField,
+    }),
   },
   moved: {
     label: 'Перешёл из закрытого полиса',

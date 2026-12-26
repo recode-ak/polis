@@ -1,4 +1,4 @@
-import { actionInput, PersonVo } from '@polis/kernel';
+import { actionInput, HappenedField, PersonVo } from '@polis/kernel';
 import { allowAll, F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { GetUsersByIdsUcDef } from '../../../user/contract';
@@ -9,12 +9,13 @@ import { PolisFields, PolisState } from '../polis.state';
 /** Как — текст: приложение на прежнем теге прочтёт и то, чего не знает. */
 const step = (label: string, how: string) =>
   v.object({
-    at: F.timestamp(label),
+    at: F.timestamp(`записи ${label}`),
     how: v.pipe(v.string(), v.description(`${how}; могут появиться новые`)),
     basis: v.pipe(
       v.optional(PolisFields.basis),
       v.description('Причина; нет — не названа'),
     ),
+    happened: HappenedField,
   });
 
 /** Открыто всем, и гостю. */
@@ -56,7 +57,7 @@ const GET_PARTICIPANTS = {
                 ),
               }),
             ),
-            v.description('Периоды от старого к новому'),
+            v.description('Периоды в порядке записи: от старого к новому'),
           ),
           outcome: v.pipe(
             v.optional(
@@ -73,6 +74,7 @@ const GET_PARTICIPANTS = {
                     'Приложение, назвавшее итог само; нет — назвал человек',
                   ),
                 ),
+                happened: HappenedField,
               }),
             ),
             v.description('Итог сейчас: слова, день и автор; нет — не назван'),

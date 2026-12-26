@@ -1,4 +1,4 @@
-import { AppName, TextFields, TextLimits } from '@polis/kernel';
+import { AppName, HappenedVo, TextFields, TextLimits } from '@polis/kernel';
 import { BaseEntityFields, F } from 'dmg-core';
 import * as v from 'valibot';
 
@@ -62,6 +62,7 @@ const CLOSED_FIELDS = {
     PolisFields.basis,
     v.description('Каким проектом закрыт и чем тот кончился'),
   ),
+  happened: v.optional(HappenedVo),
 };
 
 /** Закрытие в ответах. */
@@ -90,7 +91,7 @@ const PolisMemberVo = v.strictObject({
   ),
 });
 
-/** Начало или конец периода: день, как и почему; `record` — номер записи. */
+/** Начало или конец периода: когда, как и почему; `record` — номер записи. */
 const step = <S extends v.GenericSchema<string>>(how: S) =>
   v.strictObject({
     at: F.timestamp('перемены'),
@@ -99,6 +100,7 @@ const step = <S extends v.GenericSchema<string>>(how: S) =>
       v.optional(PolisFields.basis),
       v.description('Причина; нет — не названа'),
     ),
+    happened: v.optional(HappenedVo),
     record: PolisFields.recordNo,
   });
 
@@ -132,6 +134,7 @@ const ParticipantVo = v.strictObject({
           v.optional(F.string('Приложение, назвавшее итог')),
           v.description('Нет — итог назвал человек'),
         ),
+        happened: v.optional(HappenedVo),
       }),
     ),
     v.description('Итог сейчас, автор — `by` или `app`; нет — не назван'),
@@ -168,6 +171,8 @@ export const PolisState = v.strictObject({
     v.optional(edition(PolisFields.voicePath)),
     v.description('Как здесь получают голос; нет — не записано'),
   ),
+  /** Когда заведён, если прошлое перенесли; день записи — `createdAt`. */
+  happened: v.optional(HappenedVo),
   ownerApp: OwnerAppText,
   leaderId: F.uuid('руководителя'),
   members: v.pipe(

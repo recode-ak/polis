@@ -106,7 +106,7 @@ const PolisRecordVo = v.variant('kind', [
   }),
   record('participationEnded', PolisEvents.participationEnded, {
     person: about,
-    basis,
+    basis: ifSaid(basis, 'Причина; нет — период перенесли без неё'),
   }),
   record('outcomeSet', PolisEvents.outcomeSet, {
     person: about,

@@ -5,7 +5,7 @@ import {
   type PolisModuleDef,
 } from '@polis/domain/polis';
 import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
-import { PeopleAnswer } from '@polis/kernel';
+import { type Happened, PeopleAnswer } from '@polis/kernel';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import {
   type ParsedInputOf,
@@ -19,7 +19,7 @@ import type { LedPolis } from '../led-polis';
 type Input = ParsedInputOf<typeof FoundPolisUcDef>;
 
 /**
- * Контекст права `canOrganize` и правил `idFree`, `sentByOwner`, `placeAllowed`, `nameFree`:
+ * Контекст права `canOrganize` и правил `idFree`, `sentByOwner`, `ownerNamed`, `placeAllowed`, `nameFree`:
  * `polis` — родитель, `others` — те, кто уже стоит внутри него.
  */
 type Loaded = LedPolis & {
@@ -29,6 +29,7 @@ type Loaded = LedPolis & {
   readonly kind: Input['kind'];
   readonly name: string;
   readonly others: readonly PolisAr[];
+  readonly happened?: Happened;
 };
 
 /** Контекст правил `idFree` и `personKnown`. */
@@ -51,7 +52,7 @@ export class FoundPolisUc extends UseCaseFromDef<
   }
 
   protected async load(
-    { parentId, polisId, kind, name }: Input,
+    { parentId, polisId, kind, name, happened }: Input,
     _caller: Caller<Identified>,
     trace: Trace,
   ) {
@@ -67,6 +68,7 @@ export class FoundPolisUc extends UseCaseFromDef<
       kind,
       name,
       others,
+      happened,
     });
   }
 

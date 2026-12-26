@@ -1,4 +1,4 @@
-import { actionInput } from '@polis/kernel';
+import { actionInput, ImportedInput } from '@polis/kernel';
 import { UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import {
@@ -19,25 +19,31 @@ const COMPLETE_PROJECT = {
   name: 'completeProject',
   label: 'Закрыть проект выполненным',
   description:
-    'Закрывает проект насовсем, когда приняты все стадии плана; убранные и разделённые видны рядом. Стадий в плане нет — нужны слова, что приняли, words; есть — слова по желанию. Не назвал их сразу — позже не добавить. Назван принимающий — закрывает только он, не назван — организатор. У проекта со своим полисом сначала закрывают всё, что внутри; с ним закрывается и полис, а его члены становятся членами полиса, где проект стоит: у кого был голос — с голосом. Открыть снова нельзя: после закрытия исправляют только слова записей. Имя остаётся за проектом. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
+    'Закрывает проект насовсем, когда приняты все стадии плана; убранные и разделённые видны рядом. Стадий в плане нет — нужны слова, что приняли, words; есть — слова по желанию. Не назвал их сразу — позже не добавить. Кончилось раньше и теперь переносят — happened: день тот же и у его полиса. Назван принимающий — закрывает только он, не назван — организатор. У проекта со своим полисом сначала закрывают всё, что внутри; с ним закрывается и полис, а его члены становятся членами полиса, где проект стоит: у кого был голос — с голосом. Открыть снова нельзя: после закрытия исправляют только слова записей. Имя остаётся за проектом. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
   type: 'command',
   aggregate: ProjectArDef,
   callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canAccept,
-  rules: [ProjectRules.rules.sentByPolisOwner, ProjectRules.rules.insideClosed],
+  rules: [
+    ProjectRules.rules.sentByPolisOwner,
+    ProjectRules.rules.polisOwnerNamed,
+    ProjectRules.rules.insideClosed,
+  ],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     words: v.pipe(
       v.optional(ProjectInputFields.words),
       v.description('Что приняли; нет — не назвали, без стадий так нельзя'),
     ),
+    happened: v.optional(ImportedInput),
   }),
   output: ClosingOutput,
   errors: [
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
     PolisErrors.OWNER_APP_OTHER,
+    PolisErrors.OWNER_APP_ABSENT,
     ProjectErrors.INSIDE_OPEN,
     ProjectErrors.CLOSED,
     ProjectErrors.STAGES_NOT_ACCEPTED,

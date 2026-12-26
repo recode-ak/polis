@@ -2,6 +2,8 @@ import {
   type Author,
   authorFields,
   ComparedName,
+  dayOf,
+  type Happened,
   nextRecord,
 } from '@polis/kernel';
 import {
@@ -59,6 +61,9 @@ function part(draft: Pick<PolisState, 'members'>, personId: string): void {
   );
 }
 
+/** Что о перемене сказали: почему и когда она случилась. */
+type Said = { readonly basis?: string; readonly happened?: Happened };
+
 type Participants = Pick<PolisState, 'participants'>;
 type Period = NonNullable<
   PolisState['participants']
@@ -102,10 +107,12 @@ const shown = ({
   at,
   how,
   basis,
+  happened,
 }: Period['came'] | NonNullable<Period['gone']>) => ({
   at,
   how,
   ...(basis !== undefined && { basis }),
+  ...(happened && { happened }),
 });
 
 /** Человек принят: участником он больше не остаётся, записи об уходе нет. */
@@ -130,11 +137,33 @@ function begin(draft: Participants, personId: string, period: Period): void {
   }
 }
 
-/** Слова приложения без человека — единственное объяснение: причина нужна. */
-const explained = (by: Author, basis: string | undefined) =>
-  typeof by !== 'string' && basis === undefined
+/**
+ * Слова приложения без человека — единственное объяснение: причина нужна.
+ * Перенесённому — нет: почему так было, могли и не записать.
+ */
+const explained = (by: Author, { basis, happened }: Said) =>
+  typeof by !== 'string' && basis === undefined && !happened?.imported
     ? PolisErrors.BASIS_REQUIRED.err()
     : ok();
+
+/**
+ * Не пересёкся ли период по дням с прошлым или с самим собой. Сверяют только
+ * названный день: живую перемену чужой неверный день не остановит.
+ */
+function follows(
+  happened: Happened | undefined,
+  previous: (Said & { readonly at: Timestamp }) | undefined,
+): Result<void, ErrorOf<typeof PolisErrors.PERIOD_DAY_EARLY>> {
+  if (happened === undefined || previous === undefined) return ok();
+  const notBefore = dayOf(previous);
+  return happened.day < notBefore
+    ? PolisErrors.PERIOD_DAY_EARLY.err({ notBefore })
+    : ok();
+}
+
+/** Чем кончился последний период человека; нет — не было или ещё идёт. */
+const lastEndOf = (state: Readonly<Participants>, personId: string) =>
+  participantOf(state, personId)?.periods.at(-1)?.gone;
 
 export class PolisAr extends Aggregate<typeof PolisArDef> {
   private constructor(state: PolisState, events?: readonly PolisEvent[]) {
@@ -147,14 +176,19 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     by: string,
     at: Timestamp,
   ): Result<PolisAr, never> {
-    const { uuid, name, description, leaderId, basis, place, ownerApp } = input;
+    const { uuid, name, description, leaderId, basis, place } = input;
+    const { ownerApp, happened } = input;
+    const own = {
+      ...(ownerApp !== undefined && { ownerApp }),
+      happened,
+    };
     const group = new Set([leaderId, ...(input.organizerIds ?? [])]);
     const days = { since: at, voiceSince: at, organizerSince: at };
     const state: PolisState = {
       ...PolisAr.newState(uuid, at),
       ...(place && { kind: place.kind, parentId: place.parent.polisId }),
       name,
-      ...(ownerApp !== undefined && { ownerApp }),
+      ...own,
       formerNames: [],
       leaderId,
       members: [...group].map((personId) => ({ personId, ...days })),
@@ -163,7 +197,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     const registered = {
       ...{ ...nextRecord(state, by, at), name, personId: leaderId, basis },
       ...(place && { polisKind: place.kind, parent: place.parent }),
-      ...(ownerApp !== undefined && { ownerApp }),
+      ...own,
     };
     const events: PolisEvent[] = [PolisEvents.registered.make(registered)];
     if (description !== undefined) {
@@ -565,12 +599,14 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     periodId: string,
     by: string,
     at: Timestamp,
+    happened?: Happened,
   ): Result<
     void,
     | ErrorOf<typeof PolisErrors.CLOSED | typeof PolisErrors.ENROLLMENT_CLOSED>
     | ErrorOf<
         | typeof PolisErrors.ALREADY_MEMBER
         | typeof PolisErrors.ALREADY_PARTICIPANT
+        | typeof PolisErrors.PERIOD_DAY_EARLY
         | typeof PolisErrors.PERIOD_ID_TAKEN
       >
   > {
@@ -578,10 +614,12 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     if (!free.ok) return free;
     return this.changeOpen(at, (draft, emit) => {
       if (!draft.enrollmentOpen) return PolisErrors.ENROLLMENT_CLOSED.err();
+      const day = follows(happened, lastEndOf(draft, by));
+      if (!day.ok) return day;
       const said = nextRecord(draft, by, at);
-      const came = { at, how: 'joined', record: said.no } as const;
+      const came = { at, how: 'joined', happened, record: said.no } as const;
       begin(draft, by, { periodId, came });
-      const about = { personId: by, periodId };
+      const about = { personId: by, periodId, happened };
       emit(PolisEvents.participantJoined.make({ ...said, ...about }));
       return ok();
     });
@@ -589,7 +627,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
 
   /** Добавить можно и при закрытом наборе; приложение само — с причиной. */
   addParticipant(
-    { personId, periodId, basis }: AddParticipant,
+    { personId, periodId, ...why }: AddParticipant,
     by: Author,
     at: Timestamp,
   ): Result<
@@ -599,18 +637,21 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
       | typeof PolisErrors.CLOSED
       | typeof PolisErrors.ALREADY_MEMBER
       | typeof PolisErrors.ALREADY_PARTICIPANT
+      | typeof PolisErrors.PERIOD_DAY_EARLY
       | typeof PolisErrors.PERIOD_ID_TAKEN
     >
   > {
-    const reason = explained(by, basis);
+    const reason = explained(by, why);
     if (!reason.ok) return reason;
     const free = this.canBegin(personId, periodId);
     if (!free.ok) return free;
     return this.changeOpen(at, (draft, emit) => {
+      const day = follows(why.happened, lastEndOf(draft, personId));
+      if (!day.ok) return day;
       const said = nextRecord(draft, by, at);
-      const came = { at, how: 'added', basis, record: said.no } as const;
+      const came = { at, how: 'added', ...why, record: said.no } as const;
       begin(draft, personId, { periodId, came });
-      const about = { personId, periodId, basis };
+      const about = { personId, periodId, ...why };
       emit(PolisEvents.participantAdded.make({ ...said, ...about }));
       return ok();
     });
@@ -618,13 +659,14 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
 
   /** Уходит автор записи; назван прежний период — нынешний цел. */
   leaveParticipation(
-    { periodId: named, basis }: LeaveParticipation,
+    { periodId: named, ...why }: LeaveParticipation,
     by: string,
     at: Timestamp,
   ): Result<
     void,
     ErrorOf<
       | typeof PolisErrors.NOT_PARTICIPANT
+      | typeof PolisErrors.PERIOD_DAY_EARLY
       | typeof PolisErrors.PERIOD_ENDED
       | typeof PolisErrors.PERIOD_NOT_FOUND
     >
@@ -632,17 +674,23 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     return this.change(at, (draft, emit) => {
       const period = periodToEnd(draft, by, named);
       if (!period.ok) return period;
+      const day = follows(why.happened, period.value.came);
+      if (!day.ok) return day;
       const said = nextRecord(draft, by, at);
-      period.value.gone = { at, how: 'left', basis, record: said.no };
-      const about = { personId: by, periodId: period.value.periodId, basis };
+      period.value.gone = { at, how: 'left', ...why, record: said.no };
+      const { periodId } = period.value;
+      const about = { personId: by, periodId, ...why };
       emit(PolisEvents.participantLeft.make({ ...said, ...about }));
       return ok();
     });
   }
 
-  /** То же решает организатор или приложение-хозяин — с причиной. */
+  /**
+   * То же решает организатор или приложение-хозяин. Период — раньше закрытости:
+   * опоздавший повтор услышит «закончен», а не «полис закрыт».
+   */
   endParticipation(
-    { personId, periodId: named, basis }: EndParticipation,
+    { personId, periodId: named, ...why }: EndParticipation,
     by: Author,
     at: Timestamp,
   ): Result<
@@ -650,16 +698,21 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     ErrorOf<
       | typeof PolisErrors.CLOSED
       | typeof PolisErrors.NOT_PARTICIPANT
+      | typeof PolisErrors.PERIOD_DAY_EARLY
       | typeof PolisErrors.PERIOD_ENDED
       | typeof PolisErrors.PERIOD_NOT_FOUND
     >
   > {
-    return this.changeOpen(at, (draft, emit) => {
+    return this.change(at, (draft, emit) => {
       const period = periodToEnd(draft, personId, named);
       if (!period.ok) return period;
+      if (this.isClosed) return PolisErrors.CLOSED.err();
+      const day = follows(why.happened, period.value.came);
+      if (!day.ok) return day;
       const said = nextRecord(draft, by, at);
-      period.value.gone = { at, how: 'ended', basis, record: said.no };
-      const about = { personId, periodId: period.value.periodId, basis };
+      period.value.gone = { at, how: 'ended', ...why, record: said.no };
+      const { periodId } = period.value;
+      const about = { personId, periodId, ...why };
       emit(PolisEvents.participationEnded.make({ ...said, ...about }));
       return ok();
     });
@@ -667,7 +720,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
 
   /** Итог у человека один, его называют и ушедшему; периода не заканчивает. Приложение само — с причиной. */
   setOutcome(
-    { personId, outcome, basis }: OutcomeDecision,
+    { personId, outcome, ...why }: OutcomeDecision,
     by: Author,
     at: Timestamp,
   ): Result<
@@ -678,15 +731,17 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
       | typeof PolisErrors.OUTCOME_SAME
     >
   > {
-    const reason = explained(by, basis);
+    const reason = explained(by, why);
     if (!reason.ok) return reason;
     return this.change(at, (draft, emit) => {
       const participant = participantOf(draft, personId);
       if (!participant) return PolisErrors.NOT_PARTICIPANT.err();
       const was = { outcome: participant.outcome?.text ?? null };
       if (was.outcome === outcome) return PolisErrors.OUTCOME_SAME.err();
-      participant.outcome = { text: outcome, at, ...authorFields(by) };
-      const said = { ...nextRecord(draft, by, at), personId, basis };
+      const { happened } = why;
+      const own = { ...authorFields(by), ...(happened && { happened }) };
+      participant.outcome = { text: outcome, at, ...own };
+      const said = { ...nextRecord(draft, by, at), personId, ...why };
       emit(PolisEvents.outcomeSet.make({ ...said, outcome, was }));
       return ok();
     });
@@ -754,12 +809,17 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   }
 
   /** Закрывает и набор; люди остаются, как были. Уже закрыт — смотрит `PolisClosing`. */
-  close(basis: string, by: string, at: Timestamp): Result<void, never> {
+  close(
+    basis: string,
+    by: string,
+    at: Timestamp,
+    happened?: Happened,
+  ): Result<void, never> {
     return this.change(at, (draft, emit) => {
       const said = nextRecord(draft, by, at);
       draft.enrollmentOpen = undefined;
-      draft.closed = { at, basis, record: said.no };
-      emit(PolisEvents.closed.make({ ...said, basis }));
+      draft.closed = { at, basis, happened, record: said.no };
+      emit(PolisEvents.closed.make({ ...said, basis, happened }));
       return ok();
     });
   }
@@ -776,9 +836,10 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   }
 
   details(): PolisDetails {
-    const { description, voicePath, enrollmentOpen } = this.state;
+    const { description, voicePath, enrollmentOpen, happened } = this.state;
     return {
       ...this.heading(),
+      happened,
       enrollmentOpen,
       description,
       voicePath,
@@ -843,7 +904,11 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     const { uuid: polisId, createdAt: since, ...now } = this.state;
     const { name, leaderId, ownerApp, closed: end } = now;
     const { kind, parentId } = this;
-    const closed = end && { at: end.at, basis: end.basis };
+    const closed = end && {
+      at: end.at,
+      basis: end.basis,
+      happened: end.happened,
+    };
     const place = { polisId, name, kind, parentId };
     return { ...place, ownerApp, closed, since, leaderId };
   }

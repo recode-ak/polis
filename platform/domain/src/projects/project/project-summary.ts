@@ -1,4 +1,4 @@
-import { PersonVo, wordsVo } from '@polis/kernel';
+import { HappenedField, PersonVo, wordsVo } from '@polis/kernel';
 import { F } from 'dmg-core';
 import * as v from 'valibot';
 import {
@@ -23,6 +23,7 @@ const ClosingVo = v.object({
       'Что приняли, закрывая выполненным; нет — не назвали или проект остановлен',
     ),
   ),
+  happened: HappenedField,
 });
 
 const ProgressVo = v.object({

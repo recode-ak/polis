@@ -47,19 +47,22 @@ export class CompleteProjectUc extends UseCaseFromDef<
     );
   }
 
-  protected override async fetch(_input: Input, access: AcceptanceAccess) {
-    return withinOf(this.resolve.projectRepo, access);
+  protected override async fetch(
+    { happened }: Input,
+    access: AcceptanceAccess,
+  ) {
+    return withinOf(this.resolve.projectRepo, access, happened);
   }
 
   protected async execute(
-    { words }: Input,
+    { words, happened }: Input,
     { project }: AcceptanceAccess & Within,
     uow: UnitOfWork,
     caller: Caller<Identified>,
     trace: Trace,
   ) {
     const by = this.subject(caller).uuid;
-    const res = project.complete(by, this.now(), words);
+    const res = project.complete(by, this.now(), words, happened);
     if (!res.ok) return res;
     uow.register(project, this.resolve.projectRepo);
     return closeOwnPolis(project, (input) =>

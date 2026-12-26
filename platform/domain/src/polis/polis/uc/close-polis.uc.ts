@@ -1,4 +1,4 @@
-import { actionInput } from '@polis/kernel';
+import { actionInput, LateOrImportedInput } from '@polis/kernel';
 import { allowAll, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { PolisArDef } from '../polis.ar';
@@ -22,6 +22,7 @@ export const ClosePolisUcDef = UseCaseDef.define({
   input: actionInput({
     polisId: PolisState.entries.uuid,
     basis: PolisFields.basis,
+    happened: v.optional(LateOrImportedInput),
   }),
   output: v.object({
     moved: v.pipe(

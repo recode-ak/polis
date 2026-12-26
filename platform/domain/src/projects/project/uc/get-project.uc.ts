@@ -1,4 +1,4 @@
-import { actionInput, PersonVo, wordsVo } from '@polis/kernel';
+import { actionInput, HappenedField, PersonVo, wordsVo } from '@polis/kernel';
 import { allowAll, F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
@@ -120,6 +120,7 @@ const GET_PROJECT = {
       ),
     ),
     since: F.timestamp('заведения проекта'),
+    happened: HappenedField,
     stages: v.pipe(
       v.array(StageVo),
       v.description('Стадии в том порядке, в котором их делают'),

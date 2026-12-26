@@ -1,3 +1,4 @@
+import type { Happened } from '@polis/kernel';
 import type { Timestamp } from 'dmg-core';
 import type { PolisKind } from './polis.state';
 
@@ -21,6 +22,8 @@ export type CreatePolis = {
   readonly basis: string;
   /** Приложение, которое ведёт полис; нет — не назвали. */
   readonly ownerApp?: string;
+  /** Прошлое переносят: когда завели на самом деле. */
+  readonly happened?: Happened;
   /** Нет — компания, что стоит сама. */
   readonly place?: PolisPlace;
 };
@@ -53,29 +56,38 @@ export type AddParticipant = {
   readonly personId: string;
   readonly periodId: string;
   readonly basis?: string;
+  readonly happened?: Happened;
 };
 
 /** Какой период человек заканчивает сам; нет — открытый. */
 export type LeaveParticipation = {
   readonly periodId?: string;
   readonly basis?: string;
+  readonly happened?: Happened;
 };
 
-/** Чьё участие прекращает организатор; период не назван — открытый. */
-export type EndParticipation = MemberDecision & { readonly periodId?: string };
+/**
+ * Чьё участие прекращает организатор; период не назван — открытый. Причины нет
+ * только у перенесённого: это держит вход операции.
+ */
+export type EndParticipation = LeaveParticipation & {
+  readonly personId: string;
+};
 
 /** Итог участника — слова приложения. */
 export type OutcomeDecision = {
   readonly personId: string;
   readonly outcome: string;
   readonly basis?: string;
+  readonly happened?: Happened;
 };
 
-/** Начало или конец периода: день, как и почему. */
+/** Начало или конец периода: когда, как и почему. */
 export type ParticipantStep = {
   readonly at: Timestamp;
   readonly how: string;
   readonly basis?: string;
+  readonly happened?: Happened;
 };
 
 /** Участник, и ушедший: периоды от старого к новому, итог сейчас. */
@@ -93,6 +105,7 @@ export type PolisParticipant = {
     /** Человек; нет — назвало приложение `app`. */
     readonly by?: string;
     readonly app?: string;
+    readonly happened?: Happened;
   };
 };
 
@@ -108,7 +121,11 @@ export type PolisMember = {
 };
 
 /** Когда и почему полис закрыт. */
-export type PolisEnd = { readonly at: Timestamp; readonly basis: string };
+export type PolisEnd = {
+  readonly at: Timestamp;
+  readonly basis: string;
+  readonly happened?: Happened;
+};
 
 /** Из какого родителя вошёл его организатор и почему; имя — на тот день. */
 export type EnterPolis = {
@@ -161,6 +178,8 @@ export type PolisDetails = PolisHeading & {
   readonly enrollmentOpen?: boolean;
   readonly description: PolisEdition | undefined;
   readonly since: Timestamp;
+  /** Когда заведён на самом деле; нет — в день `since`. */
+  readonly happened?: Happened;
   readonly leaderId: string;
   readonly voicePath: PolisEdition | undefined;
   readonly members: readonly PolisMember[];

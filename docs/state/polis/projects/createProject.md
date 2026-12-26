@@ -4,16 +4,16 @@
 
 Вид: UC (`useCase`) · id: `polis/projects/createProject` · открыт человеку
 
-Заводит дело полиса: результат, кто ведёт, заказчик и срок. Назван руководитель (managerId) — это цель: ею управляют организаторы полиса, где она стоит. Назван свой полис (ownPolisId) — это проект: управляют им организаторы его полиса, ведёт руководитель полиса; полис заводят раньше — foundPolis, вид project, прямо внутри того же polisId. Нужно одно из двух; цели свой полис дают и потом, giveOwnPolis. Закрытый полис новых дел не берёт. Id можно дать свой: тогда повтор после обрыва ответит PROJECT_ID_TAKEN, а второго дела не появится. Заказчика нет — проект для себя, срока нет — не назван. Всё видно всем и остаётся в истории: секретов и чужих тайн не писать, заказчика можно назвать и без имени — «частная клиника».
+Заводит дело полиса: результат, кто ведёт, заказчик и срок. Назван руководитель (managerId) — это цель: ею управляют организаторы полиса, где она стоит. Назван свой полис (ownPolisId) — это проект: управляют им организаторы его полиса, ведёт руководитель полиса; полис заводят раньше — foundPolis, вид project, прямо внутри того же polisId. Нужно одно из двух; цели свой полис дают и потом, giveOwnPolis. Закрытый полис новых дел не берёт. Id можно дать свой: тогда повтор после обрыва ответит PROJECT_ID_TAKEN, а второго дела не появится. Дело завели раньше и теперь переносят — happened. Заказчика нет — проект для себя, срока нет — не назван. Всё видно всем и остаётся в истории: секретов и чужих тайн не писать, заказчика можно назвать и без имени — «частная клиника».
 
 Код: `platform/domain/src/projects/project/uc/create-project.uc.ts`, `backend/projects/src/project/uc/create-project.uc.ts`
 
 ## Связи
 
 - → Вызывает UC: [Полис](../polis/getPolis.md)
-- → Проверяет правило: [Полис открыт](../polis/polis.md#polisOpen), [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner), [Id свободен](project.md#idFree), [Руководитель проекта — член компании](project.md#managerIsMember), [Имя свободно в компании](project.md#nameFree), [У своего полиса ещё нет проекта](project.md#ownPolisFree), [Свой полис стоит там же, где проект](project.md#ownPolisHere), [Свой полис — полис-проект](project.md#ownPolisIsProject)
+- → Проверяет правило: [Полис открыт](../polis/polis.md#polisOpen), [День события называет хозяин](../polis/polis.md#polisOwnerNamed), [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner), [Id свободен](project.md#idFree), [Руководитель проекта — член компании](project.md#managerIsMember), [Имя свободно в компании](project.md#nameFree), [У своего полиса ещё нет проекта](project.md#ownPolisFree), [Свой полис стоит там же, где проект](project.md#ownPolisHere), [Свой полис — полис-проект](project.md#ownPolisIsProject)
 - → Публикует: [Проект заведён](events.md#project/created)
-- → Отказывает ошибкой: [Полис закрыт](../polis/errors.md#polis/POLIS_CLOSED), [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Id занят](errors.md#project/PROJECT_ID_TAKEN), [Вести проект может только член компании](errors.md#project/PROJECT_MANAGER_NOT_MEMBER), [Имя занято](errors.md#project/PROJECT_NAME_TAKEN), [У полиса уже есть проект](errors.md#project/PROJECT_OWN_POLIS_BUSY), [Это не полис-проект](errors.md#project/PROJECT_OWN_POLIS_WRONG_KIND), [Полис проекта стоит не здесь](errors.md#project/PROJECT_OWN_POLIS_WRONG_PLACE)
+- → Отказывает ошибкой: [Полис закрыт](../polis/errors.md#polis/POLIS_CLOSED), [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Хозяин полиса не назван](../polis/errors.md#polis/POLIS_OWNER_APP_ABSENT), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Id занят](errors.md#project/PROJECT_ID_TAKEN), [Вести проект может только член компании](errors.md#project/PROJECT_MANAGER_NOT_MEMBER), [Имя занято](errors.md#project/PROJECT_NAME_TAKEN), [У полиса уже есть проект](errors.md#project/PROJECT_OWN_POLIS_BUSY), [Это не полис-проект](errors.md#project/PROJECT_OWN_POLIS_WRONG_KIND), [Полис проекта стоит не здесь](errors.md#project/PROJECT_OWN_POLIS_WRONG_PLACE)
 - → Работает с агрегатом: [Проект](project.md)
 
 ## Свойства
@@ -34,6 +34,7 @@
 | `ownPolisId` | string (uuid) | нет | Свой полис проекта: руководит проектом тот, кто ведёт этот полис; нет — это цель, её ведёт названный человек. Называют при заведении или дают цели потом, giveOwnPolis, и насовсем |
 | `customer` | string | нет | Заказчик, как его назвали; нет — проект для себя |
 | `due` | string (date) | нет | Срок, день в виде ГГГГ-ММ-ДД; нет — не назван |
+| `happened` | object (поля — в Def, отпечаток eeec) | нет | Прошлое переносят: когда это случилось; называет только приложение-хозяин |
 
 Незнакомые поля — отказ.
 

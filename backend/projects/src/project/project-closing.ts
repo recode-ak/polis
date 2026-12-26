@@ -1,18 +1,27 @@
 import type { ClosePolisUcDef } from '@polis/domain/polis/contract';
 import type { ProjectAr } from '@polis/domain/projects';
+import type { Happened } from '@polis/kernel';
 import { type InputOf, type OutputOf, ok, type Result } from 'dmg-core';
 import type { ProjectRepo } from './project.repo';
 import type { ProjectAccess } from './project-access';
 
-/** Контекст правила `insideClosed`: дела, что стоят в своём полисе проекта. */
-export type Within = { readonly within: readonly ProjectAr[] };
+/**
+ * Контекст правил `insideClosed` — дела, что стоят в своём полисе проекта, — и
+ * `polisOwnerNamed`: день события.
+ */
+export type Within = {
+  readonly within: readonly ProjectAr[];
+  readonly happened?: Happened;
+};
 
 /** У цели своего полиса нет — внутри неё ничего не стоит. */
 export async function withinOf(
   repo: ProjectRepo,
   { project: { ownPolisId } }: ProjectAccess,
+  happened: Happened | undefined,
 ) {
-  return ok({ within: ownPolisId ? await repo.findByPolis(ownPolisId) : [] });
+  const within = ownPolisId ? await repo.findByPolis(ownPolisId) : [];
+  return ok({ within, happened });
 }
 
 /**
@@ -28,7 +37,5 @@ export async function closeOwnPolis<E>(
   ) => Promise<Result<OutputOf<typeof ClosePolisUcDef>, E>>,
 ): Promise<Result<Partial<OutputOf<typeof ClosePolisUcDef>>, E>> {
   const { ownPolisId: polisId } = project;
-  return polisId
-    ? closePolis({ polisId, basis: project.closingBasis() })
-    : ok({});
+  return polisId ? closePolis({ polisId, ...project.closing() }) : ok({});
 }

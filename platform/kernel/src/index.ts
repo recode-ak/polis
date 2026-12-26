@@ -3,6 +3,15 @@ export { actionInput } from './action-input';
 export { APPS, AppName, isLedFrom } from './app-name';
 export type { AppUser } from './app-user';
 export { ComparedName } from './compared-name';
+export {
+  dayOf,
+  type Happened,
+  HappenedField,
+  HappenedVo,
+  ImportedInput,
+  LateInput,
+  LateOrImportedInput,
+} from './happened';
 export { InvisibleChars } from './invisible-chars';
 export { type Author, authorFields, nextRecord } from './next-record';
 export { PeopleAnswer } from './people-answer';

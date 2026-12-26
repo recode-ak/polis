@@ -1,5 +1,6 @@
-import { actionInput } from '@polis/kernel';
+import { actionInput, ImportedInput } from '@polis/kernel';
 import { UseCaseDef } from 'dmg-core';
+import * as v from 'valibot';
 import {
   ClosePolisUcDef,
   GetPolisUcDef,
@@ -17,22 +18,28 @@ const CANCEL_PROJECT = {
   name: 'cancelProject',
   label: 'Отменить проект',
   description:
-    'Передумали или завели по ошибке: закрывает проект насовсем, сколько бы стадий ни приняли, — принятое остаётся видно. Начали и не закончили — stopProject; что выбрать, решает человек, система не сверяет. Отменённый в ответах остановлен, state: stopped, и помечен: closed.cancelled. У проекта со своим полисом сначала закрывают всё, что внутри; с ним закрывается и полис, а его члены становятся членами полиса, где проект стоит: у кого был голос — с голосом. Открыть снова нельзя: после закрытия исправляют только слова записей. Причина обязательна. Имя остаётся за проектом. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
+    'Передумали или завели по ошибке: закрывает проект насовсем, сколько бы стадий ни приняли, — принятое остаётся видно. Начали и не закончили — stopProject; что выбрать, решает человек, система не сверяет. Отменённый в ответах остановлен, state: stopped, и помечен: closed.cancelled. У проекта со своим полисом сначала закрывают всё, что внутри; с ним закрывается и полис, а его члены становятся членами полиса, где проект стоит: у кого был голос — с голосом. Открыть снова нельзя: после закрытия исправляют только слова записей. Причина обязательна. Кончилось раньше и теперь переносят — happened: день тот же и у его полиса. Имя остаётся за проектом. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
   type: 'command',
   aggregate: ProjectArDef,
   callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canOrganize,
-  rules: [ProjectRules.rules.sentByPolisOwner, ProjectRules.rules.insideClosed],
+  rules: [
+    ProjectRules.rules.sentByPolisOwner,
+    ProjectRules.rules.polisOwnerNamed,
+    ProjectRules.rules.insideClosed,
+  ],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     reason: ProjectInputFields.reason,
+    happened: v.optional(ImportedInput),
   }),
   output: ClosingOutput,
   errors: [
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
     PolisErrors.OWNER_APP_OTHER,
+    PolisErrors.OWNER_APP_ABSENT,
     ProjectErrors.INSIDE_OPEN,
     ProjectErrors.CLOSED,
   ],

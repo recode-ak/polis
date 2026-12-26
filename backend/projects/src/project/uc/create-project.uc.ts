@@ -5,6 +5,7 @@ import {
   ProjectAr,
   type ProjectsModuleDef,
 } from '@polis/domain/projects';
+import type { Happened } from '@polis/kernel';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import {
   type ParsedInputOf,
@@ -21,7 +22,7 @@ type Input = ParsedInputOf<typeof CreateProjectUcDef>;
 /** Контекст права `canOrganize`; `inside` — правилам своего полиса, `sender` — `sentByPolisOwner`. */
 type Loaded = Pick<ProjectAccess, 'company' | 'inside' | 'sender'>;
 
-/** Контекст правил: id, свой полис, руководитель и имя. */
+/** Контекст правил: id, день события, свой полис, руководитель и имя. */
 type Fetched = {
   /** Id от приложения; `recorded` — по нему уже есть история. */
   readonly projectId: string | undefined;
@@ -32,6 +33,7 @@ type Fetched = {
   readonly managerId?: string;
   readonly name: string;
   readonly others: readonly ProjectAr[];
+  readonly happened?: Happened;
 };
 
 export class CreateProjectUc extends UseCaseFromDef<
@@ -59,14 +61,22 @@ export class CreateProjectUc extends UseCaseFromDef<
   }
 
   protected override async fetch(input: Input) {
-    const { projectId, polisId, ownPolisId, managerId, name } = input;
+    const { projectId, polisId, ownPolisId, managerId, name, happened } = input;
     const { projectRepo, records } = this.resolve;
     const same = projectId ? await projectRepo.findById(projectId) : undefined;
     const past = projectId ? await records.of(projectId) : [];
     const recorded = past.length > 0;
     const others = await projectRepo.findByPolis(polisId);
     const id = { projectId, same, recorded };
-    return ok({ ...id, polisId, ownPolisId, managerId, name, others });
+    return ok({
+      ...id,
+      polisId,
+      ownPolisId,
+      managerId,
+      name,
+      others,
+      happened,
+    });
   }
 
   protected async execute(

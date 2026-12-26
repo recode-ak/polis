@@ -38,13 +38,14 @@ export class ClosePolisUc extends UseCaseFromDef<
   }
 
   protected async execute(
-    { basis }: Input,
+    { basis, happened }: Input,
     { polis, parent }: Loaded,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
     const by = this.subject(caller).uuid;
-    const res = new PolisClosing(polis, parent).run(basis, by, this.now());
+    const closing = new PolisClosing(polis, parent);
+    const res = closing.run(basis, by, this.now(), happened);
     if (!res.ok) return res;
     // Пишутся по порядку: сначала люди — в родителе, потом закрытие. Сбой между
     // ними оставит полис открытым, и повтор доведёт, не принимая дважды.

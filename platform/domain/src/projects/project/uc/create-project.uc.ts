@@ -1,4 +1,4 @@
-import { actionInput } from '@polis/kernel';
+import { actionInput, ImportedInput } from '@polis/kernel';
 import { UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
@@ -17,7 +17,7 @@ const CREATE_PROJECT = {
   name: 'createProject',
   label: 'Завести проект',
   description:
-    'Заводит дело полиса: результат, кто ведёт, заказчик и срок. Назван руководитель (managerId) — это цель: ею управляют организаторы полиса, где она стоит. Назван свой полис (ownPolisId) — это проект: управляют им организаторы его полиса, ведёт руководитель полиса; полис заводят раньше — foundPolis, вид project, прямо внутри того же polisId. Нужно одно из двух; цели свой полис дают и потом, giveOwnPolis. Закрытый полис новых дел не берёт. Id можно дать свой: тогда повтор после обрыва ответит PROJECT_ID_TAKEN, а второго дела не появится. Заказчика нет — проект для себя, срока нет — не назван. Всё видно всем и остаётся в истории: секретов и чужих тайн не писать, заказчика можно назвать и без имени — «частная клиника».',
+    'Заводит дело полиса: результат, кто ведёт, заказчик и срок. Назван руководитель (managerId) — это цель: ею управляют организаторы полиса, где она стоит. Назван свой полис (ownPolisId) — это проект: управляют им организаторы его полиса, ведёт руководитель полиса; полис заводят раньше — foundPolis, вид project, прямо внутри того же polisId. Нужно одно из двух; цели свой полис дают и потом, giveOwnPolis. Закрытый полис новых дел не берёт. Id можно дать свой: тогда повтор после обрыва ответит PROJECT_ID_TAKEN, а второго дела не появится. Дело завели раньше и теперь переносят — happened. Заказчика нет — проект для себя, срока нет — не назван. Всё видно всем и остаётся в истории: секретов и чужих тайн не писать, заказчика можно назвать и без имени — «частная клиника».',
   type: 'command',
   aggregate: ProjectArDef,
   callers: ['user', 'system'],
@@ -26,6 +26,7 @@ const CREATE_PROJECT = {
   rules: [
     ProjectRules.rules.idFree,
     ProjectRules.rules.sentByPolisOwner,
+    ProjectRules.rules.polisOwnerNamed,
     ProjectRules.rules.polisOpen,
     ProjectRules.rules.ownPolisHere,
     ProjectRules.rules.ownPolisIsProject,
@@ -50,6 +51,7 @@ const CREATE_PROJECT = {
       ownPolisId: ProjectFields.ownPolisId,
       customer: ProjectInputFields.customer,
       due: ProjectFields.due,
+      happened: v.optional(ImportedInput),
     }),
     v.check(
       ({ managerId, ownPolisId }) => !managerId !== !ownPolisId,
@@ -64,6 +66,7 @@ const CREATE_PROJECT = {
   errors: [
     PolisErrors.NOT_FOUND,
     PolisErrors.OWNER_APP_OTHER,
+    PolisErrors.OWNER_APP_ABSENT,
     ProjectErrors.ID_TAKEN,
     PolisErrors.CLOSED,
     ProjectErrors.OWN_POLIS_WRONG_PLACE,

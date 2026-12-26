@@ -278,17 +278,46 @@ describe('GetHistoryUc', () => {
     });
   });
 
-  it.each(['participantAdded', 'participantLeft', 'outcomeSet'] as const)(
-    '%s без причины — поля basis нет',
-    async (kind) => {
+  /** Виды с днём события: перенесённое или опоздавшее. */
+  const DATED = [
+    ['polis', 'registered', POLIS.registered],
+    ['polis', 'participantJoined', POLIS.participantJoined],
+    ['polis', 'participantAdded', POLIS.participantAdded],
+    ['polis', 'participantLeft', POLIS.participantLeft],
+    ['polis', 'participationEnded', POLIS.participationEnded],
+    ['polis', 'outcomeSet', POLIS.outcomeSet],
+    ['polis', 'closed', POLIS.closed],
+    ['project', 'created', PROJECT.created],
+    ['project', 'completed', PROJECT.completed],
+    ['project', 'stopped', PROJECT.stopped],
+  ] as const;
+
+  it.each(DATED)(
+    '%s, %s: день события — рядом с днём записи; примерный и перенесённое видно',
+    async (object, kind, { stored, shown = stored }: Case) => {
       const head = { kind, no: 7, at: T1 };
-      const { basis: _, ...stored } = POLIS[kind].stored as typeof about;
-      records = [{ object: 'polis', ...head, by: LEADER, ...stored }];
-      const [record] = expectOk(await get()).records;
-      expect(record).toHaveProperty('person', oleg);
-      expect(record).not.toHaveProperty('basis');
+      const happened = { day: '2025-05-14', approximate: true, imported: true };
+      records = [{ object, ...head, by: LEADER, ...stored, happened }];
+      expect(await answer()).toStrictEqual({
+        object,
+        records: [{ ...head, by: leader, ...shown, happened }],
+      });
     },
   );
+
+  it.each([
+    'participantAdded',
+    'participantLeft',
+    'participationEnded',
+    'outcomeSet',
+  ] as const)('%s без причины — поля basis нет', async (kind) => {
+    const head = { kind, no: 7, at: T1 };
+    const { basis: _, ...stored } = POLIS[kind].stored as typeof about;
+    records = [{ object: 'polis', ...head, by: LEADER, ...stored }];
+    const [record] = expectOk(await get()).records;
+    expect(record).toHaveProperty('person', oleg);
+    expect(record).not.toHaveProperty('basis');
+  });
 
   it('проект передан: причина — слова с редакциями, полисы — как записаны', async () => {
     const polis = { polisId: testUuid('gis'), name: 'gis-expert' };

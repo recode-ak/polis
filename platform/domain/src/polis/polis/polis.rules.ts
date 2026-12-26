@@ -1,4 +1,4 @@
-import { isLedFrom } from '@polis/kernel';
+import { type Happened, isLedFrom } from '@polis/kernel';
 import { DomainRuleDef, ok, type ReadonlyAr, RulesDef } from 'dmg-core';
 import type { PolisAr } from './polis.ar';
 import type { PolisPlace } from './polis.ar.types';
@@ -106,6 +106,34 @@ const sentByOwner = DomainRuleDef.define({
       : PolisErrors.OWNER_APP_OTHER.err({ ownerApp }),
 });
 
+/** Полис, где называют день события; `happened` нет — не назвали. */
+export type DatedCtx = {
+  readonly polis: ReadonlyAr<PolisAr>;
+  readonly happened?: Happened;
+};
+
+const ownerNamed = DomainRuleDef.define({
+  name: 'ownerNamed',
+  label: 'День события называет хозяин',
+  description:
+    'День события, `happened`, принимают, только когда у полиса назван хозяин.',
+  error: PolisErrors.OWNER_APP_ABSENT,
+  check: ({ polis, happened }: DatedCtx) =>
+    happened !== undefined && polis.ownerApp === undefined
+      ? PolisErrors.OWNER_APP_ABSENT.err()
+      : ok(),
+});
+
+const datedByOwner = DomainRuleDef.define({
+  name: 'datedByOwner',
+  label: 'Опоздавший уход шлёт хозяин',
+  description:
+    'Уходят из любого приложения, но с днём события — только из приложения-хозяина и командой `polis`.',
+  error: PolisErrors.OWNER_APP_OTHER,
+  check: ({ happened, ...ctx }: SentByCtx & DatedCtx) =>
+    happened === undefined ? ok() : sentByOwner.check(ctx),
+});
+
 export const PolisRules = RulesDef.define({
   name: 'polis',
   label: 'Правила компаний',
@@ -114,6 +142,8 @@ export const PolisRules = RulesDef.define({
   rules: {
     idFree,
     sentByOwner,
+    ownerNamed,
+    datedByOwner,
     nameFree,
     parentOpen,
     placeAllowed,
