@@ -194,6 +194,41 @@ describe('App: задачи', () => {
     }
   });
 
+  it('взять и сменить людей разом — делает названный последним', async () => {
+    const taskIds = [testUuid('first'), testUuid('second')] as const;
+    const take = (taskId: string) =>
+      send('projects.takeTask', { taskId }, VERA);
+    const assign = (taskId: string) =>
+      send('projects.assignTask', {
+        ...{ taskId, assigneeId: LEADER, reason: 'Вера занята' },
+      });
+    // Кто первый — не обещано: пробуем оба порядка.
+    const tries = [
+      [taskIds[0], () => [take(taskIds[0]), assign(taskIds[0])]],
+      [taskIds[1], () => [assign(taskIds[1]), take(taskIds[1])]],
+    ] as const;
+    for (const [taskId, both] of tries) {
+      const content = { polisId, text: 'Позвонить', personIds: [VERA] };
+      await act('projects.createTask', { taskId, ...content });
+      const results = await Promise.all(both());
+
+      const denied = results.flatMap((res) => (res.ok ? [] : [res.error.code]));
+      expect(plain(await act('projects.getTask', { taskId }))).toMatchObject({
+        ...{ state: 'active' },
+        assignee: { person: leader, how: 'assigned' },
+      });
+      const { records } = plain(
+        await act('history.getHistory', { objectId: taskId }),
+      );
+      const kinds = records.map(({ kind }: { kind: string }) => kind);
+      // Веру уже сменили — в задаче её нет, и взять она не вправе.
+      expect([
+        [[], ['created', 'taken', 'assigned']],
+        [['ACCESS_DENIED'], ['created', 'assigned']],
+      ]).toContainEqual([denied, kinds]);
+    }
+  });
+
   it('цель и задача разом: закрыть и поставить, закрыть и переместить — проходит одно', async () => {
     const makeGoal = async (name: string) =>
       (

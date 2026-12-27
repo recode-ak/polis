@@ -478,6 +478,15 @@ describe('TaskAr.assign', () => {
     expectOk(again.take(VERA, T2));
   });
 
+  it('тот же список после отказа зовёт отказавшегося снова — взявший снят', () => {
+    const task = after(PAIR, refuse(VERA), take(OLEG));
+    expectOk(assign(PAIR, T2)(task));
+    expect(seen(task)).toEqual({
+      ...{ state: 'waiting', assignee: undefined },
+      people: [{ personId: VERA }, { personId: OLEG }],
+    });
+  });
+
   it('список из одного назначенного — снимает его: взять он не обязан', () => {
     const task = after({ assigneeId: VERA });
     expectOk(assign({ personIds: [VERA] })(task));

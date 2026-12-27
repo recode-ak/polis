@@ -28,9 +28,9 @@ const first = { projectId: PROJECT, stage: 1 };
 
 type Reached = Parameters<ProjectUcStand['seed']>[0];
 
-/** Действие Марата, организатора, и до чего дошла стадия перед ним. */
 /** Задача, которую может взять Марат. */
 const WAITING = testUuid('waiting-task');
+/** Действие Марата, организатора, и до чего дошла стадия перед ним. */
 const LED: Readonly<Record<string, readonly [Reached, object]>> = {
   createProject: [
     'next',
