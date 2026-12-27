@@ -158,6 +158,18 @@ const steps = (school: string): Step[] => {
       'PROJECT_HAS_OWN_POLIS',
     ],
     [
+      ANNA,
+      'polis.enterPolis',
+      { polisId: CREW, basis },
+      'POLIS_ORGANIZER_ALREADY',
+    ],
+    [
+      ANNA,
+      'projects.changePolisKind',
+      { polisId: CREW, kind: 'department', basis },
+      'POLIS_KIND_SAME',
+    ],
+    [
       VERA,
       'projects.completeProject',
       { projectId: DEAL, words: 'Прошли' },

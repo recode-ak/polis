@@ -91,6 +91,7 @@ const openOf = (project: ProjectState): Result<ProjectState, ClosedError> =>
     : ProjectErrors.CLOSED.err({
         state: project.state,
         ...(project.closed?.cancelled && { cancelled: true }),
+        ...(project.closed?.became && { became: project.closed.became }),
       });
 
 /** Кто ведёт цель; у проекта со своим полисом такого человека нет. */
@@ -414,6 +415,16 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     return this.halt(reason, by, at, mark);
   }
 
+  /** Свой полис стал другого вида: он работает дальше, а дело закрыто. */
+  become(
+    kind: string,
+    reason: string,
+    by: string,
+    at: Timestamp,
+  ): Result<void, ClosedError> {
+    return this.halt(reason, by, at, { became: kind });
+  }
+
   /** Чем и когда кончилось — для закрытия своего полиса; дело уже закрыто. */
   closing(): { readonly basis: string; readonly happened?: Happened } {
     const { name, state, closed } = this.state;
@@ -698,12 +709,16 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     );
   }
 
-  /** Закрыт с причиной, а не выполнен; `cancelled` — только у отменённого. */
+  /** Закрыт с причиной, а не выполнен; отменённого и переведённого отличает признак. */
   private halt(
     reason: string,
     by: string,
     at: Timestamp,
-    mark: { readonly cancelled?: true; readonly happened?: Happened },
+    mark: {
+      readonly cancelled?: true;
+      readonly became?: string;
+      readonly happened?: Happened;
+    },
   ): Result<void, ClosedError> {
     return this.change(at, (draft, emit) => {
       const open = openOf(draft);

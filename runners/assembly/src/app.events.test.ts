@@ -210,8 +210,11 @@ describe('App: файл событий', () => {
     );
     expect(entered).toEqual(['polis.polis.entered']);
 
-    // `closePolis` зовут «Проекты»: её записи — в `app.closing.test`.
-    const apart = ['registerPolis', 'foundPolis', 'enterPolis', 'closePolis'];
+    // Две последние зовут «Проекты»: их записи — в тестах закрытия и вида.
+    const apart = [
+      ...['registerPolis', 'foundPolis', 'enterPolis'],
+      ...['closePolis', 'setPolisKind'],
+    ];
     const tried = new Set([...apart, ...POLIS_STEPS.map(([uc]) => uc)]);
     expect(tried).toEqual(new Set(actionsOf(PolisModuleDef)));
   });
@@ -267,8 +270,19 @@ describe('App: файл событий', () => {
     );
     expect(given).toEqual(['projects.project.ownPolisGiven']);
 
+    const above = { polisId: team.polisId, basis };
+    expectOk(await run(PolisModuleDef, 'enterPolis', above));
+    const changed = { ...above, kind: 'department' };
+    const became = await added(async () =>
+      expectOk(await run(ProjectsModuleDef, 'changePolisKind', changed)),
+    );
+    expect(became).toEqual([
+      'polis.polis.kindChanged',
+      'projects.project.stopped',
+    ]);
+
     const ends = ['stopProject', 'cancelProject'];
-    const moves = ['transferProject', 'giveOwnPolis'];
+    const moves = ['transferProject', 'giveOwnPolis', 'changePolisKind'];
     const apart = ['createProject', ...moves, ...ends];
     const tried = new Set([...apart, ...PROJECT_STEPS.map(([uc]) => uc)]);
     expect(tried).toEqual(new Set(actionsOf(ProjectsModuleDef)));

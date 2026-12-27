@@ -81,7 +81,7 @@ const act = (uc: string, by: string) => {
 };
 
 describe('действия организатора компании', () => {
-  it('все действия, кроме регистрации, закрытия вслед за проектом, входа из родителя, правки своих слов и того, что каждый делает за себя', () => {
+  it('все действия, кроме регистрации, того, что зовут «Проекты», входа из родителя, правки своих слов и того, что каждый делает за себя', () => {
     expect([...ACTIONS].sort()).toEqual(Object.keys(INPUTS).sort());
     const others = PolisModuleDef.useCases
       .filter(({ type, name }) => type === 'command' && !(name in INPUTS))
@@ -94,6 +94,7 @@ describe('действия организатора компании', () => {
       'leaveParticipation',
       'leavePolis',
       'registerPolis',
+      'setPolisKind',
     ]);
   });
 

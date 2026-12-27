@@ -109,6 +109,16 @@ const POLIS: Record<keyof typeof PolisEvents, Case> = {
       was: { ownerApp: null },
     },
   },
+  kindChanged: {
+    stored: {
+      ...{ polisKind: 'department', basis: 'без срока' },
+      was: { polisKind: 'project' },
+    },
+    shown: {
+      ...{ polisKind: 'department', basis: said('без срока') },
+      was: { polisKind: 'project' },
+    },
+  },
   enrollmentOpened: { stored: {} },
   enrollmentClosed: { stored: {} },
   participantJoined: {
@@ -256,8 +266,13 @@ describe('GetHistoryUc', () => {
   it.each([
     ['completed', {}, {}],
     ['stopped', why, whyShown],
+    [
+      'stopped',
+      { ...why, became: 'company' },
+      { ...whyShown, became: 'company' },
+    ],
   ] as const)(
-    '%s без слов или признака отмены — полей нет, и у прежних записей',
+    '%s: чего не назвали, того поля нет — и у прежних записей',
     async (kind, stored, shown) => {
       const head = { kind, no: 7, at: T1 };
       records = [{ object: 'project', ...head, by: LEADER, ...stored }];

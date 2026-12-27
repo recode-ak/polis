@@ -99,11 +99,14 @@ const act = (uc: string, by: string, input: object) =>
   );
 
 describe('закрытый полис', () => {
-  it('команды — все, кроме заведения и самого закрытия', () => {
+  it('команды — все, кроме заведения, самого закрытия и смены вида', () => {
     const names = PolisModuleDef.useCases
       .filter(({ type }) => type === 'command')
       .map(({ name }) => String(name));
-    const apart = ['registerPolis', 'foundPolis', 'closePolis'];
+    const apart = [
+      ...['registerPolis', 'foundPolis'],
+      ...['closePolis', 'setPolisKind'],
+    ];
     expect(names.sort()).toEqual([...apart, ...Object.keys(COMMANDS)].sort());
   });
 

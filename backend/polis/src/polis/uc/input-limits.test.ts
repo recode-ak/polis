@@ -44,7 +44,7 @@ const TEXTS: Readonly<Record<string, number>> = {
 const BY_RECORD = ['correctBasis.basis'];
 
 /** Составляют «Проекты» из имени дела: длиннее имени, а человек их не вводит. */
-const BY_PROJECTS = ['closePolis.basis'];
+const BY_PROJECTS = ['closePolis.basis', 'setPolisKind.basis'];
 
 type Fields = Readonly<Record<string, v.GenericSchema>>;
 

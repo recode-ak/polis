@@ -24,6 +24,7 @@ import type {
   CreatePolis,
   EndParticipation,
   EnterPolis,
+  KindDecision,
   LeaveParticipation,
   MemberDecision,
   MovedPerson,
@@ -337,6 +338,38 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
       draft.ownerApp = ownerApp;
       const said = nextRecord(draft, by, at);
       emit(PolisEvents.ownerAppSet.make({ ...said, ownerApp, basis, was }));
+      return ok();
+    });
+  }
+
+  /**
+   * Новый вид: проект — подразделением или компанией, подразделение —
+   * компанией. Место сверяют с родителем; что стоит внутри, подходит и новому
+   * виду: он берёт не меньше прежнего.
+   */
+  changeKind(
+    { kind, basis, parent }: KindDecision,
+    by: string,
+    at: Timestamp,
+  ): Result<
+    void,
+    ErrorOf<
+      | typeof PolisErrors.CLOSED
+      | typeof PolisErrors.KIND_SAME
+      | typeof PolisErrors.KIND_FINAL
+      | typeof PolisErrors.PLACE_FORBIDDEN
+    >
+  > {
+    return this.changeOpen(at, (draft, emit) => {
+      const was = { polisKind: this.kind };
+      if (was.polisKind === kind) return PolisErrors.KIND_SAME.err();
+      if (was.polisKind === 'company') return PolisErrors.KIND_FINAL.err();
+      if (!parent.takesInside(kind)) return PolisErrors.PLACE_FORBIDDEN.err();
+      draft.kind = kind;
+      const said = nextRecord(draft, by, at);
+      emit(
+        PolisEvents.kindChanged.make({ ...said, polisKind: kind, basis, was }),
+      );
       return ok();
     });
   }

@@ -37,11 +37,11 @@
 | Поле | Тип | Обязательное | Описание |
 |---|---|---|---|
 | `object` | "polis" | да | История компании |
-| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток 4549) | да | Записи по порядку; номера — из полной истории |
+| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток 27ee) | да | Записи по порядку; номера — из полной истории |
 
 Вариант 2:
 
 | Поле | Тип | Обязательное | Описание |
 |---|---|---|---|
 | `object` | "project" | да | История проекта |
-| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток 0751) | да | Записи по порядку; номера — из полной истории |
+| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток fc25) | да | Записи по порядку; номера — из полной истории |

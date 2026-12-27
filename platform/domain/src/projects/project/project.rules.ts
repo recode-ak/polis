@@ -205,7 +205,7 @@ const sentByPolisOwner = DomainRuleDef.define({
   name: 'sentByPolisOwner',
   label: 'Меняет приложение-хозяин',
   description:
-    'Дело меняют только из приложения, которое ведёт управляющий им полис, и командой `polis`; заводят, передают и дают цели свой полис — где оно стоит. Хозяин не назван — из любого.',
+    'Дело меняют только из приложения, которое ведёт управляющий им полис, и командой `polis`; заводят, передают и дают цели свой полис — где оно стоит; вид меняют из хозяина самого полиса. Хозяин не назван — из любого.',
   error: PolisErrors.OWNER_APP_OTHER,
   check: ({ sender: { ownerApp, app } }: SenderCtx) =>
     ownerApp === undefined || isLedFrom(ownerApp, app)

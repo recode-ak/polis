@@ -34,6 +34,7 @@ const TEXTS: Readonly<Record<string, number>> = {
   'completeProject.words': BLOCK,
   'transferProject.reason': BLOCK,
   'giveOwnPolis.reason': BLOCK,
+  'changePolisKind.basis': LINE,
   'addStage.name': LINE,
   'addStage.result': BLOCK,
   'addStage.check': BLOCK,

@@ -5,6 +5,7 @@ import {
   GetParticipantsUcDef,
   GetPolisUcDef,
   PolisModuleDef,
+  SetPolisKindUcDef,
 } from '@polis/domain/polis/contract';
 import { ProjectAr, ProjectsModuleDef } from '@polis/domain/projects';
 import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
@@ -184,6 +185,7 @@ export class ProjectUcStand {
   ): void {
     // Закрывается без переходов; кто перешёл — отвечает тест закрытия.
     this.polis.answer(ClosePolisUcDef, () => ok({ moved: [] }));
+    this.polis.answer(SetPolisKindUcDef, () => ok({ changed: true }));
     const head = { polisId: TEAM, name: 'Команда' };
     const leader = { personId: leaderId, name: 'Ведущая' };
     const { organizers = [VERA, ALIEN] } = own;
@@ -211,7 +213,8 @@ export class ProjectUcStand {
           organizers,
           inside,
         );
-        return ok({ ...answer.value, closed });
+        const parent = { polisId: parentId, name: 'u7-dev' };
+        return ok({ ...answer.value, kind, parent, closed });
       }
       const company = { polisId: POLIS, name: 'u7-dev' };
       const all = [LEADER, VERA, OLEG, MARAT];

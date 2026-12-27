@@ -4,11 +4,14 @@ import { PolisModuleDef } from './polis';
 
 // Состояние polis внешний модуль не показывает: он описан для чужих сборок.
 
-it('договор: внешний модуль, никого не зовёт; открыто всё с экрана, кроме регистрации, хозяина и закрытия вслед за проектом', () => {
+it('договор: внешний модуль, никого не зовёт; открыто всё с экрана, кроме регистрации, хозяина и того, что зовут «Проекты»', () => {
   const { external, dependsOn, useCases } = PolisModuleDef;
 
   expect({ external, dependsOn }).toEqual({ external: true, dependsOn: [] });
-  const closed = ['registerPolis', 'setOwnerApp', 'closePolis'];
+  const closed = [
+    ...['registerPolis', 'setOwnerApp', 'closePolis'],
+    'setPolisKind',
+  ];
   const inner = InnerModuleDef.useCases
     .map(({ name }) => String(name))
     .filter((name) => !closed.includes(name));

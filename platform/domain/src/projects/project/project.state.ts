@@ -147,7 +147,7 @@ export type WordsField = v.InferOutput<typeof WordsFields.field>;
 /** Открыт ли проект и чем закончен; четвёртого прежний тег не прочтёт. */
 export const ProjectStanding = F.picklist(
   ['open', 'completed', 'stopped'],
-  'Состояние проекта: открыт, выполнен, остановлен; отменён — остановлен с признаком cancelled',
+  'Состояние проекта: открыт, выполнен, остановлен; отменён — остановлен с признаком cancelled, полис стал другого вида — с became',
 );
 
 /** Чем закрыли проект — для хранения, событий, ответов и отказов. */
@@ -156,6 +156,12 @@ export const ClosingFields = {
     v.optional(F.boolean('Проект отменён')),
     v.description(
       'Да — отменён: передумали или завели по ошибке; нет — не отменяли',
+    ),
+  ),
+  became: v.pipe(
+    v.optional(v.pipe(v.string(), v.description('Новый вид полиса'))),
+    v.description(
+      'Кем стал свой полис: department — подразделение, company — компания; он открыт и работает дальше, а дело закрыто. Могут появиться новые; нет — вид полиса не меняли',
     ),
   ),
   words: TextFields.block('Что приняли'),
@@ -356,9 +362,12 @@ export const ProjectState = v.pipe(
           ...said,
           reason: v.pipe(
             v.optional(words(reason, 'Причина')),
-            v.description('Почему остановили или отменили; нет — выполнен'),
+            v.description(
+              'Почему остановили, отменили или сменили вид полиса; нет — выполнен',
+            ),
           ),
           cancelled: ClosingFields.cancelled,
+          became: ClosingFields.became,
           words: v.pipe(
             v.optional(words(ClosingFields.words, 'Что приняли')),
             v.description('Слова выполненного; нет — не назвали'),

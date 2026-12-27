@@ -23,6 +23,10 @@ import {
   ExternalCancelProjectUcDef,
 } from './project/uc/cancel-project.uc';
 import {
+  ChangePolisKindUcDef,
+  ExternalChangePolisKindUcDef,
+} from './project/uc/change-polis-kind.uc';
+import {
   ChangeProjectUcDef,
   ExternalChangeProjectUcDef,
 } from './project/uc/change-project.uc';
@@ -103,6 +107,7 @@ export const ProjectsModuleDef = ModuleDef.define({
     AssignManagerUcDef,
     AssignAcceptorUcDef,
     GiveOwnPolisUcDef,
+    ChangePolisKindUcDef,
     TransferProjectUcDef,
     CompleteProjectUcDef,
     StopProjectUcDef,
@@ -148,6 +153,7 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
     ExternalAssignManagerUcDef,
     ExternalAssignAcceptorUcDef,
     ExternalGiveOwnPolisUcDef,
+    ExternalChangePolisKindUcDef,
     ExternalCompleteProjectUcDef,
     ExternalStopProjectUcDef,
     ExternalCancelProjectUcDef,
