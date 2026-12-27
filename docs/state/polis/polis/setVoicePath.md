@@ -10,15 +10,16 @@
 
 ## Связи
 
+- → Проверяет правило: [Меняет приложение-хозяин](polis.md#sentByOwner)
 - → Публикует: [Путь к голосу записан](events.md#polis/voicePath)
-- → Отказывает ошибкой: [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Путь к голосу уже такой](errors.md#polis/POLIS_VOICE_PATH_SAME)
+- → Отказывает ошибкой: [Полис закрыт](errors.md#polis/POLIS_CLOSED), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](errors.md#polis/POLIS_OWNER_APP_OTHER), [Путь к голосу уже такой](errors.md#polis/POLIS_VOICE_PATH_SAME)
 - → Работает с агрегатом: [Полис](polis.md)
 
 ## Свойства
 
 - `type`: command
 - `callers`: user, system
-- `policy`: `canOrganize` — Организатор компании; отказ: «Это может только организатор этой компании.»
+- `policy`: `canOrganize` — Организатор полиса; отказ: «Это может только организатор этого полиса.»
 
 ### `input`
 

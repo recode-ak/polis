@@ -194,6 +194,7 @@ describe('GetPolisUc', () => {
       expect(polis.inside[0]).toEqual({
         ...{ polisId: testUuid('отдел'), name: 'отдел', kind: 'department' },
         parentId: POLIS,
+        leader: nurbolat,
         members: [
           {
             ...{ person: nurbolat, since: T0, voice: true, voiceSince: T0 },
@@ -203,6 +204,7 @@ describe('GetPolisUc', () => {
         ],
       });
       expect(polis.inside[2]).not.toHaveProperty('members');
+      expect(polis.inside[2]).not.toHaveProperty('leader');
       expect(polis.members.map(({ person }) => person)).toEqual([nurbolat]);
     });
 
@@ -215,8 +217,23 @@ describe('GetPolisUc', () => {
         ['дочерняя', [nurbolat]],
         ['цех', [nurbolat, { personId: OLEG }]],
       ]);
+      expect(polis.inside.map(({ leader }) => leader)).toEqual(
+        Array(4).fill(nurbolat),
+      );
       const named = await get({ name: 'u7-dev', nested: true });
       expect(expectOk(named)).toEqual(polis);
+    });
+
+    it('руководитель вложенного — его собственный, а не руководитель компании', async () => {
+      const design = stand.repo.restoredOrThrow(testUuid('отдел'));
+      const decision = { personId: VERA, basis: 'дизайн' };
+      expectOk(design.grantVoice(decision, LEADER, T1));
+      expectOk(design.addOrganizer(decision, LEADER, T1));
+      expectOk(design.changeLeader(decision, LEADER, T1));
+      stand.repo.seed(design.snapshot());
+      const polis = expectOk(await get({ polisId: POLIS }));
+      expect(polis.leader).toEqual(nurbolat);
+      expect(polis.inside[0]?.leader).toEqual(vera);
     });
 
     it('nested: false — то же, что не назвать; не флаг — отказ', async () => {

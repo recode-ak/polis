@@ -14,6 +14,8 @@ import {
   GuestCaller,
   type Identified,
   ModuleDef,
+  SystemCaller,
+  Trace,
   UseCaseDef,
   UserCaller,
 } from 'dmg-core';
@@ -43,6 +45,7 @@ const leader = { personId: LEADER, name: 'Нурболат' };
 const people = [
   person({ uuid: LEADER, name: 'Нурболат', telegramId: 1001 }),
   person({ uuid: VERA, name: 'Вера', telegramId: 1002 }),
+  person({ uuid: testUuid('ermek'), name: 'Ермек', telegramId: 1003 }),
 ];
 
 const send = (
@@ -50,11 +53,20 @@ const send = (
   command: { uc: string; input: object },
   caller: Caller<Identified> = new GuestCaller(),
   at = T1,
+  app = 'cli',
 ) =>
   new App(
     { mode: 'test', dataDir: dir().path, users: { people } },
     { bus: new AwaitingBus(), logger: new MemoryLogger(), clock: () => at },
-  ).dispatchByName(module, command, caller, testTrace());
+  ).dispatchByName(
+    module,
+    command,
+    caller,
+    Trace.fromRequest({
+      requestId: crypto.randomUUID(),
+      channel: { name: app },
+    }),
+  );
 
 const act = (uc: string, input: object, by = LEADER, at = T1) =>
   send(PolisModuleDef.name, { uc, input }, new UserCaller({ uuid: by }), at);
@@ -79,6 +91,7 @@ const history = async (objectId: string) => {
   return v.parse(GetHistoryUcDef.output, answer);
 };
 
+const as = (uuid: string) => new UserCaller<Identified>({ uuid });
 const COMPANY = { name: 'gis-expert', leaderId: LEADER, basis: 'своё дело' };
 const SCHOOL = {
   ...{ kind: 'project', name: 'U7 School', basis: 'учим людей' },
@@ -171,6 +184,105 @@ describe('App: приложение-хозяин', () => {
     expectErr(await act('registerPolis', wrong), 'INPUT_VALIDATION');
 
     expect(await files()).toEqual(before);
+  });
+});
+
+describe('App: полис меняет только хозяин', () => {
+  const SCHOOL_APP = 'open-school';
+  const ERMEK = testUuid('ermek');
+  const nobody = new SystemCaller<Identified>({
+    ...{ module: 'lessons', kind: 'job', name: 'endSilent' },
+  });
+  const from = (
+    app: string,
+    path: string,
+    input: object,
+    caller: Caller<Identified> = new UserCaller({ uuid: VERA }),
+  ) => {
+    const [module = '', uc = ''] = path.split('.');
+    return send(module, { uc, input }, caller, T1, app);
+  };
+
+  let school: string;
+  beforeEach(async () => {
+    const founding = { parentId: gis, ...SCHOOL, ownerApp: SCHOOL_APP };
+    school = await made('foundPolis', founding);
+  });
+
+  it('проект закрывает хозяин его полиса; у компании хозяин другой — люди всё равно в ней', async () => {
+    const own = { polisId: gis, ownPolisId: school };
+    const input = { ...own, name: 'U7 School', result: 'Учит' };
+    const project = expectOk(
+      await send('projects', { uc: 'createProject', input }, as(LEADER)),
+    ) as { projectId: string };
+    const stop = { projectId: project.projectId, reason: 'Передумали' };
+    const before = await files();
+
+    const alien = await from('polis', 'projects.stopProject', stop);
+    const { payload } = expectErr(alien, 'POLIS_OWNER_APP_OTHER');
+    expect(payload).toEqual({ ownerApp: SCHOOL_APP });
+    expect(await files()).toEqual(before);
+
+    expectOk(await from(SCHOOL_APP, 'projects.stopProject', stop));
+    expect((await ask(school)).closed).toBeDefined();
+    const parent = await ask(gis);
+    expect(parent.ownerApp).toBe('polis');
+    expect(parent.members.map(({ person }) => person.personId)).toEqual([
+      ...[LEADER, VERA],
+    ]);
+  });
+
+  it('хозяин сам прекратил участие и назвал итог: новый процесс видит и то и другое, автор — приложение', async () => {
+    const about = { polisId: school, personId: ERMEK };
+    const add = { ...about, basis: 'оплатил' };
+    const silent = { ...about, basis: '30 дней без занятий' };
+    const outcome = { ...silent, outcome: 'Не закончил' };
+    const alone = (uc: string, input: object, app = SCHOOL_APP) =>
+      from(app, `polis.${uc}`, input, nobody);
+    expectOk(await alone('addParticipant', add));
+    const before = await files();
+    for (const app of ['polis', 'cli']) {
+      expectErr(await alone('setOutcome', outcome, app), 'ACCESS_DENIED');
+    }
+    const speechless = { ...outcome, basis: undefined };
+    expectErr(await alone('setOutcome', speechless), 'POLIS_BASIS_REQUIRED');
+    expect(await files()).toEqual(before);
+    expectOk(await alone('endParticipation', silent));
+    expectOk(await alone('setOutcome', outcome));
+
+    const command = { uc: 'getParticipants', input: { polisId: school } };
+    const { participants } = expectOk(await send('polis', command)) as {
+      participants: object[];
+    };
+    expect(JSON.parse(JSON.stringify(participants))).toMatchObject([
+      {
+        periods: [{ gone: { how: 'ended', basis: '30 дней без занятий' } }],
+        outcome: { text: 'Не закончил', at: T1, app: SCHOOL_APP },
+      },
+    ]);
+    const { records } = await history(school);
+    expect(records.map(({ kind, by, app }) => [kind, by, app])).toEqual([
+      ['registered', leader, undefined],
+      ['participantAdded', undefined, SCHOOL_APP],
+      ['participationEnded', undefined, SCHOOL_APP],
+      ['outcomeSet', undefined, SCHOOL_APP],
+    ]);
+  });
+
+  it('итог, записанный до приложения без человека, читается: автор — человек', async () => {
+    const about = { polisId: school, personId: ERMEK };
+    const path = 'polis.polis.json';
+    expectOk(await from(SCHOOL_APP, 'polis.addParticipant', about));
+    const outcome = { ...about, outcome: 'Прошёл' };
+    expectOk(await from(SCHOOL_APP, 'polis.setOutcome', outcome));
+    const stored = await Bun.file(dir().file(path)).text();
+    expect(JSON.stringify(JSON.parse(stored))).toContain(
+      JSON.stringify({ text: 'Прошёл', at: T1, by: VERA }),
+    );
+    const command = { uc: 'getParticipants', input: { polisId: school } };
+    expect(expectOk(await send('polis', command))).toMatchObject({
+      participants: [{ outcome: { by: { personId: VERA, name: 'Вера' } } }],
+    });
   });
 });
 

@@ -5,6 +5,7 @@ import { CoreErrors, GuestCaller, ok } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { GetProjectUc } from './get-project.uc';
 import {
+  GULNARA,
   LEADER,
   OLEG,
   POLIS,
@@ -12,6 +13,7 @@ import {
   ProjectUcStand,
   T0,
   T1,
+  TEAM,
   VERA,
 } from './project-uc.fixture';
 
@@ -26,6 +28,7 @@ const get = (input: object = {}) =>
   uc.handle({ projectId: PROJECT, ...input }, new GuestCaller(), TEST_TRACE);
 
 const leader = { personId: LEADER, name: 'Нурболат' };
+const reason = 'Её слово решает';
 const vera = { personId: VERA, name: 'Вера' };
 const oleg = { personId: OLEG, name: 'Олег' };
 
@@ -218,6 +221,22 @@ describe('GetProjectUc', () => {
     });
   });
 
+  it('отменённое и закрытое словами: признак и что приняли', async () => {
+    stand.seed();
+    stand.given((p) => p.cancel('Дубль', LEADER, T1));
+    expect(expectOk(await get())).toMatchObject({ state: 'stopped' });
+    expect(expectOk(await get()).closed).toStrictEqual({
+      ...{ by: leader, at: T1, cancelled: true },
+      reason: { text: 'Дубль', at: T1 },
+    });
+
+    stand.seed('accepted');
+    stand.given((p) => p.complete(LEADER, T1, 'Сайт открыт'));
+    expect(expectOk(await get()).closed).toStrictEqual({
+      ...{ by: leader, at: T1, words: { text: 'Сайт открыт', at: T1 } },
+    });
+  });
+
   it('руководитель проекта вышел из компании — это видно', async () => {
     stand.seed();
     stand.members(LEADER);
@@ -227,20 +246,42 @@ describe('GetProjectUc', () => {
 
   it('соседей спрашивает по разу: о компании проекта и о тех, кого назовёт', async () => {
     stand.seed('accepted');
+    const said = { acceptorId: GULNARA, reason };
+    stand.given((p) => p.assignAcceptor(said, LEADER, T0));
     const asked: string[] = [];
     stand.users.answer(GetUsersByIdsUcDef, ({ userIds }) => {
       asked.push(...userIds);
       return ok({ users: [], unavailable: [] });
     });
 
-    const { manager } = expectOk(await get());
+    const { manager, acceptor } = expectOk(await get());
 
     expect(manager).toEqual({ personId: VERA });
-    expect(new Set(asked)).toEqual(new Set([VERA, LEADER]));
+    expect(acceptor).toEqual({ personId: GULNARA });
+    expect(new Set(asked)).toEqual(new Set([VERA, GULNARA, LEADER]));
     expect(stand.users.received).toHaveLength(1);
     expect(stand.polis.received.map(({ input }) => input)).toEqual([
       { polisId: POLIS },
     ]);
+  });
+
+  it('принимающий назван — с именем; решил он — видно у возврата и приёмки, и чем вернули', async () => {
+    stand.seed('submitted');
+    expect(expectOk(await get()).acceptor).toBeUndefined();
+    const said = { stage: 1, words: 'Да', basis: 'own' } as const;
+    const sent = { stage: 1, ready: 'Текст', where: 'docs' };
+    stand.given(
+      (p) => p.assignAcceptor({ acceptorId: GULNARA, reason }, LEADER, T0),
+      (p) => p.returnStage(said, GULNARA, T0),
+      (p) => p.submitStage(sent, VERA, T0),
+      (p) => p.acceptStage(said, GULNARA, T0),
+    );
+    const gulnara = { personId: GULNARA, name: 'Гульнара' };
+    const { acceptor, stages, ...rest } = expectOk(await get());
+    expect(acceptor).toEqual(gulnara);
+    expect(rest).not.toHaveProperty('acceptorId');
+    const decided = { by: gulnara, basis: 'own', byAcceptor: true };
+    expect(stages[0]).toMatchObject({ returned: decided, acceptance: decided });
   });
 
   it('нет проекта — PROJECT_NOT_FOUND', async () => {
@@ -269,5 +310,26 @@ describe('GetProjectUc', () => {
     uc = new GetProjectUc(stand.deps, stand.module);
     expectErr(await get(), 'SERVER_INTERNAL');
     expect(stand.users.received).toEqual([]);
+  });
+});
+
+describe('GetProjectUc: проект со своим полисом', () => {
+  it('ведёт его руководитель полиса; полис, где он стоит, — прежним полем', async () => {
+    stand.seed('next', { ownPolisId: TEAM });
+    stand.team(testUuid('stranger'));
+
+    expect(expectOk(await get())).toMatchObject({
+      polis: { polisId: POLIS, name: 'u7-dev' },
+      ownPolisId: TEAM,
+      manager: { personId: testUuid('stranger'), name: 'Ведущая' },
+      managerLeft: false,
+    });
+    expect(stand.polis.received).toHaveLength(1);
+  });
+
+  it('у цели своего полиса нет', async () => {
+    stand.seed();
+    stand.team();
+    expect(expectOk(await get()).ownPolisId).toBeUndefined();
   });
 });

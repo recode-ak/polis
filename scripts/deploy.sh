@@ -118,7 +118,7 @@ install() {
   local previous="$1"
   # Отдельным процессом: внутри `||` bash не остановился бы на первой ошибке.
   bash scripts/deploy.sh --dependencies || give_back "$previous" "зависимости не встали"
-  readable || give_back "$previous" "эта версия не читает данные: она старее их или файл испорчен (docs/guides/deploy.md, «Данных не стало»; назван объект events.json — там же, «Испорчен events.json»; номер сессии или записи работы — sessions.md, «Разбор»)"
+  readable || give_back "$previous" "эта версия не читает данные: она старее их или файл испорчен (docs/guides/restore.md, «Данных не стало»; назван объект events.json — там же, «Испорчен events.json»; номер сессии или записи работы — sessions.md, «Разбор»)"
   mkdir -p data
   pm2 startOrRestart pm2.config.cjs --update-env >/dev/null || give_back "$previous" "pm2 не запустил сервис"
   for _ in 1 2 3 4 5 6 7 8 9 10; do

@@ -92,7 +92,15 @@ const POLIS_STEPS: readonly Step[] = [
   ['setOwnerApp', { ownerApp: 'u7-dev', basis }, ['ownerAppSet']],
   ['excludeMember', oleg, ['excluded']],
   ['correctBasis', { record: 6, basis: 'ведёт стадию' }, ['wordsCorrected']],
+  ['openEnrollment', {}, ['enrollmentOpened']],
+  ['closeEnrollment', {}, ['enrollmentClosed']],
+  ['openEnrollment', {}, ['enrollmentOpened']],
+  ['addParticipant', oleg, ['participantAdded']],
+  ['endParticipation', oleg, ['participationEnded']],
+  ['setOutcome', { ...oleg, outcome: 'Прошёл' }, ['outcomeSet']],
   ['leavePolis', {}, ['left']],
+  ['joinPolis', {}, ['participantJoined']],
+  ['leaveParticipation', {}, ['participantLeft']],
 ];
 
 const reason = 'ждём тексты';
@@ -104,6 +112,7 @@ const sent = { stage: 1, ready: 'Текст', where: 'docs' };
 const PROJECT_STEPS: readonly Step[] = [
   ['changeProject', { name: 'Портал' }, ['changed']],
   ['assignManager', { managerId: VERA, reason }, ['managerAssigned']],
+  ['assignAcceptor', { acceptorId: LEADER, reason }, ['acceptorAssigned']],
   ['addStage', plan, ['stageAdded']],
   ['addStage', part('Показ'), ['stageAdded']],
   ['changeStage', { stage: 1, name: 'Суть' }, ['stageChanged']],
@@ -174,8 +183,9 @@ describe('App: файл событий', () => {
     }
 
     // Заводит организатор — после ухода Нурболата это Вера.
-    const inside = await added(async () =>
-      expectOk(
+    let school = '';
+    const inside = await added(async () => {
+      const made = expectOk(
         await run(
           PolisModuleDef,
           'foundPolis',
@@ -185,15 +195,23 @@ describe('App: файл событий', () => {
           },
           VERA,
         ),
-      ),
-    );
+      );
+      school = (made as { polisId: string }).polisId;
+    });
     expect(inside).toEqual(
       ['registered', 'described', 'accepted', 'organizerAdded'].map(
         (name) => `polis.polis.${name}`,
       ),
     );
 
-    const apart = ['registerPolis', 'foundPolis'];
+    const entry = { polisId: school, basis };
+    const entered = await added(async () =>
+      expectOk(await run(PolisModuleDef, 'enterPolis', entry, VERA)),
+    );
+    expect(entered).toEqual(['polis.polis.entered']);
+
+    // `closePolis` зовут «Проекты»: её записи — в `app.closing.test`.
+    const apart = ['registerPolis', 'foundPolis', 'enterPolis', 'closePolis'];
     const tried = new Set([...apart, ...POLIS_STEPS.map(([uc]) => uc)]);
     expect(tried).toEqual(new Set(actionsOf(PolisModuleDef)));
   });
@@ -231,7 +249,27 @@ describe('App: файл событий', () => {
     );
     expect(stopped).toEqual(['projects.project.stopped']);
 
-    const apart = ['createProject', 'transferProject', 'stopProject'];
+    const twin = { projectId: await start(polisId, 'Дубль'), reason };
+    const cancelled = await added(async () =>
+      expectOk(await run(ProjectsModuleDef, 'cancelProject', twin)),
+    );
+    expect(cancelled).toEqual(['projects.project.stopped']);
+
+    const team = {
+      ...{ parentId: polisId, kind: 'project', name: 'Команда', basis },
+      ...{ leaderId: VERA, polisId: testUuid('team') },
+    };
+    expectOk(await run(PolisModuleDef, 'foundPolis', team));
+    const grown = { projectId: await start(polisId, 'Рост'), reason };
+    const own = { ...grown, ownPolisId: team.polisId };
+    const given = await added(async () =>
+      expectOk(await run(ProjectsModuleDef, 'giveOwnPolis', own)),
+    );
+    expect(given).toEqual(['projects.project.ownPolisGiven']);
+
+    const ends = ['stopProject', 'cancelProject'];
+    const moves = ['transferProject', 'giveOwnPolis'];
+    const apart = ['createProject', ...moves, ...ends];
     const tried = new Set([...apart, ...PROJECT_STEPS.map(([uc]) => uc)]);
     expect(tried).toEqual(new Set(actionsOf(ProjectsModuleDef)));
   });

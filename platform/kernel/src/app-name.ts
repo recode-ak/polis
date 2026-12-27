@@ -21,3 +21,13 @@ const LABELS: Readonly<Record<AppName, string>> = {
 
 /** Список приложений: имена те же, что проверяет вход. */
 export const APPS = NAMES.map((name) => ({ name, label: LABELS[name] }));
+
+/** Каналом с этим именем подписывает запрос команда `polis`. */
+const CLI = 'cli';
+
+/**
+ * Можно ли из этого приложения менять полис, у которого назван хозяин: это он
+ * и есть или пишет команда. Не назвавшее себя (`app` нет) — не хозяин.
+ */
+export const isLedFrom = (ownerApp: string, app: string | undefined): boolean =>
+  app === ownerApp || app === CLI;

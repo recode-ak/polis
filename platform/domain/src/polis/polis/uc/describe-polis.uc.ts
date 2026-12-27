@@ -5,6 +5,7 @@ import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
 import { PolisEvents } from '../polis.events';
 import { PolisPolicy } from '../polis.policy';
+import { PolisRules } from '../polis.rules';
 import { PolisInputFields, PolisState } from '../polis.state';
 
 export const DescribePolisUcDef = UseCaseDef.define({
@@ -17,11 +18,17 @@ export const DescribePolisUcDef = UseCaseDef.define({
   callers: ['user', 'system'],
   visible: true,
   policy: PolisPolicy.rules.canOrganize,
+  rules: [PolisRules.rules.sentByOwner],
   input: actionInput({
     polisId: PolisState.entries.uuid,
     description: PolisInputFields.description,
   }),
   output: v.object({}),
-  errors: [PolisErrors.NOT_FOUND, PolisErrors.DESCRIPTION_SAME],
+  errors: [
+    PolisErrors.NOT_FOUND,
+    PolisErrors.OWNER_APP_OTHER,
+    PolisErrors.CLOSED,
+    PolisErrors.DESCRIPTION_SAME,
+  ],
   emits: [PolisEvents.described],
 });

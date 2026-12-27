@@ -37,7 +37,7 @@ import {
 } from '@polis/domain/projects/contract';
 import { type Identified, ok, Trace, UserCaller } from 'dmg-core';
 import { ApiApp, CommandEndpoint, type OperationRecord } from 'dmg-core/app';
-import { expectOk, testAppContext, testTrace } from 'dmg-core/testing';
+import { expectOk, testAppContext } from 'dmg-core/testing';
 import { type UsersSource, users } from 'open-users/connect';
 
 /** Что модель отвечает на любую сессию. */
@@ -143,7 +143,10 @@ export class LiveService {
       module,
       { uc, input },
       caller,
-      testTrace(),
+      Trace.fromRequest({
+        requestId: crypto.randomUUID(),
+        channel: { name: 'cli' },
+      }),
     );
     return expectOk(res);
   }

@@ -18,7 +18,7 @@ export const RenamePolisUcDef = UseCaseDef.define({
   callers: ['user', 'system'],
   visible: true,
   policy: PolisPolicy.rules.canOrganize,
-  rules: [PolisRules.rules.nameFree],
+  rules: [PolisRules.rules.sentByOwner, PolisRules.rules.nameFree],
   input: actionInput({
     polisId: PolisState.entries.uuid,
     name: PolisInputFields.name,
@@ -26,6 +26,8 @@ export const RenamePolisUcDef = UseCaseDef.define({
   output: v.object({}),
   errors: [
     PolisErrors.NOT_FOUND,
+    PolisErrors.OWNER_APP_OTHER,
+    PolisErrors.CLOSED,
     PolisErrors.NAME_TAKEN,
     PolisErrors.NAME_SAME,
   ],

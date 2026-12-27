@@ -2,7 +2,7 @@ import { expect } from 'bun:test';
 import { EventMemory } from '@polis/be-app';
 import { type CreatePolis, PolisAr, PolisModuleDef } from '@polis/domain/polis';
 import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
-import { CoreErrors, ok, UserCaller } from 'dmg-core';
+import { CoreErrors, ok, Trace, UserCaller } from 'dmg-core';
 import { ModuleFacades } from 'dmg-core/app';
 import {
   expectOk,
@@ -55,6 +55,13 @@ export const BASIS_MISSING = {
 } as const;
 
 export const as = (uuid: string) => new UserCaller({ uuid });
+
+/** След действия из приложения; имя не названо — безымянное. */
+export const fromApp = (name?: string) =>
+  Trace.fromRequest({
+    requestId: crypto.randomUUID(),
+    ...(name !== undefined && { channel: { name } }),
+  });
 
 /** Стенд операций модуля: сервис людей знает Нурболата и Веру. */
 export class PolisUcStand {
@@ -156,6 +163,15 @@ export class PolisUcStand {
     expectOk(polis.accept(dana, LEADER, T0));
     this.repo.seed(polis.snapshot());
     return polis;
+  }
+
+  /** По этому id уже есть запись истории, а полиса с ним нет. */
+  async recordOf(aggregateId: string): Promise<void> {
+    const said = { no: 1, at: T0, by: LEADER, name: 'Сайт', result: 'Живёт' };
+    const payload = { ...said, managerId: VERA };
+    const name = 'projects.project.created';
+    const eventId = crypto.randomUUID();
+    await this.events.put([{ eventId, aggregateId, name, payload }]);
   }
 
   /** Отказ ничего не оставил: ни записи компании, ни события. */

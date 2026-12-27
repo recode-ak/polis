@@ -1,11 +1,13 @@
-import { actionInput, PersonVo } from '@polis/kernel';
+import { actionInput, HappenedField, PersonVo } from '@polis/kernel';
 import { allowAll, F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { GetUsersByIdsUcDef } from '../../../user/contract';
 import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
 import {
+  EnrollmentOpen,
   OwnerAppText,
+  PolisClosed,
   PolisFields,
   PolisKindText,
   PolisState,
@@ -38,7 +40,7 @@ const GET_POLIS = {
   name: 'getPolis',
   label: 'Полис',
   description:
-    'Компания, проект-полис или отдел-полис сейчас: вид, внутри кого стоит, руководитель, приложение-хозяин, описание и путь к голосу с днём, с которого действуют, члены и день, с которого у них голос и с которого они организаторы. Организаторы ведут полис наравне с руководителем, он среди них всегда. Описания или пути нет в ответе — полис их не записал. В `inside` — полисы внутри с их людьми, среди своих членов тех людей нет; вложенная компания — без людей, пока не спросили `nested`. По имени, и по прежнему, находится только компания, что стоит сама; полис внутри — по идентификатору.',
+    'Компания, проект-полис или подразделение сейчас: вид, внутри кого стоит, руководитель, приложение-хозяин, описание и путь к голосу с днём, с которого действуют, члены и день, с которого у них голос и с которого они организаторы, открыт ли набор, закрыт ли полис. Участников здесь нет: их называет getParticipants. Организаторы ведут полис наравне с руководителем, он среди них всегда. Описания или пути нет в ответе — полис их не записал. В `inside` — полисы внутри с их руководителем и людьми, среди своих членов тех людей нет; вложенная компания — без людей, пока не спросили `nested`. По имени, и по прежнему, находится только компания, что стоит сама; полис внутри — по идентификатору.',
   type: 'query',
   aggregate: PolisArDef,
   callers: ['guest', 'user', 'system'],
@@ -71,7 +73,10 @@ const GET_POLIS = {
       v.description('Описание полиса; нет — не записано'),
     ),
     ownerApp: OwnerAppText,
+    enrollmentOpen: EnrollmentOpen,
+    closed: PolisClosed,
     since: F.timestamp('регистрации'),
+    happened: HappenedField,
     leader: PersonVo,
     voicePath: v.pipe(
       v.optional(
@@ -94,6 +99,11 @@ const GET_POLIS = {
           kind: PolisKindText,
           parentId: F.uuid('полиса, внутри которого стоит'),
           ownerApp: OwnerAppText,
+          closed: PolisClosed,
+          leader: v.pipe(
+            v.optional(PersonVo),
+            v.description('Его руководитель; нет — тогда же, когда нет членов'),
+          ),
           members: v.pipe(
             v.optional(v.array(Member)),
             v.description(

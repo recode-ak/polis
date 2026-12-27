@@ -6,6 +6,7 @@ import { CompleteProjectUc } from './complete-project.uc';
 import {
   as,
   LEADER,
+  noText,
   POLIS,
   PROJECT,
   ProjectUcStand,
@@ -42,6 +43,37 @@ describe('CompleteProjectUc', () => {
     ]);
   });
 
+  it('стадий нет — со словами, что приняли; без них — отказ, ничего не записано', async () => {
+    stand.seedOther();
+    const other = { projectId: testUuid('other-project') };
+    const { payload } = expectErr(
+      await complete(LEADER, other),
+      'PROJECT_STAGES_NOT_ACCEPTED',
+    );
+    expect(payload).toEqual({ accepted: 0, total: 0 });
+    stand.expectNothingWritten();
+
+    const words = 'Сайт открыт\nи принимает заказы';
+    expectOk(await complete(LEADER, { ...other, words }));
+    const { state, closed } = stand.repo
+      .restoredOrThrow(other.projectId)
+      .details();
+    expect(state).toBe('completed');
+    expect(closed).toEqual({
+      ...{ by: LEADER, at: T1, words: { text: words, at: T1 } },
+    });
+    expect(stand.recorded().at(-1)).toMatchObject({ by: LEADER, words });
+  });
+
+  it('слова не того вида — отказ; пустые не то же, что не названные', async () => {
+    stand.seed('accepted');
+    const res = await complete(LEADER, { words: ' ' });
+    expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
+      noText('words'),
+    ]);
+    stand.expectNothingWritten();
+  });
+
   it('нет проекта — PROJECT_NOT_FOUND', async () => {
     const projectId = testUuid('missing');
     const res = await complete(LEADER, { projectId });
@@ -52,7 +84,8 @@ describe('CompleteProjectUc', () => {
     stand.seed('accepted');
     const res = await complete(VERA);
     expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
-      denyMessage: 'Это может только организатор этой компании.',
+      denyMessage:
+        'Завести дело может организатор полиса, где оно будет стоять, остальное — организатор полиса, который управляет делом. У заведённого проекта со своим полисом это его полис: нужно решать — стань организатором полиса проекта; организатор полиса уровнем выше входит в него сам, enterPolis.',
     });
     stand.expectNothingWritten();
   });

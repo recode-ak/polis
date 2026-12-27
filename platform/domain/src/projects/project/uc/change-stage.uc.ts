@@ -6,6 +6,7 @@ import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
+import { ProjectRules } from '../project.rules';
 import { ProjectState, StageFields, StageInputFields } from '../project.state';
 
 const CHANGE_STAGE = {
@@ -18,6 +19,7 @@ const CHANGE_STAGE = {
   callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canManage,
+  rules: [ProjectRules.rules.sentByPolisOwner],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     stage: StageFields.stage,
@@ -30,6 +32,7 @@ const CHANGE_STAGE = {
   errors: [
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
+    PolisErrors.OWNER_APP_OTHER,
     ProjectErrors.CLOSED,
     ProjectErrors.STAGE_NOT_FOUND,
     ProjectErrors.STAGE_WRONG_STATE,

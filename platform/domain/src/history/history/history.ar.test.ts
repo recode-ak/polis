@@ -97,6 +97,51 @@ describe('HistoryAr.list: отборы', () => {
     expect(numbers(project(), { personId: LEADER })).toEqual([]);
   });
 
+  it('принимающий: и новый, и прежний, и снятый передачей; «никого» — не человек', () => {
+    const reason = 'так';
+    const history = historyOf('project', [
+      [
+        'created',
+        1,
+        LEADER,
+        { name: 'Сайт', result: 'Есть', managerId: LEADER },
+      ],
+      ...[
+        [VERA, null],
+        [OLEG, VERA],
+        [null, OLEG],
+        [VERA, null],
+      ].map(
+        ([acceptorId, was], at): Row => [
+          ...(['acceptorAssigned', 2 + at, LEADER] as const),
+          { acceptorId, reason, was: { acceptorId: was } },
+        ],
+      ),
+      ['changed', 6, LEADER, { acceptorId: null, was: { acceptorId: VERA } }],
+      ['changed', 7, LEADER, { name: 'Портал', was: { name: 'Сайт' } }],
+    ]);
+    expect(numbers(history, { personId: VERA })).toEqual([2, 3, 5, 6]);
+    expect(numbers(history, { personId: OLEG })).toEqual([3, 4]);
+    expect(new Set(history.peopleIds())).toEqual(new Set([LEADER, VERA, OLEG]));
+  });
+
+  it('цели дали свой полис: и кто ведёт, и кто вёл, и снятый принимающий', () => {
+    const ownPolis = { polisId: testUuid('team'), name: 'Команда' };
+    const given = { ownPolis, managerId: VERA, acceptorId: null };
+    const was = { managerId: OLEG, acceptorId: LEADER };
+    const by = testUuid('marat');
+    const history = historyOf('project', [
+      ['ownPolisGiven', 1, by, { ...given, reason: 'выросла', was }],
+    ]);
+    for (const personId of [VERA, OLEG, LEADER]) {
+      expect(numbers(history, { personId })).toEqual([1]);
+    }
+    expect(numbers(history, { personId: by })).toEqual([]);
+    expect(new Set(history.peopleIds())).toEqual(
+      new Set([by, VERA, OLEG, LEADER]),
+    );
+  });
+
   it('запись приложения: находится по тому, кто в ней назван', () => {
     const excluded = { personId: VERA, basis };
     const school = historyOf('polis', [

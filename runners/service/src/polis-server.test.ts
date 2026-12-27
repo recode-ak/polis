@@ -305,6 +305,7 @@ describe('не открыто', () => {
   it.each([
     ['запись', 'polis', 'registerPolis', { name: 'Чужая' }],
     ['хозяин', 'polis', 'setOwnerApp', { ownerApp: 'u7-dev', basis: 'моё' }],
+    ['закрыть', 'polis', 'closePolis', { basis: 'Проект «Чужой» выполнен' }],
     ['передать проект', 'projects', 'transferProject', {}],
     ['открытые проекты', 'projects', 'listOpenProjects', {}],
     ['чей репозиторий', 'projects', 'findProjectsByRepos', { repos: [] }],

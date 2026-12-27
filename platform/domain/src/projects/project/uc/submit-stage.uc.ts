@@ -6,18 +6,20 @@ import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
+import { ProjectRules } from '../project.rules';
 import { ProjectState, StageFields, StageInputFields } from '../project.state';
 
 const SUBMIT_STAGE = {
   name: 'submitStage',
   label: 'Сдать стадию',
   description:
-    'Сдаёт стадию на приёмку: что готово и где посмотреть. Сдана — ещё не принята: принимает организатор компании. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
+    'Сдаёт стадию на приёмку: что готово и где посмотреть. Сдана — ещё не принята: принимает названный принимающий, а не назван — организатор управляющего полиса. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
   type: 'command',
   aggregate: ProjectArDef,
   callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canManage,
+  rules: [ProjectRules.rules.sentByPolisOwner],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     stage: StageFields.stage,
@@ -28,6 +30,7 @@ const SUBMIT_STAGE = {
   errors: [
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
+    PolisErrors.OWNER_APP_OTHER,
     ProjectErrors.CLOSED,
     ProjectErrors.STAGE_NOT_FOUND,
     ProjectErrors.STAGE_WRONG_STATE,

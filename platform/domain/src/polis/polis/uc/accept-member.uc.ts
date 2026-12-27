@@ -13,13 +13,13 @@ const ACCEPT_MEMBER = {
   name: 'acceptMember',
   label: 'Принять человека',
   description:
-    'Принимает человека в компанию, сразу с голосом или без него; основание говорит, за что. Имя, день, автор и основание видны всем и остаются в истории, даже когда человек уйдёт. Сервис людей не ответил, а раньше polis этого человека не видел, — отказ SERVICE_UNAVAILABLE, где `service` — «user»: не принят, ничего не записано, повторить можно.',
+    'Принимает человека в компанию, сразу с голосом или без него; основание говорит, за что. Был участником — период закончен с пометкой, отдельной записи об уходе нет. Имя, день, автор и основание видны всем и остаются в истории, даже когда человек уйдёт. Сервис людей не ответил, а раньше polis этого человека не видел, — отказ SERVICE_UNAVAILABLE, где `service` — «user»: не принят, ничего не записано, повторить можно.',
   type: 'command',
   aggregate: PolisArDef,
   callers: ['user', 'system'],
   visible: true,
   policy: PolisPolicy.rules.canOrganize,
-  rules: [PolisRules.rules.personKnown],
+  rules: [PolisRules.rules.sentByOwner, PolisRules.rules.personKnown],
   input: actionInput({
     polisId: PolisState.entries.uuid,
     personId: PolisFields.personId,
@@ -29,6 +29,8 @@ const ACCEPT_MEMBER = {
   output: v.object({}),
   errors: [
     PolisErrors.NOT_FOUND,
+    PolisErrors.OWNER_APP_OTHER,
+    PolisErrors.CLOSED,
     PolisErrors.PERSON_UNKNOWN,
     PolisErrors.ALREADY_MEMBER,
   ],

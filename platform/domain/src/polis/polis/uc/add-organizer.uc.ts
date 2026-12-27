@@ -5,6 +5,7 @@ import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
 import { PolisEvents } from '../polis.events';
 import { PolisPolicy } from '../polis.policy';
+import { PolisRules } from '../polis.rules';
 import { PolisFields, PolisInputFields, PolisState } from '../polis.state';
 
 export const AddOrganizerUcDef = UseCaseDef.define({
@@ -17,6 +18,7 @@ export const AddOrganizerUcDef = UseCaseDef.define({
   callers: ['user', 'system'],
   visible: true,
   policy: PolisPolicy.rules.canOrganize,
+  rules: [PolisRules.rules.sentByOwner],
   input: actionInput({
     polisId: PolisState.entries.uuid,
     personId: PolisFields.personId,
@@ -25,6 +27,8 @@ export const AddOrganizerUcDef = UseCaseDef.define({
   output: v.object({}),
   errors: [
     PolisErrors.NOT_FOUND,
+    PolisErrors.OWNER_APP_OTHER,
+    PolisErrors.CLOSED,
     PolisErrors.NOT_MEMBER,
     PolisErrors.ORGANIZER_ALREADY,
     PolisErrors.ORGANIZER_NEEDS_VOICE,

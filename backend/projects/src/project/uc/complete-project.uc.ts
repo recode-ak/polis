@@ -1,9 +1,13 @@
-import { GetPolisUcDef } from '@polis/domain/polis/contract';
+import {
+  ClosePolisUcDef,
+  GetParticipantsUcDef,
+  GetPolisUcDef,
+} from '@polis/domain/polis/contract';
 import {
   CompleteProjectUcDef,
   type ProjectsModuleDef,
 } from '@polis/domain/projects';
-import { type Caller, type Identified, ok } from 'dmg-core';
+import type { Caller, Identified } from 'dmg-core';
 import {
   type ParsedInputOf,
   type Trace,
@@ -11,14 +15,17 @@ import {
   UseCaseFromDef,
 } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
-import { type ProjectAccess, projectAccess } from '../project-access';
+import { type AcceptanceAccess, acceptanceAccess } from '../project-access';
+import { closeOwnPolis, type Within, withinOf } from '../project-closing';
 
 type Input = ParsedInputOf<typeof CompleteProjectUcDef>;
 
 export class CompleteProjectUc extends UseCaseFromDef<
   typeof CompleteProjectUcDef,
   ProjectsDeps,
-  ProjectAccess
+  AcceptanceAccess,
+  Identified,
+  Within
 > {
   constructor(deps: ProjectsDeps, module: typeof ProjectsModuleDef) {
     super(CompleteProjectUcDef, deps, module);
@@ -29,22 +36,37 @@ export class CompleteProjectUc extends UseCaseFromDef<
     caller: Caller<Identified>,
     trace: Trace,
   ) {
-    return projectAccess(this.resolve.projectRepo, projectId, (input) =>
-      // biome-ignore lint/plugin: API-07 — кто организатор компании, нужно праву
-      this.call(GetPolisUcDef, input, caller, trace),
+    return acceptanceAccess(
+      this.resolve.projectRepo,
+      projectId,
+      trace,
+      // biome-ignore lint/plugin: API-07 — кто организатор управляющего полиса, нужно праву
+      (input) => this.call(GetPolisUcDef, input, caller, trace),
+      // biome-ignore lint/plugin: API-07 — здесь ли ещё принимающий, нужно праву
+      (input) => this.call(GetParticipantsUcDef, input, caller, trace),
     );
   }
 
+  protected override async fetch(
+    { happened }: Input,
+    access: AcceptanceAccess,
+  ) {
+    return withinOf(this.resolve.projectRepo, access, happened);
+  }
+
   protected async execute(
-    _: Input,
-    { project }: ProjectAccess,
+    { words, happened }: Input,
+    { project }: AcceptanceAccess & Within,
     uow: UnitOfWork,
     caller: Caller<Identified>,
+    trace: Trace,
   ) {
     const by = this.subject(caller).uuid;
-    const res = project.complete(by, this.now());
+    const res = project.complete(by, this.now(), words, happened);
     if (!res.ok) return res;
     uow.register(project, this.resolve.projectRepo);
-    return ok({});
+    return closeOwnPolis(project, (input) =>
+      this.call(ClosePolisUcDef, input, caller, trace),
+    );
   }
 }

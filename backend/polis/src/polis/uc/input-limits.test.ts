@@ -30,12 +30,21 @@ const TEXTS: Readonly<Record<string, number>> = {
   'leavePolis.basis': LINE,
   'addOrganizer.basis': LINE,
   'removeOrganizer.basis': LINE,
+  'enterPolis.basis': LINE,
   'changeLeader.basis': BLOCK,
   'setOwnerApp.basis': LINE,
+  'addParticipant.basis': LINE,
+  'endParticipation.basis': LINE,
+  'leaveParticipation.basis': LINE,
+  'setOutcome.outcome': LINE,
+  'setOutcome.basis': LINE,
 };
 
 /** Предел зависит от записи: ставит его операция, `correct-basis.uc.test.ts`. */
 const BY_RECORD = ['correctBasis.basis'];
+
+/** Составляют «Проекты» из имени дела: длиннее имени, а человек их не вводит. */
+const BY_PROJECTS = ['closePolis.basis'];
 
 type Fields = Readonly<Record<string, v.GenericSchema>>;
 
@@ -62,7 +71,8 @@ describe('пределы длины во входе действий «Поли�
       .filter(([, schema]) => v.safeParse(schema, 'a').success)
       .map(([name]) => name);
 
-    expect(texts.sort()).toEqual([...Object.keys(TEXTS), ...BY_RECORD].sort());
+    const known = [...Object.keys(TEXTS), ...BY_RECORD, ...BY_PROJECTS];
+    expect(texts.sort()).toEqual(known.sort());
   });
 
   it.each(Object.entries(TEXTS))('%s — до %i знаков', (name, max) => {

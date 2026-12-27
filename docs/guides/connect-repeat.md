@@ -1,0 +1,72 @@
+# Повторить действие: что значит «уже так»
+
+**Назначение:** ответ на действие потерялся — как узнать, записалось ли оно, и какой отказ на повтор значит, что всё уже сделано. Сами действия и кто их может — [менять из приложения](./connect-actions.md).
+
+---
+
+## Исход неизвестен
+
+Действие ответило `SERVICE_UNAVAILABLE` — записалось оно или нет, неизвестно: приложение ждёт 5 секунд, а действие стоит в очереди до 10.
+
+1. Подожди 10 секунд, даже если чтения уже отвечают: до того действие ещё может исполниться.
+2. Повтори то же самое, с теми же id. Второй записи не будет: сделанное ответит «уже так» — по [таблице](#таблица).
+3. Прошло больше, и за это время могли действовать другие, — сначала перечитай: старый повтор [может изменить новое](#повтор-опоздал).
+
+Исключение — `acceptMember` и `addParticipant` с `service: 'user'` в отказе: не ответил сервис людей, ничего не записано.
+
+**Id придумай и сохрани до первого вызова:** `polisId` у `foundPolis`, `projectId` у `createProject`, `periodId` у участников. Без своего id повтор заведения ответит «имя занято», и чьё оно, не понять, а запоздавший уход закроет новый период того, кто вернулся.
+
+## Таблица
+
+«Никто» — действие можно послать и [без человека](./connect-actions.md#без-человека), от самого приложения-хозяина.
+
+| Операция | От кого | «Уже так» |
+|---|---|---|
+| `foundPolis` | организатор родителя | `POLIS_ID_TAKEN` |
+| `renamePolis`, `describePolis`, `setVoicePath` | организатор | `POLIS_NAME_SAME`, `POLIS_DESCRIPTION_SAME`, `POLIS_VOICE_PATH_SAME` |
+| `acceptMember` | организатор | `POLIS_ALREADY_MEMBER` |
+| `excludeMember` | организатор | `POLIS_NOT_MEMBER`; исключил сам себя — `ACCESS_DENIED`, проверь `members` в `getPolis` |
+| `grantVoice`, `revokeVoice` | организатор | `POLIS_VOICE_ALREADY`, `POLIS_VOICE_ABSENT` |
+| `addOrganizer`, `removeOrganizer` | организатор | `POLIS_ORGANIZER_ALREADY`, `POLIS_ORGANIZER_ABSENT`; снял сам себя — `ACCESS_DENIED`, проверь `organizerSince` в `members` |
+| `changeLeader` | организатор | `POLIS_LEADER_SAME` |
+| `enterPolis` | организатор родителя | `POLIS_ORGANIZER_ALREADY` |
+| `openEnrollment`, `closeEnrollment` | организатор | `POLIS_ENROLLMENT_OPEN`, `POLIS_ENROLLMENT_CLOSED` |
+| `joinPolis` | кто вступает | с `periodId` — `POLIS_PERIOD_ID_TAKEN`; без него — `POLIS_ALREADY_PARTICIPANT` |
+| `addParticipant` | организатор или никто | то же |
+| `leaveParticipation` | кто уходит | с `periodId` — `POLIS_PERIOD_ENDED`; без него — `POLIS_NOT_PARTICIPANT` |
+| `endParticipation` | организатор или никто | то же |
+| `setOutcome` | организатор или никто | `POLIS_OUTCOME_SAME` |
+| `leavePolis` | кто выходит | `ACCESS_DENIED` — как и всякому, кто не член: проверь `members` в `getPolis` |
+| `correctBasis`, `correctWords` | автор записи | `POLIS_BASIS_SAME`, `PROJECT_NOTHING_CHANGED` |
+| `createProject` | организатор полиса, где дело встанет | `PROJECT_ID_TAKEN` |
+| `giveOwnPolis` | организатор полиса, где стоит цель | `PROJECT_HAS_OWN_POLIS`, если `ownPolisId` в отказе — твой |
+| `assignManager`, `assignAcceptor` | организатор | `PROJECT_NOTHING_CHANGED` |
+| `changeProject`, `changeStage`, `moveStageDue` | организатор или руководитель дела | `PROJECT_NOTHING_CHANGED` |
+| `startStage`, `submitStage` | организатор или руководитель дела | `PROJECT_STAGE_WRONG_STATE` со `state` — `started`, `submitted` |
+| `removeStage`, `splitStage` | организатор или руководитель дела | `PROJECT_STAGE_NOT_FOUND`: прежнего номера в плане больше нет |
+| `acceptStage` | принимающий или организатор | `PROJECT_STAGE_WRONG_STATE` со `state: 'accepted'` |
+| `completeProject` | принимающий или организатор | `PROJECT_CLOSED` со `state: 'completed'` |
+| `cancelProject` | организатор | `PROJECT_CLOSED` со `state: 'stopped'` и `cancelled: true` |
+| `stopProject` | организатор | `PROJECT_CLOSED` со `state: 'stopped'` без `cancelled` |
+
+**Вслепую не повторяй** `addStage` и `returnStage`: сначала `getProject`. Повтор `addStage` заведёт вторую стадию, а повтор `returnStage` вернёт и новую сдачу.
+
+## Как читать отказ на повтор
+
+- **«Уже так» — о том, что сделано, а не о твоих словах.** Причину, день и остальные поля polis не сравнивает: то же мог сделать другой человек и по другой причине. Чьё записано — в истории.
+- **Любой другой отказ значит, что не записал ничего этот вызов,** а не первый. Между ними у человека могли забрать права — `ACCESS_DENIED`, полису назвать хозяина — `POLIS_OWNER_APP_OTHER`, дело закрыть. Прошла ли первая попытка, скажет чтение.
+- **Свой id узнаётся раньше остального:** `POLIS_ID_TAKEN`, `PROJECT_ID_TAKEN`, `POLIS_PERIOD_ID_TAKEN` и `POLIS_PERIOD_ENDED` приходят и тогда, когда имя занято, набор или сам полис закрыт. Раньше них — только право, хозяин и «человека не знает сервис людей».
+- **Похожее, но не «уже так»:**
+  - `POLIS_ENROLLMENT_CLOSED` у `joinPolis` — вступить не вышло;
+  - `POLIS_ALREADY_PARTICIPANT` при своём `periodId` — открыт другой период, например прежний уход не дошёл: сначала закончи его;
+  - `POLIS_NOT_PARTICIPANT` у `setOutcome` — человек участником не был, итог не записан;
+  - `POLIS_PERIOD_NOT_FOUND` — у этого человека такого периода нет: проверь id;
+  - `PROJECT_CLOSED` с другим `state` или `cancelled` — закрыли иначе.
+
+## Повтор опоздал
+
+Повтор пришёл через час или день, а с тех пор что-то изменили:
+
+- **Полис закрыт.** Заведение, приход и уход со своим id ответят «уже так», как в таблице. Приём, голос, организаторы, руководитель и набор — `POLIS_CLOSED`: прошла ли первая попытка, видно в `getPolis`.
+- **Итог сменили** — старый `setOutcome` вернёт прежний текст, и в закрытом полисе тоже. Так же прежнее вернут `renamePolis`, `changeLeader`, `changeProject` и любая другая правка, которую с тех пор отменили: их опоздавший повтор — новое действие. Сначала перечитай.
+- **Закрытие оборвалось** — полис может быть закрыт, а дело ещё открыто: закрой его тем же действием и с тем же `happened`, [оно дойдёт до конца](./connect-projects.md#закрыть-проект).

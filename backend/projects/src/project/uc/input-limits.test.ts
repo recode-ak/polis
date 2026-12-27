@@ -28,8 +28,12 @@ const TEXTS: Readonly<Record<string, number>> = {
   'changeProject.customer': LINE,
   'changeProject.reason': BLOCK,
   'assignManager.reason': BLOCK,
+  'assignAcceptor.reason': BLOCK,
   'stopProject.reason': BLOCK,
+  'cancelProject.reason': BLOCK,
+  'completeProject.words': BLOCK,
   'transferProject.reason': BLOCK,
+  'giveOwnPolis.reason': BLOCK,
   'addStage.name': LINE,
   'addStage.result': BLOCK,
   'addStage.check': BLOCK,
@@ -46,7 +50,9 @@ const TEXTS: Readonly<Record<string, number>> = {
   'submitStage.ready': BLOCK,
   'submitStage.where': BLOCK,
   'acceptStage.words': BLOCK,
+  'acceptStage.saidBy': LINE,
   'returnStage.words': BLOCK,
+  'returnStage.saidBy': LINE,
   'correctWords.text': BLOCK,
 };
 

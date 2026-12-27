@@ -1,30 +1,50 @@
-import { actionInput } from '@polis/kernel';
+import { actionInput, ImportedInput } from '@polis/kernel';
 import { UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
-import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
+import {
+  ClosePolisUcDef,
+  GetParticipantsUcDef,
+  GetPolisUcDef,
+  PolisErrors,
+} from '../../../polis/contract';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
-import { ProjectState } from '../project.state';
+import { ProjectRules } from '../project.rules';
+import { ProjectInputFields, ProjectState } from '../project.state';
+import { ClosingOutput } from '../project-closing';
 
 const COMPLETE_PROJECT = {
   name: 'completeProject',
   label: 'Закрыть проект выполненным',
   description:
-    'Закрывает проект насовсем, когда в плане есть стадии и приняты все; убранные и разделённые видны рядом. Открыть снова нельзя: после закрытия исправляют только слова записей. Имя остаётся за проектом. День и автор видны всем и остаются в истории.',
+    'Закрывает проект насовсем, когда приняты все стадии плана; убранные и разделённые видны рядом. Стадий в плане нет — нужны слова, что приняли, words; есть — слова по желанию. Не назвал их сразу — позже не добавить. Кончилось раньше и теперь переносят — happened: день тот же и у его полиса. Назван принимающий — закрывает только он, не назван — организатор. У проекта со своим полисом сначала закрывают всё, что внутри; с ним закрывается и полис, а его члены становятся членами полиса, где проект стоит: у кого был голос — с голосом. Открыть снова нельзя: после закрытия исправляют только слова записей. Имя остаётся за проектом. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
   type: 'command',
   aggregate: ProjectArDef,
   callers: ['user', 'system'],
   visible: true,
-  policy: ProjectPolicy.rules.canOrganize,
+  policy: ProjectPolicy.rules.canAccept,
+  rules: [
+    ProjectRules.rules.sentByPolisOwner,
+    ProjectRules.rules.polisOwnerNamed,
+    ProjectRules.rules.insideClosed,
+  ],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
+    words: v.pipe(
+      v.optional(ProjectInputFields.words),
+      v.description('Что приняли; нет — не назвали, без стадий так нельзя'),
+    ),
+    happened: v.optional(ImportedInput),
   }),
-  output: v.object({}),
+  output: ClosingOutput,
   errors: [
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
+    PolisErrors.OWNER_APP_OTHER,
+    PolisErrors.OWNER_APP_ABSENT,
+    ProjectErrors.INSIDE_OPEN,
     ProjectErrors.CLOSED,
     ProjectErrors.STAGES_NOT_ACCEPTED,
   ],
@@ -33,7 +53,7 @@ const COMPLETE_PROJECT = {
 
 export const CompleteProjectUcDef = UseCaseDef.define({
   ...COMPLETE_PROJECT,
-  calls: [GetPolisUcDef],
+  calls: [GetPolisUcDef, GetParticipantsUcDef, ClosePolisUcDef],
 });
 
 /** Та же операция в договоре для других приложений: соседей он не знает. */

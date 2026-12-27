@@ -1,13 +1,20 @@
 import { expect } from 'bun:test';
 import { EventMemory } from '@polis/be-app';
-import { GetPolisUcDef, PolisModuleDef } from '@polis/domain/polis/contract';
+import {
+  ClosePolisUcDef,
+  GetParticipantsUcDef,
+  GetPolisUcDef,
+  PolisModuleDef,
+} from '@polis/domain/polis/contract';
 import { ProjectAr, ProjectsModuleDef } from '@polis/domain/projects';
 import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
 import {
   CoreErrors,
   type DomainError,
+  type OutputOf,
   ok,
   type Result,
+  Trace,
   UserCaller,
 } from 'dmg-core';
 import { ModuleFacades } from 'dmg-core/app';
@@ -29,8 +36,12 @@ export const OLEG = testUuid('oleg');
 export const MARAT = testUuid('marat');
 /** В компании не состоит. */
 export const ALIEN = testUuid('stranger');
+/** В членах не состоит: участница полиса, которую называют принимающей. */
+export const GULNARA = testUuid('gulnara');
 export const POLIS = testUuid('polis');
 export const PROJECT = testUuid('project');
+/** Полис-проект внутри компании: команда, которая сама ведёт своё дело. */
+export const TEAM = testUuid('team');
 export const T0 = Date.UTC(2026, 11, 23);
 export const T1 = Date.UTC(2027, 1, 1);
 
@@ -38,6 +49,7 @@ const NAMES: Readonly<Record<string, string>> = {
   [LEADER]: 'Нурболат',
   [VERA]: 'Вера',
   [OLEG]: 'Олег',
+  [GULNARA]: 'Гульнара',
 };
 
 /** Ответ полю текста, где пусто. */
@@ -54,16 +66,30 @@ export const oneLine = (path: string) => ({
 
 export const as = (uuid: string) => new UserCaller({ uuid });
 
+/** След действия из приложения; имя не названо — безымянное. */
+export const fromApp = (name?: string) =>
+  Trace.fromRequest({
+    requestId: crypto.randomUUID(),
+    ...(name !== undefined && { channel: { name } }),
+  });
+
+type Inside = OutputOf<typeof GetPolisUcDef>['inside'][number];
+
 /** Ответ «Полиса» о полисе: кто в нём член и кто из них организатор. */
 export const polisAnswer = (
-  polis: { readonly polisId: string; readonly name: string },
+  polis: {
+    readonly polisId: string;
+    readonly name: string;
+    readonly ownerApp?: string;
+  },
   members: readonly string[],
   organizers: readonly string[],
+  inside: readonly Inside[] = [],
 ) =>
   ok({
     ...polis,
     kind: 'company',
-    inside: [],
+    inside: [...inside],
     since: T0,
     leader: { personId: LEADER },
     members: members.map((personId) => ({
@@ -88,6 +114,8 @@ export class ProjectUcStand {
   readonly events = new EventMemory();
   readonly polis = new StubFacade(PolisModuleDef);
   readonly users = new StubFacade(UserModuleDef);
+  /** Приложения-хозяева: полис → имя; полиса здесь нет — хозяин не назван. */
+  owners: Readonly<Record<string, string>> = {};
   readonly ctx = testAppContext({ at: T1 });
   readonly deps: ProjectsDeps = {
     app: this.ctx.app,
@@ -119,14 +147,86 @@ export class ProjectUcStand {
   members(...ids: string[]): void {
     const polis = { polisId: POLIS, name: 'u7-dev' };
     this.polis.answer(GetPolisUcDef, () =>
-      polisAnswer(polis, ids, [LEADER, MARAT]),
+      polisAnswer(this.owned(polis), ids, [LEADER, MARAT]),
     );
+  }
+
+  /**
+   * Нынешние участники полисов; о неназванном полисе — никого. Пока не сказано,
+   * вопрос об участниках — ошибка: без принимающего его не задают.
+   */
+  participants(of: Readonly<Record<string, readonly string[]>>): void {
+    const came = { at: T0, how: 'added' };
+    this.polis.answer(GetParticipantsUcDef, ({ polisId }) =>
+      ok({
+        participants: (of[polisId] ?? []).map((personId) => ({
+          person: { personId },
+          periods: [{ periodId: testUuid(personId), came }],
+        })),
+      }),
+    );
+  }
+
+  /**
+   * Внутри компании стоит полис-проект: ведёт его Вера, второй организатор —
+   * посторонний для компании, Олег — просто член. `own` — что ещё о ней скажет
+   * «Полис», если не это.
+   */
+  team(
+    leaderId = VERA,
+    kind = 'project',
+    parentId = POLIS,
+    own: {
+      readonly organizers?: readonly string[];
+      readonly inside?: readonly Inside[];
+      readonly closed?: OutputOf<typeof GetPolisUcDef>['closed'];
+    } = {},
+  ): void {
+    // Закрывается без переходов; кто перешёл — отвечает тест закрытия.
+    this.polis.answer(ClosePolisUcDef, () => ok({ moved: [] }));
+    const head = { polisId: TEAM, name: 'Команда' };
+    const leader = { personId: leaderId, name: 'Ведущая' };
+    const { organizers = [VERA, ALIEN] } = own;
+    const people = [...organizers, OLEG];
+    const { members } = polisAnswer(head, people, organizers).value;
+    // Соседняя команда — первой: своего ищут по id, а не берут, что попалось.
+    const next = { polisId: testUuid('next-team'), name: 'Соседи' };
+    const inside = [
+      {
+        ...next,
+        kind: 'project',
+        parentId: POLIS,
+        leader: { personId: MARAT },
+        members: polisAnswer(next, [MARAT], [MARAT]).value.members,
+      },
+      { ...head, kind, parentId, leader, members },
+    ];
+    this.polis.answer(GetPolisUcDef, (input) => {
+      const polisId = 'polisId' in input ? input.polisId : undefined;
+      if (polisId === TEAM) {
+        const { inside, closed } = own;
+        const answer = polisAnswer(
+          this.owned(head),
+          people,
+          organizers,
+          inside,
+        );
+        return ok({ ...answer.value, closed });
+      }
+      const company = { polisId: POLIS, name: 'u7-dev' };
+      const all = [LEADER, VERA, OLEG, MARAT];
+      return polisAnswer(this.owned(company), all, [LEADER, MARAT], inside);
+    });
+  }
+
+  private owned<P extends { readonly polisId: string }>(polis: P) {
+    return { ...polis, ownerApp: this.owners[polis.polisId] };
   }
 
   /** Проект Веры с одной стадией в названном состоянии — записан раньше. */
   seed(
     state: Reached = 'next',
-    extra: { customer?: string } = {},
+    extra: { customer?: string; ownPolisId?: string } = {},
     basis: 'customer' | 'own' = 'own',
   ): ProjectAr {
     const input = {
@@ -155,7 +255,13 @@ export class ProjectUcStand {
 
   /** Другой проект; `acts` — что с ним успели сделать. */
   seedOther(
-    input: { uuid?: string; polisId?: string; name?: string; at?: number } = {},
+    input: {
+      uuid?: string;
+      polisId?: string;
+      ownPolisId?: string;
+      name?: string;
+      at?: number;
+    } = {},
     ...acts: readonly Act[]
   ): ProjectAr {
     const { at = T0, ...said } = input;
@@ -171,6 +277,15 @@ export class ProjectUcStand {
     for (const act of acts) expectOk(act(project));
     this.repo.seed(project.snapshot());
     return project;
+  }
+
+  /** По этому id уже есть запись истории, а проекта с ним нет. */
+  async recordOf(aggregateId: string): Promise<void> {
+    const basis = 'делаем приложения';
+    const payload = { no: 1, at: T0, by: LEADER, personId: LEADER, basis };
+    const name = 'polis.polis.registered';
+    const eventId = crypto.randomUUID();
+    await this.events.put([{ eventId, aggregateId, name, payload }]);
   }
 
   /** Меняет записанный проект так, будто это было раньше. */

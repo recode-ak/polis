@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { ProjectsModuleDef } from '@polis/domain/projects';
+import { AcceptStageUcDef, ProjectsModuleDef } from '@polis/domain/projects';
 import { expectErr, expectOk, TEST_TRACE } from 'dmg-core/testing';
 import { createProjectsModule } from '../../projects.module';
 import {
@@ -9,6 +9,7 @@ import {
   POLIS,
   PROJECT,
   ProjectUcStand,
+  TEAM,
   VERA,
 } from './project-uc.fixture';
 
@@ -27,9 +28,12 @@ const INPUTS: Readonly<Record<string, readonly [Reached, object]>> = {
     'next',
     { polisId: POLIS, name: 'Сайт', result: 'Работает', managerId: VERA },
   ],
+  giveOwnPolis: ['next', { projectId: PROJECT, ownPolisId: TEAM, reason }],
   assignManager: ['next', { projectId: PROJECT, managerId: OLEG, reason }],
+  assignAcceptor: ['next', { projectId: PROJECT, acceptorId: MARAT, reason }],
   completeProject: ['accepted', { projectId: PROJECT }],
   stopProject: ['next', { projectId: PROJECT, reason }],
+  cancelProject: ['next', { projectId: PROJECT, reason }],
   acceptStage: ['submitted', { ...first, words: 'Да', basis: 'own' }],
   returnStage: ['submitted', { ...first, words: 'Нет цен' }],
   changeProject: ['next', { projectId: PROJECT, name: 'Полис', reason }],
@@ -46,21 +50,30 @@ const INPUTS: Readonly<Record<string, readonly [Reached, object]>> = {
 };
 
 const DENIED: Readonly<Record<string, string>> = {
-  canOrganize: 'Это может только организатор этой компании.',
+  canOrganize:
+    'Завести дело может организатор полиса, где оно будет стоять, остальное — организатор полиса, который управляет делом. У заведённого проекта со своим полисом это его полис: нужно решать — стань организатором полиса проекта; организатор полиса уровнем выше входит в него сам, enterPolis.',
   canManage:
-    'Это может только организатор этой компании или руководитель проекта.',
+    'Это может только организатор полиса, который управляет делом, или руководитель проекта. У проекта со своим полисом это его полис: нужно решать — стань организатором полиса проекта.',
 };
 
 /** Из описаний модуля: новое действие без входа выше не пройдёт. */
-const ACTIONS = ProjectsModuleDef.useCases.flatMap(({ name, policy }) =>
-  'name' in policy && policy.name in DENIED
-    ? [{ uc: String(name), rule: policy.name }]
-    : [],
-);
+const ACTIONS = ProjectsModuleDef.useCases.flatMap(({ name, policy }) => {
+  // `canAccept` — три правила подряд, имени у него нет; пока принимающий не
+  // назван, отвечает первое — право организатора. Названный — `acceptor.test`.
+  const rule =
+    policy === AcceptStageUcDef.policy
+      ? 'canOrganize'
+      : 'name' in policy
+        ? policy.name
+        : '';
+  return rule in DENIED ? [{ uc: String(name), rule }] : [];
+});
 
 let stand: ProjectUcStand;
 beforeEach(() => {
   stand = new ProjectUcStand();
+  stand.participants({});
+  stand.team();
 });
 
 const act = (uc: string, by: string) => {

@@ -78,7 +78,8 @@ describe('ReturnStageUc', () => {
     stand.seed('submitted');
     const res = await giveBack(VERA);
     expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
-      denyMessage: 'Это может только организатор этой компании.',
+      denyMessage:
+        'Завести дело может организатор полиса, где оно будет стоять, остальное — организатор полиса, который управляет делом. У заведённого проекта со своим полисом это его полис: нужно решать — стань организатором полиса проекта; организатор полиса уровнем выше входит в него сам, enterPolis.',
     });
     stand.expectNothingWritten();
   });

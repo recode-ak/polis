@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { IssueText } from 'dmg-core';
 import * as v from 'valibot';
-import { APPS, AppName } from './app-name';
+import { APPS, AppName, isLedFrom } from './app-name';
 
 describe('AppName: приложения', () => {
   it('четыре приложения, у каждого имя и подпись', () => {
@@ -27,4 +27,16 @@ describe('AppName: приложения', () => {
       ]);
     },
   );
+});
+
+describe('isLedFrom: из какого приложения меняют полис, который ведёт open-school', () => {
+  it.each([
+    ['это хозяин', 'open-school', true],
+    ['команда polis', 'cli', true],
+    ['другое приложение', 'u7-dev', false],
+    ['похожее имя', 'Open-School', false],
+    ['приложение себя не назвало', undefined, false],
+  ])('%s', (_, app, led) => {
+    expect(isLedFrom('open-school', app)).toBe(led);
+  });
 });

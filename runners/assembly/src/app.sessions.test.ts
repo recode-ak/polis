@@ -28,6 +28,7 @@ let now: number;
 let app: App;
 let logger: MemoryLogger;
 let projectId: string;
+let polisId: string;
 let model: Bun.Server<undefined>;
 
 const newApp = () =>
@@ -62,11 +63,11 @@ beforeEach(async () => {
     },
   });
   app = newApp();
-  const { polisId } = await act('polis', 'registerPolis', {
+  ({ polisId = '' } = await act('polis', 'registerPolis', {
     name: 'u7',
     leaderId: ANN,
     basis: 'так решили',
-  });
+  }));
   const plan = { polisId, name: 'polis', result: 'Есть', managerId: ANN };
   ({ projectId = '' } = await act('projects', 'createProject', plan));
 });
@@ -250,6 +251,31 @@ describe('приём любой сессии', () => {
     expect(turns.map(({ reply, answers }) => [reply?.text, answers])).toEqual([
       ['начни', ['первое', 'последнее']],
     ]);
+  });
+
+  it('цель стала проектом посреди сессии — она продолжается, записи у того же дела', async () => {
+    const client = new Client('s-1');
+    await client.send(human(0, 'почини вход') + agent(1, 'начал'));
+    const team = {
+      ...{ parentId: polisId, kind: 'project', name: 'Команда' },
+      ...{ leaderId: ANN, basis: 'так решили' },
+    };
+    const own = await act('polis', 'foundPolis', team);
+    const given = { projectId, ownPolisId: own.polisId, reason: 'выросла' };
+    await act('projects', 'giveOwnPolis', given);
+
+    await client.send(agent(2, 'кончил') + human(3, 'спасибо'));
+    now += 30 * MINUTE;
+    await app.runJobs();
+
+    expect(await works()).toMatchObject([
+      { startedAt: START, endedAt: START + 2 * MINUTE },
+    ]);
+    await client.send(human(40, 'ещё меню') + agent(41, 'готово'));
+    await client.send(human(42, 'всё'));
+    now += 60 * MINUTE;
+    await app.runJobs();
+    expect(await works()).toHaveLength(2);
   });
 
   it('одни пустые напоминания: движение не сдвинуто, через 15 минут ход закрыт', async () => {

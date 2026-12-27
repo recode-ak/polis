@@ -32,7 +32,7 @@ const polis = (
 // Порядок хранилища намеренно не по дню и не по ветви.
 const branch = new PolisBranch([
   polis('отдел дочерней', 7, 'department', 'дочерняя'),
-  polis('группа', 6, 'department', 'отдел'),
+  polis('группа', 6, 'project', 'отдел'),
   polis('школа', 5, 'project'),
   polis('дочерняя', 4, 'company'),
   polis('отдел', 3, 'department'),
@@ -71,9 +71,11 @@ describe('PolisBranch.inside', () => {
       {
         polisId: testUuid('группа'),
         name: 'группа',
-        kind: 'department',
+        kind: 'project',
         parentId: testUuid('отдел'),
         ownerApp: undefined,
+        closed: undefined,
+        leaderId: VERA,
         members: [
           {
             ...{ personId: VERA, since: 6, voice: true },
@@ -89,8 +91,8 @@ describe('PolisBranch.inside', () => {
       polis('корень', 0, undefined, undefined, 'polis'),
       polis('дочерняя', 1, 'company', 'корень', 'open-school'),
       polis('отдел', 2, 'department', 'корень', 'u7-dev'),
-      polis('группа', 3, 'department', 'отдел'),
-      polis('звено', 4, 'department', 'отдел', 'open-school'),
+      polis('группа', 3, 'project', 'отдел'),
+      polis('звено', 4, 'project', 'отдел', 'open-school'),
     ]);
 
     const said = owned.inside(testUuid('корень'), false);
@@ -101,6 +103,16 @@ describe('PolisBranch.inside', () => {
       ['группа', undefined],
       ['звено', 'open-school'],
     ]);
+  });
+
+  it('закрытый — в той же ветви, с днём и основанием; и без людей', () => {
+    const [root, inner] = [polis('корень', 0), polis('дочерняя', 1, 'company')];
+    expectOk(inner.close('Проект «Заказ» выполнен', VERA, 5));
+    const [seen] = new PolisBranch([root, inner]).inside(root.uuid, false);
+    expect(seen).toMatchObject({
+      name: 'дочерняя',
+      closed: { at: 5, basis: 'Проект «Заказ» выполнен' },
+    });
   });
 
   it('спросили саму вложенную компанию — её ветвь видна и без «с вложенными»', () => {

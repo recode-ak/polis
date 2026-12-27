@@ -1,12 +1,24 @@
 import { describe, expect, it } from 'bun:test';
 import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
-import { Company } from './company';
+import { Acceptors, Company } from './company';
 import { ProjectAr } from './project.ar';
 import { ProjectRules } from './project.rules';
 
 const VERA = testUuid('vera');
 const OLEG = testUuid('oleg');
-const { managerIsMember, nameFree } = ProjectRules.rules;
+const {
+  acceptorIsHere,
+  idFree,
+  insideClosed,
+  managerIsMember,
+  nameFree,
+  noOwnPolis,
+  ownPolisFree,
+  ownPolisHere,
+  ownPolisIsProject,
+  polisOpen,
+  sentByPolisOwner,
+} = ProjectRules.rules;
 
 const project = (name: string) =>
   expectOk(
@@ -65,11 +77,220 @@ describe('ProjectRules.managerIsMember', () => {
     expectOk(managerIsMember.check({ managerId: VERA, company }));
   });
 
+  it('руководителя не называли: его даёт свой полис — сверять некого', () => {
+    expectOk(managerIsMember.check({ managerId: undefined, company }));
+  });
+
   it('не член — PROJECT_MANAGER_NOT_MEMBER', () => {
     const res = managerIsMember.check({ managerId: OLEG, company });
 
     expect(expectErr(res, 'PROJECT_MANAGER_NOT_MEMBER').payload).toEqual({
       managerId: OLEG,
     });
+  });
+});
+
+const POLIS = testUuid('polis');
+const TEAM = testUuid('team');
+/** Проект со своим полисом. */
+const owning = expectOk(
+  ProjectAr.create(
+    {
+      ...{ uuid: testUuid('deal'), polisId: POLIS, ownPolisId: TEAM },
+      ...{ name: 'Заказ', result: 'Работает', managerId: VERA },
+    },
+    VERA,
+    0,
+  ),
+);
+
+describe('ProjectRules.idFree', () => {
+  it('id не занят — можно', () => {
+    const free = { same: undefined, recorded: false };
+    expectOk(idFree.check({ ...free, projectId: undefined }));
+    expectOk(idFree.check({ ...free, projectId: testUuid('deal') }));
+  });
+
+  it('проект с таким id есть — PROJECT_ID_TAKEN', () => {
+    const projectId = owning.uuid;
+    const res = idFree.check({ projectId, same: owning, recorded: false });
+    const { payload } = expectErr(res, 'PROJECT_ID_TAKEN');
+    expect(payload).toEqual({ projectId });
+  });
+
+  it('проекта с таким id нет, а записи есть — PROJECT_ID_TAKEN', () => {
+    const projectId = POLIS;
+    const res = idFree.check({ projectId, same: undefined, recorded: true });
+    const { payload } = expectErr(res, 'PROJECT_ID_TAKEN');
+    expect(payload).toEqual({ projectId });
+  });
+});
+
+describe('ProjectRules: свой полис проекта', () => {
+  const team = { polisId: TEAM, parentId: POLIS, kind: 'project' };
+  const ctx = {
+    ...{ polisId: POLIS, ownPolisId: TEAM as string | undefined },
+    ...{ inside: [team], others: [project('open-polis')] },
+  };
+
+  it('полис-проект стоит там же, где дело, и свободен — можно; не назван — тоже', () => {
+    const goal = { ...ctx, ownPolisId: undefined };
+    for (const said of [ctx, goal, { ...goal, inside: [], others: [owning] }]) {
+      expectOk(ownPolisHere.check(said));
+      expectOk(ownPolisIsProject.check(said));
+      expectOk(ownPolisFree.check(said));
+    }
+  });
+
+  it.each([
+    ['подразделение', 'department'],
+    ['компания', 'company'],
+  ])('%s — PROJECT_OWN_POLIS_WRONG_KIND', (_, kind) => {
+    const res = ownPolisIsProject.check({
+      ...ctx,
+      inside: [
+        { ...team, polisId: testUuid('other') },
+        { ...team, kind },
+      ],
+    });
+    const { payload } = expectErr(res, 'PROJECT_OWN_POLIS_WRONG_KIND');
+    expect(payload).toEqual({ ownPolisId: TEAM });
+  });
+
+  it.each([
+    ['полиса внутри нет', []],
+    ['стоит глубже', [{ ...team, parentId: testUuid('school') }]],
+    ['внутри стоит другой', [{ ...team, polisId: testUuid('other') }]],
+  ])('%s — PROJECT_OWN_POLIS_WRONG_PLACE', (_, inside) => {
+    const res = ownPolisHere.check({ ...ctx, inside });
+    const { payload } = expectErr(res, 'PROJECT_OWN_POLIS_WRONG_PLACE');
+    expect(payload).toEqual({ ownPolisId: TEAM });
+  });
+
+  it('у полиса уже есть проект — PROJECT_OWN_POLIS_BUSY называет его', () => {
+    const others = [project('open-polis'), owning];
+    const res = ownPolisFree.check({ ...ctx, others });
+    const { payload } = expectErr(res, 'PROJECT_OWN_POLIS_BUSY');
+    expect(payload).toEqual({ projectId: owning.uuid });
+  });
+});
+
+describe('ProjectRules.noOwnPolis', () => {
+  it('цель — можно; проект со своим полисом — PROJECT_HAS_OWN_POLIS', () => {
+    expectOk(noOwnPolis.check({ project: project('open-polis') }));
+    const res = noOwnPolis.check({ project: owning });
+    const { payload } = expectErr(res, 'PROJECT_HAS_OWN_POLIS');
+    expect(payload).toEqual({ ownPolisId: TEAM });
+  });
+});
+
+describe('ProjectRules.acceptorIsHere', () => {
+  const GULNARA = testUuid('gulnara');
+  const DANA = testUuid('dana');
+  const LEADER = testUuid('nurbolat');
+  const company = new Company({
+    members: [
+      {
+        person: { personId: LEADER },
+        since: 0,
+        voice: true,
+        organizerSince: 0,
+      },
+      { person: { personId: OLEG }, since: 0, voice: true },
+    ],
+  });
+  const acceptors = new Acceptors(company, [
+    { person: { personId: GULNARA }, periods: [{ gone: {} }, {}] },
+    { person: { personId: DANA }, periods: [{ gone: {} }] },
+    { person: { personId: VERA }, periods: [] },
+  ]);
+
+  it('организатор, нынешний участник — можно; снять — всегда', () => {
+    for (const acceptorId of [LEADER, GULNARA, null]) {
+      expectOk(acceptorIsHere.check({ acceptorId, acceptors }));
+    }
+  });
+
+  it('член без группы, ушедший, без периодов и посторонний — PROJECT_ACCEPTOR_NOT_IN_POLIS', () => {
+    for (const acceptorId of [OLEG, DANA, VERA, testUuid('stranger')]) {
+      const { payload } = expectErr(
+        acceptorIsHere.check({ acceptorId, acceptors }),
+        'PROJECT_ACCEPTOR_NOT_IN_POLIS',
+      );
+      expect(payload).toEqual({ acceptorId });
+    }
+  });
+});
+
+describe('ProjectRules.polisOpen', () => {
+  const people = { members: [] };
+
+  it('открыт — можно; закрыт — POLIS_CLOSED', () => {
+    expectOk(polisOpen.check({ company: new Company(people) }));
+    const closed = { at: 0, basis: 'Проект «Заказ» выполнен' };
+    const company = new Company({ ...people, closed });
+    expectErr(polisOpen.check({ company }), 'POLIS_CLOSED');
+  });
+});
+
+describe('ProjectRules.insideClosed', () => {
+  const inside = (name: string, closed?: { at: number; basis: string }) => ({
+    ...{ polisId: testUuid(name), name, parentId: TEAM, closed },
+  });
+  const over = { at: 0, basis: 'так' };
+
+  it('внутри пусто, закрыто или стоит глубже — можно', () => {
+    const stopped = project('Касса');
+    expectOk(stopped.stop('так', VERA, 1));
+    const deep = { ...inside('Глубже'), parentId: testUuid('Школа') };
+    for (const ctx of [
+      { inside: [], within: [] },
+      { inside: [inside('Школа', over), deep], within: [stopped] },
+    ]) {
+      expectOk(insideClosed.check({ project: owning, ...ctx }));
+    }
+  });
+
+  it('у цели не спрашивают: что внутри её полиса, её не держит', () => {
+    const goal = project('Сайт');
+    const ctx = { inside: [inside('Школа')], within: [project('Касса')] };
+    expectOk(insideClosed.check({ project: goal, ...ctx }));
+  });
+
+  it('полис назван, только если открытого дела у него нет', () => {
+    const shop = { polisId: owning.ownPolisId ?? '', name: 'Заказ' };
+    const ctx = {
+      project: owning,
+      inside: [{ ...inside('Школа'), ...shop }, inside('Без дела')],
+      within: [owning],
+    };
+    const { payload } = expectErr(
+      insideClosed.check(ctx),
+      'PROJECT_INSIDE_OPEN',
+    );
+    expect(payload).toEqual({
+      projects: [{ projectId: owning.uuid, name: 'Заказ' }],
+      polises: [{ polisId: testUuid('Без дела'), name: 'Без дела' }],
+    });
+  });
+});
+
+describe('ProjectRules.sentByPolisOwner', () => {
+  const ownerApp = 'open-school';
+
+  it('хозяин не назван, пишет он сам или команда polis — можно', () => {
+    expectOk(sentByPolisOwner.check({ sender: {} }));
+    expectOk(sentByPolisOwner.check({ sender: { app: 'shop' } }));
+    expectOk(sentByPolisOwner.check({ sender: { ownerApp, app: ownerApp } }));
+    expectOk(sentByPolisOwner.check({ sender: { ownerApp, app: 'cli' } }));
+  });
+
+  it('другое приложение и безымянное — POLIS_OWNER_APP_OTHER', () => {
+    for (const sender of [{ ownerApp, app: 'shop' }, { ownerApp }]) {
+      const res = sentByPolisOwner.check({ sender });
+      expect(expectErr(res, 'POLIS_OWNER_APP_OTHER').payload).toEqual({
+        ownerApp,
+      });
+    }
   });
 });

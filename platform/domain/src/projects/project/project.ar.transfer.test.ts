@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
+import { Acceptors, Company } from './company';
 import type { ProjectAr } from './project.ar';
 import {
   allAccepted,
@@ -21,8 +22,21 @@ const GIS = { polisId: testUuid('gis-expert'), name: 'gis-expert' };
 const U7 = { polisId: POLIS, name: 'u7-dev' };
 const reason = 'Делает его\nуже gis-expert';
 
-const transfer = (project: ProjectAr, polis = GIS, fromName = U7.name) =>
-  project.transfer({ polis, fromName, reason }, OLEG, T4);
+const GULNARA = testUuid('gulnara');
+
+/** Кто в новом полисе вправе принимать. */
+const acceptors = (...ids: string[]) =>
+  new Acceptors(
+    new Company({ members: [] }),
+    ids.map((personId) => ({ person: { personId }, periods: [{}] })),
+  );
+
+const transfer = (
+  project: ProjectAr,
+  polis = GIS,
+  fromName = U7.name,
+  of = acceptors(),
+) => project.transfer({ polis, fromName, reason, acceptors: of }, OLEG, T4);
 
 describe('ProjectAr.transfer', () => {
   it('новый полис; в записи — причина, автор, день, куда и откуда', () => {
@@ -101,6 +115,34 @@ describe('ProjectAr.transfer', () => {
       expect(project.polisId).toBe(POLIS);
       expectUntouched(project, records);
     }
+  });
+
+  it('принимающего в новом полисе нет — снят той же записью, и видно, кто был', () => {
+    const project = create();
+    const named = { acceptorId: GULNARA, reason };
+    expectOk(project.assignAcceptor(named, LEADER, T1));
+
+    expectOk(transfer(project, GIS, U7.name, acceptors(OLEG)));
+
+    expect(project.acceptorId).toBeUndefined();
+    expect(lastRecord(project)).toEqual({
+      ...{ kind: 'changed', no: 3, at: T4, by: OLEG, reason, polis: GIS },
+      ...{ acceptorId: null, was: { polis: U7, acceptorId: GULNARA } },
+    });
+  });
+
+  it('принимающий есть и в новом полисе — остался, запись о нём молчит', () => {
+    const project = create();
+    const named = { acceptorId: GULNARA, reason };
+    expectOk(project.assignAcceptor(named, LEADER, T1));
+
+    expectOk(transfer(project, GIS, U7.name, acceptors(OLEG, GULNARA)));
+
+    expect(project.acceptorId).toBe(GULNARA);
+    expect(lastRecord(project)).toEqual({
+      ...{ kind: 'changed', no: 3, at: T4, by: OLEG, reason },
+      ...{ polis: GIS, was: { polis: U7 } },
+    });
   });
 
   it('правка проекта полиса не называет', () => {

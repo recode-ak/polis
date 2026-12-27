@@ -14,7 +14,10 @@ const was = <E extends v.ObjectEntries>(entries: E) =>
   v.pipe(v.object(entries), v.description('Что было до этой записи'));
 
 /** Поля события, где лежит uuid человека: в ответе вместо них — человек. */
-const PEOPLE = ['by', 'personId', 'previousLeaderId', 'managerId'] as const;
+const PEOPLE = [
+  ...(['by', 'personId', 'previousLeaderId'] as const),
+  ...(['managerId', 'acceptorId'] as const),
+] as const;
 type PeopleField = (typeof PEOPLE)[number];
 
 /**
@@ -71,6 +74,10 @@ const PolisRecordVo = v.variant('kind', [
     person: about,
     basis,
   }),
+  record('entered', PolisEvents.entered, {
+    person: person('Кто вошёл, он же автор'),
+    basis,
+  }),
   record('organizerRemoved', PolisEvents.organizerRemoved, {
     person: about,
     basis,
@@ -84,12 +91,38 @@ const PolisRecordVo = v.variant('kind', [
     ),
   }),
   record('ownerAppSet', PolisEvents.ownerAppSet, { basis }),
+  record('enrollmentOpened', PolisEvents.enrollmentOpened, {}),
+  record('enrollmentClosed', PolisEvents.enrollmentClosed, {}),
+  record('participantJoined', PolisEvents.participantJoined, {
+    person: person('Кто вступил, он же автор'),
+  }),
+  record('participantAdded', PolisEvents.participantAdded, {
+    person: about,
+    basis: ifSaid(basis, 'Причина; нет — не назвали'),
+  }),
+  record('participantLeft', PolisEvents.participantLeft, {
+    person: person('Кто ушёл, он же автор'),
+    basis: ifSaid(basis, 'Причина; нет — ушёл, не назвав её'),
+  }),
+  record('participationEnded', PolisEvents.participationEnded, {
+    person: about,
+    basis: ifSaid(basis, 'Причина; нет — период перенесли без неё'),
+  }),
+  record('outcomeSet', PolisEvents.outcomeSet, {
+    person: about,
+    basis: ifSaid(basis, 'Причина; нет — не назвали'),
+  }),
+  record('closed', PolisEvents.closed, { basis }),
+  record('moved', PolisEvents.moved, { person: about, basis }),
   record('wordsCorrected', PolisEvents.wordsCorrected, {}),
 ]);
 
 const reason = wordsVo(ProjectEvents.stopped.payload.entries.reason, 'Причина');
 /** У правок проекта, стадии и срока её может не быть. */
 const changeReason = ifSaid(reason, 'Причина; нет — причину не назвали');
+/** Что было до правки или передачи; о принимающем — человек, а не uuid. */
+const { acceptorId: _, ...changedWas } =
+  ProjectEvents.changed.payload.entries.was.entries;
 const { ready, where } = ProjectEvents.stageSubmitted.payload.entries;
 
 /** Записи проекта. */
@@ -97,11 +130,46 @@ const ProjectRecordVo = v.variant('kind', [
   record('created', ProjectEvents.created, {
     manager: person('Кого поставили вести проект'),
   }),
-  record('changed', ProjectEvents.changed, { reason: changeReason }),
+  record('changed', ProjectEvents.changed, {
+    reason: changeReason,
+    acceptor: ifSaid(
+      v.null(),
+      'null — передача сняла принимающего; нет поля — о нём запись не говорит',
+    ),
+    was: was({
+      ...changedWas,
+      acceptor: ifSaid(PersonVo, 'Кто принимал до передачи и не остался'),
+    }),
+  }),
   record('managerAssigned', ProjectEvents.managerAssigned, {
     manager: person('Кто теперь ведёт проект'),
     reason,
     was: was({ manager: person('Кто вёл проект раньше') }),
+  }),
+  record('ownPolisGiven', ProjectEvents.ownPolisGiven, {
+    manager: person('Руководитель полиса на тот день: он ведёт проект'),
+    acceptor: ifSaid(
+      v.null(),
+      'null — принимающий снят; нет поля — о нём запись не говорит',
+    ),
+    reason,
+    was: was({
+      manager: person('Кто вёл цель'),
+      acceptor: ifSaid(PersonVo, 'Кто принимал и не остался'),
+    }),
+  }),
+  record('acceptorAssigned', ProjectEvents.acceptorAssigned, {
+    acceptor: v.pipe(
+      v.nullable(PersonVo),
+      v.description('Кто теперь принимает; null — сняли'),
+    ),
+    reason,
+    was: was({
+      acceptor: v.pipe(
+        v.nullable(PersonVo),
+        v.description('Кто принимал раньше; null — не был назван'),
+      ),
+    }),
   }),
   record('stageAdded', ProjectEvents.stageAdded, {}),
   record('stageChanged', ProjectEvents.stageChanged, { reason: changeReason }),
@@ -127,7 +195,15 @@ const ProjectRecordVo = v.variant('kind', [
       'Что доделать',
     ),
   }),
-  record('completed', ProjectEvents.completed, {}),
+  record('completed', ProjectEvents.completed, {
+    words: ifSaid(
+      wordsVo(
+        ProjectEvents.completed.payload.entries.words.wrapped,
+        'Что приняли',
+      ),
+      'Что приняли, закрывая выполненным; нет — не назвали',
+    ),
+  }),
   record('stopped', ProjectEvents.stopped, { reason }),
   record('wordsCorrected', ProjectEvents.wordsCorrected, {}),
 ]);

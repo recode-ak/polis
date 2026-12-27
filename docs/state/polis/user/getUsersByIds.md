@@ -9,7 +9,7 @@
 ## Связи
 
 - → Работает с агрегатом: [Пользователь](user.md) (внешний модуль)
-- ← Вызывает UC: [История](../history/getHistory.md), [Что сделано по проекту](../labor/getProjectWork.md), [Запись работы](../labor/getWork.md), [Записи работы проекта](../labor/listWork.md), [Принять человека](../polis/acceptMember.md), [Завести полис внутри](../polis/foundPolis.md), [Полис](../polis/getPolis.md), [Список полисов](../polis/listPolises.md), [Зарегистрировать компанию](../polis/registerPolis.md), [Проект](../projects/getProject.md), [Проекты компании](../projects/listProjects.md)
+- ← Вызывает UC: [История](../history/getHistory.md), [Что сделано по проекту](../labor/getProjectWork.md), [Запись работы](../labor/getWork.md), [Записи работы проекта](../labor/listWork.md), [Принять человека](../polis/acceptMember.md), [Добавить участника](../polis/addParticipant.md), [Завести полис внутри](../polis/foundPolis.md), [Участники полиса](../polis/getParticipants.md), [Полис](../polis/getPolis.md), [Список полисов](../polis/listPolises.md), [Зарегистрировать компанию](../polis/registerPolis.md), [Проект](../projects/getProject.md), [Проекты компании](../projects/listProjects.md)
 
 ## Свойства
 

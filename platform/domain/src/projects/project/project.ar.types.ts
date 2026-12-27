@@ -1,4 +1,6 @@
+import type { Happened } from '@polis/kernel';
 import type { Timestamp } from 'dmg-core';
+import type { Acceptors } from './company';
 import type {
   AcceptanceBasis,
   DroppedStageVo,
@@ -13,10 +15,15 @@ export type CreateProject = {
   readonly polisId: string;
   readonly name: string;
   readonly result: string;
+  /** Кто ведёт; у проекта со своим полисом — руководитель полиса на этот день. */
   readonly managerId: string;
+  /** Нет — это цель. */
+  readonly ownPolisId?: string;
   /** Нет — проект для себя. */
   readonly customer?: string;
   readonly due?: string;
+  /** Прошлое переносят: когда завели на самом деле. */
+  readonly happened?: Happened;
 };
 
 /** Правка проекта: чего нет, то прежнее; `null` — для себя, срок снять. */
@@ -35,10 +42,26 @@ export type TransferProject = {
   /** Имя полиса, где проект сейчас. */
   readonly fromName: string;
   readonly reason: string;
+  /** Кто вправе принимать в новом полисе. */
+  readonly acceptors: Acceptors;
 };
 
 export type AssignManager = {
   readonly managerId: string;
+  readonly reason: string;
+};
+
+/** Свой полис для цели; кто его ведёт и кто в нём вправе принимать. */
+export type GiveOwnPolis = {
+  readonly ownPolis: { readonly polisId: string; readonly name: string };
+  readonly managerId: string;
+  readonly reason: string;
+  readonly acceptors: Acceptors;
+};
+
+/** Кто будет принимать; `null` — снять. */
+export type AssignAcceptor = {
+  readonly acceptorId: string | null;
   readonly reason: string;
 };
 
@@ -87,15 +110,24 @@ export type SubmitStage = {
   readonly where: string;
 };
 
+/** Чьё это решение: своё или со слов заказчика и кто из его людей сказал. */
+export type Decision = {
+  readonly basis?: AcceptanceBasis;
+  readonly saidBy?: string;
+};
+
 /** Приёмка: какая стадия, с какими словами и с чьих слов. */
-export type AcceptStage = {
+export type AcceptStage = Decision & {
   readonly stage: number;
   readonly words: string;
   readonly basis: AcceptanceBasis;
 };
 
-/** Возврат сданной: какая стадия и что доделать. */
-export type ReturnStage = { readonly stage: number; readonly words: string };
+/** Возврат сданной: какая стадия, что доделать и с чьих слов. */
+export type ReturnStage = Decision & {
+  readonly stage: number;
+  readonly words: string;
+};
 
 /** Исправление: какая запись, какие её слова, что в них сейчас и новый текст. */
 export type CorrectWords = {
@@ -146,7 +178,15 @@ export type NextDue = Pick<StageVo, 'stage' | 'name' | 'firstDue'> & {
 /** Что о проекте говорят и список, и он сам. */
 type ProjectHeading = Pick<
   ProjectState,
-  'name' | 'customer' | 'managerId' | 'due' | 'firstDue' | 'dueMoves' | 'state'
+  | 'name'
+  | 'ownPolisId'
+  | 'customer'
+  | 'managerId'
+  | 'acceptorId'
+  | 'due'
+  | 'firstDue'
+  | 'dueMoves'
+  | 'state'
 > & {
   readonly projectId: string;
   readonly since: Timestamp;

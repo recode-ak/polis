@@ -20,6 +20,7 @@ import {
   T1,
   T2,
   T3,
+  TEAM,
   VERA,
   withFirst,
   withStages,
@@ -37,6 +38,7 @@ describe('ProjectAr.create', () => {
       since: T0,
       customer: 'Мастерские',
       managerId: VERA,
+      ownPolisId: undefined,
       due: '2027-06-01',
       firstDue: '2027-06-01',
       dueMoves: 0,
@@ -59,6 +61,28 @@ describe('ProjectAr.create', () => {
   it('автор первой записи — кто завёл, а не руководитель проекта', () => {
     const mark = { kind: 'created', no: 1, at: T0, by: LEADER };
     expect(said(create())).toMatchObject([mark]);
+  });
+});
+
+describe('ProjectAr.create: со своим полисом', () => {
+  it('хранит полис, а не руководителя; первая запись — та же, с руководителем того дня', () => {
+    const project = create({ ownPolisId: TEAM });
+    const { managerId, ownPolisId, polisId } = project.details();
+    expect({ managerId, ownPolisId, polisId }).toEqual({
+      ...{ managerId: undefined, ownPolisId: TEAM, polisId: POLIS },
+    });
+    expect(project.ownPolisId).toBe(TEAM);
+    expect(project.summary().ownPolisId).toBe(TEAM);
+    expect(said(project)).toEqual(said(create()));
+    expect(create().ownPolisId).toBeUndefined();
+  });
+
+  it('кто ведёт, сам не знает: руководителем не числит никого', () => {
+    const project = create({ ownPolisId: TEAM });
+    expect(project.isManagedBy(VERA)).toBe(false);
+    expect(project.peopleIds()).toEqual([]);
+    expectOk(project.stop('так', OLEG, T1));
+    expect(project.peopleIds()).toEqual([OLEG]);
   });
 });
 

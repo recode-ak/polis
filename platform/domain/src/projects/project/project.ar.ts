@@ -1,4 +1,9 @@
-import { ComparedName, nextRecord, reworded } from '@polis/kernel';
+import {
+  ComparedName,
+  type Happened,
+  nextRecord,
+  reworded,
+} from '@polis/kernel';
 import {
   Aggregate,
   AggregateDef,
@@ -11,11 +16,14 @@ import {
 import type {
   AcceptStage,
   AddStage,
+  AssignAcceptor,
   AssignManager,
   ChangeProject,
   ChangeStage,
   CorrectWords,
   CreateProject,
+  Decision,
+  GiveOwnPolis,
   MoveStageDue,
   ProjectDetails,
   ProjectSummary,
@@ -42,7 +50,7 @@ export const ProjectArDef = AggregateDef.define({
 
 type ProjectEvent = EventsOf<typeof ProjectArDef>;
 
-/** Проект выполнен или остановлен: он больше не меняется. */
+/** Проект выполнен, остановлен или отменён: он больше не меняется. */
 type ClosedError = ErrorOf<typeof ProjectErrors.CLOSED>;
 
 /** Ход не по порядку: стадии нет или она не в том состоянии. */
@@ -58,6 +66,11 @@ type SameError = ErrorOf<typeof ProjectErrors.NOTHING_CHANGED>;
 
 /** Срок переносят или снимают без причины. */
 type ReasonError = ErrorOf<typeof ProjectErrors.REASON_REQUIRED>;
+
+/** Решение не может быть со слов заказчика. */
+type DecisionError = ErrorOf<
+  typeof ProjectErrors.ACCEPTOR_DECIDES | typeof ProjectErrors.CUSTOMER_ABSENT
+>;
 
 /** Перемена плана невозможна или ничего не меняет. */
 type ChangeError = MoveError | SameError;
@@ -75,7 +88,19 @@ const isReasonMissing = (
 const openOf = (project: ProjectState): Result<ProjectState, ClosedError> =>
   project.state === 'open'
     ? ok(project)
-    : ProjectErrors.CLOSED.err({ state: project.state });
+    : ProjectErrors.CLOSED.err({
+        state: project.state,
+        ...(project.closed?.cancelled && { cancelled: true }),
+      });
+
+/** Кто ведёт цель; у проекта со своим полисом такого человека нет. */
+function managerOf({ managerId }: ProjectState): string {
+  if (managerId !== undefined) return managerId;
+  // biome-ignore lint/plugin: ERR-01: недостижимо — проект со своим полисом отсеивает правило noOwnPolis
+  throw new Error(
+    'open-polis: у проекта со своим полисом руководитель — в нём',
+  );
+}
 
 /** Стадия плана, если она в одном из состояний, где действие возможно. */
 function stageOf(
@@ -90,6 +115,20 @@ function stageOf(
   return states.includes(found.state)
     ? ok(found)
     : ProjectErrors.STAGE_WRONG_STATE.err({ stage: no, state: found.state });
+}
+
+/** Чьё решение: названный говорит сам, заказчик — чужими устами. */
+function decided(
+  { acceptorId, customer }: ProjectState,
+  { basis, saidBy }: Decision,
+) {
+  if (basis !== 'customer') {
+    return ok(acceptorId === undefined ? {} : { byAcceptor: true });
+  }
+  if (acceptorId !== undefined) return ProjectErrors.ACCEPTOR_DECIDES.err();
+  return customer === undefined
+    ? ProjectErrors.CUSTOMER_ABSENT.err()
+    : ok({ customer, saidBy });
 }
 
 /**
@@ -124,11 +163,13 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     by: string,
     at: Timestamp,
   ): Result<ProjectAr, never> {
-    const { uuid, polisId, ...content } = input;
+    const { uuid, polisId, ownPolisId, ...content } = input;
     const state: ProjectState = {
       ...ProjectAr.newState(uuid, at),
       polisId,
+      ownPolisId,
       ...content,
+      managerId: ownPolisId ? undefined : content.managerId,
       formerNames: [],
       firstDue: content.due,
       dueMoves: 0,
@@ -151,12 +192,29 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     return this.state.polisId;
   }
 
+  get isOpen(): boolean {
+    return this.state.state === 'open';
+  }
+
+  /** Свой полис проекта; нет — это цель. */
+  get ownPolisId(): string | undefined {
+    return this.state.ownPolisId;
+  }
+
+  /** Кто принимает; нет — любой организатор управляющего полиса. */
+  get acceptorId(): string | undefined {
+    return this.state.acceptorId;
+  }
+
   /** Имя сейчас. */
   get name(): string {
     return this.state.name;
   }
 
-  /** Ведёт ли человек проект сейчас; прежний руководитель — уже нет. */
+  /**
+   * Числится ли человек руководителем цели; прежний — уже нет. Проект со своим
+   * полисом не числит никого: его руководитель — организатор того полиса.
+   */
   isManagedBy(personId: string): boolean {
     return this.state.managerId === personId;
   }
@@ -207,7 +265,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     });
   }
 
-  /** Вести проект будет другой; член ли он компании, сверяет правило. */
+  /** Вести цель будет другой; цель ли это и член ли он компании — в правилах. */
   assignManager(
     { managerId, reason }: AssignManager,
     by: string,
@@ -216,44 +274,101 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     return this.change(at, (draft, emit) => {
       const open = openOf(draft);
       if (!open.ok) return open;
-      const was = { managerId: draft.managerId };
-      if (was.managerId === managerId) {
-        return ProjectErrors.NOTHING_CHANGED.err();
-      }
+      const previous = managerOf(draft);
+      if (previous === managerId) return ProjectErrors.NOTHING_CHANGED.err();
       draft.managerId = managerId;
       const said = { ...nextRecord(draft, by, at), managerId, reason };
+      const was = { managerId: previous };
       emit(ProjectEvents.managerAssigned.make({ ...said, was }));
       return ok();
     });
   }
 
-  /**
-   * Проект теперь у другого полиса, остальное при нём прежнее. Вправе ли тот
-   * его принять — имя, руководитель, — сверяют правила.
-   */
-  transfer(
-    { polis, fromName, reason }: TransferProject,
+  /** Кто будет принимать; `null` — снять. Из того ли он полиса — в правилах. */
+  assignAcceptor(
+    { acceptorId, reason }: AssignAcceptor,
     by: string,
     at: Timestamp,
   ): Result<void, ClosedError | SameError> {
     return this.change(at, (draft, emit) => {
       const open = openOf(draft);
       if (!open.ok) return open;
-      const was = { polis: { polisId: draft.polisId, name: fromName } };
-      if (was.polis.polisId === polis.polisId) {
+      const was = { acceptorId: draft.acceptorId ?? null };
+      if (was.acceptorId === acceptorId) {
         return ProjectErrors.NOTHING_CHANGED.err();
       }
-      draft.polisId = polis.polisId;
-      const said = { ...nextRecord(draft, by, at), polis, reason };
-      emit(ProjectEvents.changed.make({ ...said, was }));
+      draft.acceptorId = acceptorId ?? undefined;
+      const said = { ...nextRecord(draft, by, at), acceptorId, reason };
+      emit(ProjectEvents.acceptorAssigned.make({ ...said, was }));
       return ok();
     });
   }
 
-  /** Выполнен: в плане есть стадии, и приняты все. */
+  /**
+   * Цель стала проектом: управляет ею теперь свой полис, и ведёт его
+   * руководитель; принимающий, которого там нет, снят. Остальное прежнее. Цель
+   * ли это и годится ли полис, сверяют правила.
+   */
+  giveOwnPolis(
+    { ownPolis, managerId, reason, acceptors }: GiveOwnPolis,
+    by: string,
+    at: Timestamp,
+  ): Result<void, ClosedError> {
+    return this.change(at, (draft, emit) => {
+      const open = openOf(draft);
+      if (!open.ok) return open;
+      const { acceptorId } = draft;
+      const was = { managerId: managerOf(draft) };
+      draft.ownPolisId = ownPolis.polisId;
+      draft.managerId = undefined;
+      const now = { ownPolis, managerId, reason };
+      const said = { ...nextRecord(draft, by, at), ...now };
+      if (acceptorId === undefined || acceptors.includes(acceptorId)) {
+        emit(ProjectEvents.ownPolisGiven.make({ ...said, was }));
+        return ok();
+      }
+      draft.acceptorId = undefined;
+      const left = { acceptorId: null, was: { ...was, acceptorId } };
+      emit(ProjectEvents.ownPolisGiven.make({ ...said, ...left }));
+      return ok();
+    });
+  }
+
+  /**
+   * Проект теперь у другого полиса, остальное при нём прежнее; принимающий,
+   * которого там нет, снят. Вправе ли тот
+   * его принять — имя, руководитель, — сверяют правила.
+   */
+  transfer(
+    { polis, fromName, reason, acceptors }: TransferProject,
+    by: string,
+    at: Timestamp,
+  ): Result<void, ClosedError | SameError> {
+    return this.change(at, (draft, emit) => {
+      const open = openOf(draft);
+      if (!open.ok) return open;
+      const { polisId, acceptorId } = draft;
+      if (polisId === polis.polisId) return ProjectErrors.NOTHING_CHANGED.err();
+      draft.polisId = polis.polisId;
+      const said = { ...nextRecord(draft, by, at), polis, reason };
+      const was = { polis: { polisId, name: fromName } };
+      if (acceptorId === undefined || acceptors.includes(acceptorId)) {
+        emit(ProjectEvents.changed.make({ ...said, was }));
+        return ok();
+      }
+      draft.acceptorId = undefined;
+      const left = { acceptorId: null, was: { ...was, acceptorId } };
+      emit(ProjectEvents.changed.make({ ...said, ...left }));
+      return ok();
+    });
+  }
+
+  /** Выполнен: приняты все стадии; нет ни одной — словами, что приняли. */
   complete(
     by: string,
     at: Timestamp,
+    words?: string,
+    happened?: Happened,
   ): Result<
     void,
     ClosedError | ErrorOf<typeof ProjectErrors.STAGES_NOT_ACCEPTED>
@@ -262,29 +377,49 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       const open = openOf(draft);
       if (!open.ok) return open;
       const { accepted, total } = new ProjectPlan(draft).progress();
-      if (total === 0 || accepted < total) {
+      const isUnsaid = total === 0 && words === undefined;
+      if (isUnsaid || accepted < total) {
         return ProjectErrors.STAGES_NOT_ACCEPTED.err({ accepted, total });
       }
       const said = nextRecord(draft, by, at);
       draft.state = 'completed';
-      draft.closed = { record: said.no, by, at };
-      emit(ProjectEvents.completed.make(said));
+      draft.closed = {
+        ...{ record: said.no, by, at },
+        ...(words !== undefined && { words: { text: words, at } }),
+        ...(happened && { happened }),
+      };
+      emit(ProjectEvents.completed.make({ ...said, words, happened }));
       return ok();
     });
   }
 
   /** Остановлен, сколько бы стадий ни приняли: принятое остаётся видно. */
-  stop(reason: string, by: string, at: Timestamp): Result<void, ClosedError> {
-    return this.change(at, (draft, emit) => {
-      const open = openOf(draft);
-      if (!open.ok) return open;
-      const said = nextRecord(draft, by, at);
-      const why = { text: reason, at };
-      draft.state = 'stopped';
-      draft.closed = { record: said.no, by, at, reason: why };
-      emit(ProjectEvents.stopped.make({ ...said, reason }));
-      return ok();
-    });
+  stop(
+    reason: string,
+    by: string,
+    at: Timestamp,
+    happened?: Happened,
+  ): Result<void, ClosedError> {
+    return this.halt(reason, by, at, { ...(happened && { happened }) });
+  }
+
+  /** Отменён — остановлен с признаком: прежний тег четвёртого состояния не знает. */
+  cancel(
+    reason: string,
+    by: string,
+    at: Timestamp,
+    happened?: Happened,
+  ): Result<void, ClosedError> {
+    const mark = { cancelled: true, ...(happened && { happened }) } as const;
+    return this.halt(reason, by, at, mark);
+  }
+
+  /** Чем и когда кончилось — для закрытия своего полиса; дело уже закрыто. */
+  closing(): { readonly basis: string; readonly happened?: Happened } {
+    const { name, state, closed } = this.state;
+    const stopped = closed?.cancelled ? 'отменён' : 'остановлен';
+    const basis = `Проект «${name}» ${state === 'completed' ? 'выполнен' : stopped}`;
+    return { basis, ...(closed?.happened && { happened: closed.happened }) };
   }
 
   /** Новая стадия плана; возвращает её номер: он дан раз и навсегда. */
@@ -439,17 +574,15 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
 
   /** Принята насовсем; со слов заказчика — запись помнит, кем он был. */
   acceptStage(
-    { stage, words, basis }: AcceptStage,
+    { stage, words, basis, saidBy }: AcceptStage,
     by: string,
     at: Timestamp,
-  ): Result<void, MoveError | ErrorOf<typeof ProjectErrors.CUSTOMER_ABSENT>> {
+  ): Result<void, MoveError | DecisionError> {
     return this.change(at, (draft, emit) => {
       const found = stageOf(draft, stage, ['submitted']);
       if (!found.ok) return found;
-      const customer = basis === 'customer' ? draft.customer : undefined;
-      if (basis === 'customer' && customer === undefined) {
-        return ProjectErrors.CUSTOMER_ABSENT.err();
-      }
+      const whose = decided(draft, { basis, saidBy });
+      if (!whose.ok) return whose;
       const said = nextRecord(draft, by, at);
       found.value.state = 'accepted';
       found.value.acceptance = {
@@ -458,24 +591,25 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
         at,
         words: { text: words, at },
         basis,
-        customer,
+        ...whose.value,
       };
-      emit(
-        ProjectEvents.stageAccepted.make({ ...said, stage, words, customer }),
-      );
+      const accepted = { ...said, stage, words, ...whose.value };
+      emit(ProjectEvents.stageAccepted.make(accepted));
       return ok();
     });
   }
 
   /** Сдача не годится: стадия снова идёт. */
   returnStage(
-    { stage, words }: ReturnStage,
+    { stage, words, basis, saidBy }: ReturnStage,
     by: string,
     at: Timestamp,
-  ): Result<void, MoveError> {
+  ): Result<void, MoveError | DecisionError> {
     return this.change(at, (draft, emit) => {
       const found = stageOf(draft, stage, ['submitted']);
       if (!found.ok) return found;
+      const whose = decided(draft, { basis, saidBy });
+      if (!whose.ok) return whose;
       const said = nextRecord(draft, by, at);
       const times = (found.value.returned?.times ?? 0) + 1;
       found.value.state = 'started';
@@ -486,8 +620,11 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
         by,
         at,
         words: { text: words, at },
+        basis,
+        ...whose.value,
       };
-      emit(ProjectEvents.stageReturned.make({ ...said, stage, words }));
+      const returned = { ...said, stage, words, ...whose.value };
+      emit(ProjectEvents.stageReturned.make(returned));
       return ok();
     });
   }
@@ -532,8 +669,10 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   /** Проект сейчас: чем он занят и как идёт план. */
   details(): ProjectDetails {
     const { polisId, result, resultChangedAt, stages, dropped } = this.state;
+    const { happened } = this.state;
     return {
       ...this.heading(),
+      ...(happened && { happened }),
       polisId,
       result,
       resultChangedAt,
@@ -552,22 +691,46 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
 
   /** Все, кого называет проект сейчас; повторы возможны. */
   peopleIds(): readonly string[] {
-    const { managerId, closed } = this.state;
+    const { managerId, acceptorId, closed } = this.state;
     const people = new ProjectPlan(this.state).peopleIds();
-    return closed ? [managerId, closed.by, ...people] : [managerId, ...people];
+    return [managerId, acceptorId, closed?.by, ...people].filter(
+      (id) => id !== undefined,
+    );
+  }
+
+  /** Закрыт с причиной, а не выполнен; `cancelled` — только у отменённого. */
+  private halt(
+    reason: string,
+    by: string,
+    at: Timestamp,
+    mark: { readonly cancelled?: true; readonly happened?: Happened },
+  ): Result<void, ClosedError> {
+    return this.change(at, (draft, emit) => {
+      const open = openOf(draft);
+      if (!open.ok) return open;
+      const said = nextRecord(draft, by, at);
+      const why = { text: reason, at };
+      draft.state = 'stopped';
+      draft.closed = { record: said.no, by, at, ...mark, reason: why };
+      emit(ProjectEvents.stopped.make({ ...said, ...mark, reason }));
+      return ok();
+    });
   }
 
   /** Что говорят и список, и сам проект. */
   private heading() {
     const { name, customer, managerId, due, firstDue, dueMoves } = this.state;
-    const { uuid, createdAt, state, closed } = this.state;
+    const { uuid, ownPolisId, acceptorId, createdAt, state, closed } =
+      this.state;
     const plan = new ProjectPlan(this.state);
     return {
       projectId: uuid,
+      ownPolisId,
       since: createdAt,
       name,
       customer,
       managerId,
+      acceptorId,
       due,
       firstDue,
       dueMoves,

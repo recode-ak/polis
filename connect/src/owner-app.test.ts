@@ -1,0 +1,166 @@
+import { afterEach, describe, expect, it } from 'bun:test';
+import { type DomainError, type Result, Trace } from 'dmg-core';
+import { expectErr, expectOk, testUuid, useTempDir } from 'dmg-core/testing';
+import { person } from 'open-users/connect';
+import { consumer } from './consumer.fixture';
+import { LiveService } from './live-service.fixture';
+
+// Полис ведёт «open-school»: что слышат другие приложения и что она делает
+// сама, без человека. По сети и в памяти — одно и то же.
+
+const [ANNA, BORIS, VERA] = [testUuid(1), testUuid(2), testUuid(3)];
+const OWNER = 'open-school' as const;
+const basis = '30 дней без занятий';
+
+const dir = useTempDir('open-polis-owner-');
+let service: LiveService | undefined;
+afterEach(async () => {
+  await service?.down();
+  service = undefined;
+});
+
+type App = ReturnType<typeof consumer>;
+type Opened = {
+  readonly polisId: string;
+  /** То же приложение под названным именем. */
+  readonly named: (app: string) => App;
+};
+
+const onService = async (): Promise<Opened> => {
+  service = new LiveService(dir().path, {
+    people: [
+      person({ uuid: ANNA, name: 'Анна', telegramId: 1 }),
+      person({ uuid: BORIS, name: 'Борис', telegramId: 2 }),
+      person({ uuid: VERA, name: 'Вера', telegramId: 3 }),
+    ],
+  });
+  const { url } = service;
+  const made = await service.act(ANNA, 'registerPolis', {
+    ...{ name: 'Школа', leaderId: ANNA, basis: 'Пример' },
+    ownerApp: OWNER,
+  });
+  const { polisId } = made as { polisId: string };
+  const boris = { personId: BORIS, voice: false, basis: 'Пример' };
+  await service.act(ANNA, 'acceptMember', { polisId, ...boris });
+  return { polisId, named: (app) => consumer({ url, app }) };
+};
+
+const companies = [
+  {
+    ...{ polisId: testUuid('polis'), name: 'Школа', ownerApp: OWNER },
+    leader: { personId: ANNA, name: 'Анна' },
+    members: [{ personId: BORIS, name: 'Борис', voice: false }],
+  },
+  // Веру знает сервис людей: в «Школе» её нет.
+  {
+    ...{ polisId: testUuid('bakery'), name: 'Пекарня' },
+    leader: { personId: VERA, name: 'Вера' },
+  },
+];
+const inMemory = async (): Promise<Opened> => ({
+  polisId: testUuid('polis'),
+  named: (app) => consumer({ companies, app }),
+});
+
+type Answer = Result<unknown, DomainError>;
+const expectOther = (res: unknown) => {
+  const refusal = expectErr(res as Answer, 'POLIS_OWNER_APP_OTHER');
+  expect(refusal).toMatchObject({ payload: { ownerApp: OWNER } });
+};
+
+describe.each([
+  ['живой сервис', onService],
+  ['в памяти', inMemory],
+] as const)('%s: полис ведёт другое приложение', (_, open) => {
+  it('имя и новый проект — отказ называет хозяина; хозяину можно', async () => {
+    const { polisId, named } = await open();
+    const [shop, school] = [named('shop'), named(OWNER)];
+    const rename = { polisId, name: 'Наша' };
+    const site = { polisId, name: 'Сайт', result: 'Есть', managerId: ANNA };
+
+    for (const how of ['ask', 'pass'] as const) {
+      expectOther(await shop[how]('polis', 'renamePolis', rename, ANNA));
+      expectOther(await shop[how]('projects', 'createProject', site, ANNA));
+    }
+    expect(expectOk(await shop.polis({ polisId })).name).toBe('Школа');
+
+    expectOk(await school.pass('polis', 'renamePolis', rename, ANNA));
+    expectOk(await school.ask('projects', 'createProject', site, ANNA));
+  });
+
+  it('само приложение зовётся командой — имя всё равно из источника', async () => {
+    const { polisId, named } = await open();
+    const trace = Trace.fromRequest({
+      ...{ requestId: 'r-1', channel: { name: 'cli' } },
+    });
+    const rename = { polisId, name: 'Наша' };
+    const res = await named('shop').ask(
+      ...(['polis', 'renamePolis', rename, ANNA, trace] as const),
+    );
+    expectOther(res);
+  });
+
+  it('выйти можно из любого', async () => {
+    const { polisId, named } = await open();
+    const out = { polisId };
+    expectOk(await named('shop').ask('polis', 'leavePolis', out, BORIS));
+  });
+
+  it('без человека: участники и итог — только хозяин, с причиной; автор — приложение', async () => {
+    const { polisId, named } = await open();
+    const [shop, school] = [named('shop'), named(OWNER)];
+    const about = { polisId, personId: VERA };
+    const add = { ...about, basis: 'оплатила' };
+    const outcome = { ...about, outcome: 'Не закончила', basis };
+
+    expectErr(
+      (await shop.alone('polis', 'addParticipant', add)) as Answer,
+      'ACCESS_DENIED',
+    );
+    expectErr(
+      (await school.pass('polis', 'addParticipant', add)) as Answer,
+      'ACCESS_DENIED',
+    );
+    expectErr(
+      (await school.alone('polis', 'addParticipant', about)) as Answer,
+      'POLIS_BASIS_REQUIRED',
+    );
+    expectOk(await school.alone('polis', 'addParticipant', add));
+    const end = { ...about, basis };
+    expectOk(await school.alone('polis', 'endParticipation', end));
+    expectOk(await school.alone('polis', 'setOutcome', outcome));
+    const renamed = { polisId, name: 'Наша' };
+    expectErr(
+      (await school.alone('polis', 'renamePolis', renamed)) as Answer,
+      'ACCESS_DENIED',
+    );
+
+    const list = { polisId };
+    const read = expectOk(await school.ask('polis', 'getParticipants', list));
+    const [vera] = (read as { participants: { outcome: object }[] })
+      .participants;
+    expect(vera?.outcome).toMatchObject({ text: 'Не закончила', app: OWNER });
+    expect(vera?.outcome).not.toHaveProperty('by');
+    const { records } = expectOk(await school.history(polisId));
+    expect(
+      records.slice(-3).map(({ kind, by, app }) => [kind, by, app]),
+    ).toEqual([
+      ['participantAdded', undefined, OWNER],
+      ['participationEnded', undefined, OWNER],
+      ['outcomeSet', undefined, OWNER],
+    ]);
+  });
+});
+
+it('в памяти: приложение себя не назвало — полису с хозяином оно чужое, прочие меняет', async () => {
+  const app = consumer({ companies });
+  const [school, bakery] = companies.map(({ polisId }) => polisId);
+  const rename = { polisId: school, name: 'Наша' };
+  expectOther(await app.ask('polis', 'renamePolis', rename, ANNA));
+  const trace = Trace.fromRequest({
+    ...{ requestId: 'r-1', channel: { name: OWNER } },
+  });
+  expectOther(await app.ask('polis', 'renamePolis', rename, ANNA, trace));
+  const free = { polisId: bakery, name: 'Булочная' };
+  expectOk(await app.ask('polis', 'renamePolis', free, VERA));
+});

@@ -189,6 +189,34 @@ describe('CorrectWordsUc', () => {
     ]);
   });
 
+  it('слова закрытия исправляет автор — и в деле, и записью; не назвали — исправлять нечего', async () => {
+    const closed = (words?: string) => {
+      stand = new ProjectUcStand();
+      uc = new CorrectWordsUc(stand.deps, stand.module);
+      const project = stand.seed('accepted');
+      expectOk(project.complete(LEADER, T0, words));
+      return store(project);
+    };
+    const own = { record: 6, field: 'words', text: 'Сайт открыт' };
+
+    await closed('Готово');
+    expectOk(await correct(LEADER, own));
+    expect(stand.recorded()).toMatchObject([
+      { ...own, by: LEADER, was: { text: 'Готово' } },
+    ]);
+    const { closed: seen } = stand.repo.restoredOrThrow(PROJECT).details();
+    expect(seen?.words).toMatchObject({
+      ...{ text: 'Сайт открыт', previous: [{ text: 'Готово' }] },
+    });
+
+    await closed();
+    const absent = await correct(LEADER, own);
+    expect(expectErr(absent, 'PROJECT_WORDS_ABSENT').payload).toEqual({
+      ...{ record: 6, field: 'words' },
+    });
+    stand.expectNothingWritten();
+  });
+
   it('у записи нет таких слов или они те же — отказ', async () => {
     await seed('submitted');
     const absent = await correct(VERA, { field: 'reason' });

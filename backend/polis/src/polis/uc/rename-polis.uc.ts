@@ -7,17 +7,20 @@ import {
 import { type Caller, type Identified, ok } from 'dmg-core';
 import {
   type ParsedInputOf,
+  type Trace,
   type UnitOfWork,
   UseCaseFromDef,
 } from 'dmg-core/app';
 import type { PolisDeps } from '../../polis.module';
+import type { LedPolis } from '../led-polis';
 
 type Input = ParsedInputOf<typeof RenamePolisUcDef>;
 
-/** Контекст права `canOrganize` и правила `nameFree`: остальные — у того же
- * родителя, без своей. */
-type Loaded = {
-  readonly polis: PolisAr;
+/**
+ * Контекст права `canOrganize` и правил `sentByOwner`, `nameFree`: остальные —
+ * у того же родителя, без своей.
+ */
+type Loaded = LedPolis & {
   readonly name: string;
   readonly others: readonly PolisAr[];
 };
@@ -31,14 +34,18 @@ export class RenamePolisUc extends UseCaseFromDef<
     super(RenamePolisUcDef, deps, module);
   }
 
-  protected async load({ polisId, name }: Input) {
+  protected async load(
+    { polisId, name }: Input,
+    _caller: Caller<Identified>,
+    trace: Trace,
+  ) {
     const polis = await this.resolve.polisRepo.findById(polisId);
     if (!polis) return PolisErrors.NOT_FOUND.err({ polisId });
     const all = await this.resolve.polisRepo.findAll();
     const others = all.filter(
       ({ uuid, parentId }) => uuid !== polisId && parentId === polis.parentId,
     );
-    return ok({ polis, name, others });
+    return ok({ polis, app: trace.channel?.name, name, others });
   }
 
   protected async execute(

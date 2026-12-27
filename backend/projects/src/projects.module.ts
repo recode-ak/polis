@@ -5,13 +5,16 @@ import { type ModuleDeps, ModuleFromDef, type ModuleMap } from 'dmg-core/app';
 import type { ProjectRepo } from './project/project.repo';
 import { AcceptStageUc } from './project/uc/accept-stage.uc';
 import { AddStageUc } from './project/uc/add-stage.uc';
+import { AssignAcceptorUc } from './project/uc/assign-acceptor.uc';
 import { AssignManagerUc } from './project/uc/assign-manager.uc';
+import { CancelProjectUc } from './project/uc/cancel-project.uc';
 import { ChangeProjectUc } from './project/uc/change-project.uc';
 import { ChangeStageUc } from './project/uc/change-stage.uc';
 import { CompleteProjectUc } from './project/uc/complete-project.uc';
 import { CorrectWordsUc } from './project/uc/correct-words.uc';
 import { CreateProjectUc } from './project/uc/create-project.uc';
 import { GetProjectUc } from './project/uc/get-project.uc';
+import { GiveOwnPolisUc } from './project/uc/give-own-polis.uc';
 import { ListOpenProjectsUc } from './project/uc/list-open-projects.uc';
 import { ListProjectsUc } from './project/uc/list-projects.uc';
 import { MoveStageDueUc } from './project/uc/move-stage-due.uc';
@@ -37,9 +40,12 @@ export const projectsMap = {
     createProject: CreateProjectUc,
     changeProject: ChangeProjectUc,
     assignManager: AssignManagerUc,
+    assignAcceptor: AssignAcceptorUc,
+    giveOwnPolis: GiveOwnPolisUc,
     transferProject: TransferProjectUc,
     completeProject: CompleteProjectUc,
     stopProject: StopProjectUc,
+    cancelProject: CancelProjectUc,
     addStage: AddStageUc,
     startStage: StartStageUc,
     submitStage: SubmitStageUc,

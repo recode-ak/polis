@@ -20,7 +20,7 @@ import {
   type Identified,
   type Result,
   type SerializedResult,
-  type Trace,
+  Trace,
 } from 'dmg-core';
 import {
   ApiApp,
@@ -131,6 +131,13 @@ export class CompaniesTransport implements CommandTransport<Identified> {
     ]);
   }
 
+  /** Как по сети: запрос подписан именем источника, а не каналом приложения. */
+  private signed(trace: Trace): Trace {
+    const { channel: _, ...rest } = trace.toJSON();
+    const { app } = this.source;
+    return Trace.fromJSON(app ? { ...rest, channel: { name: app } } : rest);
+  }
+
   async send(
     module: string,
     command: Command,
@@ -140,7 +147,12 @@ export class CompaniesTransport implements CommandTransport<Identified> {
     await this.seeded;
     const res: Result<unknown, DomainError> = this.source.down
       ? CoreErrors.SERVICE_UNAVAILABLE.err({ service: module })
-      : await this.service.dispatchByName(module, command, caller, trace);
+      : await this.service.dispatchByName(
+          module,
+          command,
+          caller,
+          this.signed(trace),
+        );
     // Как по сети: полей со значением `undefined` в ответе живого сервиса нет.
     return JSON.parse(JSON.stringify(res));
   }

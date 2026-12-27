@@ -62,6 +62,7 @@ const said = (text: string) => ({ text, at: T1 });
 const about = { personId: OLEG, basis: 'дизайн' };
 const aboutShown = { person: oleg, basis: said('дизайн') };
 const text = { name: 'u8' };
+const periodId = testUuid('period');
 
 /** Вид без строки не соберётся: таблица — договор с приложением. */
 const POLIS: Record<keyof typeof PolisEvents, Case> = {
@@ -90,6 +91,10 @@ const POLIS: Record<keyof typeof PolisEvents, Case> = {
   left: { stored: about, shown: aboutShown },
   organizerAdded: { stored: about, shown: aboutShown },
   organizerRemoved: { stored: about, shown: aboutShown },
+  entered: {
+    stored: { ...about, from: { polisId: ID, name: 'gis' } },
+    shown: { ...aboutShown, from: { polisId: ID, name: 'gis' } },
+  },
   leaderChanged: {
     stored: { personId: VERA, previousLeaderId: OLEG, basis: 'Решили.\nВсе' },
     shown: { person: vera, previousLeader: oleg, basis: said('Решили.\nВсе') },
@@ -103,6 +108,36 @@ const POLIS: Record<keyof typeof PolisEvents, Case> = {
       ...{ ownerApp: 'open-school', basis: said('переехали') },
       was: { ownerApp: null },
     },
+  },
+  enrollmentOpened: { stored: {} },
+  enrollmentClosed: { stored: {} },
+  participantJoined: {
+    stored: { personId: OLEG, periodId },
+    shown: { person: oleg, periodId },
+  },
+  participantAdded: {
+    stored: { ...about, periodId },
+    shown: { ...aboutShown, periodId },
+  },
+  participantLeft: {
+    stored: { ...about, periodId },
+    shown: { ...aboutShown, periodId },
+  },
+  participationEnded: {
+    stored: { ...about, periodId },
+    shown: { ...aboutShown, periodId },
+  },
+  outcomeSet: {
+    stored: { ...about, outcome: 'Пройден', was: { outcome: null } },
+    shown: { ...aboutShown, outcome: 'Пройден', was: { outcome: null } },
+  },
+  closed: {
+    stored: { basis: 'Проект «Заказ» выполнен' },
+    shown: { basis: said('Проект «Заказ» выполнен') },
+  },
+  moved: {
+    stored: { ...about, voice: true, from: { polisId: ID, name: 'gis' } },
+    shown: { ...aboutShown, voice: true, from: { polisId: ID, name: 'gis' } },
   },
   wordsCorrected: {
     stored: {
@@ -134,6 +169,20 @@ const PROJECT: Record<keyof typeof ProjectEvents, Case> = {
     stored: { managerId: VERA, ...why, was: { managerId: OLEG } },
     shown: { manager: vera, ...whyShown, was: { manager: oleg } },
   },
+  acceptorAssigned: {
+    stored: { acceptorId: VERA, ...why, was: { acceptorId: OLEG } },
+    shown: { acceptor: vera, ...whyShown, was: { acceptor: oleg } },
+  },
+  ownPolisGiven: {
+    stored: {
+      ...{ ownPolis: { polisId: ID, name: 'Команда' }, managerId: VERA },
+      ...{ ...why, was: { managerId: OLEG } },
+    },
+    shown: {
+      ...{ ownPolis: { polisId: ID, name: 'Команда' }, manager: vera },
+      ...{ ...whyShown, was: { manager: oleg } },
+    },
+  },
   stageAdded: {
     stored: {
       ...{ stage, name: 'Показ', result: 'Есть', check: 'Глазами' },
@@ -160,8 +209,14 @@ const PROJECT: Record<keyof typeof ProjectEvents, Case> = {
     stored: { stage, words: 'Нет цен' },
     shown: { stage, words: said('Нет цен') },
   },
-  completed: { stored: {} },
-  stopped: { stored: why, shown: whyShown },
+  completed: {
+    stored: { words: 'Сайт открыт' },
+    shown: { words: said('Сайт открыт') },
+  },
+  stopped: {
+    stored: { ...why, cancelled: true },
+    shown: { ...whyShown, cancelled: true },
+  },
   wordsCorrected: {
     stored: { record: 2, field: 'ready', text: 'Б', was: { text: 'А' } },
   },
@@ -198,6 +253,21 @@ describe('GetHistoryUc', () => {
     },
   );
 
+  it.each([
+    ['completed', {}, {}],
+    ['stopped', why, whyShown],
+  ] as const)(
+    '%s без слов или признака отмены — полей нет, и у прежних записей',
+    async (kind, stored, shown) => {
+      const head = { kind, no: 7, at: T1 };
+      records = [{ object: 'project', ...head, by: LEADER, ...stored }];
+      expect(await answer()).toStrictEqual({
+        object: 'project',
+        records: [{ ...head, by: leader, ...shown }],
+      });
+    },
+  );
+
   it('прежняя запись о заведении — без вида, родителя, причины и хозяина', async () => {
     const head = { kind: 'registered', no: 1, at: T1 };
     const old = { name: 'u7', personId: LEADER };
@@ -206,6 +276,47 @@ describe('GetHistoryUc', () => {
       object: 'polis',
       records: [{ ...head, by: leader, name: 'u7', person: leader }],
     });
+  });
+
+  /** Виды с днём события: перенесённое или опоздавшее. */
+  const DATED = [
+    ['polis', 'registered', POLIS.registered],
+    ['polis', 'participantJoined', POLIS.participantJoined],
+    ['polis', 'participantAdded', POLIS.participantAdded],
+    ['polis', 'participantLeft', POLIS.participantLeft],
+    ['polis', 'participationEnded', POLIS.participationEnded],
+    ['polis', 'outcomeSet', POLIS.outcomeSet],
+    ['polis', 'closed', POLIS.closed],
+    ['project', 'created', PROJECT.created],
+    ['project', 'completed', PROJECT.completed],
+    ['project', 'stopped', PROJECT.stopped],
+  ] as const;
+
+  it.each(DATED)(
+    '%s, %s: день события — рядом с днём записи; примерный и перенесённое видно',
+    async (object, kind, { stored, shown = stored }: Case) => {
+      const head = { kind, no: 7, at: T1 };
+      const happened = { day: '2025-05-14', approximate: true, imported: true };
+      records = [{ object, ...head, by: LEADER, ...stored, happened }];
+      expect(await answer()).toStrictEqual({
+        object,
+        records: [{ ...head, by: leader, ...shown, happened }],
+      });
+    },
+  );
+
+  it.each([
+    'participantAdded',
+    'participantLeft',
+    'participationEnded',
+    'outcomeSet',
+  ] as const)('%s без причины — поля basis нет', async (kind) => {
+    const head = { kind, no: 7, at: T1 };
+    const { basis: _, ...stored } = POLIS[kind].stored as typeof about;
+    records = [{ object: 'polis', ...head, by: LEADER, ...stored }];
+    const [record] = expectOk(await get()).records;
+    expect(record).toHaveProperty('person', oleg);
+    expect(record).not.toHaveProperty('basis');
   });
 
   it('проект передан: причина — слова с редакциями, полисы — как записаны', async () => {
@@ -218,6 +329,81 @@ describe('GetHistoryUc', () => {
       records: [{ ...head, by: leader, ...moved, ...whyShown }],
     });
   });
+
+  it('передача сняла принимающего — кого, видно человеком', async () => {
+    const polis = { polisId: testUuid('gis'), name: 'gis-expert' };
+    const from = { polis: { polisId: ID, name: 'u7' } };
+    const head = { kind: 'changed', no: 2, at: T1 };
+    const moved = { polis, acceptorId: null, ...why };
+    const was = { ...from, acceptorId: OLEG };
+    records = [{ object: 'project', ...head, by: LEADER, ...moved, was }];
+    expect(await answer()).toStrictEqual({
+      object: 'project',
+      records: [
+        {
+          ...{ ...head, by: leader, polis, acceptor: null, ...whyShown },
+          was: { ...from, acceptor: oleg },
+        },
+      ],
+    });
+  });
+
+  it('свой полис снял принимающего — кого, видно человеком', async () => {
+    const ownPolis = { polisId: testUuid('team'), name: 'Команда' };
+    const head = { kind: 'ownPolisGiven', no: 2, at: T1 };
+    const given = { ownPolis, managerId: VERA, acceptorId: null, ...why };
+    const was = { managerId: LEADER, acceptorId: OLEG };
+    records = [{ object: 'project', ...head, by: LEADER, ...given, was }];
+    expect(await answer()).toStrictEqual({
+      object: 'project',
+      records: [
+        {
+          ...{ ...head, by: leader, ownPolis, manager: vera },
+          ...{ acceptor: null, ...whyShown },
+          was: { manager: leader, acceptor: oleg },
+        },
+      ],
+    });
+  });
+
+  it.each([
+    ['назвали', VERA, null, vera, null],
+    ['сняли', null, OLEG, null, oleg],
+  ])(
+    'принимающего %s — где никого, там null',
+    async (_, to, from, now, then) => {
+      const head = { kind: 'acceptorAssigned', no: 2, at: T1 };
+      const stored = { acceptorId: to, ...why, was: { acceptorId: from } };
+      records = [{ object: 'project', ...head, by: LEADER, ...stored }];
+      expect(await answer()).toStrictEqual({
+        object: 'project',
+        records: [
+          {
+            ...{ ...head, by: leader, acceptor: now, ...whyShown },
+            was: { acceptor: then },
+          },
+        ],
+      });
+    },
+  );
+
+  it.each(['stageAccepted', 'stageReturned'] as const)(
+    '%s: чьи слова и пометка о принимающем доходят до ответа',
+    async (kind) => {
+      const head = { kind, no: 7, at: T1, stage };
+      for (const whose of [
+        { customer: 'Клиника', saidBy: 'Гульнара' },
+        { byAcceptor: true },
+      ]) {
+        const row = { ...head, by: LEADER, words: 'Да', ...whose };
+        records = [{ object: 'project', ...row }];
+        expect(await answer()).toStrictEqual({
+          object: 'project',
+          records: [{ ...head, by: leader, words: said('Да'), ...whose }],
+        });
+      }
+    },
+  );
 
   it('срока стадии не было — null: и нового, и прежнего поля всегда есть', async () => {
     const moved = { stage, due: '2027-03-01', was: { due: null } };

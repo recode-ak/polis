@@ -1,0 +1,213 @@
+import { beforeEach, describe, expect, it } from 'bun:test';
+import { ClosePolisUcDef } from '@polis/domain/polis/contract';
+import { ProjectsModuleDef } from '@polis/domain/projects';
+import { type Caller, type Identified, SystemCaller } from 'dmg-core';
+import { expectErr, expectOk } from 'dmg-core/testing';
+import { createProjectsModule } from '../../projects.module';
+import {
+  as,
+  fromApp,
+  MARAT,
+  OLEG,
+  POLIS,
+  PROJECT,
+  ProjectUcStand,
+  T0,
+  TEAM,
+  VERA,
+} from './project-uc.fixture';
+
+// Полис, который управляет делом, ведёт названное приложение: кто ещё может
+// менять дело — по каждой команде модуля.
+
+const OWNER = 'open-school';
+const reason = 'Договорились';
+const plan = { name: 'Форма', result: 'Готово', check: 'Посмотреть' };
+const first = { projectId: PROJECT, stage: 1 };
+
+type Reached = Parameters<ProjectUcStand['seed']>[0];
+
+/** Действие Марата, организатора, и до чего дошла стадия перед ним. */
+const LED: Readonly<Record<string, readonly [Reached, object]>> = {
+  createProject: [
+    'next',
+    { polisId: POLIS, name: 'Сайт', result: 'Работает', managerId: VERA },
+  ],
+  transferProject: ['next', { projectId: PROJECT, polisId: TEAM, reason }],
+  giveOwnPolis: ['next', { projectId: PROJECT, ownPolisId: TEAM, reason }],
+  assignManager: ['next', { projectId: PROJECT, managerId: OLEG, reason }],
+  assignAcceptor: ['next', { projectId: PROJECT, acceptorId: MARAT, reason }],
+  completeProject: ['accepted', { projectId: PROJECT }],
+  stopProject: ['next', { projectId: PROJECT, reason }],
+  cancelProject: ['next', { projectId: PROJECT, reason }],
+  acceptStage: ['submitted', { ...first, words: 'Да', basis: 'own' }],
+  returnStage: ['submitted', { ...first, words: 'Нет цен' }],
+  changeProject: ['next', { projectId: PROJECT, name: 'Полис', reason }],
+  addStage: ['next', { projectId: PROJECT, ...plan }],
+  changeStage: ['next', { ...first, name: 'Форма', reason }],
+  moveStageDue: ['next', { ...first, due: '2027-06-01', reason }],
+  splitStage: [
+    'next',
+    { ...first, parts: [plan, { ...plan, name: 'Касса' }], reason },
+  ],
+  removeStage: ['next', { ...first, reason }],
+  startStage: ['next', first],
+  submitStage: ['started', { ...first, ready: 'Текст', where: 'docs' }],
+};
+
+let stand: ProjectUcStand;
+beforeEach(() => {
+  stand = new ProjectUcStand();
+  stand.team(VERA, 'project', POLIS, { organizers: [VERA, MARAT] });
+  stand.participants({});
+  // Хозяин и у полиса внутри: спросить надо управляющий, а не его.
+  stand.owners = { [POLIS]: OWNER, [TEAM]: 'u7-dev' };
+});
+
+const act = (
+  uc: string,
+  input: object,
+  app?: string,
+  caller: Caller<Identified> = as(MARAT),
+) =>
+  createProjectsModule(stand.deps).dispatch(
+    { uc, input } as never,
+    caller,
+    fromApp(app),
+  );
+
+describe('управляющий полис ведёт названное приложение', () => {
+  it('команды — все, кроме правки своих слов', () => {
+    const names = ProjectsModuleDef.useCases
+      .filter(({ type }) => type === 'command')
+      .map(({ name }) => String(name));
+    expect(names.sort()).toEqual(['correctWords', ...Object.keys(LED)].sort());
+  });
+
+  it.each(Object.entries(LED))(
+    '%s: другое приложение и безымянное — отказ называет хозяина',
+    async (uc, [reached, input]) => {
+      stand.seed(reached);
+      for (const app of ['u7-dev', undefined]) {
+        const res = await act(uc, input, app);
+        const { payload } = expectErr(res, 'POLIS_OWNER_APP_OTHER');
+        expect(payload).toEqual({ ownerApp: OWNER });
+      }
+      stand.expectNothingWritten();
+    },
+  );
+
+  it.each(
+    Object.entries(LED).flatMap(([uc, [reached, input]]) =>
+      [OWNER, 'cli'].map((app) => [uc, app, reached, input] as const),
+    ),
+  )('%s: %s — можно', async (uc, app, reached, input) => {
+    stand.seed(reached);
+    expectOk(await act(uc, input, app));
+    expect(stand.ctx.published.length).toBeGreaterThan(0);
+  });
+
+  it.each(
+    Object.entries(LED).flatMap(([uc, [reached, input]]) =>
+      ['u7-dev', undefined].map((app) => [uc, app, reached, input] as const),
+    ),
+  )('%s: хозяин не назван, приложение %s — можно', async (uc, app, ...of) => {
+    const [reached, input] = of;
+    stand.owners = { [TEAM]: OWNER };
+    stand.seed(reached);
+    expectOk(await act(uc, input, app));
+  });
+
+  it.each(Object.entries(LED))(
+    '%s: приложение без человека — отказ и хозяину',
+    async (uc, [reached, input]) => {
+      stand.seed(reached);
+      const nobody = new SystemCaller<Identified>({
+        ...{ module: 'lessons', kind: 'job', name: 'endSilent' },
+      });
+      // Передачу зовёт только человек: вызов от приложения не доходит до права.
+      const code = uc === 'transferProject' ? 'UNAUTHORIZED' : 'ACCESS_DENIED';
+      expectErr(await act(uc, input, OWNER, nobody), code);
+      stand.expectNothingWritten();
+    },
+  );
+
+  it('свои слова правят из любого приложения', async () => {
+    const project = stand.seed();
+    expectOk(project.assignManager({ managerId: OLEG, reason }, MARAT, T0));
+    const [event] = project.pullEvents().slice(-1);
+    const eventId = crypto.randomUUID();
+    await stand.events.put([
+      { ...event, eventId, aggregateId: PROJECT } as never,
+    ]);
+    stand.repo.seed(project.snapshot());
+    const { no } = (event as unknown as { payload: { no: number } }).payload;
+    const fix = { projectId: PROJECT, record: no, field: 'reason' };
+    expectOk(await act('correctWords', { ...fix, text: 'Иначе' }, 'u7-dev'));
+  });
+
+  it('право считают раньше хозяина, «id занят» — тоже', async () => {
+    stand.seed();
+    const start = await act('startStage', first, 'u7-dev', as(OLEG));
+    expectErr(start, 'ACCESS_DENIED');
+    const again = { ...LED.createProject?.[1], projectId: PROJECT };
+    expectErr(await act('createProject', again, 'u7-dev'), 'PROJECT_ID_TAKEN');
+  });
+
+  it('чужой и занятое имя — отказ называет хозяина, а не имя', async () => {
+    const { name } = stand.seed().snapshot();
+    const again = { ...LED.createProject?.[1], name };
+    const res = await act('createProject', again, 'u7-dev');
+    expectErr(res, 'POLIS_OWNER_APP_OTHER');
+    expectErr(await act('createProject', again, OWNER), 'PROJECT_NAME_TAKEN');
+  });
+
+  it('проект со своим полисом заводит хозяин места, а не этого полиса', async () => {
+    const site = { polisId: POLIS, name: 'Сайт', result: 'Работает' };
+    const input = { ...site, ownPolisId: TEAM };
+    const res = await act('createProject', input, 'u7-dev');
+    const { payload } = expectErr(res, 'POLIS_OWNER_APP_OTHER');
+    expect(payload).toEqual({ ownerApp: OWNER });
+    stand.expectNothingWritten();
+    expectOk(await act('createProject', input, OWNER));
+  });
+
+  it('у проекта со своим полисом решает хозяин этого полиса, а не компании', async () => {
+    stand.seed('next', { ownPolisId: TEAM });
+    const res = await act('startStage', first, OWNER);
+    const { payload } = expectErr(res, 'POLIS_OWNER_APP_OTHER');
+    expect(payload).toEqual({ ownerApp: 'u7-dev' });
+    expectOk(await act('startStage', first, 'u7-dev'));
+  });
+
+  it('его и закрывает хозяин своего полиса: у компании он другой', async () => {
+    stand.seed('next', { ownPolisId: TEAM });
+    const input = { projectId: PROJECT, reason };
+    const closed = () =>
+      stand.polis.received.filter(({ def }) => def === ClosePolisUcDef);
+    expectErr(await act('stopProject', input, OWNER), 'POLIS_OWNER_APP_OTHER');
+    expect(closed()).toEqual([]);
+    expectOk(await act('stopProject', input, 'u7-dev'));
+    expect(closed()).toHaveLength(1);
+  });
+
+  it('его не передают, что бы ни говорил хозяин компании', async () => {
+    stand.seed('next', { ownPolisId: TEAM });
+    const input = { projectId: PROJECT, polisId: TEAM, reason };
+    const res = await act('transferProject', input, 'u7-dev');
+    expectErr(res, 'PROJECT_HAS_OWN_POLIS');
+  });
+
+  it('второго полиса ему не дать, что бы ни говорил хозяин компании', async () => {
+    stand.seed('next', { ownPolisId: TEAM });
+    const [, input] = LED.giveOwnPolis ?? ['next', {}];
+    const res = await act('giveOwnPolis', input, 'u7-dev');
+    expectErr(res, 'PROJECT_HAS_OWN_POLIS');
+  });
+
+  it('цель передают из полиса хозяина в полис с другим', async () => {
+    stand.seed();
+    const [, input] = LED.transferProject ?? ['next', {}];
+    expectOk(await act('transferProject', input, OWNER));
+  });
+});

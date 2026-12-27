@@ -113,12 +113,36 @@ const beginnings = (polisId: string): Step[] => [
   [ANNA, 'polis.correctBasis', { polisId, record: 9, basis: `${MINUTES}5` }],
 ];
 const partings = (polisId: string): Step[] => [
+  [
+    ANNA,
+    'polis.foundPolis',
+    {
+      ...{ parentId: polisId, polisId: testUuid('team'), kind: 'project' },
+      ...{ name: 'Команда', leaderId: VERA, basis },
+    },
+  ],
+  [ANNA, 'polis.enterPolis', { polisId: testUuid('team'), basis }],
   [ANNA, 'polis.changeLeader', { polisId, personId: ANNA, basis }],
   [ANNA, 'polis.removeOrganizer', { polisId, personId: VERA, basis }],
   [ANNA, 'polis.revokeVoice', { polisId, personId: VERA, basis }],
   [ANNA, 'polis.excludeMember', { polisId, personId: VERA, basis }],
   [BORIS, 'polis.leavePolis', { polisId }],
 ];
+
+/** Участники — Борис, когда вышел из членов, и Вера, которую исключили. */
+const participation = (polisId: string): Step[] => {
+  const boris = { polisId, personId: BORIS };
+  const vera = { polisId, personId: VERA };
+  return [
+    [ANNA, 'polis.openEnrollment', { polisId }],
+    [BORIS, 'polis.joinPolis', { polisId, periodId: testUuid('p1') }],
+    [ANNA, 'polis.closeEnrollment', { polisId }],
+    [ANNA, 'polis.addParticipant', { ...vera, periodId: testUuid('p2') }],
+    [BORIS, 'polis.leaveParticipation', { polisId }],
+    [ANNA, 'polis.endParticipation', { ...vera, basis }],
+    [ANNA, 'polis.setOutcome', { ...boris, outcome: 'Пройден' }],
+  ];
+};
 
 /** Ведёт Вера, которую только что приняли: «Проекты» это уже знают. */
 const creation = (polisId: string, name: string): Step => [
@@ -133,6 +157,7 @@ const course = (projectId: string): Step[] => {
   const parts = ['Вёрстка', 'Отправка'].map((name) => ({ name, ...plan }));
   return [
     [VERA, 'projects.changeProject', { projectId, due: DUE, reason }],
+    [ANNA, 'projects.assignAcceptor', { projectId, acceptorId: ANNA, reason }],
     [VERA, 'projects.addStage', { projectId, name: 'Замысел', ...plan }],
     [VERA, 'projects.addStage', { projectId, name: 'Форма', ...plan }],
     [VERA, 'projects.changeStage', { ...second, name: 'Форма заказа', reason }],
@@ -194,7 +219,23 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
     await go(course(site));
     const till = await create('Касса');
     await go([[ANNA, 'projects.stopProject', { projectId: till, reason }]]);
+    const twin = await create('Витрина');
+    await go([[ANNA, 'projects.cancelProject', { projectId: twin, reason }]]);
+    const talk = await create('Опрос');
+    const words = 'Ответили все';
+    await go([
+      [ANNA, 'projects.completeProject', { projectId: talk, words }],
+      [
+        ANNA,
+        'projects.correctWords',
+        { projectId: talk, record: 2, field: 'words', text: 'Ответили 12' },
+      ],
+    ]);
+    const shed = await create('Цех');
     await go(partings(polisId));
+    const own = { projectId: shed, ownPolisId: testUuid('team'), reason };
+    await go([[ANNA, 'projects.giveOwnPolis', own]]);
+    await go(participation(polisId));
 
     expect([...new Set(taken)].sort()).toEqual(ACTIONS);
     const history = expectOk(await app.history(polisId));
@@ -214,18 +255,50 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
       'voiceRevoked — Анна',
       'excluded — Анна',
       'left — Борис',
+      'enrollmentOpened — Анна',
+      'participantJoined — Борис',
+      'enrollmentClosed — Анна',
+      'participantAdded — Анна',
+      'participantLeft — Борис',
+      'participationEnded — Анна',
+      'outcomeSet — Анна',
     ]);
+    const asked = await app.ask('polis', 'getParticipants', { polisId }, ANNA);
+    expect(expectOk(asked as Result<unknown, DomainError>)).toMatchObject({
+      participants: [
+        {
+          person: { personId: BORIS, name: 'Борис' },
+          periods: [{ periodId: testUuid('p1'), gone: { how: 'left' } }],
+          outcome: { text: 'Пройден', by: { personId: ANNA, name: 'Анна' } },
+        },
+        {
+          person: { personId: VERA, name: 'Вера' },
+          periods: [{ periodId: testUuid('p2'), gone: { how: 'ended' } }],
+        },
+      ],
+    });
     expect(history).toMatchObject({ object: 'polis' });
     expect(history.records[8]).toMatchObject({
       person: { personId: VERA, name: 'Вера' },
       previousLeader: { personId: ANNA, name: 'Анна' },
       basis: { text: `${MINUTES}5`, previous: [{ text: MINUTES }] },
     });
+    const team = expectOk(await app.history(testUuid('team')));
+    expect(team.records.at(-1)).toMatchObject({
+      ...{ kind: 'entered', by: { personId: ANNA }, basis: { text: basis } },
+      from: { polisId, name: 'Мастерская 2' },
+    });
+    expect(expectOk(await app.history(shed)).records.at(-1)).toMatchObject({
+      ...{ kind: 'ownPolisGiven', manager: { personId: VERA, name: 'Вера' } },
+      ...{ ownPolis: { polisId: testUuid('team'), name: 'Команда' } },
+      ...{ reason: { text: reason }, was: { manager: { personId: VERA } } },
+    });
     const { object, records } = expectOk(await app.history(site));
     expect(object).toBe('project');
     expect(authors(records)).toEqual([
       'created — Анна',
       'changed — Вера',
+      'acceptorAssigned — Анна',
       'stageAdded — Вера',
       'stageAdded — Вера',
       'stageChanged — Вера',
@@ -248,6 +321,34 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
       reason: { text: 'Добавили оплату', previous: [{ text: reason }] },
       was: { due: null },
     });
+    const last = async (projectId: string, no = 1) =>
+      expectOk(await app.history(projectId)).records[no];
+    expect(await last(till)).not.toHaveProperty('cancelled');
+    expect(await last(twin)).toMatchObject({
+      ...{ kind: 'stopped', cancelled: true, reason: { text: reason } },
+    });
+    expect(await last(talk)).toMatchObject({
+      kind: 'completed',
+      words: { text: 'Ответили 12', previous: [{ text: words }] },
+    });
+    const listed = await app.ask('projects', 'listProjects', { polisId }, ANNA);
+    expect(expectOk(listed as Result<unknown, DomainError>)).toMatchObject([
+      { projectId: site, state: 'completed' },
+      { projectId: till, state: 'stopped', closed: { reason: {} } },
+      { projectId: twin, state: 'stopped', closed: { cancelled: true } },
+      {
+        ...{ projectId: talk, state: 'completed' },
+        closed: { words: { text: 'Ответили 12' } },
+      },
+      { projectId: shed, ownPolisId: testUuid('team'), state: 'open' },
+    ]);
+    const again = { projectId: twin, reason };
+    const res = await app[how]('projects', 'cancelProject', again, ANNA);
+    const { payload } = expectErr(
+      res as Result<unknown, DomainError>,
+      'PROJECT_CLOSED',
+    );
+    expect(payload).toMatchObject({ state: 'stopped', cancelled: true });
     // События между приложениями не ходят: и в памяти тоже.
     expect(app.published).toEqual([]);
     expect(app.logs).toEqual([]);
@@ -287,9 +388,92 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
     );
     expect(payload).toMatchObject({
       denyMessage:
-        'Это может только организатор этой компании или руководитель проекта.',
+        'Это может только организатор полиса, который управляет делом, или руководитель проекта. У проекта со своим полисом это его полис: нужно решать — стань организатором полиса проекта.',
     });
     expect(expectOk(await app.project(alien)).due).toBeUndefined();
+  });
+
+  it('полис внутри и проект с ним: id дало приложение, ведёт руководитель полиса; повтор — «уже так»', async () => {
+    const { app, polisId } = await open();
+    const [team, deal] = [testUuid('team'), testUuid('deal')];
+    const steps = [
+      [
+        'polis.foundPolis',
+        {
+          ...{ parentId: polisId, polisId: team, kind: 'project' },
+          ...{ name: 'Команда', leaderId: VERA, basis },
+        },
+        'POLIS_ID_TAKEN',
+      ],
+      [
+        'projects.createProject',
+        {
+          ...{ polisId, projectId: deal, ownPolisId: team },
+          ...{ name: 'Сайт', result: 'Есть' },
+        },
+        'PROJECT_ID_TAKEN',
+      ],
+    ] as const;
+    for (const [action, input] of steps) await take(app, [ANNA, action, input]);
+
+    expect(expectOk(await app.project(deal))).toMatchObject({
+      ...{ ownPolisId: team, polis: { polisId } },
+      manager: { personId: VERA, name: 'Вера' },
+    });
+    for (const [action, input, code] of steps) {
+      const [module = '', uc = ''] = action.split('.');
+      const again = await app[how](module, uc, input, ANNA);
+      expect([action, codeOf(again)]).toEqual([action, code]);
+    }
+  });
+
+  it('проект закрыт — закрыт и его полис, люди в компании; завести внутри — отказ понятен', async () => {
+    const { app, polisId } = await open();
+    const [team, deal] = [testUuid('team'), testUuid('deal')];
+    const place = { parentId: polisId, polisId: team, kind: 'project' };
+    const own = { polisId, projectId: deal, ownPolisId: team };
+    const voiced = { polisId: team, personId: BORIS, voice: true, basis };
+    const words = 'Сайт открыт';
+    await take(app, [
+      ANNA,
+      'polis.foundPolis',
+      { ...place, name: 'Команда', leaderId: VERA, basis },
+    ]);
+    const site = { ...own, name: 'Сайт', result: 'Есть' };
+    await take(app, [ANNA, 'projects.createProject', site]);
+    await take(app, [VERA, 'polis.acceptMember', voiced]);
+
+    const done = { projectId: deal, words };
+    const answer = await take(app, [VERA, 'projects.completeProject', done]);
+
+    expect(answer).toEqual({
+      moved: [VERA, BORIS].map((personId) => ({ personId, voice: true })),
+    });
+    const closed = { basis: 'Проект «Сайт» выполнен' };
+    expect(expectOk(await app.polis({ polisId: team }))).toMatchObject({
+      closed,
+    });
+    const parent = expectOk(await app.polis({ polisId }));
+    expect(parent.inside).toMatchObject([{ polisId: team, closed }]);
+    expect(
+      parent.members.map(({ person, voice }) => [person.name, voice]),
+    ).toEqual([
+      ['Анна', true],
+      ['Борис', true],
+      ['Вера', true],
+    ]);
+    const { records } = expectOk(await app.history(polisId));
+    const from = { polisId: team, name: 'Команда' };
+    const moved = { kind: 'moved', by: { personId: VERA }, voice: true, from };
+    expect(records.slice(-2)).toMatchObject([
+      { ...moved, person: { personId: VERA } },
+      { ...moved, person: { personId: BORIS } },
+    ]);
+
+    const next = { parentId: team, kind: 'project', name: 'Ещё' };
+    const input = { ...next, leaderId: VERA, basis };
+    const res = await app[how]('polis', 'foundPolis', input, VERA);
+    expect(codeOf(res)).toBe('POLIS_CLOSED');
   });
 
   it('причину можно не назвать, но срок без неё — только впервые', async () => {
@@ -337,12 +521,13 @@ describe('действия приложения', () => {
     ['живой сервис', onService],
     ['в памяти', inMemory],
   ])(
-    '%s: зарегистрировать компанию, назвать хозяина и спросить открытые проекты нельзя',
+    '%s: зарегистрировать или закрыть компанию, назвать хозяина и спросить открытые проекты нельзя',
     async (_, open) => {
       const { app } = await open();
       for (const [module, uc, input] of [
         ['polis', 'registerPolis', { name: 'Чужая' }],
         ['polis', 'setOwnerApp', { ownerApp: 'u7-dev' }],
+        ['polis', 'closePolis', { polisId: testUuid('polis'), basis }],
         ['projects', 'listOpenProjects', {}],
       ] as const) {
         const res = await app.ask(module, uc, input, ANNA);
