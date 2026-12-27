@@ -19,22 +19,11 @@
 
 Модуль зовётся `polisTasks`, это имя занято. Команду и пункт меню он не берёт. Проверяешь набор целиком, `AppCodeLoaders.ofSet` и `AppChatViews.ofSet`, — `tasksCodes` и `tasksChatViews` нужны и там.
 
-**Уведомления** ждут событий: `FeedReader` из `dmg-core/app` и `UiNotifier` из `dmg-ui/server`. Беседам нужен `peers` — адрес человека по его id. Нет их — экраны работают, сообщений нет. Издатель для `publishers` — `polisEvents` из `open-polis/connect`, своё в нём — две строки:
-
-```ts
-const polisPublisher = {
-  ...polisEvents,
-  progress: new JsonFile('data/feed-polis.json'),
-  resync: async () => ok(),
-};
-```
-
-- **`progress`** — файл закладки: до какого места прочитано. У каждого издателя свой.
-- **`resync`** — привести своё к состоянию polis, когда события пропущены. Копии задач у себя не держишь — `ok()`; открываешь свои — сверь их здесь, `syncAppTasks`.
+**Уведомления** ждут событий: [подключи их чтение](./connect-app-tasks.md#события) и `UiNotifier` из `dmg-ui/server`. Беседам нужен `peers` — адрес человека по его id. Нет их — экраны работают, сообщений нет. Своих задач не открываешь — сверять нечего: `resync: async () => ok()`.
 
 ## Карточка вида
 
-Приложение открывает задачи с `kind`, а карточку приносит вкладом с тем же ключом:
+[Приложение открывает задачи](./connect-app-tasks.md) с `kind`, а карточку приносит вкладом с тем же ключом:
 
 ```ts
 export const PackOrderPlugDef = PlugDef.define({

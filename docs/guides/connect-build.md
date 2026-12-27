@@ -69,3 +69,16 @@ const openPolis: OpenPolisSource = url
 - **Своя операция** — `StubFacade(ProjectsModuleDef)` из `dmg-core/testing`.
 - **Сборка целиком** — `{ companies: [company({ … })], projects: [project({ … })] }`; тестам сборки и раннера, которым компания не нужна, — `openPolis: { companies: [] }`.
 - **Сбой по заказу** — `down: true`: каждый вызов отвечает `SERVICE_UNAVAILABLE`. Поле читается при каждом вызове: сними его у того же объекта — «сервис» ожил.
+- **Своя сверка** — в памяти, с настоящими модулями: компания с `ownerApp`, `app` источника — то же имя. Прогони её дважды: второй раз `opened: 0` и `closed: 0`; закрой дело у себя — и она закроет одну. Имена не совпали — вся сверка уйдёт в `refused`, `ACCESS_DENIED`.
+- **[События](./connect-app-tasks.md#события)** источник в памяти не шлёт, положи своё — шину заменяет `MemoryFeed`:
+
+```ts
+const feed = new MemoryFeed({ clock, logger, alive: [polisEvents.name] });
+const feeds = new FeedReader({ ...reader, feed }); // reader — остальное, как в приложении
+await feeds.catchUp(); // подключились: resync прошёл
+const about = { app: 'shop', projectId, polisId, stage: 1 };
+await feed.put(polisEvents.name, testEnvelope(ProjectNoticeEvents.stageAwaits, about), { app: 'shop' });
+await feeds.catchUp(); // подписчик услышал
+```
+
+`context` у `ApiApp` и `FeedReader` — один, с `bus: new InProcEventBus(logger)`: шина из `testAppContext` только записывает.

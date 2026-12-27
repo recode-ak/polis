@@ -77,12 +77,16 @@ $P call projects.assignAcceptor --user $U --input "{\"projectId\":\"<projectId>\
 $P call projects.getProject --input '{"projectId":"<projectId>"}'
 $P call projects.createTask --user $U --input "{\"polisId\":\"<polisId>\",\"text\":\"Отогнать авто\",\"assigneeId\":\"$U\"}"   # в «Текущие», в цель — goalId; ответ — taskId
 $P call projects.getCurrent --input '{"polisId":"<polisId>"}'
+$P call projects.listAuthoredTasks --input "{\"personId\":\"$U\"}"   # «я поручил», и закрытые
+$P call projects.listAppTasks --input '{"app":"u7-dev"}'   # открытые задачи приложения; вид — "kind"
 $P call projects.transferProject --user $U --input '{"projectId":"<projectId>","polisId":"<id нового>","reason":"Делает его уже школа"}'
 $P call projects.listProjects --input '{"polisId":"<polisId>"}'
 $P call history.getHistory --input '{"objectId":"<projectId>"}'
 ```
 
 Действия идут по одному на каталог данных: команда, пришедшая второй, ждёт первую и видит её запись. Ждёт дольше 10 секунд — отвечает `DATA_BUSY`: действие не исполнялось, повтори; в логе — какое и сколько ждало. Чтения не ждут. Держит очередь файл `.lock` в каталоге данных: удалять его не нужно, упавшая команда его отпускает.
+
+**Задачу приложения командой не открыть, не сверить и не закрыть:** `openAppTask`, `closeAppTask` и `syncAppTasks` ответят `UNAUTHORIZED`, их зовёт только само приложение ([гайд](./connect-app-tasks.md#кому-можно)). Читать можно.
 
 Ответы — JSON: человеку их показывает клиент API. Сессия агента и её разбор — [приём и разбор сессий](./sessions.md). Операции и их вход — [состояние](../state/index.md).
 
