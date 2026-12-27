@@ -85,6 +85,16 @@ describe.each(WAYS)('%s', (uc, input, basis) => {
     stand.expectNothingWritten();
   });
 
+  it('полис сменил вид, внутри открытая цель — дело закрыто, а не «внутри открыто»', async () => {
+    stand.seed('accepted', { ownPolisId: TEAM });
+    stand.given((p) => p.become('department', 'так', VERA, T0));
+    stand.seedOther({ polisId: TEAM });
+    const { payload } = expectErr(await act(uc, input), 'PROJECT_CLOSED');
+    expect(payload).toEqual({ state: 'stopped', became: 'department' });
+    expect(closings()).toEqual([]);
+    stand.expectNothingWritten();
+  });
+
   it('внутри открыто — отказ с перечнем: дела, и полис без дела; закрытое не мешает', async () => {
     stand.seed('accepted', { ownPolisId: TEAM });
     const [goal, deal] = [testUuid('goal'), testUuid('deal')];

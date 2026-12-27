@@ -120,10 +120,12 @@ const insideClosed = DomainRuleDef.define({
   name: 'insideClosed',
   label: 'Внутри проекта всё закрыто',
   description:
-    'Дела и полисы прямо внутри своего полиса проекта закрыты; у цели внутри ничего нет.',
+    'Дела и полисы прямо внутри своего полиса проекта закрыты; у цели внутри ничего нет, а закрытое дело внутреннего уже не держит.',
   error: ProjectErrors.INSIDE_OPEN,
-  check: ({ project: { ownPolisId }, inside, within }: InsideCtx) => {
-    if (ownPolisId === undefined) return ok();
+  check: ({ project, inside, within }: InsideCtx) => {
+    const { ownPolisId, isOpen } = project;
+    // Закрытому откажет оно само: полис его мог сменить вид и работать дальше.
+    if (ownPolisId === undefined || !isOpen) return ok();
     const open = within.filter(({ isOpen }) => isOpen);
     const projects = open.map(({ uuid, name }) => ({ projectId: uuid, name }));
     // Полис с открытым делом закроется вместе с ним: дело уже названо.

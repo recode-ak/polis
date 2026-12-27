@@ -257,6 +257,13 @@ describe('ProjectRules.insideClosed', () => {
     expectOk(insideClosed.check({ project: goal, ...ctx }));
   });
 
+  it('дело закрыто — открытое внутри не держит: полис работает дальше', () => {
+    const ended = ProjectAr.restore(owning.snapshot());
+    expectOk(ended.become('department', 'так', VERA, 1));
+    const ctx = { inside: [inside('Поток')], within: [project('Сайт')] };
+    expectOk(insideClosed.check({ project: ended, ...ctx }));
+  });
+
   it('полис назван, только если открытого дела у него нет', () => {
     const shop = { polisId: owning.ownPolisId ?? '', name: 'Заказ' };
     const ctx = {
