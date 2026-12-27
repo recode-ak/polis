@@ -233,7 +233,7 @@ export class ProjectUcStand {
   /** Проект Веры с одной стадией в названном состоянии — записан раньше. */
   seed(
     state: Reached = 'next',
-    extra: { customer?: string; ownPolisId?: string } = {},
+    extra: { customer?: string; ownPolisId?: string; current?: true } = {},
     basis: 'customer' | 'own' = 'own',
   ): ProjectAr {
     const input = {
@@ -267,6 +267,7 @@ export class ProjectUcStand {
       polisId?: string;
       ownPolisId?: string;
       name?: string;
+      current?: true;
       at?: number;
     } = {},
     ...acts: readonly Act[]

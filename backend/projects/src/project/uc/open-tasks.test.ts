@@ -102,6 +102,21 @@ describe.each(CLOSINGS)('проект, %s', (uc, input) => {
   });
 });
 
+describe.each(CLOSINGS)('проект с целью в «Текущих», %s', (uc, input) => {
+  it('открытая цель держит и названа, закрытая — нет', async () => {
+    stand.seed('accepted', { ownPolisId: TEAM });
+    const goal = { polisId: TEAM, current: true, name: 'Печать' } as const;
+    const { uuid: projectId } = stand.seedOther(goal);
+    const { payload } = expectErr(await act(uc, input), 'PROJECT_INSIDE_OPEN');
+    const projects = [{ projectId, name: goal.name }];
+    expect(payload).toEqual({ projects, polises: [], tasks: [] });
+    stand.expectNothingWritten();
+
+    stand.seedOther(goal, (p) => p.stop(reason, VERA, T0));
+    expectOk(await act(uc, input));
+  });
+});
+
 describe('порядок отказов', () => {
   it('стадия не принята и задача открыта — сначала о задаче', async () => {
     stand.seed('submitted');

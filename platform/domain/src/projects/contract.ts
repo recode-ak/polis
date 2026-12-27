@@ -60,6 +60,11 @@ export {
   CreateProjectUcDef,
   ExternalCreateProjectUcDef,
 } from './project/uc/create-project.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: чем полис занят сейчас. */
+export {
+  ExternalGetCurrentUcDef,
+  GetCurrentUcDef,
+} from './project/uc/get-current.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: проект сейчас. */
 export {
   ExternalGetProjectUcDef,
@@ -76,6 +81,11 @@ export {
   ExternalListProjectsUcDef,
   ListProjectsUcDef,
 } from './project/uc/list-projects.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: переместить цель в «Текущие» или в «Дела». */
+export {
+  ExternalMoveProjectUcDef,
+  MoveProjectUcDef,
+} from './project/uc/move-project.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: перенести срок стадии. */
 export {
   ExternalMoveStageDueUcDef,
@@ -177,3 +187,8 @@ export {
   ExternalTakeTaskUcDef,
   TakeTaskUcDef,
 } from './task/uc/take-task.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: сделать задачу целью. */
+export {
+  ExternalTurnIntoGoalUcDef,
+  TurnIntoGoalUcDef,
+} from './task/uc/turn-into-goal.uc';

@@ -68,6 +68,29 @@ export async function projectAccess<E>(
   return ok({ project, polisId, inside, company, sender });
 }
 
+/** Дело и полис, где оно стоит. */
+export type PlaceAccess = Omit<ProjectAccess, 'polisId'>;
+
+/**
+ * Дело и полис, где оно стоит, — для того, что делают только с целью: дать
+ * свой полис, переместить. `projectAccess` не годится: проекту он дал бы уже
+ * его свой полис, и повторивший услышал бы «нет прав» вместо «уже проект».
+ */
+export async function placeAccess<E>(
+  repo: ProjectRepo,
+  projectId: string,
+  trace: Trace,
+  askPolis: Ask<OutputOf<typeof GetPolisUcDef>, E>,
+) {
+  const project = await repo.findById(projectId);
+  if (!project) return ProjectErrors.NOT_FOUND.err({ projectId });
+  const polis = await askPolis({ polisId: project.polisId });
+  if (!polis.ok) return polis;
+  const { inside } = polis.value;
+  const sender = senderOf(polis.value, trace);
+  return ok({ project, company: new Company(polis.value), inside, sender });
+}
+
 /**
  * Кто в полисе вправе принимать. Участников спрашивают, только когда есть о
  * ком: принимающий назван или его называют.

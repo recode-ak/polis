@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
+import { EventFile } from '@polis/be-app';
+import { checkRecords } from '@polis/be-history';
 import { UserCaller } from 'dmg-core';
 import {
   AwaitingBus,
@@ -271,6 +273,75 @@ describe('App: задачи', () => {
         ['PROJECT_CLOSED', 'stopped', 0],
         ['PROJECT_INSIDE_OPEN', 'open', 1],
       ]).toContainEqual(seen as [string, string, number]);
+    }
+  });
+
+  const said = { taskId: TASK, result: 'Напечатано', managerId: VERA };
+  const grow = (input: object = {}) =>
+    send('projects.turnIntoGoal', { ...said, ...input });
+  const goals = () =>
+    act<{ projectId: string }[]>('projects.listProjects', { polisId });
+  /** Записи читаются — тем же путём, что и перед выкаткой. */
+  const readable = (ids: readonly string[]) =>
+    checkRecords(new EventFile(dir().file('events.json')), ids);
+
+  it('два «сделать целью» разом — цель одна, второму TASK_CLOSED с её id', async () => {
+    await create();
+
+    const results = await Promise.all([grow(), grow({ name: 'Иначе' })]);
+
+    const [goal, ...more] = plain(await goals());
+    expect(more).toEqual([]);
+    const { projectId } = goal;
+    const denied = results.filter((res) => !res.ok);
+    expect(denied).toHaveLength(1);
+    for (const res of denied) {
+      const { payload } = expectErr(res, 'TASK_CLOSED');
+      expect(payload).toEqual({ state: 'became', projectId });
+    }
+    const now = await act('projects.getCurrent', { polisId });
+    expect(plain(now)).toEqual({ goals: [goal], tasks: [] });
+    expect(goal).toMatchObject({ current: true, due: '2027-01-15' });
+    expect((await history()).records.at(-1)).toEqual({
+      ...{ kind: 'became', no: 2, at: T0, by: leader, projectId },
+    });
+    const own = await act('history.getHistory', { objectId: projectId });
+    expect(plain(own).records).toMatchObject([
+      {
+        ...{ kind: 'created', current: true, manager: vera },
+        fromTask: { taskId: TASK, text: 'Позвонить' },
+      },
+    ]);
+    await readable([TASK, projectId]);
+  });
+
+  it('сделать целью и выполнить разом — одно прошло, второму TASK_CLOSED', async () => {
+    const taskIds = [testUuid('first'), testUuid('second')] as const;
+    const done = (taskId: string) =>
+      send('projects.completeTask', { taskId }, VERA);
+    // Кто первый — не обещано: пробуем оба порядка.
+    const tries = [
+      [taskIds[0], () => [grow({ taskId: taskIds[0] }), done(taskIds[0])]],
+      [taskIds[1], () => [done(taskIds[1]), grow({ taskId: taskIds[1] })]],
+    ] as const;
+    for (const [taskId, both] of tries) {
+      const text = `Позвонить ${taskId}`;
+      const content = { polisId, text, assigneeId: VERA };
+      await act('projects.createTask', { taskId, ...content });
+      const before = (await goals()).length;
+
+      const results = await Promise.all(both());
+
+      const denied = results.flatMap((res) => (res.ok ? [] : [res.error.code]));
+      const { state } = await act<{ state: string }>('projects.getTask', {
+        taskId,
+      });
+      expect([denied, state, (await goals()).length - before]).toEqual(
+        state === 'became'
+          ? [['TASK_CLOSED'], 'became', 1]
+          : [['TASK_CLOSED'], 'done', 0],
+      );
+      await readable([taskId]);
     }
   });
 });

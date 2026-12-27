@@ -14,10 +14,12 @@ import { ChangeStageUc } from './project/uc/change-stage.uc';
 import { CompleteProjectUc } from './project/uc/complete-project.uc';
 import { CorrectWordsUc } from './project/uc/correct-words.uc';
 import { CreateProjectUc } from './project/uc/create-project.uc';
+import { GetCurrentUc } from './project/uc/get-current.uc';
 import { GetProjectUc } from './project/uc/get-project.uc';
 import { GiveOwnPolisUc } from './project/uc/give-own-polis.uc';
 import { ListOpenProjectsUc } from './project/uc/list-open-projects.uc';
 import { ListProjectsUc } from './project/uc/list-projects.uc';
+import { MoveProjectUc } from './project/uc/move-project.uc';
 import { MoveStageDueUc } from './project/uc/move-stage-due.uc';
 import { RemoveStageUc } from './project/uc/remove-stage.uc';
 import { ReturnStageUc } from './project/uc/return-stage.uc';
@@ -38,6 +40,7 @@ import { ListPersonTasksUc } from './task/uc/list-person-tasks.uc';
 import { ListTasksUc } from './task/uc/list-tasks.uc';
 import { MoveTaskUc } from './task/uc/move-task.uc';
 import { TakeTaskUc } from './task/uc/take-task.uc';
+import { TurnIntoGoalUc } from './task/uc/turn-into-goal.uc';
 // gen:defs:imports
 
 /** Резолвер модуля: зависимости фреймворка (`ModuleDeps`), репозитории и события. */
@@ -85,6 +88,9 @@ export const projectsMap = {
     getTask: GetTaskUc,
     listTasks: ListTasksUc,
     listPersonTasks: ListPersonTasksUc,
+    moveProject: MoveProjectUc,
+    getCurrent: GetCurrentUc,
+    turnIntoGoal: TurnIntoGoalUc,
     // gen:defs:useCases
   },
   reactions: {

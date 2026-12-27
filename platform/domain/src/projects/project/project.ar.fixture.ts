@@ -39,7 +39,13 @@ export const NO_PROGRESS = {
 };
 
 export const create = (
-  extra: { customer?: string; due?: string; ownPolisId?: string } = {},
+  extra: {
+    customer?: string;
+    due?: string;
+    ownPolisId?: string;
+    current?: true;
+    fromTask?: { taskId: string; text: string };
+  } = {},
 ) =>
   expectOk(
     ProjectAr.create(

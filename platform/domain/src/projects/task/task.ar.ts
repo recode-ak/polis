@@ -72,8 +72,14 @@ type OpenState = 'waiting' | 'active';
 const isOpenState = (state: TaskState['state']): state is OpenState =>
   state === 'waiting' || state === 'active';
 
-const openOf = ({ state }: TaskState): Result<void, ClosedError> =>
-  isOpenState(state) ? ok() : TaskErrors.CLOSED.err({ state });
+/** Чем кончилась — для отказа «закрыта». */
+const refusalOf = ({ state, closed }: TaskState) => ({
+  state,
+  ...(closed?.projectId && { projectId: closed.projectId }),
+});
+
+const openOf = (task: TaskState): Result<void, ClosedError> =>
+  isOpenState(task.state) ? ok() : TaskErrors.CLOSED.err(refusalOf(task));
 
 /** Кого назвали — для записи; повторы в списке схлопнуты. */
 const saidPeople = ({ assigneeId, personIds = [] }: NamedPeople) =>
@@ -121,13 +127,13 @@ const closeAs = (
   state: Exclude<TaskState['state'], OpenState>,
   by: string,
   at: Timestamp,
-  reason?: string,
+  more: { readonly reason?: string; readonly projectId?: string } = {},
 ): Result<ReturnType<typeof nextRecord>, ClosedError> => {
   const open = openOf(draft);
   if (!open.ok) return open;
   const said = nextRecord(draft, by, at);
   draft.state = state;
-  draft.closed = { record: said.no, by, at, ...(reason && { reason }) };
+  draft.closed = { record: said.no, by, at, ...more };
   return ok(said);
 };
 
@@ -196,6 +202,20 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
 
   get isOpen(): boolean {
     return isOpenState(this.state.state);
+  }
+
+  get due(): string | undefined {
+    return this.state.due;
+  }
+
+  /** Цель, которой стала; есть ли она сама, задача не знает. */
+  get becameId(): string | undefined {
+    return this.state.closed?.projectId;
+  }
+
+  /** Чем кончилась: слова отказа `TASK_CLOSED`. */
+  ending() {
+    return refusalOf(this.state);
   }
 
   isAssignedTo(personId: string): boolean {
@@ -342,7 +362,7 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
         emit(TaskEvents.declined.make({ ...record, reason, waits: true }));
         return ok();
       }
-      const said = closeAs(draft, 'declined', by, at, reason);
+      const said = closeAs(draft, 'declined', by, at, { reason });
       if (!said.ok) return said;
       emit(TaskEvents.declined.make({ ...said.value, reason }));
       return ok();
@@ -351,9 +371,23 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
 
   cancel(reason: string, by: string, at: Timestamp): Result<void, ClosedError> {
     return this.change(at, (draft, emit) => {
-      const said = closeAs(draft, 'cancelled', by, at, reason);
+      const said = closeAs(draft, 'cancelled', by, at, { reason });
       if (!said.ok) return said;
       emit(TaskEvents.cancelled.make({ ...said.value, reason }));
+      return ok();
+    });
+  }
+
+  /** Стала целью с этим id; люди остаются в ней. Саму цель заводит операция. */
+  become(
+    projectId: string,
+    by: string,
+    at: Timestamp,
+  ): Result<void, ClosedError> {
+    return this.change(at, (draft, emit) => {
+      const said = closeAs(draft, 'became', by, at, { projectId });
+      if (!said.ok) return said;
+      emit(TaskEvents.became.make({ ...said.value, projectId }));
       return ok();
     });
   }

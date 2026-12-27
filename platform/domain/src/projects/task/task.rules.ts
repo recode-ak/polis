@@ -82,9 +82,42 @@ const assigneeIsHere = DomainRuleDef.define({
   },
 });
 
+/** Задача, из которой делают цель; `grown` — цель, которой она уже стала. */
+export type GrowCtx = {
+  readonly task: ReadonlyAr<TaskAr>;
+  /** Нет, а задача закрыта ею, — запись цели сорвалась: её заводят снова. */
+  readonly grown: ReadonlyAr<ProjectAr> | undefined;
+};
+
+const canGrow = DomainRuleDef.define({
+  name: 'canGrow',
+  label: 'Целью ещё не стала',
+  description:
+    'Целью делают открытую задачу, и ждущую. Стала, а самой цели нет — запись сорвалась, и повтор её заводит; цель есть, хоть закрытая или в другом полисе, — отказ с ней.',
+  error: TaskErrors.CLOSED,
+  check: ({ task, grown }: GrowCtx) =>
+    task.isOpen || (task.becameId !== undefined && !grown)
+      ? ok()
+      : TaskErrors.CLOSED.err(task.ending()),
+});
+
+const notInGoal = DomainRuleDef.define({
+  name: 'notInGoal',
+  label: 'Задача в «Текущих»',
+  description:
+    'Из задачи, лежащей в цели, цель не делают: вложенных целей нет.',
+  error: TaskErrors.INSIDE_GOAL,
+  check: ({ task: { goalId } }: Pick<GrowCtx, 'task'>) =>
+    goalId === undefined ? ok() : TaskErrors.INSIDE_GOAL.err({ goalId }),
+});
+
 export const TaskRules = RulesDef.define({
   name: 'task',
   label: 'Правила задач',
-  description: 'Кому поручают, куда кладут и какой id можно дать.',
-  rules: { idFree, goalNotProject, goalIsHere, goalOpen, assigneeIsHere },
+  description:
+    'Кому поручают, куда кладут, какой id можно дать и из какой задачи делают цель.',
+  rules: {
+    ...{ idFree, goalNotProject, goalIsHere, goalOpen, assigneeIsHere },
+    ...{ canGrow, notInGoal },
+  },
 });

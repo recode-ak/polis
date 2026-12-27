@@ -22,6 +22,12 @@ export const TaskFields = {
   assigneeId: F.uuid('исполнителя'),
   personIds: v.array(F.uuid('человека из списка')),
   reason: TextFields.block('Причина'),
+  becameId: v.pipe(
+    v.optional(F.uuid('цели, которой стала задача')),
+    v.description(
+      'Цель, которой стала задача; нет — закрыта иначе. Самой цели может ещё не быть, если запись сорвалась: getProject ответит PROJECT_NOT_FOUND, а повтор turnIntoGoal заведёт её с этим id',
+    ),
+  ),
 };
 
 /** Те же тексты на входе действий: с пределом длины. */
@@ -63,8 +69,8 @@ export const onlyOneWay = <T extends PeopleInput>() =>
 
 /** Открыта ли задача и чем закончена. */
 const TaskStanding = F.picklist(
-  ['waiting', 'active', 'done', 'declined', 'cancelled'],
-  'Состояние задачи: ждёт, кто возьмёт, у исполнителя, выполнена, отказались все, кому поручали, отменена',
+  ['waiting', 'active', 'done', 'declined', 'cancelled', 'became'],
+  'Состояние задачи: ждёт, кто возьмёт, у исполнителя, выполнена, отказались все, кому поручали, отменена, стала целью',
 );
 
 /** Схема строгая: незнакомое поле останавливает чтение, а не стирается. */
@@ -116,8 +122,11 @@ export const TaskState = v.strictObject({
         at: F.timestamp('закрытия'),
         reason: v.pipe(
           v.optional(TaskFields.reason),
-          v.description('Почему отказались или отменили; нет — выполнена'),
+          v.description(
+            'Почему отказались или отменили; нет — выполнена или стала целью',
+          ),
         ),
+        projectId: TaskFields.becameId,
       }),
     ),
     v.description('Чем закончена; нет — открыта'),
@@ -131,6 +140,6 @@ export type TaskState = v.InferOutput<typeof TaskState>;
 export const TaskStateText = v.pipe(
   v.string(),
   v.description(
-    'Состояние: waiting — ждёт, кто возьмёт из списка, active — у исполнителя, done — выполнена, declined — отказались все, кому поручали, cancelled — отменена; могут появиться новые',
+    'Состояние: waiting — ждёт, кто возьмёт из списка, active — у исполнителя, done — выполнена, declined — отказались все, кому поручали, cancelled — отменена, became — стала целью; могут появиться новые',
   ),
 );

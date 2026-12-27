@@ -154,6 +154,27 @@ describe('ListProjectsUc', () => {
     expect(names).toEqual(['А', 'Б', 'В']);
   });
 
+  it('цели из «Текущих» — здесь же, с признаком, и закрытые', async () => {
+    stand.seed();
+    const uuid = testUuid('current');
+    stand.seedOther({ uuid, name: 'Сайт', current: true, at: T0 + 1 });
+    const closed = testUuid('closed');
+    stand.seedOther(
+      { uuid: closed, name: 'Касса', current: true, at: T0 + 2 },
+      (p) => p.stop('так', LEADER, T0 + 3),
+    );
+    const seen = expectOk(await list()).map((one) => [
+      one.projectId,
+      one.current,
+      one.state,
+    ]);
+    expect<unknown[]>(seen).toEqual([
+      [PROJECT, undefined, 'open'],
+      [uuid, true, 'open'],
+      [closed, true, 'stopped'],
+    ]);
+  });
+
   it('чего нет, того нет и в ответе', async () => {
     stand.seed();
     const [project] = JSON.parse(JSON.stringify(expectOk(await list())));

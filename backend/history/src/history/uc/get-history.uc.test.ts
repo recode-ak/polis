@@ -269,6 +269,7 @@ const TASK: Record<keyof typeof TaskEvents, Case> = {
     shown: { ...whyShown, waits: true },
   },
   cancelled: { stored: why, shown: whyShown },
+  became: { stored: { projectId: ID } },
 };
 
 const KINDS = [
@@ -454,6 +455,58 @@ describe('GetHistoryUc', () => {
       ],
     });
   });
+
+  it('цель из задачи и её перемещения — место и откуда она, как записано', async () => {
+    const fromTask = { taskId: ID, text: 'Позвонить' };
+    const place = { current: true, fromTask };
+    const { stored, shown } = PROJECT.created;
+    const head = { kind: 'created', no: 1, at: T1 };
+    const row = { object: 'project', by: LEADER };
+    const moved = [true, false].map((current, at) => ({
+      ...{ kind: 'changed', no: 2 + at, at: T1 },
+      ...{ current, was: { current: !current } },
+    }));
+    records = [
+      { ...row, ...head, ...stored, ...place },
+      ...moved.map((one) => ({ ...row, ...one })),
+    ];
+    expect(await answer()).toStrictEqual({
+      object: 'project',
+      records: [
+        { ...head, by: leader, ...shown, ...place },
+        ...moved.map((one) => ({ ...one, by: leader })),
+      ],
+    });
+  });
+
+  it.each([
+    ['и принимающий снят', { acceptorId: null }, { acceptorId: OLEG }],
+    ['принимающего нет', {}, {}],
+  ] as const)(
+    'свой полис снял цель с «Текущих», %s — видно в записи',
+    async (_, left, before) => {
+      const ownPolis = { polisId: testUuid('team'), name: 'Команда' };
+      const head = { kind: 'ownPolisGiven', no: 2, at: T1 };
+      const given = { ownPolis, current: false, ...why };
+      const was = { managerId: LEADER, current: true, ...before };
+      const row = { ...head, by: LEADER, managerId: VERA, ...given, ...left };
+      records = [{ object: 'project', ...row, was }];
+      const isLeft = 'acceptorId' in left;
+      expect(await answer()).toStrictEqual({
+        object: 'project',
+        records: [
+          {
+            ...{ ...head, by: leader, manager: vera, ...given, ...whyShown },
+            ...(isLeft && { acceptor: null }),
+            was: {
+              ...{ manager: leader, current: true },
+              ...(isLeft && { acceptor: oleg }),
+            },
+          },
+        ],
+      });
+    },
+  );
 
   it.each([
     ['назвали', VERA, null, vera, null],

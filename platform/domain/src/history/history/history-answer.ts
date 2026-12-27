@@ -157,6 +157,7 @@ const ProjectRecordVo = v.variant('kind', [
     was: was({
       manager: person('Кто вёл цель'),
       acceptor: ifSaid(PersonVo, 'Кто принимал и не остался'),
+      current: ProjectEvents.ownPolisGiven.payload.entries.was.entries.current,
     }),
   }),
   record('acceptorAssigned', ProjectEvents.acceptorAssigned, {
@@ -250,6 +251,7 @@ const TaskRecordVo = v.variant('kind', [
   record('completed', TaskEvents.completed, {}),
   record('declined', TaskEvents.declined, { reason: taskReason }),
   record('cancelled', TaskEvents.cancelled, { reason: taskReason }),
+  record('became', TaskEvents.became, {}),
 ]);
 
 const inOrder = 'Записи по порядку; номера — из полной истории';

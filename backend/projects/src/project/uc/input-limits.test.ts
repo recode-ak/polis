@@ -23,6 +23,8 @@ const TEXTS: Readonly<Record<string, number>> = {
   'createProject.name': LINE,
   'createProject.result': BLOCK,
   'createProject.customer': LINE,
+  'turnIntoGoal.name': LINE,
+  'turnIntoGoal.result': BLOCK,
   'changeProject.name': LINE,
   'changeProject.result': BLOCK,
   'changeProject.customer': LINE,

@@ -34,8 +34,18 @@ export const TaskErrors = ErrorDef.define('TASK', {
     kind: 'conflict',
     label: 'Задача закрыта',
     description:
-      'Задача уже выполнена, отменена или от неё отказались все, кому поручали, — чем кончилось, говорит state: она больше не меняется, и взять её нельзя. Кто и когда закрыл, скажет getTask. Нужно снова — поставь новую.',
-    payload: v.object({ state: TaskStateText }),
+      'Задача уже выполнена, отменена, стала целью или от неё отказались все, кому поручали, — чем кончилось, говорит state: она больше не меняется, и взять её нельзя. Стала целью — projectId говорит какой; повтору turnIntoGoal это и есть ответ. Кто и когда закрыл, скажет getTask. Нужно снова — поставь новую.',
+    payload: v.object({
+      state: TaskStateText,
+      projectId: TaskFields.becameId,
+    }),
+  },
+  INSIDE_GOAL: {
+    kind: 'conflict',
+    label: 'Задача лежит в цели',
+    description:
+      'Целей внутри цели не бывает, а эта задача лежит в цели goalId. Ничего не записано. Сначала перемести её в «Текущие» — moveTask с goalId: null, — потом сделай целью.',
+    payload: v.object({ goalId: TaskFields.goalId }),
   },
   NOTHING_CHANGED: {
     kind: 'conflict',

@@ -203,6 +203,22 @@ describe('HistoryAr.list: отборы', () => {
     expect(new Set(task.peopleIds())).toEqual(all);
   });
 
+  it('цель переместили и задача стала целью — ни о ком; цель из задачи — о руководителе', () => {
+    const task = historyOf('task', [['became', 1, LEADER, { projectId: ID }]]);
+    expect(numbers(task, { personId: LEADER })).toEqual([]);
+    expect(task.peopleIds()).toEqual([LEADER]);
+
+    const fromTask = { taskId: ID, text: 'Позвонить' };
+    const goal = { name: 'Сайт', result: 'Есть', managerId: VERA };
+    const history = historyOf('project', [
+      ['created', 1, LEADER, { ...goal, current: true, fromTask }],
+      ['changed', 2, OLEG, { current: false, was: { current: true } }],
+    ]);
+    expect(numbers(history, { personId: VERA })).toEqual([1]);
+    expect(numbers(history, { personId: LEADER })).toEqual([]);
+    expect(numbers(history, { personId: OLEG })).toEqual([]);
+  });
+
   it('прежний исполнитель назван и там, где списка не было', () => {
     const said = { personIds: [VERA], reason: 'так' };
     const task = historyOf('task', [

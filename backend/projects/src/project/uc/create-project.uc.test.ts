@@ -70,6 +70,25 @@ describe('CreateProjectUc', () => {
     expect([customer, due]).toEqual([undefined, undefined]);
   });
 
+  it('цель сразу в «Текущих»; у проекта со своим полисом места нет', async () => {
+    const { projectId } = expectOk(await create(LEADER, { current: true }));
+    expect(stand.repo.restoredOrThrow(projectId).isCurrent).toBe(true);
+    expect(stand.recorded()).toMatchObject([{ current: true }]);
+
+    const own = { managerId: undefined, ownPolisId: TEAM, current: true };
+    expect(await issuesOf(own)).toEqual([
+      {
+        path: '',
+        message:
+          'current — только у цели: проект со своим полисом в «Текущих» не стоит',
+      },
+    ]);
+    expect(await issuesOf({ current: false })).toMatchObject([
+      { path: 'current' },
+    ]);
+    expect(stand.repo.saved).toHaveLength(1);
+  });
+
   it('имя и заказчик — в одну строку', async () => {
     for (const field of ['name', 'customer']) {
       expect(await issuesOf({ [field]: 'раз\nдва' })).toEqual([oneLine(field)]);

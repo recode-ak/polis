@@ -22,6 +22,10 @@ export type CreateProject = {
   /** Нет — проект для себя. */
   readonly customer?: string;
   readonly due?: string;
+  /** Цель сразу в «Текущие»; нет — в «Дела». */
+  readonly current?: true;
+  /** Задача, которая стала этой целью; остаётся только в записи истории. */
+  readonly fromTask?: { readonly taskId: string; readonly text: string };
   /** Прошлое переносят: когда завели на самом деле. */
   readonly happened?: Happened;
 };
@@ -180,6 +184,7 @@ type ProjectHeading = Pick<
   ProjectState,
   | 'name'
   | 'ownPolisId'
+  | 'current'
   | 'customer'
   | 'managerId'
   | 'acceptorId'

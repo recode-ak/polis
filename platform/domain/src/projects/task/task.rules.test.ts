@@ -9,6 +9,7 @@ const [VERA, OLEG] = [testUuid('vera'), testUuid('oleg')];
 const [POLIS, TEAM] = [testUuid('polis'), testUuid('team')];
 const { assigneeIsHere, goalIsHere, goalNotProject, goalOpen, idFree } =
   TaskRules.rules;
+const { canGrow, notInGoal } = TaskRules.rules;
 
 /** Дело в u7-dev; `ownPolisId` — со своим полисом. */
 const project = (more: { ownPolisId?: string } = {}) =>
@@ -124,7 +125,50 @@ describe('TaskRules: цель как место', () => {
   it('порядок правил: свой полис, место, закрыта', () => {
     expect(Object.keys(TaskRules.rules)).toEqual([
       ...['idFree', 'goalNotProject', 'goalIsHere', 'goalOpen'],
-      'assigneeIsHere',
+      ...['assigneeIsHere', 'canGrow', 'notInGoal'],
     ]);
+  });
+});
+
+describe('TaskRules: из задачи — цель', () => {
+  const goal = { projectId: testUuid('goal'), name: 'Сайт' };
+  const input = { uuid: testUuid('task'), polisId: POLIS, text: 'Позвонить' };
+  const task = (more = {}) =>
+    expectOk(TaskAr.create({ ...input, assigneeId: VERA, ...more }, VERA, 0));
+
+  it('открыта, и ждущая, — можно', () => {
+    const waiting = { assigneeId: undefined, personIds: [OLEG] };
+    for (const more of [{}, waiting]) {
+      expectOk(canGrow.check({ task: task(more), grown: undefined }));
+    }
+  });
+
+  it('стала целью, а цели нет — можно: её заводят; цель есть, и закрытая, — TASK_CLOSED с её id', () => {
+    const became = task();
+    expectOk(became.become(goal.projectId, VERA, 1));
+    expectOk(canGrow.check({ task: became, grown: undefined }));
+    const [open, closed] = [project(), project()];
+    expectOk(closed.stop('так', VERA, 1));
+    for (const grown of [open, closed]) {
+      const res = canGrow.check({ task: became, grown });
+      const { payload } = expectErr(res, 'TASK_CLOSED');
+      const { projectId } = goal;
+      expect(payload).toEqual({ state: 'became', projectId });
+    }
+  });
+
+  it('закрыта иначе — TASK_CLOSED без id', () => {
+    const done = task();
+    expectOk(done.complete(VERA, 1));
+    const res = canGrow.check({ task: done, grown: undefined });
+    const { payload } = expectErr(res, 'TASK_CLOSED');
+    expect(payload).toEqual({ state: 'done' });
+  });
+
+  it('лежит в цели — TASK_INSIDE_GOAL с ней; в «Текущих» — можно', () => {
+    expectOk(notInGoal.check({ task: task() }));
+    const res = notInGoal.check({ task: task({ goal }) });
+    const { payload } = expectErr(res, 'TASK_INSIDE_GOAL');
+    expect(payload).toEqual({ goalId: goal.projectId });
   });
 });

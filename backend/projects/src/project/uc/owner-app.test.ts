@@ -38,6 +38,7 @@ const LED: Readonly<Record<string, readonly [Reached, object]>> = {
   ],
   transferProject: ['next', { projectId: PROJECT, polisId: TEAM, reason }],
   giveOwnPolis: ['next', { projectId: PROJECT, ownPolisId: TEAM, reason }],
+  moveProject: ['next', { projectId: PROJECT, current: true }],
   assignManager: ['next', { projectId: PROJECT, managerId: OLEG, reason }],
   assignAcceptor: ['next', { projectId: PROJECT, acceptorId: MARAT, reason }],
   completeProject: ['accepted', { projectId: PROJECT }],
@@ -64,6 +65,7 @@ const LED: Readonly<Record<string, readonly [Reached, object]>> = {
   completeTask: ['next', { taskId: TASK }],
   declineTask: ['next', { taskId: TASK, reason }],
   cancelTask: ['next', { taskId: TASK, reason }],
+  turnIntoGoal: ['next', { taskId: TASK, result: 'Работает', managerId: VERA }],
 };
 
 let stand: TaskUcStand;

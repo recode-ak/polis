@@ -327,6 +327,17 @@ describe('GetProjectUc: проект со своим полисом', () => {
     expect(stand.polis.received).toHaveLength(1);
   });
 
+  it('цель в «Текущих» — current, и у закрытой; в «Делах» поля нет', async () => {
+    stand.seed();
+    expect(expectOk(await get()).current).toBeUndefined();
+    stand.given((p) => p.move(true, LEADER, T0));
+    expect(expectOk(await get()).current).toBe(true);
+    stand.given((p) => p.stop('так', LEADER, T0));
+    expect(expectOk(await get())).toMatchObject({
+      ...{ current: true, state: 'stopped' },
+    });
+  });
+
   it('у цели своего полиса нет', async () => {
     stand.seed();
     stand.team();

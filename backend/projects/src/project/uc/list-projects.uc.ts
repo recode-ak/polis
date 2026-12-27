@@ -10,6 +10,7 @@ import { type Caller, type Identified, ok } from 'dmg-core';
 import { type ParsedInputOf, type Trace, UseCaseFromDef } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
 import { ProjectManagers } from '../project-manager';
+import { listedProjects, peopleOf } from '../project-view';
 
 type Input = ParsedInputOf<typeof ListProjectsUcDef>;
 type Loaded = {
@@ -47,13 +48,7 @@ export class ListProjectsUc extends UseCaseFromDef<
     const input = { polisId, nested: true };
     const polis = await this.call(GetPolisUcDef, input, caller, trace);
     if (!polis.ok) return polis;
-    const userIds = projects
-      .flatMap(({ managerId, acceptorId, closed }) => [
-        managerId,
-        acceptorId,
-        closed?.by,
-      ])
-      .filter((id) => id !== undefined);
+    const userIds = peopleOf(projects);
     const res = await this.call(GetUsersByIdsUcDef, { userIds }, caller, trace);
     const named = PeopleAnswer.names(res);
     if (!named.ok) return named;
@@ -61,20 +56,10 @@ export class ListProjectsUc extends UseCaseFromDef<
     return ok({ managers: new ProjectManagers(polis.value, names), names });
   }
 
-  /** В хранилище записанный проект уходит в конец: порядок — по заведению. */
   protected async execute(
     _input: Input,
     { projects, managers, names }: Loaded & Fetched,
   ) {
-    return ok(
-      projects
-        .toSorted((a, b) => a.since - b.since)
-        .map(({ since: _, managerId, acceptorId, closed, ...summary }) => ({
-          ...summary,
-          ...managers.of({ managerId, ownPolisId: summary.ownPolisId }),
-          acceptor: acceptorId ? names.person(acceptorId) : undefined,
-          closed: closed && { ...closed, by: names.person(closed.by) },
-        })),
-    );
+    return ok(listedProjects(projects, managers, names));
   }
 }

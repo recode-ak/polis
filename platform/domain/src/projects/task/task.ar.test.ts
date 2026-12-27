@@ -195,6 +195,77 @@ describe('закрытие', () => {
   );
 });
 
+describe('TaskAr.become: стала целью', () => {
+  const GOAL = testUuid('grown');
+  const grow = (task: TaskAr) => task.become(GOAL, ANNA, T2);
+
+  it('из ждущей, назначенной и взятой: кто, как и список — на месте', () => {
+    const assignee = { personId: VERA, at: T0 };
+    for (const [task, kept] of [
+      [after(PAIR), { people: [{ personId: VERA }, { personId: OLEG }] }],
+      [stored(), { assignee: { ...assignee, how: 'assigned' } }],
+      [
+        after(PAIR, refuse(OLEG), take(VERA)),
+        {
+          assignee: { ...assignee, how: 'taken', at: T1 },
+          people: [{ personId: VERA }, declined(OLEG)],
+        },
+      ],
+    ] as const) {
+      const { state: _, ...before } = seen(task);
+      const { lastRecord } = task.snapshot();
+      expectOk(grow(task));
+      const { state, ...left } = seen(task);
+      expect([state, task.isOpen]).toEqual(['became', false]);
+      expect(left).toEqual(before);
+      expect(left).toMatchObject(kept);
+      const no = lastRecord + 1;
+      const closed = { by: ANNA, at: T2, projectId: GOAL };
+      expect(task.snapshot().closed).toStrictEqual({ record: no, ...closed });
+      expect(task.details().closed).toStrictEqual(closed);
+      expect(task.pullEvents() as readonly object[]).toStrictEqual([
+        {
+          name: 'projects.task.became',
+          payload: { no, at: T2, by: ANNA, projectId: GOAL },
+        },
+      ]);
+    }
+  });
+
+  it('её id цели и отказ называют; у открытой и иначе закрытой его нет', () => {
+    const task = stored();
+    expect(task.becameId).toBeUndefined();
+    expectOk(grow(task));
+    expect(task.becameId).toBe(GOAL);
+    const ending = { state: 'became' as const, projectId: GOAL };
+    expect(task.ending()).toStrictEqual(ending);
+    for (const act of [
+      ...[grow, take(VERA), refuse(VERA), assign({ assigneeId: OLEG })],
+      (one: TaskAr) => one.complete(VERA, T2),
+      (one: TaskAr) => one.cancel(reason, ANNA, T2),
+      (one: TaskAr) => one.move({ goal: SITE, was: null }, ANNA, T2),
+      (one: TaskAr) => one.changeDetails({ text: 'Иначе' }, ANNA, T2),
+    ]) {
+      const again = TaskAr.restore(task.snapshot());
+      expect(refused(again, act, 'TASK_CLOSED').payload).toEqual(ending);
+    }
+    expect(task.doerIds).toEqual([]);
+  });
+
+  it('выполненную, отклонённую, отменённую целью не сделать', () => {
+    for (const [state, close] of [
+      ['done', (task: TaskAr) => task.complete(VERA, T1)],
+      ['declined', refuse(VERA)],
+      ['cancelled', (task: TaskAr) => task.cancel(reason, ANNA, T1)],
+    ] as const) {
+      const task = after({ assigneeId: VERA }, close);
+      const { payload } = refused(task, grow, 'TASK_CLOSED');
+      expect(payload).toStrictEqual({ state });
+      expect(task.becameId).toBeUndefined();
+    }
+  });
+});
+
 describe('TaskAr: чья и о ком', () => {
   it('исполнитель — названный, а не автор; люди — автор, исполнитель и кто закрыл', () => {
     const task = stored();

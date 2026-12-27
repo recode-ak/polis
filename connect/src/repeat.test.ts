@@ -76,9 +76,9 @@ const codeOf = (res: Result<unknown, DomainError>) =>
 
 const basis = 'Решили вместе';
 const reason = 'Передумали';
-const [TASK_1, TASK_2, TASK_3, TASK_4, TASK_5] = [1, 2, 3, 4, 5].map((n) =>
-  testUuid(`task-${n}`),
-);
+const [TASK_1, TASK_2, TASK_3, TASK_4, TASK_5, TASK_6] = [
+  ...[1, 2, 3, 4, 5, 6],
+].map((n) => testUuid(`task-${n}`));
 const HALL = testUuid('hall');
 const [TEAM, DEAL, GOAL, CREW, IDLE, SPARE, P1, P2] = [
   ...(['team', 'deal', 'goal', 'crew', 'idle', 'spare', 'p1', 'p2'] as const),
@@ -235,6 +235,12 @@ const steps = (school: string): Step[] => {
     [VERA, 'projects.completeTask', { taskId: TASK_5 }, 'TASK_CLOSED'],
     [
       VERA,
+      'projects.moveProject',
+      { projectId: HALL, current: true },
+      'PROJECT_NOTHING_CHANGED',
+    ],
+    [
+      VERA,
       'projects.stopProject',
       { projectId: HALL, reason },
       'PROJECT_CLOSED',
@@ -259,6 +265,20 @@ const steps = (school: string): Step[] => {
       ],
       [ANNA, `projects.${uc}`, { projectId, reason }, 'PROJECT_CLOSED'],
     ]),
+    // В школе, а не в команде: id цели даёт сервер, и до закрытия команды её
+    // отсюда не закрыть.
+    [
+      ANNA,
+      'projects.createTask',
+      { polisId: school, taskId: TASK_6, text: 'Набор', assigneeId: ANNA },
+      'TASK_ID_TAKEN',
+    ],
+    [
+      ANNA,
+      'projects.turnIntoGoal',
+      { taskId: TASK_6, result: 'Набран', managerId: ANNA },
+      'TASK_CLOSED',
+    ],
     // Полис уже закрыт, а повтор опоздал.
     [
       null,
@@ -286,7 +306,7 @@ describe.each([
     const { app, school } = await open();
     const ids = [
       ...[school, TEAM, CREW, DEAL, GOAL, IDLE, SPARE],
-      ...[HALL, TASK_1, TASK_2, TASK_3, TASK_4, TASK_5],
+      ...[HALL, TASK_1, TASK_2, TASK_3, TASK_4, TASK_5, TASK_6],
     ] as string[];
     for (const step of steps(school)) {
       expectOk(await send(app, step));
@@ -305,6 +325,7 @@ describe.each([
     const expected = {
       ...{ 'polis.foundPolis': 'POLIS_ID_TAKEN' },
       ...{ 'projects.createProject': 'PROJECT_ID_TAKEN' },
+      ...{ 'projects.moveProject': 'PROJECT_CLOSED' },
       ...{ 'projects.createTask': 'TASK_ID_TAKEN' },
       ...{ 'projects.moveTask': 'TASK_CLOSED' },
       ...{ 'projects.assignTask': 'TASK_CLOSED' },

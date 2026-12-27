@@ -1,5 +1,5 @@
 import { RecordFields, TextFields } from '@polis/kernel';
-import { EventDef } from 'dmg-core';
+import { EventDef, F } from 'dmg-core';
 import * as v from 'valibot';
 import { TaskFields } from './task.state';
 
@@ -143,5 +143,14 @@ export const TaskEvents = EventDef.define('projects.task', {
     description:
       'Задачу отменил автор или организатор полиса и сказал почему. Закрытая не открывается.',
     payload: v.object({ ...RecordFields, reason: TaskFields.reason }),
+  },
+  became: {
+    label: 'Задача стала целью',
+    description:
+      'Организатор полиса сделал из задачи цель в «Текущих» того же полиса. Задача этим закрыта и не открывается; её люди в цель не переходят. Имя и результат цели — в истории самой цели, там же — из какой она задачи.',
+    payload: v.object({
+      ...RecordFields,
+      projectId: F.uuid('цели, которой стала задача'),
+    }),
   },
 });

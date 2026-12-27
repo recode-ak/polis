@@ -26,6 +26,12 @@ describe('ответы о задаче: прежний клиент прочтё
     expect(v.parse(GetTaskUcDef.output, task)).toEqual(task);
   });
 
+  it('getTask: стала целью — её id', () => {
+    const closed = { at: 0, projectId: testUuid('goal') };
+    const task = { ...summary, state: 'became', vacant: false, closed };
+    expect(v.parse(GetTaskUcDef.output, task)).toEqual(task);
+  });
+
   it('listTasks: то же, что у getTask', () => {
     const tasks = [
       { ...summary, vacant: true },

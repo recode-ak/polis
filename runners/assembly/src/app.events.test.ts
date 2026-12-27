@@ -273,10 +273,10 @@ describe('App: файл событий', () => {
     const above = { polisId: team.polisId, basis };
     expectOk(await run(PolisModuleDef, 'enterPolis', above));
     const changed = { ...above, kind: 'department' };
-    const became = await added(async () =>
+    const turned = await added(async () =>
       expectOk(await run(ProjectsModuleDef, 'changePolisKind', changed)),
     );
-    expect(became).toEqual([
+    expect(turned).toEqual([
       'polis.polis.kindChanged',
       'projects.project.stopped',
     ]);
@@ -291,7 +291,7 @@ describe('App: файл событий', () => {
 
     const tasks = [
       ...['createTask', 'moveTask', 'changeTask', 'assignTask', 'takeTask'],
-      ...['completeTask', 'declineTask', 'cancelTask'],
+      ...['completeTask', 'declineTask', 'cancelTask', 'turnIntoGoal'],
     ];
     const closings = [
       ['completeTask', {}, 'completed'],
@@ -333,8 +333,25 @@ describe('App: файл событий', () => {
       expect(names).toEqual([`projects.task.${event}`]);
     }
 
+    const place = { projectId: goalId, current: true };
+    const placed = await added(async () =>
+      expectOk(await run(ProjectsModuleDef, 'moveProject', place)),
+    );
+    expect(placed).toEqual(['projects.project.changed']);
+    const goal = { taskId, result: 'Отвечено', managerId: LEADER };
+    const became = await added(async () =>
+      expectOk(await run(ProjectsModuleDef, 'turnIntoGoal', goal)),
+    );
+    expect(became).toEqual([
+      'projects.task.became',
+      'projects.project.created',
+    ]);
+
     const ends = ['stopProject', 'cancelProject'];
-    const moves = ['transferProject', 'giveOwnPolis', 'changePolisKind'];
+    const moves = [
+      ...['moveProject', 'transferProject'],
+      ...['giveOwnPolis', 'changePolisKind'],
+    ];
     const apart = ['createProject', ...moves, ...ends, ...tasks];
     const tried = new Set([...apart, ...PROJECT_STEPS.map(([uc]) => uc)]);
     expect(tried).toEqual(new Set(actionsOf(ProjectsModuleDef)));
