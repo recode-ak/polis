@@ -51,8 +51,8 @@ dependencies() {
   "$BUN" install --frozen-lockfile
 }
 
-# Прежний код не читает новых видов записей. О проектах, событиях и базах
-# /health не скажет. Базы — по записи: за год их в память не взять.
+# Прежний код не читает новых видов записей. О проектах, задачах, событиях и
+# базах /health не скажет. Базы — по записи: за год их в память не взять.
 readable() {
   "$BUN" -e '
 import { EventFile } from "./backend/app/src/index.ts";
@@ -60,10 +60,11 @@ import { SessionSqliteRepo } from "./backend/artifacts/src/index.ts";
 import { checkRecords } from "./backend/history/src/index.ts";
 import { WorkSqliteRepo } from "./backend/labor/src/index.ts";
 import { PolisJsonRepo } from "./backend/polis/src/index.ts";
-import { ProjectJsonRepo } from "./backend/projects/src/index.ts";
+import { ProjectJsonRepo, TaskJsonRepo } from "./backend/projects/src/index.ts";
 const objects = [
   ...(await new PolisJsonRepo("data/polis.polis.json").findAll()),
   ...(await new ProjectJsonRepo("data/projects.project.json").findAll()),
+  ...(await new TaskJsonRepo("data/projects.task.json").findAll()),
 ];
 await checkRecords(new EventFile("data/events.json"), objects.map(({ uuid }) => uuid));
 await new SessionSqliteRepo("data/artifacts.db").checkRecords();
