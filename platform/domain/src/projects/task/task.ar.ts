@@ -1,4 +1,4 @@
-import { nextRecord, type Words } from '@polis/kernel';
+import { type Author, nextRecord, type Words } from '@polis/kernel';
 import {
   Aggregate,
   AggregateDef,
@@ -8,16 +8,17 @@ import {
   type Result,
   type Timestamp,
 } from 'dmg-core';
+import type * as v from 'valibot';
 import { renewal } from '../renewal';
 import { TaskErrors } from './task.errors';
 import { TaskEvents } from './task.events';
-import { TaskState } from './task.state';
+import { type AppTaskOutcome, TaskState } from './task.state';
 
 export const TaskArDef = AggregateDef.define({
   name: 'task',
   label: 'Задача',
   description:
-    'Поручение человеку в «Текущих» полиса или в его цели: что сделать, к какому дню, кто поставил, кто делает или из кого ждут, кто возьмёт, и чем кончилось. Каждая перемена — ещё и событие: из них — история. Закрытая не открывается, задачи не удаляются.',
+    'Поручение человеку в «Текущих» полиса или в его цели: что сделать, к какому дню, кто поставил, кто делает или из кого ждут, кто возьмёт, и чем кончилось. Или задача приложения: её открывает, меняет и закрывает оно само, а люди делают дело в нём. Каждая перемена — ещё и событие: из них — история. Закрытая не открывается, задачи не удаляются.',
   state: TaskState,
   events: TaskEvents,
   errors: TaskErrors,
@@ -68,9 +69,34 @@ export type MoveTask = {
   readonly was: TaskGoal | null;
 };
 
-type OpenState = 'waiting' | 'active';
+/** Задача приложения целиком: чего не назвали, того у неё нет. */
+export type AppTask = {
+  readonly kind: string;
+  readonly key: string;
+  readonly refs: Readonly<Record<string, string>>;
+  readonly polisId: string;
+  /** Нет — в «Текущие». */
+  readonly goal?: TaskGoal;
+  readonly text: string;
+  readonly personIds: readonly string[];
+  readonly due?: string;
+  readonly expiresAt?: Timestamp;
+};
+
+/** Новая: ещё и с какого мига ждёт; у открытой он прежний. */
+export type OpenAppTask = AppTask & {
+  readonly uuid: string;
+  readonly since?: Timestamp;
+};
+
+/** Та же задача, названная снова; `wasGoal` — где лежит сейчас, с именем. */
+export type RestateTask = AppTask & { readonly wasGoal: TaskGoal | null };
+
+type Outcome = v.InferOutput<typeof AppTaskOutcome>;
+
+type OpenState = 'waiting' | 'active' | 'open';
 const isOpenState = (state: TaskState['state']): state is OpenState =>
-  state === 'waiting' || state === 'active';
+  state === 'waiting' || state === 'active' || state === 'open';
 
 /** Чем кончилась — для отказа «закрыта». */
 const refusalOf = ({ state, closed }: TaskState) => ({
@@ -118,6 +144,17 @@ const pendingFor = (
     : TaskErrors.ALREADY_DECLINED.err();
 };
 
+const isSameRefs = (one: AppTask['refs'], other: AppTask['refs']) =>
+  isSameSet(Object.keys(one), Object.keys(other)) &&
+  Object.entries(one).every(([name, value]) => other[name] === value);
+
+/** Приложение задачи; поручение оно не меняет — это ошибка кода. */
+const appOf = ({ uuid, app }: TaskState) => {
+  if (app) return app;
+  // biome-ignore lint/plugin: ERR-01 — ошибка кода, а не отказ: операции ищут такую задачу по имени приложения
+  throw new Error(`Задача ${uuid} — поручение человека, а не приложения`);
+};
+
 const isSameSet = (one: readonly string[], other: readonly string[]) =>
   one.length === other.length && one.every((id) => other.includes(id));
 
@@ -125,7 +162,7 @@ const isSameSet = (one: readonly string[], other: readonly string[]) =>
 const closeAs = (
   draft: TaskState,
   state: Exclude<TaskState['state'], OpenState>,
-  by: string,
+  by: Author,
   at: Timestamp,
   more: { readonly reason?: string; readonly projectId?: string } = {},
 ): Result<ReturnType<typeof nextRecord>, ClosedError> => {
@@ -133,7 +170,8 @@ const closeAs = (
   if (!open.ok) return open;
   const said = nextRecord(draft, by, at);
   draft.state = state;
-  draft.closed = { record: said.no, by, at, ...more };
+  const person = typeof by === 'string' && { by };
+  draft.closed = { record: said.no, ...person, at, ...more };
   return ok(said);
 };
 
@@ -178,6 +216,35 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
     return ok(new TaskAr(state, [TaskEvents.created.make(created)]));
   }
 
+  /** Задача от приложения `name`; ведёт ли оно полис, сверила операция. */
+  static createByApp(
+    { uuid, kind, key, refs, since, expiresAt, ...said }: OpenAppTask,
+    name: string,
+    at: Timestamp,
+  ): Result<TaskAr, never> {
+    const { goal, personIds: named, ...content } = said;
+    const personIds = [...new Set(named)];
+    const times = {
+      ...(since !== undefined && { since }),
+      ...(expiresAt !== undefined && { expiresAt }),
+    };
+    const state: TaskState = {
+      ...TaskAr.newState(uuid, at),
+      ...content,
+      ...(goal && { goalId: goal.projectId }),
+      app: { name, kind, key, refs, ...times },
+      people: personIds.map((personId) => ({ personId })),
+      state: 'open',
+      lastRecord: 0,
+    };
+    const opened = {
+      ...nextRecord(state, { app: name }, at),
+      ...{ taskKind: kind, key, refs, ...content, ...times, personIds },
+      ...(goal && { goal }),
+    };
+    return ok(new TaskAr(state, [TaskEvents.appOpened.make(opened)]));
+  }
+
   static restore(snapshot: TaskState): TaskAr {
     return new TaskAr(snapshot);
   }
@@ -196,7 +263,14 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
     return this.state.text;
   }
 
-  get authorId(): string {
+  /** Чья задача, если её открыло приложение; нет — поручение человека. */
+  get app() {
+    const { app } = this.state;
+    return app && { name: app.name, kind: app.kind, key: app.key };
+  }
+
+  /** Нет — открыло приложение. */
+  get authorId(): string | undefined {
     return this.state.authorId;
   }
 
@@ -233,11 +307,12 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
 
   /**
    * Кому её делать: исполнитель, а пока ждёт — все, кто не отказался; у закрытой
-   * — никто. В полисе ли они ещё, задача не знает.
+   * — никто. У задачи приложения — все, кого оно назвало. В полисе ли они ещё,
+   * задача не знает.
    */
   get doerIds(): readonly string[] {
     const { state, assignee } = this.state;
-    if (state === 'waiting') return inForce(this.state);
+    if (state === 'waiting' || state === 'open') return inForce(this.state);
     return state === 'active' && assignee ? [assignee.personId] : [];
   }
 
@@ -392,6 +467,67 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
     });
   }
 
+  /** Кого из названных приложением в его задаче ещё не было, по разу. */
+  newcomers(personIds: readonly string[]): string[] {
+    const known = new Set(inForce(this.state));
+    return [...new Set(personIds)].filter((id) => !known.has(id));
+  }
+
+  /**
+   * Приложение назвало свою задачу снова: стало как сказано, не названное
+   * снято; «ждёт с» — прежнее. Всё так и было — не перемена.
+   */
+  restate(
+    said: RestateTask,
+    at: Timestamp,
+  ): Result<void, ClosedError | SameError> {
+    return this.change(at, (draft, emit) => {
+      const app = appOf(draft);
+      const open = openOf(draft);
+      if (!open.ok) return open;
+      const { goal = null, wasGoal, due = null, expiresAt = null } = said;
+      const { polisId, text, refs } = said;
+      const personIds = [...new Set(said.personIds)];
+      const listed = inForce(draft);
+      // То же по смыслу кладём тем же значением: `renewal` сличает как есть.
+      const news = renewal(
+        { polisId, goal, text, refs, due, expiresAt, personIds },
+        {
+          polisId: draft.polisId,
+          goal: draft.goalId === goal?.projectId ? goal : wasGoal,
+          text: draft.text,
+          refs: isSameRefs(app.refs, refs) ? refs : app.refs,
+          due: draft.due ?? null,
+          expiresAt: app.expiresAt ?? null,
+          personIds: isSameSet(listed, personIds) ? personIds : listed,
+        },
+      );
+      if (!news) return TaskErrors.NOTHING_CHANGED.err();
+      draft.polisId = polisId;
+      draft.goalId = goal?.projectId;
+      draft.text = text;
+      draft.due = due ?? undefined;
+      draft.people = personIds.map((personId) => ({ personId }));
+      app.refs = refs;
+      app.expiresAt = expiresAt ?? undefined;
+      const record = nextRecord(draft, { app: app.name }, at);
+      const { changed, was } = news;
+      emit(TaskEvents.appChanged.make({ ...record, ...changed, was }));
+      return ok();
+    });
+  }
+
+  /** Приложение закрывает свою задачу. */
+  close(outcome: Outcome, at: Timestamp): Result<void, ClosedError> {
+    return this.change(at, (draft, emit) => {
+      const { name } = appOf(draft);
+      const said = closeAs(draft, outcome, { app: name }, at);
+      if (!said.ok) return said;
+      emit(TaskEvents.appClosed.make({ ...said.value, outcome }));
+      return ok();
+    });
+  }
+
   /** Задача сейчас — для ответов. */
   details() {
     const {
@@ -401,15 +537,24 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
       text,
       due,
       authorId,
+      app,
       assignee,
       people,
       state,
       closed,
+      createdAt,
     } = this.state;
     return {
       ...{ taskId: uuid, polisId, goalId, text, due },
       ...{ authorId, assignee, people, state },
-      since: this.state.createdAt,
+      since: createdAt,
+      ...(app && {
+        app: {
+          ...{ name: app.name, kind: app.kind, key: app.key, refs: app.refs },
+          since: app.since ?? createdAt,
+          ...(app.expiresAt !== undefined && { expiresAt: app.expiresAt }),
+        },
+      }),
       closed: closed && endingOf(closed),
     };
   }
@@ -418,10 +563,10 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
   peopleIds(): readonly string[] {
     const { authorId, assignee, people = [], closed } = this.state;
     return [
-      authorId,
+      ...(authorId ? [authorId] : []),
       ...(assignee ? [assignee.personId] : []),
       ...people.map(({ personId }) => personId),
-      ...(closed ? [closed.by] : []),
+      ...(closed?.by ? [closed.by] : []),
     ];
   }
 }

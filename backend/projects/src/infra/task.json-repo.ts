@@ -42,6 +42,12 @@ export class TaskJsonRepo
     );
   }
 
+  async findOpenByApp(app: string, kind: string): Promise<TaskAr[]> {
+    return (await this.byDay())
+      .filter((task) => task.isOpen)
+      .filter((task) => task.app?.name === app && task.app.kind === kind);
+  }
+
   async findByPolis(polisId: string): Promise<TaskAr[]> {
     return (await this.byDay()).filter((task) => task.polisId === polisId);
   }

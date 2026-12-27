@@ -3,7 +3,9 @@
 export * from './contract';
 export { Acceptors, Company, PolisPeople } from './project/company';
 export { ProjectAr, ProjectArDef } from './project/project.ar';
+export { ProjectRules } from './project/project.rules';
 export {
+  type AppTask,
   type AssignTask,
   type ChangeTask,
   type CreateTask,
@@ -11,4 +13,5 @@ export {
   TaskArDef,
   type TaskGoal,
 } from './task/task.ar';
+export { TaskRules } from './task/task.rules';
 // gen:exports

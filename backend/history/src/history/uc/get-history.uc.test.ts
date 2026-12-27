@@ -237,6 +237,10 @@ const PROJECT: Record<keyof typeof ProjectEvents, Case> = {
 
 const goal = { projectId: ID, name: 'Сайт' };
 const DUE = '2027-03-01';
+const APP_TASK = {
+  ...{ taskKind: 'joinRequest', key: 'k1', refs: { id: 'g1' } },
+  ...{ polisId: ID, goal, text: 'Заявка', due: DUE, since: 1, expiresAt: T1 },
+};
 const TASK: Record<keyof typeof TaskEvents, Case> = {
   created: {
     stored: {
@@ -270,6 +274,21 @@ const TASK: Record<keyof typeof TaskEvents, Case> = {
   },
   cancelled: { stored: why, shown: whyShown },
   became: { stored: { projectId: ID } },
+  appOpened: {
+    stored: { ...APP_TASK, personIds: [VERA, OLEG] },
+    shown: { ...APP_TASK, people: [vera, oleg] },
+  },
+  appChanged: {
+    stored: {
+      ...{ polisId: ID, goal: null, refs: {}, expiresAt: T1 },
+      ...{ personIds: [OLEG], was: { goal, personIds: [VERA] } },
+    },
+    shown: {
+      ...{ polisId: ID, goal: null, refs: {}, expiresAt: T1 },
+      ...{ people: [oleg], was: { goal, people: [vera] } },
+    },
+  },
+  appClosed: { stored: { outcome: 'done' } },
 };
 
 const KINDS = [
@@ -355,6 +374,38 @@ describe('GetHistoryUc', () => {
         object: 'task',
         records: [{ ...head, by: leader, ...shown }],
       });
+    },
+  );
+
+  const request = { taskKind: 'joinRequest', key: 'k1', refs: { id: 'g1' } };
+  it.each([
+    [
+      'appOpened',
+      { ...request, polisId: ID, text: 'А', personIds: [VERA, OLEG] },
+      { ...request, polisId: ID, text: 'А', people: [vera, oleg] },
+    ],
+    [
+      'appChanged',
+      {
+        personIds: [OLEG],
+        due: null,
+        was: { personIds: [VERA], due: '2027-01-15' },
+      },
+      { people: [oleg], due: null, was: { people: [vera], due: '2027-01-15' } },
+    ],
+    [
+      'appChanged',
+      { text: 'Б', was: { text: 'А' } },
+      { text: 'Б', was: { text: 'А' } },
+    ],
+    ['appClosed', { outcome: 'expired' }, { outcome: 'expired' }],
+  ] as const)(
+    'задача приложения, %s: записало оно, людей — по именам',
+    async (kind, stored, shown) => {
+      const head = { kind, no: 7, at: T1, app: 'open-school' };
+      records = [{ object: 'task', ...head, ...stored }];
+      const said = { object: 'task', records: [{ ...head, ...shown }] };
+      expect(await answer()).toEqual(said);
     },
   );
 

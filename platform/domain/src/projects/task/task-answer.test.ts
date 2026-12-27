@@ -43,4 +43,11 @@ describe('ответы о задаче: прежний клиент прочтё
   it('listPersonTasks: незнакомое состояние, без автора', () => {
     expect(v.parse(ListPersonTasksUcDef.output, [summary])).toEqual([summary]);
   });
+
+  it('задача приложения: новое поле внутри app прежнему не мешает', () => {
+    const app = { name: 'u7-crm', kind: 'callBack', key: 'k1', refs: {} };
+    const task = { ...summary, app: { ...app, since: 0 } };
+    const said = { ...task, app: { ...task.app, tone: 'soft' } };
+    expect(v.parse(ListPersonTasksUcDef.output, [said])).toEqual([task]);
+  });
 });

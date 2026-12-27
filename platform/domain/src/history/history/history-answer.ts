@@ -215,6 +215,14 @@ const taskReason = wordsVo(
   'Причина',
 );
 
+/** Что приложение меняло в своей задаче; людей читатель видит по именам. */
+const { personIds: _personIds, ...restated } =
+  TaskEvents.appChanged.payload.entries.was.entries;
+const calledPeople = ifSaid(
+  v.array(PersonVo),
+  'Кого зовёт приложение; нет — не меняли',
+);
+
 /** Записи задачи. */
 const TaskRecordVo = v.variant('kind', [
   record('created', TaskEvents.created, {
@@ -252,6 +260,14 @@ const TaskRecordVo = v.variant('kind', [
   record('declined', TaskEvents.declined, { reason: taskReason }),
   record('cancelled', TaskEvents.cancelled, { reason: taskReason }),
   record('became', TaskEvents.became, {}),
+  record('appOpened', TaskEvents.appOpened, {
+    people: v.pipe(v.array(PersonVo), v.description('Кого зовёт приложение')),
+  }),
+  record('appChanged', TaskEvents.appChanged, {
+    people: calledPeople,
+    was: was({ ...restated, people: calledPeople }),
+  }),
+  record('appClosed', TaskEvents.appClosed, {}),
 ]);
 
 const inOrder = 'Записи по порядку; номера — из полной истории';

@@ -1,6 +1,6 @@
 import { ErrorDef, F } from 'dmg-core';
 import * as v from 'valibot';
-import { TaskFields, TaskStateText } from './task.state';
+import { AppTaskFields, TaskFields, TaskStateText } from './task.state';
 
 export const TaskErrors = ErrorDef.define('TASK', {
   NOT_FOUND: {
@@ -8,6 +8,13 @@ export const TaskErrors = ErrorDef.define('TASK', {
     label: 'Задачи нет',
     description: 'Задачи с таким идентификатором нет.',
     payload: v.object({ taskId: F.uuid('задачи') }),
+  },
+  OF_APP: {
+    kind: 'conflict',
+    label: 'Задача приложения',
+    description:
+      'Задачу открыло приложение app: меняет и закрывает её оно само, а людям её не взять, не выполнить, не отклонить, не поправить, не поручить другому, не переместить, не отменить и целью не сделать. Ничего не записано. Сделай само дело в приложении — app, kind, key и refs в getTask говорят какое, — и задача закроется.',
+    payload: v.object({ app: AppTaskFields.name }),
   },
   ID_TAKEN: {
     kind: 'conflict',

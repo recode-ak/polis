@@ -63,6 +63,14 @@ const TEXTS: Readonly<Record<string, number>> = {
   'assignTask.reason': BLOCK,
   'declineTask.reason': BLOCK,
   'cancelTask.reason': BLOCK,
+  'openAppTask.kind': LINE,
+  'openAppTask.key': LINE,
+  'openAppTask.text': LINE,
+  'closeAppTask.kind': LINE,
+  'closeAppTask.key': LINE,
+  'syncAppTasks.kind': LINE,
+  'syncAppTasks.items.key': LINE,
+  'syncAppTasks.items.text': LINE,
 };
 
 type Fields = Readonly<Record<string, v.GenericSchema>>;

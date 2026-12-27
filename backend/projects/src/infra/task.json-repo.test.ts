@@ -48,6 +48,22 @@ const listed = (
   return task;
 };
 
+/** Заявка, которую открыло приложение. */
+const ofApp = (
+  uuid: string,
+  at = T0,
+  { app = 'open-school', kind = 'joinRequest' } = {},
+) => {
+  const about = { kind, key: uuid, refs: { groupId: 'g1' } };
+  const content = { uuid, polisId: POLIS, text: 'Заявка', personIds: [OLEG] };
+  return expectOk(TaskAr.createByApp({ ...about, ...content }, app, at));
+};
+const closed = (uuid: string) => {
+  const task = ofApp(uuid);
+  expectOk(task.close('expired', T0));
+  return task;
+};
+
 new RepoContract<TaskAr, StateOf<typeof TaskArDef>, TaskRepo>({
   name: 'TaskJsonRepo',
   real: (path) => new TaskJsonRepo(path),
@@ -88,6 +104,27 @@ new RepoContract<TaskAr, StateOf<typeof TaskArDef>, TaskRepo>({
       ask: (repo) => repo.findByPolis(POLIS),
       expect: [U2, U1, U4],
     },
+    {
+      name: 'findOpenByPerson: и задачи приложений, где он назван',
+      rows: [ofApp(U1, T0 + 1), create(U2), closed(U3)].map((task) =>
+        task.snapshot(),
+      ),
+      ask: (repo) => repo.findOpenByPerson(OLEG),
+      expect: [U2, U1],
+    },
+    {
+      name: 'findOpenByApp: открытые этого вида у этого приложения, давние первыми',
+      rows: [
+        ofApp(U1, T0 + 1),
+        ofApp(U2),
+        closed(U3),
+        create(U4),
+        ofApp(testUuid(5), T0, { app: 'u7-dev' }),
+        ofApp(testUuid(6), T0, { kind: 'returnRequest' }),
+      ].map((task) => task.snapshot()),
+      ask: (repo) => repo.findOpenByApp('open-school', 'joinRequest'),
+      expect: [U2, U1],
+    },
   ],
 }).describe();
 
@@ -122,11 +159,22 @@ it('список и кто отказался возвращаются теми 
   expect(row?.state).toBe('waiting');
 });
 
+it('задача приложения возвращается той же, и закрытая', async () => {
+  const path = dir().file('projects.task.json');
+  const tasks = [ofApp(U1), closed(U2)];
+  for (const task of tasks) await new TaskJsonRepo(path).save(task);
+  const read = await new TaskJsonRepo(path).findAll();
+  expect(read.map((task) => task.snapshot())).toEqual(
+    tasks.map((task) => task.snapshot()),
+  );
+});
+
 it('файла нет — задач нет', async () => {
   const repo = new TaskJsonRepo(dir().file('нет.json'));
   expect(await repo.findById(U1)).toBeUndefined();
   expect(await repo.findOpenByPerson(OLEG)).toEqual([]);
   expect(await repo.findByPolis(POLIS)).toEqual([]);
+  expect(await repo.findOpenByApp('open-school', 'joinRequest')).toEqual([]);
   expect(await repo.findAll()).toEqual([]);
 });
 

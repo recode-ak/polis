@@ -104,6 +104,8 @@ describe('действия организатора над проектами', 
       // У задачи право своё: `task/uc`.
       ...['createTask', 'moveTask', 'changeTask', 'assignTask', 'takeTask'],
       ...['completeTask', 'declineTask', 'cancelTask'],
+      // А эти зовёт само приложение, без человека.
+      ...['openAppTask', 'closeAppTask', 'syncAppTasks'],
     ]);
   });
 

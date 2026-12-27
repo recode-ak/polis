@@ -6,7 +6,7 @@ import {
   RegisterPolisUcDef,
 } from '@polis/domain/polis/contract';
 import { ProjectsModuleDef } from '@polis/domain/projects/contract';
-import { UserCaller } from 'dmg-core';
+import { type Identified, SystemCaller, UserCaller } from 'dmg-core';
 import { type EventBus, Trace } from 'dmg-core/app';
 import {
   AwaitingBus,
@@ -347,12 +347,40 @@ describe('App: файл событий', () => {
       'projects.project.created',
     ]);
 
+    // Задачи приложений: зовёт их оно само, а событие ложится в тот же файл.
+    const owned = await register({ name: 'Поток', ownerApp: 'open-school' });
+    const about = { refs: {}, text: 'Заявка', personIds: [VERA] };
+    const request = { ...about, key: 'k1', polisId: owned };
+    const kind = 'joinRequest';
+    const byApp = [
+      ['openAppTask', { kind, ...request }, ['appOpened']],
+      ['openAppTask', { kind, ...request, text: 'Другая' }, ['appChanged']],
+      ['closeAppTask', { kind, key: 'k1', outcome: 'done' }, ['appClosed']],
+      ['syncAppTasks', { kind, items: [request] }, ['appOpened']],
+      ['syncAppTasks', { kind, items: [] }, ['appClosed']],
+    ] as const;
+    const from = { module: 'lessons', kind: 'job', name: 'sync' } as const;
+    for (const [uc, input, events] of byApp) {
+      const names = await added(async () => {
+        const trace = Trace.fromRequest({
+          ...{ requestId: `app-${uc}`, channel: { name: 'open-school' } },
+        });
+        const { name } = ProjectsModuleDef;
+        const nobody = new SystemCaller<Identified>(from);
+        expectOk(await app.dispatchByName(name, { uc, input }, nobody, trace));
+      });
+      expect(names).toEqual(events.map((event) => `projects.task.${event}`));
+    }
+
     const ends = ['stopProject', 'cancelProject'];
     const moves = [
       ...['moveProject', 'transferProject'],
       ...['giveOwnPolis', 'changePolisKind'],
     ];
-    const apart = ['createProject', ...moves, ...ends, ...tasks];
+    const apart = [
+      ...['createProject', ...moves, ...ends, ...tasks],
+      ...byApp.map(([uc]) => uc),
+    ];
     const tried = new Set([...apart, ...PROJECT_STEPS.map(([uc]) => uc)]);
     expect(tried).toEqual(new Set(actionsOf(ProjectsModuleDef)));
   });

@@ -30,11 +30,75 @@ export const TaskFields = {
   ),
 };
 
+/** Чем приложение помечает и сопровождает свою задачу. */
+export const AppTaskFields = {
+  name: F.string('Имя приложения, которое открыло задачу'),
+  kind: TextFields.line('Вид задачи; какие бывают, решает приложение'),
+  key: TextFields.line('Ключ задачи: среди открытых этого вида он один'),
+  refs: v.pipe(
+    v.record(v.string(), v.string()),
+    v.description(
+      'Что нужно экрану приложения, имя — значение: id заявки, группы; polis их не читает',
+    ),
+  ),
+  since: v.pipe(
+    v.optional(F.timestamp('с которого ждёт')),
+    v.description('С какого мига ждёт у приложения; нет — с открытия задачи'),
+  ),
+  expiresAt: v.pipe(
+    v.optional(F.timestamp('конца')),
+    v.description(
+      'Когда задача потеряет смысл; закрывает её всё равно приложение; нет — не назван',
+    ),
+  ),
+};
+
+/** Чья задача: приложение, вид и ключ. */
+export const AppTaskVo = v.object({
+  name: AppTaskFields.name,
+  kind: AppTaskFields.kind,
+  key: AppTaskFields.key,
+});
+
 /** Те же тексты на входе действий: с пределом длины. */
 export const TaskInputFields = {
   text: TextLimits.line(TaskFields.text),
   reason: TextLimits.block(TaskFields.reason),
 };
+
+/** Вид и ключ на входе действий приложения. */
+export const AppTaskInputFields = {
+  kind: TextLimits.line(AppTaskFields.kind),
+  key: TextLimits.line(AppTaskFields.key),
+};
+
+/** Одна задача приложения, как её называют «открыть» и «сверить». */
+export const AppTaskInput = {
+  key: AppTaskInputFields.key,
+  text: TaskInputFields.text,
+  refs: AppTaskFields.refs,
+  personIds: v.pipe(
+    TaskFields.personIds,
+    v.minLength(1, 'Нужен хотя бы один человек'),
+    v.description(
+      'Кого зовёт; состоят ли они в полисе, не проверяется; повторы и порядок ничего не значат',
+    ),
+  ),
+  polisId: TaskFields.polisId,
+  goalId: v.pipe(
+    v.optional(TaskFields.goalId),
+    v.description('Цель этого полиса; нет — в «Текущие»'),
+  ),
+  since: AppTaskFields.since,
+  due: TaskFields.due,
+  expiresAt: AppTaskFields.expiresAt,
+};
+
+/** Чем приложение закрывает свою задачу. */
+export const AppTaskOutcome = F.picklist(
+  ['done', 'declined', 'expired', 'cancelled'],
+  'Чем кончилась: сделана, отказали, истекла, больше не нужна',
+);
 
 /** Кому поручить — на входе: одно из двух, это сверяет `onlyOneWay`. */
 export const TaskPeopleInput = {
@@ -69,12 +133,15 @@ export const onlyOneWay = <T extends PeopleInput>() =>
 
 /** Открыта ли задача и чем закончена. */
 const TaskStanding = F.picklist(
-  ['waiting', 'active', 'done', 'declined', 'cancelled', 'became'],
-  'Состояние задачи: ждёт, кто возьмёт, у исполнителя, выполнена, отказались все, кому поручали, отменена, стала целью',
+  [
+    ...(['waiting', 'active', 'open'] as const),
+    ...(['done', 'declined', 'expired', 'cancelled', 'became'] as const),
+  ],
+  'Состояние задачи: ждёт, кто возьмёт, у исполнителя, открыта приложением, выполнена, отказались все, кому поручали, истекла, отменена, стала целью',
 );
 
 /** Схема строгая: незнакомое поле останавливает чтение, а не стирается. */
-export const TaskState = v.strictObject({
+const TaskRow = v.strictObject({
   ...BaseEntityFields,
   polisId: TaskFields.polisId,
   goalId: v.pipe(
@@ -83,7 +150,14 @@ export const TaskState = v.strictObject({
   ),
   text: TaskFields.text,
   due: TaskFields.due,
-  authorId: F.uuid('того, кто поставил'),
+  authorId: v.pipe(
+    v.optional(F.uuid('того, кто поставил')),
+    v.description('Кто поставил; нет — открыло приложение, app'),
+  ),
+  app: v.pipe(
+    v.optional(v.strictObject(AppTaskFields)),
+    v.description('Какое приложение открыло и ведёт; нет — поставил человек'),
+  ),
   assignee: v.pipe(
     v.optional(
       v.strictObject({
@@ -118,7 +192,10 @@ export const TaskState = v.strictObject({
     v.optional(
       v.strictObject({
         record: F.int('Номер записи о закрытии'),
-        by: F.uuid('того, кто закрыл'),
+        by: v.pipe(
+          v.optional(F.uuid('того, кто закрыл')),
+          v.description('Кто закрыл; нет — закрыло приложение, app'),
+        ),
         at: F.timestamp('закрытия'),
         reason: v.pipe(
           v.optional(TaskFields.reason),
@@ -134,12 +211,24 @@ export const TaskState = v.strictObject({
   lastRecord: F.int('Номер последней записи в истории'),
 });
 
+/** Задачу ведёт кто-то один: человек или приложение; он же её и закрывает. */
+export const TaskState = v.pipe(
+  TaskRow,
+  v.check(({ authorId, app, closed }) => {
+    const byPerson = authorId !== undefined;
+    return (
+      byPerson === (app === undefined) &&
+      (closed === undefined || byPerson === (closed.by !== undefined))
+    );
+  }, 'Задачу ставит и закрывает либо человек, либо приложение'),
+);
+
 export type TaskState = v.InferOutput<typeof TaskState>;
 
 /** Состояние в ответах и отказах — текст: прежний клиент прочтёт и новое. */
 export const TaskStateText = v.pipe(
   v.string(),
   v.description(
-    'Состояние: waiting — ждёт, кто возьмёт из списка, active — у исполнителя, done — выполнена, declined — отказались все, кому поручали, cancelled — отменена, became — стала целью; могут появиться новые',
+    'Состояние: waiting — ждёт, кто возьмёт из списка, active — у исполнителя, open — открыта приложением и ждёт дела в нём, done — выполнена, declined — отказались все, кому поручали, expired — истекла, cancelled — отменена, became — стала целью; могут появиться новые',
   ),
 );

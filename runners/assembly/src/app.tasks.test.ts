@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import { EventFile } from '@polis/be-app';
 import { checkRecords } from '@polis/be-history';
-import { UserCaller } from 'dmg-core';
+import { type Identified, SystemCaller, Trace, UserCaller } from 'dmg-core';
 import {
   AwaitingBus,
   expectErr,
@@ -27,17 +27,17 @@ const people = [leader, vera].map(({ personId, name }, at) =>
   person({ uuid: personId, name, telegramId: 1001 + at }),
 );
 
-const send = (path: string, input: object, by = LEADER) => {
+const send = (
+  path: string,
+  input: object,
+  by = LEADER,
+  trace = testTrace(),
+) => {
   const [module = '', uc = ''] = path.split('.');
   return new App(
     { mode: 'test', dataDir: dir().path, users: { people } },
     { bus: new AwaitingBus(), logger: new MemoryLogger(), clock: () => T0 },
-  ).dispatchByName(
-    module,
-    { uc, input },
-    new UserCaller({ uuid: by }),
-    testTrace(),
-  );
+  ).dispatchByName(module, { uc, input }, new UserCaller({ uuid: by }), trace);
 };
 const act = async <T = object>(path: string, input: object, by = LEADER) =>
   expectOk(await send(path, input, by)) as T;
@@ -343,5 +343,113 @@ describe('App: задачи', () => {
       );
       await readable([taskId]);
     }
+  });
+});
+
+describe('App: задачи приложения', () => {
+  const nobody = new SystemCaller<Identified>({
+    ...{ module: 'lessons', kind: 'job', name: 'sync' },
+  });
+  const channel = { name: 'open-school' };
+  const app = () =>
+    new App(
+      { mode: 'test', dataDir: dir().path, users: { people } },
+      { bus: new AwaitingBus(), logger: new MemoryLogger(), clock: () => T0 },
+    );
+  const said = (on: App, uc: string, input: object) =>
+    on.dispatchByName(
+      'projects',
+      { uc, input },
+      nobody,
+      Trace.fromRequest({ requestId: `r-${uc}`, channel }),
+    );
+  const say = async (uc: string, input: object) =>
+    expectOk(await said(app(), uc, input));
+
+  /** Человек — из самой школы. */
+  const inSchool = (path: string, input: object) =>
+    send(path, input, LEADER, Trace.fromRequest({ requestId: path, channel }));
+
+  const FLOW = testUuid('flow-project');
+  let flow: string;
+  const item = (key: string) => ({
+    ...{ key, refs: { groupId: 'g1' }, text: `Заявка ${key}` },
+    ...{ personIds: [VERA], polisId: flow },
+  });
+  beforeEach(async () => {
+    const place = { parentId: polisId, kind: 'project', leaderId: LEADER };
+    flow = testUuid('flow');
+    const made = { ...place, polisId: flow, name: 'Поток' };
+    const input = { ...made, basis: 'Набор', ownerApp: channel.name };
+    await act('polis.foundPolis', input);
+    const work = { polisId, projectId: FLOW, ownPolisId: flow };
+    const about = { ...work, name: 'Поток', result: 'Прошёл' };
+    await act('projects.createProject', about);
+  });
+
+  it('открыло, поправило, закрыло — на диске, в ответах, в истории; снимок читается', async () => {
+    const about = { kind: 'joinRequest', ...item('k1') };
+    const opened = await say('openAppTask', { ...about, expiresAt: T0 + 5 });
+    const { taskId } = opened as { taskId: string };
+    expect(opened).toEqual({ taskId, openedFor: [VERA] });
+
+    const stop = { projectId: FLOW, reason: 'Поток окончен' };
+    const res = await inSchool('projects.stopProject', stop);
+    const row = { taskId, text: 'Заявка k1', personIds: [VERA] };
+    const name = channel.name;
+    const held = expectErr(res, 'PROJECT_INSIDE_OPEN').payload;
+    expect(held).toMatchObject({
+      tasks: [{ ...row, app: { name, kind: 'joinRequest', key: 'k1' } }],
+    });
+
+    await say('openAppTask', { ...about, text: 'Заявка' });
+    const outcome = { kind: 'joinRequest', key: 'k1', outcome: 'expired' };
+    expect(await say('closeAppTask', outcome)).toEqual({ closed: true });
+    expect(await say('closeAppTask', outcome)).toEqual({ closed: false });
+
+    const [task] = await stored();
+    const { kind, key, refs } = about;
+    expect(task).toMatchObject({
+      ...{ uuid: taskId, state: 'expired', text: 'Заявка' },
+      ...{ app: { name, kind, key, refs }, closed: { record: 3, at: T0 } },
+    });
+    expect(task).not.toHaveProperty('authorId');
+    expect(task.closed).not.toHaveProperty('by');
+    expect(
+      plain(await act('history.getHistory', { objectId: taskId })),
+    ).toEqual({
+      object: 'task',
+      records: [
+        {
+          ...{ kind: 'appOpened', no: 1, at: T0, app: name, polisId: flow },
+          ...{ taskKind: kind, key, refs, text: 'Заявка k1', people: [vera] },
+          expiresAt: T0 + 5,
+        },
+        {
+          ...{ kind: 'appChanged', no: 2, at: T0, app: name },
+          ...{ text: 'Заявка', expiresAt: null },
+          was: { text: 'Заявка k1', expiresAt: T0 + 5 },
+        },
+        { kind: 'appClosed', no: 3, at: T0, app: name, outcome: 'expired' },
+      ],
+    });
+    // То же, что смотрят перед копией и при выкатке.
+    await checkRecords(new EventFile(dir().file('events.json')), [taskId]);
+    expectOk(await inSchool('projects.stopProject', stop));
+  });
+
+  it('две сверки разом — задачи не раздваиваются', async () => {
+    const items = ['k1', 'k2'].map(item);
+    const input = { kind: 'joinRequest', items };
+    const on = app();
+    const both = await Promise.all([
+      said(on, 'syncAppTasks', input),
+      said(on, 'syncAppTasks', input),
+    ]);
+    const opened = both.map(
+      (res) => (expectOk(res) as { opened: number }).opened,
+    );
+    expect(opened.sort()).toEqual([0, 2]);
+    expect(await stored()).toHaveLength(2);
   });
 });

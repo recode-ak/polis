@@ -147,6 +147,11 @@ export {
   ChangeTaskUcDef,
   ExternalChangeTaskUcDef,
 } from './task/uc/change-task.uc';
+/** Кто: `External…` — другие приложения, без человека. Зачем: закрыть свою задачу людям. */
+export {
+  CloseAppTaskUcDef,
+  ExternalCloseAppTaskUcDef,
+} from './task/uc/close-app-task.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: выполнить задачу. */
 export {
   CompleteTaskUcDef,
@@ -182,6 +187,16 @@ export {
   ExternalMoveTaskUcDef,
   MoveTaskUcDef,
 } from './task/uc/move-task.uc';
+/** Кто: `External…` — другие приложения, без человека. Зачем: открыть или поправить свою задачу людям. */
+export {
+  ExternalOpenAppTaskUcDef,
+  OpenAppTaskUcDef,
+} from './task/uc/open-app-task.uc';
+/** Кто: `External…` — другие приложения, без человека. Зачем: привести свои задачи к списку. */
+export {
+  ExternalSyncAppTasksUcDef,
+  SyncAppTasksUcDef,
+} from './task/uc/sync-app-tasks.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: взять задачу из списка. */
 export {
   ExternalTakeTaskUcDef,

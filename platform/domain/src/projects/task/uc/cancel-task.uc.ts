@@ -27,6 +27,7 @@ const CANCEL_TASK = {
   output: v.object({}),
   errors: [
     TaskErrors.NOT_FOUND,
+    TaskErrors.OF_APP,
     PolisErrors.NOT_FOUND,
     PolisErrors.OWNER_APP_OTHER,
     TaskErrors.CLOSED,

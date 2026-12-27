@@ -34,7 +34,7 @@ export const namedIn = ({
   assigneeId === undefined ? personIds : [assigneeId];
 
 /**
- * Задача и полис, где она стоит. «Полис» спрашивает сама
+ * Задача и полис, где она стоит, — вход всех действий людей над ней. «Полис» спрашивает сама
  * операция (`askPolis`): вызов соседа остаётся в её `this.call`.
  */
 export async function taskAccess<E>(
@@ -45,6 +45,8 @@ export async function taskAccess<E>(
 ) {
   const task = await repo.findById(taskId);
   if (!task) return TaskErrors.NOT_FOUND.err({ taskId });
+  // Раньше права: людям её не изменить, кем бы они ни были.
+  if (task.app) return TaskErrors.OF_APP.err({ app: task.app.name });
   const polis = await askPolis({ polisId: task.polisId });
   if (!polis.ok) return polis;
   const company = new Company(polis.value);

@@ -1,7 +1,13 @@
 import { PersonVo, wordsVo } from '@polis/kernel';
 import { F } from 'dmg-core';
 import * as v from 'valibot';
-import { TaskFields, TaskState, TaskStateText } from './task.state';
+import {
+  AppTaskFields,
+  AppTaskVo,
+  TaskFields,
+  TaskState,
+  TaskStateText,
+} from './task.state';
 
 /** Что о задаче говорят и сама она, и списки. */
 export const TaskSummaryFields = {
@@ -32,6 +38,24 @@ export const TaskSummaryFields = {
       'День постановки; взяли её или поручили другому позже — он прежний',
     ),
   ),
+  app: v.pipe(
+    v.optional(
+      v.object({
+        ...AppTaskVo.entries,
+        refs: AppTaskFields.refs,
+        since: v.pipe(
+          F.timestamp('с которого ждёт'),
+          v.description(
+            'С какого мига ждёт у приложения; оно не назвало — день открытия',
+          ),
+        ),
+        expiresAt: AppTaskFields.expiresAt,
+      }),
+    ),
+    v.description(
+      'Приложение, которое открыло задачу и одно может её изменить и закрыть; что сделать, говорят kind, key и refs; нет — поручение человека',
+    ),
+  ),
 };
 
 const AssigneeVo = v.object({
@@ -59,7 +83,9 @@ const ListedVo = v.object({
   person: v.pipe(PersonVo, v.description('Кому предложили')),
   left: v.pipe(
     v.boolean(),
-    v.description('Ушёл: больше не член полиса и не его участник'),
+    v.description(
+      'Ушёл: больше не член полиса и не его участник; у задачи приложения — всегда false',
+    ),
   ),
   declinedAt: v.pipe(
     v.optional(F.timestamp('отказа')),
@@ -78,7 +104,7 @@ const ClosedVo = v.object({
   reason: v.pipe(
     v.optional(wordsVo(TaskFields.reason, 'Почему закрыли')),
     v.description(
-      'Почему отказались или отменили; нет — выполнена или стала целью, причины не просят',
+      'Почему отказались или отменили; нет — выполнена или стала целью, причины не просят, или закрыло приложение',
     ),
   ),
   projectId: TaskFields.becameId,
@@ -94,13 +120,13 @@ export const TaskDetailFields = {
   people: v.pipe(
     v.optional(v.array(ListedVo)),
     v.description(
-      'Список, из которого берут; остаётся у взятой и у закрытой; нет — назначили без списка',
+      'Список, из которого берут, или кого зовёт приложение; остаётся у взятой и у закрытой; нет — назначили без списка',
     ),
   ),
   vacant: v.pipe(
     v.boolean(),
     v.description(
-      'Открыта, а делать некому: исполнитель ушёл, или ждёт, а из не отказавшихся в полисе никого',
+      'Открыта, а делать некому: исполнитель ушёл, или ждёт, а из не отказавшихся в полисе никого; у задачи приложения — всегда false: в полисе ли люди, оно не спрашивает',
     ),
   ),
   closed: v.pipe(

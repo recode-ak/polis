@@ -110,6 +110,18 @@ const ofTask = (records: RecordsOf<'task'>, names: PeopleNames) =>
         const people = taskPeople({ assigneeId, personIds }, names);
         return { ...created, by, ...people };
       }
+      case 'appOpened': {
+        const { personIds, ...opened } = record;
+        const people = personIds.map((id) => names.person(id));
+        return { ...opened, by, people };
+      }
+      case 'appChanged': {
+        const { personIds, was, ...changed } = record;
+        const { personIds: called, ...before } = was;
+        const left = { ...before, ...taskPeople({ personIds: called }, names) };
+        const people = taskPeople({ personIds }, names);
+        return { ...changed, by, ...people, was: left };
+      }
       case 'assigned': {
         const { assigneeId, personIds, was, ...assigned } = record;
         const people = taskPeople({ assigneeId, personIds }, names);

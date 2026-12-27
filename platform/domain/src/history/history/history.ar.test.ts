@@ -159,6 +159,23 @@ describe('HistoryAr.list: отборы', () => {
     expect(school.peopleIds()).toEqual([LEADER, LEADER, VERA]);
   });
 
+  it('задача приложения: и названные, и кого в списке не стало; автора нет', () => {
+    const about = { taskKind: 'joinRequest', key: 'k1', refs: { id: 'g1' } };
+    const place = { polisId: testUuid('polis'), text: 'Заявка' };
+    const task = historyOf('task', [
+      ['appOpened', 1, null, { ...about, ...place, personIds: [VERA] }],
+      [
+        ...(['appChanged', 2, null] as const),
+        { personIds: [OLEG], was: { personIds: [VERA] } },
+      ],
+      ['appChanged', 3, null, { due: null, was: { due: '2027-01-15' } }],
+      ['appClosed', 4, null, { outcome: 'expired' }],
+    ]);
+    expect(numbers(task, { personId: VERA })).toEqual([1, 2]);
+    expect(numbers(task, { personId: OLEG })).toEqual([2]);
+    expect(new Set(task.peopleIds())).toEqual(new Set([VERA, OLEG]));
+  });
+
   it('задача: поставлена — запись об исполнителе, а не об авторе', () => {
     const task = historyOf('task', [
       [

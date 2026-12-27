@@ -13,7 +13,7 @@
 - → Вызывает UC: [Полис](../polis/getPolis.md)
 - → Проверяет правило: [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner), [Названа цель, а не проект](project.md#goalNotProject), [Цель открыта](project.md#goalOpen), [Цель стоит в полисе задачи](task.md#goalIsHere)
 - → Публикует: [Задача перемещена](events.md#task/moved)
-- → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [У проекта свой полис](errors.md#project/PROJECT_HAS_OWN_POLIS), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Задача закрыта](errors.md#task/TASK_CLOSED), [Цель стоит в другом полисе](errors.md#task/TASK_GOAL_ELSEWHERE), [Ничего не изменилось](errors.md#task/TASK_NOTHING_CHANGED), [Задачи нет](errors.md#task/TASK_NOT_FOUND)
+- → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [У проекта свой полис](errors.md#project/PROJECT_HAS_OWN_POLIS), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Задача закрыта](errors.md#task/TASK_CLOSED), [Цель стоит в другом полисе](errors.md#task/TASK_GOAL_ELSEWHERE), [Ничего не изменилось](errors.md#task/TASK_NOTHING_CHANGED), [Задачи нет](errors.md#task/TASK_NOT_FOUND), [Задача приложения](errors.md#task/TASK_OF_APP)
 - → Работает с агрегатом: [Задача](task.md)
 
 ## Свойства

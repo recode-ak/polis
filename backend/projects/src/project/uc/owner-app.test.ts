@@ -93,12 +93,16 @@ const act = (
   );
 
 describe('управляющий полис ведёт названное приложение', () => {
-  it('команды — все, кроме правки своих слов и смены вида', () => {
+  it('команды — все, кроме правки своих слов, смены вида и задач приложений', () => {
     const names = ProjectsModuleDef.useCases
       .filter(({ type }) => type === 'command')
       .map(({ name }) => String(name));
     expect(names.sort()).toEqual(
-      ['correctWords', 'changePolisKind', ...Object.keys(LED)].sort(),
+      [
+        ...['correctWords', 'changePolisKind', ...Object.keys(LED)],
+        // Их зовёт само приложение, человеку они закрыты: `task/uc`.
+        ...['openAppTask', 'closeAppTask', 'syncAppTasks'],
+      ].sort(),
     );
   });
 

@@ -19,6 +19,11 @@ export class TaskRepoFake
     this.where(() => true)
       .filter((task) => task.doerIds.includes(personId))
       .toSorted(byDay);
+  findOpenByApp = async (app: string, kind: string) =>
+    this.where(() => true)
+      .filter((task) => task.isOpen)
+      .filter((task) => task.app?.name === app && task.app.kind === kind)
+      .toSorted(byDay);
   findByPolis = async (polisId: string) =>
     this.where((task) => task.polisId === polisId).toSorted(byDay);
 }

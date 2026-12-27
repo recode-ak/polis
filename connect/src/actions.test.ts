@@ -78,12 +78,25 @@ const ROUTES = [
 
 const MODULES = [PolisModuleDef, ProjectsModuleDef];
 
+const actionsOf = (forPeople: boolean) =>
+  MODULES.flatMap(({ name, useCases }) =>
+    useCases
+      .filter(({ type }) => type === 'command')
+      .filter(
+        ({ callers }) => callers.some((by) => by === 'user') === forPeople,
+      )
+      .map((uc) => `${name}.${uc.name}`),
+  ).sort();
 /** Действия — из договора: новое без шага в истории ниже не пройдёт. */
-const ACTIONS = MODULES.flatMap(({ name, useCases }) =>
-  useCases
-    .filter(({ type }) => type === 'command')
-    .map((uc) => `${name}.${uc.name}`),
-).sort();
+const ACTIONS = actionsOf(true);
+
+it('человеку закрыты ровно эти: их зовёт само приложение, `owner-app.test.ts`', () => {
+  expect(actionsOf(false)).toEqual(
+    ['closeAppTask', 'openAppTask', 'syncAppTasks'].map(
+      (name) => `projects.${name}`,
+    ),
+  );
+});
 
 /** Кто и что сделал дальше; номера — из прошлых ответов. */
 type Step = readonly [who: string, action: string, input: object];

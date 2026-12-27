@@ -1,7 +1,7 @@
 import { RecordFields, TextFields } from '@polis/kernel';
 import { EventDef, F } from 'dmg-core';
 import * as v from 'valibot';
-import { TaskFields } from './task.state';
+import { AppTaskFields, AppTaskOutcome, TaskFields } from './task.state';
 
 /** Цель, какой её звали в день записи. */
 const goal = v.object({
@@ -18,6 +18,44 @@ const people = {
   personIds: v.pipe(
     v.optional(TaskFields.personIds),
     v.description('Список, из которого берут; нет — назначен исполнитель'),
+  ),
+};
+
+const appPeople = v.pipe(
+  TaskFields.personIds,
+  v.description('Кого зовёт приложение'),
+);
+/** Что приложение меняет в своей задаче: поле есть — изменилось. */
+const restated = {
+  polisId: v.pipe(
+    v.optional(TaskFields.polisId),
+    v.description('Полис, где стоит задача; нет — не меняли'),
+  ),
+  goal: v.pipe(
+    v.optional(v.nullable(goal)),
+    v.description('Цель, в которой задача; null — «Текущие»; нет — не меняли'),
+  ),
+  text: v.pipe(
+    v.optional(TaskFields.text),
+    v.description('Что сделать; нет — не меняли'),
+  ),
+  refs: v.pipe(
+    v.optional(AppTaskFields.refs),
+    v.description('Что нужно экрану приложения; нет — не меняли'),
+  ),
+  due: v.pipe(
+    TaskFields.newDue,
+    v.description('Срок; null — не назван; нет — не меняли'),
+  ),
+  expiresAt: v.pipe(
+    v.optional(v.nullable(F.timestamp('конца'))),
+    v.description(
+      'Когда задача потеряет смысл; null — не назван; нет — не меняли',
+    ),
+  ),
+  personIds: v.pipe(
+    v.optional(TaskFields.personIds),
+    v.description('Кого зовёт приложение; нет — не меняли'),
   ),
 };
 
@@ -152,5 +190,42 @@ export const TaskEvents = EventDef.define('projects.task', {
       ...RecordFields,
       projectId: F.uuid('цели, которой стала задача'),
     }),
+  },
+  appOpened: {
+    label: 'Приложение открыло задачу',
+    description:
+      'Приложение, которое ведёт полис, открыло в нём задачу людям: сделать дело в самом приложении. Автор записи — оно.',
+    payload: v.object({
+      ...RecordFields,
+      taskKind: AppTaskFields.kind,
+      key: AppTaskFields.key,
+      refs: AppTaskFields.refs,
+      polisId: TaskFields.polisId,
+      goal: v.pipe(
+        v.optional(goal),
+        v.description('В какую цель поставлена; нет — в «Текущие»'),
+      ),
+      text: TaskFields.text,
+      due: TaskFields.due,
+      since: AppTaskFields.since,
+      expiresAt: AppTaskFields.expiresAt,
+      personIds: appPeople,
+    }),
+  },
+  appChanged: {
+    label: 'Приложение изменило задачу',
+    description:
+      'Приложение назвало свою открытую задачу иначе, чем раньше: в записи — только новое. Не названное заново снято.',
+    payload: v.object({
+      ...RecordFields,
+      ...restated,
+      was: v.pipe(v.object(restated), v.description('Что было до этой записи')),
+    }),
+  },
+  appClosed: {
+    label: 'Приложение закрыло задачу',
+    description:
+      'Приложение закрыло свою задачу и сказало, чем она кончилась. Закрытая не открывается: то же дело снова — новая задача.',
+    payload: v.object({ ...RecordFields, outcome: AppTaskOutcome }),
   },
 });

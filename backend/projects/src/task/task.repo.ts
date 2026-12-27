@@ -8,4 +8,6 @@ export type TaskRepo = Repository<TaskAr> & {
   findByPolis(polisId: string): Promise<TaskAr[]>;
   /** Открытые, где он исполнитель или может взять, во всех полисах, давние первыми. */
   findOpenByPerson(personId: string): Promise<TaskAr[]>;
+  /** Открытые этого вида, которые открыло это приложение, давние первыми. */
+  findOpenByApp(app: string, kind: string): Promise<TaskAr[]>;
 };

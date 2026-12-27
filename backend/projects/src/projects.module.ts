@@ -32,6 +32,7 @@ import type { TaskRepo } from './task/task.repo';
 import { AssignTaskUc } from './task/uc/assign-task.uc';
 import { CancelTaskUc } from './task/uc/cancel-task.uc';
 import { ChangeTaskUc } from './task/uc/change-task.uc';
+import { CloseAppTaskUc } from './task/uc/close-app-task.uc';
 import { CompleteTaskUc } from './task/uc/complete-task.uc';
 import { CreateTaskUc } from './task/uc/create-task.uc';
 import { DeclineTaskUc } from './task/uc/decline-task.uc';
@@ -39,6 +40,8 @@ import { GetTaskUc } from './task/uc/get-task.uc';
 import { ListPersonTasksUc } from './task/uc/list-person-tasks.uc';
 import { ListTasksUc } from './task/uc/list-tasks.uc';
 import { MoveTaskUc } from './task/uc/move-task.uc';
+import { OpenAppTaskUc } from './task/uc/open-app-task.uc';
+import { SyncAppTasksUc } from './task/uc/sync-app-tasks.uc';
 import { TakeTaskUc } from './task/uc/take-task.uc';
 import { TurnIntoGoalUc } from './task/uc/turn-into-goal.uc';
 // gen:defs:imports
@@ -85,6 +88,9 @@ export const projectsMap = {
     completeTask: CompleteTaskUc,
     declineTask: DeclineTaskUc,
     cancelTask: CancelTaskUc,
+    openAppTask: OpenAppTaskUc,
+    closeAppTask: CloseAppTaskUc,
+    syncAppTasks: SyncAppTasksUc,
     getTask: GetTaskUc,
     listTasks: ListTasksUc,
     listPersonTasks: ListPersonTasksUc,

@@ -347,6 +347,28 @@ describe('ProjectRules.insideClosed', () => {
     });
   });
 
+  it('задача приложения держит так же: названы оно, вид, ключ и люди', () => {
+    const goal = project('Сайт');
+    const about = { kind: 'joinRequest', key: 'group-1' };
+    const content = { polisId: TEAM, text: 'Заявка', personIds: [VERA] };
+    const uuid = testUuid('request');
+    const place = { projectId: goal.uuid, name: 'Сайт' };
+    const input = { uuid, ...about, ...content, refs: { id: 'g1' } };
+    const request = expectOk(
+      TaskAr.createByApp({ ...input, goal: place }, 'open-school', 0),
+    );
+    const ctx = { project: goal, inside: [], within: [] };
+    const res = insideClosed.check({ ...ctx, tasks: [request] });
+    expect(expectErr(res, 'PROJECT_INSIDE_OPEN').payload.tasks).toEqual([
+      {
+        ...{ taskId: uuid, text: 'Заявка', personIds: [VERA] },
+        app: { name: 'open-school', ...about },
+      },
+    ]);
+    expectOk(request.close('expired', 1));
+    expectOk(insideClosed.check({ ...ctx, tasks: [request] }));
+  });
+
   it('закрытую цель открытая задача не держит: «закрыта» скажет она сама', () => {
     const goal = project('Сайт');
     expectOk(goal.stop('так', VERA, 1));

@@ -107,6 +107,10 @@ import {
   ExternalChangeTaskUcDef,
 } from './task/uc/change-task.uc';
 import {
+  CloseAppTaskUcDef,
+  ExternalCloseAppTaskUcDef,
+} from './task/uc/close-app-task.uc';
+import {
   CompleteTaskUcDef,
   ExternalCompleteTaskUcDef,
 } from './task/uc/complete-task.uc';
@@ -128,6 +132,14 @@ import {
   ListTasksUcDef,
 } from './task/uc/list-tasks.uc';
 import { ExternalMoveTaskUcDef, MoveTaskUcDef } from './task/uc/move-task.uc';
+import {
+  ExternalOpenAppTaskUcDef,
+  OpenAppTaskUcDef,
+} from './task/uc/open-app-task.uc';
+import {
+  ExternalSyncAppTasksUcDef,
+  SyncAppTasksUcDef,
+} from './task/uc/sync-app-tasks.uc';
 import { ExternalTakeTaskUcDef, TakeTaskUcDef } from './task/uc/take-task.uc';
 import {
   ExternalTurnIntoGoalUcDef,
@@ -182,6 +194,9 @@ export const ProjectsModuleDef = ModuleDef.define({
     CompleteTaskUcDef,
     DeclineTaskUcDef,
     CancelTaskUcDef,
+    OpenAppTaskUcDef,
+    CloseAppTaskUcDef,
+    SyncAppTasksUcDef,
     GetTaskUcDef,
     ListTasksUcDef,
     ListPersonTasksUcDef,
@@ -206,7 +221,7 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
   name: ProjectsModuleDef.name,
   label: 'Проекты (open-polis)',
   description:
-    'Проекты компании, их стадии и приёмка: прочитать и изменить от имени человека, право проверяет open-polis. Дело с `ownPolisId` — проект: им управляют организаторы его полиса. Без него — цель: ею управляют организаторы полиса, где она стоит, свою правит и её руководитель; дали ей свой полис — она проект. Стоит цель в «Делах» полиса или в «Текущих» — перемещает организатор. Назван принимающий — принимает, возвращает и закрывает выполненным только он. Задача — поручение человеку в «Текущих» полиса или в его цели: ставит её любой член — исполнителю или списку, из которого берут сами; выполняет исполнитель или отмечает организатор; правит, поручает другим, перемещает и отменяет автор или организатор; целью в «Текущих» её делает организатор.',
+    'Проекты компании, их стадии и приёмка: прочитать и изменить от имени человека, право проверяет open-polis. Дело с `ownPolisId` — проект: им управляют организаторы его полиса. Без него — цель: ею управляют организаторы полиса, где она стоит, свою правит и её руководитель; дали ей свой полис — она проект. Стоит цель в «Делах» полиса или в «Текущих» — перемещает организатор. Назван принимающий — принимает, возвращает и закрывает выполненным только он. Задача — поручение человеку в «Текущих» полиса или в его цели: ставит её любой член — исполнителю или списку, из которого берут сами; выполняет исполнитель или отмечает организатор; правит, поручает другим, перемещает и отменяет автор или организатор; целью в «Текущих» её делает организатор. Задачу приложения открывает, меняет и закрывает само приложение, которое ведёт полис, без человека; люди её видят, а дело делают в нём.',
   external: true,
   dependsOn: [ExternalPolisModuleDef],
   aggregates: [ProjectArDef, TaskArDef],
@@ -240,6 +255,9 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
     ExternalCompleteTaskUcDef,
     ExternalDeclineTaskUcDef,
     ExternalCancelTaskUcDef,
+    ExternalOpenAppTaskUcDef,
+    ExternalCloseAppTaskUcDef,
+    ExternalSyncAppTasksUcDef,
     ExternalGetTaskUcDef,
     ExternalListTasksUcDef,
     ExternalListPersonTasksUcDef,

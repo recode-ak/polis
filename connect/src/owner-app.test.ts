@@ -150,6 +150,64 @@ describe.each([
       ['outcomeSet', undefined, OWNER],
     ]);
   });
+
+  it('задачи приложения: имя — из источника; открыла, сверила, закрыла; людям — TASK_OF_APP', async () => {
+    const { polisId, named } = await open();
+    const [shop, school] = [named('shop'), named(OWNER)];
+    const say = async (uc: string, input: object, app = school) =>
+      (await app.alone('projects', uc, input)) as Answer;
+    const [kind, refs] = ['joinRequest', { groupId: 'g1' }];
+    // Вера в «Школе» не состоит: приложение зовёт и таких.
+    const about = { refs, text: 'Заявка', personIds: [VERA], polisId };
+    const task = { kind, key: 'k1', ...about };
+
+    expectErr(await say('openAppTask', task, shop), 'ACCESS_DENIED');
+    const opened = expectOk(await say('openAppTask', task));
+    const { taskId } = opened as { taskId: string };
+    expect(opened).toEqual({ taskId, openedFor: [VERA] });
+    // Её же операцию позвал человек: задача всё равно от приложения.
+    const more = { ...task, text: 'Заявка в группу' };
+    const again = expectOk(
+      (await school.pass('projects', 'openAppTask', more, ANNA)) as Answer,
+    );
+    expect(again).toEqual({ taskId, openedFor: [] });
+
+    const mine = { personId: VERA };
+    const read = await school.ask('projects', 'listPersonTasks', mine);
+    const [first] = expectOk(read as Answer) as { since: number }[];
+    const since = first?.since;
+    expect(first).toEqual({
+      ...{ taskId, polis: { polisId, name: 'Школа' }, text: more.text },
+      ...{ state: 'open', since },
+      app: { name: OWNER, kind, key: 'k1', refs, since },
+    } as never);
+
+    const done = { taskId };
+    for (const how of ['ask', 'pass'] as const) {
+      const res = await school[how]('projects', 'completeTask', done, ANNA);
+      const { payload } = expectErr(res as Answer, 'TASK_OF_APP');
+      expect(payload as unknown).toEqual({ app: OWNER });
+    }
+
+    const wrong = { ...about, key: 'k3', polisId: testUuid('nowhere') };
+    const items = [{ ...about, key: 'k2' }, wrong];
+    const synced = expectOk(await say('syncAppTasks', { kind, items }));
+    const refused = [{ key: 'k3', code: 'POLIS_NOT_FOUND' }];
+    expect(synced).toEqual({ opened: 1, closed: 1, refused });
+
+    const end = { kind, key: 'k2', outcome: 'done' };
+    expect(expectOk(await say('closeAppTask', end, shop))).toEqual({
+      closed: false,
+    });
+    expect(expectOk(await say('closeAppTask', end))).toEqual({ closed: true });
+    const { records } = expectOk(await school.history(taskId));
+    expect(records.map(({ kind, app }) => [kind, app])).toEqual([
+      ['appOpened', OWNER],
+      ['appChanged', OWNER],
+      ['appClosed', OWNER],
+    ]);
+    expect(records[0]).toMatchObject({ people: [{ personId: VERA }] });
+  });
 });
 
 it('в памяти: приложение себя не назвало — полису с хозяином оно чужое, прочие меняет', async () => {

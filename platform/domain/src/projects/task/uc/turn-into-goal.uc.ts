@@ -53,6 +53,7 @@ const TURN_INTO_GOAL = {
   output: v.object({ projectId: ProjectState.entries.uuid }),
   errors: [
     TaskErrors.NOT_FOUND,
+    TaskErrors.OF_APP,
     PolisErrors.NOT_FOUND,
     PolisErrors.OWNER_APP_OTHER,
     TaskErrors.CLOSED,

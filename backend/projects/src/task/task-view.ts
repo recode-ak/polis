@@ -26,17 +26,22 @@ export function taskSummary(
   goals: TaskGoals,
   names: PeopleNames,
 ) {
-  const { taskId, polisId, goalId, text, due, authorId, state, since } =
+  const { taskId, polisId, goalId, text, due, authorId, state, since, app } =
     task.details();
   return {
     taskId,
     polis: { polisId, name: polisName },
     goal: goalId === undefined ? undefined : goals.get(goalId),
-    ...{ text, due, author: names.person(authorId), state, since },
+    ...{ text, due, state, since },
+    ...(authorId && { author: names.person(authorId) }),
+    ...(app && { app }),
   };
 }
 
-/** Задача целиком: ещё и кто делает, кому предложили, здесь ли они и чем кончилась. */
+/**
+ * Задача целиком: ещё и кто делает, кому предложили, здесь ли они и чем
+ * кончилась. У задачи приложения, здесь ли люди, не спрашивают: их назвало оно.
+ */
 export function taskDetails(
   task: TaskAr,
   polisName: string,
@@ -45,9 +50,10 @@ export function taskDetails(
   people: PolisPeople,
 ) {
   const { assignee, people: listed, closed } = task.details();
+  const isHere = (id: string) => task.app !== undefined || people.includes(id);
   const shown = (personId: string) => ({
     person: names.person(personId),
-    left: !people.includes(personId),
+    left: !isHere(personId),
   });
   return {
     ...taskSummary(task, polisName, goals, names),
@@ -59,7 +65,10 @@ export function taskDetails(
       ...shown(personId),
       ...(declinedAt !== undefined && { declinedAt }),
     })),
-    vacant: task.isOpen && !task.doerIds.some((id) => people.includes(id)),
-    closed: closed && { ...closed, by: names.person(closed.by) },
+    vacant: task.isOpen && !task.doerIds.some(isHere),
+    closed: closed && {
+      ...closed,
+      by: closed.by === undefined ? undefined : names.person(closed.by),
+    },
   };
 }

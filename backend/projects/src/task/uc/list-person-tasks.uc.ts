@@ -43,7 +43,7 @@ export class ListPersonTasksUc extends UseCaseFromDef<
   ) {
     const polises = await this.call(ListPolisesUcDef, {}, caller, trace);
     if (!polises.ok) return polises;
-    const userIds = tasks.map(({ authorId }) => authorId);
+    const userIds = tasks.flatMap(({ authorId }) => authorId ?? []);
     const res = await this.call(GetUsersByIdsUcDef, { userIds }, caller, trace);
     const named = PeopleAnswer.names(res);
     if (!named.ok) return named;
