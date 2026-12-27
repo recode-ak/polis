@@ -19,12 +19,11 @@
 
 Модуль зовётся `polisTasks`, это имя занято. Команду и пункт меню он не берёт. Проверяешь набор целиком, `AppCodeLoaders.ofSet` и `AppChatViews.ofSet`, — `tasksCodes` и `tasksChatViews` нужны и там.
 
-**Уведомления** ждут событий: `FeedReader` из `dmg-core/app` и `UiNotifier` из `dmg-ui/server`. Беседам нужен `peers` — адрес человека по его id. Нет их — экраны работают, сообщений нет. Издатель для `publishers`:
+**Уведомления** ждут событий: `FeedReader` из `dmg-core/app` и `UiNotifier` из `dmg-ui/server`. Беседам нужен `peers` — адрес человека по его id. Нет их — экраны работают, сообщений нет. Издатель для `publishers` — `polisEvents` из `open-polis/connect`, своё в нём — две строки:
 
 ```ts
 const polisPublisher = {
-  name: 'polis', // издатель — сервис, а не пакет: с другим именем не придёт ничего
-  modules: [ProjectsModuleDef],
+  ...polisEvents,
   progress: new JsonFile('data/feed-polis.json'),
   resync: async () => ok(),
 };

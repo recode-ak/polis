@@ -17,7 +17,7 @@ import {
 } from 'dmg-core/testing';
 import { person } from 'open-users/connect';
 import { consumer } from './consumer.fixture';
-import { polis, projects } from './index';
+import { polis, polisEvents, projects } from './index';
 import { LiveService } from './live-service.fixture';
 import {
   ProjectNoticeEvents,
@@ -135,7 +135,7 @@ it('тест приложения кладёт весть через MemoryFeed:
     ...{ app: SCHOOL, api, context, feed },
     publishers: [
       {
-        ...{ name: 'polis', modules: [ProjectsModuleDef] },
+        ...polisEvents,
         progress: new JsonFile(dir().file('feed.json')),
         resync: async () => ok(),
       },

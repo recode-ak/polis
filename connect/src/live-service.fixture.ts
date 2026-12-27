@@ -37,10 +37,22 @@ import {
 } from '@polis/domain/polis/contract';
 import {
   ExternalProjectsModuleDef,
+  ProjectNoticeEvents,
   ProjectsModuleDef,
+  TaskNoticeEvents,
 } from '@polis/domain/projects/contract';
+import { POLIS_APP } from '@polis/kernel';
 import { type Identified, ok, Trace, UserCaller } from 'dmg-core';
-import { ApiApp, CommandEndpoint, type OperationRecord } from 'dmg-core/app';
+import {
+  ApiApp,
+  CommandEndpoint,
+  FeedSender,
+  type MemoryFeed,
+  type OperationRecord,
+  route,
+  StoredOutbox,
+} from 'dmg-core/app';
+import { SqliteStore } from 'dmg-core/app/sqlite';
 import { expectOk, testAppContext } from 'dmg-core/testing';
 import { type UsersSource, users } from 'open-users/connect';
 
@@ -50,6 +62,20 @@ export const TOLD = {
   phrase: 'Форма отправляет заказ',
   blocker: 'Нет ключа почты',
 };
+
+/** Вести ждут шину в отдельном файле, как у сервиса. */
+const noticeStore = (dir: string) =>
+  new SqliteStore({
+    path: `${dir}/outgoing.db`,
+    modules: [ProjectsModuleDef],
+    clock: Date.now,
+    outgoing: {
+      modules: [ExternalProjectsModuleDef],
+      routes: [TaskNoticeEvents, ProjectNoticeEvents]
+        .flatMap((group) => Object.values(group))
+        .map((event) => route(event, ({ payload: { app } }) => ({ app }))),
+    },
+  });
 
 /**
  * Сервис polis за настоящим HTTP: компании и проекты заводят операциями, как
@@ -62,15 +88,23 @@ export class LiveService {
   private readonly api: ApiApp<Identified>;
   private readonly server: ReturnType<typeof Bun.serve>;
 
-  /** `dir` — каталог данных. */
-  constructor(dir: string, people: UsersSource) {
+  /** `dir` — каталог данных; `feed` — шина, куда он относит вести. */
+  constructor(dir: string, people: UsersSource, feed?: MemoryFeed) {
     const { app, oplog, setNow } = testAppContext();
     this.operations = oplog.records;
     this.setNow = setNow;
     const events = new EventFile(`${dir}/events.json`);
+    const outgoing = feed && noticeStore(dir);
     const outbox = new SplitOutbox({
       modules: [ProjectsModuleDef],
       records: events,
+      notices:
+        outgoing &&
+        new StoredOutbox({
+          store: outgoing,
+          next: { put: async () => {} },
+          logger: app.logger,
+        }),
     });
     this.api = new ApiApp<Identified>({ ...app, outbox }, [
       users(people),
@@ -118,6 +152,12 @@ export class LiveService {
       },
       { def: AppsModuleDef, create: createAppsModule },
     ]);
+    if (feed && outgoing) {
+      const { clock, logger } = app;
+      const stores = [outgoing];
+      const about = { app: POLIS_APP, api: this.api, clock, logger };
+      feed.attach(POLIS_APP, new FeedSender({ ...about, feed, stores }));
+    }
     const endpoint = new CommandEndpoint(
       this.api,
       [
