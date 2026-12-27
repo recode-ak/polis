@@ -15,7 +15,7 @@ type Card = NonNullable<Data['card']>;
 const DECIDE = 'decide';
 const EMPTY = 'Ничего не ждёт. Когда появится задача, она будет здесь.';
 
-const GONE = 'Этой задачи уже нет: её закрыли или передали.';
+const GONE = 'Эта задача тебя больше не ждёт.';
 
 const appendCard = (text: TextBuilder, card: Card) => {
   if (card.kind === 'plain') {

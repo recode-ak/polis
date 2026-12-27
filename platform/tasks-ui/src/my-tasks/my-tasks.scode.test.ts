@@ -142,7 +142,7 @@ describe('«Мои задачи»', () => {
     const { look, act } = await open(tasks, params);
 
     expect(look()).toEqual({
-      text: 'Мои задачи\n\nЭтой задачи уже нет: её закрыли или передали.',
+      text: 'Мои задачи\n\nЭта задача тебя больше не ждёт.',
       labels: ['Мои задачи', 'В начало'],
     });
     expect(await act('all')).toMatchObject({ address: json(at({})) });
