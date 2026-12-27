@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it } from 'bun:test';
 import { ClosePolisUcDef } from '@polis/domain/polis/contract';
 import { ProjectsModuleDef } from '@polis/domain/projects';
 import { type Caller, type Identified, SystemCaller } from 'dmg-core';
-import { expectErr, expectOk } from 'dmg-core/testing';
+import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
 import { createProjectsModule } from '../../projects.module';
+import { TASK, TaskUcStand } from '../../task/uc/task-uc.fixture';
 import {
   as,
   fromApp,
@@ -11,14 +12,14 @@ import {
   OLEG,
   POLIS,
   PROJECT,
-  ProjectUcStand,
+  type ProjectUcStand,
   T0,
   TEAM,
   VERA,
 } from './project-uc.fixture';
 
 // Полис, который управляет делом, ведёт названное приложение: кто ещё может
-// менять дело — по каждой команде модуля.
+// менять дело и задачу — по каждой команде модуля.
 
 const OWNER = 'open-school';
 const reason = 'Договорились';
@@ -27,6 +28,8 @@ const first = { projectId: PROJECT, stage: 1 };
 
 type Reached = Parameters<ProjectUcStand['seed']>[0];
 
+/** Задача, которую может взять Марат. */
+const WAITING = testUuid('waiting-task');
 /** Действие Марата, организатора, и до чего дошла стадия перед ним. */
 const LED: Readonly<Record<string, readonly [Reached, object]>> = {
   createProject: [
@@ -35,6 +38,7 @@ const LED: Readonly<Record<string, readonly [Reached, object]>> = {
   ],
   transferProject: ['next', { projectId: PROJECT, polisId: TEAM, reason }],
   giveOwnPolis: ['next', { projectId: PROJECT, ownPolisId: TEAM, reason }],
+  moveProject: ['next', { projectId: PROJECT, current: true }],
   assignManager: ['next', { projectId: PROJECT, managerId: OLEG, reason }],
   assignAcceptor: ['next', { projectId: PROJECT, acceptorId: MARAT, reason }],
   completeProject: ['accepted', { projectId: PROJECT }],
@@ -53,11 +57,23 @@ const LED: Readonly<Record<string, readonly [Reached, object]>> = {
   removeStage: ['next', { ...first, reason }],
   startStage: ['next', first],
   submitStage: ['started', { ...first, ready: 'Текст', where: 'docs' }],
+  createTask: ['next', { polisId: POLIS, text: 'Позвонить', assigneeId: VERA }],
+  moveTask: ['next', { taskId: TASK, goalId: PROJECT }],
+  assignTask: ['next', { taskId: TASK, assigneeId: VERA, reason }],
+  changeTask: ['next', { taskId: TASK, text: 'Написать' }],
+  takeTask: ['next', { taskId: WAITING }],
+  completeTask: ['next', { taskId: TASK }],
+  declineTask: ['next', { taskId: TASK, reason }],
+  cancelTask: ['next', { taskId: TASK, reason }],
+  turnIntoGoal: ['next', { taskId: TASK, result: 'Работает', managerId: VERA }],
 };
 
-let stand: ProjectUcStand;
+let stand: TaskUcStand;
 beforeEach(() => {
-  stand = new ProjectUcStand();
+  stand = new TaskUcStand();
+  // Отказаться может только исполнитель.
+  stand.seedTask({ assigneeId: MARAT });
+  stand.seedTask({ uuid: WAITING, personIds: [MARAT] });
   stand.team(VERA, 'project', POLIS, { organizers: [VERA, MARAT] });
   stand.participants({});
   // Хозяин и у полиса внутри: спросить надо управляющий, а не его.

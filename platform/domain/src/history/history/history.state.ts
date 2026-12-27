@@ -1,7 +1,7 @@
 import { BaseEntityFields, F } from 'dmg-core';
 import * as v from 'valibot';
 import { PolisEvents } from '../../polis/contract';
-import { ProjectEvents } from '../../projects/contract';
+import { ProjectEvents, TaskEvents } from '../../projects/contract';
 
 /** Событие, каким его видит «История»: подпись и поля. */
 export type RecordedEvent = {
@@ -61,6 +61,11 @@ export const HistoryState = v.variant('object', [
     object: object('project'),
     records: recordsOf(ProjectEvents),
   }),
+  v.object({
+    ...BaseEntityFields,
+    object: object('task'),
+    records: recordsOf(TaskEvents),
+  }),
 ]);
 
 export type HistoryState = v.InferOutput<typeof HistoryState>;
@@ -70,11 +75,11 @@ export type StoredRecord = HistoryState['records'][number];
 
 /** Отборы записей — для контракта чтения. */
 export const HistoryFilterFields = {
-  objectId: F.uuid('компании или проекта'),
+  objectId: F.uuid('компании, проекта или задачи'),
   personId: v.pipe(
     v.optional(F.uuid('человека')),
     v.description(
-      'Только записи об этом человеке; смена руководителя и принимающего, и вместе со своим полисом, — и о новом, и о прежнем; нет — обо всех',
+      'Только записи об этом человеке; смена руководителя и принимающего, и вместе со своим полисом, — и о новом, и о прежнем; у задачи — кого назвали при постановке и смене людей, и новые, и прежние, а ещё кто взял и кто отказался; нет — обо всех',
     ),
   ),
   since: v.pipe(

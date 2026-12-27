@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it } from 'bun:test';
 import type { LoggedRecord } from '@polis/be-app';
 import { HistoryModuleDef } from '@polis/domain/history';
 import type { PolisEvents } from '@polis/domain/polis/contract';
-import type { ProjectEvents } from '@polis/domain/projects/contract';
+import type {
+  ProjectEvents,
+  TaskEvents,
+} from '@polis/domain/projects/contract';
 import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
 import { CoreErrors, GuestCaller, ok } from 'dmg-core';
 import { ModuleFacades } from 'dmg-core/app';
@@ -232,9 +235,47 @@ const PROJECT: Record<keyof typeof ProjectEvents, Case> = {
   },
 };
 
+const goal = { projectId: ID, name: 'Сайт' };
+const DUE = '2027-03-01';
+const TASK: Record<keyof typeof TaskEvents, Case> = {
+  created: {
+    stored: {
+      ...{ polisId: ID, text: 'Позвонить', due: '2027-03-01', goal },
+      assigneeId: OLEG,
+    },
+    shown: {
+      ...{ polisId: ID, text: 'Позвонить', due: '2027-03-01', goal },
+      assignee: oleg,
+    },
+  },
+  taken: { stored: {} },
+  moved: { stored: { goal: null, was: { goal } } },
+  assigned: {
+    stored: {
+      ...{ ...why, assigneeId: OLEG },
+      was: { assigneeId: VERA, personIds: [VERA, OLEG] },
+    },
+    shown: {
+      ...{ ...whyShown, assignee: oleg },
+      was: { assignee: vera, people: [vera, oleg] },
+    },
+  },
+  changed: {
+    stored: { text: 'Написать', due: null, was: { text: 'А', due: DUE } },
+  },
+  completed: { stored: {} },
+  declined: {
+    stored: { ...why, waits: true },
+    shown: { ...whyShown, waits: true },
+  },
+  cancelled: { stored: why, shown: whyShown },
+  became: { stored: { projectId: ID } },
+};
+
 const KINDS = [
   ...Object.entries(POLIS).map((row) => ['polis', ...row] as const),
   ...Object.entries(PROJECT).map((row) => ['project', ...row] as const),
+  ...Object.entries(TASK).map((row) => ['task', ...row] as const),
 ];
 
 describe('GetHistoryUc', () => {
@@ -278,6 +319,40 @@ describe('GetHistoryUc', () => {
       records = [{ object: 'project', ...head, by: LEADER, ...stored }];
       expect(await answer()).toStrictEqual({
         object: 'project',
+        records: [{ ...head, by: leader, ...shown }],
+      });
+    },
+  );
+
+  it.each([
+    [
+      'created',
+      { polisId: ID, text: 'А', personIds: [VERA, OLEG] },
+      { polisId: ID, text: 'А', people: [vera, oleg] },
+    ],
+    ['declined', why, whyShown],
+    [
+      'assigned',
+      { ...why, personIds: [VERA, OLEG], was: { assigneeId: OLEG } },
+      { ...whyShown, people: [vera, oleg], was: { assignee: oleg } },
+    ],
+    [
+      'assigned',
+      { ...why, assigneeId: OLEG, was: { personIds: [VERA] } },
+      { ...whyShown, assignee: oleg, was: { people: [vera] } },
+    ],
+    [
+      'changed',
+      { text: 'Б', was: { text: 'А' } },
+      { text: 'Б', was: { text: 'А' } },
+    ],
+  ] as const)(
+    'задача, %s: чего в записи нет, того нет и в ответе',
+    async (kind, stored, shown) => {
+      const head = { kind, no: 7, at: T1 };
+      records = [{ object: 'task', ...head, by: LEADER, ...stored }];
+      expect(await answer()).toStrictEqual({
+        object: 'task',
         records: [{ ...head, by: leader, ...shown }],
       });
     },
@@ -380,6 +455,58 @@ describe('GetHistoryUc', () => {
       ],
     });
   });
+
+  it('цель из задачи и её перемещения — место и откуда она, как записано', async () => {
+    const fromTask = { taskId: ID, text: 'Позвонить' };
+    const place = { current: true, fromTask };
+    const { stored, shown } = PROJECT.created;
+    const head = { kind: 'created', no: 1, at: T1 };
+    const row = { object: 'project', by: LEADER };
+    const moved = [true, false].map((current, at) => ({
+      ...{ kind: 'changed', no: 2 + at, at: T1 },
+      ...{ current, was: { current: !current } },
+    }));
+    records = [
+      { ...row, ...head, ...stored, ...place },
+      ...moved.map((one) => ({ ...row, ...one })),
+    ];
+    expect(await answer()).toStrictEqual({
+      object: 'project',
+      records: [
+        { ...head, by: leader, ...shown, ...place },
+        ...moved.map((one) => ({ ...one, by: leader })),
+      ],
+    });
+  });
+
+  it.each([
+    ['и принимающий снят', { acceptorId: null }, { acceptorId: OLEG }],
+    ['принимающего нет', {}, {}],
+  ] as const)(
+    'свой полис снял цель с «Текущих», %s — видно в записи',
+    async (_, left, before) => {
+      const ownPolis = { polisId: testUuid('team'), name: 'Команда' };
+      const head = { kind: 'ownPolisGiven', no: 2, at: T1 };
+      const given = { ownPolis, current: false, ...why };
+      const was = { managerId: LEADER, current: true, ...before };
+      const row = { ...head, by: LEADER, managerId: VERA, ...given, ...left };
+      records = [{ object: 'project', ...row, was }];
+      const isLeft = 'acceptorId' in left;
+      expect(await answer()).toStrictEqual({
+        object: 'project',
+        records: [
+          {
+            ...{ ...head, by: leader, manager: vera, ...given, ...whyShown },
+            ...(isLeft && { acceptor: null }),
+            was: {
+              ...{ manager: leader, current: true },
+              ...(isLeft && { acceptor: oleg }),
+            },
+          },
+        ],
+      });
+    },
+  );
 
   it.each([
     ['назвали', VERA, null, vera, null],

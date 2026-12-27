@@ -2,13 +2,14 @@ import { beforeEach, describe, expect, it } from 'bun:test';
 import { AcceptStageUcDef, ProjectsModuleDef } from '@polis/domain/projects';
 import { expectErr, expectOk, TEST_TRACE } from 'dmg-core/testing';
 import { createProjectsModule } from '../../projects.module';
+import { TASK, TaskUcStand } from '../../task/uc/task-uc.fixture';
 import {
   as,
   MARAT,
   OLEG,
   POLIS,
   PROJECT,
-  ProjectUcStand,
+  type ProjectUcStand,
   TEAM,
   VERA,
 } from './project-uc.fixture';
@@ -28,6 +29,8 @@ const INPUTS: Readonly<Record<string, readonly [Reached, object]>> = {
     'next',
     { polisId: POLIS, name: 'Сайт', result: 'Работает', managerId: VERA },
   ],
+  moveProject: ['next', { projectId: PROJECT, current: true }],
+  turnIntoGoal: ['next', { taskId: TASK, result: 'Работает', managerId: VERA }],
   giveOwnPolis: ['next', { projectId: PROJECT, ownPolisId: TEAM, reason }],
   assignManager: ['next', { projectId: PROJECT, managerId: OLEG, reason }],
   assignAcceptor: ['next', { projectId: PROJECT, acceptorId: MARAT, reason }],
@@ -69,9 +72,11 @@ const ACTIONS = ProjectsModuleDef.useCases.flatMap(({ name, policy }) => {
   return rule in DENIED ? [{ uc: String(name), rule }] : [];
 });
 
-let stand: ProjectUcStand;
+let stand: TaskUcStand;
 beforeEach(() => {
-  stand = new ProjectUcStand();
+  stand = new TaskUcStand();
+  // Поставила Вера, делает Олег: целью её не сделать ни автору, ни ему.
+  stand.seedTask();
   stand.participants({});
   stand.team();
 });
@@ -96,6 +101,9 @@ describe('действия организатора над проектами', 
     expect(others).toEqual([
       ...['changePolisKind', 'transferProject'],
       'correctWords',
+      // У задачи право своё: `task/uc`.
+      ...['createTask', 'moveTask', 'changeTask', 'assignTask', 'takeTask'],
+      ...['completeTask', 'declineTask', 'cancelTask'],
     ]);
   });
 

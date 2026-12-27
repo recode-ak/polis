@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Снимок компаний, проектов, их событий, сессий и записей работы — контракт
-# бэкапа (backup.contract), SDK — server-ops.
+# Снимок компаний, проектов, задач, их событий, сессий и записей работы —
+# контракт бэкапа (backup.contract), SDK — server-ops.
 #
 # Файлы JSON заменяются целиком (rename), а базы пишут на месте, поэтому базу
 # копирует сам SQLite (VACUUM INTO): копия при работающих сервисе и команде —
@@ -19,6 +19,7 @@ source "${BACKUP_SDK_DIR:-${HOME}/server-ops}/lib/backup-contract.sh"
 
 POLIS="data/polis.polis.json"
 PROJECTS="data/projects.project.json"
+TASKS="data/projects.task.json"
 SESSIONS="data/artifacts.db"
 WORKS="data/labor.db"
 EVENTS="data/events.json"
@@ -45,11 +46,11 @@ def rows(path):
     return [{"uuid": uuid} for (uuid,) in db.execute(f"SELECT uuid FROM {table}")]
 '
 
-# «<компаний> <проектов> <сессий> <записей работы> <событий>» в каталоге;
-# снимок старше events.json — «событий — 0».
+# «<компаний> <проектов> <сессий> <записей работы> <событий> <задач>» в
+# каталоге; файла в снимке ещё не было — 0.
 counts() {
   python3 -c "$ROWS"'print(*(len(rows(os.path.join(sys.argv[1], name))) for name in sys.argv[2:]))' \
-    "$1" "$POLIS" "$PROJECTS" "$SESSIONS" "$WORKS" "$EVENTS" 2>/dev/null
+    "$1" "$POLIS" "$PROJECTS" "$SESSIONS" "$WORKS" "$EVENTS" "$TASKS" 2>/dev/null
 }
 
 # Сколько записей первого каталога нет во втором, в том же порядке.
@@ -58,7 +59,7 @@ lost() {
 def ids(root, name):
     return {row["uuid"] for row in rows(os.path.join(root, name))}
 print(*(len(ids(sys.argv[1], name) - ids(sys.argv[2], name)) for name in sys.argv[3:]))' \
-    "$1" "$2" "$POLIS" "$PROJECTS" "$SESSIONS" "$WORKS" "$EVENTS"
+    "$1" "$2" "$POLIS" "$PROJECTS" "$SESSIONS" "$WORKS" "$EVENTS" "$TASKS"
 }
 
 # Копию базы делает SQLite и при этом ждёт соседнюю запись. `mode=rw` базу не
@@ -85,7 +86,7 @@ latest() {
 }
 
 verify() {
-  local snap="${1%/}" now companies projects sessions works events
+  local snap="${1%/}" now companies projects sessions works events tasks
   # На битом манифесте SDK отвечает «цел».
   python3 -c 'import json, sys
 files = json.load(open(sys.argv[1] + "/manifest.json"))["files"]
@@ -93,8 +94,8 @@ assert any(f["path"] == sys.argv[2] for f in files)' "$snap" "$POLIS" 2>/dev/nul
     fail "манифест не читается или без компаний: $snap"
   bc_verify_snapshot "$snap" || fail "снимок повреждён: $snap"
   now="$(counts "$snap")" || fail "данные в снимке не читаются: $snap"
-  read -r companies projects sessions works events <<<"$now"
-  echo "Снимок цел: компаний — $companies, проектов — $projects, событий — $events, сессий — $sessions, записей работы — $works"
+  read -r companies projects sessions works events tasks <<<"$now"
+  echo "Снимок цел: компаний — $companies, проектов — $projects, задач — $tasks, событий — $events, сессий — $sessions, записей работы — $works"
 }
 
 case "${1:-}" in
@@ -114,12 +115,12 @@ SNAP="$(bc_new_snapshot)"
 trap 'rm -rf "${SNAP:?}"' EXIT
 # Сначала то, что ссылается, потом то, на что: событие пишут после самой
 # перемены, кусок сессии подтверждают после записи работы, работу пишут после
-# проекта, проект заводят после компании.
+# проекта, задачу и проект заводят после компании.
 if [ -e "$EVENTS" ]; then cp -p "$EVENTS" "$SNAP/data/"; fi
 for db in "$SESSIONS" "$WORKS"; do
   if [ -e "$db" ]; then copy_db "$db" "$SNAP/$db" || fail "база не скопирована — $LOST"; fi
 done
-for file in "$PROJECTS" "$POLIS"; do
+for file in "$TASKS" "$PROJECTS" "$POLIS"; do
   if [ -e "$file" ]; then cp -p "$file" "$SNAP/data/"; fi
 done
 
@@ -131,12 +132,12 @@ for db in "$SESSIONS" "$WORKS"; do
   fi
 done
 NOW="$(counts "$SNAP")" || fail "файл данных не читается — $LOST"
-NONE="0 0 0 0 0"
+NONE="0 0 0 0 0 0"
 GONE="$NONE"
 if [ -n "$LAST" ]; then GONE="$(lost "$LAST" "$SNAP")" || fail "записи без uuid — $LOST"; fi
 if [ "$GONE" != "$NONE" ]; then
-  read -r companies projects sessions works events <<<"$GONE"
-  fail "пропали записи снимка $LAST: компаний — $companies, проектов — $projects, событий — $events, сессий — $sessions, записей работы — $works. $LOST"
+  read -r companies projects sessions works events tasks <<<"$GONE"
+  fail "пропали записи снимка $LAST: компаний — $companies, проектов — $projects, задач — $tasks, событий — $events, сессий — $sessions, записей работы — $works. $LOST"
 fi
 
 if [ "$NOW" = "$NONE" ]; then

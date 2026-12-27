@@ -4,16 +4,16 @@
 
 Вид: UC (`useCase`) · id: `polis/projects/transferProject` · открыт человеку
 
-Передаёт цель другому полису — компании, подразделению или проекту-полису. Проект со своим полисом не передаётся: он стоит там же, где полис. Передаёт организатор обоих полисов; закрытому полису не передать. Руководитель цели уже должен быть членом нового полиса, а нынешнее имя — свободно там. Принимающий, если он не организатор и не участник нового полиса, снимается той же записью: назвать другого — assignAcceptor. Стадии, приёмки, сроки, руководитель, история и «Труд» остаются при ней; права дальше считаются по новому полису. По прежнему адресу «компания/проект» её больше не найти, имя там свободно. Откуда, куда, причина, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.
+Передаёт цель другому полису — компании, подразделению или проекту-полису. Проект со своим полисом не передаётся: он стоит там же, где полис. Передаёт организатор обоих полисов; закрытому полису не передать. Руководитель цели уже должен быть членом нового полиса, а нынешнее имя — свободно там. Открытых задач у цели нет: их раньше закрывают или убирают из неё, moveTask; закрытые остаются за прежним полисом. Принимающий, если он не организатор и не участник нового полиса, снимается той же записью: назвать другого — assignAcceptor. Стадии, приёмки, сроки, руководитель, история и «Труд» остаются при ней, и место то же: из «Текущих» — в «Текущие» нового полиса; права дальше считаются по новому полису. По прежнему адресу «компания/проект» её больше не найти, имя там свободно. Откуда, куда, причина, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.
 
 Код: `platform/domain/src/projects/project/uc/transfer-project.uc.ts`, `backend/projects/src/project/uc/transfer-project.uc.ts`
 
 ## Связи
 
 - → Вызывает UC: [Участники полиса](../polis/getParticipants.md), [Полис](../polis/getPolis.md)
-- → Проверяет правило: [Полис открыт](../polis/polis.md#polisOpen), [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner), [Руководитель проекта — член полиса](project.md#managerIsMember), [Имя свободно в полисе](project.md#nameFree), [Это цель](project.md#noOwnPolis)
+- → Проверяет правило: [Полис открыт](../polis/polis.md#polisOpen), [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner), [Внутри дела всё закрыто](project.md#insideClosed), [Руководитель проекта — член полиса](project.md#managerIsMember), [Имя свободно в полисе](project.md#nameFree), [Это цель](project.md#noOwnPolis)
 - → Публикует: [Проект изменён](events.md#project/changed)
-- → Отказывает ошибкой: [Полис закрыт](../polis/errors.md#polis/POLIS_CLOSED), [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [У проекта свой полис](errors.md#project/PROJECT_HAS_OWN_POLIS), [Вести проект может только член полиса](errors.md#project/PROJECT_MANAGER_NOT_MEMBER), [Имя занято](errors.md#project/PROJECT_NAME_TAKEN), [Ничего не меняется](errors.md#project/PROJECT_NOTHING_CHANGED), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND)
+- → Отказывает ошибкой: [Полис закрыт](../polis/errors.md#polis/POLIS_CLOSED), [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [У проекта свой полис](errors.md#project/PROJECT_HAS_OWN_POLIS), [Внутри дела ещё открыто](errors.md#project/PROJECT_INSIDE_OPEN), [Вести проект может только член полиса](errors.md#project/PROJECT_MANAGER_NOT_MEMBER), [Имя занято](errors.md#project/PROJECT_NAME_TAKEN), [Ничего не меняется](errors.md#project/PROJECT_NOTHING_CHANGED), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND)
 - → Работает с агрегатом: [Проект](project.md)
 
 ## Свойства

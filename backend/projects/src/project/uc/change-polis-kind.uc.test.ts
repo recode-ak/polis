@@ -4,6 +4,7 @@ import {
   PolisErrors,
   SetPolisKindUcDef,
 } from '@polis/domain/polis/contract';
+import { TaskAr } from '@polis/domain/projects';
 import { ok, SystemCaller } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { createProjectsModule } from '../../projects.module';
@@ -375,5 +376,24 @@ describe('дело, чей полис стал компанией', () => {
     expect(expectOk(project)).toMatchObject(said);
     const list = await ask('listProjects', { polisId: POLIS });
     expect(expectOk(list)).toMatchObject([said]);
+  });
+});
+
+describe('открытые задачи виду не мешают', () => {
+  it('дело закрыто, задача осталась в полисе, и её можно выполнить', async () => {
+    const [taskId, text] = [testUuid('task'), 'Позвонить'];
+    const input = { uuid: taskId, polisId: TEAM, text, assigneeId: OLEG };
+    stand.participants({});
+    stand.seed('next', { ownPolisId: TEAM });
+    stand.tasks.seed(expectOk(TaskAr.create(input, VERA, T0)).snapshot());
+
+    expect(expectOk(await change())).toEqual({});
+
+    expect(stand.repo.restoredOrThrow(PROJECT).isOpen).toBe(false);
+    expect(stand.tasks.saved).toEqual([]);
+    const complete = { uc: 'completeTask', input: { taskId } } as const;
+    const module = createProjectsModule(stand.deps);
+    expectOk(await module.dispatch(complete, as(OLEG), fromApp()));
+    expect(stand.tasks.restoredOrThrow(taskId).isOpen).toBe(false);
   });
 });

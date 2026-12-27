@@ -42,6 +42,19 @@ export const ProjectFields = {
     v.description('Заказчик, как его назвали; нет — проект для себя'),
   ),
   due,
+  current: v.pipe(
+    v.optional(v.literal(true)),
+    v.description(
+      'Да — цель в «Текущих» своего полиса; нет — в «Делах», и у проекта со своим полисом. Меняет moveProject',
+    ),
+  ),
+  /** В записи о перемене — и «нет». */
+  newCurrent: v.pipe(
+    v.optional(F.boolean('Место цели')),
+    v.description(
+      'Где теперь цель: да — в «Текущих», нет — в «Делах»; нет поля — о месте запись не говорит',
+    ),
+  ),
   newName: v.pipe(
     v.optional(name),
     v.description('Новое имя проекта; нет — прежнее'),
@@ -309,6 +322,17 @@ const DroppedStageVo = v.strictObject({
 
 export type DroppedStageVo = v.InferOutput<typeof DroppedStageVo>;
 
+/** В «Текущих» стоит только цель — и в состоянии, и на входе `createProject`. */
+export const onlyGoalIsCurrent = ({
+  current,
+  ownPolisId,
+}: {
+  readonly current?: true | undefined;
+  readonly ownPolisId?: string | undefined;
+}): boolean => !current || !ownPolisId;
+export const CURRENT_IS_GOAL =
+  'current — только у цели: проект со своим полисом в «Текущих» не стоит';
+
 /**
  * Entity проекта — единственное место структуры состояния. Здесь — только «как
  * сейчас»: что было, хранят события. День заведения — `createdAt`; счёт, дни
@@ -322,6 +346,7 @@ export const ProjectState = v.pipe(
     happened: v.optional(HappenedVo),
     polisId: F.uuid('компании'),
     ownPolisId: ProjectFields.ownPolisId,
+    current: ProjectFields.current,
     name,
     formerNames: v.pipe(
       v.array(name),
@@ -395,6 +420,7 @@ export const ProjectState = v.pipe(
     ({ managerId, ownPolisId }) => !managerId !== !ownPolisId,
     'Нужно ровно одно: managerId — цель, ownPolisId — проект со своим полисом',
   ),
+  v.check((said) => onlyGoalIsCurrent(said), CURRENT_IS_GOAL),
 );
 
 export type ProjectState = v.InferOutput<typeof ProjectState>;

@@ -1,0 +1,146 @@
+import { expect, it } from 'bun:test';
+import { TaskAr, type TaskArDef } from '@polis/domain/projects';
+import { ok, type StateOf } from 'dmg-core';
+import { expectOk, RepoContract, testUuid, useTempDir } from 'dmg-core/testing';
+import type { TaskRepo } from '../task/task.repo';
+import { TaskRepoFake } from '../task/task.repo.fake';
+import { TaskJsonRepo } from './task.json-repo';
+import { TaskMemoryRepo } from './task.memory-repo';
+
+const [VERA, OLEG] = [testUuid('vera'), testUuid('oleg')];
+const POLIS = testUuid('polis');
+const T0 = Date.UTC(2026, 11, 28);
+const [U1, U2, U3, U4] = [testUuid(1), testUuid(2), testUuid(3), testUuid(4)];
+
+const GOAL = { projectId: testUuid('goal'), name: 'Сайт' };
+const OTHER = testUuid('other-polis');
+
+const create = (
+  uuid: string,
+  at = T0,
+  assigneeId = OLEG,
+  place: { polisId?: string; goal?: typeof GOAL } = {},
+) =>
+  expectOk(
+    TaskAr.create(
+      { uuid, polisId: POLIS, text: 'Позвонить', assigneeId, ...place },
+      VERA,
+      at,
+    ),
+  );
+
+const done = (uuid: string) => {
+  const task = create(uuid);
+  expectOk(task.complete(OLEG, T0));
+  return task;
+};
+
+/** Задача списку, Вере и Олегу, и что с ней успели сделать. */
+const listed = (
+  uuid: string,
+  at = T0,
+  act: (task: TaskAr) => ReturnType<TaskAr['take']> = () => ok(),
+) => {
+  const content = { uuid, polisId: POLIS, text: 'Позвонить' };
+  const personIds = [VERA, OLEG];
+  const task = expectOk(TaskAr.create({ ...content, personIds }, VERA, at));
+  expectOk(act(task));
+  return task;
+};
+
+new RepoContract<TaskAr, StateOf<typeof TaskArDef>, TaskRepo>({
+  name: 'TaskJsonRepo',
+  real: (path) => new TaskJsonRepo(path),
+  fake: () => new TaskRepoFake(),
+  sample: (uuid) => create(uuid),
+  restore: TaskAr.restore,
+  queries: [
+    {
+      name: 'findOpenByPerson: открытые этого человека, давние первыми',
+      rows: [
+        create(U1, T0 + 1),
+        create(U2),
+        create(U3, T0, VERA),
+        done(U4),
+      ].map((task) => task.snapshot()),
+      ask: (repo) => repo.findOpenByPerson(OLEG),
+      expect: [U2, U1],
+    },
+    {
+      name: 'findOpenByPerson: ждущие, где он в силе, и взятая им, а не другим',
+      rows: [
+        listed(U1, T0 + 2),
+        listed(U2, T0 + 1, (task) => task.take(OLEG, T0 + 3)),
+        listed(U3, T0, (task) => task.take(VERA, T0)),
+        listed(U4, T0, (task) => task.decline('Нет', OLEG, T0)),
+      ].map((task) => task.snapshot()),
+      ask: (repo) => repo.findOpenByPerson(OLEG),
+      expect: [U2, U1],
+    },
+    {
+      name: 'findByPolis: все задачи полиса — в целях и закрытые, давние первыми',
+      rows: [
+        create(U1, T0 + 1, OLEG, { goal: GOAL }),
+        done(U2),
+        create(U3, T0, OLEG, { polisId: OTHER }),
+        create(U4, T0 + 2),
+      ].map((task) => task.snapshot()),
+      ask: (repo) => repo.findByPolis(POLIS),
+      expect: [U2, U1, U4],
+    },
+  ],
+}).describe();
+
+const dir = useTempDir('tasks-repo-');
+
+it('закрытая задача возвращается той же; незнакомое поле — отказ, а не потеря', async () => {
+  const path = dir().file('projects.task.json');
+  const row = JSON.parse(JSON.stringify(done(U1).snapshot()));
+  await Bun.write(path, JSON.stringify([row]));
+  const repo = new TaskJsonRepo(path);
+  expect((await repo.findById(U1))?.snapshot()).toEqual(row);
+
+  await Bun.write(path, JSON.stringify([{ ...row, percent: 90 }]));
+  await expect(repo.findById(U1)).rejects.toThrow('percent');
+});
+
+it('цель возвращается той же', async () => {
+  const repo = new TaskJsonRepo(dir().file('projects.task.json'));
+  await repo.save(create(U1, T0, OLEG, { goal: GOAL }));
+  expect((await repo.findById(U1))?.goalId).toBe(GOAL.projectId);
+});
+
+it('список и кто отказался возвращаются теми же', async () => {
+  const path = dir().file('projects.task.json');
+  const task = listed(U1, T0, (row) => row.decline('Нет', VERA, T0));
+  await new TaskJsonRepo(path).save(task);
+  const row = (await new TaskJsonRepo(path).findById(U1))?.snapshot();
+  expect(row?.people).toEqual([
+    { personId: VERA, declinedAt: T0 },
+    { personId: OLEG },
+  ]);
+  expect(row?.state).toBe('waiting');
+});
+
+it('файла нет — задач нет', async () => {
+  const repo = new TaskJsonRepo(dir().file('нет.json'));
+  expect(await repo.findById(U1)).toBeUndefined();
+  expect(await repo.findOpenByPerson(OLEG)).toEqual([]);
+  expect(await repo.findByPolis(POLIS)).toEqual([]);
+  expect(await repo.findAll()).toEqual([]);
+});
+
+it('findAll — и закрытые, и чужие: по ним выкатка сверяет историю', async () => {
+  const repo = new TaskJsonRepo(dir().file('projects.task.json'));
+  for (const task of [create(U1), done(U2), create(U3, T0, VERA)]) {
+    await repo.save(task);
+  }
+  expect((await repo.findAll()).map(({ uuid }) => uuid)).toEqual([U1, U2, U3]);
+});
+
+it('в памяти: сначала пусто, записанное находится', async () => {
+  const repo = new TaskMemoryRepo();
+  expect(await repo.findOpenByPerson(OLEG)).toEqual([]);
+  await repo.save(create(U1));
+  expect((await repo.findById(U1))?.uuid).toBe(U1);
+});

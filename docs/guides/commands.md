@@ -29,7 +29,7 @@ $P call polis.foundPolis --user $U --input "{\"parentId\":\"<polisId>\",\"kind\"
 $P call polis.setOwnerApp --user $U --input '{"polisId":"<polisId>","ownerApp":"u7-dev","basis":"ведём там"}'   # имена — apps.listApps
 $P call polis.listPolises
 $P call polis.getPolis --input '{"name":"u7-dev"}'   # с людьми вложенных компаний — "nested":true
-$P call history.getHistory --input '{"objectId":"<polisId>"}'   # и компании, и проекта
+$P call history.getHistory --input '{"objectId":"<polisId>"}'   # и компании, и проекта, и задачи
 ```
 
 Хозяин, `ownerApp`, назван — менять полис может только это приложение; команде можно всегда. Без него не назвать день события, `happened`: `POLIS_OWNER_APP_ABSENT` ([когда он нужен](./connect-past.md)). Люди и голос: второй человек — ещё одна запись в `users.json`, `V` — его uuid. Голос снимает `revokeVoice`, исключает `excludeMember` — вход тот же, что у `grantVoice`:
@@ -75,6 +75,8 @@ $P call projects.submitStage --user $U --input '{"projectId":"<projectId>","stag
 $P call projects.acceptStage --user $U --input '{"projectId":"<projectId>","stage":1,"basis":"customer","saidBy":"Гульнара","words":"посмотрела, всё понятно"}'
 $P call projects.assignAcceptor --user $U --input "{\"projectId\":\"<projectId>\",\"acceptorId\":\"$U\",\"reason\":\"дальше смотрит один\"}"   # организатор или участник
 $P call projects.getProject --input '{"projectId":"<projectId>"}'
+$P call projects.createTask --user $U --input "{\"polisId\":\"<polisId>\",\"text\":\"Отогнать авто\",\"assigneeId\":\"$U\"}"   # в «Текущие», в цель — goalId; ответ — taskId
+$P call projects.getCurrent --input '{"polisId":"<polisId>"}'
 $P call projects.transferProject --user $U --input '{"projectId":"<projectId>","polisId":"<id нового>","reason":"Делает его уже школа"}'
 $P call projects.listProjects --input '{"polisId":"<polisId>"}'
 $P call history.getHistory --input '{"objectId":"<projectId>"}'

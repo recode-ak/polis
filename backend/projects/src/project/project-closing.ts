@@ -1,27 +1,31 @@
 import type { ClosePolisUcDef } from '@polis/domain/polis/contract';
-import type { ProjectAr } from '@polis/domain/projects';
+import type { ProjectAr, TaskAr } from '@polis/domain/projects';
 import type { Happened } from '@polis/kernel';
 import { type InputOf, type OutputOf, ok, type Result } from 'dmg-core';
+import type { TaskRepo } from '../task/task.repo';
 import type { ProjectRepo } from './project.repo';
 import type { ProjectAccess } from './project-access';
 
 /**
- * Контекст правил `insideClosed` — дела, что стоят в своём полисе проекта, — и
- * `polisOwnerNamed`: день события.
+ * Контекст правил `insideClosed` — дела, что стоят в своём полисе проекта, и
+ * задачи управляющего полиса — и `polisOwnerNamed`: день события.
  */
 export type Within = {
   readonly within: readonly ProjectAr[];
+  readonly tasks: readonly TaskAr[];
   readonly happened?: Happened;
 };
 
-/** У цели своего полиса нет — внутри неё ничего не стоит. */
+/** У цели своего полиса нет: дел внутри неё не бывает, только задачи. */
 export async function withinOf(
-  repo: ProjectRepo,
-  { project: { ownPolisId } }: ProjectAccess,
+  repos: { readonly projectRepo: ProjectRepo; readonly taskRepo: TaskRepo },
+  { project: { ownPolisId }, polisId }: ProjectAccess,
   happened: Happened | undefined,
 ) {
-  const within = ownPolisId ? await repo.findByPolis(ownPolisId) : [];
-  return ok({ within, happened });
+  const { projectRepo, taskRepo } = repos;
+  const within = ownPolisId ? await projectRepo.findByPolis(ownPolisId) : [];
+  const tasks = await taskRepo.findByPolis(polisId);
+  return ok({ within, tasks, happened });
 }
 
 /**

@@ -76,6 +76,10 @@ const codeOf = (res: Result<unknown, DomainError>) =>
 
 const basis = 'Решили вместе';
 const reason = 'Передумали';
+const [TASK_1, TASK_2, TASK_3, TASK_4, TASK_5, TASK_6] = [
+  ...[1, 2, 3, 4, 5, 6],
+].map((n) => testUuid(`task-${n}`));
+const HALL = testUuid('hall');
 const [TEAM, DEAL, GOAL, CREW, IDLE, SPARE, P1, P2] = [
   ...(['team', 'deal', 'goal', 'crew', 'idle', 'spare', 'p1', 'p2'] as const),
 ].map((name) => testUuid(name));
@@ -175,6 +179,72 @@ const steps = (school: string): Step[] => {
       { polisId: CREW, kind: 'project', basis, result: 'Сдано' },
       'POLIS_KIND_SAME',
     ],
+    ...(
+      [
+        ['completeTask', TASK_1, {}],
+        ['declineTask', TASK_2, { reason }],
+        ['cancelTask', TASK_3, { reason }],
+      ] as const
+    ).flatMap(([uc, taskId, said]): Step[] => [
+      [
+        VERA,
+        'projects.createTask',
+        { ...of, taskId, text: 'Снять зал', assigneeId: VERA },
+        'TASK_ID_TAKEN',
+      ],
+      [VERA, `projects.${uc}`, { taskId, ...said }, 'TASK_CLOSED'],
+    ]),
+    [
+      VERA,
+      'projects.createProject',
+      { ...of, projectId: HALL, name: 'Зал', result: 'Снят', managerId: VERA },
+      'PROJECT_ID_TAKEN',
+    ],
+    [
+      VERA,
+      'projects.createTask',
+      { ...of, taskId: TASK_4, text: 'Снять зал', assigneeId: VERA },
+      'TASK_ID_TAKEN',
+    ],
+    [
+      VERA,
+      'projects.moveTask',
+      { taskId: TASK_4, goalId: HALL },
+      'TASK_NOTHING_CHANGED',
+    ],
+    [VERA, 'projects.completeTask', { taskId: TASK_4 }, 'TASK_CLOSED'],
+    [
+      VERA,
+      'projects.createTask',
+      { ...of, taskId: TASK_5, text: 'Афиша', assigneeId: VERA },
+      'TASK_ID_TAKEN',
+    ],
+    [
+      VERA,
+      'projects.assignTask',
+      { taskId: TASK_5, personIds: [VERA], reason },
+      'TASK_NOTHING_CHANGED',
+    ],
+    [VERA, 'projects.takeTask', { taskId: TASK_5 }, 'TASK_TAKEN'],
+    [
+      VERA,
+      'projects.changeTask',
+      { taskId: TASK_5, text: 'Афиша весны' },
+      'TASK_NOTHING_CHANGED',
+    ],
+    [VERA, 'projects.completeTask', { taskId: TASK_5 }, 'TASK_CLOSED'],
+    [
+      VERA,
+      'projects.moveProject',
+      { projectId: HALL, current: true },
+      'PROJECT_NOTHING_CHANGED',
+    ],
+    [
+      VERA,
+      'projects.stopProject',
+      { projectId: HALL, reason },
+      'PROJECT_CLOSED',
+    ],
     [
       VERA,
       'projects.completeProject',
@@ -195,6 +265,20 @@ const steps = (school: string): Step[] => {
       ],
       [ANNA, `projects.${uc}`, { projectId, reason }, 'PROJECT_CLOSED'],
     ]),
+    // В школе, а не в команде: id цели даёт сервер, и до закрытия команды её
+    // отсюда не закрыть.
+    [
+      ANNA,
+      'projects.createTask',
+      { polisId: school, taskId: TASK_6, text: 'Набор', assigneeId: ANNA },
+      'TASK_ID_TAKEN',
+    ],
+    [
+      ANNA,
+      'projects.turnIntoGoal',
+      { taskId: TASK_6, result: 'Набран', managerId: ANNA },
+      'TASK_CLOSED',
+    ],
     // Полис уже закрыт, а повтор опоздал.
     [
       null,
@@ -220,7 +304,10 @@ describe.each([
 
   it('каждое действие дважды подряд — «уже так», второй записи нет', async () => {
     const { app, school } = await open();
-    const ids = [school, TEAM, CREW, DEAL, GOAL, IDLE, SPARE] as string[];
+    const ids = [
+      ...[school, TEAM, CREW, DEAL, GOAL, IDLE, SPARE],
+      ...[HALL, TASK_1, TASK_2, TASK_3, TASK_4, TASK_5, TASK_6],
+    ] as string[];
     for (const step of steps(school)) {
       expectOk(await send(app, step));
       const before = await count(app, ids);
@@ -238,6 +325,15 @@ describe.each([
     const expected = {
       ...{ 'polis.foundPolis': 'POLIS_ID_TAKEN' },
       ...{ 'projects.createProject': 'PROJECT_ID_TAKEN' },
+      ...{ 'projects.moveProject': 'PROJECT_CLOSED' },
+      ...{ 'projects.createTask': 'TASK_ID_TAKEN' },
+      ...{ 'projects.moveTask': 'TASK_CLOSED' },
+      ...{ 'projects.assignTask': 'TASK_CLOSED' },
+      ...{ 'projects.takeTask': 'TASK_CLOSED' },
+      ...{ 'projects.changeTask': 'TASK_CLOSED' },
+      ...{ 'projects.completeTask': 'TASK_CLOSED' },
+      ...{ 'projects.declineTask': 'TASK_CLOSED' },
+      ...{ 'projects.cancelTask': 'TASK_CLOSED' },
       ...{ 'polis.joinPolis': 'POLIS_PERIOD_ID_TAKEN' },
       ...{ 'polis.addParticipant': 'POLIS_PERIOD_ID_TAKEN' },
       ...{ 'polis.leaveParticipation': 'POLIS_PERIOD_ENDED' },
@@ -250,10 +346,11 @@ describe.each([
     const codes: Record<string, string | undefined> = {};
     for (const step of all) {
       const [, path, input] = step;
-      const { polisId, projectId } = input as Record<string, string>;
+      const { polisId, projectId, taskId } = input as Record<string, string>;
+      const aboutPolis = projectId === undefined && taskId === undefined;
       // Прочее повтор в закрытом полисе меняет: войти, выйти, назвать итог можно.
       if (!(path in expected)) continue;
-      if (projectId === undefined && polisId !== TEAM) continue;
+      if (aboutPolis && polisId !== TEAM) continue;
       codes[path] ??= codeOf(await send(app, step));
     }
     expect(codes).toEqual(expected);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { ok } from 'dmg-core';
 import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
+import { TaskAr } from '../task/task.ar';
 import { Acceptors, Company } from './company';
 import { ProjectAr } from './project.ar';
 import { ProjectRules } from './project.rules';
@@ -276,6 +277,17 @@ describe('ProjectRules.insideClosed', () => {
     ...{ polisId: testUuid(name), name, parentId: TEAM, closed },
   });
   const over = { at: 0, basis: 'так' };
+  const task = (text: string, goalId?: string) =>
+    expectOk(
+      TaskAr.create(
+        {
+          ...{ uuid: testUuid(text), polisId: TEAM, text, assigneeId: VERA },
+          ...(goalId && { goal: { projectId: goalId, name: 'Цель' } }),
+        },
+        VERA,
+        0,
+      ),
+    );
 
   it('внутри пусто, закрыто или стоит глубже — можно', () => {
     const stopped = project('Касса');
@@ -285,21 +297,71 @@ describe('ProjectRules.insideClosed', () => {
       { inside: [], within: [] },
       { inside: [inside('Школа', over), deep], within: [stopped] },
     ]) {
-      expectOk(insideClosed.check({ project: owning, ...ctx }));
+      expectOk(insideClosed.check({ project: owning, ...ctx, tasks: [] }));
     }
   });
 
-  it('у цели не спрашивают: что внутри её полиса, её не держит', () => {
+  it('цель держат её открытые задачи; чужие, закрытые и дела полиса — нет', () => {
     const goal = project('Сайт');
-    const ctx = { inside: [inside('Школа')], within: [project('Касса')] };
-    expectOk(insideClosed.check({ project: goal, ...ctx }));
+    const around = { inside: [inside('Школа')], within: [project('Касса')] };
+    const [other, loose, done] = [
+      task('Чужая', testUuid('Касса')),
+      task('Текущая'),
+      task('Готова', goal.uuid),
+    ];
+    expectOk(done.complete(VERA, 1));
+    const free = [other, loose, done];
+    expectOk(insideClosed.check({ project: goal, ...around, tasks: free }));
+
+    const tasks = [...free, task('Вёрстка', goal.uuid)];
+    const res = insideClosed.check({ project: goal, ...around, tasks });
+    expect(expectErr(res, 'PROJECT_INSIDE_OPEN').payload).toEqual({
+      ...{ projects: [], polises: [] },
+      tasks: [{ taskId: testUuid('Вёрстка'), text: 'Вёрстка' }],
+    });
+  });
+
+  it('проект держит задача его полиса; задача открытой цели не названа: названа цель', () => {
+    const [goal, shut] = [project('Сайт'), project('Касса')];
+    expectOk(shut.stop('так', VERA, 1));
+    const [loose, done] = [task('Текущая'), task('Готова')];
+    expectOk(done.cancel('так', VERA, 1));
+    const own = { project: owning, inside: [], within: [shut] };
+    expectOk(insideClosed.check({ ...own, tasks: [done] }));
+    const alone = insideClosed.check({ ...own, tasks: [loose, done] });
+    const named = [{ taskId: loose.uuid, text: 'Текущая' }];
+    expect(expectErr(alone, 'PROJECT_INSIDE_OPEN').payload).toEqual({
+      ...{ projects: [], polises: [], tasks: named },
+    });
+
+    const res = insideClosed.check({
+      project: owning,
+      inside: [inside('Без дела')],
+      within: [goal, shut],
+      tasks: [loose, task('Вёрстка', goal.uuid), task('Забыта', shut.uuid)],
+    });
+    expect(expectErr(res, 'PROJECT_INSIDE_OPEN').payload).toEqual({
+      projects: [{ projectId: goal.uuid, name: 'Сайт' }],
+      polises: [{ polisId: testUuid('Без дела'), name: 'Без дела' }],
+      tasks: [...named, { taskId: testUuid('Забыта'), text: 'Забыта' }],
+    });
+  });
+
+  it('закрытую цель открытая задача не держит: «закрыта» скажет она сама', () => {
+    const goal = project('Сайт');
+    expectOk(goal.stop('так', VERA, 1));
+    const tasks = [task('Вёрстка', goal.uuid)];
+    expectOk(
+      insideClosed.check({ project: goal, inside: [], within: [], tasks }),
+    );
   });
 
   it('дело закрыто — открытое внутри не держит: полис работает дальше', () => {
     const ended = ProjectAr.restore(owning.snapshot());
     expectOk(ended.become('department', 'так', VERA, 1));
     const ctx = { inside: [inside('Поток')], within: [project('Сайт')] };
-    expectOk(insideClosed.check({ project: ended, ...ctx }));
+    const tasks = [task('Текущая')];
+    expectOk(insideClosed.check({ project: ended, ...ctx, tasks }));
   });
 
   it('полис назван, только если открытого дела у него нет', () => {
@@ -308,6 +370,7 @@ describe('ProjectRules.insideClosed', () => {
       project: owning,
       inside: [{ ...inside('Школа'), ...shop }, inside('Без дела')],
       within: [owning],
+      tasks: [],
     };
     const { payload } = expectErr(
       insideClosed.check(ctx),
@@ -316,6 +379,7 @@ describe('ProjectRules.insideClosed', () => {
     expect(payload).toEqual({
       projects: [{ projectId: owning.uuid, name: 'Заказ' }],
       polises: [{ polisId: testUuid('Без дела'), name: 'Без дела' }],
+      tasks: [],
     });
   });
 });

@@ -180,6 +180,49 @@ const course = (projectId: string): Step[] => {
   ];
 };
 
+/** Три задачи Борису, пока он член: выполнил, отказался, отменила Анна. */
+const DONE = testUuid('task-done');
+const DECLINED = testUuid('task-declined');
+const CANCELLED = testUuid('task-cancelled');
+const MOVED = testUuid('task-moved');
+const LISTED = testUuid('task-listed');
+const GROWN = testUuid('task-grown');
+const errands = (polisId: string, goalId: string): Step[] => [
+  ...[DONE, DECLINED, CANCELLED].map(
+    (taskId): Step => [
+      ANNA,
+      'projects.createTask',
+      { taskId, polisId, text: 'Купить клей', due: DUE, assigneeId: BORIS },
+    ],
+  ),
+  [BORIS, 'projects.completeTask', { taskId: DONE }],
+  [BORIS, 'projects.declineTask', { taskId: DECLINED, reason }],
+  [ANNA, 'projects.cancelTask', { taskId: CANCELLED, reason }],
+  [
+    BORIS,
+    'projects.createTask',
+    { taskId: MOVED, polisId, goalId, text: 'Замеры', assigneeId: BORIS },
+  ],
+  [BORIS, 'projects.moveTask', { taskId: MOVED, goalId: null }],
+  [BORIS, 'projects.moveTask', { taskId: MOVED, goalId }],
+  [
+    ANNA,
+    'projects.createTask',
+    { taskId: LISTED, polisId, text: 'Вывеска', personIds: [BORIS, VERA] },
+  ],
+  [BORIS, 'projects.takeTask', { taskId: LISTED }],
+  [BORIS, 'projects.declineTask', { taskId: LISTED, reason }],
+  [ANNA, 'projects.changeTask', { taskId: LISTED, due: DUE }],
+  [ANNA, 'projects.assignTask', { taskId: LISTED, assigneeId: BORIS, reason }],
+  [BORIS, 'projects.completeTask', { taskId: LISTED }],
+  [ANNA, 'projects.moveProject', { projectId: goalId, current: true }],
+  [
+    ANNA,
+    'projects.createTask',
+    { taskId: GROWN, polisId, text: 'Склад', personIds: [BORIS, VERA] },
+  ],
+];
+
 /** Кто записал: имя, а не uuid, — так расхождение видно сразу. */
 const authors = (
   records: readonly { kind: string; by?: { personId: string } }[],
@@ -232,6 +275,30 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
       ],
     ]);
     const shed = await create('Цех');
+    await go(errands(polisId, shed));
+    const current = async () =>
+      expectOk(
+        (await app.ask(
+          ...(['projects', 'getCurrent', { polisId }, ANNA] as const),
+        )) as Result<{ goals: object[]; tasks: object[] }, DomainError>,
+      );
+    expect(await current()).toMatchObject({
+      goals: [{ projectId: shed, current: true, manager: { name: 'Вера' } }],
+      tasks: [{ taskId: GROWN, state: 'waiting' }],
+    });
+    const goal = { taskId: GROWN, result: 'Полки стоят', managerId: ANNA };
+    const store = await take(app, [ANNA, 'projects.turnIntoGoal', goal]);
+    taken.push('projects.turnIntoGoal');
+    const { projectId: depot } = store as { projectId: string };
+    const early = { projectId: shed, reason };
+    const held = await app[how]('projects', 'stopProject', early, ANNA);
+    const { payload: inside } = expectErr(
+      held as Result<unknown, DomainError>,
+      'PROJECT_INSIDE_OPEN',
+    );
+    const left = [{ taskId: MOVED, text: 'Замеры' }];
+    expect(inside).toMatchObject({ projects: [], polises: [], tasks: left });
+    await go([[ANNA, 'projects.completeTask', { taskId: MOVED }]]);
     await go(partings(polisId));
     const own = { projectId: shed, ownPolisId: testUuid('team'), reason };
     await go([[ANNA, 'projects.giveOwnPolis', own]]);
@@ -311,7 +378,18 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
     expect(expectOk(await app.history(shed)).records.at(-1)).toMatchObject({
       ...{ kind: 'ownPolisGiven', manager: { personId: VERA, name: 'Вера' } },
       ...{ ownPolis: { polisId: testUuid('team'), name: 'Команда' } },
-      ...{ reason: { text: reason }, was: { manager: { personId: VERA } } },
+      ...{ reason: { text: reason }, current: false },
+      was: { manager: { personId: VERA }, current: true },
+    });
+    expect(await current()).toMatchObject({
+      goals: [{ projectId: depot, name: 'Склад', manager: { name: 'Анна' } }],
+      tasks: [],
+    });
+    expect(expectOk(await app.history(depot)).records).toMatchObject([
+      { kind: 'created', fromTask: { taskId: GROWN, text: 'Склад' } },
+    ]);
+    expect(expectOk(await app.history(GROWN)).records.at(-1)).toMatchObject({
+      ...{ kind: 'became', projectId: depot, by: { name: 'Анна' } },
     });
     const { object, records } = expectOk(await app.history(site));
     expect(object).toBe('project');
@@ -351,6 +429,59 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
       kind: 'completed',
       words: { text: 'Ответили 12', previous: [{ text: words }] },
     });
+    const endings = [
+      [DONE, ['created — Анна', 'completed — Борис']],
+      [DECLINED, ['created — Анна', 'declined — Борис']],
+      [CANCELLED, ['created — Анна', 'cancelled — Анна']],
+    ] as const;
+    for (const [taskId, said] of endings) {
+      const task = expectOk(await app.history(taskId));
+      expect([task.object, authors(task.records)]).toEqual(['task', [...said]]);
+      expect(task.records[0]).toMatchObject({
+        ...{ polisId, text: 'Купить клей', due: DUE },
+        assignee: { personId: BORIS, name: 'Борис' },
+      });
+    }
+    expect(expectOk(await app.history(CANCELLED)).records[1]).toMatchObject({
+      reason: { text: reason },
+    });
+    const shop = { projectId: shed, name: 'Цех' };
+    expect(expectOk(await app.history(MOVED)).records).toMatchObject([
+      { kind: 'created', goal: shop },
+      { kind: 'moved', goal: null, was: { goal: shop } },
+      { kind: 'moved', goal: shop, was: { goal: null } },
+      { kind: 'completed' },
+    ]);
+    const all = await app.ask('projects', 'listTasks', { polisId }, ANNA);
+    expect(expectOk(all as Result<unknown, DomainError>)).toMatchObject([
+      { taskId: DONE, state: 'done' },
+      { taskId: DECLINED, closed: { reason: { text: reason } } },
+      { taskId: CANCELLED, state: 'cancelled' },
+      { taskId: LISTED, state: 'done', due: DUE },
+      { taskId: GROWN, state: 'became', closed: { projectId: depot } },
+      { taskId: MOVED, goal: shop, assignee: { left: true } },
+    ]);
+    const boris = { personId: BORIS, name: 'Борис' };
+    const both = [boris, { personId: VERA, name: 'Вера' }];
+    const listing = expectOk(await app.history(LISTED)).records;
+    expect(listing).toMatchObject([
+      { kind: 'created', people: both },
+      { kind: 'taken', by: boris },
+      { kind: 'declined', by: boris, waits: true },
+      { kind: 'changed', due: DUE, was: { due: null } },
+      { kind: 'assigned', assignee: boris, was: { people: [both[1]] } },
+      { kind: 'completed', by: boris },
+    ]);
+    const errand = await app.ask(
+      ...(['projects', 'getTask', { taskId: DECLINED }, ANNA] as const),
+    );
+    expect(expectOk(errand as Result<unknown, DomainError>)).toMatchObject({
+      ...{ polis: { polisId, name: 'Мастерская 2' }, state: 'declined' },
+      ...{ author: { name: 'Анна' }, vacant: false },
+      // Борис с тех пор вышел, а исполнителем остался.
+      assignee: { person: { name: 'Борис' }, how: 'assigned', left: true },
+      closed: { by: { name: 'Борис' }, reason: { text: reason } },
+    });
     const listed = await app.ask('projects', 'listProjects', { polisId }, ANNA);
     expect(expectOk(listed as Result<unknown, DomainError>)).toMatchObject([
       { projectId: site, state: 'completed' },
@@ -360,6 +491,7 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
         ...{ projectId: talk, state: 'completed' },
         closed: { words: { text: 'Ответили 12' } },
       },
+      { projectId: depot, current: true, state: 'open' },
       { projectId: shed, ownPolisId: testUuid('team'), state: 'open' },
       {
         ...{ projectId: care, ownPolisId: ward, state: 'stopped' },

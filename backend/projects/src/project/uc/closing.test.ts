@@ -123,6 +123,7 @@ describe.each(WAYS)('%s', (uc, input, basis) => {
         { projectId: deal, name: 'Касса' },
       ],
       polises: [{ polisId: bare, name: 'Без дела' }],
+      tasks: [],
     });
     expect(closings()).toEqual([]);
     stand.expectNothingWritten();

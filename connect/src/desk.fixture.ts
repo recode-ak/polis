@@ -17,7 +17,7 @@ import {
   UseCaseFromDef,
 } from 'dmg-core/app';
 import { PolisErrors, PolisModuleDef } from './polis';
-import { ProjectErrors, ProjectsModuleDef } from './projects';
+import { ProjectErrors, ProjectsModuleDef, TaskErrors } from './projects';
 
 // Свой модуль приложения: операция «Передать» зовёт любую операцию договора,
 // как звала бы одну — через `calls` и `this.call`. Вход и ответ — строка JSON:
@@ -37,7 +37,11 @@ export const PassUcDef = UseCaseDef.define({
   calls: OPEN,
   input: F.string('Команда'),
   output: F.string('Ответ'),
-  errors: [...Object.values(PolisErrors), ...Object.values(ProjectErrors)],
+  errors: [
+    ...Object.values(PolisErrors),
+    ...Object.values(ProjectErrors),
+    ...Object.values(TaskErrors),
+  ],
 });
 
 export const DeskModuleDef = ModuleDef.define({

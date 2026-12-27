@@ -8,6 +8,8 @@ import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
 import { ProjectRules } from '../project.rules';
 import {
+  CURRENT_IS_GOAL,
+  onlyGoalIsCurrent,
   ProjectFields,
   ProjectInputFields,
   ProjectState,
@@ -17,7 +19,7 @@ const CREATE_PROJECT = {
   name: 'createProject',
   label: 'Завести проект',
   description:
-    'Заводит дело полиса: результат, кто ведёт, заказчик и срок. Назван руководитель (managerId) — это цель: ею управляют организаторы полиса, где она стоит. Назван свой полис (ownPolisId) — это проект: управляют им организаторы его полиса, ведёт руководитель полиса; полис заводят раньше — foundPolis, вид project, прямо внутри того же polisId. Нужно одно из двух; цели свой полис дают и потом, giveOwnPolis. Закрытый полис новых дел не берёт. Id можно дать свой: тогда повтор после обрыва ответит PROJECT_ID_TAKEN, а второго дела не появится. Дело завели раньше и теперь переносят — happened. Заказчика нет — проект для себя, срока нет — не назван. Всё видно всем и остаётся в истории: секретов и чужих тайн не писать, заказчика можно назвать и без имени — «частная клиника».',
+    'Заводит дело полиса: результат, кто ведёт, заказчик и срок. Назван руководитель (managerId) — это цель: ею управляют организаторы полиса, где она стоит. Назван свой полис (ownPolisId) — это проект: управляют им организаторы его полиса, ведёт руководитель полиса; полис заводят раньше — foundPolis, вид project, прямо внутри того же polisId. Нужно одно из двух; цели свой полис дают и потом, giveOwnPolis. Цель сразу в «Текущие» — current, перемещают её и потом, moveProject. Закрытый полис новых дел не берёт. Id можно дать свой: тогда повтор после обрыва ответит PROJECT_ID_TAKEN, а второго дела не появится. Дело завели раньше и теперь переносят — happened. Заказчика нет — проект для себя, срока нет — не назван. Всё видно всем и остаётся в истории: секретов и чужих тайн не писать, заказчика можно назвать и без имени — «частная клиника».',
   type: 'command',
   aggregate: ProjectArDef,
   callers: ['user', 'system'],
@@ -51,6 +53,12 @@ const CREATE_PROJECT = {
       ownPolisId: ProjectFields.ownPolisId,
       customer: ProjectInputFields.customer,
       due: ProjectFields.due,
+      current: v.pipe(
+        ProjectFields.current,
+        v.description(
+          'true — сразу в «Текущие», только цель; в «Дела» — поле не передавать',
+        ),
+      ),
       happened: v.optional(ImportedInput),
     }),
     v.check(
@@ -61,6 +69,7 @@ const CREATE_PROJECT = {
       ({ projectId, ownPolisId }) => !projectId || projectId !== ownPolisId,
       'projectId и ownPolisId — разные: у проекта и у его полиса своя история',
     ),
+    v.check((said) => onlyGoalIsCurrent(said), CURRENT_IS_GOAL),
   ),
   output: v.object({ projectId: ProjectState.entries.uuid }),
   errors: [

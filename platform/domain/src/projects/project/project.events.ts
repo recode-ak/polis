@@ -44,19 +44,33 @@ export const ProjectEvents = EventDef.define('projects.project', {
       managerId: ProjectFields.managerId,
       customer: ProjectFields.customer,
       due: ProjectFields.due,
+      current: v.pipe(
+        ProjectFields.current,
+        v.description('Да — цель завели сразу в «Текущие»; нет — в «Дела»'),
+      ),
+      fromTask: v.pipe(
+        v.optional(
+          v.object({
+            taskId: F.uuid('задачи'),
+            text: TextFields.line('Что было сделать'),
+          }),
+        ),
+        v.description('Задача, которая стала этой целью; нет — завели сразу'),
+      ),
       happened: HappenedField,
     }),
   },
   changed: {
     label: 'Проект изменён',
     description:
-      'У проекта новое имя, результат, заказчик или срок либо его передали другому полису; названо только то, что изменилось.',
+      'У проекта новое имя, результат, заказчик или срок, его передали другому полису либо цель переместили — в «Текущие» или в «Дела»; названо только то, что изменилось.',
     payload: v.object({
       ...RecordFields,
       name: ProjectFields.newName,
       result: ProjectFields.newResult,
       customer: ProjectFields.newCustomer,
       due: ProjectFields.newDue,
+      current: ProjectFields.newCurrent,
       polis: polis('Какому полису передан; нет — не передавали'),
       acceptorId: v.pipe(
         v.optional(v.null()),
@@ -83,6 +97,12 @@ export const ProjectEvents = EventDef.define('projects.project', {
         due: v.pipe(
           ProjectFields.newDue,
           v.description('Прежний срок; null — не был назван; нет — не меняли'),
+        ),
+        current: v.pipe(
+          ProjectFields.newCurrent,
+          v.description(
+            'Где цель была: да — в «Текущих», нет — в «Делах»; нет поля — не перемещали',
+          ),
         ),
         polis: polis('Из какого полиса передан; нет — не передавали'),
         acceptorId: v.pipe(
@@ -124,9 +144,19 @@ export const ProjectEvents = EventDef.define('projects.project', {
           'null — принимающий снят: в своём полисе его нет; нет поля — о нём запись не говорит',
         ),
       ),
+      current: v.pipe(
+        v.optional(v.literal(false)),
+        v.description(
+          'false — цель ушла из «Текущих»: проект там не стоит; нет поля — она в них не стояла',
+        ),
+      ),
       reason: ProjectFields.reason,
       was: was({
         managerId: F.uuid('того, кто вёл цель'),
+        current: v.pipe(
+          v.optional(v.literal(true)),
+          v.description('Да — цель стояла в «Текущих»; нет — в «Делах»'),
+        ),
         acceptorId: v.pipe(
           v.optional(ProjectFields.acceptorId),
           v.description(

@@ -74,6 +74,7 @@
     "docs/guides/connect-past.md",
     "docs/guides/connect-projects.md",
     "docs/guides/connect-repeat.md",
+    "docs/guides/connect-tasks.md",
     "CHANGELOG.md",
     "!**/*.test.ts",
     "!**/*.fixture.ts",

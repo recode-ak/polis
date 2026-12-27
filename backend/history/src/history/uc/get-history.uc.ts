@@ -74,11 +74,46 @@ const ofProject = (records: RecordsOf<'project'>, names: PeopleNames) =>
       }
       case 'ownPolisGiven': {
         const { managerId, acceptorId: acceptor, was, ...given } = record;
-        const before = { manager: names.person(was.managerId) };
+        const { managerId: led, acceptorId: left, ...place } = was;
+        const before = { ...place, manager: names.person(led) };
         const said = { ...given, by, manager: names.person(managerId) };
-        if (was.acceptorId === undefined) return { ...said, was: before };
-        const left = { ...before, acceptor: names.person(was.acceptorId) };
-        return { ...said, acceptor, was: left };
+        if (left === undefined) return { ...said, was: before };
+        const accepted = { ...before, acceptor: names.person(left) };
+        return { ...said, acceptor, was: accepted };
+      }
+      default:
+        return { ...record, by };
+    }
+  });
+
+/** Люди задачи: исполнитель или список; чего запись не говорит, того и нет. */
+const taskPeople = (
+  said: {
+    readonly assigneeId?: string | undefined;
+    readonly personIds?: readonly string[] | undefined;
+  },
+  names: PeopleNames,
+) => ({
+  ...(said.assigneeId && { assignee: names.person(said.assigneeId) }),
+  ...(said.personIds && {
+    people: said.personIds.map((id) => names.person(id)),
+  }),
+});
+
+/** Записи задачи — так же. */
+const ofTask = (records: RecordsOf<'task'>, names: PeopleNames) =>
+  records.map((record) => {
+    const by = authorOf(record, names);
+    switch (record.kind) {
+      case 'created': {
+        const { assigneeId, personIds, ...created } = record;
+        const people = taskPeople({ assigneeId, personIds }, names);
+        return { ...created, by, ...people };
+      }
+      case 'assigned': {
+        const { assigneeId, personIds, was, ...assigned } = record;
+        const people = taskPeople({ assigneeId, personIds }, names);
+        return { ...assigned, by, ...people, was: taskPeople(was, names) };
       }
       default:
         return { ...record, by };
@@ -119,10 +154,22 @@ export class GetHistoryUc extends UseCaseFromDef<
     { history, names }: Loaded & Fetched,
   ) {
     const shown = history.list({ personId, since });
-    return ok(
-      shown.object === 'polis'
-        ? { object: shown.object, records: ofPolis(shown.records, names) }
-        : { object: shown.object, records: ofProject(shown.records, names) },
-    );
+    switch (shown.object) {
+      case 'polis':
+        return ok({
+          object: shown.object,
+          records: ofPolis(shown.records, names),
+        });
+      case 'project':
+        return ok({
+          object: shown.object,
+          records: ofProject(shown.records, names),
+        });
+      case 'task':
+        return ok({
+          object: shown.object,
+          records: ofTask(shown.records, names),
+        });
+    }
   }
 }

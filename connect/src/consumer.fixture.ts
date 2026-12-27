@@ -101,7 +101,7 @@ export function consumer(source: OpenPolisSource, mode: AppMode = 'test') {
         guest,
         testTrace(),
       ),
-    /** История компании или проекта. */
+    /** История компании, проекта или задачи. */
     history: (objectId: string) =>
       api.dispatch(
         HistoryModuleDef,
