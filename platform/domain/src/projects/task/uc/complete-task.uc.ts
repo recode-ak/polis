@@ -1,0 +1,44 @@
+import { actionInput } from '@polis/kernel';
+import { UseCaseDef } from 'dmg-core';
+import * as v from 'valibot';
+import {
+  GetParticipantsUcDef,
+  GetPolisUcDef,
+  PolisErrors,
+} from '../../../polis/contract';
+import { ProjectRules } from '../../project/project.rules';
+import { TaskArDef } from '../task.ar';
+import { TaskErrors } from '../task.errors';
+import { TaskEvents } from '../task.events';
+import { TaskPolicy } from '../task.policy';
+import { TaskState } from '../task.state';
+
+const COMPLETE_TASK = {
+  name: 'completeTask',
+  label: 'Выполнить задачу',
+  description:
+    'Закрывает задачу выполненной. Это делает сам исполнитель, пока он член полиса или его участник, или любой организатор — и когда исполнитель ушёл; кто отметил, видно, исполнитель остаётся прежним. Проверять и принимать задачу никому не нужно. Закрытая не открывается: повтор ответит TASK_CLOSED.',
+  type: 'command',
+  aggregate: TaskArDef,
+  callers: ['user', 'system'],
+  visible: true,
+  policy: TaskPolicy.rules.canComplete,
+  rules: [ProjectRules.rules.sentByPolisOwner],
+  input: actionInput({ taskId: TaskState.entries.uuid }),
+  output: v.object({}),
+  errors: [
+    TaskErrors.NOT_FOUND,
+    PolisErrors.NOT_FOUND,
+    PolisErrors.OWNER_APP_OTHER,
+    TaskErrors.CLOSED,
+  ],
+  emits: [TaskEvents.completed],
+} as const;
+
+export const CompleteTaskUcDef = UseCaseDef.define({
+  ...COMPLETE_TASK,
+  calls: [GetPolisUcDef, GetParticipantsUcDef],
+});
+
+/** Та же операция в договоре для других приложений: соседей он не знает. */
+export const ExternalCompleteTaskUcDef = UseCaseDef.define(COMPLETE_TASK);

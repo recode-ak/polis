@@ -118,3 +118,37 @@ export {
   ExternalProjectsModuleDef,
   ProjectsModuleDef,
 } from './projects.module';
+/** Кто: транспорт, другие приложения. Зачем: ветвление по коду отказа. */
+export { TaskErrors } from './task/task.errors';
+/** Кто: «История». Зачем: записи задачи — это её события. */
+export { TaskEvents } from './task/task.events';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: отменить задачу. */
+export {
+  CancelTaskUcDef,
+  ExternalCancelTaskUcDef,
+} from './task/uc/cancel-task.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: выполнить задачу. */
+export {
+  CompleteTaskUcDef,
+  ExternalCompleteTaskUcDef,
+} from './task/uc/complete-task.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: поставить задачу. */
+export {
+  CreateTaskUcDef,
+  ExternalCreateTaskUcDef,
+} from './task/uc/create-task.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: отказаться от задачи. */
+export {
+  DeclineTaskUcDef,
+  ExternalDeclineTaskUcDef,
+} from './task/uc/decline-task.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: задача сейчас. */
+export {
+  ExternalGetTaskUcDef,
+  GetTaskUcDef,
+} from './task/uc/get-task.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: открытые задачи человека. */
+export {
+  ExternalListPersonTasksUcDef,
+  ListPersonTasksUcDef,
+} from './task/uc/list-person-tasks.uc';

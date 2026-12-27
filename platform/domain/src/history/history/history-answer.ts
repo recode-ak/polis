@@ -1,7 +1,7 @@
 import { PersonVo, wordsVo } from '@polis/kernel';
 import * as v from 'valibot';
 import { PolisEvents } from '../../polis/contract';
-import { ProjectEvents } from '../../projects/contract';
+import { ProjectEvents, TaskEvents } from '../../projects/contract';
 import { kindVo, type RecordedEvent } from './history.state';
 
 const person = (label: string) => v.pipe(PersonVo, v.description(label));
@@ -16,7 +16,7 @@ const was = <E extends v.ObjectEntries>(entries: E) =>
 /** Поля события, где лежит uuid человека: в ответе вместо них — человек. */
 const PEOPLE = [
   ...(['by', 'personId', 'previousLeaderId'] as const),
-  ...(['managerId', 'acceptorId'] as const),
+  ...(['managerId', 'acceptorId', 'assigneeId'] as const),
 ] as const;
 type PeopleField = (typeof PEOPLE)[number];
 
@@ -209,6 +209,21 @@ const ProjectRecordVo = v.variant('kind', [
   record('wordsCorrected', ProjectEvents.wordsCorrected, {}),
 ]);
 
+const taskReason = wordsVo(
+  TaskEvents.cancelled.payload.entries.reason,
+  'Причина',
+);
+
+/** Записи задачи. */
+const TaskRecordVo = v.variant('kind', [
+  record('created', TaskEvents.created, {
+    assignee: person('Кого назначили исполнителем'),
+  }),
+  record('completed', TaskEvents.completed, {}),
+  record('declined', TaskEvents.declined, { reason: taskReason }),
+  record('cancelled', TaskEvents.cancelled, { reason: taskReason }),
+]);
+
 const inOrder = 'Записи по порядку; номера — из полной истории';
 
 /** История в ответе: какие бывают записи, говорит `object`. */
@@ -220,5 +235,9 @@ export const HistoryAnswer = v.variant('object', [
   v.object({
     object: v.pipe(v.literal('project'), v.description('История проекта')),
     records: v.pipe(v.array(ProjectRecordVo), v.description(inOrder)),
+  }),
+  v.object({
+    object: v.pipe(v.literal('task'), v.description('История задачи')),
+    records: v.pipe(v.array(TaskRecordVo), v.description(inOrder)),
   }),
 ]);

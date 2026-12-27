@@ -4,6 +4,7 @@ import { ProjectsModuleDef } from '@polis/domain/projects';
 import { type Caller, type Identified, SystemCaller } from 'dmg-core';
 import { expectErr, expectOk } from 'dmg-core/testing';
 import { createProjectsModule } from '../../projects.module';
+import { TASK, TaskUcStand } from '../../task/uc/task-uc.fixture';
 import {
   as,
   fromApp,
@@ -11,14 +12,14 @@ import {
   OLEG,
   POLIS,
   PROJECT,
-  ProjectUcStand,
+  type ProjectUcStand,
   T0,
   TEAM,
   VERA,
 } from './project-uc.fixture';
 
 // Полис, который управляет делом, ведёт названное приложение: кто ещё может
-// менять дело — по каждой команде модуля.
+// менять дело и задачу — по каждой команде модуля.
 
 const OWNER = 'open-school';
 const reason = 'Договорились';
@@ -53,11 +54,17 @@ const LED: Readonly<Record<string, readonly [Reached, object]>> = {
   removeStage: ['next', { ...first, reason }],
   startStage: ['next', first],
   submitStage: ['started', { ...first, ready: 'Текст', where: 'docs' }],
+  createTask: ['next', { polisId: POLIS, text: 'Позвонить', assigneeId: VERA }],
+  completeTask: ['next', { taskId: TASK }],
+  declineTask: ['next', { taskId: TASK, reason }],
+  cancelTask: ['next', { taskId: TASK, reason }],
 };
 
-let stand: ProjectUcStand;
+let stand: TaskUcStand;
 beforeEach(() => {
-  stand = new ProjectUcStand();
+  stand = new TaskUcStand();
+  // Отказаться может только исполнитель.
+  stand.seedTask({ assigneeId: MARAT });
   stand.team(VERA, 'project', POLIS, { organizers: [VERA, MARAT] });
   stand.participants({});
   // Хозяин и у полиса внутри: спросить надо управляющий, а не его.

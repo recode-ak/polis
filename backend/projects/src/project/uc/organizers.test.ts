@@ -96,6 +96,8 @@ describe('действия организатора над проектами', 
     expect(others).toEqual([
       ...['changePolisKind', 'transferProject'],
       'correctWords',
+      // У задачи право своё: `task/uc`.
+      ...['createTask', 'completeTask', 'declineTask', 'cancelTask'],
     ]);
   });
 

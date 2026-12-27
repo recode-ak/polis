@@ -13,7 +13,7 @@ import type { Trace } from 'dmg-core/app';
 import type { ProjectRepo } from './project.repo';
 
 /** Вопрос «Полису» об одном полисе; задаёт его сама операция. */
-type Ask<Answer, E> = (input: {
+export type Ask<Answer, E> = (input: {
   polisId: string;
 }) => Promise<Result<Answer, E>>;
 

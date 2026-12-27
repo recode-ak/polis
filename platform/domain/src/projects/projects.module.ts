@@ -85,13 +85,35 @@ import {
   SubmitStageUcDef,
 } from './project/uc/submit-stage.uc';
 import { TransferProjectUcDef } from './project/uc/transfer-project.uc';
+import { TaskArDef } from './task/task.ar';
+import {
+  CancelTaskUcDef,
+  ExternalCancelTaskUcDef,
+} from './task/uc/cancel-task.uc';
+import {
+  CompleteTaskUcDef,
+  ExternalCompleteTaskUcDef,
+} from './task/uc/complete-task.uc';
+import {
+  CreateTaskUcDef,
+  ExternalCreateTaskUcDef,
+} from './task/uc/create-task.uc';
+import {
+  DeclineTaskUcDef,
+  ExternalDeclineTaskUcDef,
+} from './task/uc/decline-task.uc';
+import { ExternalGetTaskUcDef, GetTaskUcDef } from './task/uc/get-task.uc';
+import {
+  ExternalListPersonTasksUcDef,
+  ListPersonTasksUcDef,
+} from './task/uc/list-person-tasks.uc';
 // gen:defs:imports
 
 export const ProjectsModuleDef = ModuleDef.define({
   name: 'projects',
   label: 'Проекты',
   description:
-    'Проекты компании, их стадии и приёмка. Каждая перемена остаётся событием, которое нельзя подчистить: прочесть их — в «Истории». Кто организатор и кто член компании, спрашивает у «Полиса»; состава людей не хранит.',
+    'Проекты компании, их стадии и приёмка; задачи людям в «Текущих» полиса. Каждая перемена остаётся событием, которое нельзя подчистить: прочесть их — в «Истории». Кто организатор и кто член компании, спрашивает у «Полиса»; состава людей не хранит.',
   dependsOn: [
     UserModuleDef,
     PolisModuleDef,
@@ -99,6 +121,7 @@ export const ProjectsModuleDef = ModuleDef.define({
   ],
   aggregates: [
     ProjectArDef,
+    TaskArDef,
     // gen:defs:aggregates
   ],
   useCases: [
@@ -125,6 +148,12 @@ export const ProjectsModuleDef = ModuleDef.define({
     ListProjectsUcDef,
     GetProjectUcDef,
     ListOpenProjectsUcDef,
+    CreateTaskUcDef,
+    CompleteTaskUcDef,
+    DeclineTaskUcDef,
+    CancelTaskUcDef,
+    GetTaskUcDef,
+    ListPersonTasksUcDef,
     // gen:defs:useCases
   ],
   reactions: [
@@ -143,10 +172,10 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
   name: ProjectsModuleDef.name,
   label: 'Проекты (open-polis)',
   description:
-    'Проекты компании, их стадии и приёмка: прочитать и изменить от имени человека, право проверяет open-polis. Дело с `ownPolisId` — проект: им управляют организаторы его полиса. Без него — цель: ею управляют организаторы полиса, где она стоит, свою правит и её руководитель; дали ей свой полис — она проект. Назван принимающий — принимает, возвращает и закрывает выполненным только он.',
+    'Проекты компании, их стадии и приёмка: прочитать и изменить от имени человека, право проверяет open-polis. Дело с `ownPolisId` — проект: им управляют организаторы его полиса. Без него — цель: ею управляют организаторы полиса, где она стоит, свою правит и её руководитель; дали ей свой полис — она проект. Назван принимающий — принимает, возвращает и закрывает выполненным только он. Задача — поручение человеку в «Текущих» полиса: ставит её любой член, выполняет исполнитель или отмечает организатор, отменяет автор или организатор.',
   external: true,
   dependsOn: [ExternalPolisModuleDef],
-  aggregates: [ProjectArDef],
+  aggregates: [ProjectArDef, TaskArDef],
   useCases: [
     ExternalCreateProjectUcDef,
     ExternalChangeProjectUcDef,
@@ -169,6 +198,12 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
     CorrectWordsUcDef,
     ExternalGetProjectUcDef,
     ExternalListProjectsUcDef,
+    ExternalCreateTaskUcDef,
+    ExternalCompleteTaskUcDef,
+    ExternalDeclineTaskUcDef,
+    ExternalCancelTaskUcDef,
+    ExternalGetTaskUcDef,
+    ExternalListPersonTasksUcDef,
   ],
   reactions: [],
   jobs: [],

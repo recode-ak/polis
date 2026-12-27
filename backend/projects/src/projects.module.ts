@@ -26,12 +26,20 @@ import { StartStageUc } from './project/uc/start-stage.uc';
 import { StopProjectUc } from './project/uc/stop-project.uc';
 import { SubmitStageUc } from './project/uc/submit-stage.uc';
 import { TransferProjectUc } from './project/uc/transfer-project.uc';
+import type { TaskRepo } from './task/task.repo';
+import { CancelTaskUc } from './task/uc/cancel-task.uc';
+import { CompleteTaskUc } from './task/uc/complete-task.uc';
+import { CreateTaskUc } from './task/uc/create-task.uc';
+import { DeclineTaskUc } from './task/uc/decline-task.uc';
+import { GetTaskUc } from './task/uc/get-task.uc';
+import { ListPersonTasksUc } from './task/uc/list-person-tasks.uc';
 // gen:defs:imports
 
 /** Резолвер модуля: зависимости фреймворка (`ModuleDeps`), репозитории и события. */
 export type ProjectsDeps = ModuleDeps & {
   readonly projectRepo: ProjectRepo;
   readonly records: RecordLog;
+  readonly taskRepo: TaskRepo;
   // gen:deps
 };
 
@@ -61,6 +69,12 @@ export const projectsMap = {
     listProjects: ListProjectsUc,
     getProject: GetProjectUc,
     listOpenProjects: ListOpenProjectsUc,
+    createTask: CreateTaskUc,
+    completeTask: CompleteTaskUc,
+    declineTask: DeclineTaskUc,
+    cancelTask: CancelTaskUc,
+    getTask: GetTaskUc,
+    listPersonTasks: ListPersonTasksUc,
     // gen:defs:useCases
   },
   reactions: {

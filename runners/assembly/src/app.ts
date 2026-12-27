@@ -13,7 +13,11 @@ import {
 import { createHistoryModule } from '@polis/be-history';
 import { createLaborModule, WorkSqliteRepo } from '@polis/be-labor';
 import { createPolisModule, PolisJsonRepo } from '@polis/be-polis';
-import { createProjectsModule, ProjectJsonRepo } from '@polis/be-projects';
+import {
+  createProjectsModule,
+  ProjectJsonRepo,
+  TaskJsonRepo,
+} from '@polis/be-projects';
 import { AppsModuleDef } from '@polis/domain/apps/contract';
 import {
   ArtifactsModuleDef,
@@ -115,6 +119,7 @@ export class App {
               join(env.dataDir, 'projects.project.json'),
             ),
             records: events,
+            taskRepo: new TaskJsonRepo(join(env.dataDir, 'projects.task.json')),
             // gen:repos:projects
           }),
       },

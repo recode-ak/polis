@@ -56,6 +56,9 @@ const TEXTS: Readonly<Record<string, number>> = {
   'returnStage.words': BLOCK,
   'returnStage.saidBy': LINE,
   'correctWords.text': BLOCK,
+  'createTask.text': LINE,
+  'declineTask.reason': BLOCK,
+  'cancelTask.reason': BLOCK,
 };
 
 type Fields = Readonly<Record<string, v.GenericSchema>>;

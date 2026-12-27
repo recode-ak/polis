@@ -4,7 +4,11 @@ import { createArtifactsModule, SessionSqliteRepo } from '@polis/be-artifacts';
 import { createHistoryModule } from '@polis/be-history';
 import { createLaborModule, WorkSqliteRepo } from '@polis/be-labor';
 import { createPolisModule, PolisMemoryRepo } from '@polis/be-polis';
-import { createProjectsModule, ProjectMemoryRepo } from '@polis/be-projects';
+import {
+  createProjectsModule,
+  ProjectMemoryRepo,
+  TaskMemoryRepo,
+} from '@polis/be-projects';
 import { AppsModuleDef } from '@polis/domain/apps/contract';
 import { ArtifactsModuleDef } from '@polis/domain/artifacts/contract';
 import { HistoryModuleDef } from '@polis/domain/history/contract';
@@ -88,6 +92,7 @@ export class CompaniesTransport implements CommandTransport<Identified> {
     );
     const polisRepo = new PolisMemoryRepo(examples.companies);
     const projectRepo = new ProjectMemoryRepo(examples.projects);
+    const taskRepo = new TaskMemoryRepo();
     // Хранилища «Труда» и «Артефактов» — настоящие, база в памяти.
     const workRepo = new WorkSqliteRepo(':memory:');
     const sessionRepo = new SessionSqliteRepo(':memory:');
@@ -112,7 +117,12 @@ export class CompaniesTransport implements CommandTransport<Identified> {
       {
         def: ProjectsModuleDef,
         create: (deps) =>
-          createProjectsModule({ ...deps, projectRepo, records: events }),
+          createProjectsModule({
+            ...deps,
+            projectRepo,
+            taskRepo,
+            records: events,
+          }),
       },
       {
         def: ArtifactsModuleDef,

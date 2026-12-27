@@ -13,7 +13,7 @@ export const HistoryArDef = AggregateDef.define({
   name: 'history',
   label: 'История',
   description:
-    'Записи одной компании или одного проекта по порядку. Это события объекта: сама история ничего не меняет, id у неё — его.',
+    'Записи одной компании, одного проекта или одной задачи по порядку. Это события объекта: сама история ничего не меняет, id у неё — его.',
   state: HistoryState,
   events: {},
   errors: HistoryErrors,
@@ -25,6 +25,7 @@ function peopleOf(record: StoredRecord): string[] {
   if ('personId' in record) people.push(record.personId);
   if ('previousLeaderId' in record) people.push(record.previousLeaderId);
   if ('managerId' in record) people.push(record.managerId);
+  if ('assigneeId' in record) people.push(record.assigneeId);
   if (record.kind === 'managerAssigned' || record.kind === 'ownPolisGiven') {
     people.push(record.was.managerId);
   }
@@ -66,9 +67,15 @@ export class HistoryAr extends Aggregate<typeof HistoryArDef> {
   /** Записи по отбору; номера и слова — из полной истории. */
   list(filter: HistoryFilter = {}): HistoryList {
     const { state } = this;
-    return state.object === 'polis'
-      ? { object: state.object, records: this.read(state.records, filter) }
-      : { object: state.object, records: this.read(state.records, filter) };
+    // Ветки одинаковы, но в каждой записи — своего объекта.
+    switch (state.object) {
+      case 'polis':
+        return { object: 'polis', records: this.read(state.records, filter) };
+      case 'project':
+        return { object: 'project', records: this.read(state.records, filter) };
+      case 'task':
+        return { object: 'task', records: this.read(state.records, filter) };
+    }
   }
 
   /** Все, кого история называет; повторы возможны. */

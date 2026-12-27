@@ -180,6 +180,23 @@ const course = (projectId: string): Step[] => {
   ];
 };
 
+/** Три задачи Борису, пока он член: выполнил, отказался, отменила Анна. */
+const DONE = testUuid('task-done');
+const DECLINED = testUuid('task-declined');
+const CANCELLED = testUuid('task-cancelled');
+const errands = (polisId: string): Step[] => [
+  ...[DONE, DECLINED, CANCELLED].map(
+    (taskId): Step => [
+      ANNA,
+      'projects.createTask',
+      { taskId, polisId, text: 'Купить клей', due: DUE, assigneeId: BORIS },
+    ],
+  ),
+  [BORIS, 'projects.completeTask', { taskId: DONE }],
+  [BORIS, 'projects.declineTask', { taskId: DECLINED, reason }],
+  [ANNA, 'projects.cancelTask', { taskId: CANCELLED, reason }],
+];
+
 /** Кто записал: имя, а не uuid, — так расхождение видно сразу. */
 const authors = (
   records: readonly { kind: string; by?: { personId: string } }[],
@@ -231,6 +248,7 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
         { projectId: talk, record: 2, field: 'words', text: 'Ответили 12' },
       ],
     ]);
+    await go(errands(polisId));
     const shed = await create('Цех');
     await go(partings(polisId));
     const own = { projectId: shed, ownPolisId: testUuid('team'), reason };
@@ -350,6 +368,32 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
     expect(await last(talk)).toMatchObject({
       kind: 'completed',
       words: { text: 'Ответили 12', previous: [{ text: words }] },
+    });
+    const endings = [
+      [DONE, ['created — Анна', 'completed — Борис']],
+      [DECLINED, ['created — Анна', 'declined — Борис']],
+      [CANCELLED, ['created — Анна', 'cancelled — Анна']],
+    ] as const;
+    for (const [taskId, said] of endings) {
+      const task = expectOk(await app.history(taskId));
+      expect([task.object, authors(task.records)]).toEqual(['task', [...said]]);
+      expect(task.records[0]).toMatchObject({
+        ...{ polisId, text: 'Купить клей', due: DUE },
+        assignee: { personId: BORIS, name: 'Борис' },
+      });
+    }
+    expect(expectOk(await app.history(CANCELLED)).records[1]).toMatchObject({
+      reason: { text: reason },
+    });
+    const errand = await app.ask(
+      ...(['projects', 'getTask', { taskId: DECLINED }, ANNA] as const),
+    );
+    expect(expectOk(errand as Result<unknown, DomainError>)).toMatchObject({
+      ...{ polis: { polisId, name: 'Мастерская 2' }, state: 'declined' },
+      ...{ author: { name: 'Анна' }, vacant: false },
+      // Борис с тех пор вышел, а исполнителем остался.
+      assignee: { person: { name: 'Борис' }, how: 'assigned', left: true },
+      closed: { by: { name: 'Борис' }, reason },
     });
     const listed = await app.ask('projects', 'listProjects', { polisId }, ANNA);
     expect(expectOk(listed as Result<unknown, DomainError>)).toMatchObject([

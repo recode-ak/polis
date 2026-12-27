@@ -158,6 +158,25 @@ describe('HistoryAr.list: отборы', () => {
     expect(school.peopleIds()).toEqual([LEADER, LEADER, VERA]);
   });
 
+  it('задача: поставлена — запись об исполнителе, а не об авторе', () => {
+    const task = historyOf('task', [
+      [
+        'created',
+        1,
+        LEADER,
+        { polisId: ID, text: 'Позвонить', assigneeId: VERA },
+      ],
+      ['cancelled', 2, OLEG, { reason: 'не нужно' }],
+    ]);
+    expect(task.list().object).toBe('task');
+    expect(numbers(task, { personId: VERA })).toEqual([1]);
+    expect(numbers(task, { personId: LEADER })).toEqual([]);
+    expect(task.peopleIds()).toEqual([LEADER, VERA, OLEG]);
+    expect(task.list().records[1]).toMatchObject({
+      reason: { text: 'не нужно', at: day(2) },
+    });
+  });
+
   it('с мига — и сама запись этого мига, с её номером', () => {
     expect(numbers(company(), { since: day(3) })).toEqual([3, 4, 5, 6, 7]);
     expect(numbers(company(), { since: day(3) + 1 })).toEqual([5, 6, 7]);

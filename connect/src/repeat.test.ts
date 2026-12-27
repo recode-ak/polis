@@ -76,6 +76,7 @@ const codeOf = (res: Result<unknown, DomainError>) =>
 
 const basis = 'Решили вместе';
 const reason = 'Передумали';
+const [TASK_1, TASK_2, TASK_3] = [1, 2, 3].map((n) => testUuid(`task-${n}`));
 const [TEAM, DEAL, GOAL, CREW, IDLE, SPARE, P1, P2] = [
   ...(['team', 'deal', 'goal', 'crew', 'idle', 'spare', 'p1', 'p2'] as const),
 ].map((name) => testUuid(name));
@@ -175,6 +176,21 @@ const steps = (school: string): Step[] => {
       { polisId: CREW, kind: 'project', basis, result: 'Сдано' },
       'POLIS_KIND_SAME',
     ],
+    ...(
+      [
+        ['completeTask', TASK_1, {}],
+        ['declineTask', TASK_2, { reason }],
+        ['cancelTask', TASK_3, { reason }],
+      ] as const
+    ).flatMap(([uc, taskId, said]): Step[] => [
+      [
+        VERA,
+        'projects.createTask',
+        { ...of, taskId, text: 'Снять зал', assigneeId: VERA },
+        'TASK_ID_TAKEN',
+      ],
+      [VERA, `projects.${uc}`, { taskId, ...said }, 'TASK_CLOSED'],
+    ]),
     [
       VERA,
       'projects.completeProject',
@@ -220,7 +236,10 @@ describe.each([
 
   it('каждое действие дважды подряд — «уже так», второй записи нет', async () => {
     const { app, school } = await open();
-    const ids = [school, TEAM, CREW, DEAL, GOAL, IDLE, SPARE] as string[];
+    const ids = [
+      ...[school, TEAM, CREW, DEAL, GOAL, IDLE, SPARE],
+      ...[TASK_1, TASK_2, TASK_3],
+    ] as string[];
     for (const step of steps(school)) {
       expectOk(await send(app, step));
       const before = await count(app, ids);
@@ -238,6 +257,10 @@ describe.each([
     const expected = {
       ...{ 'polis.foundPolis': 'POLIS_ID_TAKEN' },
       ...{ 'projects.createProject': 'PROJECT_ID_TAKEN' },
+      ...{ 'projects.createTask': 'TASK_ID_TAKEN' },
+      ...{ 'projects.completeTask': 'TASK_CLOSED' },
+      ...{ 'projects.declineTask': 'TASK_CLOSED' },
+      ...{ 'projects.cancelTask': 'TASK_CLOSED' },
       ...{ 'polis.joinPolis': 'POLIS_PERIOD_ID_TAKEN' },
       ...{ 'polis.addParticipant': 'POLIS_PERIOD_ID_TAKEN' },
       ...{ 'polis.leaveParticipation': 'POLIS_PERIOD_ENDED' },
@@ -250,10 +273,11 @@ describe.each([
     const codes: Record<string, string | undefined> = {};
     for (const step of all) {
       const [, path, input] = step;
-      const { polisId, projectId } = input as Record<string, string>;
+      const { polisId, projectId, taskId } = input as Record<string, string>;
+      const aboutPolis = projectId === undefined && taskId === undefined;
       // Прочее повтор в закрытом полисе меняет: войти, выйти, назвать итог можно.
       if (!(path in expected)) continue;
-      if (projectId === undefined && polisId !== TEAM) continue;
+      if (aboutPolis && polisId !== TEAM) continue;
       codes[path] ??= codeOf(await send(app, step));
     }
     expect(codes).toEqual(expected);

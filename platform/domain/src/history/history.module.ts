@@ -13,7 +13,7 @@ export const HistoryModuleDef = ModuleDef.define({
   name: 'history',
   label: 'История',
   description:
-    'Что менялось в компании или проекте: один запрос по id. Записи — это события «Полиса» и «Проектов»; своего модуль ничего не хранит и не меняет.',
+    'Что менялось в компании, проекте или задаче: один запрос по id. Записи — это события «Полиса» и «Проектов»; своего модуль ничего не хранит и не меняет.',
   dependsOn: [
     UserModuleDef,
     PolisModuleDef,
@@ -44,7 +44,7 @@ export const ExternalHistoryModuleDef = ModuleDef.define({
   name: HistoryModuleDef.name,
   label: 'История (open-polis)',
   description:
-    'Что менялось в компании или проекте, по id: кто, когда, что было и что стало, — для чтения. Записи появляются от действий «Полиса» и «Проектов».',
+    'Что менялось в компании, проекте или задаче, по id: кто, когда, что было и что стало, — для чтения. Записи появляются от действий «Полиса» и «Проектов».',
   external: true,
   dependsOn: [],
   aggregates: [HistoryArDef],

@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it } from 'bun:test';
 import type { LoggedRecord } from '@polis/be-app';
 import { HistoryModuleDef } from '@polis/domain/history';
 import type { PolisEvents } from '@polis/domain/polis/contract';
-import type { ProjectEvents } from '@polis/domain/projects/contract';
+import type {
+  ProjectEvents,
+  TaskEvents,
+} from '@polis/domain/projects/contract';
 import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
 import { CoreErrors, GuestCaller, ok } from 'dmg-core';
 import { ModuleFacades } from 'dmg-core/app';
@@ -232,9 +235,26 @@ const PROJECT: Record<keyof typeof ProjectEvents, Case> = {
   },
 };
 
+const TASK: Record<keyof typeof TaskEvents, Case> = {
+  created: {
+    stored: {
+      ...{ polisId: ID, text: 'Позвонить', due: '2027-03-01' },
+      assigneeId: OLEG,
+    },
+    shown: {
+      ...{ polisId: ID, text: 'Позвонить', due: '2027-03-01' },
+      assignee: oleg,
+    },
+  },
+  completed: { stored: {} },
+  declined: { stored: why, shown: whyShown },
+  cancelled: { stored: why, shown: whyShown },
+};
+
 const KINDS = [
   ...Object.entries(POLIS).map((row) => ['polis', ...row] as const),
   ...Object.entries(PROJECT).map((row) => ['project', ...row] as const),
+  ...Object.entries(TASK).map((row) => ['task', ...row] as const),
 ];
 
 describe('GetHistoryUc', () => {

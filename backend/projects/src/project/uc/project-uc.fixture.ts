@@ -26,6 +26,7 @@ import {
   testUuid,
 } from 'dmg-core/testing';
 import type { ProjectsDeps } from '../../projects.module';
+import { TaskRepoFake } from '../../task/task.repo.fake';
 import { ProjectRepoFake } from '../project.repo.fake';
 
 export const LEADER = testUuid('nurbolat');
@@ -82,6 +83,7 @@ export const polisAnswer = (
     readonly polisId: string;
     readonly name: string;
     readonly ownerApp?: string;
+    readonly closed?: OutputOf<typeof GetPolisUcDef>['closed'];
   },
   members: readonly string[],
   organizers: readonly string[],
@@ -111,6 +113,7 @@ type Act = (project: ProjectAr) => Result<unknown, DomainError>;
 export class ProjectUcStand {
   readonly module = ProjectsModuleDef;
   readonly repo = new ProjectRepoFake();
+  readonly tasks = new TaskRepoFake();
   /** Прошлое проектов: его читает только исправление слов. */
   readonly events = new EventMemory();
   readonly polis = new StubFacade(PolisModuleDef);
@@ -122,6 +125,7 @@ export class ProjectUcStand {
     app: this.ctx.app,
     facades: new ModuleFacades([this.polis, this.users]),
     projectRepo: this.repo,
+    taskRepo: this.tasks,
     records: this.events,
   };
 

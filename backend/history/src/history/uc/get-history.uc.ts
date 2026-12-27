@@ -85,6 +85,15 @@ const ofProject = (records: RecordsOf<'project'>, names: PeopleNames) =>
     }
   });
 
+/** Записи задачи — так же. */
+const ofTask = (records: RecordsOf<'task'>, names: PeopleNames) =>
+  records.map((record) => {
+    const by = authorOf(record, names);
+    if (record.kind !== 'created') return { ...record, by };
+    const { assigneeId, ...created } = record;
+    return { ...created, by, assignee: names.person(assigneeId) };
+  });
+
 export class GetHistoryUc extends UseCaseFromDef<
   typeof GetHistoryUcDef,
   HistoryDeps,
@@ -119,10 +128,22 @@ export class GetHistoryUc extends UseCaseFromDef<
     { history, names }: Loaded & Fetched,
   ) {
     const shown = history.list({ personId, since });
-    return ok(
-      shown.object === 'polis'
-        ? { object: shown.object, records: ofPolis(shown.records, names) }
-        : { object: shown.object, records: ofProject(shown.records, names) },
-    );
+    switch (shown.object) {
+      case 'polis':
+        return ok({
+          object: shown.object,
+          records: ofPolis(shown.records, names),
+        });
+      case 'project':
+        return ok({
+          object: shown.object,
+          records: ofProject(shown.records, names),
+        });
+      case 'task':
+        return ok({
+          object: shown.object,
+          records: ofTask(shown.records, names),
+        });
+    }
   }
 }

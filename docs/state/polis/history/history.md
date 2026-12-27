@@ -4,7 +4,7 @@
 
 Вид: Агрегат (`aggregate`) · id: `polis/history/history`
 
-Записи одной компании или одного проекта по порядку. Это события объекта: сама история ничего не меняет, id у неё — его.
+Записи одной компании, одного проекта или одной задачи по порядку. Это события объекта: сама история ничего не меняет, id у неё — его.
 
 Код: `platform/domain/src/history/history/history.ar.ts`
 
@@ -43,3 +43,14 @@
 | `version` | integer | нет | Версия сущности (оптимистичная блокировка) |
 | `object` | "project" | да | Чья история |
 | `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток fa1b) | да | Записи по порядку |
+
+Вариант 3:
+
+| Поле | Тип | Обязательное | Описание |
+|---|---|---|---|
+| `uuid` | string (uuid) | да | Идентификатор сущности |
+| `createdAt` | integer | да | Время создания |
+| `updatedAt` | integer | да | Время изменения |
+| `version` | integer | нет | Версия сущности (оптимистичная блокировка) |
+| `object` | "task" | да | Чья история |
+| `records` | object \| object \| object \| object[] (поля — в Def, отпечаток f169) | да | Записи по порядку |

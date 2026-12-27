@@ -9,7 +9,11 @@ import {
 import { createHistoryModule } from '@polis/be-history';
 import { createLaborModule, WorkSqliteRepo } from '@polis/be-labor';
 import { createPolisModule, PolisJsonRepo } from '@polis/be-polis';
-import { createProjectsModule, ProjectJsonRepo } from '@polis/be-projects';
+import {
+  createProjectsModule,
+  ProjectJsonRepo,
+  TaskJsonRepo,
+} from '@polis/be-projects';
 import {
   AppsModuleDef,
   ExternalAppsModuleDef,
@@ -81,6 +85,7 @@ export class LiveService {
           createProjectsModule({
             ...deps,
             projectRepo: new ProjectJsonRepo(`${dir}/projects.project.json`),
+            taskRepo: new TaskJsonRepo(`${dir}/projects.task.json`),
             records: events,
           }),
       },

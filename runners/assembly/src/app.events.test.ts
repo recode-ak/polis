@@ -289,9 +289,28 @@ describe('App: файл событий', () => {
       'projects.project.created',
     ]);
 
+    const tasks = ['createTask', 'completeTask', 'declineTask', 'cancelTask'];
+    const closings = [
+      ['completeTask', {}, 'completed'],
+      ['declineTask', { reason }, 'declined'],
+      ['cancelTask', { reason }, 'cancelled'],
+    ] as const;
+    for (const [uc, said, event] of closings) {
+      const taskId = testUuid(uc);
+      const content = { polisId, text: 'Позвонить', assigneeId: LEADER };
+      const names = await added(async () => {
+        const task = { taskId, ...content };
+        expectOk(await run(ProjectsModuleDef, 'createTask', task));
+        expectOk(await run(ProjectsModuleDef, uc, { taskId, ...said }));
+      });
+      expect(names).toEqual(
+        ['created', event].map((name) => `projects.task.${name}`),
+      );
+    }
+
     const ends = ['stopProject', 'cancelProject'];
     const moves = ['transferProject', 'giveOwnPolis', 'changePolisKind'];
-    const apart = ['createProject', ...moves, ...ends];
+    const apart = ['createProject', ...moves, ...ends, ...tasks];
     const tried = new Set([...apart, ...PROJECT_STEPS.map(([uc]) => uc)]);
     expect(tried).toEqual(new Set(actionsOf(ProjectsModuleDef)));
   });

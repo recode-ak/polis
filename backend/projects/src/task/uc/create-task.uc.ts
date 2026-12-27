@@ -1,0 +1,90 @@
+import {
+  GetParticipantsUcDef,
+  GetPolisUcDef,
+} from '@polis/domain/polis/contract';
+import {
+  Company,
+  CreateTaskUcDef,
+  PolisPeople,
+  type ProjectsModuleDef,
+  TaskAr,
+} from '@polis/domain/projects';
+import { type Caller, type Identified, ok } from 'dmg-core';
+import {
+  type ParsedInputOf,
+  type Trace,
+  type UnitOfWork,
+  UseCaseFromDef,
+} from 'dmg-core/app';
+import { senderOf } from '../../project/project-access';
+import type { ProjectsDeps } from '../../projects.module';
+import type { TaskAccess } from '../task-access';
+
+type Input = ParsedInputOf<typeof CreateTaskUcDef>;
+type Loaded = Omit<TaskAccess, 'task'>;
+
+/** Контекст правил: свободен ли id и здесь ли исполнитель. */
+type Fetched = {
+  readonly taskId: string | undefined;
+  readonly same: TaskAr | undefined;
+  /** По id уже есть история. */
+  readonly recorded: boolean;
+  readonly assigneeId: string;
+  readonly people: PolisPeople;
+};
+
+export class CreateTaskUc extends UseCaseFromDef<
+  typeof CreateTaskUcDef,
+  ProjectsDeps,
+  Loaded,
+  Identified,
+  Fetched
+> {
+  constructor(deps: ProjectsDeps, module: typeof ProjectsModuleDef) {
+    super(CreateTaskUcDef, deps, module);
+  }
+
+  protected async load(
+    { polisId }: Input,
+    caller: Caller<Identified>,
+    trace: Trace,
+  ) {
+    // biome-ignore lint/plugin: API-07 — кто член полиса, нужно праву
+    const polis = await this.call(GetPolisUcDef, { polisId }, caller, trace);
+    if (!polis.ok) return polis;
+    const sender = senderOf(polis.value, trace);
+    return ok({ company: new Company(polis.value), sender });
+  }
+
+  protected override async fetch(
+    { taskId, polisId, assigneeId }: Input,
+    { company }: Loaded,
+    caller: Caller<Identified>,
+    trace: Trace,
+  ) {
+    const { taskRepo, records } = this.resolve;
+    const same = taskId ? await taskRepo.findById(taskId) : undefined;
+    const past = taskId ? await records.of(taskId) : [];
+    const input = { polisId };
+    const res = await this.call(GetParticipantsUcDef, input, caller, trace);
+    if (!res.ok) return res;
+    const people = new PolisPeople(company, res.value.participants);
+    return ok({ taskId, same, recorded: past.length > 0, assigneeId, people });
+  }
+
+  protected async execute(
+    { taskId, ...input }: Input,
+    _access: Loaded & Fetched,
+    uow: UnitOfWork,
+    caller: Caller<Identified>,
+  ) {
+    const created = TaskAr.create(
+      { uuid: taskId ?? crypto.randomUUID(), ...input },
+      this.subject(caller).uuid,
+      this.now(),
+    );
+    if (!created.ok) return created;
+    uow.register(created.value, this.resolve.taskRepo);
+    return ok({ taskId: created.value.uuid });
+  }
+}
