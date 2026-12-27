@@ -42,4 +42,4 @@
 | `updatedAt` | integer | да | Время изменения |
 | `version` | integer | нет | Версия сущности (оптимистичная блокировка) |
 | `object` | "project" | да | Чья история |
-| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток bb2f) | да | Записи по порядку |
+| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток fa1b) | да | Записи по порядку |

@@ -162,8 +162,17 @@ describe('ChangePolisKindUc', () => {
   });
 
   it('причина обязательна, вид — из трёх: INPUT_VALIDATION', async () => {
-    for (const wrong of [{ kind: 'цех' }, { basis: ' ' }]) {
-      expectErr(await change(wrong), 'INPUT_VALIDATION');
+    const kinds = {
+      path: 'kind',
+      message: 'Нужно одно из значений: department, company, project',
+    };
+    for (const [wrong, issue] of [
+      [{ kind: undefined }, kinds],
+      [{ kind: 'цех' }, kinds],
+      [{ basis: ' ' }, noText('basis')],
+    ] as const) {
+      const { payload } = expectErr(await change(wrong), 'INPUT_VALIDATION');
+      expect(payload.issues).toEqual([issue]);
     }
     expect(settings()).toEqual([]);
   });
@@ -294,9 +303,10 @@ describe('ChangePolisKindUc: проектом', () => {
   });
 
   it.each([
-    PolisErrors.INSIDE_FORBIDDEN.err({ polises: [] }),
-    PolisErrors.CLOSED.err(),
-  ])('«Полис» отказал — дела нет: %#', async (refused) => {
+    () => PolisErrors.INSIDE_FORBIDDEN.err({ polises: [] }),
+    () => PolisErrors.CLOSED.err(),
+  ])('«Полис» отказал — дела нет: %#', async (refuse) => {
+    const refused = refuse();
     stand.polis.answer(SetPolisKindUcDef, () => refused);
     expect(await toProject()).toMatchObject({ error: refused.error });
     stand.expectNothingWritten();

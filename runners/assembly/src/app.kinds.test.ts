@@ -24,16 +24,19 @@ const T0 = Date.UTC(2027, 0, 11);
 /**
  * Нурболат ведёт компанию и школу; Вера — организатор школы, в компании член;
  * Инна — организатор компании, в школе её нет; Гульнара — участница школы.
+ * Олега в компании нет: в школу его принимает свой случай.
  */
-const [LEADER, VERA, INNA, GULNARA] = [
+const [LEADER, VERA, INNA, GULNARA, OLEG] = [
   testUuid('nurbolat'),
   testUuid('vera'),
   testUuid('inna'),
   testUuid('gulnara'),
+  testUuid('oleg'),
 ];
 const NAMES = {
   ...{ [LEADER]: 'Нурболат', [VERA]: 'Вера' },
   ...{ [INNA]: 'Инна', [GULNARA]: 'Гульнара' },
+  [OLEG]: 'Олег',
 };
 const people = Object.entries(NAMES).map(([uuid, name], at) =>
   person({ uuid, name, telegramId: 1001 + at }),
@@ -471,6 +474,8 @@ describe('App: подразделение становится проектом'
   it('круг, и второй: прежние дела закрыты, имя то же; новое выполнено — полис закрыт, люди в родителе', async () => {
     // Дело школы звалось иначе: теперь имя даёт полис.
     await act('polis.renamePolis', { polisId: school, name: 'Школа' });
+    const oleg = { polisId: school, personId: OLEG, voice: true, basis: why };
+    await act('polis.acceptMember', oleg);
     const deals = [deal];
     const ended: object[] = [];
     for (const _ of [1, 2]) {
@@ -500,9 +505,9 @@ describe('App: подразделение становится проектом'
       'projects.completeProject',
       { projectId: last, words: 'Выпустили' },
     );
-    expect(moved).toEqual([]);
+    expect(moved).toEqual([{ personId: OLEG, voice: true }]);
     expect(await polis(school)).toHaveProperty('closed');
-    expect((await polis(company)).members).toHaveLength(3);
+    expect((await polis(company)).members).toHaveLength(4);
     expect([await project(first), await project(second)]).toEqual(ended);
   });
 

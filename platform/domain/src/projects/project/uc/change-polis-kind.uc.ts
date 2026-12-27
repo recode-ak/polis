@@ -34,14 +34,19 @@ const CHANGE_POLIS_KIND = {
     ProjectRules.rules.ownPolisFree,
     ProjectRules.rules.nameFree,
   ],
-  // `v.variant`, а не `v.union`: забытое поле он называет.
+  // `v.variant`, а не `v.union`: забытое поле он называет. Вид — литералом в
+  // каждой ветке: с `picklist` отказ не перечисляет, какие виды бывают.
   input: v.variant('kind', [
     actionInput({
       ...common,
-      kind: F.picklist(
-        ['department', 'company'],
-        'Новый вид: подразделение или компания',
+      kind: v.pipe(
+        v.literal('department'),
+        v.description('Новый вид: подразделение'),
       ),
+    }),
+    actionInput({
+      ...common,
+      kind: v.pipe(v.literal('company'), v.description('Новый вид: компания')),
     }),
     actionInput({
       ...common,
