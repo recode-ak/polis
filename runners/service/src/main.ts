@@ -3,7 +3,7 @@
  * Точка входа сервиса (D-50): окружение → данные читаются → порт; `process` —
  * только здесь (ARC-09). Остановка — по сигналу, начатые запросы дорабатывают.
  *
- *   APP_DATA_DIR=data APP_PORT=4530 USERS_URL=http://127.0.0.1:4520 \
+ *   APP_DATA_DIR=data APP_PORT=4530 USERS_URL=http://127.0.0.1:4519 \
  *     bun runners/service/src/main.ts
  */
 
