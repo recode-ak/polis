@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'bun:test';
 import {
   GetParticipantsUcDef,
   GetPolisUcDef,
+  ListPolisesUcDef,
 } from '@polis/domain/polis/contract';
 import { CoreErrors, GuestCaller } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
@@ -35,11 +36,12 @@ const ask = (personId = VERA) => uc.handle({ personId }, guest, TEST_TRACE);
 const list = async (personId = VERA) => expectOk(await ask(personId));
 const ids = async (personId = VERA) =>
   (await list(personId)).map(({ taskId }) => taskId);
-/** О каких полисах спросили и что. */
+/** Что спросили о полисах, по порядку: обо всех или о названном. */
 const asked = () =>
   stand.polis.received.map(({ def, input }) => [
-    ...[def.name, (input as { polisId: string }).polisId],
+    ...[def.name, (input as { polisId?: string }).polisId],
   ]);
+const NAMES = [ListPolisesUcDef.name, undefined];
 
 const vera = { personId: VERA, name: 'Вера' };
 const oleg = { personId: OLEG, name: 'Олег' };
@@ -79,10 +81,31 @@ describe('ListAuthoredTasksUc', () => {
     ]);
     // О каждом полисе — раз, сколько бы задач в нём ни стояло.
     expect(asked()).toEqual([
+      NAMES,
       [GetPolisUcDef.name, OTHER_POLIS],
       [GetParticipantsUcDef.name, OTHER_POLIS],
       [GetPolisUcDef.name, POLIS],
       [GetParticipantsUcDef.name, POLIS],
+    ]);
+  });
+
+  it('полис без открытых задач — людей в нём не спрашивают; left у закрытой нет', async () => {
+    stand.seedTask({ polisId: OTHER_POLIS });
+    // Гульнары в u7-dev уже нет, но задача закрыта.
+    stand.participants({});
+    const closed = { uuid: OLDER, at: T1, assigneeId: GULNARA };
+    stand.seedTask(closed, (task) => task.complete(GULNARA, T1));
+    expect(await list()).toMatchObject([
+      { taskId: TASK, state: 'active' },
+      {
+        ...{ taskId: OLDER, polis: { name: 'u7-dev' }, state: 'done' },
+        ...{ assignee: { left: false }, vacant: false },
+      },
+    ]);
+    expect(asked()).toEqual([
+      NAMES,
+      [GetPolisUcDef.name, OTHER_POLIS],
+      [GetParticipantsUcDef.name, OTHER_POLIS],
     ]);
   });
 
@@ -122,7 +145,7 @@ describe('ListAuthoredTasksUc', () => {
     for (const personId of [VERA, OLEG, ALIEN]) {
       expect(await list(personId)).toEqual([]);
     }
-    expect(asked()).toEqual([]);
+    expect(new Set(asked().flat())).toEqual(new Set(NAMES));
     expect(await ids(LEADER)).toEqual([TASK]);
   });
 
@@ -133,7 +156,7 @@ describe('ListAuthoredTasksUc', () => {
     expect(await ids()).toEqual([TASK]);
   });
 
-  it.each([[GetPolisUcDef], [GetParticipantsUcDef]])(
+  it.each([[ListPolisesUcDef], [GetPolisUcDef], [GetParticipantsUcDef]])(
     'сосед не ответил на $name — отказ всему чтению',
     async (def) => {
       stand.seedTask();

@@ -40,8 +40,9 @@ export function taskSummary(
 
 /**
  * Задача целиком: ещё и кто делает, кому предложили, здесь ли они и чем
- * кончилась. У задачи приложения, здесь ли люди, не спрашивают: их назвало оно,
- * и `people` ей не нужен.
+ * кончилась. Здесь ли люди, говорят только об открытом поручении: закрытое уже
+ * никто не делает, а людей задачи приложения назвало оно. Прочим `people` не
+ * нужен.
  */
 export function taskDetails(
   task: TaskAr,
@@ -52,7 +53,7 @@ export function taskDetails(
 ) {
   const { assignee, people: listed, closed } = task.details();
   const isHere = (id: string) =>
-    task.app !== undefined || people?.includes(id) === true;
+    !task.isOpen || task.app !== undefined || people?.includes(id) === true;
   const shown = (personId: string) => ({
     person: names.person(personId),
     left: !isHere(personId),

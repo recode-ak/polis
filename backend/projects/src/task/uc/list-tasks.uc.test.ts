@@ -93,7 +93,7 @@ describe('ListTasksUc', () => {
     expect(await ids(far)).toEqual([]);
   });
 
-  it('исполнитель вышел: открытая — vacant, закрытая — нет', async () => {
+  it('исполнитель вышел: открытая — left и vacant, закрытая — ни того, ни другого', async () => {
     stand.members(LEADER, VERA);
     const said = (await list()).map(({ assignee, vacant }) => [
       assignee?.left,
@@ -101,7 +101,7 @@ describe('ListTasksUc', () => {
     ]);
     expect(said).toEqual([
       [false, false],
-      [true, false],
+      [false, false],
       [true, true],
       [true, true],
     ]);

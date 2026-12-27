@@ -68,6 +68,16 @@ describe('GetTaskUc', () => {
     ]);
   });
 
+  it('закрытая со списком — left ни у кого, хоть в полисе никого из них нет', async () => {
+    const personIds = [OLEG, GULNARA];
+    stand.seedTask({ personIds }, (task) => task.complete(MARAT, T1));
+    stand.members(LEADER, MARAT);
+    stand.gone(GULNARA);
+    expect(expectOk(await get()).people).toMatchObject([
+      ...[{ left: false }, { left: false }],
+    ]);
+  });
+
   it('назначенная без списка — people нет', async () => {
     stand.seedTask();
     expect(JSON.stringify(expectOk(await get()))).not.toContain('people');
@@ -126,7 +136,8 @@ describe('GetTaskUc', () => {
     stand.members(LEADER, MARAT);
     expect(expectOk(await get())).toMatchObject({
       ...{ state: 'cancelled', vacant: false },
-      assignee: { person: oleg, left: true },
+      // Ушёл, но `left` — только об открытой: у закрытой людей не ищут.
+      assignee: { person: oleg, left: false },
       closed: {
         ...{ at: T1, by: { personId: MARAT } },
         reason: { text: reason, at: T1 },

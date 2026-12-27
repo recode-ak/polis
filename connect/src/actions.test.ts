@@ -472,7 +472,7 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
       { taskId: CANCELLED, state: 'cancelled' },
       { taskId: LISTED, state: 'done', due: DUE },
       { taskId: GROWN, state: 'became', closed: { projectId: depot } },
-      { taskId: MOVED, goal: shop, assignee: { left: true } },
+      { taskId: MOVED, goal: shop, assignee: { left: false } },
     ]);
     const boris = { personId: BORIS, name: 'Борис' };
     const both = [boris, { personId: VERA, name: 'Вера' }];
@@ -491,8 +491,8 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
     expect(expectOk(errand as Result<unknown, DomainError>)).toMatchObject({
       ...{ polis: { polisId, name: 'Мастерская 2' }, state: 'declined' },
       ...{ author: { name: 'Анна' }, vacant: false },
-      // Борис с тех пор вышел, а исполнителем остался.
-      assignee: { person: { name: 'Борис' }, how: 'assigned', left: true },
+      // Борис с тех пор вышел, а исполнителем остался; left — об открытых.
+      assignee: { person: { name: 'Борис' }, how: 'assigned', left: false },
       closed: { by: { name: 'Борис' }, reason: { text: reason } },
     });
     const listed = await app.ask('projects', 'listProjects', { polisId }, ANNA);
