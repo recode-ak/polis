@@ -14,9 +14,12 @@ const ClosingVo = v.object({
   at: F.timestamp('закрытия'),
   reason: v.pipe(
     v.optional(wordsVo(ProjectFields.reason, 'Почему остановили')),
-    v.description('Почему остановили или отменили; нет — проект выполнен'),
+    v.description(
+      'Почему остановили, отменили или сменили вид полиса; нет — проект выполнен',
+    ),
   ),
   cancelled: ClosingFields.cancelled,
+  became: ClosingFields.became,
   words: v.pipe(
     v.optional(wordsVo(ClosingFields.words, 'Что приняли')),
     v.description(

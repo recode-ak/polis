@@ -270,11 +270,12 @@ export const ProjectEvents = EventDef.define('projects.project', {
   stopped: {
     label: 'Проект остановлен или отменён',
     description:
-      'Организатор управляющего полиса остановил или отменил проект и сказал почему; отменённый — с признаком. Закрытый не открывается.',
+      'Организатор управляющего полиса остановил или отменил проект и сказал почему; отменённый — с признаком cancelled. С became — не остановили, а полис проекта стал другого вида и работает дальше. Закрытый не открывается.',
     payload: v.object({
       ...RecordFields,
       reason: ProjectFields.reason,
       cancelled: ClosingFields.cancelled,
+      became: ClosingFields.became,
       happened: HappenedField,
     }),
   },

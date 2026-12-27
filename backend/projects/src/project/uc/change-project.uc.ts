@@ -19,6 +19,7 @@ type Input = ParsedInputOf<typeof ChangeProjectUcDef>;
 /** Контекст правила `nameFree`: имени может и не быть; остальные — без своего. */
 type Fetched = {
   readonly name: string | undefined;
+  readonly ownPolisId: string | undefined;
   readonly others: readonly ProjectAr[];
 };
 
@@ -49,7 +50,8 @@ export class ChangeProjectUc extends UseCaseFromDef<
     { project }: ProjectAccess,
   ) {
     const all = await this.resolve.projectRepo.findByPolis(project.polisId);
-    return ok({ name, others: all.filter(({ uuid }) => uuid !== projectId) });
+    const others = all.filter(({ uuid }) => uuid !== projectId);
+    return ok({ name, ownPolisId: project.ownPolisId, others });
   }
 
   protected async execute(

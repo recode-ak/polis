@@ -7,6 +7,7 @@ export {
   ExternalAssignAcceptorUcDef as AssignAcceptorUcDef,
   ExternalAssignManagerUcDef as AssignManagerUcDef,
   ExternalCancelProjectUcDef as CancelProjectUcDef,
+  ExternalChangePolisKindUcDef as ChangePolisKindUcDef,
   ExternalChangeProjectUcDef as ChangeProjectUcDef,
   ExternalChangeStageUcDef as ChangeStageUcDef,
   ExternalCompleteProjectUcDef as CompleteProjectUcDef,

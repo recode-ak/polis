@@ -91,6 +91,7 @@ const PolisRecordVo = v.variant('kind', [
     ),
   }),
   record('ownerAppSet', PolisEvents.ownerAppSet, { basis }),
+  record('kindChanged', PolisEvents.kindChanged, { basis }),
   record('enrollmentOpened', PolisEvents.enrollmentOpened, {}),
   record('enrollmentClosed', PolisEvents.enrollmentClosed, {}),
   record('participantJoined', PolisEvents.participantJoined, {

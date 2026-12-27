@@ -33,6 +33,11 @@ export {
   CancelProjectUcDef,
   ExternalCancelProjectUcDef,
 } from './project/uc/cancel-project.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: сменить вид полиса, закрыв его дело. */
+export {
+  ChangePolisKindUcDef,
+  ExternalChangePolisKindUcDef,
+} from './project/uc/change-polis-kind.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: изменить проект. */
 export {
   ChangeProjectUcDef,

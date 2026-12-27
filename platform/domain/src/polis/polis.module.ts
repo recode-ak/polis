@@ -42,6 +42,7 @@ import { RenamePolisUcDef } from './polis/uc/rename-polis.uc';
 import { RevokeVoiceUcDef } from './polis/uc/revoke-voice.uc';
 import { SetOutcomeUcDef } from './polis/uc/set-outcome.uc';
 import { SetOwnerAppUcDef } from './polis/uc/set-owner-app.uc';
+import { SetPolisKindUcDef } from './polis/uc/set-polis-kind.uc';
 import { SetVoicePathUcDef } from './polis/uc/set-voice-path.uc';
 // gen:defs:imports
 
@@ -86,6 +87,7 @@ export const PolisModuleDef = ModuleDef.define({
     GetPolisUcDef,
     GetParticipantsUcDef,
     ClosePolisUcDef,
+    SetPolisKindUcDef,
     // gen:defs:useCases
   ],
   reactions: [

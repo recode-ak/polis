@@ -78,6 +78,8 @@ export { RevokeVoiceUcDef } from './polis/uc/revoke-voice.uc';
 export { SetOutcomeUcDef } from './polis/uc/set-outcome.uc';
 /** Кто: транспорт. Зачем: назвать приложение, которое ведёт полис. */
 export { SetOwnerAppUcDef } from './polis/uc/set-owner-app.uc';
+/** Кто: «Проекты». Зачем: сменить вид полиса вместе с его делом. */
+export { SetPolisKindUcDef } from './polis/uc/set-polis-kind.uc';
 /** Кто: транспорт, другие приложения. Зачем: записать, как получают голос. */
 export { SetVoicePathUcDef } from './polis/uc/set-voice-path.uc';
 /** Кто: сборка приложения и `dependsOn` других модулей; `External…` — пакет `open-polis`. Зачем: паспорт модуля. */

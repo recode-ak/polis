@@ -10,6 +10,13 @@ export const PolisKind = F.picklist(
 
 export type PolisKind = v.InferOutput<typeof PolisKind>;
 
+/** Кто внутри кого стоит: и место нового полиса, и списки в ответе — отсюда. */
+export const KINDS_INSIDE: Record<PolisKind, readonly PolisKind[]> = {
+  company: ['project', 'department', 'company'],
+  department: ['project', 'department'],
+  project: ['project'],
+};
+
 /**
  * Вид в событиях и ответах — текст: приложение на прежнем теге прочтёт и вид,
  * которого ещё не знает.

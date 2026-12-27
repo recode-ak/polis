@@ -68,13 +68,17 @@ const ownPolisIsProject = DomainRuleDef.define({
 const ownPolisFree = DomainRuleDef.define({
   name: 'ownPolisFree',
   label: 'У своего полиса ещё нет проекта',
-  description: 'Один полис — один проект, и закрытый проект полис занимает.',
+  description:
+    'Один полис — один проект, и закрытый проект полис занимает; не занимает закрытый тем, что полис сменил вид.',
   error: ProjectErrors.OWN_POLIS_BUSY,
   check: ({
     ownPolisId,
     others,
   }: OwnPolis & Pick<ProjectNameCtx, 'others'>) => {
-    const busy = others.find((project) => project.ownPolisId === ownPolisId);
+    const busy = others.find(
+      (project) =>
+        project.ownPolisId === ownPolisId && !project.isPastOf(ownPolisId),
+    );
     return ownPolisId !== undefined && busy
       ? ProjectErrors.OWN_POLIS_BUSY.err({ projectId: busy.uuid })
       : ok();
@@ -120,10 +124,12 @@ const insideClosed = DomainRuleDef.define({
   name: 'insideClosed',
   label: 'Внутри проекта всё закрыто',
   description:
-    'Дела и полисы прямо внутри своего полиса проекта закрыты; у цели внутри ничего нет.',
+    'Дела и полисы прямо внутри своего полиса проекта закрыты; у цели внутри ничего нет, а закрытое дело внутреннего уже не держит.',
   error: ProjectErrors.INSIDE_OPEN,
-  check: ({ project: { ownPolisId }, inside, within }: InsideCtx) => {
-    if (ownPolisId === undefined) return ok();
+  check: ({ project, inside, within }: InsideCtx) => {
+    const { ownPolisId, isOpen } = project;
+    // Закрытому откажет оно само: полис его мог сменить вид и работать дальше.
+    if (ownPolisId === undefined || !isOpen) return ok();
     const open = within.filter(({ isOpen }) => isOpen);
     const projects = open.map(({ uuid, name }) => ({ projectId: uuid, name }));
     // Полис с открытым делом закроется вместе с ним: дело уже названо.
@@ -138,7 +144,7 @@ const insideClosed = DomainRuleDef.define({
 });
 
 /** Имя, которое хотят взять, и остальные проекты того же полиса. */
-export type ProjectNameCtx = {
+export type ProjectNameCtx = OwnPolis & {
   /** Нет — имя не меняют. */
   readonly name?: string;
   readonly others: readonly ReadonlyAr<ProjectAr>[];
@@ -148,10 +154,13 @@ const nameFree = DomainRuleDef.define({
   name: 'nameFree',
   label: 'Имя свободно в полисе',
   description:
-    'Имени нет и не было ни у одного другого проекта этого полиса, и у закрытого; регистр и лишние пробелы не в счёт. У проектов других полисов имя может быть таким же.',
+    'Имени нет и не было ни у одного другого проекта этого полиса, и у закрытого; регистр и лишние пробелы не в счёт. Своё прежнее дело, закрытое сменой вида того же полиса, не в счёт. У проектов других полисов имя может быть таким же.',
   error: ProjectErrors.NAME_TAKEN,
-  check: ({ name, others }: ProjectNameCtx) =>
-    name !== undefined && others.some((project) => project.hasHeldName(name))
+  check: ({ name, ownPolisId, others }: ProjectNameCtx) =>
+    name !== undefined &&
+    others.some(
+      (project) => project.hasHeldName(name) && !project.isPastOf(ownPolisId),
+    )
       ? ProjectErrors.NAME_TAKEN.err({ name })
       : ok(),
 });
@@ -205,7 +214,7 @@ const sentByPolisOwner = DomainRuleDef.define({
   name: 'sentByPolisOwner',
   label: 'Меняет приложение-хозяин',
   description:
-    'Дело меняют только из приложения, которое ведёт управляющий им полис, и командой `polis`; заводят, передают и дают цели свой полис — где оно стоит. Хозяин не назван — из любого.',
+    'Дело меняют только из приложения, которое ведёт управляющий им полис, и командой `polis`; заводят, передают и дают цели свой полис — где оно стоит; вид меняют из хозяина самого полиса. Хозяин не назван — из любого.',
   error: PolisErrors.OWNER_APP_OTHER,
   check: ({ sender: { ownerApp, app } }: SenderCtx) =>
     ownerApp === undefined || isLedFrom(ownerApp, app)

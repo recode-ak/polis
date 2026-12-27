@@ -74,6 +74,7 @@ export class GetPolisUc extends UseCaseFromDef<
       }),
       leader: names.person(leaderId),
       members: named(members),
+      ...new PolisBranch(all).lists(polis),
       inside: GetPolisUc.inside(input, loaded).map(
         ({ leaderId, members, ...head }) => ({
           ...head,
