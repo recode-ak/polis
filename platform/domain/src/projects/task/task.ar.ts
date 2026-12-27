@@ -224,10 +224,7 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
   ): Result<TaskAr, never> {
     const { goal, personIds: named, ...content } = said;
     const personIds = [...new Set(named)];
-    const times = {
-      ...(since !== undefined && { since }),
-      ...(expiresAt !== undefined && { expiresAt }),
-    };
+    const times = { since, expiresAt };
     const state: TaskState = {
       ...TaskAr.newState(uuid, at),
       ...content,
@@ -239,8 +236,7 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
     };
     const opened = {
       ...nextRecord(state, { app: name }, at),
-      ...{ taskKind: kind, key, refs, ...content, ...times, personIds },
-      ...(goal && { goal }),
+      ...{ taskKind: kind, key, refs, goal, ...content, ...times, personIds },
     };
     return ok(new TaskAr(state, [TaskEvents.appOpened.make(opened)]));
   }

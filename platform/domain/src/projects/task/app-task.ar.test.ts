@@ -118,10 +118,15 @@ describe('TaskAr.restate', () => {
       { refs: { groupId: 'g2', personId: 'p1' } },
       { refs: about.refs },
     ],
-    // Ключ другой, число ключей то же; ключ пропал.
+    // Ключ другой, число ключей то же; ключ пропал; ключ добавлен.
     [
       { refs: { groupId: 'g1', userId: 'p1' } },
       { refs: { groupId: 'g1', userId: 'p1' } },
+      { refs: about.refs },
+    ],
+    [
+      { refs: { ...about.refs, day: '15' } },
+      { refs: { ...about.refs, day: '15' } },
       { refs: about.refs },
     ],
     [
