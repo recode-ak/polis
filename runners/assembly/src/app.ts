@@ -55,7 +55,6 @@ import { users } from 'open-users/connect';
 import type { AppEnv, AppPorts, CallerResolver } from './app.types';
 import { AppCallerResolver } from './app-caller-resolver';
 import { type DataBusy, DataErrors, DataLock } from './data-lock';
-import { loggableInput } from './secret-input';
 
 // gen:imports
 
@@ -174,7 +173,7 @@ export class App {
    * целиком. Действие — целиком под замком каталога, от чтения чужих имён до
    * записи; каталог занят слишком долго — `DATA_BUSY`. Реакция на событие
    * исполняется после ответа, то есть вне замка: появится пишущая — решать с
-   * ней. Вход с `F.secret` прежде очищается от того, что метка не прячет.
+   * ней.
    */
   dispatchByName<D extends AnyUseCaseDef = AnyUseCaseDef>(
     module: string,
@@ -183,9 +182,7 @@ export class App {
     trace: Trace,
   ): Promise<Result<OutputOf<D>, UseCaseErrorOf<D> | DataBusy>> {
     const def = this.operations.get(`${module}.${command.uc}`);
-    const input = def ? loggableInput(def, command.input) : command.input;
-    const known = { ...command, input } as Command<D>;
-    const run = () => this.api.dispatchByName(module, known, caller, trace);
+    const run = () => this.api.dispatchByName(module, command, caller, trace);
     // Чтение данных не меняет.
     if (def?.type !== 'command') return run();
     return this.locked(`${module}.${command.uc}`, run);

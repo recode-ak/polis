@@ -1,6 +1,7 @@
 node_modules/
 data/
 .dmg/graph.json
+.dmg/graph.html
 .cache/
 *.tsbuildinfo
 .env*

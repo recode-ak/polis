@@ -300,7 +300,8 @@ describe('приём сессии через call', () => {
       [part(text, { from: text }), 'from'],
       [part(text, { agent: text }), 'agent'],
       [text, ''],
-      [[text], ''],
+      // Массив для схемы — объект без полей: отказ называет первое.
+      [[text], 'agent'],
     ];
     for (const [input, path] of wrong) {
       const { ok, error } = await accept(input);
