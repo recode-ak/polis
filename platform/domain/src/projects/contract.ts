@@ -152,3 +152,13 @@ export {
   ExternalListPersonTasksUcDef,
   ListPersonTasksUcDef,
 } from './task/uc/list-person-tasks.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: задачи полиса или одной цели. */
+export {
+  ExternalListTasksUcDef,
+  ListTasksUcDef,
+} from './task/uc/list-tasks.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: переместить задачу. */
+export {
+  ExternalMoveTaskUcDef,
+  MoveTaskUcDef,
+} from './task/uc/move-task.uc';

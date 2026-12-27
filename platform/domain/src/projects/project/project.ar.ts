@@ -84,15 +84,18 @@ const isReasonMissing = (
   reason: string | undefined,
 ): boolean => firstDue !== undefined && reason === undefined;
 
+/** Чем кончился — для отказа «закрыт». */
+const endingOf = ({ state, closed }: ProjectState) => ({
+  state,
+  ...(closed?.cancelled && { cancelled: true }),
+  ...(closed?.became && { became: closed.became }),
+});
+
 /** Проект, если он открыт: закрытый больше не меняется. */
 const openOf = (project: ProjectState): Result<ProjectState, ClosedError> =>
   project.state === 'open'
     ? ok(project)
-    : ProjectErrors.CLOSED.err({
-        state: project.state,
-        ...(project.closed?.cancelled && { cancelled: true }),
-        ...(project.closed?.became && { became: project.closed.became }),
-      });
+    : ProjectErrors.CLOSED.err(endingOf(project));
 
 /** Кто ведёт цель; у проекта со своим полисом такого человека нет. */
 function managerOf({ managerId }: ProjectState): string {
@@ -195,6 +198,11 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
 
   get isOpen(): boolean {
     return this.state.state === 'open';
+  }
+
+  /** Чем кончился: слова отказа `PROJECT_CLOSED`. */
+  ending() {
+    return endingOf(this.state);
   }
 
   /** Свой полис проекта; нет — это цель. */

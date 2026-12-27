@@ -107,13 +107,18 @@ import {
   ExternalListPersonTasksUcDef,
   ListPersonTasksUcDef,
 } from './task/uc/list-person-tasks.uc';
+import {
+  ExternalListTasksUcDef,
+  ListTasksUcDef,
+} from './task/uc/list-tasks.uc';
+import { ExternalMoveTaskUcDef, MoveTaskUcDef } from './task/uc/move-task.uc';
 // gen:defs:imports
 
 export const ProjectsModuleDef = ModuleDef.define({
   name: 'projects',
   label: 'Проекты',
   description:
-    'Проекты компании, их стадии и приёмка; задачи людям в «Текущих» полиса. Каждая перемена остаётся событием, которое нельзя подчистить: прочесть их — в «Истории». Кто организатор и кто член компании, спрашивает у «Полиса»; состава людей не хранит.',
+    'Проекты компании, их стадии и приёмка; задачи людям в «Текущих» полиса и в целях. Каждая перемена остаётся событием, которое нельзя подчистить: прочесть их — в «Истории». Кто организатор и кто член компании, спрашивает у «Полиса»; состава людей не хранит.',
   dependsOn: [
     UserModuleDef,
     PolisModuleDef,
@@ -149,10 +154,12 @@ export const ProjectsModuleDef = ModuleDef.define({
     GetProjectUcDef,
     ListOpenProjectsUcDef,
     CreateTaskUcDef,
+    MoveTaskUcDef,
     CompleteTaskUcDef,
     DeclineTaskUcDef,
     CancelTaskUcDef,
     GetTaskUcDef,
+    ListTasksUcDef,
     ListPersonTasksUcDef,
     // gen:defs:useCases
   ],
@@ -172,7 +179,7 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
   name: ProjectsModuleDef.name,
   label: 'Проекты (open-polis)',
   description:
-    'Проекты компании, их стадии и приёмка: прочитать и изменить от имени человека, право проверяет open-polis. Дело с `ownPolisId` — проект: им управляют организаторы его полиса. Без него — цель: ею управляют организаторы полиса, где она стоит, свою правит и её руководитель; дали ей свой полис — она проект. Назван принимающий — принимает, возвращает и закрывает выполненным только он. Задача — поручение человеку в «Текущих» полиса: ставит её любой член, выполняет исполнитель или отмечает организатор, отменяет автор или организатор.',
+    'Проекты компании, их стадии и приёмка: прочитать и изменить от имени человека, право проверяет open-polis. Дело с `ownPolisId` — проект: им управляют организаторы его полиса. Без него — цель: ею управляют организаторы полиса, где она стоит, свою правит и её руководитель; дали ей свой полис — она проект. Назван принимающий — принимает, возвращает и закрывает выполненным только он. Задача — поручение человеку в «Текущих» полиса или в его цели: ставит её любой член, выполняет исполнитель или отмечает организатор, перемещает и отменяет автор или организатор.',
   external: true,
   dependsOn: [ExternalPolisModuleDef],
   aggregates: [ProjectArDef, TaskArDef],
@@ -199,10 +206,12 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
     ExternalGetProjectUcDef,
     ExternalListProjectsUcDef,
     ExternalCreateTaskUcDef,
+    ExternalMoveTaskUcDef,
     ExternalCompleteTaskUcDef,
     ExternalDeclineTaskUcDef,
     ExternalCancelTaskUcDef,
     ExternalGetTaskUcDef,
+    ExternalListTasksUcDef,
     ExternalListPersonTasksUcDef,
   ],
   reactions: [],

@@ -17,7 +17,7 @@ import {
 } from '../project/project-access';
 import type { TaskRepo } from './task.repo';
 
-/** Контекст права `canCancel` и правила `sentByPolisOwner`. */
+/** Контекст прав `canCancel`, `canMove` и правила `sentByPolisOwner`. */
 export type TaskAccess = Pick<ProjectAccess, 'company' | 'sender'> & {
   readonly task: TaskAr;
 };
@@ -26,7 +26,7 @@ export type TaskAccess = Pick<ProjectAccess, 'company' | 'sender'> & {
 export type AssigneeAccess = TaskAccess & { readonly people: PolisPeople };
 
 /**
- * Задача и полис, в «Текущих» которого она лежит. «Полис» спрашивает сама
+ * Задача и полис, где она стоит. «Полис» спрашивает сама
  * операция (`askPolis`): вызов соседа остаётся в её `this.call`.
  */
 export async function taskAccess<E>(

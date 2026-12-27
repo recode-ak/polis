@@ -51,7 +51,7 @@ export class CompleteProjectUc extends UseCaseFromDef<
     { happened }: Input,
     access: AcceptanceAccess,
   ) {
-    return withinOf(this.resolve.projectRepo, access, happened);
+    return withinOf(this.resolve, access, happened);
   }
 
   protected async execute(

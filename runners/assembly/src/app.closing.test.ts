@@ -243,6 +243,7 @@ describe('App: внутри проекта открыто', () => {
         { projectId: inner, name: 'Касса' },
       ],
       polises: [{ polisId: bare, name: 'Без дела' }],
+      tasks: [],
     });
 
     expectOk(await stop(goal));

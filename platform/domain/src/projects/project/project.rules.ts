@@ -1,6 +1,7 @@
 import { type Happened, isLedFrom } from '@polis/kernel';
 import { DomainRuleDef, ok, type ReadonlyAr, RulesDef } from 'dmg-core';
 import { PolisErrors } from '../../polis/contract';
+import type { TaskAr } from '../task/task.ar';
 import type { Acceptors } from './company';
 import type { ProjectAr } from './project.ar';
 import { ProjectErrors } from './project.errors';
@@ -106,7 +107,7 @@ const polisOpen = DomainRuleDef.define({
     company.isClosed ? PolisErrors.CLOSED.err() : ok(),
 });
 
-/** Проект, который закрывают, и что стоит в его полисе. */
+/** Дело, которое закрывают или отдают, и что стоит у него внутри. */
 export type InsideCtx = {
   readonly project: ReadonlyAr<ProjectAr>;
   /** Полисы внутри, на любой глубине. */
@@ -118,27 +119,39 @@ export type InsideCtx = {
   }[];
   /** Дела, что стоят в полисе. */
   readonly within: readonly ReadonlyAr<ProjectAr>[];
+  /** Задачи полиса, который управляет делом, и чужих целей тоже. */
+  readonly tasks: readonly ReadonlyAr<TaskAr>[];
 };
 
 const insideClosed = DomainRuleDef.define({
   name: 'insideClosed',
-  label: 'Внутри проекта всё закрыто',
+  label: 'Внутри дела всё закрыто',
   description:
-    'Дела и полисы прямо внутри своего полиса проекта закрыты; у цели внутри ничего нет, а закрытое дело внутреннего уже не держит.',
+    'У цели закрыты её задачи; у проекта — дела, полисы и задачи прямо внутри своего полиса. Закрытое дело внутреннего уже не держит.',
   error: ProjectErrors.INSIDE_OPEN,
-  check: ({ project, inside, within }: InsideCtx) => {
-    const { ownPolisId, isOpen } = project;
+  check: ({ project, inside, within, tasks }: InsideCtx) => {
+    const { uuid: projectId, ownPolisId, isOpen } = project;
     // Закрытому откажет оно само: полис его мог сменить вид и работать дальше.
-    if (ownPolisId === undefined || !isOpen) return ok();
-    const open = within.filter(({ isOpen }) => isOpen);
+    if (!isOpen) return ok();
+    const isGoal = ownPolisId === undefined;
+    const open = isGoal ? [] : within.filter(({ isOpen }) => isOpen);
     const projects = open.map(({ uuid, name }) => ({ projectId: uuid, name }));
     // Полис с открытым делом закроется вместе с ним: дело уже названо.
     const polises = inside
       .filter(({ parentId, closed }) => parentId === ownPolisId && !closed)
       .filter(({ polisId }) => !open.some((one) => one.ownPolisId === polisId))
       .map(({ polisId, name }) => ({ polisId, name }));
-    return projects.length + polises.length > 0
-      ? ProjectErrors.INSIDE_OPEN.err({ projects, polises })
+    // Так и задача открытой цели: внутри неё, а цель уже названа.
+    const named = tasks
+      .filter(({ isOpen }) => isOpen)
+      .filter(({ goalId }) =>
+        isGoal
+          ? goalId === projectId
+          : !open.some(({ uuid }) => uuid === goalId),
+      )
+      .map(({ uuid, text }) => ({ taskId: uuid, text }));
+    return projects.length + polises.length + named.length > 0
+      ? ProjectErrors.INSIDE_OPEN.err({ projects, polises, tasks: named })
       : ok();
   },
 });

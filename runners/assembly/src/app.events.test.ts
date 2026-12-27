@@ -289,7 +289,10 @@ describe('App: файл событий', () => {
       'projects.project.created',
     ]);
 
-    const tasks = ['createTask', 'completeTask', 'declineTask', 'cancelTask'];
+    const tasks = [
+      ...['createTask', 'moveTask'],
+      ...['completeTask', 'declineTask', 'cancelTask'],
+    ];
     const closings = [
       ['completeTask', {}, 'completed'],
       ['declineTask', { reason }, 'declined'],
@@ -307,6 +310,16 @@ describe('App: файл событий', () => {
         ['created', event].map((name) => `projects.task.${name}`),
       );
     }
+
+    const goalId = await start(polisId, 'Сайт');
+    const errand = { taskId: testUuid('moved'), polisId, goalId };
+    const said = { ...errand, text: 'Позвонить', assigneeId: LEADER };
+    expectOk(await run(ProjectsModuleDef, 'createTask', said));
+    const loose = { taskId: errand.taskId, goalId: null };
+    const shifted = await added(async () =>
+      expectOk(await run(ProjectsModuleDef, 'moveTask', loose)),
+    );
+    expect(shifted).toEqual(['projects.task.moved']);
 
     const ends = ['stopProject', 'cancelProject'];
     const moves = ['transferProject', 'giveOwnPolis', 'changePolisKind'];

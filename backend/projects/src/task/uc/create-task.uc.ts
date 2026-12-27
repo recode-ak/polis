@@ -6,6 +6,8 @@ import {
   Company,
   CreateTaskUcDef,
   PolisPeople,
+  type ProjectAr,
+  ProjectErrors,
   type ProjectsModuleDef,
   TaskAr,
 } from '@polis/domain/projects';
@@ -23,12 +25,14 @@ import type { TaskAccess } from '../task-access';
 type Input = ParsedInputOf<typeof CreateTaskUcDef>;
 type Loaded = Omit<TaskAccess, 'task'>;
 
-/** Контекст правил: свободен ли id и здесь ли исполнитель. */
+/** Контекст правил: свободен ли id, годится ли цель и здесь ли исполнитель. */
 type Fetched = {
   readonly taskId: string | undefined;
   readonly same: TaskAr | undefined;
   /** По id уже есть история. */
   readonly recorded: boolean;
+  readonly polisId: string;
+  readonly goal: ProjectAr | undefined;
   readonly assigneeId: string;
   readonly people: PolisPeople;
 };
@@ -57,29 +61,41 @@ export class CreateTaskUc extends UseCaseFromDef<
   }
 
   protected override async fetch(
-    { taskId, polisId, assigneeId }: Input,
+    { taskId, polisId, goalId, assigneeId }: Input,
     { company }: Loaded,
     caller: Caller<Identified>,
     trace: Trace,
   ) {
-    const { taskRepo, records } = this.resolve;
+    const { projectRepo, taskRepo, records } = this.resolve;
+    const goal = goalId ? await projectRepo.findById(goalId) : undefined;
+    if (goalId && !goal) {
+      return ProjectErrors.NOT_FOUND.err({ projectId: goalId });
+    }
     const same = taskId ? await taskRepo.findById(taskId) : undefined;
     const past = taskId ? await records.of(taskId) : [];
     const input = { polisId };
     const res = await this.call(GetParticipantsUcDef, input, caller, trace);
     if (!res.ok) return res;
     const people = new PolisPeople(company, res.value.participants);
-    return ok({ taskId, same, recorded: past.length > 0, assigneeId, people });
+    return ok({
+      ...{ taskId, same, recorded: past.length > 0 },
+      ...{ polisId, goal, assigneeId, people },
+    });
   }
 
   protected async execute(
-    { taskId, ...input }: Input,
-    _access: Loaded & Fetched,
+    { taskId, polisId, text, due, assigneeId }: Input,
+    { goal }: Loaded & Fetched,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
     const created = TaskAr.create(
-      { uuid: taskId ?? crypto.randomUUID(), ...input },
+      {
+        uuid: taskId ?? crypto.randomUUID(),
+        ...{ polisId, text, assigneeId },
+        ...(due && { due }),
+        ...(goal && { goal: { projectId: goal.uuid, name: goal.name } }),
+      },
       this.subject(caller).uuid,
       this.now(),
     );

@@ -13,11 +13,13 @@ import {
   oneLine,
   POLIS,
   PROJECT,
+  T0,
   T1,
+  TEAM,
   VERA,
 } from '../../project/uc/project-uc.fixture';
 import { CreateTaskUc } from './create-task.uc';
-import { TASK, TaskUcStand } from './task-uc.fixture';
+import { OTHER_POLIS, TASK, TaskUcStand } from './task-uc.fixture';
 
 let stand: TaskUcStand;
 let uc: CreateTaskUc;
@@ -46,7 +48,8 @@ describe('CreateTaskUc', () => {
 
     expect(stand.tasks.restoredOrThrow(TASK).details()).toEqual({
       ...{ taskId: TASK, polisId: POLIS, text: 'Позвонить', due: said.due },
-      ...{ authorId: VERA, state: 'active', since: T1, closed: undefined },
+      ...{ authorId: VERA, state: 'active', since: T1 },
+      ...{ closed: undefined, goalId: undefined },
       assignee: { personId: OLEG, how: 'assigned', at: T1 },
     });
     expect(stand.ctx.published).toMatchObject([
@@ -131,6 +134,69 @@ describe('CreateTaskUc', () => {
     const other = fromApp('open-school');
     expectErr(await create(VERA, wrong, other), 'TASK_ID_TAKEN');
     expectErr(await create(VERA, free, other), 'POLIS_OWNER_APP_OTHER');
+  });
+
+  it('в цель, и со стадиями: в задаче — id, в истории — и имя на тот день', async () => {
+    // У `PROJECT` стадия в плане, у соседней цели — ни одной.
+    stand.seed();
+    const bare = stand.seedOther({ name: 'Касса' });
+    const goals = [
+      { projectId: PROJECT, name: 'open-polis' },
+      { projectId: bare.uuid, name: 'Касса' },
+    ];
+    for (const { projectId } of goals) {
+      const made = expectOk(await create(VERA, { goalId: projectId }));
+      const task = stand.tasks.restoredOrThrow(made.taskId);
+      expect(task.goalId).toBe(projectId);
+    }
+    expect(stand.ctx.published).toMatchObject(
+      goals.map((goal) => ({ payload: { goal } })),
+    );
+    expect(stand.repo.saved).toEqual([]);
+  });
+
+  it('цели нет, это проект — своего полиса и родителя, — чужая, закрыта: свой отказ', async () => {
+    stand.seed('next', { ownPolisId: POLIS });
+    const [far, team, shut] = [testUuid('far'), testUuid('t'), testUuid('s')];
+    stand.seedOther({ uuid: far, polisId: OTHER_POLIS });
+    stand.seedOther({ uuid: team, ownPolisId: TEAM });
+    stand.seedOther({ uuid: shut }, (p) => p.cancel('так', LEADER, T0));
+    const none = testUuid('nothing');
+    const wrong = [
+      [none, 'PROJECT_NOT_FOUND', { projectId: none }],
+      [PROJECT, 'PROJECT_HAS_OWN_POLIS', { ownPolisId: POLIS }],
+      [team, 'PROJECT_HAS_OWN_POLIS', { ownPolisId: TEAM }],
+      [far, 'TASK_GOAL_ELSEWHERE', { polisId: OTHER_POLIS }],
+      [shut, 'PROJECT_CLOSED', { state: 'stopped', cancelled: true }],
+    ] as const;
+    for (const [goalId, code, payload] of wrong) {
+      const res = expectErr(await create(VERA, { goalId }), code);
+      expect(res.payload as object).toEqual(payload);
+    }
+    stand.expectNothingWritten();
+  });
+
+  it('повтор, когда цель уже закрыли, слышит «id занят»', async () => {
+    stand.seed();
+    const said = { taskId: TASK, goalId: PROJECT };
+    expectOk(await create(VERA, said));
+    stand.given((p) => p.stop('так', LEADER, T0));
+    expectErr(await create(VERA, said), 'TASK_ID_TAKEN');
+  });
+
+  it('с целью: право, есть ли она, id, закрыт полис, цель, человек', async () => {
+    stand.seedTask();
+    const none = { goalId: PROJECT, taskId: TASK, assigneeId: ALIEN };
+    expectErr(await create(ALIEN, none), 'ACCESS_DENIED');
+    expectErr(await create(VERA, none), 'PROJECT_NOT_FOUND');
+    stand.seed();
+    stand.given((p) => p.stop('так', LEADER, T0));
+    expectErr(await create(VERA, none), 'TASK_ID_TAKEN');
+    const free = { goalId: PROJECT, assigneeId: ALIEN };
+    expectErr(await create(VERA, free), 'PROJECT_CLOSED');
+    stand.closePolis();
+    expectErr(await create(VERA, free), 'POLIS_CLOSED');
+    stand.expectNothingWritten();
   });
 
   it('что сделать — одна непустая строка, срок — день', async () => {

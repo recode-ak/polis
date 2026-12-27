@@ -219,6 +219,7 @@ const TaskRecordVo = v.variant('kind', [
   record('created', TaskEvents.created, {
     assignee: person('Кого назначили исполнителем'),
   }),
+  record('moved', TaskEvents.moved, {}),
   record('completed', TaskEvents.completed, {}),
   record('declined', TaskEvents.declined, { reason: taskReason }),
   record('cancelled', TaskEvents.cancelled, { reason: taskReason }),

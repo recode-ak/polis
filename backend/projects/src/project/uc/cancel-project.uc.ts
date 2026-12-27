@@ -39,7 +39,7 @@ export class CancelProjectUc extends UseCaseFromDef<
   }
 
   protected override async fetch({ happened }: Input, access: ProjectAccess) {
-    return withinOf(this.resolve.projectRepo, access, happened);
+    return withinOf(this.resolve, access, happened);
   }
 
   protected async execute(

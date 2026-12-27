@@ -8,6 +8,7 @@ import {
   MARAT,
   OLEG,
   POLIS,
+  PROJECT,
   T0,
   T1,
   VERA,
@@ -52,6 +53,16 @@ describe('GetTaskUc', () => {
       assignee: { person: { personId: GULNARA }, left: true },
       ...{ vacant: true, state: 'active' },
     });
+  });
+
+  it('в цели: какая — с нынешним именем; в «Текущих» поля нет', async () => {
+    stand.seed();
+    stand.seedTask({ goal: { projectId: PROJECT, name: 'Прежнее имя' } });
+    const goal = { projectId: PROJECT, name: 'open-polis' };
+    expect(expectOk(await get()).goal).toEqual(goal);
+
+    stand.seedTask();
+    expect(expectOk(await get()).goal).toBeUndefined();
   });
 
   it('закрытая: кто, когда и почему; исполнитель остался, места нет', async () => {

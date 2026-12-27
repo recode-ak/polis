@@ -235,17 +235,19 @@ const PROJECT: Record<keyof typeof ProjectEvents, Case> = {
   },
 };
 
+const goal = { projectId: ID, name: 'Сайт' };
 const TASK: Record<keyof typeof TaskEvents, Case> = {
   created: {
     stored: {
-      ...{ polisId: ID, text: 'Позвонить', due: '2027-03-01' },
+      ...{ polisId: ID, text: 'Позвонить', due: '2027-03-01', goal },
       assigneeId: OLEG,
     },
     shown: {
-      ...{ polisId: ID, text: 'Позвонить', due: '2027-03-01' },
+      ...{ polisId: ID, text: 'Позвонить', due: '2027-03-01', goal },
       assignee: oleg,
     },
   },
+  moved: { stored: { goal: null, was: { goal } } },
   completed: { stored: {} },
   declined: { stored: why, shown: whyShown },
   cancelled: { stored: why, shown: whyShown },

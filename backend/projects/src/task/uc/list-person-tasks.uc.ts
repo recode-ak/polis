@@ -9,11 +9,13 @@ import { PeopleAnswer, type PeopleNames } from '@polis/kernel';
 import { type Caller, type Identified, type OutputOf, ok } from 'dmg-core';
 import { type ParsedInputOf, type Trace, UseCaseFromDef } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
+import { goalsOf, type TaskGoals, taskSummary } from '../task-view';
 
 type Input = ParsedInputOf<typeof ListPersonTasksUcDef>;
 type Loaded = { readonly tasks: readonly TaskAr[] };
 type Fetched = {
   readonly polises: OutputOf<typeof ListPolisesUcDef>;
+  readonly goals: TaskGoals;
   readonly names: PeopleNames;
 };
 
@@ -45,29 +47,20 @@ export class ListPersonTasksUc extends UseCaseFromDef<
     const res = await this.call(GetUsersByIdsUcDef, { userIds }, caller, trace);
     const named = PeopleAnswer.names(res);
     if (!named.ok) return named;
-    return ok({ polises: polises.value, names: named.value.names });
+    const goals = await goalsOf(this.resolve.projectRepo, tasks);
+    return ok({ polises: polises.value, goals, names: named.value.names });
   }
 
   protected async execute(
     _input: Input,
-    { tasks, polises, names }: Loaded & Fetched,
+    { tasks, polises, goals, names }: Loaded & Fetched,
   ) {
     return ok(
-      tasks.flatMap((task) => {
-        const { taskId, polisId, text, due, authorId, state, since } =
-          task.details();
-        return polises
-          .filter((polis) => polis.polisId === polisId)
-          .map(({ name }) => ({
-            taskId,
-            polis: { polisId, name },
-            text,
-            due,
-            author: names.person(authorId),
-            state,
-            since,
-          }));
-      }),
+      tasks.flatMap((task) =>
+        polises
+          .filter(({ polisId }) => polisId === task.polisId)
+          .map(({ name }) => taskSummary(task, name, goals, names)),
+      ),
     );
   }
 }

@@ -112,4 +112,49 @@ describe('App: задачи', () => {
     }
     expect((await history()).records).toHaveLength(2);
   });
+
+  it('цель и задача разом: закрыть и поставить, закрыть и переместить — проходит одно', async () => {
+    const makeGoal = async (name: string) =>
+      (
+        await act<{ projectId: string }>('projects.createProject', {
+          ...{ polisId, name, result: 'Работает', managerId: VERA },
+        })
+      ).projectId;
+    const stop = (projectId: string) =>
+      send('projects.stopProject', { projectId, reason: 'Передумали' });
+    const put = (goalId: string) => {
+      const said = { polisId, text: 'Вёрстка', assigneeId: VERA };
+      return send('projects.createTask', { ...said, goalId });
+    };
+    const move = (goalId: string) =>
+      send('projects.moveTask', { taskId: TASK, goalId });
+    await create();
+
+    // Команды идут по одной, а кто первый — не обещано: пробуем оба порядка.
+    const tries = [
+      ['Раз', (goal: string) => [stop(goal), put(goal)]],
+      ['Два', (goal: string) => [put(goal), stop(goal)]],
+      ['Три', (goal: string) => [stop(goal), move(goal)]],
+      ['Четыре', (goal: string) => [move(goal), stop(goal)]],
+    ] as const;
+    for (const [name, both] of tries) {
+      const goalId = await makeGoal(name);
+      const results = await Promise.all(both(goalId));
+
+      const denied = results.flatMap((res) => (res.ok ? [] : [res.error.code]));
+      expect([name, denied]).toEqual([name, [expect.any(String)]]);
+      const { state } = await act<{ state: string }>('projects.getProject', {
+        projectId: goalId,
+      });
+      const inside = await act<{ state: string }[]>('projects.listTasks', {
+        ...{ polisId, goalId },
+      });
+      // Либо цель закрыта и пуста, либо открыта и с задачей.
+      const seen = [denied[0], state, inside.length];
+      expect([
+        ['PROJECT_CLOSED', 'stopped', 0],
+        ['PROJECT_INSIDE_OPEN', 'open', 1],
+      ]).toContainEqual(seen as [string, string, number]);
+    }
+  });
 });

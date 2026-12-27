@@ -41,7 +41,8 @@ const task = expectOk(
   ),
 );
 
-const { canCancel, canComplete, canCreate, canDecline } = TaskPolicy.rules;
+const { canCancel, canComplete, canCreate, canDecline, canMove } =
+  TaskPolicy.rules;
 
 /** Кому из названных можно. */
 const who = (check: (uuid: string) => object) =>
@@ -97,6 +98,30 @@ describe('TaskPolicy.canCancel', () => {
   it('автор вышел: только организаторы', () => {
     const ctx = { task, company: company(VERA) };
     expect(who((uuid) => canCancel.evaluate({ uuid }, ctx))).toEqual([
+      LEADER,
+      MARAT,
+    ]);
+  });
+});
+
+describe('TaskPolicy.canMove', () => {
+  it('автор — член: он и любой организатор; исполнитель и прочие члены — нет', () => {
+    // Руководитель цели — просто член: прав на её задачи это не даёт.
+    const ctx = { task, company: company(ANNA, VERA, ALIEN) };
+    expect(who((uuid) => canMove.evaluate({ uuid }, ctx))).toEqual([
+      LEADER,
+      MARAT,
+      ANNA,
+    ]);
+    expect(canMove.evaluate({ uuid: VERA }, ctx)).toMatchObject({
+      allowed: false,
+      rule: 'canMove',
+    });
+  });
+
+  it('автор вышел: только организаторы', () => {
+    const ctx = { task, company: company(VERA) };
+    expect(who((uuid) => canMove.evaluate({ uuid }, ctx))).toEqual([
       LEADER,
       MARAT,
     ]);

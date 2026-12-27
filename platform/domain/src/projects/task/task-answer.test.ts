@@ -3,6 +3,7 @@ import { testUuid } from 'dmg-core/testing';
 import * as v from 'valibot';
 import { GetTaskUcDef } from './uc/get-task.uc';
 import { ListPersonTasksUcDef } from './uc/list-person-tasks.uc';
+import { ListTasksUcDef } from './uc/list-tasks.uc';
 
 /** То, чего сегодня нет, а завтра придёт: прежний клиент обязан прочесть. */
 const summary = {
@@ -23,6 +24,14 @@ describe('ответы о задаче: прежний клиент прочтё
   it('getTask: незнакомо, как стал исполнителем', () => {
     const task = { ...summary, assignee, vacant: false };
     expect(v.parse(GetTaskUcDef.output, task)).toEqual(task);
+  });
+
+  it('listTasks: то же, что у getTask', () => {
+    const tasks = [
+      { ...summary, vacant: true },
+      { ...summary, assignee, vacant: false },
+    ];
+    expect(v.parse(ListTasksUcDef.output, tasks)).toEqual(tasks);
   });
 
   it('listPersonTasks: незнакомое состояние, без автора', () => {

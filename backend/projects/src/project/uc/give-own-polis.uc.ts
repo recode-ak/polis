@@ -9,6 +9,7 @@ import {
   type ProjectAr,
   ProjectErrors,
   type ProjectsModuleDef,
+  type TaskAr,
 } from '@polis/domain/projects';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import {
@@ -30,11 +31,16 @@ type Input = ParsedInputOf<typeof GiveOwnPolisUcDef>;
  */
 type Loaded = Omit<ProjectAccess, 'polisId'>;
 
-/** Контекст правил своего полиса. */
+/**
+ * Контекст правил своего полиса и `insideClosed`. Правилу хватит задач цели:
+ * дел внутри неё не бывает, а `inside` из `Loaded` — о полисе, где она стоит.
+ */
 type Fetched = {
   readonly polisId: string;
   readonly ownPolisId: string;
   readonly others: readonly ProjectAr[];
+  readonly within: readonly ProjectAr[];
+  readonly tasks: readonly TaskAr[];
   /** Кто вправе принимать в своём полисе. */
   readonly acceptors: Acceptors;
 };
@@ -83,7 +89,11 @@ export class GiveOwnPolisUc extends UseCaseFromDef<
     );
     if (!acceptors.ok) return acceptors;
     const others = await this.resolve.projectRepo.findByPolis(polisId);
-    return ok({ polisId, ownPolisId, others, acceptors: acceptors.value });
+    const tasks = await this.resolve.taskRepo.findByPolis(polisId);
+    return ok({
+      ...{ polisId, ownPolisId, others, within: [], tasks },
+      acceptors: acceptors.value,
+    });
   }
 
   protected async execute(

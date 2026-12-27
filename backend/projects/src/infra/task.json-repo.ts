@@ -36,12 +36,21 @@ export class TaskJsonRepo
     return (await this.rows()).map(TaskAr.restore);
   }
 
-  /** Изменённую строку запись ставит последней, поэтому порядок — по дню. */
   async findOpenByAssignee(personId: string): Promise<TaskAr[]> {
+    return (await this.byDay()).filter(
+      (task) => task.isOpen && task.isAssignedTo(personId),
+    );
+  }
+
+  async findByPolis(polisId: string): Promise<TaskAr[]> {
+    return (await this.byDay()).filter((task) => task.polisId === polisId);
+  }
+
+  /** Изменённую строку запись ставит последней, поэтому порядок — по дню. */
+  private async byDay(): Promise<TaskAr[]> {
     return (await this.rows())
       .toSorted((a, b) => a.createdAt - b.createdAt)
-      .map(TaskAr.restore)
-      .filter((task) => task.isOpen && task.isAssignedTo(personId));
+      .map(TaskAr.restore);
   }
 
   protected async stored(uuid: string): Promise<StoredRecord | undefined> {

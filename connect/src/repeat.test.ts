@@ -76,7 +76,10 @@ const codeOf = (res: Result<unknown, DomainError>) =>
 
 const basis = 'Решили вместе';
 const reason = 'Передумали';
-const [TASK_1, TASK_2, TASK_3] = [1, 2, 3].map((n) => testUuid(`task-${n}`));
+const [TASK_1, TASK_2, TASK_3, TASK_4] = [1, 2, 3, 4].map((n) =>
+  testUuid(`task-${n}`),
+);
+const HALL = testUuid('hall');
 const [TEAM, DEAL, GOAL, CREW, IDLE, SPARE, P1, P2] = [
   ...(['team', 'deal', 'goal', 'crew', 'idle', 'spare', 'p1', 'p2'] as const),
 ].map((name) => testUuid(name));
@@ -193,6 +196,31 @@ const steps = (school: string): Step[] => {
     ]),
     [
       VERA,
+      'projects.createProject',
+      { ...of, projectId: HALL, name: 'Зал', result: 'Снят', managerId: VERA },
+      'PROJECT_ID_TAKEN',
+    ],
+    [
+      VERA,
+      'projects.createTask',
+      { ...of, taskId: TASK_4, text: 'Снять зал', assigneeId: VERA },
+      'TASK_ID_TAKEN',
+    ],
+    [
+      VERA,
+      'projects.moveTask',
+      { taskId: TASK_4, goalId: HALL },
+      'TASK_NOTHING_CHANGED',
+    ],
+    [VERA, 'projects.completeTask', { taskId: TASK_4 }, 'TASK_CLOSED'],
+    [
+      VERA,
+      'projects.stopProject',
+      { projectId: HALL, reason },
+      'PROJECT_CLOSED',
+    ],
+    [
+      VERA,
       'projects.completeProject',
       { projectId: DEAL, words: 'Прошли' },
       'PROJECT_CLOSED',
@@ -238,7 +266,7 @@ describe.each([
     const { app, school } = await open();
     const ids = [
       ...[school, TEAM, CREW, DEAL, GOAL, IDLE, SPARE],
-      ...[TASK_1, TASK_2, TASK_3],
+      ...[HALL, TASK_1, TASK_2, TASK_3, TASK_4],
     ] as string[];
     for (const step of steps(school)) {
       expectOk(await send(app, step));
@@ -258,6 +286,7 @@ describe.each([
       ...{ 'polis.foundPolis': 'POLIS_ID_TAKEN' },
       ...{ 'projects.createProject': 'PROJECT_ID_TAKEN' },
       ...{ 'projects.createTask': 'TASK_ID_TAKEN' },
+      ...{ 'projects.moveTask': 'TASK_CLOSED' },
       ...{ 'projects.completeTask': 'TASK_CLOSED' },
       ...{ 'projects.declineTask': 'TASK_CLOSED' },
       ...{ 'projects.cancelTask': 'TASK_CLOSED' },

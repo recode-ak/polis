@@ -12,10 +12,18 @@ const POLIS = testUuid('polis');
 const T0 = Date.UTC(2026, 11, 28);
 const [U1, U2, U3, U4] = [testUuid(1), testUuid(2), testUuid(3), testUuid(4)];
 
-const create = (uuid: string, at = T0, assigneeId = OLEG) =>
+const GOAL = { projectId: testUuid('goal'), name: 'Сайт' };
+const OTHER = testUuid('other-polis');
+
+const create = (
+  uuid: string,
+  at = T0,
+  assigneeId = OLEG,
+  place: { polisId?: string; goal?: typeof GOAL } = {},
+) =>
   expectOk(
     TaskAr.create(
-      { uuid, polisId: POLIS, text: 'Позвонить', assigneeId },
+      { uuid, polisId: POLIS, text: 'Позвонить', assigneeId, ...place },
       VERA,
       at,
     ),
@@ -45,6 +53,17 @@ new RepoContract<TaskAr, StateOf<typeof TaskArDef>, TaskRepo>({
       ask: (repo) => repo.findOpenByAssignee(OLEG),
       expect: [U2, U1],
     },
+    {
+      name: 'findByPolis: все задачи полиса — в целях и закрытые, давние первыми',
+      rows: [
+        create(U1, T0 + 1, OLEG, { goal: GOAL }),
+        done(U2),
+        create(U3, T0, OLEG, { polisId: OTHER }),
+        create(U4, T0 + 2),
+      ].map((task) => task.snapshot()),
+      ask: (repo) => repo.findByPolis(POLIS),
+      expect: [U2, U1, U4],
+    },
   ],
 }).describe();
 
@@ -57,14 +76,21 @@ it('закрытая задача возвращается той же; незн
   const repo = new TaskJsonRepo(path);
   expect((await repo.findById(U1))?.snapshot()).toEqual(row);
 
-  await Bun.write(path, JSON.stringify([{ ...row, goalId: U2 }]));
-  await expect(repo.findById(U1)).rejects.toThrow('goalId');
+  await Bun.write(path, JSON.stringify([{ ...row, percent: 90 }]));
+  await expect(repo.findById(U1)).rejects.toThrow('percent');
+});
+
+it('цель возвращается той же', async () => {
+  const repo = new TaskJsonRepo(dir().file('projects.task.json'));
+  await repo.save(create(U1, T0, OLEG, { goal: GOAL }));
+  expect((await repo.findById(U1))?.goalId).toBe(GOAL.projectId);
 });
 
 it('файла нет — задач нет', async () => {
   const repo = new TaskJsonRepo(dir().file('нет.json'));
   expect(await repo.findById(U1)).toBeUndefined();
   expect(await repo.findOpenByAssignee(OLEG)).toEqual([]);
+  expect(await repo.findByPolis(POLIS)).toEqual([]);
   expect(await repo.findAll()).toEqual([]);
 });
 

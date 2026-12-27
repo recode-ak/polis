@@ -16,7 +16,7 @@ export const TaskArDef = AggregateDef.define({
   name: 'task',
   label: 'Задача',
   description:
-    'Поручение человеку в «Текущих» полиса: что сделать, к какому дню, кто поставил, кто делает и чем кончилось. Каждая перемена — ещё и событие: из них — история. Закрытая не открывается, задачи не удаляются.',
+    'Поручение человеку в «Текущих» полиса или в его цели: что сделать, к какому дню, кто поставил, кто делает и чем кончилось. Каждая перемена — ещё и событие: из них — история. Закрытая не открывается, задачи не удаляются.',
   state: TaskState,
   events: TaskEvents,
   errors: TaskErrors,
@@ -25,13 +25,24 @@ export const TaskArDef = AggregateDef.define({
 type TaskEvent = EventsOf<typeof TaskArDef>;
 type ClosedError = ErrorOf<typeof TaskErrors.CLOSED>;
 
+/** Цель: в задаче остаётся id, в записи истории — и имя на тот день. */
+export type TaskGoal = { readonly projectId: string; readonly name: string };
+
 /** Вход постановки задачи. */
 export type CreateTask = {
   readonly uuid: string;
   readonly polisId: string;
+  /** Нет — в «Текущие». */
+  readonly goal?: TaskGoal;
   readonly text: string;
   readonly due?: string;
   readonly assigneeId: string;
+};
+
+/** Куда перемещают и где лежит сейчас; `null` — «Текущие». */
+export type MoveTask = {
+  readonly goal: TaskGoal | null;
+  readonly was: TaskGoal | null;
 };
 
 /** Закрыть открытую; возвращает номер, время и автора записи об этом. */
@@ -70,19 +81,25 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
   }
 
   static create(
-    { uuid, assigneeId, ...content }: CreateTask,
+    { uuid, assigneeId, goal, ...content }: CreateTask,
     by: string,
     at: Timestamp,
   ): Result<TaskAr, never> {
     const state: TaskState = {
       ...TaskAr.newState(uuid, at),
       ...content,
+      ...(goal && { goalId: goal.projectId }),
       authorId: by,
       assignee: { personId: assigneeId, how: 'assigned', at },
       state: 'active',
       lastRecord: 0,
     };
-    const created = { ...nextRecord(state, by, at), ...content, assigneeId };
+    const created = {
+      ...nextRecord(state, by, at),
+      ...content,
+      ...(goal && { goal }),
+      assigneeId,
+    };
     return ok(new TaskAr(state, [TaskEvents.created.make(created)]));
   }
 
@@ -92,6 +109,16 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
 
   get polisId(): string {
     return this.state.polisId;
+  }
+
+  /** Цель, в которой лежит; нет — в «Текущих». */
+  get goalId(): string | undefined {
+    return this.state.goalId;
+  }
+
+  /** Что сделать. */
+  get text(): string {
+    return this.state.text;
   }
 
   get authorId(): string {
@@ -104,6 +131,26 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
 
   isAssignedTo(personId: string): boolean {
     return this.state.assignee.personId === personId;
+  }
+
+  /** В цель того же полиса или в «Текущие»; люди и срок прежние. */
+  move(
+    { goal, was }: MoveTask,
+    by: string,
+    at: Timestamp,
+  ): Result<void, ClosedError | ErrorOf<typeof TaskErrors.NOTHING_CHANGED>> {
+    return this.change(at, (draft, emit) => {
+      if (draft.state !== 'active') {
+        return TaskErrors.CLOSED.err({ state: draft.state });
+      }
+      if (draft.goalId === goal?.projectId) {
+        return TaskErrors.NOTHING_CHANGED.err();
+      }
+      draft.goalId = goal?.projectId;
+      const said = nextRecord(draft, by, at);
+      emit(TaskEvents.moved.make({ ...said, goal, was: { goal: was } }));
+      return ok();
+    });
   }
 
   complete(by: string, at: Timestamp): Result<void, ClosedError> {
@@ -140,10 +187,20 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
 
   /** Задача сейчас — для ответов. */
   details() {
-    const { uuid, polisId, text, due, authorId, assignee, state, closed } =
-      this.state;
+    const {
+      uuid,
+      polisId,
+      goalId,
+      text,
+      due,
+      authorId,
+      assignee,
+      state,
+      closed,
+    } = this.state;
     return {
-      ...{ taskId: uuid, polisId, text, due, authorId, assignee, state },
+      ...{ taskId: uuid, polisId, goalId, text, due },
+      ...{ authorId, assignee, state },
       since: this.state.createdAt,
       closed: closed && endingOf(closed),
     };

@@ -97,7 +97,8 @@ describe('действия организатора над проектами', 
       ...['changePolisKind', 'transferProject'],
       'correctWords',
       // У задачи право своё: `task/uc`.
-      ...['createTask', 'completeTask', 'declineTask', 'cancelTask'],
+      ...['createTask', 'moveTask'],
+      ...['completeTask', 'declineTask', 'cancelTask'],
     ]);
   });
 

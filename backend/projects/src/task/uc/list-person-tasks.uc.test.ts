@@ -7,6 +7,7 @@ import {
   LEADER,
   OLEG,
   POLIS,
+  PROJECT,
   T0,
   T1,
   VERA,
@@ -53,6 +54,14 @@ describe('ListPersonTasksUc', () => {
     expect(stand.polis.received.map(({ def }) => def.name)).toEqual([
       ListPolisesUcDef.name,
     ]);
+  });
+
+  it('у задачи в цели — цель с нынешним именем, у соседней её нет', async () => {
+    seedTwo();
+    stand.seed();
+    const goal = { projectId: PROJECT, name: 'open-polis' };
+    stand.seedTask({ at: T1, goal: { ...goal, name: 'Прежнее' } });
+    expect((await list()).map(({ goal }) => goal)).toEqual([undefined, goal]);
   });
 
   it('закрытых и чужих нет; незнакомый человек — пусто', async () => {

@@ -55,6 +55,7 @@ const LED: Readonly<Record<string, readonly [Reached, object]>> = {
   startStage: ['next', first],
   submitStage: ['started', { ...first, ready: 'Текст', where: 'docs' }],
   createTask: ['next', { polisId: POLIS, text: 'Позвонить', assigneeId: VERA }],
+  moveTask: ['next', { taskId: TASK, goalId: PROJECT }],
   completeTask: ['next', { taskId: TASK }],
   declineTask: ['next', { taskId: TASK, reason }],
   cancelTask: ['next', { taskId: TASK, reason }],

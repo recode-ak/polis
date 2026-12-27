@@ -4,7 +4,7 @@ import {
   GetPolisUcDef,
   ListPolisesUcDef,
 } from '@polis/domain/polis/contract';
-import { TaskAr } from '@polis/domain/projects';
+import { TaskAr, type TaskGoal } from '@polis/domain/projects';
 import { type DomainError, ok, type Result } from 'dmg-core';
 import { expectOk, testUuid } from 'dmg-core/testing';
 import {
@@ -26,6 +26,8 @@ export const OTHER_POLIS = testUuid('other-polis');
 type Seed = {
   readonly uuid?: string;
   readonly polisId?: string;
+  /** Цель, в которой задача; нет — «Текущие». */
+  readonly goal?: TaskGoal;
   readonly text?: string;
   readonly due?: string;
   readonly authorId?: string;

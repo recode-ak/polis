@@ -4,7 +4,8 @@ import * as v from 'valibot';
 
 /** Поля задачи — для хранения, событий, операций и ответов. */
 export const TaskFields = {
-  polisId: F.uuid('полиса, в «Текущих» которого задача'),
+  polisId: F.uuid('полиса, где стоит задача'),
+  goalId: F.uuid('цели, в которой задача'),
   text: TextFields.line('Что сделать'),
   due: v.pipe(
     v.optional(F.day('Срок')),
@@ -32,6 +33,10 @@ const TaskStanding = F.picklist(
 export const TaskState = v.strictObject({
   ...BaseEntityFields,
   polisId: TaskFields.polisId,
+  goalId: v.pipe(
+    v.optional(TaskFields.goalId),
+    v.description('Цель этого полиса; нет — в «Текущих»'),
+  ),
   text: TaskFields.text,
   due: TaskFields.due,
   authorId: F.uuid('того, кто поставил'),

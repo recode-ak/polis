@@ -15,11 +15,13 @@ import { PeopleAnswer, type PeopleNames } from '@polis/kernel';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import { type ParsedInputOf, type Trace, UseCaseFromDef } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
+import { goalsOf, type TaskGoals, taskDetails } from '../task-view';
 
 type Input = ParsedInputOf<typeof GetTaskUcDef>;
 type Loaded = { readonly task: TaskAr };
 type Fetched = {
   readonly polisName: string;
+  readonly goals: TaskGoals;
   readonly people: PolisPeople;
   readonly names: PeopleNames;
 };
@@ -58,6 +60,7 @@ export class GetTaskUc extends UseCaseFromDef<
     const company = new Company(polis.value);
     return ok({
       polisName: polis.value.name,
+      goals: await goalsOf(this.resolve.projectRepo, [task]),
       people: new PolisPeople(company, here.value.participants),
       names: named.value.names,
     });
@@ -65,18 +68,8 @@ export class GetTaskUc extends UseCaseFromDef<
 
   protected async execute(
     _input: Input,
-    { task, polisName, people, names }: Loaded & Fetched,
+    { task, polisName, goals, people, names }: Loaded & Fetched,
   ) {
-    const { polisId, authorId, assignee, closed, ...details } = task.details();
-    const { personId, how, at } = assignee;
-    const left = !people.includes(personId);
-    return ok({
-      ...details,
-      polis: { polisId, name: polisName },
-      author: names.person(authorId),
-      assignee: { person: names.person(personId), how, at, left },
-      vacant: task.isOpen && left,
-      closed: closed && { ...closed, by: names.person(closed.by) },
-    });
+    return ok(taskDetails(task, polisName, goals, names, people));
   }
 }

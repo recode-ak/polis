@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'bun:test';
+import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
+import { Company, PolisPeople } from '../project/company';
+import { ProjectAr } from '../project/project.ar';
+import { TaskAr } from './task.ar';
+import { TaskRules } from './task.rules';
+
+const [VERA, OLEG] = [testUuid('vera'), testUuid('oleg')];
+const [POLIS, TEAM] = [testUuid('polis'), testUuid('team')];
+const { assigneeIsHere, goalIsHere, goalNotProject, goalOpen, idFree } =
+  TaskRules.rules;
+
+/** Дело в u7-dev; `ownPolisId` — со своим полисом. */
+const project = (more: { ownPolisId?: string } = {}) =>
+  expectOk(
+    ProjectAr.create(
+      {
+        ...{ uuid: testUuid('goal'), polisId: POLIS, name: 'Сайт' },
+        ...{ result: 'Работает', managerId: VERA, ...more },
+      },
+      VERA,
+      0,
+    ),
+  );
+
+describe('TaskRules.idFree', () => {
+  const taskId = testUuid('task');
+  const same = expectOk(
+    TaskAr.create(
+      { uuid: taskId, polisId: POLIS, text: 'Позвонить', assigneeId: VERA },
+      VERA,
+      0,
+    ),
+  );
+
+  it('id не назван или по нему пусто — можно', () => {
+    const none = { taskId: undefined, same: undefined };
+    expectOk(idFree.check({ ...none, recorded: false }));
+    expectOk(idFree.check({ ...none, recorded: true }));
+    expectOk(idFree.check({ taskId, same: undefined, recorded: false }));
+  });
+
+  it('по id есть задача или одна история — TASK_ID_TAKEN', () => {
+    for (const taken of [
+      { same, recorded: false },
+      { same: undefined, recorded: true },
+    ]) {
+      const res = idFree.check({ taskId, ...taken });
+      expect(expectErr(res, 'TASK_ID_TAKEN').payload).toEqual({ taskId });
+    }
+  });
+});
+
+describe('TaskRules.assigneeIsHere', () => {
+  it('член — можно, посторонний — TASK_PERSON_NOT_HERE', () => {
+    const vera = { person: { personId: VERA }, since: 0, voice: false };
+    const people = new PolisPeople(new Company({ members: [vera] }), []);
+    expectOk(assigneeIsHere.check({ assigneeId: VERA, people }));
+    const res = assigneeIsHere.check({ assigneeId: OLEG, people });
+    const { payload } = expectErr(res, 'TASK_PERSON_NOT_HERE');
+    expect(payload).toEqual({ personId: OLEG });
+  });
+});
+
+describe('TaskRules: цель как место', () => {
+  it('цель не названа — «Текущие»: молчат все, и в закрытом', () => {
+    const ctx = { polisId: POLIS, goal: undefined };
+    for (const rule of [goalNotProject, goalIsHere, goalOpen]) {
+      expectOk(rule.check(ctx));
+    }
+  });
+
+  it('открытая цель этого полиса, и со стадиями, — можно', () => {
+    const goal = project();
+    const stage = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
+    expectOk(goal.addStage(stage, VERA, 1));
+    for (const rule of [goalNotProject, goalIsHere, goalOpen]) {
+      expectOk(rule.check({ polisId: POLIS, goal }));
+    }
+  });
+
+  it('проект со своим полисом, и закрытый, — PROJECT_HAS_OWN_POLIS', () => {
+    const [open, closed] = [
+      project({ ownPolisId: TEAM }),
+      project({ ownPolisId: TEAM }),
+    ];
+    expectOk(closed.stop('так', VERA, 1));
+    for (const goal of [open, closed]) {
+      const res = goalNotProject.check({ goal });
+      const { payload } = expectErr(res, 'PROJECT_HAS_OWN_POLIS');
+      expect(payload).toEqual({ ownPolisId: TEAM });
+    }
+  });
+
+  it('цель другого полиса — TASK_GOAL_ELSEWHERE: где она стоит', () => {
+    const res = goalIsHere.check({ polisId: TEAM, goal: project() });
+    const { payload } = expectErr(res, 'TASK_GOAL_ELSEWHERE');
+    expect(payload).toEqual({ polisId: POLIS });
+  });
+
+  it('цель закрыта — PROJECT_CLOSED: чем кончилась', () => {
+    const [done, cancelled] = [project(), project()];
+    expectOk(done.complete(VERA, 1, 'да'));
+    expectOk(cancelled.cancel('так', VERA, 1));
+    for (const [goal, said] of [
+      [done, { state: 'completed' }],
+      [cancelled, { state: 'stopped', cancelled: true }],
+    ] as const) {
+      const { payload } = expectErr(goalOpen.check({ goal }), 'PROJECT_CLOSED');
+      expect(payload as object).toEqual(said);
+    }
+  });
+
+  it('порядок правил: свой полис, место, закрыта', () => {
+    expect(Object.keys(TaskRules.rules)).toEqual([
+      ...['idFree', 'goalNotProject', 'goalIsHere', 'goalOpen'],
+      'assigneeIsHere',
+    ]);
+  });
+});

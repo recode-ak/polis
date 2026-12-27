@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
-import { TaskAr } from './task.ar';
+import { TaskAr, type TaskGoal } from './task.ar';
 
 const ID = testUuid('task');
 const POLIS = testUuid('polis');
@@ -10,7 +10,12 @@ const T1 = Date.UTC(2027, 0, 11);
 const TEXT = 'Позвонить в типографию';
 const reason = 'Типография\nзакрыта';
 
-const create = (more: { due?: string } = {}) =>
+const [SITE, SHOP] = ['Сайт', 'Касса'].map((name) => ({
+  projectId: testUuid(name),
+  name,
+})) as [TaskGoal, TaskGoal];
+
+const create = (more: { due?: string; goal?: TaskGoal } = {}) =>
   expectOk(
     TaskAr.create(
       { uuid: ID, polisId: POLIS, text: TEXT, assigneeId: VERA, ...more },
@@ -49,6 +54,79 @@ describe('TaskAr.create', () => {
     const task = create();
     expect(task.details().due).toBeUndefined();
     expect(JSON.stringify(task.pullEvents())).not.toContain('due');
+  });
+});
+
+describe('TaskAr: цель', () => {
+  const move = (task: TaskAr, goal: TaskGoal | null, was: TaskGoal | null) =>
+    task.move({ goal, was }, ANNA, T1);
+
+  it('поставлена в цель: в задаче — её id, в событии — и имя на тот день', () => {
+    const task = create({ goal: SITE });
+    expect(task.goalId).toBe(SITE.projectId);
+    expect(task.details().goalId).toBe(SITE.projectId);
+    expect(task.snapshot()).not.toHaveProperty('goal');
+    expect(task.pullEvents()).toMatchObject([{ payload: { goal: SITE } }]);
+  });
+
+  it('цели не назвали — её нет ни в задаче, ни в событии', () => {
+    const task = create();
+    expect(task.goalId).toBeUndefined();
+    expect(task.snapshot()).not.toHaveProperty('goalId');
+    const [created] = task.pullEvents();
+    expect(created?.payload).not.toHaveProperty('goal');
+  });
+
+  it('цель → другая → «Текущие» → первая: каждый раз видно, откуда', () => {
+    const task = TaskAr.restore(create({ goal: SITE }).snapshot());
+    const ways = [
+      [SHOP, SITE],
+      [null, SHOP],
+      [SITE, null],
+    ] as const;
+    for (const [goal, was] of ways) {
+      expectOk(move(task, goal, was));
+      expect(task.goalId).toBe(goal?.projectId);
+    }
+    const said = { at: T1, by: ANNA };
+    expect(task.pullEvents() as readonly object[]).toEqual(
+      ways.map(([goal, was], at) => ({
+        name: 'projects.task.moved',
+        payload: { no: at + 2, ...said, goal, was: { goal: was } },
+      })),
+    );
+    expect(task.snapshot()).toMatchObject({
+      ...{ uuid: ID, polisId: POLIS, text: TEXT, authorId: ANNA },
+      ...{ state: 'active', lastRecord: 4, updatedAt: T1 },
+      assignee: { personId: VERA, at: T0 },
+    });
+  });
+
+  it('из «Текущих» в «Текущие» поля цели не остаётся', () => {
+    const task = TaskAr.restore(create({ goal: SITE }).snapshot());
+    expectOk(move(task, null, SITE));
+    expect(JSON.stringify(task.snapshot())).not.toContain('goalId');
+  });
+
+  it('она уже там, и в «Текущих», — TASK_NOTHING_CHANGED, версия прежняя', () => {
+    for (const goal of [SITE, null]) {
+      const row = create(goal ? { goal } : {}).snapshot();
+      const task = TaskAr.restore(row);
+      const before = task.snapshot();
+      expectErr(move(task, goal, goal), 'TASK_NOTHING_CHANGED');
+      expect(task.snapshot()).toEqual(before);
+      expect(task.pullEvents()).toEqual([]);
+    }
+  });
+
+  it('закрытую не переместить, и туда, где она лежит', () => {
+    const task = TaskAr.restore(create({ goal: SITE }).snapshot());
+    expectOk(task.cancel(reason, ANNA, T1));
+    for (const goal of [SHOP, SITE, null]) {
+      const { payload } = expectErr(move(task, goal, SITE), 'TASK_CLOSED');
+      expect(payload).toEqual({ state: 'cancelled' });
+    }
+    expect(task.goalId).toBe(SITE.projectId);
   });
 });
 
@@ -142,7 +220,7 @@ describe('TaskAr: чья и о ком', () => {
     const row = task.snapshot();
     const { assignee, closed } = row;
     for (const bad of [
-      { ...row, goalId: POLIS },
+      { ...row, percent: 90 },
       { ...row, assignee: { ...assignee, percent: 90 } },
       { ...row, closed: { ...closed, percent: 90 } },
     ]) {

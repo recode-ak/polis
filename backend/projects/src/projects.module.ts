@@ -33,6 +33,8 @@ import { CreateTaskUc } from './task/uc/create-task.uc';
 import { DeclineTaskUc } from './task/uc/decline-task.uc';
 import { GetTaskUc } from './task/uc/get-task.uc';
 import { ListPersonTasksUc } from './task/uc/list-person-tasks.uc';
+import { ListTasksUc } from './task/uc/list-tasks.uc';
+import { MoveTaskUc } from './task/uc/move-task.uc';
 // gen:defs:imports
 
 /** Резолвер модуля: зависимости фреймворка (`ModuleDeps`), репозитории и события. */
@@ -70,10 +72,12 @@ export const projectsMap = {
     getProject: GetProjectUc,
     listOpenProjects: ListOpenProjectsUc,
     createTask: CreateTaskUc,
+    moveTask: MoveTaskUc,
     completeTask: CompleteTaskUc,
     declineTask: DeclineTaskUc,
     cancelTask: CancelTaskUc,
     getTask: GetTaskUc,
+    listTasks: ListTasksUc,
     listPersonTasks: ListPersonTasksUc,
     // gen:defs:useCases
   },
