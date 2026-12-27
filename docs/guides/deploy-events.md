@@ -19,3 +19,4 @@ FEED_URL=http://127.0.0.1:4520
   console.log(new Database("data/outgoing.db", { readonly: true }).query("SELECT status, count(*) AS n FROM dmg_event GROUP BY status").all());' < /dev/null
   ```
   Пуста — когда нет строки `new`.
+- **При работающем сервисе `outgoing.db` на запись не открывай,** только `readonly`, как выше: пока файл занят, каждое действие ждёт до 2 секунд, а потом проходит без события — оно потеряно.

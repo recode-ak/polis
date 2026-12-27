@@ -60,9 +60,10 @@ const act = async (
   path: string,
   input: object,
   by: Caller<Identified> = user,
+  name = SCHOOL,
 ) => {
   const [module = '', uc = ''] = path.split('.');
-  const channel = { name: SCHOOL };
+  const channel = { name };
   const trace = Trace.fromRequest({ requestId: crypto.randomUUID(), channel });
   return expectOk(await app.dispatchByName(module, { uc, input }, by, trace));
 };
@@ -97,6 +98,37 @@ const waitFor = async (app: string, count: number) => {
 };
 
 describe('App: вести соседям', () => {
+  it('два хозяина: каждый слышит о своём полисе и не слышит о чужом', async () => {
+    const polisOf: Record<string, string> = {};
+    for (const ownerApp of [SCHOOL, DEV]) {
+      const about = { name: ownerApp, leaderId: LEADER, basis, ownerApp };
+      const made = await act(open(), 'polis.registerPolis', about);
+      const { polisId } = made as { polisId: string };
+      polisOf[ownerApp] = polisId;
+      const taskId = crypto.randomUUID();
+      const errand = {
+        taskId,
+        polisId,
+        text: 'Позвонить',
+        personIds: [LEADER],
+      };
+      await act(open(), 'projects.createTask', errand, user, ownerApp);
+      await act(open(), 'projects.completeTask', { taskId }, user, ownerApp);
+    }
+    const stop = open().startSending();
+    try {
+      for (const app of [SCHOOL, DEV]) {
+        const heard = await waitFor(app, 1);
+        const payload = { app, polisId: polisOf[app] };
+        expect(heard).toMatchObject([
+          { name: 'projects.task.settled', payload },
+        ]);
+      }
+    } finally {
+      await stop?.();
+    }
+  });
+
   it('записала одна сборка, отнесла другая: слышит только адресат', async () => {
     const { polisId, taskId } = await opened(open());
     const stop = open().startSending();

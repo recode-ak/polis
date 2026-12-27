@@ -27,7 +27,7 @@ async function start(): Promise<void> {
   const stop = async () => {
     await Promise.all([server.stop(), intake?.stop()]);
     await stopJobs?.();
-    // После запросов и заданий: их вести ещё успеют уйти.
+    // Ждёт только начатую партию вестей: остальные уйдут после запуска.
     await stopSending?.();
     unsubscribe();
     process.exit(0);
