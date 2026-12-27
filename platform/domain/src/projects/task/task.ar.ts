@@ -169,9 +169,9 @@ const isSameSet = (one: readonly string[], other: readonly string[]) =>
   one.length === other.length && one.every((id) => other.includes(id));
 
 /** О какой задаче весть и кому: приложению `app`. */
-const noticeOf = ({ uuid, polisId }: TaskState, app: string) => ({
-  ...{ app, taskId: uuid, polisId },
-});
+const noticeOf = ({ uuid, polisId }: TaskState, app: string) => {
+  return { app, taskId: uuid, polisId };
+};
 
 /** Каждому своя весть «досталась»; адресата нет — ни одной. */
 const openedTo = (
