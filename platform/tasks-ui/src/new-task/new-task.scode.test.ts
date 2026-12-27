@@ -1,0 +1,328 @@
+import { describe, expect, it } from 'bun:test';
+import {
+  ExternalGetParticipantsUcDef,
+  ExternalGetPolisUcDef,
+  ExternalListPolisesUcDef,
+} from '@polis/domain/polis/contract';
+import {
+  ExternalCreateTaskUcDef,
+  TaskErrors,
+} from '@polis/domain/projects/contract';
+import { type OutputOf, ok } from 'dmg-core';
+import { testUuid } from 'dmg-core/testing';
+import { NewTaskScreenDef, TaskScreenDef } from '../index';
+import {
+  APP,
+  dec,
+  down,
+  Garden,
+  IVAN,
+  id,
+  json,
+  PETR,
+  person,
+  refusal,
+  VERA,
+} from '../tasks-ui.fixture';
+import { NewTaskView } from './new-task.view';
+
+type Polis = OutputOf<typeof ExternalGetPolisUcDef>;
+type Listed = OutputOf<typeof ExternalListPolisesUcDef>[number];
+type Inside = Polis['inside'][number];
+type Who = { personId: string; name: string };
+
+const member = (who: Who): Polis['members'][number] => ({
+  person: who,
+  since: dec(1),
+  voice: false,
+});
+
+const listed = (name: string, over: Partial<Listed> = {}): Listed => ({
+  polisId: testUuid(name),
+  name,
+  kind: 'company',
+  enrollmentOpen: false,
+  since: dec(1),
+  leader: VERA,
+  withVoice: 1,
+  withoutVoice: 0,
+  ...over,
+});
+
+const inside = (name: string, over: Partial<Inside> = {}): Inside => ({
+  polisId: testUuid(name),
+  name,
+  kind: 'project',
+  parentId: testUuid('Бюро'),
+  members: [member(VERA)],
+  ...over,
+});
+
+const polis = (name: string, over: Partial<Polis> = {}): Polis => ({
+  polisId: testUuid(name),
+  name,
+  kind: 'company',
+  enrollmentOpen: false,
+  since: dec(1),
+  leader: VERA,
+  members: [member(VERA), member(IVAN)],
+  inside: [],
+  ...over,
+});
+
+const world = (polises: readonly Polis[], me = VERA) => {
+  const garden = new Garden(me);
+  garden.kit.ucs
+    .answer(
+      ExternalListPolisesUcDef,
+      ok(
+        polises.flatMap((one) => [
+          listed(one.name, one.ownerApp ? { ownerApp: one.ownerApp } : {}),
+          ...one.inside.map(({ name, kind }) =>
+            listed(name, { kind, parentId: one.polisId }),
+          ),
+        ]),
+      ),
+    )
+    .answer(ExternalGetPolisUcDef, ({ input }) => {
+      const asked = (input as { polisId: string }).polisId;
+      const found = polises.find(({ polisId }) => polisId === asked);
+      if (found) return ok(found);
+      const parent = polises.find((one) =>
+        one.inside.some(({ polisId }) => polisId === asked),
+      );
+      const own = parent?.inside.find(({ polisId }) => polisId === asked);
+      return ok(polis(own?.name ?? '?', { members: own?.members ?? [] }));
+    })
+    .answer(
+      ExternalGetParticipantsUcDef,
+      ok({
+        participants: [
+          {
+            person: PETR,
+            periods: [
+              { periodId: id('п'), came: { at: dec(2), how: 'joined' } },
+            ],
+          },
+          {
+            person: person('Ушедший'),
+            periods: [
+              {
+                periodId: id('у'),
+                came: { at: dec(2), how: 'joined' },
+                gone: { at: dec(3), how: 'left' },
+              },
+            ],
+          },
+        ],
+      }),
+    );
+  return garden;
+};
+
+const BURO = testUuid('Бюро');
+
+describe('«Поставить задачу»', () => {
+  it('полис один — сразу люди: члены и нынешние участники, себя — «Ты»', async () => {
+    const { look } = await world([polis('Бюро')]).open(NewTaskScreenDef.at({}));
+
+    expect(look()).toEqual({
+      text: [
+        'Поставить задачу',
+        'Где: Бюро',
+        '',
+        'Кому поручить? Отметь одного — он и делает; нескольких — сделает тот, кто возьмёт.',
+      ].join('\n'),
+      labels: ['Иван', 'Пётр', 'Ты', 'В начало', '🚫 Поставить'],
+    });
+  });
+
+  it('несколько — сначала где; чужие, закрытые и без меня не показаны', async () => {
+    const garden = world([
+      polis('Бюро', {
+        inside: [
+          inside('Ремонт'),
+          inside('Дочерняя', { kind: 'company' }),
+          inside('Закрытый', { closed: { at: dec(3), basis: 'сделали' } }),
+          inside('Чужой', { ownerApp: 'school' }),
+          inside('Свой', { ownerApp: APP }),
+          inside('Без меня', { members: [member(IVAN)] }),
+        ],
+      }),
+      polis('Соседи', { members: [member(PETR)] }),
+    ]);
+    const { look, act } = await garden.open(NewTaskScreenDef.at({}));
+
+    expect(
+      garden.kit.ucs.calls
+        .filter(({ uc }) => uc === 'getPolis')
+        .map(({ input }) => input),
+    ).toEqual([
+      { polisId: BURO, nested: true },
+      { polisId: testUuid('Соседи'), nested: true },
+    ]);
+    expect(look()).toEqual({
+      text: 'Поставить задачу\n\nГде?',
+      labels: ['Бюро', 'Ремонт', 'Дочерняя', 'Свой', 'В начало'],
+    });
+    expect(await act('pickPolis', { polisId: BURO })).toMatchObject({
+      address: json(NewTaskScreenDef.at({ polisId: BURO })),
+    });
+  });
+
+  it('негде — сказано', async () => {
+    const { look } = await world([polis('Бюро')], PETR).open(
+      NewTaskScreenDef.at({}),
+    );
+
+    expect(look()).toEqual({
+      text: 'Поставить задачу\n\nПоручать можно там, где ты состоишь. Сейчас такого места нет.',
+      labels: ['В начало'],
+    });
+  });
+
+  it('отметка живёт в адресе; снять — тем же нажатием, и задача уже другая', async () => {
+    const garden = world([polis('Бюро')]);
+    const { act } = await garden.open(NewTaskScreenDef.at({}));
+
+    const picked = await act('pickPerson', { personId: IVAN.personId });
+    expect(picked).toMatchObject({
+      address: {
+        params: {
+          polisId: BURO,
+          people: [IVAN.personId],
+          taskId: expect.any(String),
+        },
+      },
+    });
+
+    const taskId = id('новая');
+    const again = await garden.open(
+      NewTaskScreenDef.at({ polisId: BURO, people: [IVAN.personId], taskId }),
+    );
+    expect(again.look().labels).toContain('✅ Иван');
+    expect(again.look().text).toContain('Делает: Иван');
+    const cleared = await again.act('pickPerson', { personId: IVAN.personId });
+    expect(cleared).toMatchObject({ address: { params: { people: [] } } });
+    expect(JSON.stringify(cleared)).not.toContain(taskId);
+  });
+
+  const chosen = (...people: readonly Who[]) =>
+    NewTaskScreenDef.at({
+      polisId: BURO,
+      people: people.map(({ personId }) => personId),
+      taskId: id('новая'),
+    });
+
+  it('один — исполнитель, несколько — список; дальше экран задачи', async () => {
+    const garden = world([polis('Бюро')]);
+    garden.kit.ucs.answer(ExternalCreateTaskUcDef, ok({ taskId: id('новая') }));
+    const one = await garden.open(chosen(IVAN));
+    const moved = await one.act('give', {
+      text: 'Позвонить',
+      due: '2026-12-30',
+    });
+    expect(garden.kit.ucs.calls.at(-1)?.input).toEqual({
+      taskId: id('новая'),
+      polisId: BURO,
+      text: 'Позвонить',
+      due: '2026-12-30',
+      assigneeId: IVAN.personId,
+    });
+    expect(moved).toMatchObject({
+      address: json(TaskScreenDef.at({ taskId: id('новая') })),
+    });
+    expect(JSON.stringify(moved)).toContain('Задача поставлена.');
+
+    const many = await garden.open(chosen(IVAN, PETR));
+    expect(many.look().text).toContain('Возьмёт кто-то один: Иван, Пётр');
+    await many.act('give', { text: 'Позвонить' });
+    expect(garden.kit.ucs.calls.at(-1)?.input).toEqual({
+      taskId: id('новая'),
+      polisId: BURO,
+      text: 'Позвонить',
+      personIds: [IVAN.personId, PETR.personId],
+    });
+  });
+
+  it('повтор после обрыва — та же задача, а не вторая', async () => {
+    const garden = world([polis('Бюро')]);
+    const taskId = id('новая');
+    garden.kit.ucs.answer(
+      ExternalCreateTaskUcDef,
+      refusal(TaskErrors.ID_TAKEN.make({ taskId })),
+    );
+    const { act } = await garden.open(chosen(IVAN));
+
+    const moved = await act('give', { text: 'Позвонить' });
+
+    expect(moved).toMatchObject({
+      kind: 'refused',
+      refusal: { code: TaskErrors.ID_TAKEN.code, caught: true },
+    });
+    expect(NewTaskView.caught(TaskErrors.ID_TAKEN.code)).toBe(
+      'Эта задача уже поставлена, она есть в «Я поручил». Для новой отметь людей заново.',
+    );
+  });
+
+  it('связь оборвалась на постановке — человек остаётся с тем же адресом', async () => {
+    const garden = world([polis('Бюро')]);
+    garden.kit.ucs.answer(ExternalCreateTaskUcDef, down());
+    const { act, shown } = await garden.open(chosen(IVAN));
+
+    expect((await act('give', { text: 'Позвонить' })).kind).toBe('refused');
+    expect(shown.view().address).toEqual(json(chosen(IVAN)));
+  });
+
+  it('длинный список людей — по восемь; отмеченные за страницей названы', async () => {
+    const crowd = Array.from({ length: 20 }, (_, i) =>
+      person(`Сосед ${String(i).padStart(2, '0')}`),
+    );
+    const garden = world([
+      polis('Бюро', { members: [member(VERA), ...crowd.map(member)] }),
+    ]);
+    const { look, act } = await garden.open(
+      NewTaskScreenDef.at({
+        polisId: BURO,
+        people: [crowd[15]?.personId ?? ''],
+        taskId: id('новая'),
+      }),
+    );
+
+    expect(look().labels).toHaveLength(8 + 3);
+    expect(look().text).toContain('Делает: Сосед 15');
+    expect(await act('next')).toMatchObject({
+      address: { params: { page: 1, taskId: id('новая') } },
+    });
+  });
+
+  it('отмеченных больше двадцати — остальные числом', async () => {
+    const crowd = Array.from({ length: 21 }, (_, i) => person(`№${i}`));
+    const members = [member(VERA), ...crowd.map(member)];
+    const garden = world([polis('Бюро', { members })]);
+    const all = await garden.open(chosen(...crowd));
+    const fits = await garden.open(chosen(...crowd.slice(1)));
+
+    expect(all.look().text).toEndWith(' и ещё 1');
+    expect(fits.look().text).not.toContain('и ещё');
+  });
+
+  it('имени нет — так и сказано', async () => {
+    const { personId } = person('без имени');
+    const nobody = { person: { personId }, since: dec(1), voice: false };
+    const { look } = await world([
+      polis('Бюро', { members: [member(VERA), nobody] }),
+    ]).open(NewTaskScreenDef.at({}));
+
+    expect(look().labels).toContain('Имя неизвестно');
+  });
+
+  it('polis молчит', async () => {
+    const garden = new Garden(VERA);
+    garden.kit.ucs.answer(ExternalListPolisesUcDef, down());
+
+    expect((await garden.open(NewTaskScreenDef.at({}))).look().text).toContain(
+      'временно недоступны',
+    );
+  });
+});

@@ -1,0 +1,255 @@
+import { describe, expect, it } from 'bun:test';
+import {
+  ExternalAcceptStageUcDef,
+  ExternalListPersonTasksUcDef,
+} from '@polis/domain/projects/contract';
+import { ok } from 'dmg-core';
+import { MyTasksScreenDef, TaskScreenDef } from '../index';
+import {
+  appTask,
+  dec,
+  down,
+  errand,
+  Garden,
+  id,
+  json,
+  offered,
+  type Task,
+} from '../tasks-ui.fixture';
+
+const at = (params: Parameters<typeof MyTasksScreenDef.at>[0]) =>
+  MyTasksScreenDef.at(params);
+
+const open = async (
+  tasks: readonly Task[],
+  params: Parameters<typeof at>[0] = {},
+) => {
+  const garden = new Garden();
+  garden.kit.ucs.answer(ExternalListPersonTasksUcDef, ok([...tasks]));
+  return { garden, ...(await garden.open(at(params))) };
+};
+
+describe('«Мои задачи»', () => {
+  it('поручение: слова, от кого, где, срок, с какого дня ждёт', async () => {
+    const { look } = await open([
+      errand('Позвонить нотариусу', {
+        due: '2026-12-30',
+        goal: { projectId: id('goal'), name: 'Ремонт' },
+      }),
+    ]);
+
+    expect(look()).toEqual({
+      text: [
+        'Мои задачи · 1 из 1',
+        '',
+        'Позвонить нотариусу',
+        'От кого: Вера',
+        'Где: Бюро · цель «Ремонт»',
+        'Срок: 30 дек.',
+        'Ждёт: с 20 дек.',
+      ].join('\n'),
+      labels: ['Открыть', 'Я поручил', 'В начало'],
+    });
+  });
+
+  it('задача приложения: карточку и кнопки даёт оно, решения — первыми', async () => {
+    const { look } = await open(
+      [errand('а'), appTask('укроп'), errand('б', { since: dec(26) })],
+      {
+        page: 1,
+      },
+    );
+
+    expect(look()).toEqual({
+      text: [
+        'Мои задачи · 2 из 3',
+        '',
+        'Полей грядку «укроп»',
+        'Сухо второй день',
+        'Дождя не будет',
+        '',
+        'Участок: южный',
+        'Воды: ведро',
+        'Ждёт: с 24 дек.',
+        '',
+        'Полил — грядка полита',
+        'Грядка — посмотреть её',
+      ].join('\n'),
+      labels: [
+        'Полил',
+        'Грядка',
+        '« Пред.',
+        'След. »',
+        'Я поручил',
+        'В начало',
+      ],
+    });
+  });
+
+  it('задачи других приложений не видны и не в счёте', async () => {
+    const { look } = await open([
+      appTask('чужая', { name: 'school' }),
+      errand('своя'),
+    ]);
+
+    expect(look().text).toContain('1 из 1\n\nсвоя');
+  });
+
+  it('карточки вида нет — название и день, без кнопок вида', async () => {
+    const { look } = await open([appTask('анкета', { kind: 'garden.form' })]);
+
+    expect(look()).toEqual({
+      text: 'Мои задачи · 1 из 1\n\nанкета\nЖдёт: с 24 дек.',
+      labels: ['Я поручил', 'В начало'],
+    });
+  });
+
+  it('карточке нечего решать — задачи нет ни на экране, ни в счёте', async () => {
+    const { look } = await open([appTask('сделано'), errand('живая')]);
+    const only = await open([appTask('сделано')]);
+
+    expect(look().text).toContain('1 из 1\n\nживая');
+    expect(only.look().text).toContain('Ничего не ждёт.');
+  });
+
+  it('дольше ждущие первыми: у задачи приложения — его день', async () => {
+    const { shown } = await open([
+      errand('позже', { since: dec(22) }),
+      appTask('раньше', { since: dec(1) }),
+    ]);
+
+    expect(JSON.stringify(shown.view().data)).toContain('раньше');
+  });
+
+  it('открывается по id задачи и по виду с ключом', async () => {
+    const tasks = [errand('а'), appTask('укроп'), appTask('редис')];
+    const byId = await open(tasks, { task: id('укроп') });
+    const byKey = await open(tasks, { kind: 'garden.water', key: 'редис' });
+    const gone = await open(tasks, { task: id('нет такой') });
+
+    expect(byId.look().text).toContain('«укроп»');
+    expect(byKey.look().text).toContain('«редис»');
+    expect(gone.look().text).toContain('1 из 3');
+  });
+
+  it('ключ бывает и у другого вида: открыта задача названного', async () => {
+    const tasks = [
+      appTask('другая', { kind: 'garden.form', key: 'общий', since: dec(1) }),
+      appTask('редис', { key: 'общий' }),
+    ];
+    const { look } = await open(tasks, { kind: 'garden.water', key: 'общий' });
+
+    expect(look().text).toContain('2 из 2');
+  });
+
+  it('названная задача важнее страницы', async () => {
+    const tasks = [errand('а'), errand('б'), errand('в')];
+    const { look } = await open(tasks, { task: id('а'), page: 2 });
+
+    expect(look().text).toContain('1 из 3');
+  });
+
+  it('страница за концом — последняя', async () => {
+    const { look } = await open([errand('а'), errand('б')], { page: 9 });
+
+    expect(look().text).toContain('2 из 2');
+  });
+
+  it('длинный список: 20 карточек за раз, остальное названо', async () => {
+    const tasks = Array.from({ length: 30 }, (_, i) =>
+      errand(`№${i}`, { since: dec(1) + i }),
+    );
+    const { look } = await open(tasks);
+    const far = await open(tasks, { task: id('№27') });
+
+    expect(look().text).toContain('1 из 20');
+    expect(look().text).toContain(
+      'Это первые 20: остальные появятся, когда разберёшь эти.',
+    );
+    expect(far.look().text).toContain('21 из 21\n\n№27');
+  });
+
+  it('открыта последняя из длинного списка — пропущенные всё равно названы', async () => {
+    const tasks = Array.from({ length: 22 }, (_, i) =>
+      errand(`№${i}`, { since: dec(1) + i }),
+    );
+    const last = await open(tasks, { task: id('№21') });
+    const only = await open(tasks.slice(0, 21), { task: id('№20') });
+
+    expect(last.look().text).toContain('Это первые');
+    expect(only.look().text).not.toContain('Это первые');
+  });
+
+  it('первые 20 уже решены — видны следующие, а не «ничего не ждёт»', async () => {
+    const solved = Array.from({ length: 20 }, (_, i) =>
+      appTask(`сделано ${i}`, { since: dec(1) + i }),
+    );
+    const { look } = await open([...solved, errand('живая')]);
+
+    expect(look().text).toContain('1 из 1\n\nживая');
+    expect(look().text).not.toContain('Это первые');
+  });
+
+  it('карточка знает, когда задача потеряет смысл', async () => {
+    const { shown } = await open([appTask('укроп', { expiresAt: dec(31) })]);
+
+    expect(shown.view().data).toMatchObject({
+      card: { case: { given: { expiresAt: dec(31) } } },
+    });
+  });
+
+  it('ровно 20 — о продолжении ни слова', async () => {
+    const tasks = Array.from({ length: 20 }, (_, i) => errand(`№${i}`));
+
+    expect((await open(tasks)).look().text).not.toContain('Это первые');
+  });
+
+  it('пусто', async () => {
+    const { look } = await open([]);
+
+    expect(look()).toEqual({
+      text: 'Мои задачи\n\nНичего не ждёт. Когда появится задача, она будет здесь.',
+      labels: ['Я поручил', 'В начало'],
+    });
+  });
+
+  it('polis не ответил — сказано словами, есть «Повторить»', async () => {
+    const garden = new Garden();
+    garden.kit.ucs.answer(ExternalListPersonTasksUcDef, down());
+    const { look } = await garden.open(at({}));
+
+    expect(look().text).toContain(
+      'Задачи временно недоступны. Попробуй чуть позже.',
+    );
+    expect(look().labels).toEqual(['Повторить', 'В начало']);
+  });
+
+  it('polis замолчал на открытой карточке — решение приложения исполнено', async () => {
+    const { garden, act, look } = await open([appTask('укроп')]);
+    garden.kit.ucs
+      .answer(ExternalListPersonTasksUcDef, down())
+      .answer(ExternalAcceptStageUcDef, ok({ becameCurrent: undefined }));
+
+    const outcome = await act('waterTask.accept');
+
+    expect(outcome.kind).toBe('stayed');
+    expect(garden.kit.ucs.names()).toContain('acceptStage');
+    expect(look().text).toContain('временно недоступны');
+  });
+
+  it('кнопки ведут на соседние задачи и на поручение', async () => {
+    const { act } = await open([errand('а'), offered('б'), errand('в')], {
+      page: 1,
+    });
+
+    expect(await act('next')).toMatchObject({
+      address: json(at({ page: 2 })),
+    });
+    expect(await act('previous')).toMatchObject({
+      address: json(at({ page: 0 })),
+    });
+    expect(await act('open')).toMatchObject({
+      address: json(TaskScreenDef.at({ taskId: id('б') })),
+    });
+  });
+});

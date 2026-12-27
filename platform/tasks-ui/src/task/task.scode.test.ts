@@ -1,0 +1,289 @@
+import { describe, expect, it } from 'bun:test';
+import { PolisErrors } from '@polis/domain/polis/contract';
+import {
+  ExternalCancelTaskUcDef,
+  ExternalCompleteTaskUcDef,
+  ExternalDeclineTaskUcDef,
+  ExternalGetTaskUcDef,
+  ExternalTakeTaskUcDef,
+  TaskErrors,
+} from '@polis/domain/projects/contract';
+import { ok } from 'dmg-core';
+import { TaskScreenDef } from '../index';
+import {
+  appTask,
+  dec,
+  down,
+  errand,
+  Garden,
+  IVAN,
+  id,
+  offered,
+  PETR,
+  person,
+  refusal,
+  said,
+  type Task,
+  VERA,
+} from '../tasks-ui.fixture';
+
+const open = async (task: Task, me = IVAN) => {
+  const garden = new Garden(me);
+  garden.kit.ucs.answer(ExternalGetTaskUcDef, ok(task));
+  const screen = await garden.open(TaskScreenDef.at({ taskId: task.taskId }));
+  return { garden, ...screen };
+};
+
+const buttons = async (task: Task, me = IVAN) =>
+  (await open(task, me))
+    .look()
+    .labels.filter((label: string) => label !== 'В начало');
+
+describe('поручение', () => {
+  it('всё о задаче словами', async () => {
+    const { look } = await open(
+      errand('Позвонить нотариусу', {
+        due: '2026-12-30',
+        goal: { projectId: id('goal'), name: 'Ремонт' },
+      }),
+      VERA,
+    );
+
+    expect(look()).toEqual({
+      text: [
+        'Позвонить нотариусу',
+        'В работе',
+        '',
+        'От кого: ты',
+        'Делает: Иван',
+        'Где: Бюро · цель «Ремонт»',
+        'Срок: 30 дек.',
+      ].join('\n'),
+      labels: ['Отменить', 'В начало'],
+    });
+  });
+
+  it('список: кому предложена и кто отказался', async () => {
+    const { look } = await open(
+      offered('Купить краску', {
+        people: [
+          { person: IVAN, left: false },
+          { person: PETR, left: false, declinedAt: dec(21) },
+        ],
+      }),
+    );
+
+    expect(look().text).toContain('Ждёт, кто возьмёт');
+    expect(look().text).toContain('Предложено: ты, Пётр (не берётся)');
+  });
+
+  it('делать некому, исполнитель ушёл', async () => {
+    const { look } = await open(
+      errand('а', {
+        vacant: true,
+        assignee: { person: PETR, how: 'taken', at: dec(20), left: true },
+      }),
+      VERA,
+    );
+
+    expect(look().text).toContain('Делает: Пётр (уже не здесь)');
+    expect(look().text).toContain('Делать некому.');
+  });
+
+  it('кнопки — по роли', async () => {
+    expect(await buttons(errand('а'))).toEqual(['Выполнено', 'Отказаться']);
+    expect(await buttons(errand('а'), PETR)).toEqual([]);
+    expect(await buttons(errand('а'), VERA)).toEqual(['Отменить']);
+    expect(await buttons(offered('б'))).toEqual(['Беру', 'Отказаться']);
+    expect(await buttons(offered('б'), VERA)).toEqual(['Отменить']);
+  });
+
+  it('закрытая — и исполнителю кнопок нет', async () => {
+    const task = errand('а', { state: 'done', closed: { at: dec(28) } });
+
+    expect(await buttons(task)).toEqual([]);
+  });
+
+  it('отказался — ни «Беру», ни «Отказаться»; взял другой — тоже', async () => {
+    const declined = offered('б', {
+      people: [
+        { person: IVAN, left: false, declinedAt: dec(21) },
+        { person: PETR, left: false },
+      ],
+    });
+    const taken = offered('б', {
+      state: 'active',
+      assignee: { person: PETR, how: 'taken', at: dec(21), left: false },
+    });
+
+    expect(await buttons(declined)).toEqual([]);
+    expect(await buttons(taken)).toEqual([]);
+  });
+
+  it.each([
+    ['done', 'Выполнена'],
+    ['declined', 'Отказались'],
+    ['cancelled', 'Отменена'],
+    ['expired', 'Истекла'],
+    ['became', 'Стала целью'],
+    ['paused', 'Закрыта'],
+  ])('закрыта исходом %s — «%s», кнопок нет', async (state, words) => {
+    const { look } = await open(
+      errand('а', {
+        state,
+        closed: { at: dec(28), by: IVAN, reason: said('уехал') },
+      }),
+      VERA,
+    );
+
+    expect(look().text).toContain(`а\n${words}\n`);
+    expect(look().text).toContain('Закрыта: 28 дек., Иван');
+    expect(look().text).toContain('Причина: уехал');
+    expect(look().labels).toEqual(['В начало']);
+  });
+
+  it('имени нет — так и сказано, id не показан', async () => {
+    const { personId } = person('без имени');
+    const { look } = await open(errand('а', { author: { personId } }));
+
+    expect(look().text).toContain('От кого: имя неизвестно');
+    expect(look().text).not.toContain(personId);
+  });
+
+  it('длинная причина обрезана: сообщение влезает в Телеграм', async () => {
+    const reason = 'ю'.repeat(4000);
+    const { look } = await open(
+      errand('а', {
+        state: 'cancelled',
+        closed: { at: dec(28), reason: said(reason) },
+      }),
+    );
+
+    expect(look().text.length).toBeLessThan(1500);
+    expect(look().text).toContain('…');
+  });
+
+  it('взять — без вопросов', async () => {
+    const { garden, act } = await open(offered('б'));
+    garden.kit.ucs.answer(ExternalTakeTaskUcDef, ok({}));
+
+    expect(await act('take')).toMatchObject({ kind: 'stayed' });
+    expect(
+      garden.kit.ucs.calls.find(({ uc }) => uc === 'takeTask'),
+    ).toMatchObject({
+      input: { taskId: id('б') },
+    });
+  });
+
+  it('выполнить — сначала предупреждение', async () => {
+    const { garden, act } = await open(errand('а'));
+    garden.kit.ucs.answer(ExternalCompleteTaskUcDef, ok({}));
+
+    expect(await act('complete', {}, false)).toEqual({
+      kind: 'confirm',
+      label: 'Задача выполнена?',
+      description: 'Она закроется, открыть её снова нельзя.',
+    });
+    expect(await act('complete')).toMatchObject({ kind: 'stayed' });
+  });
+
+  it('отказаться и отменить — с причиной', async () => {
+    const mine = await open(errand('а'));
+    mine.garden.kit.ucs.answer(ExternalDeclineTaskUcDef, ok({}));
+    const given = await open(errand('а'), VERA);
+    given.garden.kit.ucs.answer(ExternalCancelTaskUcDef, ok({}));
+
+    expect((await mine.act('decline', {})).kind).toBe('rejected');
+    await mine.act('decline', { reason: 'уехал' });
+    await given.act('cancel', { reason: 'не нужно' });
+
+    expect(mine.garden.kit.ucs.calls.at(-2)).toMatchObject({
+      uc: 'declineTask',
+      input: { taskId: id('а'), reason: 'уехал' },
+    });
+    expect(given.garden.kit.ucs.calls.at(-2)).toMatchObject({
+      uc: 'cancelTask',
+      input: { taskId: id('а'), reason: 'не нужно' },
+    });
+  });
+
+  it.each([
+    [
+      'закрыли',
+      TaskErrors.CLOSED.make({ state: 'done' }),
+      'Задачу уже закрыли.',
+    ],
+    [
+      'взял другой',
+      TaskErrors.TAKEN.make({ assigneeId: PETR.personId }),
+      'Задачу уже делают.',
+    ],
+    [
+      'уже отказался',
+      TaskErrors.ALREADY_DECLINED.make(),
+      'От этой задачи уже был отказ.',
+    ],
+    [
+      'другое приложение',
+      PolisErrors.OWNER_APP_OTHER.make({ ownerApp: 'school' }),
+      'Эту задачу ведут в другом приложении.',
+    ],
+  ])('опередили — %s: сказано, экран свежий', async (_, error, words) => {
+    const { garden, act } = await open(offered('б'));
+    garden.kit.ucs.answer(ExternalTakeTaskUcDef, refusal(error));
+
+    const outcome = await act('take');
+
+    expect(outcome).toMatchObject({ kind: 'stayed' });
+    expect(JSON.stringify(outcome)).toContain(words);
+    expect(garden.kit.ucs.names().at(-1)).toBe('getTask');
+  });
+
+  it('polis молчит и на действии — «временно недоступны»', async () => {
+    const { garden, act, look } = await open(offered('б'));
+    garden.kit.ucs
+      .answer(ExternalTakeTaskUcDef, down())
+      .answer(ExternalGetTaskUcDef, down());
+
+    await act('take');
+
+    expect(look().text).toContain('временно недоступны');
+  });
+
+  it('задачи нет', async () => {
+    const garden = new Garden();
+    const taskId = id('нет');
+    garden.kit.ucs.answer(
+      ExternalGetTaskUcDef,
+      refusal(TaskErrors.NOT_FOUND.make({ taskId })),
+    );
+    const { look } = await garden.open(TaskScreenDef.at({ taskId }));
+
+    expect(look().text).toContain('Такой задачи нет.');
+  });
+
+  it('задачу приложения люди не закрывают: кнопок нет', async () => {
+    const { look } = await open(appTask('укроп'));
+
+    expect(look().labels).toEqual(['В начало']);
+    expect(look().text).toContain('укроп\nОткрыта');
+  });
+
+  it('предложено больше чем двадцати — остальные числом', async () => {
+    const people = Array.from({ length: 21 }, (_, i) => ({
+      person: person(`№${i}`),
+      left: false,
+    }));
+    const all = await open(offered('б', { people }));
+    const fits = await open(offered('б', { people: people.slice(1) }));
+
+    expect(all.look().text).toContain('№19 и ещё 1');
+    expect(fits.look().text).not.toContain('и ещё');
+  });
+
+  it('списка нет — о нём ни слова', async () => {
+    const { people: _, ...bare } = offered('б');
+
+    expect((await open(bare)).look().text).not.toContain('Предложено');
+  });
+});

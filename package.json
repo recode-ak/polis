@@ -11,11 +11,18 @@
     "@polis/be-labor": "file:./backend/labor",
     "@polis/be-history": "file:./backend/history",
     "@polis/be-apps": "file:./backend/apps",
+    "@polis/tasks-ui": "file:./platform/tasks-ui",
     "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.2"
   },
   "peerDependencies": {
     "dmg-core": ">=0.34.0",
+    "dmg-ui": ">=0.63.0",
     "valibot": "^1.5.0"
+  },
+  "peerDependenciesMeta": {
+    "dmg-ui": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "dmg-core": "git+ssh://git@github.com/recode-ak/dmg-core.git#v0.34.0",
@@ -39,6 +46,7 @@
     "./labor": "./connect/src/labor.ts",
     "./history": "./connect/src/history.ts",
     "./apps": "./connect/src/apps.ts",
+    "./tasks-ui": "./connect/src/tasks-ui.ts",
     "./connect": "./connect/src/index.ts"
   },
   "files": [
@@ -53,6 +61,8 @@
     "platform/domain/src/history",
     "platform/domain/src/apps",
     "platform/domain/package.json",
+    "platform/tasks-ui/src",
+    "platform/tasks-ui/package.json",
     "backend/app/src",
     "backend/app/package.json",
     "backend/polis/src",
@@ -74,6 +84,7 @@
     "docs/guides/connect-past.md",
     "docs/guides/connect-projects.md",
     "docs/guides/connect-repeat.md",
+    "docs/guides/connect-screens.md",
     "docs/guides/connect-tasks.md",
     "CHANGELOG.md",
     "!**/*.test.ts",
