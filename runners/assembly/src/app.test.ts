@@ -342,6 +342,8 @@ describe('App: путь людей в компании', () => {
       polisId,
       name: 'u7-dev',
       kind: 'company',
+      departments: [],
+      companies: [],
       inside: [],
       description: { text: 'Живём как полис', since: T0 },
       since: T0,

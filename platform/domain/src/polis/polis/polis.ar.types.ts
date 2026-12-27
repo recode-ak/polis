@@ -185,6 +185,15 @@ export type PolisDetails = PolisHeading & {
   readonly members: readonly PolisMember[];
 };
 
+/** Кто стоит прямо в полисе: кого он внутрь не берёт, того списка и нет. */
+export type PolisLists = {
+  readonly departments?: PolisListed[];
+  readonly companies?: PolisListed[];
+};
+
+/** Вложенный полис в списке — под нынешним именем. */
+export type PolisListed = { readonly polisId: string; readonly name: string };
+
 /** Полис внутри другого; руководителя и членов нет — о людях не спрашивали. */
 export type PolisInside = {
   readonly polisId: string;

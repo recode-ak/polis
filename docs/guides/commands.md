@@ -25,7 +25,7 @@
 export APP_DATA_DIR=$(mktemp -d)   # сюда же — users.json
 P="bun runners/cli/src/main.ts"; U=5e3d1c2b-7a6f-4e8d-b9c0-a1f2e3d4c5b6
 $P call polis.registerPolis --user $U --input "{\"name\":\"u7-dev\",\"leaderId\":\"$U\",\"basis\":\"делаем приложения\"}"   # ответ — polisId
-$P call polis.foundPolis --user $U --input "{\"parentId\":\"<polisId>\",\"kind\":\"project\",\"name\":\"Школа\",\"leaderId\":\"$U\",\"basis\":\"учим людей\"}"   # внутри; department и company — только в компании
+$P call polis.foundPolis --user $U --input "{\"parentId\":\"<polisId>\",\"kind\":\"project\",\"name\":\"Школа\",\"leaderId\":\"$U\",\"basis\":\"учим людей\"}"   # внутри; department — в компании или department, company — только в компании
 $P call polis.setOwnerApp --user $U --input '{"polisId":"<polisId>","ownerApp":"u7-dev","basis":"ведём там"}'   # имена — apps.listApps
 $P call polis.listPolises
 $P call polis.getPolis --input '{"name":"u7-dev"}'   # с людьми вложенных компаний — "nested":true

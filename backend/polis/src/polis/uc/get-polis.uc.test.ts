@@ -37,6 +37,8 @@ describe('GetPolisUc', () => {
       polisId: POLIS,
       name: 'u7-dev',
       kind: 'company',
+      departments: [],
+      companies: [],
       inside: [],
       description: { text: 'Приложения', since: T0 },
       since: T0,
@@ -234,6 +236,37 @@ describe('GetPolisUc', () => {
       const polis = expectOk(await get({ polisId: POLIS }));
       expect(polis.leader).toEqual(nurbolat);
       expect(polis.inside[0]?.leader).toEqual(vera);
+    });
+
+    it('списки — id и имя стоящих прямо здесь; с nested те же', async () => {
+      const listed = (name: string) => ({ polisId: testUuid(name), name });
+      const lists = {
+        departments: [listed('отдел')],
+        companies: [listed('дочерняя')],
+      };
+      for (const nested of [false, true]) {
+        const polis = expectOk(await get({ polisId: POLIS, nested }));
+        expect(polis).toMatchObject(lists);
+      }
+    });
+
+    it('у подразделения нет companies, у проекта — обоих; подразделение в подразделении — и в списке, и в inside с людьми', async () => {
+      const parent = { polisId: testUuid('отдел'), name: 'отдел' };
+      stand.seedInside('макеты', 'department', parent);
+
+      const design = expectOk(await get({ polisId: parent.polisId }));
+      expect(design.departments).toEqual([
+        { polisId: testUuid('макеты'), name: 'макеты' },
+      ]);
+      expect(design).not.toHaveProperty('companies');
+      expect(shown(design)).toEqual([
+        ['группа', [nurbolat]],
+        ['макеты', [nurbolat]],
+      ]);
+
+      const team = expectOk(await get({ polisId: testUuid('группа') }));
+      expect(team).not.toHaveProperty('departments');
+      expect(team).not.toHaveProperty('companies');
     });
 
     it('nested: false — то же, что не назвать; не флаг — отказ', async () => {

@@ -98,6 +98,62 @@ describe('polis({ url, app }) — живой сервис', () => {
     expect(await answers(memory)).toStrictEqual(served);
   });
 
+  it('списки вложенных: по сети и в памяти — одно и то же', async () => {
+    const found = async (kind: string, name: string, parentId = polisId) => {
+      const input = { parentId, kind, name, leaderId: ANNA, basis: 'Пример' };
+      const res = await service.act(ANNA, 'foundPolis', input);
+      return (res as { polisId: string }).polisId;
+    };
+    const officeId = await found('department', 'Бухгалтерия');
+    const deskId = await found('department', 'Касса', officeId);
+    const bakeryId = await found('company', 'Пекарня');
+    const teamId = await found('project', 'Заказ');
+
+    const leader = { personId: ANNA, name: 'Анна' };
+    const place = { leader, parentId: polisId };
+    const memory = consumer({
+      companies: [
+        {
+          ...{ polisId, name: 'Мастерская', description: 'Чиним мебель' },
+          ...{ ownerApp: 'open-school', leader },
+        },
+        {
+          ...{ ...place, polisId: officeId, name: 'Бухгалтерия' },
+          kind: 'department',
+        },
+        {
+          ...{ leader, parentId: officeId, polisId: deskId, name: 'Касса' },
+          kind: 'department',
+        },
+        { ...place, polisId: bakeryId, name: 'Пекарня', kind: 'company' },
+        { ...place, polisId: teamId, name: 'Заказ', kind: 'project' },
+      ],
+    });
+    const answers = async (app: typeof memory) => [
+      expectOk(await app.polis({ polisId })),
+      expectOk(await app.polis({ polisId: officeId })),
+      expectOk(await app.polis({ polisId: teamId })),
+    ];
+
+    const served = await answers(live());
+    const lists = served.map(({ departments, companies }) => ({
+      departments,
+      companies,
+    }));
+    expect(lists).toEqual([
+      {
+        departments: [{ polisId: officeId, name: 'Бухгалтерия' }],
+        companies: [{ polisId: bakeryId, name: 'Пекарня' }],
+      },
+      {
+        departments: [{ polisId: deskId, name: 'Касса' }],
+        companies: undefined,
+      },
+      { departments: undefined, companies: undefined },
+    ]);
+    expect(await answers(memory)).toStrictEqual(served);
+  });
+
   it('запись от имени приложения: в ответе app, а не by; слова её человеку не исправить', async () => {
     const path = `${dir().path}/events.json`;
     const about = { personId: BORIS, voice: false, basis: '30 дней занятий' };

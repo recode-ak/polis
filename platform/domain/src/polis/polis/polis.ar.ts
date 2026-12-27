@@ -37,7 +37,7 @@ import type {
 } from './polis.ar.types';
 import { PolisErrors } from './polis.errors';
 import { PolisEvents } from './polis.events';
-import { type PolisKind, PolisState } from './polis.state';
+import { KINDS_INSIDE, type PolisKind, PolisState } from './polis.state';
 
 export const PolisArDef = AggregateDef.define({
   name: 'polis',
@@ -226,6 +226,11 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   /** Прежняя запись вида не называет: она — компания. */
   get kind(): PolisKind {
     return this.state.kind ?? 'company';
+  }
+
+  /** Бывает ли внутри полис такого вида. */
+  takesInside(kind: PolisKind): boolean {
+    return KINDS_INSIDE[this.kind].includes(kind);
   }
 
   /** Внутри кого стоит; нет — стоит сам. */

@@ -36,6 +36,8 @@ describe('polis({ companies }) — компания в памяти', () => {
       polisId: POLIS,
       name: 'Мастерская',
       kind: 'company',
+      departments: [],
+      companies: [],
       inside: [],
       since: TEST_NOW,
       leader: { personId: ANNA, name: 'Анна' },

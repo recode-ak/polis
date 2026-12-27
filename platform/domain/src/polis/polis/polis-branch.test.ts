@@ -123,3 +123,55 @@ describe('PolisBranch.inside', () => {
     expect(inside('школа')).toEqual([]);
   });
 });
+
+describe('PolisBranch.lists', () => {
+  // Порядок хранилища и здесь не по дню.
+  const kinds = [
+    polis('корень', 0),
+    polis('цех', 9, 'department'),
+    polis('дочерняя', 8, 'company'),
+    polis('школа', 7, 'project'),
+    polis('бухгалтерия', 6, 'department'),
+    polis('пекарня', 5, 'company'),
+    polis('касса', 4, 'department', 'бухгалтерия'),
+    polis('архив', 3, 'department', 'касса'),
+    polis('отдел дочерней', 2, 'department', 'дочерняя'),
+    polis('внучатая', 1, 'company', 'дочерняя'),
+  ];
+  const lists = (name: string, all = kinds) => {
+    const parent = all.find(({ uuid }) => uuid === testUuid(name));
+    if (!parent) throw new Error(`нет полиса «${name}»`);
+    return new PolisBranch(all).lists(parent);
+  };
+  const seen = (name: string) => ({ polisId: testUuid(name), name });
+
+  it('компания — подразделения и компании прямо в ней, по дню; проекта и тех, кто глубже, нет', () => {
+    expect(lists('корень')).toStrictEqual({
+      departments: [seen('бухгалтерия'), seen('цех')],
+      companies: [seen('пекарня'), seen('дочерняя')],
+    });
+  });
+
+  it('подразделение — только подразделения, поля companies нет', () => {
+    expect(lists('бухгалтерия')).toStrictEqual({
+      departments: [seen('касса')],
+    });
+    expect(lists('архив')).toStrictEqual({ departments: [] });
+  });
+
+  it('проект — ни одного списка', () => {
+    expect(lists('школа')).toStrictEqual({});
+  });
+
+  it('компания без вложенных — списки пустые', () => {
+    expect(lists('пекарня')).toStrictEqual({ departments: [], companies: [] });
+  });
+
+  it('имя — нынешнее', () => {
+    const [root, inner] = [polis('корень', 0), polis('цех', 1, 'department')];
+    expectOk(inner.rename('Мастерская', VERA, 2));
+    expect(lists('корень', [inner, root]).departments).toEqual([
+      { polisId: testUuid('цех'), name: 'Мастерская' },
+    ]);
+  });
+});
