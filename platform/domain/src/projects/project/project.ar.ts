@@ -173,7 +173,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     const created = {
       ...nextRecord(state, by, at),
       ...content,
-      ...(fromTask && { fromTask }),
+      fromTask,
     };
     return ok(new ProjectAr(state, [ProjectEvents.created.make(created)]));
   }
@@ -350,10 +350,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       if (!open.ok) return open;
       const { acceptorId } = draft;
       const place = draft.current;
-      const was = {
-        managerId: managerOf(draft),
-        ...(place && { current: place }),
-      };
+      const was = { managerId: managerOf(draft), current: place };
       draft.ownPolisId = ownPolis.polisId;
       draft.managerId = undefined;
       draft.current = undefined;

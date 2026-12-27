@@ -84,7 +84,7 @@ export class TurnIntoGoalUc extends UseCaseFromDef<
     const goal = ProjectAr.create(
       {
         ...{ uuid: projectId, polisId: task.polisId, name, result, managerId },
-        ...(term && { due: term }),
+        due: term,
         current: true,
         fromTask: { taskId, text: task.text },
       },
