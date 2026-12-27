@@ -8,6 +8,7 @@ import { AddStageUc } from './project/uc/add-stage.uc';
 import { AssignAcceptorUc } from './project/uc/assign-acceptor.uc';
 import { AssignManagerUc } from './project/uc/assign-manager.uc';
 import { CancelProjectUc } from './project/uc/cancel-project.uc';
+import { ChangePolisKindUc } from './project/uc/change-polis-kind.uc';
 import { ChangeProjectUc } from './project/uc/change-project.uc';
 import { ChangeStageUc } from './project/uc/change-stage.uc';
 import { CompleteProjectUc } from './project/uc/complete-project.uc';
@@ -42,6 +43,7 @@ export const projectsMap = {
     assignManager: AssignManagerUc,
     assignAcceptor: AssignAcceptorUc,
     giveOwnPolis: GiveOwnPolisUc,
+    changePolisKind: ChangePolisKindUc,
     transferProject: TransferProjectUc,
     completeProject: CompleteProjectUc,
     stopProject: StopProjectUc,

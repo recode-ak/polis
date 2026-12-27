@@ -45,7 +45,10 @@ export class GetProjectUc extends UseCaseFromDef<
     trace: Trace,
   ) {
     const { polisId } = project;
-    const polis = await this.call(GetPolisUcDef, { polisId }, caller, trace);
+    // `nested`: свой полис дела мог стать компанией, а кто ведёт вложенную, без
+    // него не говорят.
+    const input = { polisId, nested: true };
+    const polis = await this.call(GetPolisUcDef, input, caller, trace);
     if (!polis.ok) return polis;
     const userIds = [...project.peopleIds()];
     const res = await this.call(GetUsersByIdsUcDef, { userIds }, caller, trace);

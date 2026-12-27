@@ -266,6 +266,25 @@ export const PolisEvents = EventDef.define('polis.polis', {
       }),
     }),
   },
+  kindChanged: {
+    label: 'Сменился вид',
+    description:
+      'Полис стал другого вида: проект — подразделением или компанией, подразделение — проектом или компанией. Люди, голоса, хозяин и всё, что внутри, как были. Был проектом — с этим днём закрыто и дело, чей это полис; стал проектом — дело заведено, под своим id. Автор — кто перевёл.',
+    payload: v.object({
+      ...RecordFields,
+      polisKind: v.pipe(
+        PolisKindText,
+        v.description('Новый вид — department, company или project'),
+      ),
+      basis: PolisFields.basis,
+      was: was({
+        polisKind: v.pipe(
+          PolisKindText,
+          v.description('Прежний вид — project или department'),
+        ),
+      }),
+    }),
+  },
   closed: {
     label: 'Полис закрыт',
     description:

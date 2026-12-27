@@ -29,6 +29,7 @@ import { RenamePolisUc } from './polis/uc/rename-polis.uc';
 import { RevokeVoiceUc } from './polis/uc/revoke-voice.uc';
 import { SetOutcomeUc } from './polis/uc/set-outcome.uc';
 import { SetOwnerAppUc } from './polis/uc/set-owner-app.uc';
+import { SetPolisKindUc } from './polis/uc/set-polis-kind.uc';
 import { SetVoicePathUc } from './polis/uc/set-voice-path.uc';
 // gen:defs:imports
 
@@ -69,6 +70,7 @@ export const polisMap = {
     getPolis: GetPolisUc,
     getParticipants: GetParticipantsUc,
     closePolis: ClosePolisUc,
+    setPolisKind: SetPolisKindUc,
     // gen:defs:useCases
   },
   reactions: {

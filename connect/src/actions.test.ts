@@ -236,6 +236,26 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
     const own = { projectId: shed, ownPolisId: testUuid('team'), reason };
     await go([[ANNA, 'projects.giveOwnPolis', own]]);
     await go(participation(polisId));
+    const [ward, care] = [testUuid('ward'), testUuid('care')];
+    const place = { parentId: polisId, polisId: ward, kind: 'project' };
+    const work = { polisId, projectId: care, ownPolisId: ward };
+    await go([
+      [
+        ANNA,
+        'polis.foundPolis',
+        { ...place, name: 'Уход', leaderId: ANNA, basis },
+      ],
+      [
+        ANNA,
+        'projects.createProject',
+        { ...work, name: 'Уход', result: 'Чинят по записи' },
+      ],
+      [
+        ANNA,
+        'projects.changePolisKind',
+        { polisId: ward, kind: 'company', basis },
+      ],
+    ]);
 
     expect([...new Set(taken)].sort()).toEqual(ACTIONS);
     const history = expectOk(await app.history(polisId));
@@ -341,7 +361,19 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
         closed: { words: { text: 'Ответили 12' } },
       },
       { projectId: shed, ownPolisId: testUuid('team'), state: 'open' },
+      {
+        ...{ projectId: care, ownPolisId: ward, state: 'stopped' },
+        ...{ manager: { personId: ANNA }, closed: { became: 'company' } },
+      },
     ]);
+    const became = expectOk(await app.history(ward)).records.at(-1);
+    expect(became).toMatchObject({
+      ...{ kind: 'kindChanged', polisKind: 'company', by: { personId: ANNA } },
+      ...{ basis: { text: basis }, was: { polisKind: 'project' } },
+    });
+    expect(await last(care)).toMatchObject({
+      ...{ kind: 'stopped', became: 'company', reason: { text: basis } },
+    });
     const again = { projectId: twin, reason };
     const res = await app[how]('projects', 'cancelProject', again, ANNA);
     const { payload } = expectErr(
@@ -521,13 +553,14 @@ describe('действия приложения', () => {
     ['живой сервис', onService],
     ['в памяти', inMemory],
   ])(
-    '%s: зарегистрировать или закрыть компанию, назвать хозяина и спросить открытые проекты нельзя',
+    '%s: зарегистрировать или закрыть компанию, назвать хозяина, сменить вид мимо «Проектов» и спросить открытые проекты нельзя',
     async (_, open) => {
       const { app } = await open();
       for (const [module, uc, input] of [
         ['polis', 'registerPolis', { name: 'Чужая' }],
         ['polis', 'setOwnerApp', { ownerApp: 'u7-dev' }],
         ['polis', 'closePolis', { polisId: testUuid('polis'), basis }],
+        ['polis', 'setPolisKind', { kind: 'company', basis }],
         ['projects', 'listOpenProjects', {}],
       ] as const) {
         const res = await app.ask(module, uc, input, ANNA);

@@ -40,7 +40,8 @@ const project = expectOk(
   ),
 );
 
-const { canAccept, canManage, canOrganize, canTransfer } = ProjectPolicy.rules;
+const { canAccept, canChangeKind, canManage, canOrganize, canTransfer } =
+  ProjectPolicy.rules;
 
 describe('ProjectPolicy.canOrganize', () => {
   it('организатор, и не руководитель, — можно; день 0 — тоже день', () => {
@@ -118,6 +119,38 @@ describe('ProjectPolicy.canTransfer', () => {
       rule: 'canTransfer',
       denyMessage:
         'Передать цель может только организатор обоих полисов: того, где она стоит, и того, куда её передают. Кто организатор, скажет getPolis: пусть передаст тот, кто ведёт оба, или стань организатором второго. Проект со своим полисом не передают никому.',
+    });
+  });
+});
+
+describe('ProjectPolicy.canChangeKind', () => {
+  const SAULE = testUuid('saule');
+  /** Родитель: Марат и Сауле — организаторы, Нурболат и Вера — члены. */
+  const parent = new Company({
+    members: [LEADER, VERA, MARAT, SAULE].map((personId) => ({
+      person: { personId },
+      since: 0,
+      voice: true,
+      ...([MARAT, SAULE].includes(personId) && { organizerSince: 0 }),
+    })),
+  });
+  const ctx = { polis: company(VERA), parent };
+
+  it('организатор обоих — можно', () => {
+    expect(canChangeKind.evaluate({ uuid: MARAT }, ctx)).toEqual(allowed);
+  });
+
+  it.each([
+    ['организатор только полиса', LEADER],
+    ['организатор только родителя', SAULE],
+    ['член обоих', VERA],
+    ['посторонний', OLEG],
+  ])('%s — отказ говорит, кто может и как им стать', (_, uuid) => {
+    expect(canChangeKind.evaluate({ uuid }, ctx)).toMatchObject({
+      allowed: false,
+      rule: 'canChangeKind',
+      denyMessage:
+        'Сменить вид полиса может только организатор обоих: его самого и полиса, в котором он прямо стоит. Кто организатор, скажет getPolis. Организатор родителя входит во внутренний сам, enterPolis; организатора внутреннего в родителе берёт организатор родителя.',
     });
   });
 });

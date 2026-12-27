@@ -24,6 +24,7 @@ import type {
   CreatePolis,
   EndParticipation,
   EnterPolis,
+  KindDecision,
   LeaveParticipation,
   MemberDecision,
   MovedPerson,
@@ -37,7 +38,7 @@ import type {
 } from './polis.ar.types';
 import { PolisErrors } from './polis.errors';
 import { PolisEvents } from './polis.events';
-import { type PolisKind, PolisState } from './polis.state';
+import { KINDS_INSIDE, type PolisKind, PolisState } from './polis.state';
 
 export const PolisArDef = AggregateDef.define({
   name: 'polis',
@@ -228,6 +229,11 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
     return this.state.kind ?? 'company';
   }
 
+  /** Бывает ли внутри полис такого вида. */
+  takesInside(kind: PolisKind): boolean {
+    return KINDS_INSIDE[this.kind].includes(kind);
+  }
+
   /** Внутри кого стоит; нет — стоит сам. */
   get parentId(): string | undefined {
     return this.state.parentId;
@@ -332,6 +338,45 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
       draft.ownerApp = ownerApp;
       const said = nextRecord(draft, by, at);
       emit(PolisEvents.ownerAppSet.make({ ...said, ownerApp, basis, was }));
+      return ok();
+    });
+  }
+
+  /**
+   * Новый вид: проект — подразделением или компанией, подразделение — проектом
+   * или компанией. Новому виду должны подходить и место, и то, что стоит прямо
+   * внутри, — закрытое тоже: оно остаётся там навсегда.
+   */
+  changeKind(
+    { kind, basis, parent, inside }: KindDecision,
+    by: string,
+    at: Timestamp,
+  ): Result<
+    void,
+    ErrorOf<
+      | typeof PolisErrors.CLOSED
+      | typeof PolisErrors.KIND_SAME
+      | typeof PolisErrors.KIND_FINAL
+      | typeof PolisErrors.PLACE_FORBIDDEN
+      | typeof PolisErrors.INSIDE_FORBIDDEN
+    >
+  > {
+    return this.changeOpen(at, (draft, emit) => {
+      const was = { polisKind: this.kind };
+      if (was.polisKind === kind) return PolisErrors.KIND_SAME.err();
+      if (was.polisKind === 'company') return PolisErrors.KIND_FINAL.err();
+      if (!parent.takesInside(kind)) return PolisErrors.PLACE_FORBIDDEN.err();
+      const polises = inside
+        .filter((one) => !KINDS_INSIDE[kind].includes(one.kind))
+        .map(({ polisId, name }) => ({ polisId, name }));
+      if (polises.length > 0) {
+        return PolisErrors.INSIDE_FORBIDDEN.err({ polises });
+      }
+      draft.kind = kind;
+      const said = nextRecord(draft, by, at);
+      emit(
+        PolisEvents.kindChanged.make({ ...said, polisKind: kind, basis, was }),
+      );
       return ok();
     });
   }

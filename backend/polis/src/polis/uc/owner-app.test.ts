@@ -119,11 +119,11 @@ const act = (
   );
 
 describe('полис ведёт названное приложение', () => {
-  it('команды — все, кроме регистрации и закрытия вслед за проектом', () => {
+  it('команды — все, кроме регистрации и тех, что зовут «Проекты»', () => {
     const names = PolisModuleDef.useCases
       .filter(({ type }) => type === 'command')
       .map(({ name }) => String(name));
-    const apart = ['registerPolis', 'closePolis'];
+    const apart = ['registerPolis', 'closePolis', 'setPolisKind'];
     const said = [...apart, ...Object.keys(LED), ...Object.keys(FREE)];
     expect(names.sort()).toEqual(said.sort());
   });

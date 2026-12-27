@@ -77,11 +77,13 @@ const act = (
   );
 
 describe('управляющий полис ведёт названное приложение', () => {
-  it('команды — все, кроме правки своих слов', () => {
+  it('команды — все, кроме правки своих слов и смены вида', () => {
     const names = ProjectsModuleDef.useCases
       .filter(({ type }) => type === 'command')
       .map(({ name }) => String(name));
-    expect(names.sort()).toEqual(['correctWords', ...Object.keys(LED)].sort());
+    expect(names.sort()).toEqual(
+      ['correctWords', 'changePolisKind', ...Object.keys(LED)].sort(),
+    );
   });
 
   it.each(Object.entries(LED))(
@@ -189,6 +191,24 @@ describe('управляющий полис ведёт названное при
     expect(closed()).toEqual([]);
     expectOk(await act('stopProject', input, 'u7-dev'));
     expect(closed()).toHaveLength(1);
+  });
+
+  it('вид меняет хозяин самого полиса: у родителя он другой', async () => {
+    const organizers = [VERA, MARAT];
+    stand.team(VERA, 'project', POLIS, { organizers });
+    const input = { polisId: TEAM, kind: 'department', basis: reason };
+    const res = await act('changePolisKind', input, OWNER);
+    const { payload } = expectErr(res, 'POLIS_OWNER_APP_OTHER');
+    expect(payload).toEqual({ ownerApp: 'u7-dev' });
+    const nobody = new SystemCaller<Identified>({
+      ...{ module: 'lessons', kind: 'job', name: 'endSilent' },
+    });
+    const alone = await act('changePolisKind', input, 'u7-dev', nobody);
+    expectErr(alone, 'ACCESS_DENIED');
+    stand.expectNothingWritten();
+    for (const app of ['u7-dev', 'cli']) {
+      expectOk(await act('changePolisKind', input, app));
+    }
   });
 
   it('его не передают, что бы ни говорил хозяин компании', async () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { ok } from 'dmg-core';
 import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
 import { Acceptors, Company } from './company';
 import { ProjectAr } from './project.ar';
@@ -175,6 +176,43 @@ describe('ProjectRules: свой полис проекта', () => {
   });
 });
 
+describe('ProjectRules: полис сменил вид и снова проект', () => {
+  /** Дело этого полиса, закрытое сменой вида; прежде звалось «Набор». */
+  const past = ProjectAr.restore({ ...owning.snapshot(), name: 'Набор' });
+  expectOk(past.changeDetails({ name: 'Школа' }, VERA, 1));
+  expectOk(past.become('department', 'так', VERA, 2));
+  const others = [project('open-polis'), past];
+
+  it('прежнее дело не держит ни полиса, ни имён — и прошлых', () => {
+    expectOk(ownPolisFree.check({ ownPolisId: TEAM, others }));
+    for (const name of ['Школа', 'Набор']) {
+      expectOk(nameFree.check({ name, ownPolisId: TEAM, others }));
+    }
+  });
+
+  it('остальным его имена заняты: цели и проекту другого полиса', () => {
+    for (const ownPolisId of [undefined, testUuid('shop')]) {
+      const res = nameFree.check({ name: 'Набор', ownPolisId, others });
+      expectErr(res, 'PROJECT_NAME_TAKEN');
+    }
+  });
+
+  it.each([
+    ['открытое', () => ok()],
+    ['остановленное', (one: ProjectAr) => one.stop('так', VERA, 2)],
+    ['отменённое', (one: ProjectAr) => one.cancel('так', VERA, 2)],
+    ['выполненное', (one: ProjectAr) => one.complete(VERA, 2, 'Приняли')],
+  ])('%s дело полиса держит и его, и имя', (_, end) => {
+    const own = ProjectAr.restore(owning.snapshot());
+    expectOk(end(own));
+    const ctx = { ownPolisId: TEAM, others: [past, own] };
+    const busy = expectErr(ownPolisFree.check(ctx), 'PROJECT_OWN_POLIS_BUSY');
+    expect(busy.payload).toEqual({ projectId: own.uuid });
+    const res = nameFree.check({ ...ctx, name: 'Заказ' });
+    expectErr(res, 'PROJECT_NAME_TAKEN');
+  });
+});
+
 describe('ProjectRules.noOwnPolis', () => {
   it('цель — можно; проект со своим полисом — PROJECT_HAS_OWN_POLIS', () => {
     expectOk(noOwnPolis.check({ project: project('open-polis') }));
@@ -255,6 +293,13 @@ describe('ProjectRules.insideClosed', () => {
     const goal = project('Сайт');
     const ctx = { inside: [inside('Школа')], within: [project('Касса')] };
     expectOk(insideClosed.check({ project: goal, ...ctx }));
+  });
+
+  it('дело закрыто — открытое внутри не держит: полис работает дальше', () => {
+    const ended = ProjectAr.restore(owning.snapshot());
+    expectOk(ended.become('department', 'так', VERA, 1));
+    const ctx = { inside: [inside('Поток')], within: [project('Сайт')] };
+    expectOk(insideClosed.check({ project: ended, ...ctx }));
   });
 
   it('полис назван, только если открытого дела у него нет', () => {

@@ -53,12 +53,10 @@ const placeAllowed = DomainRuleDef.define({
   name: 'placeAllowed',
   label: 'Место подходит виду',
   description:
-    'Проект стоит внутри любого полиса, компания и подразделение — только внутри компании.',
+    'Проект стоит внутри любого полиса, подразделение — внутри компании или подразделения, компания — только внутри компании.',
   error: PolisErrors.PLACE_FORBIDDEN,
   check: ({ kind, polis }: PolisPlaceCtx) =>
-    kind !== 'project' && polis.kind !== 'company'
-      ? PolisErrors.PLACE_FORBIDDEN.err()
-      : ok(),
+    polis.takesInside(kind) ? ok() : PolisErrors.PLACE_FORBIDDEN.err(),
 });
 
 /** Внутри кого заводят. */

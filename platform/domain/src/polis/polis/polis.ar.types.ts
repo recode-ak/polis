@@ -43,6 +43,18 @@ export type OwnerAppDecision = {
   readonly basis: string;
 };
 
+/** Кем полис станет, почему, внутри кого стоит и кто стоит прямо в нём. */
+export type KindDecision = {
+  readonly kind: PolisKind;
+  readonly basis: string;
+  readonly parent: { takesInside(kind: PolisKind): boolean };
+  readonly inside: readonly {
+    readonly polisId: string;
+    readonly name: string;
+    readonly kind: PolisKind;
+  }[];
+};
+
 /** Исправление основания: номер записи, её слова сейчас и новые. */
 export type BasisCorrection = {
   readonly record: number;
@@ -184,6 +196,15 @@ export type PolisDetails = PolisHeading & {
   readonly voicePath: PolisEdition | undefined;
   readonly members: readonly PolisMember[];
 };
+
+/** Кто стоит прямо в полисе: кого он внутрь не берёт, того списка и нет. */
+export type PolisLists = {
+  readonly departments?: PolisListed[];
+  readonly companies?: PolisListed[];
+};
+
+/** Вложенный полис в списке — под нынешним именем. */
+export type PolisListed = { readonly polisId: string; readonly name: string };
 
 /** Полис внутри другого; руководителя и членов нет — о людях не спрашивали. */
 export type PolisInside = {

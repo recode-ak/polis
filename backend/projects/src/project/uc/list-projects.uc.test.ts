@@ -232,7 +232,7 @@ describe('ListProjectsUc', () => {
     expect(new Set(asked)).toEqual(new Set([VERA, OLEG, LEADER]));
     expect(stand.users.received).toHaveLength(1);
     expect(stand.polis.received.map(({ input }) => input)).toEqual([
-      { polisId: POLIS },
+      { polisId: POLIS, nested: true },
     ]);
   });
 

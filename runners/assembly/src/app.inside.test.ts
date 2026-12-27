@@ -112,6 +112,32 @@ describe('App: полис внутри полиса', () => {
     expectErr(await act('renamePolis', own, LEADER), 'ACCESS_DENIED');
   });
 
+  it('подразделение в подразделении — в списке своего родителя; в файле родителя его нет', async () => {
+    const place = { kind: 'department', leaderId: VERA, basis: 'своя работа' };
+    const office = { ...place, parentId: gis, name: 'Бухгалтерия' };
+    const officeId = await made('foundPolis', office);
+    // Внутри заводит организатор родителя, а там он — Вера.
+    const desk = { ...place, parentId: officeId, name: 'Касса' };
+    const { polisId: deskId } = expectOk(
+      await act('foundPolis', desk, VERA),
+    ) as { polisId: string };
+
+    const parent = await ask({ polisId: gis });
+    expect(parent).toMatchObject({
+      departments: [{ polisId: officeId, name: 'Бухгалтерия' }],
+      companies: [],
+    });
+    expect(parent.inside.map(({ polisId }) => polisId)).toEqual([
+      officeId,
+      deskId,
+    ]);
+    expect((await ask({ polisId: officeId })).departments).toEqual([
+      { polisId: deskId, name: 'Касса' },
+    ]);
+    const stored = await Bun.file(dir().file('polis.polis.json')).text();
+    expect(stored).not.toMatch(/"(departments|companies)"/);
+  });
+
   it('первая запись — кто, внутри кого и зачем; причину исправляет автор', async () => {
     const school = await made('foundPolis', { parentId: gis, ...SCHOOL });
     const first = {
@@ -198,6 +224,12 @@ describe('App: приложение на прежнем теге', () => {
         ...{ withVoice: 1, withoutVoice: 0 },
       },
     ]);
+  });
+
+  it('нынешний тег читает и прежний сервис: списков в ответе нет — полей нет', async () => {
+    const { departments, companies, ...old } = await ask({ polisId: gis });
+    expect([departments, companies]).toEqual([[], []]);
+    expect(v.parse(GetPolisUcDef.output, old)).toStrictEqual(old);
   });
 
   it('вид, которого тег не знает, не ломает и нынешний', async () => {

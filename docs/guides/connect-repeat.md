@@ -40,6 +40,7 @@
 | `correctBasis`, `correctWords` | автор записи | `POLIS_BASIS_SAME`, `PROJECT_NOTHING_CHANGED` |
 | `createProject` | организатор полиса, где дело встанет | `PROJECT_ID_TAKEN` |
 | `giveOwnPolis` | организатор полиса, где стоит цель | `PROJECT_HAS_OWN_POLIS`, если `ownPolisId` в отказе — твой |
+| `changePolisKind` | организатор полиса и родителя | `POLIS_KIND_SAME`; `projectId` нового дела — в `listProjects` |
 | `assignManager`, `assignAcceptor` | организатор | `PROJECT_NOTHING_CHANGED` |
 | `changeProject`, `changeStage`, `moveStageDue` | организатор или руководитель дела | `PROJECT_NOTHING_CHANGED` |
 | `startStage`, `submitStage` | организатор или руководитель дела | `PROJECT_STAGE_WRONG_STATE` со `state` — `started`, `submitted` |
@@ -47,7 +48,7 @@
 | `acceptStage` | принимающий или организатор | `PROJECT_STAGE_WRONG_STATE` со `state: 'accepted'` |
 | `completeProject` | принимающий или организатор | `PROJECT_CLOSED` со `state: 'completed'` |
 | `cancelProject` | организатор | `PROJECT_CLOSED` со `state: 'stopped'` и `cancelled: true` |
-| `stopProject` | организатор | `PROJECT_CLOSED` со `state: 'stopped'` без `cancelled` |
+| `stopProject` | организатор | `PROJECT_CLOSED` со `state: 'stopped'` без `cancelled` и `became` |
 
 **Вслепую не повторяй** `addStage` и `returnStage`: сначала `getProject`. Повтор `addStage` заведёт вторую стадию, а повтор `returnStage` вернёт и новую сдачу.
 
@@ -61,7 +62,7 @@
   - `POLIS_ALREADY_PARTICIPANT` при своём `periodId` — открыт другой период, например прежний уход не дошёл: сначала закончи его;
   - `POLIS_NOT_PARTICIPANT` у `setOutcome` — человек участником не был, итог не записан;
   - `POLIS_PERIOD_NOT_FOUND` — у этого человека такого периода нет: проверь id;
-  - `PROJECT_CLOSED` с другим `state` или `cancelled` — закрыли иначе.
+  - `PROJECT_CLOSED` с другим `state`, `cancelled` или с `became` — закрыли иначе.
 
 ## Повтор опоздал
 
@@ -70,3 +71,5 @@
 - **Полис закрыт.** Заведение, приход и уход со своим id ответят «уже так», как в таблице. Приём, голос, организаторы, руководитель и набор — `POLIS_CLOSED`: прошла ли первая попытка, видно в `getPolis`.
 - **Итог сменили** — старый `setOutcome` вернёт прежний текст, и в закрытом полисе тоже. Так же прежнее вернут `renamePolis`, `changeLeader`, `changeProject` и любая другая правка, которую с тех пор отменили: их опоздавший повтор — новое действие. Сначала перечитай.
 - **Закрытие оборвалось** — полис может быть закрыт, а дело ещё открыто: закрой его тем же действием и с тем же `happened`, [оно дойдёт до конца](./connect-projects.md#закрыть-проект).
+- **Смена вида оборвалась** — вид может быть новый, а дело ещё открыто или не заведено: повтори то же, [оно закроется или появится](./connect-projects.md#полис-меняет-вид).
+- **Вид с тех пор сменили обратно** — опоздавший `changePolisKind` сменит его снова и закроет или заведёт дело. Сначала `getPolis`: какой вид сейчас.

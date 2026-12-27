@@ -81,6 +81,7 @@ describe('PolisRules.placeAllowed', () => {
     ['project', project],
     ['project', department],
     ['department', company],
+    ['department', department],
     ['company', company],
     ['company', parentOf('company')],
   ] as const)('%s внутри — можно', (kind, parent) => {
@@ -91,9 +92,8 @@ describe('PolisRules.placeAllowed', () => {
     ['company', project],
     ['company', department],
     ['department', project],
-    ['department', department],
   ] as const)(
-    '%s не внутри компании — POLIS_PLACE_FORBIDDEN',
+    '%s там, где ему не место, — POLIS_PLACE_FORBIDDEN',
     (kind, parent) => {
       const res = placeAllowed.check({ kind, polis: parent });
       expectErr(res, 'POLIS_PLACE_FORBIDDEN');

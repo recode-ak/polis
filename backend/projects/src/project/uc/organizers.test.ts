@@ -93,7 +93,10 @@ describe('действия организатора над проектами', 
     const others = ProjectsModuleDef.useCases
       .filter(({ type, name }) => type === 'command' && !(name in INPUTS))
       .map(({ name }) => String(name));
-    expect(others).toEqual(['transferProject', 'correctWords']);
+    expect(others).toEqual([
+      ...['changePolisKind', 'transferProject'],
+      'correctWords',
+    ]);
   });
 
   it.each(ACTIONS)(

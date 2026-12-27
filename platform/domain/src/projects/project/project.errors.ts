@@ -41,7 +41,7 @@ export const ProjectErrors = ErrorDef.define('PROJECT', {
     kind: 'conflict',
     label: 'У полиса уже есть проект',
     description:
-      'Один полис — один проект: названный уже ведёт другой, пусть и закрытый.',
+      'Один полис — один проект: названный уже ведёт другой, пусть и закрытый. Не в счёт дело, закрытое тем, что полис сменил вид, — closed.became.',
     payload: v.object({ projectId: F.uuid('проекта, чей это полис') }),
   },
   HAS_OWN_POLIS: {
@@ -55,10 +55,11 @@ export const ProjectErrors = ErrorDef.define('PROJECT', {
     kind: 'conflict',
     label: 'Проект закрыт',
     description:
-      'Проект выполнен, остановлен или отменён — чем кончилось, говорят state и cancelled: он больше не меняется, исправить можно только слова записей. Открыть снова нельзя, новое дело — новый проект.',
+      'Проект выполнен, остановлен, отменён или закрыт потому, что его полис стал другого вида, — чем кончилось, говорят state, cancelled и became: он больше не меняется, исправить можно только слова записей. Открыть снова нельзя, новое дело — новый проект.',
     payload: v.object({
       state: ProjectStanding,
       cancelled: ClosingFields.cancelled,
+      became: ClosingFields.became,
     }),
   },
   STAGES_NOT_ACCEPTED: {
@@ -101,7 +102,7 @@ export const ProjectErrors = ErrorDef.define('PROJECT', {
     kind: 'conflict',
     label: 'Имя занято',
     description:
-      'Имя стоит или стояло у другого проекта этого полиса, и у закрытого; при передаче — того, куда передают. Регистр и лишние пробелы не в счёт.',
+      'Имя стоит или стояло у другого проекта этого полиса, и у закрытого; при передаче — того, куда передают. Регистр и лишние пробелы не в счёт. Полис становится проектом — имя у дела его: сначала переименуй полис, renamePolis.',
     payload: v.object({ name: ProjectFields.name }),
   },
   MANAGER_NOT_MEMBER: {

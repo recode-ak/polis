@@ -167,11 +167,13 @@ describe('ProjectAr.stop', () => {
     },
   );
 
-  it('признака отмены нет ни в деле, ни в записи', () => {
+  it('признаков отмены и перевода нет ни в деле, ни в записи', () => {
     const project = create();
     expectOk(project.stop(reason, LEADER, T4));
-    expect(project.snapshot().closed).not.toHaveProperty('cancelled');
-    expect(lastRecord(project)).not.toHaveProperty('cancelled');
+    for (const mark of ['cancelled', 'became']) {
+      expect(project.snapshot().closed).not.toHaveProperty(mark);
+      expect(lastRecord(project)).not.toHaveProperty(mark);
+    }
   });
 });
 
@@ -247,6 +249,44 @@ const ACTIONS: Readonly<Record<string, Action>> = {
   ],
 };
 
+describe('ProjectAr.become', () => {
+  it.each(OPEN_DEALS)(
+    '%s — остановлен с новым видом полиса и причиной; стадии как были',
+    (_, build, accepted) => {
+      const project = build();
+      const { stages } = project.details();
+
+      expectOk(project.become('department', reason, LEADER, T4));
+
+      const { state, closed, progress, ...now } = project.details();
+      expect(state).toBe('stopped');
+      expect(closed).toEqual({
+        ...{ by: LEADER, at: T4, became: 'department' },
+        reason: { text: reason, at: T4 },
+      });
+      expect(progress.accepted).toBe(accepted);
+      expect(now.stages).toEqual(stages);
+      expect(project.summary().closed).toEqual(closed);
+      expect(lastRecord(project)).toMatchObject({
+        ...{ kind: 'stopped', at: T4, by: LEADER, reason },
+        became: 'department',
+      });
+      expect(lastRecord(project)).not.toHaveProperty('cancelled');
+    },
+  );
+
+  it('слова исправляют, как причину остановки; новый вид прежний', () => {
+    const project = create();
+    expectOk(project.become('company', reason, LEADER, T2));
+    const why = { record: 2, field: 'reason', was: reason } as const;
+    expectOk(project.correctWords({ ...why, text: 'Растём' }, LEADER, T4));
+    expect(project.details().closed).toMatchObject({
+      became: 'company',
+      reason: { text: 'Растём', previous: [{ text: reason, at: T2 }] },
+    });
+  });
+});
+
 describe('закрытый проект больше не меняется', () => {
   it.each(Object.entries(ACTIONS))(
     '%s: в открытом проходит, в закрытом — PROJECT_CLOSED',
@@ -259,11 +299,14 @@ describe('закрытый проект больше не меняется', () 
       expectOk(completed.complete(LEADER, T4));
       const cancelled = build();
       expectOk(cancelled.cancel(reason, LEADER, T4));
+      const became = build();
+      expectOk(became.become('department', reason, LEADER, T4));
 
       for (const [project, said] of [
         [stopped, { state: 'stopped' }],
         [completed, { state: 'completed' }],
         [cancelled, { state: 'stopped', cancelled: true }],
+        [became, { state: 'stopped', became: 'department' }],
       ] as const) {
         const { lastRecord } = project.snapshot();
         const { payload } = expectErr(act(project), 'PROJECT_CLOSED');

@@ -34,6 +34,8 @@ const TEXTS: Readonly<Record<string, number>> = {
   'completeProject.words': BLOCK,
   'transferProject.reason': BLOCK,
   'giveOwnPolis.reason': BLOCK,
+  'changePolisKind.basis': LINE,
+  'changePolisKind.result': BLOCK,
   'addStage.name': LINE,
   'addStage.result': BLOCK,
   'addStage.check': BLOCK,
@@ -61,11 +63,18 @@ type Fields = Readonly<Record<string, v.GenericSchema>>;
 const hasFields = (schema: object): schema is { entries: Fields } =>
   'entries' in schema;
 
+/** Вход, поля которого зависят от одного из них. */
+const hasOptions = (schema: object): schema is { options: object[] } =>
+  'options' in schema;
+
 const isList = (schema: object): schema is { item: object } => 'item' in schema;
 
 /** Поля входа и частей внутри него: «действие.поле» → схема. */
 function walk(path: string, schema: object): [string, v.GenericSchema][] {
-  if (!hasFields(schema)) return [];
+  if (!hasFields(schema)) {
+    const options = hasOptions(schema) ? schema.options : [];
+    return options.flatMap((option) => walk(path, option));
+  }
   return Object.entries(schema.entries).flatMap(([name, field]) => {
     const at = `${path}.${name}`;
     return isList(field) ? walk(at, field.item) : [[at, field]];

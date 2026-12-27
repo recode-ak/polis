@@ -42,7 +42,10 @@ export class ListProjectsUc extends UseCaseFromDef<
     caller: Caller<Identified>,
     trace: Trace,
   ) {
-    const polis = await this.call(GetPolisUcDef, { polisId }, caller, trace);
+    // `nested`: свой полис дела мог стать компанией, а кто ведёт вложенную, без
+    // него не говорят.
+    const input = { polisId, nested: true };
+    const polis = await this.call(GetPolisUcDef, input, caller, trace);
     if (!polis.ok) return polis;
     const userIds = projects
       .flatMap(({ managerId, acceptorId, closed }) => [
