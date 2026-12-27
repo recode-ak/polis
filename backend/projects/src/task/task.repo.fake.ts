@@ -3,7 +3,7 @@ import type { StateOf } from 'dmg-core';
 import { MemoryRepo } from 'dmg-core/testing';
 import type { TaskRepo } from './task.repo';
 
-const byDay = (a: TaskAr, b: TaskAr) => a.details().since - b.details().since;
+const byDay = (a: TaskAr, b: TaskAr) => a.waitsSince - b.waitsSince;
 
 /** Фейк порта `TaskRepo` для тестов UC; выборки сверяет `RepoContract`. */
 export class TaskRepoFake
@@ -19,11 +19,13 @@ export class TaskRepoFake
     this.where(() => true)
       .filter((task) => task.doerIds.includes(personId))
       .toSorted(byDay);
-  findOpenByApp = async (app: string, kind: string) =>
+  findOpenByApp = async (app: string, kind?: string) =>
     this.where(() => true)
-      .filter((task) => task.isOpen)
-      .filter((task) => task.app?.name === app && task.app.kind === kind)
+      .filter((task) => task.isOpen && task.app?.name === app)
+      .filter((task) => kind === undefined || task.app?.kind === kind)
       .toSorted(byDay);
+  findByAuthor = async (personId: string) =>
+    this.where((task) => task.authorId === personId).toSorted(byDay);
   findByPolis = async (polisId: string) =>
     this.where((task) => task.polisId === polisId).toSorted(byDay);
 }

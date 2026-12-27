@@ -107,7 +107,7 @@ export const ProjectErrors = ErrorDef.define('PROJECT', {
               personIds: v.pipe(
                 v.optional(v.array(F.uuid('человека'))),
                 v.description(
-                  'Кого зовёт приложение; нет — поручение, люди — в getTask',
+                  'Кто делает; у ждущей — кто ещё может взять, у задачи с app — кого зовёт приложение; нет — ответил прежний сервис, люди — в getTask',
                 ),
               ),
               app: v.pipe(

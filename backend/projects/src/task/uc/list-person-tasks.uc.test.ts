@@ -12,18 +12,19 @@ import {
   T1,
   VERA,
 } from '../../project/uc/project-uc.fixture';
+import { AppTaskUcStand, DEV, SCHOOL } from './app-task-uc.fixture';
 import { ListPersonTasksUc } from './list-person-tasks.uc';
-import { OTHER_POLIS, TASK, TaskUcStand } from './task-uc.fixture';
+import { OTHER_POLIS, TASK } from './task-uc.fixture';
 
-let stand: TaskUcStand;
+let stand: AppTaskUcStand;
 let uc: ListPersonTasksUc;
 beforeEach(() => {
-  stand = new TaskUcStand();
+  stand = new AppTaskUcStand();
   uc = new ListPersonTasksUc(stand.deps, stand.module);
 });
 
-const list = async (personId = OLEG) =>
-  expectOk(await uc.handle({ personId }, new GuestCaller(), TEST_TRACE));
+const list = async (personId = OLEG, app?: string) =>
+  expectOk(await uc.handle({ personId, app }, new GuestCaller(), TEST_TRACE));
 
 const OLDER = testUuid('older-task');
 
@@ -95,6 +96,20 @@ describe('ListPersonTasksUc', () => {
     stand.seedTask({ uuid: OLDER, authorId: OLEG, assigneeId: VERA });
     expect(await list()).toEqual([]);
     expect(await list(ALIEN)).toEqual([]);
+  });
+
+  it('названо приложение — только его задачи; незнакомое — пусто', async () => {
+    seedTwo();
+    const [mine, other] = [testUuid('mine'), testUuid('other')];
+    stand.seedApp({ uuid: mine });
+    stand.seedApp({ uuid: other, app: DEV, since: T0 - 1 });
+    const ids = async (app?: string) =>
+      (await list(OLEG, app)).map(({ taskId }) => taskId);
+    expect(await ids(SCHOOL)).toEqual([mine]);
+    expect(await ids(DEV)).toEqual([other]);
+    expect(await ids('u7-crm')).toEqual([]);
+    // Приложение не названо — все, и давно ждущая — первой.
+    expect(await ids()).toEqual([other, OLDER, mine, TASK]);
   });
 
   it('сервис людей молчит — ответ без имён', async () => {

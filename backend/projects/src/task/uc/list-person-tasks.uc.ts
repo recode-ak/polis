@@ -30,8 +30,10 @@ export class ListPersonTasksUc extends UseCaseFromDef<
     super(ListPersonTasksUcDef, deps, module);
   }
 
-  protected async load({ personId }: Input) {
-    const tasks = await this.resolve.taskRepo.findOpenByPerson(personId);
+  protected async load({ personId, app }: Input) {
+    const all = await this.resolve.taskRepo.findOpenByPerson(personId);
+    const tasks =
+      app === undefined ? all : all.filter((task) => task.app?.name === app);
     return ok({ tasks });
   }
 

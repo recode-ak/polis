@@ -208,6 +208,66 @@ describe.each([
     ]);
     expect(records[0]).toMatchObject({ people: [{ personId: VERA }] });
   });
+
+  it('чтения задач: «мои» по приложению, «Я поручил», все открытые приложения', async () => {
+    const { polisId, named } = await open();
+    const school = named(OWNER);
+    const people = { personIds: [VERA], polisId };
+    const row = (kind: string, key: string, since: number) => {
+      const task = { kind, key, refs: {}, text: `Заявка ${key}`, ...people };
+      return { ...task, since };
+    };
+    for (const input of [row('join', 'k1', 9), row('back', 'k2', 5)]) {
+      const res = await school.alone('projects', 'openAppTask', input);
+      expectOk(res as Answer);
+    }
+    const [taskId, reason] = [testUuid('errand'), 'Уезжаю'];
+    const errand = { taskId, polisId, text: 'Позвонить', assigneeId: BORIS };
+    for (const [uc, input, who] of [
+      ['createTask', errand, ANNA],
+      ['declineTask', { taskId, reason }, BORIS],
+    ] as const) {
+      expectOk((await school.ask('projects', uc, input, who)) as Answer);
+    }
+
+    // Гостю и самому приложению — одно и то же.
+    type Row = { taskId: string; app?: { key: string }; people?: object[] };
+    const read = async (uc: string, input: object) => {
+      const own = expectOk((await school.ask('projects', uc, input)) as Answer);
+      const other = await school.alone('projects', uc, input);
+      expect(expectOk(other as Answer)).toEqual(own);
+      return own as Row[];
+    };
+    const keys = async (uc: string, input: object) =>
+      (await read(uc, input)).map(({ app }) => app?.key);
+
+    const mine = { personId: VERA };
+    const all = ['k2', 'k1'];
+    expect(await keys('listPersonTasks', mine)).toEqual(all);
+    const [byApp, byShop] = [OWNER, 'shop'].map((app) => ({ ...mine, app }));
+    expect(await keys('listPersonTasks', byApp ?? {})).toEqual(all);
+    expect(await keys('listPersonTasks', byShop ?? {})).toEqual([]);
+
+    expect(await keys('listAppTasks', { app: OWNER })).toEqual(all);
+    const back = { app: OWNER, kind: 'back' };
+    expect(await read('listAppTasks', back)).toMatchObject([
+      {
+        ...{ polis: { polisId, name: 'Школа' }, state: 'open' },
+        ...{ app: { name: OWNER, key: 'k2', since: 5 }, vacant: false },
+        people: [{ person: { personId: VERA, name: 'Вера' }, left: false }],
+      },
+    ]);
+    expect(await keys('listAppTasks', { app: 'shop' })).toEqual([]);
+
+    const boris = { personId: BORIS, name: 'Борис' };
+    expect(await read('listAuthoredTasks', { personId: ANNA })).toMatchObject([
+      {
+        ...{ taskId, state: 'declined', assignee: { person: boris } },
+        closed: { by: boris, reason: { text: reason } },
+      },
+    ]);
+    expect(await read('listAuthoredTasks', mine)).toEqual([]);
+  });
 });
 
 it('в памяти: приложение себя не назвало — полису с хозяином оно чужое, прочие меняет', async () => {

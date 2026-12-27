@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import { EventFile } from '@polis/be-app';
 import { checkRecords } from '@polis/be-history';
-import { type Identified, SystemCaller, Trace, UserCaller } from 'dmg-core';
+import {
+  GuestCaller,
+  type Identified,
+  SystemCaller,
+  Trace,
+  UserCaller,
+} from 'dmg-core';
 import {
   AwaitingBus,
   expectErr,
@@ -436,6 +442,60 @@ describe('App: задачи приложения', () => {
     // То же, что смотрят перед копией и при выкатке.
     await checkRecords(new EventFile(dir().file('events.json')), [taskId]);
     expectOk(await inSchool('projects.stopProject', stop));
+  });
+
+  it('что мешает закрыть полис: видно чтением, то же в отказе; закрыли — свободен', async () => {
+    const opened = await say('openAppTask', { kind: 'review', ...item('k1') });
+    const { taskId } = opened as { taskId: string };
+    const errand = { taskId: TASK, polisId: flow, text: 'Собрать отзывы' };
+    expectOk(
+      await inSchool('projects.createTask', { ...errand, assigneeId: LEADER }),
+    );
+    const review = { name: channel.name, kind: 'review', key: 'k1' };
+    const read = async (uc: string, input: object) => {
+      const guest = await app().dispatchByName(
+        ...([
+          'projects',
+          { uc, input },
+          new GuestCaller(),
+          testTrace(),
+        ] as const),
+      );
+      return plain(expectOk(guest));
+    };
+
+    const seen = await read('listTasks', { polisId: flow });
+    expect(seen).toMatchObject([
+      { taskId, text: 'Заявка k1', people: [{ person: vera }], app: review },
+      { ...{ taskId: TASK, text: errand.text }, assignee: { person: leader } },
+    ]);
+    const stop = { projectId: FLOW, reason: 'Поток окончен' };
+    const res = await inSchool('projects.stopProject', stop);
+    expect(expectErr(res, 'PROJECT_INSIDE_OPEN').payload).toMatchObject({
+      tasks: [
+        { taskId, text: 'Заявка k1', personIds: [VERA], app: review },
+        { taskId: TASK, text: errand.text, personIds: [LEADER] },
+      ],
+    });
+
+    expect(await read('listAppTasks', { app: channel.name })).toMatchObject([
+      { taskId, polis: { polisId: flow, name: 'Поток' } },
+    ]);
+    const mine = { personId: LEADER };
+    expect(await read('listAuthoredTasks', mine)).toMatchObject([
+      { taskId: TASK, state: 'active' },
+    ]);
+
+    await say('closeAppTask', { kind: 'review', key: 'k1', outcome: 'done' });
+    expectOk(await inSchool('projects.completeTask', { taskId: TASK }));
+    expect(await read('listAppTasks', { app: channel.name })).toEqual([]);
+    const left = await read('listTasks', { polisId: flow });
+    expect(left.every((one: { closed?: object }) => one.closed)).toBe(true);
+    expectOk(await inSchool('projects.stopProject', stop));
+    // Полис закрыт, а поручение в «Я поручил» осталось.
+    expect(await read('listAuthoredTasks', mine)).toMatchObject([
+      { taskId: TASK, state: 'done', closed: { by: leader } },
+    ]);
   });
 
   const NEXT = testUuid('next-flow');

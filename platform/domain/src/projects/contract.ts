@@ -172,6 +172,16 @@ export {
   ExternalGetTaskUcDef,
   GetTaskUcDef,
 } from './task/uc/get-task.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: открытые задачи приложения. */
+export {
+  ExternalListAppTasksUcDef,
+  ListAppTasksUcDef,
+} from './task/uc/list-app-tasks.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: что человек поручил. */
+export {
+  ExternalListAuthoredTasksUcDef,
+  ListAuthoredTasksUcDef,
+} from './task/uc/list-authored-tasks.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: открытые задачи человека. */
 export {
   ExternalListPersonTasksUcDef,

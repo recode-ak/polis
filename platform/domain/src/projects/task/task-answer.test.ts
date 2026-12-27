@@ -2,6 +2,8 @@ import { describe, expect, it } from 'bun:test';
 import { testUuid } from 'dmg-core/testing';
 import * as v from 'valibot';
 import { GetTaskUcDef } from './uc/get-task.uc';
+import { ListAppTasksUcDef } from './uc/list-app-tasks.uc';
+import { ListAuthoredTasksUcDef } from './uc/list-authored-tasks.uc';
 import { ListPersonTasksUcDef } from './uc/list-person-tasks.uc';
 import { ListTasksUcDef } from './uc/list-tasks.uc';
 
@@ -32,13 +34,16 @@ describe('ответы о задаче: прежний клиент прочтё
     expect(v.parse(GetTaskUcDef.output, task)).toEqual(task);
   });
 
-  it('listTasks: то же, что у getTask', () => {
-    const tasks = [
-      { ...summary, vacant: true },
-      { ...summary, assignee, vacant: false },
-    ];
-    expect(v.parse(ListTasksUcDef.output, tasks)).toEqual(tasks);
-  });
+  it.each([ListTasksUcDef, ListAuthoredTasksUcDef, ListAppTasksUcDef])(
+    '$name: то же, что у getTask',
+    ({ output }) => {
+      const tasks = [
+        { ...summary, vacant: true },
+        { ...summary, assignee, vacant: false },
+      ];
+      expect(v.parse(output, tasks)).toEqual(tasks);
+    },
+  );
 
   it('listPersonTasks: незнакомое состояние, без автора', () => {
     expect(v.parse(ListPersonTasksUcDef.output, [summary])).toEqual([summary]);

@@ -8,6 +8,7 @@ import { ProjectRules } from './project.rules';
 
 const VERA = testUuid('vera');
 const OLEG = testUuid('oleg');
+const MARAT = testUuid('marat');
 const {
   acceptorIsHere,
   idFree,
@@ -288,6 +289,10 @@ describe('ProjectRules.insideClosed', () => {
         0,
       ),
     );
+  /** Её же строка в отказе: делает Вера. */
+  const row = (text: string) => ({
+    ...{ taskId: testUuid(text), text, personIds: [VERA] },
+  });
 
   it('внутри пусто, закрыто или стоит глубже — можно', () => {
     const stopped = project('Касса');
@@ -317,7 +322,7 @@ describe('ProjectRules.insideClosed', () => {
     const res = insideClosed.check({ project: goal, ...around, tasks });
     expect(expectErr(res, 'PROJECT_INSIDE_OPEN').payload).toEqual({
       ...{ projects: [], polises: [] },
-      tasks: [{ taskId: testUuid('Вёрстка'), text: 'Вёрстка' }],
+      tasks: [row('Вёрстка')],
     });
   });
 
@@ -329,7 +334,7 @@ describe('ProjectRules.insideClosed', () => {
     const own = { project: owning, inside: [], within: [shut] };
     expectOk(insideClosed.check({ ...own, tasks: [done] }));
     const alone = insideClosed.check({ ...own, tasks: [loose, done] });
-    const named = [{ taskId: loose.uuid, text: 'Текущая' }];
+    const named = [row('Текущая')];
     expect(expectErr(alone, 'PROJECT_INSIDE_OPEN').payload).toEqual({
       ...{ projects: [], polises: [], tasks: named },
     });
@@ -343,8 +348,26 @@ describe('ProjectRules.insideClosed', () => {
     expect(expectErr(res, 'PROJECT_INSIDE_OPEN').payload).toEqual({
       projects: [{ projectId: goal.uuid, name: 'Сайт' }],
       polises: [{ polisId: testUuid('Без дела'), name: 'Без дела' }],
-      tasks: [...named, { taskId: testUuid('Забыта'), text: 'Забыта' }],
+      tasks: [...named, row('Забыта')],
     });
+  });
+
+  it('названо, кто делает; у ждущей — кто ещё может взять', () => {
+    const goal = project('Сайт');
+    const place = { projectId: goal.uuid, name: 'Сайт' };
+    const content = { polisId: TEAM, text: 'Замеры', goal: place };
+    const personIds = [VERA, OLEG, MARAT];
+    const input = { uuid: testUuid('listed'), ...content, personIds };
+    const listed = expectOk(TaskAr.create(input, VERA, 0));
+    const held = () => {
+      const ctx = { project: goal, inside: [], within: [], tasks: [listed] };
+      const refusal = expectErr(insideClosed.check(ctx), 'PROJECT_INSIDE_OPEN');
+      return refusal.payload.tasks?.map((one) => one.personIds);
+    };
+    expectOk(listed.decline('Нет', OLEG, 1));
+    expect(held()).toEqual([[VERA, MARAT]]);
+    expectOk(listed.take(MARAT, 2));
+    expect(held()).toEqual([[MARAT]]);
   });
 
   it('задача приложения держит так же: названы оно, вид, ключ и люди', () => {

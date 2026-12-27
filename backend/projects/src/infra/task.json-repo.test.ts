@@ -29,6 +29,13 @@ const create = (
     ),
   );
 
+/** Поставил не Вера. */
+const by = (authorId: string, uuid: string) => {
+  const content = { uuid, polisId: POLIS, text: 'Позвонить' };
+  const input = { ...content, assigneeId: VERA };
+  return expectOk(TaskAr.create(input, authorId, T0));
+};
+
 const done = (uuid: string) => {
   const task = create(uuid);
   expectOk(task.complete(OLEG, T0));
@@ -52,11 +59,16 @@ const listed = (
 const ofApp = (
   uuid: string,
   at = T0,
-  { app = 'open-school', kind = 'joinRequest' } = {},
+  {
+    app = 'open-school',
+    kind = 'joinRequest',
+    since,
+  }: { app?: string; kind?: string; since?: number } = {},
 ) => {
   const about = { kind, key: uuid, refs: { groupId: 'g1' } };
   const content = { uuid, polisId: POLIS, text: 'Заявка', personIds: [OLEG] };
-  return expectOk(TaskAr.createByApp({ ...about, ...content }, app, at));
+  const more = { ...content, since };
+  return expectOk(TaskAr.createByApp({ ...about, ...more }, app, at));
 };
 const closed = (uuid: string) => {
   const task = ofApp(uuid);
@@ -125,6 +137,45 @@ new RepoContract<TaskAr, StateOf<typeof TaskArDef>, TaskRepo>({
       ask: (repo) => repo.findOpenByApp('open-school', 'joinRequest'),
       expect: [U2, U1],
     },
+    {
+      name: 'findOpenByApp без вида: все открытые этого приложения',
+      rows: [
+        ofApp(U1, T0 + 1),
+        ofApp(U2, T0, { kind: 'returnRequest' }),
+        closed(U3),
+        create(U4),
+        ofApp(testUuid(5), T0, { app: 'u7-dev' }),
+      ].map((task) => task.snapshot()),
+      ask: (repo) => repo.findOpenByApp('open-school'),
+      expect: [U2, U1],
+    },
+    {
+      name: 'findByAuthor: поставленные им, и закрытые, во всех полисах; задач приложений нет',
+      rows: [
+        create(U1, T0 + 2, OLEG, { polisId: OTHER }),
+        done(U2),
+        ofApp(U3),
+        by(OLEG, U4),
+        listed(testUuid(5), T0 + 1),
+      ].map((task) => task.snapshot()),
+      ask: (repo) => repo.findByAuthor(VERA),
+      expect: [U2, testUuid(5), U1],
+    },
+    ...(
+      [
+        ['findByPolis', (repo) => repo.findByPolis(POLIS)],
+        ['findOpenByPerson', (repo) => repo.findOpenByPerson(OLEG)],
+      ] satisfies [string, (repo: TaskRepo) => Promise<TaskAr[]>][]
+    ).map(([name, ask]) => ({
+      name: `${name}: место задачи приложения — по дню, с которого ждёт`,
+      rows: [
+        create(U1, T0 + 1),
+        ofApp(U2, T0 + 3, { since: T0 }),
+        ofApp(U3, T0 + 2),
+      ].map((task) => task.snapshot()),
+      ask,
+      expect: [U2, U1, U3],
+    })),
   ],
 }).describe();
 
@@ -175,6 +226,7 @@ it('файла нет — задач нет', async () => {
   expect(await repo.findOpenByPerson(OLEG)).toEqual([]);
   expect(await repo.findByPolis(POLIS)).toEqual([]);
   expect(await repo.findOpenByApp('open-school', 'joinRequest')).toEqual([]);
+  expect(await repo.findByAuthor(VERA)).toEqual([]);
   expect(await repo.findAll()).toEqual([]);
 });
 

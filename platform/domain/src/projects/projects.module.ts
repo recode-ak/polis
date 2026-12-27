@@ -124,6 +124,14 @@ import {
 } from './task/uc/decline-task.uc';
 import { ExternalGetTaskUcDef, GetTaskUcDef } from './task/uc/get-task.uc';
 import {
+  ExternalListAppTasksUcDef,
+  ListAppTasksUcDef,
+} from './task/uc/list-app-tasks.uc';
+import {
+  ExternalListAuthoredTasksUcDef,
+  ListAuthoredTasksUcDef,
+} from './task/uc/list-authored-tasks.uc';
+import {
   ExternalListPersonTasksUcDef,
   ListPersonTasksUcDef,
 } from './task/uc/list-person-tasks.uc';
@@ -200,6 +208,8 @@ export const ProjectsModuleDef = ModuleDef.define({
     GetTaskUcDef,
     ListTasksUcDef,
     ListPersonTasksUcDef,
+    ListAuthoredTasksUcDef,
+    ListAppTasksUcDef,
     MoveProjectUcDef,
     GetCurrentUcDef,
     TurnIntoGoalUcDef,
@@ -261,6 +271,8 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
     ExternalGetTaskUcDef,
     ExternalListTasksUcDef,
     ExternalListPersonTasksUcDef,
+    ExternalListAuthoredTasksUcDef,
+    ExternalListAppTasksUcDef,
     ExternalMoveProjectUcDef,
     ExternalGetCurrentUcDef,
     ExternalTurnIntoGoalUcDef,

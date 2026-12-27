@@ -40,17 +40,19 @@ export function taskSummary(
 
 /**
  * Задача целиком: ещё и кто делает, кому предложили, здесь ли они и чем
- * кончилась. У задачи приложения, здесь ли люди, не спрашивают: их назвало оно.
+ * кончилась. У задачи приложения, здесь ли люди, не спрашивают: их назвало оно,
+ * и `people` ей не нужен.
  */
 export function taskDetails(
   task: TaskAr,
   polisName: string,
   goals: TaskGoals,
   names: PeopleNames,
-  people: PolisPeople,
+  people?: PolisPeople,
 ) {
   const { assignee, people: listed, closed } = task.details();
-  const isHere = (id: string) => task.app !== undefined || people.includes(id);
+  const isHere = (id: string) =>
+    task.app !== undefined || people?.includes(id) === true;
   const shown = (personId: string) => ({
     person: names.person(personId),
     left: !isHere(personId),

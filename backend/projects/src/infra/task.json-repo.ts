@@ -42,21 +42,25 @@ export class TaskJsonRepo
     );
   }
 
-  async findOpenByApp(app: string, kind: string): Promise<TaskAr[]> {
+  async findOpenByApp(app: string, kind?: string): Promise<TaskAr[]> {
     return (await this.byDay())
-      .filter((task) => task.isOpen)
-      .filter((task) => task.app?.name === app && task.app.kind === kind);
+      .filter((task) => task.isOpen && task.app?.name === app)
+      .filter((task) => kind === undefined || task.app?.kind === kind);
+  }
+
+  async findByAuthor(personId: string): Promise<TaskAr[]> {
+    return (await this.byDay()).filter((task) => task.authorId === personId);
   }
 
   async findByPolis(polisId: string): Promise<TaskAr[]> {
     return (await this.byDay()).filter((task) => task.polisId === polisId);
   }
 
-  /** Изменённую строку запись ставит последней, поэтому порядок — по дню. */
+  /** Изменённую строку запись ставит последней, поэтому порядок — по дню, с которого ждёт. */
   private async byDay(): Promise<TaskAr[]> {
     return (await this.rows())
-      .toSorted((a, b) => a.createdAt - b.createdAt)
-      .map(TaskAr.restore);
+      .map(TaskAr.restore)
+      .toSorted((a, b) => a.waitsSince - b.waitsSince);
   }
 
   protected async stored(uuid: string): Promise<StoredRecord | undefined> {

@@ -37,6 +37,8 @@ import { CompleteTaskUc } from './task/uc/complete-task.uc';
 import { CreateTaskUc } from './task/uc/create-task.uc';
 import { DeclineTaskUc } from './task/uc/decline-task.uc';
 import { GetTaskUc } from './task/uc/get-task.uc';
+import { ListAppTasksUc } from './task/uc/list-app-tasks.uc';
+import { ListAuthoredTasksUc } from './task/uc/list-authored-tasks.uc';
 import { ListPersonTasksUc } from './task/uc/list-person-tasks.uc';
 import { ListTasksUc } from './task/uc/list-tasks.uc';
 import { MoveTaskUc } from './task/uc/move-task.uc';
@@ -94,6 +96,8 @@ export const projectsMap = {
     getTask: GetTaskUc,
     listTasks: ListTasksUc,
     listPersonTasks: ListPersonTasksUc,
+    listAuthoredTasks: ListAuthoredTasksUc,
+    listAppTasks: ListAppTasksUc,
     moveProject: MoveProjectUc,
     getCurrent: GetCurrentUc,
     turnIntoGoal: TurnIntoGoalUc,

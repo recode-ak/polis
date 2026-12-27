@@ -46,13 +46,16 @@ const act = (uc: string, input: object) =>
 const expectHeld = async (
   uc: string,
   input: object,
-  tasks: { taskId: string; text: string }[],
+  tasks: { taskId: string; text: string; personIds: string[] }[],
 ) => {
   const { payload } = expectErr(await act(uc, input), 'PROJECT_INSIDE_OPEN');
   expect(payload).toEqual({ projects: [], polises: [], tasks });
   stand.expectNothingWritten();
 };
-const named = { taskId: TASK, text: 'Позвонить в типографию' };
+const named = {
+  ...{ taskId: TASK, text: 'Позвонить в типографию' },
+  personIds: [OLEG],
+};
 
 describe.each(ACTIONS)('цель, %s', (uc, input) => {
   beforeEach(() => void stand.seed('accepted'));
@@ -71,11 +74,11 @@ describe.each(ACTIONS)('цель, %s', (uc, input) => {
 
   it('ждущая, которую никто не взял, держит так же', async () => {
     const task = stand.seedTask({ goal: GOAL, personIds: [OLEG, VERA] });
-    await expectHeld(uc, input, [named]);
+    await expectHeld(uc, input, [{ ...named, personIds: [OLEG, VERA] }]);
 
     expectOk(task.decline(reason, OLEG, T0));
     stand.tasks.seed(task.snapshot());
-    await expectHeld(uc, input, [named]);
+    await expectHeld(uc, input, [{ ...named, personIds: [VERA] }]);
     expectOk(task.decline(reason, VERA, T0));
     stand.tasks.seed(task.snapshot());
     expectOk(await act(uc, input));

@@ -309,7 +309,7 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
       held as Result<unknown, DomainError>,
       'PROJECT_INSIDE_OPEN',
     );
-    const left = [{ taskId: MOVED, text: 'Замеры' }];
+    const left = [{ taskId: MOVED, text: 'Замеры', personIds: [BORIS] }];
     expect(inside).toMatchObject({ projects: [], polises: [], tasks: left });
     await go([[ANNA, 'projects.completeTask', { taskId: MOVED }]]);
     await go(partings(polisId));

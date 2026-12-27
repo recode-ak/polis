@@ -23,6 +23,8 @@ export {
   ExternalGetProjectUcDef as GetProjectUcDef,
   ExternalGetTaskUcDef as GetTaskUcDef,
   ExternalGiveOwnPolisUcDef as GiveOwnPolisUcDef,
+  ExternalListAppTasksUcDef as ListAppTasksUcDef,
+  ExternalListAuthoredTasksUcDef as ListAuthoredTasksUcDef,
   ExternalListPersonTasksUcDef as ListPersonTasksUcDef,
   ExternalListProjectsUcDef as ListProjectsUcDef,
   ExternalListTasksUcDef as ListTasksUcDef,

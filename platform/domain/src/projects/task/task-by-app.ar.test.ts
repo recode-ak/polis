@@ -174,6 +174,14 @@ describe('TaskAr.restate', () => {
     expect(task.details().app?.since).toBe(T0 - 5);
   });
 
+  it('место в списках — по дню, с которого ждёт; не назван — по дню открытия', () => {
+    expect(open({ since: T0 - 5 }).waitsSince).toBe(T0 - 5);
+    expect(open().waitsSince).toBe(T0);
+    const content = { uuid: ID, polisId: POLIS, text: 'Позвонить' };
+    const errand = TaskAr.create({ ...content, assigneeId: OLEG }, VERA, T0);
+    expect(expectOk(errand).waitsSince).toBe(T0);
+  });
+
   it('кому впервые: те, кого в списке не было, по разу', () => {
     expect(stored().newcomers([ANNA, VERA, ANNA])).toEqual([ANNA]);
     expect(stored().newcomers([OLEG])).toEqual([]);

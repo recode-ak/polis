@@ -270,6 +270,11 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
     return this.state.authorId;
   }
 
+  /** С какого мига ждёт: по нему задача стоит в списках. */
+  get waitsSince(): Timestamp {
+    return this.state.app?.since ?? this.state.createdAt;
+  }
+
   get isOpen(): boolean {
     return isOpenState(this.state.state);
   }
@@ -547,7 +552,7 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
       ...(app && {
         app: {
           ...{ name: app.name, kind: app.kind, key: app.key, refs: app.refs },
-          since: app.since ?? createdAt,
+          since: this.waitsSince,
           ...(app.expiresAt !== undefined && { expiresAt: app.expiresAt }),
         },
       }),
