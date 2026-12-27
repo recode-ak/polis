@@ -55,7 +55,9 @@ const CREATE_PROJECT = {
       due: ProjectFields.due,
       current: v.pipe(
         ProjectFields.current,
-        v.description('Да — сразу в «Текущие», только цель; нет — в «Дела»'),
+        v.description(
+          'true — сразу в «Текущие», только цель; в «Дела» — поле не передавать',
+        ),
       ),
       happened: v.optional(ImportedInput),
     }),
