@@ -226,7 +226,7 @@ export class ProjectUcStand {
     });
   }
 
-  private owned<P extends { readonly polisId: string }>(polis: P) {
+  protected owned<P extends { readonly polisId: string }>(polis: P) {
     return { ...polis, ownerApp: this.owners[polis.polisId] };
   }
 

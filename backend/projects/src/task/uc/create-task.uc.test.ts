@@ -199,6 +199,24 @@ describe('CreateTaskUc', () => {
     stand.expectNothingWritten();
   });
 
+  it('два нарушения сразу: хозяин, закрыт полис, проект, чужая, закрыта', async () => {
+    const [far, shut] = [testUuid('far'), testUuid('s')];
+    const closed = { uuid: far, polisId: OTHER_POLIS, ownPolisId: TEAM };
+    stand.seedOther(closed, (p) => p.stop('так', LEADER, T0));
+    const elsewhere = { uuid: shut, polisId: OTHER_POLIS };
+    stand.seedOther(elsewhere, (p) => p.stop('так', LEADER, T0));
+    const project = { goalId: far };
+    expectErr(await create(VERA, project), 'PROJECT_HAS_OWN_POLIS');
+    expectErr(await create(VERA, { goalId: shut }), 'TASK_GOAL_ELSEWHERE');
+
+    stand.owners = { [POLIS]: 'u7-dev' };
+    stand.closePolis();
+    const other = fromApp('open-school');
+    expectErr(await create(VERA, {}, other), 'POLIS_OWNER_APP_OTHER');
+    expectErr(await create(VERA, project, fromApp('cli')), 'POLIS_CLOSED');
+    stand.expectNothingWritten();
+  });
+
   it('что сделать — одна непустая строка, срок — день', async () => {
     const issues = async (input: object) =>
       expectErr(await create(VERA, input), 'INPUT_VALIDATION').payload.issues;

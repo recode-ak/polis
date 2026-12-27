@@ -146,6 +146,22 @@ describe('MoveTaskUc', () => {
     stand.expectNothingWritten();
   });
 
+  it('два нарушения сразу: хозяин, проект, чужая, закрыта', async () => {
+    stand.seedTask();
+    const [far, shut] = [testUuid('far'), testUuid('s')];
+    const closed = { uuid: far, polisId: OTHER_POLIS, ownPolisId: TEAM };
+    stand.seedOther(closed, (p) => p.stop('так', LEADER, T0));
+    const elsewhere = { uuid: shut, polisId: OTHER_POLIS };
+    stand.seedOther(elsewhere, (p) => p.stop('так', LEADER, T0));
+    expectErr(await move(far), 'PROJECT_HAS_OWN_POLIS');
+    expectErr(await move(shut), 'TASK_GOAL_ELSEWHERE');
+
+    stand.owners = { [POLIS]: 'u7-dev' };
+    const res = await move(far, VERA, 'open-school');
+    expectErr(res, 'POLIS_OWNER_APP_OTHER');
+    stand.expectNothingWritten();
+  });
+
   it('цель не названа вовсе — отказ ввода: «Текущие» — это null', async () => {
     stand.seedTask();
     const input = { taskId: TASK } as never;

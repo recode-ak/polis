@@ -62,7 +62,7 @@ export class TaskUcStand extends ProjectUcStand {
     const polis = { polisId: POLIS, name: 'u7-dev', closed };
     const members = [LEADER, VERA, OLEG, MARAT];
     this.polis.answer(GetPolisUcDef, () =>
-      polisAnswer(polis, members, [LEADER, MARAT]),
+      polisAnswer(this.owned(polis), members, [LEADER, MARAT]),
     );
   }
 
