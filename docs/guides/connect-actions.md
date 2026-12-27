@@ -68,11 +68,11 @@
 
 ### Без человека
 
-Своё правило — «30 дней без занятий» — хозяин записывает от себя, с вызывающим своей задачи, `SystemCaller`, за которым никого нет. О людях полиса открыто три операции: `addParticipant`, `endParticipation`, `setOutcome`. Ещё три — о задачах, которые приложение открывает людям само: `openAppTask`, `closeAppTask`, `syncAppTasks`: причины у них нет, правила — [отдельный лист](./connect-app-tasks.md).
+Своё правило — «30 дней без занятий» — хозяин записывает от себя, с вызывающим своего задания, `SystemCaller`, за которым никого нет. О людях полиса открыто три операции: `addParticipant`, `endParticipation`, `setOutcome`. Ещё три — о задачах, которые приложение открывает людям само: `openAppTask`, `closeAppTask`, `syncAppTasks`: причины у них нет, правила — [отдельный лист](./connect-app-tasks.md).
 
 ```ts
 const end = { polisId, personId, periodId, basis: '30 дней без занятий' };
-const res = await this.call(EndParticipationUcDef, end, caller, trace); // caller — от реакции или задачи
+const res = await this.call(EndParticipationUcDef, end, caller, trace); // caller — от реакции или задания
 ```
 
 - **Причина обязательна** у первых трёх: без неё `addParticipant` и `setOutcome` ответят `POLIS_BASIS_REQUIRED`, `endParticipation` — `INPUT_VALIDATION`, ничего не записано. Не нужна только [перенесённому](./connect-past.md).
