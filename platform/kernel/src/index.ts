@@ -1,10 +1,19 @@
 /** Вход kernel приложения (D-53, D-106): типы и поля, общие для модулей и приложения. */
 export { actionInput } from './action-input';
-export { APPS, AppName } from './app-name';
+export { APPS, AppName, isLedFrom } from './app-name';
 export type { AppUser } from './app-user';
 export { ComparedName } from './compared-name';
+export {
+  dayOf,
+  type Happened,
+  HappenedField,
+  HappenedVo,
+  ImportedInput,
+  LateInput,
+  LateOrImportedInput,
+} from './happened';
 export { InvisibleChars } from './invisible-chars';
-export { nextRecord } from './next-record';
+export { type Author, authorFields, nextRecord } from './next-record';
 export { PeopleAnswer } from './people-answer';
 export { PeopleNames } from './people-names';
 export { PersonVo } from './person';

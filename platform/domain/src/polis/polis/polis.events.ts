@@ -1,4 +1,4 @@
-import { RecordFields, TextFields } from '@polis/kernel';
+import { HappenedField, RecordFields, TextFields } from '@polis/kernel';
 import { EventDef, F } from 'dmg-core';
 import * as v from 'valibot';
 import { OwnerAppText, PolisFields, PolisKindText } from './polis.state';
@@ -49,6 +49,7 @@ export const PolisEvents = EventDef.define('polis.polis', {
         ),
       ),
       ownerApp: OwnerAppText,
+      happened: HappenedField,
     }),
   },
   described: {
@@ -131,6 +132,26 @@ export const PolisEvents = EventDef.define('polis.polis', {
       'Член компании стал организатором: ведёт её наравне с руководителем.',
     payload: v.object(AboutPersonFields),
   },
+  entered: {
+    label: 'Вошёл организатор родителя',
+    description:
+      'Организатор полиса уровнем выше сам вошёл сюда: теперь он член с голосом и организатор; был участником — период закончен. Отдельных событий о приёме, голосе и месте среди организаторов нет.',
+    payload: v.object({
+      ...RecordFields,
+      personId: F.uuid('вошедшего, он же автор'),
+      basis: PolisFields.basis,
+      from: v.pipe(
+        v.object({
+          polisId: F.uuid('родителя'),
+          name: v.pipe(
+            PolisFields.name,
+            v.description('Имя родителя на тот день'),
+          ),
+        }),
+        v.description('Из какого родителя вошёл: он там организатор'),
+      ),
+    }),
+  },
   organizerRemoved: {
     label: 'Выведен из организаторов',
     description:
@@ -165,6 +186,110 @@ export const PolisEvents = EventDef.define('polis.polis', {
           v.description('Прежний хозяин; null — не был назван'),
         ),
       }),
+    }),
+  },
+  enrollmentOpened: {
+    label: 'Набор открыт',
+    description: 'В участники вступают сами, пока набор не закроют.',
+    payload: v.object(RecordFields),
+  },
+  enrollmentClosed: {
+    label: 'Набор закрыт',
+    description:
+      'Сами больше не вступают, добавляет организатор или приложение-хозяин. Нынешние участники остались.',
+    payload: v.object(RecordFields),
+  },
+  participantJoined: {
+    label: 'Вступил в участники',
+    description:
+      'Человек сам стал участником: набор был открыт. Вернувшийся начинает новый период.',
+    payload: v.object({
+      ...RecordFields,
+      personId: F.uuid('вступившего, он же автор'),
+      periodId: PolisFields.periodId,
+      happened: HappenedField,
+    }),
+  },
+  participantAdded: {
+    label: 'Добавлен в участники',
+    description:
+      'Организатор сделал человека участником. Вернувшийся начинает новый период.',
+    payload: v.object({
+      ...RecordFields,
+      personId: PolisFields.personId,
+      periodId: PolisFields.periodId,
+      basis: v.optional(PolisFields.basis),
+      happened: HappenedField,
+    }),
+  },
+  participantLeft: {
+    label: 'Ушёл из участников',
+    description: 'Участник ушёл сам: период закончен.',
+    payload: v.object({
+      ...RecordFields,
+      personId: F.uuid('ушедшего, он же автор'),
+      periodId: PolisFields.periodId,
+      basis: v.optional(PolisFields.basis),
+      happened: HappenedField,
+    }),
+  },
+  participationEnded: {
+    label: 'Участие прекращено',
+    description:
+      'Организатор закончил период участника. Приняли в члены — этого события нет: период закончил приём.',
+    payload: v.object({
+      ...RecordFields,
+      personId: PolisFields.personId,
+      periodId: PolisFields.periodId,
+      basis: v.pipe(
+        v.optional(PolisFields.basis),
+        v.description('Причина; нет — период перенесли из прошлого без неё'),
+      ),
+      happened: HappenedField,
+    }),
+  },
+  outcomeSet: {
+    label: 'Итог назван',
+    description:
+      'Чем участие кончилось — словами приложения; назвали впервые или вместо прежнего. Периода итог не заканчивает.',
+    payload: v.object({
+      ...RecordFields,
+      personId: PolisFields.personId,
+      outcome: PolisFields.outcome,
+      basis: v.optional(PolisFields.basis),
+      happened: HappenedField,
+      was: was({
+        outcome: v.pipe(
+          v.nullable(PolisFields.outcome),
+          v.description('Прежний итог; null — не был назван'),
+        ),
+      }),
+    }),
+  },
+  closed: {
+    label: 'Полис закрыт',
+    description:
+      'Закрылся проект, чей это полис, — закрыт и полис, вместе с набором. Люди остались в нём как были; кого взял родитель, говорят записи `moved` у родителя.',
+    payload: v.object({
+      ...RecordFields,
+      basis: PolisFields.basis,
+      happened: HappenedField,
+    }),
+  },
+  moved: {
+    label: 'Перешёл из закрытого полиса',
+    description:
+      'Полис внутри закрылся, и его человек теперь член здесь; был членом без голоса — получил голос, был участником — период закончен. Кому не прибавилось, о том записи нет.',
+    payload: v.object({
+      ...AboutPersonFields,
+      voice: F.boolean('Теперь с голосом'),
+      from: v.pipe(
+        v.object({
+          polisId: F.uuid('закрытого полиса'),
+          name: v.pipe(PolisFields.name, v.description('Его имя на тот день')),
+        }),
+        v.description('Из какого полиса перешёл'),
+      ),
     }),
   },
   wordsCorrected: {

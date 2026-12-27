@@ -1,4 +1,4 @@
-import { TextFields, TextLimits } from '@polis/kernel';
+import { HappenedVo, TextFields, TextLimits } from '@polis/kernel';
 import { BaseEntityFields, F } from 'dmg-core';
 import * as v from 'valibot';
 
@@ -30,6 +30,13 @@ export const ProjectFields = {
   name,
   result,
   managerId: F.uuid('руководителя проекта'),
+  ownPolisId: v.pipe(
+    v.optional(F.uuid('своего полиса проекта')),
+    v.description(
+      'Свой полис проекта: руководит проектом тот, кто ведёт этот полис; нет — это цель, её ведёт названный человек. Называют при заведении или дают цели потом, giveOwnPolis, и насовсем',
+    ),
+  ),
+  acceptorId: F.uuid('принимающего'),
   customer: v.pipe(
     v.optional(customerName),
     v.description('Заказчик, как его назвали; нет — проект для себя'),
@@ -106,7 +113,21 @@ export const StageFields = {
   /** Заказчик на день приёмки: сменят его позже — здесь прежний. */
   acceptedFor: v.pipe(
     v.optional(customerName),
-    v.description('С чьих слов приняли; нет — своими'),
+    v.description(
+      'Заказчик проекта, с чьих слов решили; нет — своими или не сказано',
+    ),
+  ),
+  saidBy: v.pipe(
+    v.optional(TextFields.line('Чьи слова')),
+    v.description(
+      'Кто из людей заказчика это сказал, как его назвали; нет — не названо',
+    ),
+  ),
+  byAcceptor: v.pipe(
+    v.optional(F.boolean('Решил названный принимающий')),
+    v.description(
+      'Да — решил названный принимающий; нет — организатор, принимающего не было',
+    ),
   ),
   remark: TextFields.block('Что доделать'),
 };
@@ -116,18 +137,29 @@ export const WordsFields = {
   record: F.int('Номер записи, чьи слова исправлены'),
   field: F.picklist(
     ['reason', 'ready', 'where', 'words'],
-    'Какие слова записи: причина, что готово, где посмотреть, слова приёмки или возврата',
+    'Какие слова записи: причина, что готово, где посмотреть, слова приёмки, возврата или закрытия выполненным',
   ),
   text: TextFields.block('Новые слова'),
 };
 
 export type WordsField = v.InferOutput<typeof WordsFields.field>;
 
-/** Открыт ли проект и чем закончен. */
+/** Открыт ли проект и чем закончен; четвёртого прежний тег не прочтёт. */
 export const ProjectStanding = F.picklist(
   ['open', 'completed', 'stopped'],
-  'Состояние проекта: открыт, выполнен, остановлен',
+  'Состояние проекта: открыт, выполнен, остановлен; отменён — остановлен с признаком cancelled',
 );
+
+/** Чем закрыли проект — для хранения, событий, ответов и отказов. */
+export const ClosingFields = {
+  cancelled: v.pipe(
+    v.optional(F.boolean('Проект отменён')),
+    v.description(
+      'Да — отменён: передумали или завели по ошибке; нет — не отменяли',
+    ),
+  ),
+  words: TextFields.block('Что приняли'),
+};
 
 /** Состояние стадии плана. */
 export const StageState = F.picklist(
@@ -144,6 +176,21 @@ export const AcceptanceBasis = F.picklist(
 );
 
 export type AcceptanceBasis = v.InferOutput<typeof AcceptanceBasis>;
+
+/** Чьё это решение — о приёмке и о возврате. */
+export const DecisionFields = {
+  customer: StageFields.acceptedFor,
+  saidBy: StageFields.saidBy,
+  byAcceptor: StageFields.byAcceptor,
+};
+
+/** Основание возврата: прежние возвраты его не знают. */
+export const ReturnBasis = v.pipe(
+  v.optional(AcceptanceBasis),
+  v.description(
+    'Как решили вернуть: customer — со слов заказчика, own — сами; нет — не сказано',
+  ),
+);
 
 /** Слова сейчас и прежние редакции: строгая схема, как и всё состояние. */
 const words = (text: v.GenericSchema<string>, label: string) =>
@@ -209,6 +256,8 @@ const path = {
         ...said,
         times: F.int('Сколько раз возвращали'),
         words: words(StageFields.remark, 'Что доделать'),
+        basis: ReturnBasis,
+        ...DecisionFields,
       }),
     ),
     v.description('Последний возврат; нет — не возвращали'),
@@ -235,7 +284,7 @@ const StageVo = v.strictObject({
         ...said,
         words: words(StageFields.words, 'Слова приёмки'),
         basis: AcceptanceBasis,
-        customer: StageFields.acceptedFor,
+        ...DecisionFields,
       }),
     ),
     v.description('Приёмка; нет — не принята'),
@@ -260,58 +309,84 @@ export type DroppedStageVo = v.InferOutput<typeof DroppedStageVo>;
  * хода и ближайший срок считает `ProjectPlan`. Схема строгая: поле другой
  * версии — отказ, а не тихое стирание.
  */
-export const ProjectState = v.strictObject({
-  ...BaseEntityFields,
-  polisId: F.uuid('компании'),
-  name,
-  formerNames: v.pipe(
-    v.array(name),
-    v.description(
-      'Прежние имена, от старого к новому: другой проект компании их не возьмёт',
+export const ProjectState = v.pipe(
+  v.strictObject({
+    ...BaseEntityFields,
+    /** Когда завели, если прошлое перенесли; день записи — `createdAt`. */
+    happened: v.optional(HappenedVo),
+    polisId: F.uuid('компании'),
+    ownPolisId: ProjectFields.ownPolisId,
+    name,
+    formerNames: v.pipe(
+      v.array(name),
+      v.description(
+        'Прежние имена, от старого к новому: другой проект компании их не возьмёт',
+      ),
     ),
-  ),
-  result,
-  resultChangedAt: v.pipe(
-    v.optional(F.timestamp('последней правки результата')),
-    v.description('Когда правили результат; нет — тот же, что при заведении'),
-  ),
-  customer: ProjectFields.customer,
-  managerId: ProjectFields.managerId,
-  due,
-  firstDue: v.pipe(
+    result,
+    resultChangedAt: v.pipe(
+      v.optional(F.timestamp('последней правки результата')),
+      v.description('Когда правили результат; нет — тот же, что при заведении'),
+    ),
+    customer: ProjectFields.customer,
+    managerId: v.pipe(
+      v.optional(ProjectFields.managerId),
+      v.description(
+        'Кто ведёт цель; у проекта со своим полисом поля нет: его ведёт руководитель полиса',
+      ),
+    ),
+    acceptorId: v.pipe(
+      v.optional(ProjectFields.acceptorId),
+      v.description(
+        'Кто принимает, возвращает и закрывает выполненным; нет — любой организатор управляющего полиса',
+      ),
+    ),
     due,
-    v.description(
-      'Первый названный срок проекта: остаётся, даже когда срок сняли; нет — не называли',
+    firstDue: v.pipe(
+      due,
+      v.description(
+        'Первый названный срок проекта: остаётся, даже когда срок сняли; нет — не называли',
+      ),
     ),
-  ),
-  dueMoves: F.int('Переносы срока проекта; назвать впервые — не перенос'),
-  state: ProjectStanding,
-  closed: v.pipe(
-    v.optional(
-      v.strictObject({
-        ...said,
-        reason: v.pipe(
-          v.optional(words(reason, 'Причина')),
-          v.description('Почему остановили; нет — выполнен'),
-        ),
-      }),
+    dueMoves: F.int('Переносы срока проекта; назвать впервые — не перенос'),
+    state: ProjectStanding,
+    closed: v.pipe(
+      v.optional(
+        v.strictObject({
+          ...said,
+          reason: v.pipe(
+            v.optional(words(reason, 'Причина')),
+            v.description('Почему остановили или отменили; нет — выполнен'),
+          ),
+          cancelled: ClosingFields.cancelled,
+          words: v.pipe(
+            v.optional(words(ClosingFields.words, 'Что приняли')),
+            v.description('Слова выполненного; нет — не назвали'),
+          ),
+          happened: v.optional(HappenedVo),
+        }),
+      ),
+      v.description('Кто и когда закрыл; нет — открыт'),
     ),
-    v.description('Кто и когда закрыл; нет — открыт'),
+    stages: v.pipe(
+      v.array(StageVo),
+      v.description('План: стадии в том порядке, в котором их делают'),
+    ),
+    dropped: v.pipe(
+      v.array(DroppedStageVo),
+      v.description('Убранные и разделённые стадии, в порядке ухода из плана'),
+    ),
+    stageDueMoves: F.int('Переносы срока у всех стадий, и у ушедших'),
+    addedAfterStart: F.int(
+      'Сколько стадий добавили после начала первой; части разделённых не в счёт',
+    ),
+    lastRecord: F.int('Номер последней записи в истории'),
+  }),
+  v.check(
+    ({ managerId, ownPolisId }) => !managerId !== !ownPolisId,
+    'Нужно ровно одно: managerId — цель, ownPolisId — проект со своим полисом',
   ),
-  stages: v.pipe(
-    v.array(StageVo),
-    v.description('План: стадии в том порядке, в котором их делают'),
-  ),
-  dropped: v.pipe(
-    v.array(DroppedStageVo),
-    v.description('Убранные и разделённые стадии, в порядке ухода из плана'),
-  ),
-  stageDueMoves: F.int('Переносы срока у всех стадий, и у ушедших'),
-  addedAfterStart: F.int(
-    'Сколько стадий добавили после начала первой; части разделённых не в счёт',
-  ),
-  lastRecord: F.int('Номер последней записи в истории'),
-});
+);
 
 export type ProjectState = v.InferOutput<typeof ProjectState>;
 
@@ -330,6 +405,8 @@ export const ProjectInputFields = {
   newCustomer: TextLimits.line(ProjectFields.newCustomer),
   reason: TextLimits.block(ProjectFields.reason),
   changeReason: TextLimits.block(ProjectFields.changeReason),
+  /** Что приняли, закрывая выполненным. */
+  words: TextLimits.block(ClosingFields.words),
 };
 
 /** Тексты стадии на входе действий. */
@@ -344,7 +421,17 @@ export const StageInputFields = {
   where: TextLimits.block(StageFields.where),
   words: TextLimits.block(StageFields.words),
   remark: TextLimits.block(StageFields.remark),
+  saidBy: TextLimits.line(StageFields.saidBy),
 };
+
+/** Чьи слова говорят, только когда решали со слов заказчика. */
+export const isSaidByCustomer = (said: {
+  readonly basis?: AcceptanceBasis;
+  readonly saidBy?: string;
+}): boolean => said.saidBy === undefined || said.basis === 'customer';
+
+export const SAID_BY_ALONE =
+  'saidBy — чьи слова — только вместе с basis: customer, со слов заказчика';
 
 /** Новая редакция слов на входе действия. */
 export const WordsInputFields = {

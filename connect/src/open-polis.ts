@@ -20,7 +20,10 @@ import { PausedTransport } from './paused-transport';
 export type ServiceSource = {
   /** Адрес сервиса на этой же машине. */
   readonly url: string;
-  /** Имя приложения — видно в журнале сервиса. */
+  /**
+   * Имя приложения, `name` из `listApps`: по нему polis узнаёт хозяина полиса;
+   * видно и в журнале сервиса.
+   */
   readonly app: string;
 };
 
@@ -32,6 +35,8 @@ export type CompaniesSource = {
   readonly companies: readonly CompanyExample[];
   /** Их проекты с записями работы, `project({ … })`; нет — проектов нет. */
   readonly projects?: readonly ProjectExample[];
+  /** Имя приложения, как `app` живого сервиса; нет — полиса с хозяином не изменить. */
+  readonly app?: string;
   /**
    * Сервис «недоступен»: каждый вызов отвечает `SERVICE_UNAVAILABLE`. Читается
    * при каждом вызове — тест ломает и чинит его посреди сценария.

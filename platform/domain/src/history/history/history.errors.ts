@@ -5,7 +5,7 @@ export const HistoryErrors = ErrorDef.define('HISTORY', {
   NOT_FOUND: {
     kind: 'not_found',
     label: 'Истории нет',
-    description: 'Ни компании, ни проекта с таким id нет.',
+    description: 'Ни полиса, ни проекта с таким id нет.',
     payload: v.object({ objectId: F.uuid('объекта') }),
   },
 });

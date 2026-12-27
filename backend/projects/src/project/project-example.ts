@@ -1,5 +1,6 @@
 import {
   AddStageUcDef,
+  AssignManagerUcDef,
   CreateProjectUcDef,
   GetProjectUcDef,
   ProjectAr,
@@ -15,7 +16,7 @@ import {
 import * as v from 'valibot';
 
 const EXTRA = 'поля нет либо оно лишнее';
-const { polisId, name, result, managerId, customer, due } =
+const { polisId, name, result, customer, due } =
   CreateProjectUcDef.input.entries;
 const added = AddStageUcDef.input.entries;
 const { state } = GetProjectUcDef.output.entries.stages.pipe[0].item.entries;
@@ -38,7 +39,7 @@ const Example = v.strictObject(
     polisId,
     name,
     result,
-    manager: managerId,
+    manager: AssignManagerUcDef.input.entries.managerId,
     customer,
     due,
     since: v.optional(F.timestamp('заведения')),

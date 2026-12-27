@@ -11,9 +11,17 @@ import {
   ExternalAddStageUcDef,
 } from './project/uc/add-stage.uc';
 import {
+  AssignAcceptorUcDef,
+  ExternalAssignAcceptorUcDef,
+} from './project/uc/assign-acceptor.uc';
+import {
   AssignManagerUcDef,
   ExternalAssignManagerUcDef,
 } from './project/uc/assign-manager.uc';
+import {
+  CancelProjectUcDef,
+  ExternalCancelProjectUcDef,
+} from './project/uc/cancel-project.uc';
 import {
   ChangeProjectUcDef,
   ExternalChangeProjectUcDef,
@@ -35,6 +43,10 @@ import {
   ExternalGetProjectUcDef,
   GetProjectUcDef,
 } from './project/uc/get-project.uc';
+import {
+  ExternalGiveOwnPolisUcDef,
+  GiveOwnPolisUcDef,
+} from './project/uc/give-own-polis.uc';
 import { ListOpenProjectsUcDef } from './project/uc/list-open-projects.uc';
 import {
   ExternalListProjectsUcDef,
@@ -89,9 +101,12 @@ export const ProjectsModuleDef = ModuleDef.define({
     CreateProjectUcDef,
     ChangeProjectUcDef,
     AssignManagerUcDef,
+    AssignAcceptorUcDef,
+    GiveOwnPolisUcDef,
     TransferProjectUcDef,
     CompleteProjectUcDef,
     StopProjectUcDef,
+    CancelProjectUcDef,
     AddStageUcDef,
     StartStageUcDef,
     SubmitStageUcDef,
@@ -123,7 +138,7 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
   name: ProjectsModuleDef.name,
   label: 'Проекты (open-polis)',
   description:
-    'Проекты компании, их стадии и приёмка: прочитать и изменить от имени человека, право проверяет open-polis. Всё заведённое сейчас — цели: ими управляют организаторы компании, свою правит и её руководитель. Проект как автономная команда появится позже новыми необязательными полями.',
+    'Проекты компании, их стадии и приёмка: прочитать и изменить от имени человека, право проверяет open-polis. Дело с `ownPolisId` — проект: им управляют организаторы его полиса. Без него — цель: ею управляют организаторы полиса, где она стоит, свою правит и её руководитель; дали ей свой полис — она проект. Назван принимающий — принимает, возвращает и закрывает выполненным только он.',
   external: true,
   dependsOn: [ExternalPolisModuleDef],
   aggregates: [ProjectArDef],
@@ -131,8 +146,11 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
     ExternalCreateProjectUcDef,
     ExternalChangeProjectUcDef,
     ExternalAssignManagerUcDef,
+    ExternalAssignAcceptorUcDef,
+    ExternalGiveOwnPolisUcDef,
     ExternalCompleteProjectUcDef,
     ExternalStopProjectUcDef,
+    ExternalCancelProjectUcDef,
     ExternalAddStageUcDef,
     ExternalStartStageUcDef,
     ExternalSubmitStageUcDef,

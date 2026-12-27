@@ -5,6 +5,7 @@ import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
 import { PolisEvents } from '../polis.events';
 import { PolisPolicy } from '../polis.policy';
+import { PolisRules } from '../polis.rules';
 import { PolisInputFields, PolisState } from '../polis.state';
 
 export const SetVoicePathUcDef = UseCaseDef.define({
@@ -17,11 +18,17 @@ export const SetVoicePathUcDef = UseCaseDef.define({
   callers: ['user', 'system'],
   visible: true,
   policy: PolisPolicy.rules.canOrganize,
+  rules: [PolisRules.rules.sentByOwner],
   input: actionInput({
     polisId: PolisState.entries.uuid,
     text: PolisInputFields.voicePath,
   }),
   output: v.object({}),
-  errors: [PolisErrors.NOT_FOUND, PolisErrors.VOICE_PATH_SAME],
+  errors: [
+    PolisErrors.NOT_FOUND,
+    PolisErrors.OWNER_APP_OTHER,
+    PolisErrors.CLOSED,
+    PolisErrors.VOICE_PATH_SAME,
+  ],
   emits: [PolisEvents.voicePath],
 });

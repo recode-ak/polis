@@ -1,5 +1,9 @@
-import { GetPolisUcDef } from '@polis/domain/polis/contract';
 import {
+  GetParticipantsUcDef,
+  GetPolisUcDef,
+} from '@polis/domain/polis/contract';
+import {
+  type Acceptors,
   Company,
   type ProjectAr,
   ProjectErrors,
@@ -14,6 +18,7 @@ import {
   UseCaseFromDef,
 } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
+import { acceptorsOf, type ProjectAccess, senderOf } from '../project-access';
 
 type Input = ParsedInputOf<typeof TransferProjectUcDef>;
 
@@ -22,16 +27,23 @@ type Loaded = {
   readonly project: ProjectAr;
   readonly from: Company;
   readonly to: Company;
+  /** Спрашивают хозяина прежнего полиса: новый только принимает. */
+  readonly sender: ProjectAccess['sender'];
   readonly fromName: string;
   readonly toName: string;
 };
 
-/** Контекст правил `managerIsMember` и `nameFree`: `company` — новый полис. */
+/**
+ * Контекст правил `managerIsMember` и `nameFree`: `company` — новый полис.
+ * `managerId` нет у проекта со своим полисом — его раньше отсеет `noOwnPolis`.
+ */
 type Fetched = {
   readonly company: Company;
-  readonly managerId: string;
+  readonly managerId?: string;
   readonly name: string;
   readonly others: readonly ProjectAr[];
+  /** Кто вправе принимать в новом полисе. */
+  readonly acceptors: Acceptors;
 };
 
 export class TransferProjectUc extends UseCaseFromDef<
@@ -63,6 +75,7 @@ export class TransferProjectUc extends UseCaseFromDef<
       project,
       from: new Company(from.value),
       to: new Company(to.value),
+      sender: senderOf(from.value, trace),
       fromName: from.value.name,
       toName: to.value.name,
     });
@@ -72,21 +85,31 @@ export class TransferProjectUc extends UseCaseFromDef<
   protected override async fetch(
     { projectId, polisId }: Input,
     { project, to }: Loaded,
+    caller: Caller<Identified>,
+    trace: Trace,
   ) {
+    const { acceptorId } = project;
+    const acceptors = await acceptorsOf(to, polisId, acceptorId, (input) =>
+      this.call(GetParticipantsUcDef, input, caller, trace),
+    );
+    if (!acceptors.ok) return acceptors;
     const { name, managerId } = project.details();
     const all = await this.resolve.projectRepo.findByPolis(polisId);
     const others = all.filter(({ uuid }) => uuid !== projectId);
-    return ok({ company: to, managerId, name, others });
+    return ok({
+      ...{ company: to, managerId, name, others },
+      acceptors: acceptors.value,
+    });
   }
 
   protected async execute(
     { polisId, reason }: Input,
-    { project, fromName, toName }: Loaded & Fetched,
+    { project, fromName, toName, acceptors }: Loaded & Fetched,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
     const res = project.transfer(
-      { polis: { polisId, name: toName }, fromName, reason },
+      { polis: { polisId, name: toName }, fromName, reason, acceptors },
       this.subject(caller).uuid,
       this.now(),
     );

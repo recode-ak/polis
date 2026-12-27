@@ -18,11 +18,21 @@ export {
   AddStageUcDef,
   ExternalAddStageUcDef,
 } from './project/uc/add-stage.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: назвать, сменить или снять принимающего. */
+export {
+  AssignAcceptorUcDef,
+  ExternalAssignAcceptorUcDef,
+} from './project/uc/assign-acceptor.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: сменить руководителя проекта. */
 export {
   AssignManagerUcDef,
   ExternalAssignManagerUcDef,
 } from './project/uc/assign-manager.uc';
+/** Кто: транспорт, процесс `stage-acceptance`; `External…` — другие приложения. Зачем: отменить проект. */
+export {
+  CancelProjectUcDef,
+  ExternalCancelProjectUcDef,
+} from './project/uc/cancel-project.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: изменить проект. */
 export {
   ChangeProjectUcDef,
@@ -50,6 +60,11 @@ export {
   ExternalGetProjectUcDef,
   GetProjectUcDef,
 } from './project/uc/get-project.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: дать цели свой полис. */
+export {
+  ExternalGiveOwnPolisUcDef,
+  GiveOwnPolisUcDef,
+} from './project/uc/give-own-polis.uc';
 export { ListOpenProjectsUcDef } from './project/uc/list-open-projects.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: проекты компании. */
 export {

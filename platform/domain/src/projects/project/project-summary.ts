@@ -1,7 +1,8 @@
-import { PersonVo, wordsVo } from '@polis/kernel';
+import { HappenedField, PersonVo, wordsVo } from '@polis/kernel';
 import { F } from 'dmg-core';
 import * as v from 'valibot';
 import {
+  ClosingFields,
   ProjectFields,
   ProjectStanding,
   ProjectState,
@@ -13,8 +14,16 @@ const ClosingVo = v.object({
   at: F.timestamp('закрытия'),
   reason: v.pipe(
     v.optional(wordsVo(ProjectFields.reason, 'Почему остановили')),
-    v.description('Почему остановили; нет — проект выполнен'),
+    v.description('Почему остановили или отменили; нет — проект выполнен'),
   ),
+  cancelled: ClosingFields.cancelled,
+  words: v.pipe(
+    v.optional(wordsVo(ClosingFields.words, 'Что приняли')),
+    v.description(
+      'Что приняли, закрывая выполненным; нет — не назвали или проект остановлен',
+    ),
+  ),
+  happened: HappenedField,
 });
 
 const ProgressVo = v.object({
@@ -37,9 +46,21 @@ export const ProjectSummaryFields = {
   projectId: ProjectState.entries.uuid,
   name: ProjectFields.name,
   customer: ProjectFields.customer,
-  manager: v.pipe(PersonVo, v.description('Руководитель проекта')),
+  ownPolisId: ProjectFields.ownPolisId,
+  manager: v.pipe(
+    PersonVo,
+    v.description(
+      'Руководитель: у проекта со своим полисом — нынешний руководитель полиса',
+    ),
+  ),
+  acceptor: v.pipe(
+    v.optional(PersonVo),
+    v.description(
+      'Кто принимает, возвращает и закрывает выполненным; нет — не назван: любой организатор управляющего полиса',
+    ),
+  ),
   managerLeft: F.boolean(
-    'Руководитель проекта вышел из компании: менять проект он уже не может',
+    'Руководитель цели вышел из компании: менять её он уже не может; у проекта со своим полисом — всегда нет',
   ),
   state: ProjectStanding,
   closed: v.pipe(

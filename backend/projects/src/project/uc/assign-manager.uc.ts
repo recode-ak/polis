@@ -15,7 +15,7 @@ import { type ProjectAccess, projectAccess } from '../project-access';
 
 type Input = ParsedInputOf<typeof AssignManagerUcDef>;
 
-/** Контекст правила `managerIsMember`. */
+/** Контекст правила `managerIsMember`; `noOwnPolis` хватает проекта. */
 type Fetched = { readonly managerId: string };
 
 export class AssignManagerUc extends UseCaseFromDef<
@@ -34,8 +34,8 @@ export class AssignManagerUc extends UseCaseFromDef<
     caller: Caller<Identified>,
     trace: Trace,
   ) {
-    return projectAccess(this.resolve.projectRepo, projectId, (input) =>
-      // biome-ignore lint/plugin: API-07 — кто организатор компании, нужно праву
+    return projectAccess(this.resolve.projectRepo, projectId, trace, (input) =>
+      // biome-ignore lint/plugin: API-07 — кто организатор управляющего полиса, нужно праву
       this.call(GetPolisUcDef, input, caller, trace),
     );
   }

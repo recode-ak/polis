@@ -1,11 +1,11 @@
-import { AppName, TextFields, TextLimits } from '@polis/kernel';
+import { AppName, HappenedVo, TextFields, TextLimits } from '@polis/kernel';
 import { BaseEntityFields, F } from 'dmg-core';
 import * as v from 'valibot';
 
-/** Кто полис; отдел делят по функции, проект собирает разные (214). */
+/** Кто полис; подразделение делят по функции, проект собирает разные (214). */
 export const PolisKind = F.picklist(
   ['project', 'department', 'company'],
-  'Вид полиса: проект-полис, отдел-полис, компания',
+  'Вид полиса: проект-полис, подразделение, компания',
 );
 
 export type PolisKind = v.InferOutput<typeof PolisKind>;
@@ -17,7 +17,7 @@ export type PolisKind = v.InferOutput<typeof PolisKind>;
 export const PolisKindText = v.pipe(
   v.string(),
   v.description(
-    'Вид полиса: company — компания, project — проект-полис, department — отдел-полис; могут появиться новые',
+    'Вид полиса: company — компания, project — проект-полис, department — подразделение; могут появиться новые',
   ),
 );
 
@@ -29,6 +29,9 @@ export const PolisFields = {
   personId: F.uuid('человека, о котором запись'),
   voice: F.boolean('Принят сразу с голосом'),
   recordNo: F.int('Номер записи в истории компании'),
+  periodId: F.uuid('периода участника'),
+  /** Слова приложения: своих итогов у polis нет. */
+  outcome: TextFields.line('Итог участника'),
   basis: TextFields.line('Основание'),
   /** Пояснение в несколько строк, документы — ссылками в нём. */
   leaderBasis: TextFields.block('Причина смены руководителя'),
@@ -40,7 +43,33 @@ export const PolisFields = {
 export const OwnerAppText = v.pipe(
   v.optional(PolisFields.ownerApp),
   v.description(
-    'Приложение, которое ведёт полис, — имя из listApps; прав не даёт. Нет — не назван: от родителя он не переходит',
+    'Приложение, которое ведёт полис, — имя из listApps: меняют полис и его дела только из него. Нет — не назван, меняют из любого: от родителя хозяин не переходит',
+  ),
+);
+
+/** Набор в состоянии и ответах. */
+export const EnrollmentOpen = v.pipe(
+  v.optional(F.boolean('Набор открыт')),
+  v.description(
+    'Набор открыт: в участники вступают сами; нет — закрыт, добавляет организатор или приложение-хозяин',
+  ),
+);
+
+/** День и основание закрытия; состояние хранит ещё номер записи. */
+const CLOSED_FIELDS = {
+  at: F.timestamp('закрытия'),
+  basis: v.pipe(
+    PolisFields.basis,
+    v.description('Каким проектом закрыт и чем тот кончился'),
+  ),
+  happened: v.optional(HappenedVo),
+};
+
+/** Закрытие в ответах. */
+export const PolisClosed = v.pipe(
+  v.optional(v.object(CLOSED_FIELDS)),
+  v.description(
+    'Полис закрыт вместе со своим проектом: когда и почему; нет — открыт',
   ),
 );
 
@@ -59,6 +88,56 @@ const PolisMemberVo = v.strictObject({
   organizerSince: v.pipe(
     v.optional(F.timestamp('вступления в организаторы')),
     v.description('С какого дня организатор; нет — не организатор'),
+  ),
+});
+
+/** Начало или конец периода: когда, как и почему; `record` — номер записи. */
+const step = <S extends v.GenericSchema<string>>(how: S) =>
+  v.strictObject({
+    at: F.timestamp('перемены'),
+    how,
+    basis: v.pipe(
+      v.optional(PolisFields.basis),
+      v.description('Причина; нет — не названа'),
+    ),
+    happened: v.optional(HappenedVo),
+    record: PolisFields.recordNo,
+  });
+
+/** Период участника; открыт у человека один — последний. */
+const PeriodVo = v.strictObject({
+  periodId: PolisFields.periodId,
+  came: v.pipe(
+    step(F.picklist(['joined', 'added'], 'Как пришёл')),
+    v.description('Начало периода'),
+  ),
+  gone: v.pipe(
+    v.optional(step(F.picklist(['left', 'ended', 'accepted'], 'Как закончил'))),
+    v.description('Конец периода; нет — участник сейчас'),
+  ),
+});
+
+/** Человек за полисом: все его периоды и один итог. */
+const ParticipantVo = v.strictObject({
+  personId: F.uuid('участника'),
+  periods: v.pipe(v.array(PeriodVo), v.description('От старого к новому')),
+  outcome: v.pipe(
+    v.optional(
+      v.strictObject({
+        text: PolisFields.outcome,
+        at: F.timestamp('итога'),
+        by: v.pipe(
+          v.optional(F.uuid('назвавшего итог')),
+          v.description('Нет — итог назвало приложение'),
+        ),
+        app: v.pipe(
+          v.optional(F.string('Приложение, назвавшее итог')),
+          v.description('Нет — итог назвал человек'),
+        ),
+        happened: v.optional(HappenedVo),
+      }),
+    ),
+    v.description('Итог сейчас, автор — `by` или `app`; нет — не назван'),
   ),
 });
 
@@ -92,11 +171,26 @@ export const PolisState = v.strictObject({
     v.optional(edition(PolisFields.voicePath)),
     v.description('Как здесь получают голос; нет — не записано'),
   ),
+  /** Когда заведён, если прошлое перенесли; день записи — `createdAt`. */
+  happened: v.optional(HappenedVo),
   ownerApp: OwnerAppText,
   leaderId: F.uuid('руководителя'),
   members: v.pipe(
     v.array(PolisMemberVo),
     v.description('Члены в порядке вступления, руководитель среди них'),
+  ),
+  participants: v.pipe(
+    v.optional(v.array(ParticipantVo)),
+    v.description(
+      'Участники, и ушедшие, в порядке первого прихода; нет — никого не было',
+    ),
+  ),
+  enrollmentOpen: EnrollmentOpen,
+  closed: v.pipe(
+    v.optional(
+      v.strictObject({ ...CLOSED_FIELDS, record: PolisFields.recordNo }),
+    ),
+    v.description('Закрыт вместе со своим проектом; нет — открыт'),
   ),
   lastRecord: F.int('Номер последней записи в истории'),
 });
@@ -114,6 +208,7 @@ export const PolisInputFields = {
   basis: TextLimits.line(PolisFields.basis),
   leaderBasis: TextLimits.block(PolisFields.leaderBasis),
   ownerApp: AppName,
+  outcome: TextLimits.line(PolisFields.outcome),
 };
 
 /** Зачем заводят полис, кто его ведёт и в каком приложении — во входе обеих операций. */
