@@ -139,3 +139,119 @@
 
 ## Сдача
 
+**Готово.** Гайды, `package.json`, `docs/index.md`, `CHANGELOG.md`; код не менялся, ошибок кода пробы не нашли. Данные и люди вымышленные, живых не касался.
+
+### Пробы
+
+Деревья — `git archive` тегов и `d3c8fab`, сервис — в отдельном процессе или стендом `LiveService` по HTTP. Прежний v0.11.0 — `3d0fc90`.
+
+| Проба, чем запущена | Ожидали | Вышло |
+|---|---|---|
+| А. `bun test connect/src` прежнего тега против нового сервиса | проходят | v0.11.0 — 84 из 84, v0.10.0 — 81 из 81, v0.9.0 — 53 и 3 падения: те же три и против v0.11.0 |
+| А. Все чтения до первой задачи, старый сервис и новый | одинаковы | v0.11.0 — 96, v0.10.0 — 96, v0.9.0 — 90 чтений, расхождений 0 |
+| А. Чтения после задач всех шести состояний, цели в «Текущих», цели из задачи | прежние поля те же | 111, 111, 105 чтений: прежние поля те же, новых не видно |
+| А. `getHistory` по `taskId`; история перемещённой цели | `SERVER_INTERNAL`; `changed` с пустым `was` | так |
+| А. Закрыть цель с задачей | `PROJECT_INSIDE_OPEN`, перечни пусты | v0.11.0 и v0.10.0 — так, не записано; v0.9.0 — `SERVER_INTERNAL`, кода он не знал и раньше |
+| А. `giveOwnPolis` такой цели | `SERVER_INTERNAL`, не записано | v0.11.0 и v0.10.0 — так; новый тег — `PROJECT_INSIDE_OPEN` с `tasks` |
+| А. Каждый `TASK_…` новым клиентом; девять действий и `moveProject` без человека | коды и поля гайда; `ACCESS_DENIED` | так |
+| Б. Новый клиент → v0.11.0 | `OPERATION_NOT_FOUND`, `current` — `INPUT_VALIDATION`, прежнее работает | так: 13 операций, 93 чтения без расхождений; тесты договора — 80 и 4 падения, все на новых действиях |
+| В. `release-tree`, местный тег `v0.12.0-probe.1`, `git+file://`; `dmg-core init` `single` и `monorepo`; `bun run check` | зелёный | зелёный у обоих, 38 тестов; пять примеров `connect-tasks.md` вставлены скриптом из установленного листа и исполнены в памяти |
+| В. Ссылки и якоря в пакете скриптом | целы | одна битая, `CHANGELOG.md` → `deploy.md`: убрана; осталось 106, битых 0 |
+| Г. Копия u7-dev `e0b2d74`: тег v0.11.0, затем новый пакет | тесты; `tsc`, тесты | 454 из 454 на обоих, `tsc`, `lint`, `arch:check` чисты; `docs gen --check` — 34 расхождения, после `docs:gen` чисто |
+| Д. К1–К9 одним файлом: успех, чужой, повтор, `getHistory` | критерии спецификации | 96 проверок, не сошлось 0 |
+| Обрыв `turnIntoGoal`: в файле задача `became`, цели нет | повтор заводит цель с тем же id | так; до повтора `getProject` — `PROJECT_NOT_FOUND`, после — `TASK_CLOSED` с `projectId` |
+| Примеры `commands.md`; закрытый полис с открытой задачей, командой | ответы гайда | `createTask`, `getCurrent`, `getHistory` — `Ok`; отдать другим, исправить, выполнить — `Ok`, поставить новую — `POLIS_CLOSED` |
+
+| Снимок, выкатка, возврат | Ожидали | Вышло |
+|---|---|---|
+| `backup.sh`: без задач; повтор; шесть задач | 0, «задач — 0»; 10; считает | так |
+| удалена задача или файл задач; файл испорчен; обрыв `TERM` | 1; 1; снимка нет | 1, «пропали»; 1, «не читается»; 143, недоделанного нет |
+| `readable()` новой версии: задачи; испорченная задача; незнакомый вид события | 0; не 0; не 0 | 0; 1; 1 |
+| `deploy.sh` во временном клоне: v0.11.0 → новая; новая → v0.11.0 без целей в «Текущих»; снова новая | встаёт | 0 каждый раз, задачи на месте |
+| он же на v0.11.0, когда цель в «Текущих» | отказ, работает новая | «не читает данные», 1; новая вернулась, `health` отвечает |
+| `readable()` v0.11.0: только задачи; цель в «Текущих»; вернули в «Дела» или дали свой полис; закрыта в «Текущих» | 0; 1; 0; 1 | так |
+
+- **v0.11.0 на данных с задачами:** файла задач не трогает, закрывает и цель, и проект с открытой задачей. Вернувшаяся новая версия такие данные читает; задачу внутри закрытой цели можно править, выполнить, отменить и вынести, новую туда не поставить.
+- **Снимок прежним скриптом — без задач,** и новый скрипт потом сверяет потери с ним: пропажу задач один раз не заметит. Записано в `deploy.md`.
+
+### Соседу, u7-dev
+
+Правок кода не нужно: тег в трёх `package.json` — `platform/domain`, `runners/assembly`, `runners/bot` — `bun install`, `bun run docs:gen`. По желанию: `history-entry.ts` не знает `current`, и перемещение цели, судя по коду, покажет правкой без перемен; живьём экран не смотрел. Первую задачу и первую цель в «Текущих» — после его подъёма.
+
+### Решено по ходу
+
+- В `connect-projects.md`, «Закрыть проект», два подзаголовка: «Что держит» и «Что с людьми и полисом» — одним перечнем задачи терялись.
+- `polis-and-delo.md` и `engines/projects.md` верны: «построено, выйдет со следующим выпуском»; менять — при выпуске. `responsibility.md` поправлен.
+- В копии для пробы В раздел «Готовится» переименован в версию: с непустым `release-tree` отказывает.
+
+### Копия живых данных — координатору
+
+Блок запущен на вымышленных данных: `readable` 0 у обеих, 62 чтения, расхождений 0, задача и цель в «Текущих» поставлены, после них `readable` 0. Порты 4611 и 4612; исходный снимок только читается, люди в копии — «Ч0», «Ч1»: сервиса людей не нужно. Первая строка — каталог снимка. Последняя печатает каталог копии: удали его.
+
+```bash
+SNAP=<каталог снимка, в нём data/>; REPO=/home/nur/dev/gis-expert/polis; T=$(mktemp -d)
+for v in old:3d0fc90 new:polis-tasks; do d=$T/${v%:*}; mkdir -p $d
+  git -C $REPO archive ${v#*:} | tar x -C $d; cp -r $SNAP/data $d/data; (cd $d && bun install --frozen-lockfile < /dev/null)
+  bun -e 'const d=process.argv[1]+"/data/", all=await Bun.file(d+"polis.polis.json").json();
+    const ids=[...new Set(JSON.stringify(all).match(/"(?:leaderId|personId)":"[^"]+/g).map((s)=>s.split(":\"")[1]))];
+    await Bun.write(d+"users.json", JSON.stringify(ids.map((uuid,i)=>({uuid,name:"Ч"+i,telegramId:i+1,createdAt:0}))))' $d < /dev/null
+  # читает ли версия данные: проверка из её же deploy.sh; 0 — читает
+  sed -n '/^readable() {/,/^}/p' $d/scripts/deploy.sh | sed -n "/-e '/,/'\$/p" | sed "1d;\$s/'\$//" > $d/readable.ts
+  (cd $d && bun readable.ts < /dev/null > readable.log 2>&1; echo "readable ${v%:*}: $?")
+done
+(cd $T/old && APP_MODE=development APP_DATA_DIR=data APP_PORT=4611 exec bun runners/service/src/main.ts < /dev/null > svc.log 2>&1) & OLD=$!
+(cd $T/new && APP_MODE=development APP_DATA_DIR=data APP_PORT=4612 exec bun runners/service/src/main.ts < /dev/null > svc.log 2>&1) & NEW=$!
+sleep 5; curl -s http://127.0.0.1:4611/health; echo; curl -s http://127.0.0.1:4612/health; echo
+cat > $T/new/connect/src/live-copy.ts <<'TS'
+import { Trace } from 'dmg-core';
+import { consumer } from './consumer.fixture';
+const at = (port: number, app = 'u7-dev') => consumer({ url: `http://127.0.0.1:${port}`, app }) as any;
+const [old, now] = [at(4611), at(4612)];
+const t = () => Trace.fromRequest({ requestId: crypto.randomUUID(), channel: { name: 'cli' } });
+let [reads, diff] = [0, 0];
+const both = async (m: string, u: string, input: object) => {
+  const [a, b] = [await old.ask(m, u, input, undefined, t()), await now.ask(m, u, input, undefined, t())];
+  const [x, y] = [a, b].map((r: any) => JSON.stringify(r.ok ? r.value : [r.error.code, r.error.payload]));
+  reads++; if (x !== y) { diff++; console.log('разошлось', m, u, JSON.stringify(input)); }
+  return b.ok ? b.value : [];
+};
+const polises = await both('polis', 'listPolises', {});
+await both('apps', 'listApps', {});
+for (const { polisId } of polises) {
+  await both('polis', 'getPolis', { polisId, nested: true });
+  await both('polis', 'getParticipants', { polisId });
+  await both('history', 'getHistory', { objectId: polisId });
+  const projects = await both('projects', 'listProjects', { polisId });
+  for (const { projectId } of projects) {
+    await both('projects', 'getProject', { projectId });
+    await both('history', 'getHistory', { objectId: projectId });
+    await both('labor', 'getProjectWork', { projectId });
+    await both('labor', 'listWork', { projectId });
+  }
+}
+console.log({ polises: polises.length, reads, diff });
+const home = polises.find((p: any) => !p.closed && !p.parentId);
+const { leader } = (await now.ask('polis', 'getPolis', { polisId: home.polisId }, undefined, t())).value;
+const me = leader.personId;
+const mine = at(4612, home.ownerApp ?? 'u7-dev');
+const act = async (u: string, input: object) => { const r = await mine.ask('projects', u, input, me, t()); console.log(u, r.ok ? r.value : r.error.code); return r.ok ? r.value : {}; };
+await act('createTask', { polisId: home.polisId, text: 'Проба копии', assigneeId: me });
+await act('createProject', { polisId: home.polisId, name: `Проба ${Date.now()}`, result: 'Проба', managerId: me, current: true });
+const { goals, tasks } = await act('getCurrent', { polisId: home.polisId });
+console.log({ goals: goals?.length, tasks: tasks?.length });
+process.exit(0);
+TS
+(cd $T/new && bun connect/src/live-copy.ts < /dev/null)
+(cd $T/new && bun readable.ts < /dev/null > readable.log 2>&1; echo "readable new после записи: $?")
+kill $OLD $NEW; wait $OLD $NEW; echo "удалить копию: $T"
+```
+
+### Не закрыто и не проверено
+
+- **`current` вместе с `ownPolisId` в файле** роняет чтение всех дел: записать такое может только рука.
+- **`became` без `projectId`** схема пропускает.
+- **Причину закрытия задачи** не исправить: `correctWords` — только о делах.
+- **После обрыва `turnIntoGoal`** в истории задачи нет записи `became`: событие пишется после перемены, повтор его не добавляет. У цели `fromTask` есть.
+- **Настоящего SDK `server-ops` и `pm2` здесь нет** — были заглушки; проверит выкатка.
+- **Не запускалось:** приложение на наименьшей `dmg-core` из `peerDependencies` и установка по тегу с GitHub — это шаги выпуска; экраны u7-dev живьём.
+- **SIGKILL между записями** не повторял: проверен на ревью.
