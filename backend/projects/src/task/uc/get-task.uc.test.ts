@@ -61,7 +61,10 @@ describe('GetTaskUc', () => {
     expect(expectOk(await get())).toMatchObject({
       ...{ state: 'cancelled', vacant: false },
       assignee: { person: oleg, left: true },
-      closed: { at: T1, by: { personId: MARAT }, reason },
+      closed: {
+        ...{ at: T1, by: { personId: MARAT } },
+        reason: { text: reason, at: T1 },
+      },
     });
   });
 

@@ -33,7 +33,8 @@ describe('CancelTaskUc', () => {
     expect(expectOk(await cancel())).toEqual({});
 
     expect(stand.tasks.restoredOrThrow(TASK).details()).toMatchObject({
-      ...{ state: 'cancelled', closed: { by: VERA, at: T1, reason } },
+      state: 'cancelled',
+      closed: { by: VERA, at: T1, reason: { text: reason, at: T1 } },
     });
     expect(stand.ctx.published).toMatchObject([
       { name: 'projects.task.cancelled', payload: { no: 2, by: VERA, reason } },
@@ -102,6 +103,16 @@ describe('CancelTaskUc', () => {
     stand.owners = { [POLIS]: 'u7-dev' };
     const other = fromApp('open-school');
     expectErr(await cancel(VERA, {}, other), 'POLIS_OWNER_APP_OTHER');
+    stand.expectNothingWritten();
+  });
+
+  it('у закрытой право и хозяин отвечают раньше, чем TASK_CLOSED', async () => {
+    stand.seedTask({}, (task) => task.complete(OLEG, T1));
+    stand.owners = { [POLIS]: 'u7-dev' };
+    const other = fromApp('open-school');
+    expectErr(await cancel(OLEG, {}, other), 'ACCESS_DENIED');
+    expectErr(await cancel(VERA, {}, other), 'POLIS_OWNER_APP_OTHER');
+    expectErr(await cancel(VERA, {}, fromApp('cli')), 'TASK_CLOSED');
     stand.expectNothingWritten();
   });
 });

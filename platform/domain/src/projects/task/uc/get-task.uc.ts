@@ -1,4 +1,4 @@
-import { actionInput, PersonVo } from '@polis/kernel';
+import { actionInput, PersonVo, wordsVo } from '@polis/kernel';
 import { allowAll, F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import {
@@ -34,7 +34,7 @@ const ClosedVo = v.object({
     v.description('Кто закрыл; нет — закрыл не человек'),
   ),
   reason: v.pipe(
-    v.optional(TaskFields.reason),
+    v.optional(wordsVo(TaskFields.reason, 'Почему закрыли')),
     v.description('Почему отказались или отменили; нет — причины не называли'),
   ),
 });

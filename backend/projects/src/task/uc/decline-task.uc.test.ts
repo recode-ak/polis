@@ -33,7 +33,8 @@ describe('DeclineTaskUc', () => {
     expect(expectOk(await decline())).toEqual({});
 
     expect(stand.tasks.restoredOrThrow(TASK).details()).toMatchObject({
-      ...{ state: 'declined', closed: { by: OLEG, at: T1, reason } },
+      state: 'declined',
+      closed: { by: OLEG, at: T1, reason: { text: reason, at: T1 } },
     });
     expect(stand.ctx.published).toMatchObject([
       { name: 'projects.task.declined', payload: { no: 2, by: OLEG, reason } },
@@ -89,6 +90,16 @@ describe('DeclineTaskUc', () => {
     stand.owners = { [POLIS]: 'u7-dev' };
     const other = fromApp('open-school');
     expectErr(await decline(OLEG, {}, other), 'POLIS_OWNER_APP_OTHER');
+    stand.expectNothingWritten();
+  });
+
+  it('у закрытой право и хозяин отвечают раньше, чем TASK_CLOSED', async () => {
+    stand.seedTask({}, (task) => task.complete(OLEG, T1));
+    stand.owners = { [POLIS]: 'u7-dev' };
+    const other = fromApp('open-school');
+    expectErr(await decline(VERA, {}, other), 'ACCESS_DENIED');
+    expectErr(await decline(OLEG, {}, other), 'POLIS_OWNER_APP_OTHER');
+    expectErr(await decline(OLEG, {}, fromApp('cli')), 'TASK_CLOSED');
     stand.expectNothingWritten();
   });
 });

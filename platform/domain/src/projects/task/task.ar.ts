@@ -1,4 +1,4 @@
-import { nextRecord } from '@polis/kernel';
+import { nextRecord, type Words } from '@polis/kernel';
 import {
   Aggregate,
   AggregateDef,
@@ -51,9 +51,18 @@ const closeAs = (
   return ok(said);
 };
 
-/** Чем кончилась — для ответов: номер записи читателю ни к чему. */
-const endingOf = ({ record: _, ...said }: NonNullable<TaskState['closed']>) =>
-  said;
+/**
+ * Чем кончилась — для ответов: номер записи читателю ни к чему, а причина — в
+ * том же виде, что у проекта. Исправлять её пока нельзя: день — сама запись.
+ */
+const endingOf = ({
+  record: _,
+  reason: text,
+  ...said
+}: NonNullable<TaskState['closed']>) => ({
+  ...said,
+  ...(text && { reason: { text, at: said.at } satisfies Words }),
+});
 
 export class TaskAr extends Aggregate<typeof TaskArDef> {
   private constructor(state: TaskState, events?: readonly TaskEvent[]) {

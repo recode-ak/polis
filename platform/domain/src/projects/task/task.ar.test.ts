@@ -84,7 +84,8 @@ describe('закрытие', () => {
         at: T1,
         ...said,
       });
-      expect(task.details().closed).toEqual({ by, at: T1, ...said });
+      const why = 'reason' in said && { reason: { text: reason, at: T1 } };
+      expect(task.details().closed).toStrictEqual({ by, at: T1, ...why });
       const events: readonly object[] = task.pullEvents();
       expect(events).toEqual([
         {
@@ -127,6 +128,12 @@ describe('TaskAr: чья и о ком', () => {
     const boss = testUuid('boss');
     expectOk(task.cancel(reason, boss, T1));
     expect(task.peopleIds()).toEqual([ANNA, VERA, boss]);
+  });
+
+  it('с какого дня задача — день постановки, а не назначения', () => {
+    const row = stored().snapshot();
+    const assignee = { ...row.assignee, at: T1 };
+    expect(TaskAr.restore({ ...row, assignee }).details().since).toBe(T0);
   });
 
   it('незнакомое поле в записи — исключение, а не потеря', () => {

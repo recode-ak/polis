@@ -393,7 +393,7 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
       ...{ author: { name: 'Анна' }, vacant: false },
       // Борис с тех пор вышел, а исполнителем остался.
       assignee: { person: { name: 'Борис' }, how: 'assigned', left: true },
-      closed: { by: { name: 'Борис' }, reason },
+      closed: { by: { name: 'Борис' }, reason: { text: reason } },
     });
     const listed = await app.ask('projects', 'listProjects', { polisId }, ANNA);
     expect(expectOk(listed as Result<unknown, DomainError>)).toMatchObject([
