@@ -49,9 +49,7 @@ export class CloseAppTaskUc extends UseCaseFromDef<
     { task }: Loaded,
     uow: UnitOfWork,
   ) {
-    if (!task) return ok({ closed: false });
-    const res = task.close(outcome, this.now());
-    if (!res.ok) return ok({ closed: false });
+    if (!task?.close(outcome, this.now()).ok) return ok({ closed: false });
     uow.register(task, this.resolve.taskRepo);
     return ok({ closed: true });
   }

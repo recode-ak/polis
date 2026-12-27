@@ -33,8 +33,8 @@ export function taskSummary(
     polis: { polisId, name: polisName },
     goal: goalId === undefined ? undefined : goals.get(goalId),
     ...{ text, due, state, since },
-    ...(authorId && { author: names.person(authorId) }),
     ...(app && { app }),
+    ...(authorId && { author: names.person(authorId) }),
   };
 }
 

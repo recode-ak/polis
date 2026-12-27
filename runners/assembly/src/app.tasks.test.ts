@@ -438,6 +438,105 @@ describe('App: задачи приложения', () => {
     expectOk(await inSchool('projects.stopProject', stop));
   });
 
+  const NEXT = testUuid('next-flow');
+  const NEXT_WORK = testUuid('next-flow-project');
+  /** Ещё один поток рядом: полис и его дело. */
+  const foundNext = async (ownerApp: string) => {
+    const place = { parentId: polisId, kind: 'project', leaderId: LEADER };
+    const made = { ...place, polisId: NEXT, name: 'Второй поток' };
+    await act('polis.foundPolis', { ...made, basis: 'Набор', ownerApp });
+    const work = { polisId, projectId: NEXT_WORK, ownPolisId: NEXT };
+    const about = { ...work, name: 'Второй поток', result: 'Прошёл' };
+    await act('projects.createProject', about);
+  };
+  const kind = 'joinRequest';
+  const stop = (projectId: string) =>
+    inSchool('projects.stopProject', { projectId, reason: 'Окончен' });
+
+  it.each([
+    ['openAppTask', (row: object) => ({ kind, ...row }), { openedFor: [] }],
+    [
+      'syncAppTasks',
+      (row: object) => ({ kind, items: [row] }),
+      { opened: 0, closed: 0, refused: [] },
+    ],
+  ] as const)(
+    '%s: полис другой, хозяин тот же — задача переехала, id и since прежние',
+    async (uc, inputOf, answer) => {
+      await foundNext(channel.name);
+      const row = { ...item('k1'), since: T0 - 5 };
+      const opened = await say('openAppTask', { kind, ...row });
+      const { taskId } = opened as { taskId: string };
+
+      const moved = { ...row, polisId: NEXT, since: T0 };
+      expect(await say(uc, inputOf(moved))).toMatchObject(answer);
+
+      expect(await stored()).toMatchObject([
+        { uuid: taskId, polisId: NEXT, state: 'open', app: { since: T0 - 5 } },
+      ]);
+      const past = plain(await act('history.getHistory', { objectId: taskId }));
+      expect(past.records.slice(1)).toEqual([
+        {
+          ...{ kind: 'appChanged', no: 2, at: T0, app: channel.name },
+          ...{ polisId: NEXT, was: { polisId: flow } },
+        },
+      ]);
+      // Прежний полис свободен, держит новый.
+      const { payload } = expectErr(
+        await stop(NEXT_WORK),
+        'PROJECT_INSIDE_OPEN',
+      );
+      expect(payload).toMatchObject({ tasks: [{ taskId }] });
+      expectOk(await stop(FLOW));
+    },
+  );
+
+  it('новый полис ведёт другое приложение — отказ, задача на прежнем месте', async () => {
+    await foundNext('u7-dev');
+    await say('openAppTask', { kind, ...item('k1') });
+    const before = await stored();
+
+    const row = { ...item('k1'), polisId: NEXT };
+    const res = await said(app(), 'openAppTask', { kind, ...row });
+    expectErr(res, 'ACCESS_DENIED');
+    expect(await say('syncAppTasks', { kind, items: [row] })).toEqual({
+      ...{ opened: 0, closed: 0 },
+      refused: [{ key: 'k1', code: 'ACCESS_DENIED' }],
+    });
+    expect(await stored()).toEqual(before);
+    expectErr(await stop(FLOW), 'PROJECT_INSIDE_OPEN');
+  });
+
+  it('человека не знает сервис людей — приняли, чтения отдают его без имени', async () => {
+    const personId = testUuid('nobody-knows');
+    const row = (key: string) => ({ ...item(key), personIds: [personId] });
+    const opened = await say('openAppTask', { kind, ...row('k1') });
+    expect(opened).toMatchObject({ openedFor: [personId] });
+    const items = [row('k1'), row('k2')];
+    expect(await say('syncAppTasks', { kind, items })).toEqual({
+      ...{ opened: 1, closed: 0, refused: [] },
+    });
+
+    const { taskId } = opened as { taskId: string };
+    const read = async (path: string, input: object) =>
+      plain(await act(path, input));
+    const people = [{ person: { personId }, left: false }];
+    const task = await read('projects.getTask', { taskId });
+    expect(task).toMatchObject({ taskId, vacant: false });
+    expect(task.people).toEqual(people);
+    const list = await read('projects.listTasks', { polisId: flow });
+    const { tasks } = await read('projects.getCurrent', { polisId: flow });
+    for (const shown of [list, tasks]) {
+      expect(shown.map((one: typeof task) => one.people)).toEqual([
+        ...[people, people],
+      ]);
+    }
+    const mine = await read('projects.listPersonTasks', { personId });
+    expect(mine).toHaveLength(2);
+    const { records } = await read('history.getHistory', { objectId: taskId });
+    expect(records[0].people).toEqual([{ personId }]);
+  });
+
   it('две сверки разом — задачи не раздваиваются', async () => {
     const items = ['k1', 'k2'].map(item);
     const input = { kind: 'joinRequest', items };
