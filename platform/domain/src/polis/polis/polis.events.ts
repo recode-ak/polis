@@ -274,7 +274,7 @@ export const PolisEvents = EventDef.define('polis.polis', {
       ...RecordFields,
       polisKind: v.pipe(
         PolisKindText,
-        v.description('Новый вид — department или company'),
+        v.description('Новый вид — department, company или project'),
       ),
       basis: PolisFields.basis,
       was: was({

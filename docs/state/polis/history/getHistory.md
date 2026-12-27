@@ -37,7 +37,7 @@
 | Поле | Тип | Обязательное | Описание |
 |---|---|---|---|
 | `object` | "polis" | да | История компании |
-| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток 27ee) | да | Записи по порядку; номера — из полной истории |
+| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток 333a) | да | Записи по порядку; номера — из полной истории |
 
 Вариант 2:
 
