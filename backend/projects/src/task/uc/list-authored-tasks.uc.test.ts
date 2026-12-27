@@ -91,12 +91,15 @@ describe('ListAuthoredTasksUc', () => {
 
   it('полис без открытых задач — людей в нём не спрашивают; left у закрытой нет', async () => {
     stand.seedTask({ polisId: OTHER_POLIS });
+    // Открытых там две, а спросят раз.
+    stand.seedTask({ uuid: THIRD, polisId: OTHER_POLIS, at: T0 + 1 });
     // Гульнары в u7-dev уже нет, но задача закрыта.
     stand.participants({});
     const closed = { uuid: OLDER, at: T1, assigneeId: GULNARA };
     stand.seedTask(closed, (task) => task.complete(GULNARA, T1));
     expect(await list()).toMatchObject([
       { taskId: TASK, state: 'active' },
+      { taskId: THIRD, state: 'active' },
       {
         ...{ taskId: OLDER, polis: { name: 'u7-dev' }, state: 'done' },
         ...{ assignee: { left: false }, vacant: false },
