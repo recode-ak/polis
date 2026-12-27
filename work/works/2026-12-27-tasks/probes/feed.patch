@@ -1,0 +1,504 @@
+diff --git a/backend/projects/src/project/project-example.test.ts b/backend/projects/src/project/project-example.test.ts
+index 01fe744..5f260c4 100644
+--- a/backend/projects/src/project/project-example.test.ts
++++ b/backend/projects/src/project/project-example.test.ts
+@@ -29,7 +29,10 @@ const read = (...examples: ProjectExample[]) =>
+ const recorded = (project?: ProjectAr) =>
+   project
+     ?.pullEvents()
+-    .map(({ name, payload: { by, at } }) => [name.split('.').at(-1), by, at]);
++    .map(({ name, payload }) => [
++      name.split('.').at(-1),
++      ...('no' in payload ? [payload.by, payload.at] : []),
++    ]);
+ 
+ const stage = (name: string) => ({
+   name,
+diff --git a/backend/projects/src/project/uc/submit-stage.uc.ts b/backend/projects/src/project/uc/submit-stage.uc.ts
+index 9a06efe..e1f322b 100644
+--- a/backend/projects/src/project/uc/submit-stage.uc.ts
++++ b/backend/projects/src/project/uc/submit-stage.uc.ts
+@@ -37,7 +37,7 @@ export class SubmitStageUc extends UseCaseFromDef<
+ 
+   protected async execute(
+     { stage, ready, where }: Input,
+-    { project }: ProjectAccess,
++    { project, polisId, sender: { ownerApp: app } }: ProjectAccess,
+     uow: UnitOfWork,
+     caller: Caller<Identified>,
+   ) {
+@@ -46,6 +46,7 @@ export class SubmitStageUc extends UseCaseFromDef<
+       { stage, ready, where },
+       by,
+       this.now(),
++      app === undefined ? undefined : { app, polisId },
+     );
+     if (!submitted.ok) return submitted;
+     uow.register(project, this.resolve.projectRepo);
+diff --git a/docs/state/index.md b/docs/state/index.md
+index fbedb0b..555fe0f 100644
+--- a/docs/state/index.md
++++ b/docs/state/index.md
+@@ -22,7 +22,7 @@
+ | UC | 82 |
+ | Задание | 2 |
+ | Доменное правило | 27 |
+-| Событие | 51 |
++| Событие | 52 |
+ | Ошибка | 74 |
+ | Процесс | 3 |
+ | Этап процесса | 9 |
+@@ -55,5 +55,5 @@
+ | [История](polis/history/index.md) | [errors.md](polis/history/errors.md) 1 |
+ | [Труд](polis/labor/index.md) | [errors.md](polis/labor/errors.md) 1 |
+ | [Полис](polis/polis/index.md) | [events.md](polis/polis/events.md) 25 · [errors.md](polis/polis/errors.md) 39 |
+-| [Проекты](polis/projects/index.md) | [events.md](polis/projects/events.md) 26 · [errors.md](polis/projects/errors.md) 29 |
++| [Проекты](polis/projects/index.md) | [events.md](polis/projects/events.md) 27 · [errors.md](polis/projects/errors.md) 29 |
+ | [Пользователи](polis/user/index.md) (внешний модуль) | [errors.md](polis/user/errors.md) 2 |
+diff --git a/docs/state/polis/projects/events.md b/docs/state/polis/projects/events.md
+index 45c88ec..969f441 100644
+--- a/docs/state/polis/projects/events.md
++++ b/docs/state/polis/projects/events.md
+@@ -12,6 +12,7 @@
+ | <a id="project/ownPolisGiven"></a>Цель стала проектом `polis/projects/project/ownPolisGiven` | У дела появился свой полис: дальше управляют им организаторы этого полиса, а ведёт его руководитель. Стадии, приёмки, сроки и история — те же. Свой полис у дела насовсем, второй такой записи не будет. | name: projects.project.ownPolisGiven; payload: { no: integer — Номер записи в истории; at: integer — Время записи; by: string (uuid) — Кто записал, человек; нет — записало приложение, его называет app; app: string — Какое приложение записало само; нет — записал человек, его называет by; ownPolis: object (поля — в Def, отпечаток 6e51) — Какой полис дали; managerId: string (uuid) — Идентификатор руководителя полиса на тот день: он ведёт проект; acceptorId: null — null — принимающий снят: в своём полисе его нет; нет поля — о нём запись не говорит; current: false — false — цель ушла из «Текущих»: проект там не стоит; нет поля — она в них не стояла; reason: string — Причина; was: object (поля — в Def, отпечаток fbc9) — Что было до этой записи } | ← Публикует: [Дать цели свой полис](giveOwnPolis.md) |
+ | <a id="project/stageAccepted"></a>Стадия принята `polis/projects/project/stageAccepted` | Сданную стадию принял названный принимающий, а не назван — организатор управляющего полиса. Приёмка не откатывается: второй раз о той же стадии события не будет. | name: projects.project.stageAccepted; payload: { no: integer — Номер записи в истории; at: integer — Время записи; by: string (uuid) — Кто записал, человек; нет — записало приложение, его называет app; app: string — Какое приложение записало само; нет — записал человек, его называет by; stage: integer — Номер стадии в проекте; words: string — Слова приёмки; customer: string — Заказчик проекта, с чьих слов решили; нет — своими или не сказано; saidBy: string — Кто из людей заказчика это сказал, как его назвали; нет — не названо; byAcceptor: boolean — Да — решил названный принимающий; нет — организатор, принимающего не было } | ← Публикует: [Принять стадию](acceptStage.md) |
+ | <a id="project/stageAdded"></a>Стадия добавлена `polis/projects/project/stageAdded` | В плане новая стадия. Часть разделённой называет, из какой она выделена. | name: projects.project.stageAdded; payload: { no: integer — Номер записи в истории; at: integer — Время записи; by: string (uuid) — Кто записал, человек; нет — записало приложение, его называет app; app: string — Какое приложение записало само; нет — записал человек, его называет by; stage: integer — Номер стадии в проекте; name: string — Имя стадии; result: string — Что будет готово; check: string — Как проверить, что готово; due: string (date) — Срок, день в виде ГГГГ-ММ-ДД; нет — не назван; before: integer — Перед какой стадией поставить; нет — в конец плана; splitFrom: integer — Из какой стадии выделена; нет — добавлена сама } | ← Публикует: [Добавить стадию](addStage.md), [Разделить стадию](splitStage.md) |
++| <a id="project/stageAwaits"></a>Стадия ждёт приёмки `polis/projects/project/stageAwaits` | Стадию сдали; весть — приложению, которое назвал хозяином управляющий полис. Хозяина нет — и вести нет. | name: projects.project.stageAwaits; exposed: true; payload: { app: string — Приложение, которому весть; projectId: string (uuid) — Идентификатор проекта; polisId: string (uuid) — Идентификатор полиса, который управляет проектом; stage: integer — Номер стадии в проекте } | ← Публикует: [Сдать стадию](submitStage.md) |
+ | <a id="project/stageChanged"></a>Стадия изменена `polis/projects/project/stageChanged` | У стадии новое имя, обещанное или способ проверки; названо только то, что изменилось. | name: projects.project.stageChanged; payload: { no: integer — Номер записи в истории; at: integer — Время записи; by: string (uuid) — Кто записал, человек; нет — записало приложение, его называет app; app: string — Какое приложение записало само; нет — записал человек, его называет by; stage: integer — Номер стадии в проекте; name: string — Новое имя стадии; нет — прежнее; result: string — Что теперь будет готово; нет — прежнее; check: string — Как теперь проверить, что готово; нет — по-прежнему; reason: string — Причина; нет — не назвали, позже не добавить; was: object (поля — в Def, отпечаток 5dac) — Что было до этой записи } | ← Публикует: [Изменить стадию](changeStage.md) |
+ | <a id="project/stageDueMoved"></a>Срок стадии изменён `polis/projects/project/stageDueMoved` | Срок стадии назвали, перенесли или сняли. | name: projects.project.stageDueMoved; payload: { no: integer — Номер записи в истории; at: integer — Время записи; by: string (uuid) — Кто записал, человек; нет — записало приложение, его называет app; app: string — Какое приложение записало само; нет — записал человек, его называет by; stage: integer — Номер стадии в проекте; due: string (date) \| null — Новый срок, день в виде ГГГГ-ММ-ДД; null — снять срок; reason: string — Причина; нужна, чтобы перенести или снять срок; нет — не назвали, позже не добавить; was: object (поля — в Def, отпечаток 5acb) — Что было до этой записи } | ← Публикует: [Перенести срок стадии](moveStageDue.md) |
+ | <a id="project/stageRemoved"></a>Стадия убрана `polis/projects/project/stageRemoved` | Стадия ушла из плана; номер её другой не достаётся. | name: projects.project.stageRemoved; payload: { no: integer — Номер записи в истории; at: integer — Время записи; by: string (uuid) — Кто записал, человек; нет — записало приложение, его называет app; app: string — Какое приложение записало само; нет — записал человек, его называет by; stage: integer — Номер стадии в проекте; reason: string — Причина } | ← Публикует: [Убрать стадию](removeStage.md) |
+diff --git a/docs/state/polis/projects/index.md b/docs/state/polis/projects/index.md
+index 81a072c..56be25e 100644
+--- a/docs/state/polis/projects/index.md
++++ b/docs/state/polis/projects/index.md
+@@ -22,7 +22,7 @@
+ | Агрегат | 2 |
+ | UC | 37 |
+ | Доменное правило | 16 |
+-| [Событие](events.md) | 26 |
++| [Событие](events.md) | 27 |
+ | [Ошибка](errors.md) | 29 |
+ 
+ ## Агрегат
+diff --git a/docs/state/polis/projects/project.md b/docs/state/polis/projects/project.md
+index c830c30..157313c 100644
+--- a/docs/state/polis/projects/project.md
++++ b/docs/state/polis/projects/project.md
+@@ -17,7 +17,7 @@
+ | Вид | Узлов |
+ |---|---|
+ | Доменное правило | 11 |
+-| [Событие](events.md) | 17 |
++| [Событие](events.md) | 18 |
+ | [Ошибка](errors.md) | 20 |
+ 
+ ## Доменное правило
+diff --git a/docs/state/polis/projects/submitStage.md b/docs/state/polis/projects/submitStage.md
+index 8519c8e..dc541ef 100644
+--- a/docs/state/polis/projects/submitStage.md
++++ b/docs/state/polis/projects/submitStage.md
+@@ -12,7 +12,7 @@
+ 
+ - → Вызывает UC: [Полис](../polis/getPolis.md)
+ - → Проверяет правило: [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner)
+-- → Публикует: [Стадия сдана](events.md#project/stageSubmitted)
++- → Публикует: [Стадия ждёт приёмки](events.md#project/stageAwaits), [Стадия сдана](events.md#project/stageSubmitted)
+ - → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Стадии нет](errors.md#project/PROJECT_STAGE_NOT_FOUND), [Стадия не в том состоянии](errors.md#project/PROJECT_STAGE_WRONG_STATE)
+ - → Работает с агрегатом: [Проект](project.md)
+ - ← Выполняет: [Идёт](../stage-acceptance/index.md#started)
+diff --git a/platform/domain/src/projects/contract.ts b/platform/domain/src/projects/contract.ts
+index 72065c1..2582ad3 100644
+--- a/platform/domain/src/projects/contract.ts
++++ b/platform/domain/src/projects/contract.ts
+@@ -8,6 +8,8 @@
+ export { ProjectErrors } from './project/project.errors';
+ /** Кто: «История». Зачем: записи проекта — это его события. */
+ export { ProjectEvents } from './project/project.events';
++/** Кто: приложение-хозяин полиса, сборка. Зачем: узнать, что стадию сдали. */
++export { ProjectNoticeEvents } from './project/project-notice.events';
+ /** Кто: транспорт, процесс `stage-acceptance`; `External…` — другие приложения. Зачем: принять стадию. */
+ export {
+   AcceptStageUcDef,
+diff --git a/platform/domain/src/projects/project/project.ar.fixture.ts b/platform/domain/src/projects/project/project.ar.fixture.ts
+index f7cfbf0..f5a7ccb 100644
+--- a/platform/domain/src/projects/project/project.ar.fixture.ts
++++ b/platform/domain/src/projects/project/project.ar.fixture.ts
+@@ -151,5 +151,7 @@ export const lastRecord = (project: ProjectAr) => said(project).at(-1);
+ export function expectUntouched(project: ProjectAr, records: number) {
+   expect(project.snapshot().lastRecord).toBe(records);
+   const events = project.pullEvents();
+-  expect(events.filter(({ payload }) => payload.no > records)).toEqual([]);
++  expect(
++    events.filter(({ payload }) => !('no' in payload) || payload.no > records),
++  ).toEqual([]);
+ }
+diff --git a/platform/domain/src/projects/project/project.ar.ts b/platform/domain/src/projects/project/project.ar.ts
+index f36532e..e7bcfda 100644
+--- a/platform/domain/src/projects/project/project.ar.ts
++++ b/platform/domain/src/projects/project/project.ar.ts
+@@ -37,6 +37,7 @@ import type {
+ import { ProjectErrors } from './project.errors';
+ import { ProjectEvents } from './project.events';
+ import { ProjectState, type StageState, type StageVo } from './project.state';
++import { ProjectNoticeEvents } from './project-notice.events';
+ import { moveDue, ProjectPlan } from './project-plan';
+ 
+ export const ProjectArDef = AggregateDef.define({
+@@ -45,7 +46,7 @@ export const ProjectArDef = AggregateDef.define({
+   description:
+     'Дело компании как сейчас: результат, кто ведёт, стадии и их приёмка, ушедшие из плана, чем закончено. Каждая перемена — ещё и событие: из них — история. Ни проект, ни стадия не удаляются.',
+   state: ProjectState,
+-  events: ProjectEvents,
++  events: { ...ProjectEvents, ...ProjectNoticeEvents },
+   errors: ProjectErrors,
+ });
+ 
+@@ -595,11 +596,12 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
+     });
+   }
+ 
+-  /** Стадия готова, по мнению того, кто сдаёт: ждёт приёмки. */
++  /** Стадия готова, по мнению того, кто сдаёт: ждёт приёмки; `owner` — кому весть. */
+   submitStage(
+     { stage, ready, where }: SubmitStage,
+     by: string,
+     at: Timestamp,
++    owner?: { readonly app: string; readonly polisId: string },
+   ): Result<void, MoveError> {
+     return this.change(at, (draft, emit) => {
+       const found = stageOf(draft, stage, ['started']);
+@@ -614,6 +616,12 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
+         where: { text: where, at },
+       };
+       emit(ProjectEvents.stageSubmitted.make({ ...said, stage, ready, where }));
++      if (owner) {
++        const projectId = draft.uuid;
++        emit(
++          ProjectNoticeEvents.stageAwaits.make({ ...owner, projectId, stage }),
++        );
++      }
+       return ok();
+     });
+   }
+diff --git a/platform/domain/src/projects/project/uc/submit-stage.uc.ts b/platform/domain/src/projects/project/uc/submit-stage.uc.ts
+index 16a5d7b..278d7d0 100644
+--- a/platform/domain/src/projects/project/uc/submit-stage.uc.ts
++++ b/platform/domain/src/projects/project/uc/submit-stage.uc.ts
+@@ -8,6 +8,7 @@ import { ProjectEvents } from '../project.events';
+ import { ProjectPolicy } from '../project.policy';
+ import { ProjectRules } from '../project.rules';
+ import { ProjectState, StageFields, StageInputFields } from '../project.state';
++import { ProjectNoticeEvents } from '../project-notice.events';
+ 
+ const SUBMIT_STAGE = {
+   name: 'submitStage',
+@@ -35,7 +36,7 @@ const SUBMIT_STAGE = {
+     ProjectErrors.STAGE_NOT_FOUND,
+     ProjectErrors.STAGE_WRONG_STATE,
+   ],
+-  emits: [ProjectEvents.stageSubmitted],
++  emits: [ProjectEvents.stageSubmitted, ProjectNoticeEvents.stageAwaits],
+ } as const;
+ 
+ export const SubmitStageUcDef = UseCaseDef.define({
+diff --git a/runners/assembly/src/app.ts b/runners/assembly/src/app.ts
+index 266aeb7..b4794c2 100644
+--- a/runners/assembly/src/app.ts
++++ b/runners/assembly/src/app.ts
+@@ -26,7 +26,11 @@ import {
+ import { HistoryModuleDef } from '@polis/domain/history/contract';
+ import { LaborModuleDef, RecordWorkJobDef } from '@polis/domain/labor/contract';
+ import { PolisModuleDef } from '@polis/domain/polis/contract';
+-import { ProjectsModuleDef } from '@polis/domain/projects/contract';
++import {
++  ExternalProjectsModuleDef,
++  ProjectNoticeEvents,
++  ProjectsModuleDef,
++} from '@polis/domain/projects/contract';
+ import type { AppUser } from '@polis/kernel';
+ import {
+   type AnyModuleDef,
+@@ -43,18 +47,25 @@ import {
+ import {
+   ApiApp,
+   type AppContext,
++  type Clock,
+   ConsoleLogger,
+   type EventBus,
++  FeedSender,
++  HttpFeed,
+   InProcEventBus,
+   InProcInbox,
+   InProcJobScheduler,
+   InProcOutbox,
+   InProcReplayStore,
+   JsonlOperationLog,
++  type Logger,
+   type ModuleFactory,
+   type Outbox,
++  route,
++  StoredOutbox,
+   systemClock,
+ } from 'dmg-core/app';
++import { SqliteStore } from 'dmg-core/app/sqlite';
+ import { users } from 'open-users/connect';
+ import type { AppEnv, AppPorts, CallerResolver } from './app.types';
+ import { AppCallerResolver } from './app-caller-resolver';
+@@ -62,6 +73,14 @@ import { type DataBusy, DataErrors, DataLock } from './data-lock';
+ 
+ // gen:imports
+ 
++/** Имя сервиса у шины. */
++const POLIS_APP = 'polis';
++
++/** События, что отдаются соседям: в «Историю» они не идут. */
++const NOTICES: ReadonlySet<string> = new Set(
++  Object.values(ProjectNoticeEvents).map((event) => event.name),
++);
++
+ /** Модели нет: заданий тогда не запускают, поэтому её и не спросят. */
+ const NO_MODEL: LanguageModel = {
+   name: '',
+@@ -82,6 +101,8 @@ export class App {
+   private readonly polisRepo: PolisJsonRepo;
+   private readonly polisFile: string;
+   private readonly context: AppContext;
++  /** Вести, что ждут шину; адреса нет — и файла нет. */
++  private readonly outgoing: SqliteStore | undefined;
+   /** Операции по адресу `<module>.<operation>`. */
+   private readonly operations: ReadonlyMap<string, AnyUseCaseDef>;
+ 
+@@ -93,7 +114,8 @@ export class App {
+     this.polisFile = join(env.dataDir, 'polis.polis.json');
+     this.polisRepo = new PolisJsonRepo(this.polisFile);
+     const events = new EventFile(join(env.dataDir, 'events.json'));
+-    const context = App.context(env, ports, events);
++    this.outgoing = App.outgoing(env, ports.clock ?? systemClock);
++    const context = App.context(env, ports, events, this.outgoing);
+     this.context = context;
+     // Фабрики модулей — из входа пакета реализации @polis/be-<m> (backend/<m>/src/index.ts)
+     // с замыканием на репозитории. Вставляет `dmg-core gen module`
+@@ -241,6 +263,26 @@ export class App {
+     };
+   }
+ 
++  /**
++   * Относит вести шине; возвращает остановку. Зовёт только сервис: команда
++   * свои вести лишь записывает, заберёт их он. Адреса нет — нечего и начинать.
++   */
++  startSending(): (() => Promise<void>) | undefined {
++    const { feedUrl: url } = this.env;
++    if (!url || !this.outgoing) return undefined;
++    const { clock, logger } = this.context;
++    const sender = new FeedSender({
++      app: POLIS_APP,
++      feed: new HttpFeed({ url }),
++      stores: [this.outgoing],
++      api: this.api,
++      logger,
++      clock,
++    });
++    sender.start();
++    return () => sender.stop();
++  }
++
+   /** Задания по одному разу, по порядку: разобрать, затем записать. */
+   async runJobs() {
+     const parse = ParseQuietSessionsJobDef;
+@@ -286,13 +328,47 @@ export class App {
+     });
+   }
+ 
+-  /** Событие сначала в файл, затем в шину: реакция найдёт его записанным. */
+-  private static outbox(events: EventFile, bus: EventBus): Outbox {
++  /** Файл вестей: отдельный, хранилища модулей остаются как были. */
++  private static outgoing(env: AppEnv, clock: Clock): SqliteStore | undefined {
++    if (!env.feedUrl) return undefined;
++    return new SqliteStore({
++      path: join(env.dataDir, 'outgoing.db'),
++      modules: [ProjectsModuleDef],
++      clock,
++      outgoing: {
++        modules: [ExternalProjectsModuleDef],
++        routes: [
++          route(ProjectNoticeEvents.stageAwaits, ({ payload }) => ({
++            app: payload.app,
++          })),
++        ],
++      },
++    });
++  }
++
++  /**
++   * Событие сначала в файл, затем в шину: реакция найдёт его записанным. Весть
++   * соседу — в свой файл, внутренние со словами туда не попадают.
++   */
++  private static outbox(
++    events: EventFile,
++    bus: EventBus,
++    logger: Logger,
++    store: SqliteStore | undefined,
++  ): Outbox {
+     const reactions = new InProcOutbox(bus);
++    const notices = store
++      ? new StoredOutbox({ store, next: reactions, logger })
++      : reactions;
+     return {
+       put: async (envelopes) => {
+-        await events.put(envelopes);
+-        await reactions.put(envelopes);
++        const own = envelopes.filter(({ name }) => !NOTICES.has(name));
++        const given = envelopes.filter(({ name }) => NOTICES.has(name));
++        if (own.length > 0) {
++          await events.put(own);
++          await reactions.put(own);
++        }
++        if (given.length > 0) await notices.put(given);
+       },
+     };
+   }
+@@ -301,13 +377,14 @@ export class App {
+     env: AppEnv,
+     ports: AppPorts,
+     events: EventFile,
++    outgoing: SqliteStore | undefined,
+   ): AppContext {
+     const logger = ports.logger ?? new ConsoleLogger();
+     const bus = ports.bus ?? new InProcEventBus(logger);
+     const clock = ports.clock ?? systemClock;
+     return {
+       bus,
+-      outbox: App.outbox(events, bus),
++      outbox: App.outbox(events, bus, logger, outgoing),
+       inbox: new InProcInbox(),
+       replay: new InProcReplayStore({ clock }),
+       clock,
+diff --git a/runners/assembly/src/app.types.ts b/runners/assembly/src/app.types.ts
+index 0d23d37..a5b6b9b 100644
+--- a/runners/assembly/src/app.types.ts
++++ b/runners/assembly/src/app.types.ts
+@@ -24,6 +24,8 @@ export type AppEnv = {
+   readonly users: UsersSource;
+   /** Чем разбирать сессии; нет — разбор и запись работы выключены. */
+   readonly model?: OpenAiModelSpec;
++  /** Адрес шины событий; нет — вести соседям не копятся и не уходят. */
++  readonly feedUrl?: string;
+ };
+ 
+ /**
+diff --git a/runners/assembly/src/index.ts b/runners/assembly/src/index.ts
+index 75dea9b..2e2332c 100644
+--- a/runners/assembly/src/index.ts
++++ b/runners/assembly/src/index.ts
+@@ -3,6 +3,7 @@ export { App } from './app';
+ export type { AppEnv, AppPorts, CallerResolver } from './app.types';
+ export {
+   EXIT_CONFIG,
++  FEED_OFF,
+   MODEL_OFF,
+   RunnerEnv,
+   type RunnerName,
+diff --git a/runners/assembly/src/runner-env.ts b/runners/assembly/src/runner-env.ts
+index a40d0c0..3594b67 100644
+--- a/runners/assembly/src/runner-env.ts
++++ b/runners/assembly/src/runner-env.ts
+@@ -13,6 +13,9 @@ export type RunnerName = 'cli' | 'service';
+ /** Модель разбора сессий: все три или ни одной. */
+ export const MODEL_VARS = ['MODEL_URL', 'MODEL_NAME', 'MODEL_KEY'] as const;
+ 
++/** Что сказать, когда шины нет. */
++export const FEED_OFF = 'События приложениям не уходят: не задан FEED_URL';
++
+ /** Что сказать, когда модели нет. */
+ export const MODEL_OFF = `Разбор сессий выключен: не заданы ${MODEL_VARS.join(', ')}`;
+ 
+@@ -35,7 +38,13 @@ export class RunnerEnv {
+     const mode = RunnerEnv.mode(this.vars.APP_MODE);
+     const dataDir = RunnerEnv.dataDir(this.vars.APP_DATA_DIR);
+     const users = this.users(mode, dataDir);
+-    return { mode, dataDir, users, model: this.model() };
++    return {
++      mode,
++      dataDir,
++      users,
++      model: this.model(),
++      feedUrl: this.feedUrl(),
++    };
+   }
+ 
+   /**
+@@ -57,6 +66,16 @@ export class RunnerEnv {
+     return { url, name, key };
+   }
+ 
++  /** Адреса нет — сервис и команда работают без шины. */
++  private feedUrl(): string | undefined {
++    const { FEED_URL: url } = this.vars;
++    if (!url) return undefined;
++    if (!RunnerEnv.isHttp(url)) {
++      throw new Error('FEED_URL: ожидается адрес http:// или https://');
++    }
++    return url;
++  }
++
+   /** Адрес проверен здесь: иначе упала бы сборка, мимо кода ошибки окружения. */
+   private users(mode: AppMode, dataDir: string): UsersSource {
+     const url = this.vars.USERS_URL;
+diff --git a/runners/service/src/main.ts b/runners/service/src/main.ts
+index e382a05..dae5a99 100644
+--- a/runners/service/src/main.ts
++++ b/runners/service/src/main.ts
+@@ -7,7 +7,7 @@
+  *     bun runners/service/src/main.ts
+  */
+ 
+-import { App, EXIT_CONFIG, MODEL_OFF } from '@polis/assembly';
++import { App, EXIT_CONFIG, FEED_OFF, MODEL_OFF } from '@polis/assembly';
+ import { ConsoleLogger } from 'dmg-core/app';
+ import { IntakeServer } from './intake-server';
+ import { PolisServer } from './polis-server';
+@@ -27,6 +27,7 @@ async function start(): Promise<void> {
+   const stop = async () => {
+     await Promise.all([server.stop(), intake?.stop()]);
+     await stopJobs?.();
++    await stopSending?.();
+     unsubscribe();
+     process.exit(0);
+   };
+@@ -38,6 +39,8 @@ async function start(): Promise<void> {
+   } else logger.warn('intake', INTAKE_OFF);
+   const stopJobs = app.hasModel ? app.startJobs() : undefined;
+   if (!stopJobs) logger.warn('jobs', MODEL_OFF);
++  const stopSending = app.startSending();
++  if (!stopSending) logger.warn('feed', FEED_OFF);
+ }
+ 
+ // Не поднялся — причина в настройке или данных: сообщение без стека.
+diff --git a/platform/domain/src/projects/project/project-notice.events.ts b/platform/domain/src/projects/project/project-notice.events.ts
+new file mode 100644
+index 0000000..3d2b4d2
+--- /dev/null
++++ b/platform/domain/src/projects/project/project-notice.events.ts
+@@ -0,0 +1,22 @@
++import { EventDef, F } from 'dmg-core';
++import * as v from 'valibot';
++import { StageFields } from './project.state';
++
++/**
++ * Вести приложению-хозяину полиса: одни id, слова оно берёт чтением. В
++ * «Историю» не идут — о том же там своя запись.
++ */
++export const ProjectNoticeEvents = EventDef.define('projects.project', {
++  stageAwaits: {
++    label: 'Стадия ждёт приёмки',
++    description:
++      'Стадию сдали; весть — приложению, которое назвал хозяином управляющий полис. Хозяина нет — и вести нет.',
++    exposed: true,
++    payload: v.object({
++      app: F.string('Приложение, которому весть'),
++      projectId: F.uuid('проекта'),
++      polisId: F.uuid('полиса, который управляет проектом'),
++      stage: StageFields.stage,
++    }),
++  },
++});
