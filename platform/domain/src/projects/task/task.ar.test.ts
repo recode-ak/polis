@@ -78,7 +78,7 @@ describe('закрытие', () => {
         ...{ state, updatedAt: T1, lastRecord: 2 },
         assignee: { personId: VERA, how: 'assigned', at: T0 },
       });
-      expect(task.snapshot().closed).toEqual({
+      expect(task.snapshot().closed).toStrictEqual({
         record: 2,
         by,
         at: T1,
