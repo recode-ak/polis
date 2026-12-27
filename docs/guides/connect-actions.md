@@ -105,7 +105,7 @@ const left = await this.call(LeaveParticipationUcDef, { polisId, periodId, basis
 ```ts
 const res = await visitors.byTelegram({ telegramId, name, nick }, trace, { register: true });
 if (!res.ok) return 'Попробуй позже';
-const { caller, user } = res.value; // caller — тому, кто действует; user.uuid — его personId в open-polis
+const { caller, user } = res.value; // caller — тому, кто действует; user?.uuid — его personId в open-polis; у гостя user нет
 ```
 
 `telegramId` — номер отправителя, а не чата. `register: true` заводит незнакомого; без него он гость. Того, кого принимают в компанию, тоже должен знать `open-users`: пусть сначала сам напишет боту.

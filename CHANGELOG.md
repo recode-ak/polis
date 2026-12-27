@@ -52,6 +52,13 @@
 - отказы участников: `POLIS_ENROLLMENT_OPEN`, `POLIS_ENROLLMENT_CLOSED`, `POLIS_PERIOD_ID_TAKEN`, `POLIS_ALREADY_PARTICIPANT`, `POLIS_NOT_PARTICIPANT`, `POLIS_PERIOD_ENDED`, `POLIS_PERIOD_NOT_FOUND`, `POLIS_OUTCOME_SAME`. Их дают только новые операции, прежний тег их не встретит
 - слова отказов `POLIS_LEADER_CANNOT_LEAVE` — что делать, когда другого организатора нет или полис закрыт, — `POLIS_ALREADY_MEMBER`, `POLIS_ORGANIZER_ALREADY` и `POLIS_BASIS_ABSENT`; коды прежние
 - новые отказы полиса и проекта: `POLIS_ID_TAKEN`, `PROJECT_ID_TAKEN`, `PROJECT_OWN_POLIS_WRONG_PLACE`, `PROJECT_OWN_POLIS_WRONG_KIND`, `PROJECT_OWN_POLIS_BUSY`, `PROJECT_HAS_OWN_POLIS`. **Прежний тег их не знает:** получит `SERVER_INTERNAL`, ничего не записано; встретить может только `PROJECT_HAS_OWN_POLIS`
+- **ломает сборку:** твоя операция зовёт действие и перечисляет отказы в `errors` — добавь новые:
+  - `PolisErrors.OWNER_APP_OTHER` — у всех прежних действий, кроме `leavePolis`, `correctBasis` и `correctWords`
+  - `PolisErrors.CLOSED` — у остальных действий «Полиса» и у `createProject`
+  - `createProject` — ещё `PolisErrors.OWNER_APP_ABSENT`, `ProjectErrors.ID_TAKEN`, `OWN_POLIS_BUSY`, `OWN_POLIS_WRONG_KIND`, `OWN_POLIS_WRONG_PLACE`
+  - `completeProject`, `stopProject` — `PolisErrors.OWNER_APP_ABSENT`, `ProjectErrors.INSIDE_OPEN`
+  - `acceptStage`, `returnStage` — `ProjectErrors.ACCEPTOR_DECIDES`, у второй ещё `CUSTOMER_ABSENT`
+  - `assignManager` — `ProjectErrors.HAS_OWN_POLIS`
 - тексты `denyMessage` у прав на проект другие и у целей: называют управляющий полис, а у `createProject` — тот, где дело будет стоять. Имена правил прежние — не сверяй текст
 - подразделение, `department`, — только внутри компании, раньше — внутри любого полиса; в описаниях «отдел» стал «подразделением». После подъёма — `dmg-core docs gen`
 - в самом open-polis: `transferProject` передаёт только цели; отказ чужому говорит, кто может и как им стать
