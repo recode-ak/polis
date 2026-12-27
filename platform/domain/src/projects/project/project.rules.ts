@@ -151,8 +151,10 @@ const insideClosed = DomainRuleDef.define({
       )
       .map(({ uuid, text, app, doerIds }) => ({
         // Кого звать и куда, говорит сам отказ: спрашивать ещё раз не надо.
-        ...{ taskId: uuid, text, personIds: [...doerIds] },
-        ...(app && { app }),
+        taskId: uuid,
+        text,
+        personIds: [...doerIds],
+        app,
       }));
     return projects.length + polises.length + named.length > 0
       ? ProjectErrors.INSIDE_OPEN.err({ projects, polises, tasks: named })
