@@ -85,7 +85,7 @@ export class CreateTaskUc extends UseCaseFromDef<
 
   protected async execute(
     { taskId, polisId, text, due, assigneeId, personIds }: Input,
-    { goal }: Loaded & Fetched,
+    { goal, sender }: Loaded & Fetched,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
@@ -98,6 +98,7 @@ export class CreateTaskUc extends UseCaseFromDef<
       },
       this.subject(caller).uuid,
       this.now(),
+      sender.ownerApp,
     );
     if (!created.ok) return created;
     uow.register(created.value, this.resolve.taskRepo);

@@ -12,6 +12,7 @@ import { TaskErrors } from '../task.errors';
 import { TaskEvents } from '../task.events';
 import { TaskPolicy } from '../task.policy';
 import { TaskInputFields, TaskState } from '../task.state';
+import { TaskNoticeEvents } from '../task-notice.events';
 
 const DECLINE_TASK = {
   name: 'declineTask',
@@ -38,7 +39,11 @@ const DECLINE_TASK = {
     TaskErrors.ALREADY_DECLINED,
     TaskErrors.TAKEN,
   ],
-  emits: [TaskEvents.declined],
+  emits: [
+    TaskEvents.declined,
+    TaskNoticeEvents.settled,
+    TaskNoticeEvents.refused,
+  ],
 } as const;
 
 export const DeclineTaskUcDef = UseCaseDef.define({

@@ -3,6 +3,7 @@ export { App } from './app';
 export type { AppEnv, AppPorts, CallerResolver } from './app.types';
 export {
   EXIT_CONFIG,
+  FEED_OFF,
   MODEL_OFF,
   RunnerEnv,
   type RunnerName,

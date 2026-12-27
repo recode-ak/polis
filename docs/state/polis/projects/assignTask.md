@@ -12,7 +12,7 @@
 
 - → Вызывает UC: [Участники полиса](../polis/getParticipants.md), [Полис](../polis/getPolis.md)
 - → Проверяет правило: [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner), [Названные — члены или участники полиса](task.md#assigneeIsHere)
-- → Публикует: [Задачу поручили заново](events.md#task/assigned)
+- → Публикует: [Задачу поручили заново](events.md#task/assigned), [Задача досталась человеку](events.md#task/opened)
 - → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Задача закрыта](errors.md#task/TASK_CLOSED), [Ничего не изменилось](errors.md#task/TASK_NOTHING_CHANGED), [Задачи нет](errors.md#task/TASK_NOT_FOUND), [Задача приложения](errors.md#task/TASK_OF_APP), [Человека нет в полисе](errors.md#task/TASK_PERSON_NOT_HERE)
 - → Работает с агрегатом: [Задача](task.md)
 

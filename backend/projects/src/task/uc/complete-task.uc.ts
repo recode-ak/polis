@@ -45,11 +45,12 @@ export class CompleteTaskUc extends UseCaseFromDef<
 
   protected async execute(
     _input: Input,
-    { task }: AssigneeAccess,
+    { task, sender }: AssigneeAccess,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
-    const res = task.complete(this.subject(caller).uuid, this.now());
+    const by = this.subject(caller).uuid;
+    const res = task.complete(by, this.now(), sender.ownerApp);
     if (!res.ok) return res;
     uow.register(task, this.resolve.taskRepo);
     return ok({});

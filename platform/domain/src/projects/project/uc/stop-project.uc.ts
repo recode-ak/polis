@@ -13,6 +13,7 @@ import { ProjectPolicy } from '../project.policy';
 import { ProjectRules } from '../project.rules';
 import { ProjectInputFields, ProjectState } from '../project.state';
 import { ClosingOutput } from '../project-closing';
+import { ProjectNoticeEvents } from '../project-notice.events';
 
 const STOP_PROJECT = {
   name: 'stopProject',
@@ -43,7 +44,7 @@ const STOP_PROJECT = {
     ProjectErrors.INSIDE_OPEN,
     ProjectErrors.CLOSED,
   ],
-  emits: [ProjectEvents.stopped],
+  emits: [ProjectEvents.stopped, ProjectNoticeEvents.closed],
 } as const;
 
 export const StopProjectUcDef = UseCaseDef.define({

@@ -68,7 +68,7 @@ export class TurnIntoGoalUc extends UseCaseFromDef<
    */
   protected async execute(
     { taskId, result, due }: Input,
-    { task, managerId, name }: TaskAccess & Fetched,
+    { task, sender, managerId, name }: TaskAccess & Fetched,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
@@ -76,7 +76,7 @@ export class TurnIntoGoalUc extends UseCaseFromDef<
     const at = this.now();
     const projectId = task.becameId ?? crypto.randomUUID();
     if (task.isOpen) {
-      const became = task.become(projectId, by, at);
+      const became = task.become(projectId, by, at, sender.ownerApp);
       if (!became.ok) return became;
       uow.register(task, this.resolve.taskRepo);
     }

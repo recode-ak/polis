@@ -40,11 +40,12 @@ export class CancelTaskUc extends UseCaseFromDef<
 
   protected async execute(
     { reason }: Input,
-    { task }: TaskAccess,
+    { task, sender }: TaskAccess,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
-    const res = task.cancel(reason, this.subject(caller).uuid, this.now());
+    const by = this.subject(caller).uuid;
+    const res = task.cancel(reason, by, this.now(), sender.ownerApp);
     if (!res.ok) return res;
     uow.register(task, this.resolve.taskRepo);
     return ok({});

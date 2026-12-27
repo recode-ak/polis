@@ -32,6 +32,8 @@ type Loaded = {
   readonly sender: ProjectAccess['sender'];
   readonly fromName: string;
   readonly toName: string;
+  /** Кто ведёт новый полис: о снятом принимающем узнаёт он. */
+  readonly toApp: string | undefined;
 };
 
 /**
@@ -83,6 +85,7 @@ export class TransferProjectUc extends UseCaseFromDef<
       sender: senderOf(from.value, trace),
       fromName: from.value.name,
       toName: to.value.name,
+      toApp: to.value.ownerApp,
     });
   }
 
@@ -116,7 +119,7 @@ export class TransferProjectUc extends UseCaseFromDef<
 
   protected async execute(
     { polisId, reason }: Input,
-    { project, fromName, toName, acceptors }: Loaded & Fetched,
+    { project, fromName, toName, toApp, acceptors }: Loaded & Fetched,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
@@ -124,6 +127,7 @@ export class TransferProjectUc extends UseCaseFromDef<
       { polis: { polisId, name: toName }, fromName, reason, acceptors },
       this.subject(caller).uuid,
       this.now(),
+      toApp,
     );
     if (!res.ok) return res;
     uow.register(project, this.resolve.projectRepo);

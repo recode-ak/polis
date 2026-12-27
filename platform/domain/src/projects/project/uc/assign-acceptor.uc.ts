@@ -12,6 +12,7 @@ import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
 import { ProjectRules } from '../project.rules';
 import { ProjectInputFields, ProjectState } from '../project.state';
+import { ProjectNoticeEvents } from '../project-notice.events';
 
 const ASSIGN_ACCEPTOR = {
   name: 'assignAcceptor',
@@ -41,7 +42,7 @@ const ASSIGN_ACCEPTOR = {
     ProjectErrors.CLOSED,
     ProjectErrors.NOTHING_CHANGED,
   ],
-  emits: [ProjectEvents.acceptorAssigned],
+  emits: [ProjectEvents.acceptorAssigned, ProjectNoticeEvents.acceptorChanged],
 } as const;
 
 export const AssignAcceptorUcDef = UseCaseDef.define({

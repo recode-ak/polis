@@ -94,6 +94,14 @@ export const AppTaskInput = {
   expiresAt: AppTaskFields.expiresAt,
 };
 
+/** Открыть тихо: на входе «открыть» и один на всю сверку. */
+export const AppTaskQuiet = v.pipe(
+  v.optional(v.literal(true)),
+  v.description(
+    'Людям не сообщать: событий opened не будет. С ним переносят заявки, о которых люди уже знают; потом этим же людям события тоже нет. Нет — события уходят',
+  ),
+);
+
 /** Чем приложение закрывает свою задачу. */
 export const AppTaskOutcome = F.picklist(
   ['done', 'declined', 'expired', 'cancelled'],

@@ -56,13 +56,19 @@ export class CompleteProjectUc extends UseCaseFromDef<
 
   protected async execute(
     { words, happened }: Input,
-    { project }: AcceptanceAccess & Within,
+    { project, sender }: AcceptanceAccess & Within,
     uow: UnitOfWork,
     caller: Caller<Identified>,
     trace: Trace,
   ) {
     const by = this.subject(caller).uuid;
-    const res = project.complete(by, this.now(), words, happened);
+    const res = project.complete(
+      by,
+      this.now(),
+      words,
+      happened,
+      sender.ownerApp,
+    );
     if (!res.ok) return res;
     uow.register(project, this.resolve.projectRepo);
     return closeOwnPolis(project, (input) =>

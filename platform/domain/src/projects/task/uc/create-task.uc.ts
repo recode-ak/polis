@@ -20,6 +20,7 @@ import {
   TaskPeopleInput,
   TaskState,
 } from '../task.state';
+import { TaskNoticeEvents } from '../task-notice.events';
 
 const CREATE_TASK = {
   name: 'createTask',
@@ -69,7 +70,7 @@ const CREATE_TASK = {
     ProjectErrors.CLOSED,
     TaskErrors.PERSON_NOT_HERE,
   ],
-  emits: [TaskEvents.created],
+  emits: [TaskEvents.created, TaskNoticeEvents.opened],
 } as const;
 
 export const CreateTaskUcDef = UseCaseDef.define({

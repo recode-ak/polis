@@ -12,6 +12,7 @@ import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
 import { ProjectRules } from '../project.rules';
 import { ProjectInputFields, ProjectState } from '../project.state';
+import { ProjectNoticeEvents } from '../project-notice.events';
 
 const common = {
   polisId: F.uuid('полиса, который меняет вид'),
@@ -72,7 +73,11 @@ const CHANGE_POLIS_KIND = {
     ProjectErrors.OWN_POLIS_BUSY,
     ProjectErrors.NAME_TAKEN,
   ],
-  emits: [ProjectEvents.stopped, ProjectEvents.created],
+  emits: [
+    ProjectEvents.stopped,
+    ProjectEvents.created,
+    ProjectNoticeEvents.closed,
+  ],
 } as const;
 
 export const ChangePolisKindUcDef = UseCaseDef.define({

@@ -92,12 +92,13 @@ export class GiveOwnPolisUc extends UseCaseFromDef<
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
-    const { name, leader } = ownPolisOf({ inside }, ownPolisId);
+    const { name, leader, ownerApp } = ownPolisOf({ inside }, ownPolisId);
     const ownPolis = { polisId: ownPolisId, name };
     const res = project.giveOwnPolis(
       { ownPolis, managerId: leader.personId, reason, acceptors },
       this.subject(caller).uuid,
       this.now(),
+      ownerApp,
     );
     if (!res.ok) return res;
     uow.register(project, this.resolve.projectRepo);

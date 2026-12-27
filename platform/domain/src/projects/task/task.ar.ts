@@ -13,6 +13,7 @@ import { renewal } from '../renewal';
 import { TaskErrors } from './task.errors';
 import { TaskEvents } from './task.events';
 import { type AppTaskOutcome, TaskState } from './task.state';
+import { TaskNoticeEvents } from './task-notice.events';
 
 export const TaskArDef = AggregateDef.define({
   name: 'task',
@@ -20,7 +21,7 @@ export const TaskArDef = AggregateDef.define({
   description:
     'Поручение человеку в «Текущих» полиса или в его цели: что сделать, к какому дню, кто поставил, кто делает или из кого ждут, кто возьмёт, и чем кончилось. Или задача приложения: её открывает, меняет и закрывает оно само, а люди делают дело в нём. Каждая перемена — ещё и событие: из них — история. Закрытая не открывается, задачи не удаляются.',
   state: TaskState,
-  events: TaskEvents,
+  events: { ...TaskEvents, ...TaskNoticeEvents },
   errors: TaskErrors,
 });
 
@@ -81,6 +82,8 @@ export type AppTask = {
   readonly personIds: readonly string[];
   readonly due?: string;
   readonly expiresAt?: Timestamp;
+  /** Людям о ней не сообщать: вестей «досталась» нет. */
+  readonly quiet?: true;
 };
 
 /** Новая: ещё и с какого мига ждёт; у открытой он прежний. */
@@ -112,6 +115,13 @@ const saidPeople = ({ assigneeId, personIds = [] }: NamedPeople) =>
   assigneeId === undefined
     ? { personIds: [...new Set(personIds)] }
     : { assigneeId };
+
+/** Они же списком. */
+const namedIn = ({
+  assigneeId,
+  personIds = [],
+}: NamedPeople): readonly string[] =>
+  assigneeId === undefined ? personIds : [assigneeId];
 
 /** Те же люди в самой задаче: назначенный делает, список ждёт. */
 const standing = (
@@ -158,6 +168,40 @@ const appOf = ({ uuid, app }: TaskState) => {
 const isSameSet = (one: readonly string[], other: readonly string[]) =>
   one.length === other.length && one.every((id) => other.includes(id));
 
+/** О какой задаче весть и кому: приложению `app`. */
+const noticeOf = ({ uuid, polisId }: TaskState, app: string) => ({
+  ...{ app, taskId: uuid, polisId },
+});
+
+/** Каждому своя весть «досталась»; адресата нет — ни одной. */
+const openedTo = (
+  personIds: Iterable<string>,
+  task: TaskState,
+  app: string | undefined,
+) => {
+  if (app === undefined) return [];
+  const { kind, key, refs } = task.app ?? {};
+  const more = task.app && { kind, key, refs };
+  return [...personIds].map((personId) =>
+    TaskNoticeEvents.opened.make({ ...noticeOf(task, app), personId, ...more }),
+  );
+};
+
+/** Весть «закрыта» — вслед за записью об этом. */
+const settledOf = (task: TaskState, app: string | undefined) => {
+  if (app === undefined) return [];
+  const { authorId, state: outcome } = task;
+  const { kind, key } = task.app ?? {};
+  const whose = task.app ? { kind, key } : { authorId };
+  return [
+    TaskNoticeEvents.settled.make({
+      ...noticeOf(task, app),
+      outcome,
+      ...whose,
+    }),
+  ];
+};
+
 /** Закрыть открытую; возвращает номер, время и автора записи об этом. */
 const closeAs = (
   draft: TaskState,
@@ -193,10 +237,12 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
     super(TaskArDef, state, events);
   }
 
+  /** `ownerApp`, здесь и дальше, — кому вести: хозяин полиса; нет — их нет. */
   static create(
     { uuid, assigneeId, personIds, goal, ...content }: CreateTask,
     by: string,
     at: Timestamp,
+    ownerApp?: string,
   ): Result<TaskAr, never> {
     const named = saidPeople({ assigneeId, personIds });
     const state: TaskState = {
@@ -213,12 +259,18 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
       ...(goal && { goal }),
       ...named,
     };
-    return ok(new TaskAr(state, [TaskEvents.created.make(created)]));
+    const called = namedIn(named).filter((personId) => personId !== by);
+    return ok(
+      new TaskAr(state, [
+        TaskEvents.created.make(created),
+        ...openedTo(called, state, ownerApp),
+      ]),
+    );
   }
 
   /** Задача от приложения `name`; ведёт ли оно полис, сверила операция. */
   static createByApp(
-    { uuid, kind, key, refs, since, expiresAt, ...said }: OpenAppTask,
+    { uuid, kind, key, refs, since, expiresAt, quiet, ...said }: OpenAppTask,
     name: string,
     at: Timestamp,
   ): Result<TaskAr, never> {
@@ -238,7 +290,12 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
       ...nextRecord(state, { app: name }, at),
       ...{ taskKind: kind, key, refs, goal, ...content, ...times, personIds },
     };
-    return ok(new TaskAr(state, [TaskEvents.appOpened.make(opened)]));
+    return ok(
+      new TaskAr(state, [
+        TaskEvents.appOpened.make(opened),
+        ...(quiet ? [] : openedTo(personIds, state, name)),
+      ]),
+    );
   }
 
   static restore(snapshot: TaskState): TaskAr {
@@ -382,6 +439,7 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
     { reason, ...said }: AssignTask,
     by: string,
     at: Timestamp,
+    ownerApp?: string,
   ): Result<void, ClosedError | SameError> {
     return this.change(at, (draft, emit) => {
       const open = openOf(draft);
@@ -396,21 +454,29 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
         ...(assignee && { assigneeId: assignee.personId }),
         ...(people && { personIds: inForce(draft) }),
       };
+      const known = new Set([by, ...inForce(draft), ...namedIn(was)]);
       const next = standing(named, at);
       draft.state = next.state;
       draft.assignee = next.assignee;
       draft.people = next.people;
       const record = nextRecord(draft, by, at);
       emit(TaskEvents.assigned.make({ ...record, ...named, reason, was }));
+      const called = namedIn(named).filter((id) => !known.has(id));
+      for (const notice of openedTo(called, draft, ownerApp)) emit(notice);
       return ok();
     });
   }
 
-  complete(by: string, at: Timestamp): Result<void, ClosedError> {
+  complete(
+    by: string,
+    at: Timestamp,
+    ownerApp?: string,
+  ): Result<void, ClosedError> {
     return this.change(at, (draft, emit) => {
       const said = closeAs(draft, 'done', by, at);
       if (!said.ok) return said;
       emit(TaskEvents.completed.make(said.value));
+      for (const notice of settledOf(draft, ownerApp)) emit(notice);
       return ok();
     });
   }
@@ -420,6 +486,7 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
     reason: string,
     by: string,
     at: Timestamp,
+    ownerApp?: string,
   ): Result<void, ClosedError | LateError> {
     return this.change(at, (draft, emit) => {
       const free = pendingFor(draft, by);
@@ -436,20 +503,32 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
         draft.assignee = undefined;
         const record = nextRecord(draft, by, at);
         emit(TaskEvents.declined.make({ ...record, reason, waits: true }));
+        const { authorId } = draft;
+        if (ownerApp !== undefined && authorId !== undefined) {
+          const about = { ...noticeOf(draft, ownerApp), personId: by };
+          emit(TaskNoticeEvents.refused.make({ ...about, authorId }));
+        }
         return ok();
       }
       const said = closeAs(draft, 'declined', by, at, { reason });
       if (!said.ok) return said;
       emit(TaskEvents.declined.make({ ...said.value, reason }));
+      for (const notice of settledOf(draft, ownerApp)) emit(notice);
       return ok();
     });
   }
 
-  cancel(reason: string, by: string, at: Timestamp): Result<void, ClosedError> {
+  cancel(
+    reason: string,
+    by: string,
+    at: Timestamp,
+    ownerApp?: string,
+  ): Result<void, ClosedError> {
     return this.change(at, (draft, emit) => {
       const said = closeAs(draft, 'cancelled', by, at, { reason });
       if (!said.ok) return said;
       emit(TaskEvents.cancelled.make({ ...said.value, reason }));
+      for (const notice of settledOf(draft, ownerApp)) emit(notice);
       return ok();
     });
   }
@@ -459,11 +538,13 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
     projectId: string,
     by: string,
     at: Timestamp,
+    ownerApp?: string,
   ): Result<void, ClosedError> {
     return this.change(at, (draft, emit) => {
       const said = closeAs(draft, 'became', by, at, { projectId });
       if (!said.ok) return said;
       emit(TaskEvents.became.make({ ...said.value, projectId }));
+      for (const notice of settledOf(draft, ownerApp)) emit(notice);
       return ok();
     });
   }
@@ -490,6 +571,7 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
       const { polisId, text, refs } = said;
       const personIds = [...new Set(said.personIds)];
       const listed = inForce(draft);
+      const called = said.quiet ? [] : this.newcomers(personIds);
       // То же по смыслу кладём тем же значением: `renewal` сличает как есть.
       const news = renewal(
         { polisId, goal, text, refs, due, expiresAt, personIds },
@@ -514,6 +596,7 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
       const record = nextRecord(draft, { app: app.name }, at);
       const { changed, was } = news;
       emit(TaskEvents.appChanged.make({ ...record, ...changed, was }));
+      for (const notice of openedTo(called, draft, app.name)) emit(notice);
       return ok();
     });
   }
@@ -525,6 +608,7 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
       const said = closeAs(draft, outcome, { app: name }, at);
       if (!said.ok) return said;
       emit(TaskEvents.appClosed.make({ ...said.value, outcome }));
+      for (const notice of settledOf(draft, name)) emit(notice);
       return ok();
     });
   }

@@ -19,6 +19,7 @@ import {
   StageFields,
   StageInputFields,
 } from '../project.state';
+import { ProjectNoticeEvents } from '../project-notice.events';
 
 const RETURN_STAGE = {
   name: 'returnStage',
@@ -52,7 +53,7 @@ const RETURN_STAGE = {
     ProjectErrors.ACCEPTOR_DECIDES,
     ProjectErrors.CUSTOMER_ABSENT,
   ],
-  emits: [ProjectEvents.stageReturned],
+  emits: [ProjectEvents.stageReturned, ProjectNoticeEvents.stageBack],
 } as const;
 
 export const ReturnStageUcDef = UseCaseDef.define({

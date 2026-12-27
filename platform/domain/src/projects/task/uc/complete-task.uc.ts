@@ -12,6 +12,7 @@ import { TaskErrors } from '../task.errors';
 import { TaskEvents } from '../task.events';
 import { TaskPolicy } from '../task.policy';
 import { TaskState } from '../task.state';
+import { TaskNoticeEvents } from '../task-notice.events';
 
 const COMPLETE_TASK = {
   name: 'completeTask',
@@ -33,7 +34,7 @@ const COMPLETE_TASK = {
     PolisErrors.OWNER_APP_OTHER,
     TaskErrors.CLOSED,
   ],
-  emits: [TaskEvents.completed],
+  emits: [TaskEvents.completed, TaskNoticeEvents.settled],
 } as const;
 
 export const CompleteTaskUcDef = UseCaseDef.define({

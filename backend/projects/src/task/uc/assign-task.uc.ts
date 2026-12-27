@@ -68,12 +68,13 @@ export class AssignTaskUc extends UseCaseFromDef<
 
   protected async execute(
     { assigneeId, personIds, reason }: Input,
-    { task }: TaskAccess & Fetched,
+    { task, sender }: TaskAccess & Fetched,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
     const by = this.subject(caller).uuid;
-    const res = task.assign({ assigneeId, personIds, reason }, by, this.now());
+    const said = { assigneeId, personIds, reason };
+    const res = task.assign(said, by, this.now(), sender.ownerApp);
     if (!res.ok) return res;
     uow.register(task, this.resolve.taskRepo);
     return ok({});

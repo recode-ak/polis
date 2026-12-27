@@ -16,6 +16,7 @@ import { TaskErrors } from '../task.errors';
 import { TaskEvents } from '../task.events';
 import { TaskRules } from '../task.rules';
 import { TaskState } from '../task.state';
+import { TaskNoticeEvents } from '../task-notice.events';
 
 const TURN_INTO_GOAL = {
   name: 'turnIntoGoal',
@@ -62,7 +63,7 @@ const TURN_INTO_GOAL = {
     ProjectErrors.MANAGER_NOT_MEMBER,
     ProjectErrors.NAME_TAKEN,
   ],
-  emits: [TaskEvents.became, ProjectEvents.created],
+  emits: [TaskEvents.became, ProjectEvents.created, TaskNoticeEvents.settled],
 } as const;
 
 export const TurnIntoGoalUcDef = UseCaseDef.define({

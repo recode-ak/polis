@@ -4,6 +4,7 @@ import * as v from 'valibot';
 import { TaskArDef } from '../task.ar';
 import { TaskEvents } from '../task.events';
 import { AppTaskInputFields, AppTaskOutcome } from '../task.state';
+import { TaskNoticeEvents } from '../task-notice.events';
 
 /** Право — приложение себя назвало, `ownerAlone`: проверяет сама операция. */
 const CLOSE_APP_TASK = {
@@ -25,7 +26,7 @@ const CLOSE_APP_TASK = {
     ),
   }),
   errors: [],
-  emits: [TaskEvents.appClosed],
+  emits: [TaskEvents.appClosed, TaskNoticeEvents.settled],
 } as const;
 
 export const CloseAppTaskUcDef = UseCaseDef.define(CLOSE_APP_TASK);

@@ -29,7 +29,10 @@ const read = (...examples: ProjectExample[]) =>
 const recorded = (project?: ProjectAr) =>
   project
     ?.pullEvents()
-    .map(({ name, payload: { by, at } }) => [name.split('.').at(-1), by, at]);
+    .map(({ name, payload }) => [
+      name.split('.').at(-1),
+      ...('no' in payload ? [payload.by, payload.at] : []),
+    ]);
 
 const stage = (name: string) => ({
   name,

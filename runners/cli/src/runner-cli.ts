@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { type App, EXIT_CONFIG, MODEL_OFF } from '@polis/assembly';
+import { type App, EXIT_CONFIG, FEED_OFF, MODEL_OFF } from '@polis/assembly';
 import { err, F, ok, type Result } from 'dmg-core';
 import { type DelegationClaim, Trace } from 'dmg-core/app';
 import * as v from 'valibot';
@@ -105,6 +105,7 @@ export class RunnerCli {
       io.out(JSON.stringify({ kind: caller.kind }));
       return EXIT_OK;
     }
+    if (this.app.losesNotices(request.module, request.uc)) io.err(FEED_OFF);
     const res = await this.app.dispatchByName(
       request.module,
       { uc: request.uc, input: request.input },

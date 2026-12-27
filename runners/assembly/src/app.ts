@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { EventFile } from '@polis/be-app';
+import { EventFile, SplitOutbox } from '@polis/be-app';
 import { createAppsModule } from '@polis/be-apps';
 import {
   createArtifactsModule,
@@ -26,7 +26,12 @@ import {
 import { HistoryModuleDef } from '@polis/domain/history/contract';
 import { LaborModuleDef, RecordWorkJobDef } from '@polis/domain/labor/contract';
 import { PolisModuleDef } from '@polis/domain/polis/contract';
-import { ProjectsModuleDef } from '@polis/domain/projects/contract';
+import {
+  ExternalProjectsModuleDef,
+  ProjectNoticeEvents,
+  ProjectsModuleDef,
+  TaskNoticeEvents,
+} from '@polis/domain/projects/contract';
 import type { AppUser } from '@polis/kernel';
 import {
   type AnyModuleDef,
@@ -43,18 +48,25 @@ import {
 import {
   ApiApp,
   type AppContext,
+  type Clock,
   ConsoleLogger,
   type EventBus,
+  FeedSender,
+  HttpFeed,
   InProcEventBus,
   InProcInbox,
   InProcJobScheduler,
   InProcOutbox,
   InProcReplayStore,
   JsonlOperationLog,
+  type Logger,
   type ModuleFactory,
   type Outbox,
+  route,
+  StoredOutbox,
   systemClock,
 } from 'dmg-core/app';
+import { SqliteStore } from 'dmg-core/app/sqlite';
 import { users } from 'open-users/connect';
 import type { AppEnv, AppPorts, CallerResolver } from './app.types';
 import { AppCallerResolver } from './app-caller-resolver';
@@ -67,6 +79,15 @@ const NO_MODEL: LanguageModel = {
   name: '',
   askJson: async () => err('модель не названа'),
 };
+
+/** Имя сервиса у шины: по нему приложения читают его вести. */
+const POLIS_APP = 'polis';
+
+/** Все вести: каждая уходит приложению, которое в ней названо. */
+const NOTICES = [
+  ...Object.values(ProjectNoticeEvents),
+  ...Object.values(TaskNoticeEvents),
+];
 
 /**
  * Приложение — корень сборки (D-50): по окружению строит контекст и модули
@@ -82,6 +103,8 @@ export class App {
   private readonly polisRepo: PolisJsonRepo;
   private readonly polisFile: string;
   private readonly context: AppContext;
+  /** Вести, что ждут шину; адреса нет — и файла нет. */
+  private readonly outgoing: SqliteStore | undefined;
   /** Операции по адресу `<module>.<operation>`. */
   private readonly operations: ReadonlyMap<string, AnyUseCaseDef>;
 
@@ -93,8 +116,6 @@ export class App {
     this.polisFile = join(env.dataDir, 'polis.polis.json');
     this.polisRepo = new PolisJsonRepo(this.polisFile);
     const events = new EventFile(join(env.dataDir, 'events.json'));
-    const context = App.context(env, ports, events);
-    this.context = context;
     // Фабрики модулей — из входа пакета реализации @polis/be-<m> (backend/<m>/src/index.ts)
     // с замыканием на репозитории. Вставляет `dmg-core gen module`
     // (Def — и в состав `AppDef`, `gen.appDef`), репозитории — `gen aggregate`.
@@ -161,6 +182,10 @@ export class App {
       },
       // gen:modules
     ];
+    this.outgoing = App.outgoing(env, ports.clock ?? systemClock);
+    const defs = modules.map(({ def }) => def);
+    const context = App.context(env, ports, events, defs, this.outgoing);
+    this.context = context;
     this.api = new ApiApp(context, modules);
     this.operations = new Map(
       modules.flatMap(({ def }) =>
@@ -214,6 +239,34 @@ export class App {
   /** Подписывает реакции всех модулей; возвращает остановку. */
   start(): () => void {
     return this.api.subscribe();
+  }
+
+  /**
+   * Относит вести шине; возвращает остановку. Зовёт только сервис: команда
+   * свои лишь записывает, заберёт их он. Адреса нет — относить некуда.
+   */
+  startSending(): (() => Promise<void>) | undefined {
+    const { feedUrl: url } = this.env;
+    if (!url || !this.outgoing) return undefined;
+    const { clock, logger } = this.context;
+    const sender = new FeedSender({
+      app: POLIS_APP,
+      feed: new HttpFeed({ url }),
+      stores: [this.outgoing],
+      api: this.api,
+      logger,
+      clock,
+    });
+    sender.start();
+    return () => sender.stop();
+  }
+
+  /** Пропадут ли вести операции: они у неё есть, а адреса шины нет. */
+  losesNotices(module: string, uc: string): boolean {
+    if (this.outgoing) return false;
+    const def = this.operations.get(`${module}.${uc}`);
+    if (def?.type !== 'command') return false;
+    return def.emits.some(({ exposed }) => exposed);
   }
 
   /** Названа ли модель разбора; нет — заданий не запускают. */
@@ -286,28 +339,60 @@ export class App {
     });
   }
 
-  /** Событие сначала в файл, затем в шину: реакция найдёт его записанным. */
-  private static outbox(events: EventFile, bus: EventBus): Outbox {
-    const reactions = new InProcOutbox(bus);
-    return {
-      put: async (envelopes) => {
-        await events.put(envelopes);
-        await reactions.put(envelopes);
+  /** Файл вестей — отдельный: хранилища модулей остаются как были. */
+  private static outgoing(env: AppEnv, clock: Clock): SqliteStore | undefined {
+    if (!env.feedUrl) return undefined;
+    return new SqliteStore({
+      path: join(env.dataDir, 'outgoing.db'),
+      modules: [ProjectsModuleDef],
+      clock,
+      outgoing: {
+        modules: [ExternalProjectsModuleDef],
+        routes: NOTICES.map((event) =>
+          route(event, ({ payload: { app } }) => ({ app })),
+        ),
       },
-    };
+    });
+  }
+
+  /**
+   * Запись сначала в файл, затем реакциям: они найдут её записанной. Весть — в
+   * свой файл; до реакций не доходит: о том же им сказала запись.
+   */
+  private static outbox(
+    events: EventFile,
+    bus: EventBus,
+    modules: readonly AnyModuleDef[],
+    logger: Logger,
+    store: SqliteStore | undefined,
+  ): Outbox {
+    const reactions = new InProcOutbox(bus);
+    const nobody: Outbox = { put: async () => {} };
+    return new SplitOutbox({
+      modules,
+      records: {
+        put: async (envelopes) => {
+          await events.put(envelopes);
+          await reactions.put(envelopes);
+        },
+      },
+      notices: store && new StoredOutbox({ store, next: nobody, logger }),
+    });
   }
 
   private static context(
     env: AppEnv,
     ports: AppPorts,
     events: EventFile,
+    modules: readonly AnyModuleDef[],
+    outgoing: SqliteStore | undefined,
   ): AppContext {
     const logger = ports.logger ?? new ConsoleLogger();
     const bus = ports.bus ?? new InProcEventBus(logger);
     const clock = ports.clock ?? systemClock;
     return {
       bus,
-      outbox: App.outbox(events, bus),
+      outbox: App.outbox(events, bus, modules, logger, outgoing),
       inbox: new InProcInbox(),
       replay: new InProcReplayStore({ clock }),
       clock,

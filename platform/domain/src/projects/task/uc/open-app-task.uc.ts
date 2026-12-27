@@ -8,14 +8,20 @@ import { TaskArDef } from '../task.ar';
 import { TaskErrors } from '../task.errors';
 import { TaskEvents } from '../task.events';
 import { TaskRules } from '../task.rules';
-import { AppTaskInput, AppTaskInputFields, TaskState } from '../task.state';
+import {
+  AppTaskInput,
+  AppTaskInputFields,
+  AppTaskQuiet,
+  TaskState,
+} from '../task.state';
+import { TaskNoticeEvents } from '../task-notice.events';
 
 /** Право — хозяин полиса, `ownerAlone`: его проверяет сама операция. */
 const OPEN_APP_TASK = {
   name: 'openAppTask',
   label: 'Открыть задачу приложения',
   description:
-    'Приложение, которое ведёт полис, открывает в нём задачу людям: сделать дело в самом приложении — разобрать заявку, ответить. Зовёт его приложение само, со своей подписью: имя берётся из неё; прочим — ACCESS_DENIED. Своя открытая задача с теми же kind и key уже есть — она становится такой, как сказано, а не названное снимается; всё то же — ничего не записано. Поэтому повтор безопасен. Закрытую это не откроет: появится новая. openedFor — кому задача пришла впервые: у новой — все, у прежней — кого в её списке не было. Уведомлять по нему нельзя: ответ потерялся, а задача записана — повтор вернёт пустой список. Уведомляют по событию «открыта». Состоят ли люди в полисе, не проверяется. Люди её видят, но сделать с ней ничего не могут: закрывает её приложение, closeAppTask. Закрытый полис задач не берёт. Всё видно всем и остаётся в истории: секретов и чужих тайн не писать.',
+    'Приложение, которое ведёт полис, открывает в нём задачу людям: сделать дело в самом приложении — разобрать заявку, ответить. Зовёт его приложение само, со своей подписью: имя берётся из неё; прочим — ACCESS_DENIED. Своя открытая задача с теми же kind и key уже есть — она становится такой, как сказано, а не названное снимается; всё то же — ничего не записано. Поэтому повтор безопасен. Закрытую это не откроет: появится новая. openedFor — кому задача пришла впервые: у новой — все, у прежней — кого в её списке не было. Уведомлять по нему нельзя: ответ потерялся, а задача записана — повтор вернёт пустой список. Уведомляют по событию opened: оно уходит открывшему приложению о каждом, кому задача досталась впервые; с quiet — ни о ком. Состоят ли люди в полисе, не проверяется. Люди её видят, но сделать с ней ничего не могут: закрывает её приложение, closeAppTask. Закрытый полис задач не берёт. Всё видно всем и остаётся в истории: секретов и чужих тайн не писать.',
   type: 'command',
   aggregate: TaskArDef,
   callers: ['system'],
@@ -27,7 +33,11 @@ const OPEN_APP_TASK = {
     TaskRules.rules.goalIsHere,
     TaskRules.rules.goalOpen,
   ],
-  input: actionInput({ kind: AppTaskInputFields.kind, ...AppTaskInput }),
+  input: actionInput({
+    kind: AppTaskInputFields.kind,
+    ...AppTaskInput,
+    quiet: AppTaskQuiet,
+  }),
   output: v.object({
     taskId: TaskState.entries.uuid,
     openedFor: v.pipe(
@@ -45,7 +55,7 @@ const OPEN_APP_TASK = {
     TaskErrors.GOAL_ELSEWHERE,
     ProjectErrors.CLOSED,
   ],
-  emits: [TaskEvents.appOpened, TaskEvents.appChanged],
+  emits: [TaskEvents.appOpened, TaskEvents.appChanged, TaskNoticeEvents.opened],
 } as const;
 
 export const OpenAppTaskUcDef = UseCaseDef.define({

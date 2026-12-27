@@ -24,6 +24,8 @@ export type AppEnv = {
   readonly users: UsersSource;
   /** Чем разбирать сессии; нет — разбор и запись работы выключены. */
   readonly model?: OpenAiModelSpec;
+  /** Адрес шины событий; нет — вести приложениям не копятся и не уходят. */
+  readonly feedUrl?: string;
 };
 
 /**

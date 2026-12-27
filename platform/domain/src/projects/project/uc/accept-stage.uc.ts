@@ -19,6 +19,7 @@ import {
   StageFields,
   StageInputFields,
 } from '../project.state';
+import { ProjectNoticeEvents } from '../project-notice.events';
 
 const ACCEPT_STAGE = {
   name: 'acceptStage',
@@ -52,7 +53,7 @@ const ACCEPT_STAGE = {
     ProjectErrors.ACCEPTOR_DECIDES,
     ProjectErrors.CUSTOMER_ABSENT,
   ],
-  emits: [ProjectEvents.stageAccepted],
+  emits: [ProjectEvents.stageAccepted, ProjectNoticeEvents.stagePassed],
 } as const;
 
 export const AcceptStageUcDef = UseCaseDef.define({

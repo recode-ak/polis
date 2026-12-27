@@ -43,5 +43,7 @@ export {
   ExternalTakeTaskUcDef as TakeTaskUcDef,
   ExternalTurnIntoGoalUcDef as TurnIntoGoalUcDef,
   ProjectErrors,
+  ProjectNoticeEvents,
   TaskErrors,
+  TaskNoticeEvents,
 } from '@polis/domain/projects/contract';

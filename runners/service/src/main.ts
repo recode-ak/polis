@@ -7,7 +7,7 @@
  *     bun runners/service/src/main.ts
  */
 
-import { App, EXIT_CONFIG, MODEL_OFF } from '@polis/assembly';
+import { App, EXIT_CONFIG, FEED_OFF, MODEL_OFF } from '@polis/assembly';
 import { ConsoleLogger } from 'dmg-core/app';
 import { IntakeServer } from './intake-server';
 import { PolisServer } from './polis-server';
@@ -27,6 +27,8 @@ async function start(): Promise<void> {
   const stop = async () => {
     await Promise.all([server.stop(), intake?.stop()]);
     await stopJobs?.();
+    // После запросов и заданий: их вести ещё успеют уйти.
+    await stopSending?.();
     unsubscribe();
     process.exit(0);
   };
@@ -38,6 +40,8 @@ async function start(): Promise<void> {
   } else logger.warn('intake', INTAKE_OFF);
   const stopJobs = app.hasModel ? app.startJobs() : undefined;
   if (!stopJobs) logger.warn('jobs', MODEL_OFF);
+  const stopSending = app.startSending();
+  if (!stopSending) logger.warn('feed', FEED_OFF);
 }
 
 // Не поднялся — причина в настройке или данных: сообщение без стека.

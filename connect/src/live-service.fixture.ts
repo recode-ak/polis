@@ -1,4 +1,4 @@
-import { EventFile } from '@polis/be-app';
+import { EventFile, SplitOutbox } from '@polis/be-app';
 import { createAppsModule } from '@polis/be-apps';
 import {
   createArtifactsModule,
@@ -68,7 +68,11 @@ export class LiveService {
     this.operations = oplog.records;
     this.setNow = setNow;
     const events = new EventFile(`${dir}/events.json`);
-    this.api = new ApiApp<Identified>({ ...app, outbox: events }, [
+    const outbox = new SplitOutbox({
+      modules: [ProjectsModuleDef],
+      records: events,
+    });
+    this.api = new ApiApp<Identified>({ ...app, outbox }, [
       users(people),
       {
         def: PolisModuleDef,

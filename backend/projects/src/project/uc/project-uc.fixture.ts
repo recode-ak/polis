@@ -82,7 +82,7 @@ export const polisAnswer = (
   polis: {
     readonly polisId: string;
     readonly name: string;
-    readonly ownerApp?: string;
+    readonly ownerApp?: string | undefined;
     readonly closed?: OutputOf<typeof GetPolisUcDef>['closed'];
   },
   members: readonly string[],
@@ -109,6 +109,8 @@ type Reached = 'next' | 'started' | 'submitted' | 'accepted';
 /** Шаг, который был до проверяемого; отказ — ошибка стенда. */
 type Act = (project: ProjectAr) => Result<unknown, DomainError>;
 
+const isRecord = (payload: unknown) => 'no' in (payload as object);
+
 /** Стенд операций модуля: компания Нурболата, в ней Вера, Олег и Марат. */
 export class ProjectUcStand {
   readonly module = ProjectsModuleDef;
@@ -121,6 +123,8 @@ export class ProjectUcStand {
   /** Приложения-хозяева: полис → имя; полиса здесь нет — хозяин не назван. */
   owners: Readonly<Record<string, string>> = {};
   readonly ctx = testAppContext({ at: T1 });
+  /** Сколько событий было, когда о вестях спросили в прошлый раз. */
+  private asked = 0;
   readonly deps: ProjectsDeps = {
     app: this.ctx.app,
     facades: new ModuleFacades([this.polis, this.users]),
@@ -205,7 +209,7 @@ export class ProjectUcStand {
         leader: { personId: MARAT },
         members: polisAnswer(next, [MARAT], [MARAT]).value.members,
       },
-      { ...head, kind, parentId, leader, members },
+      { ...this.owned(head), kind, parentId, leader, members },
     ];
     this.polis.answer(GetPolisUcDef, (input) => {
       const polisId = 'polisId' in input ? input.polisId : undefined;
@@ -303,12 +307,34 @@ export class ProjectUcStand {
     this.repo.seed(project.snapshot());
   }
 
+  /** Записи истории: у них есть номер, у вестей приложению — нет. */
+  private get records() {
+    return this.ctx.published.filter(({ payload }) => isRecord(payload));
+  }
+
   /** Что записали действия: вид записи и её содержание, по порядку. */
   recorded() {
-    return this.ctx.published.map(({ name, payload }) => ({
+    return this.records.map(({ name, payload }) => ({
       kind: name.replace('projects.project.', ''),
       ...(payload as { readonly by?: string }),
     }));
+  }
+
+  /** События-записи, без вестей приложениям: о вестях — `told()`. */
+  get past() {
+    return this.ctx.published.filter(({ payload }) => isRecord(payload));
+  }
+
+  /** Вести приложениям с прошлого вопроса: какая и что в ней. */
+  told(): readonly object[] {
+    const notices = this.ctx.published.slice(this.asked);
+    this.asked = this.ctx.published.length;
+    return notices
+      .filter(({ payload }) => !isRecord(payload))
+      .map(({ name, payload }) => ({
+        kind: name.split('.').at(-1),
+        ...(payload as object),
+      }));
   }
 
   /** Отказ ничего не оставил: ни записи проекта, ни события. */

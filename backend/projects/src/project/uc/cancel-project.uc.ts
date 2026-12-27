@@ -44,13 +44,19 @@ export class CancelProjectUc extends UseCaseFromDef<
 
   protected async execute(
     { reason, happened }: Input,
-    { project }: ProjectAccess & Within,
+    { project, sender }: ProjectAccess & Within,
     uow: UnitOfWork,
     caller: Caller<Identified>,
     trace: Trace,
   ) {
     const by = this.subject(caller).uuid;
-    const res = project.cancel(reason, by, this.now(), happened);
+    const res = project.cancel(
+      reason,
+      by,
+      this.now(),
+      happened,
+      sender.ownerApp,
+    );
     if (!res.ok) return res;
     uow.register(project, this.resolve.projectRepo);
     return closeOwnPolis(project, (input) =>

@@ -56,6 +56,18 @@ describe('RunnerEnv.toAppEnv', () => {
     ).toMatchObject(users);
   });
 
+  it('FEED_URL — адрес шины; нет или пустой — вести не уходят', () => {
+    const FEED_URL = 'http://127.0.0.1:4520';
+    expect(parse({ APP_DATA_DIR: DIR, FEED_URL }).feedUrl).toBe(FEED_URL);
+    expect(parse({ APP_DATA_DIR: DIR }).feedUrl).toBeUndefined();
+    expect(parse({ APP_DATA_DIR: DIR, FEED_URL: '' }).feedUrl).toBeUndefined();
+    for (const url of ['шина', '127.0.0.1:4520', `${FEED_URL}/?a=1`]) {
+      expect(() => parse({ APP_DATA_DIR: DIR, FEED_URL: url })).toThrow(
+        'FEED_URL: ожидается адрес http:// или https:// без «?» и «#»',
+      );
+    }
+  });
+
   it('по умолчанию (или пусто) — development', () => {
     expect(parse({ APP_DATA_DIR: DIR }).mode).toBe('development');
     expect(parse({ APP_DATA_DIR: DIR, APP_MODE: '' }).mode).toBe('development');

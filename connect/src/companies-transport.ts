@@ -1,4 +1,4 @@
-import { EventMemory } from '@polis/be-app';
+import { EventMemory, SplitOutbox } from '@polis/be-app';
 import { createAppsModule } from '@polis/be-apps';
 import { createArtifactsModule, SessionSqliteRepo } from '@polis/be-artifacts';
 import { createHistoryModule } from '@polis/be-history';
@@ -106,7 +106,12 @@ export class CompaniesTransport implements CommandTransport<Identified> {
     ]);
     // Номер запроса занят в хранилище приложения: общее отвергло бы действие.
     const replay = new InProcReplayStore({ clock: app.clock });
-    const inner = { ...app, replay, outbox: events, oplog: NO_LOG };
+    // Вести в памяти никуда не уходят: тест приложения кладёт их в `MemoryFeed`.
+    const outbox = new SplitOutbox({
+      modules: [ProjectsModuleDef],
+      records: events,
+    });
+    const inner = { ...app, replay, outbox, oplog: NO_LOG };
     this.service = new ApiApp<Identified>(inner, [
       users({ people }),
       {

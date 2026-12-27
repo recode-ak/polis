@@ -63,7 +63,7 @@ describe('OpenAppTaskUc: открыть', () => {
         ...{ since: T0, expiresAt: T1 + 1 },
       },
     });
-    expect(stand.ctx.published).toMatchObject([
+    expect(stand.past).toMatchObject([
       {
         ...{ name: 'projects.task.appOpened', aggregateId: taskId },
         payload: {
@@ -72,7 +72,7 @@ describe('OpenAppTaskUc: открыть', () => {
         },
       },
     ]);
-    expect(stand.ctx.published[0]?.payload).not.toHaveProperty('by');
+    expect(stand.past[0]?.payload).not.toHaveProperty('by');
   });
 
   it('людей полиса не сверяет: назвать можно и постороннего', async () => {
@@ -103,8 +103,11 @@ describe('OpenAppTaskUc: открыть', () => {
   });
 
   it('людей не назвали, вид или ключ пуст, исход во входе — INPUT_VALIDATION', async () => {
-    const wrong = [{ personIds: [] }, { kind: ' ' }, { key: '' }];
-    for (const more of [...wrong, { refs: { id: 1 } }, { quiet: true }]) {
+    const wrong = [
+      ...[{ personIds: [] }, { kind: ' ' }, { key: '' }],
+      { quiet: 'да' },
+    ];
+    for (const more of [...wrong, { refs: { id: 1 } }, { outcome: 'done' }]) {
       expectErr(await open(more), 'INPUT_VALIDATION');
     }
     stand.expectNothingWritten();
@@ -158,7 +161,7 @@ describe('OpenAppTaskUc: повтор', () => {
     const res = expectOk(await open(more));
     expect(res).toEqual({ taskId: TASK, openedFor: [LEADER] });
     expect(stored(TASK)).toMatchObject({ polisId: OTHER_POLIS, version: 1 });
-    expect(stand.ctx.published).toMatchObject([
+    expect(stand.past).toMatchObject([
       {
         name: 'projects.task.appChanged',
         payload: {

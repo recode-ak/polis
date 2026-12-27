@@ -12,7 +12,7 @@
 
 - → Вызывает UC: [Участники полиса](../polis/getParticipants.md), [Полис](../polis/getPolis.md)
 - → Проверяет правило: [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner), [Принимающий — организатор или участник полиса](project.md#acceptorIsHere)
-- → Публикует: [Назван, сменён или снят принимающий](events.md#project/acceptorAssigned)
+- → Публикует: [Назван, сменён или снят принимающий](events.md#project/acceptorAssigned), [Сменился принимающий](events.md#project/acceptorChanged)
 - → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Принимающий не из этого полиса](errors.md#project/PROJECT_ACCEPTOR_NOT_IN_POLIS), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [Ничего не меняется](errors.md#project/PROJECT_NOTHING_CHANGED), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND)
 - → Работает с агрегатом: [Проект](project.md)
 

@@ -12,6 +12,7 @@ import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
 import { ProjectRules } from '../project.rules';
 import { ProjectInputFields, ProjectState } from '../project.state';
+import { ProjectNoticeEvents } from '../project-notice.events';
 
 /** Право и хозяин — у полиса, где стоит цель: он управляет ею до этого дня. */
 const GIVE_OWN_POLIS = {
@@ -50,7 +51,7 @@ const GIVE_OWN_POLIS = {
     ProjectErrors.INSIDE_OPEN,
     ProjectErrors.CLOSED,
   ],
-  emits: [ProjectEvents.ownPolisGiven],
+  emits: [ProjectEvents.ownPolisGiven, ProjectNoticeEvents.acceptorChanged],
 } as const;
 
 export const GiveOwnPolisUcDef = UseCaseDef.define({

@@ -12,6 +12,7 @@ import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
 import { ProjectRules } from '../project.rules';
 import { ProjectInputFields, ProjectState } from '../project.state';
+import { ProjectNoticeEvents } from '../project-notice.events';
 
 /** Правила сверяют проект с новым полисом, право — с обоими. */
 export const TransferProjectUcDef = UseCaseDef.define({
@@ -50,6 +51,6 @@ export const TransferProjectUcDef = UseCaseDef.define({
     ProjectErrors.CLOSED,
     ProjectErrors.NOTHING_CHANGED,
   ],
-  emits: [ProjectEvents.changed],
+  emits: [ProjectEvents.changed, ProjectNoticeEvents.acceptorChanged],
   calls: [GetPolisUcDef, GetParticipantsUcDef],
 });

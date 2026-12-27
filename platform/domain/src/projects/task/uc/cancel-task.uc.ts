@@ -8,6 +8,7 @@ import { TaskErrors } from '../task.errors';
 import { TaskEvents } from '../task.events';
 import { TaskPolicy } from '../task.policy';
 import { TaskInputFields, TaskState } from '../task.state';
+import { TaskNoticeEvents } from '../task-notice.events';
 
 const CANCEL_TASK = {
   name: 'cancelTask',
@@ -32,7 +33,7 @@ const CANCEL_TASK = {
     PolisErrors.OWNER_APP_OTHER,
     TaskErrors.CLOSED,
   ],
-  emits: [TaskEvents.cancelled],
+  emits: [TaskEvents.cancelled, TaskNoticeEvents.settled],
 } as const;
 
 export const CancelTaskUcDef = UseCaseDef.define({

@@ -45,12 +45,12 @@ export class AcceptStageUc extends UseCaseFromDef<
 
   protected async execute(
     { projectId: _, ...said }: Input,
-    { project }: AcceptanceAccess,
+    { project, sender }: AcceptanceAccess,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
     const by = this.subject(caller).uuid;
-    const accepted = project.acceptStage(said, by, this.now());
+    const accepted = project.acceptStage(said, by, this.now(), sender.ownerApp);
     if (!accepted.ok) return accepted;
     uow.register(project, this.resolve.projectRepo);
     return ok({});

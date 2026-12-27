@@ -151,5 +151,7 @@ export const lastRecord = (project: ProjectAr) => said(project).at(-1);
 export function expectUntouched(project: ProjectAr, records: number) {
   expect(project.snapshot().lastRecord).toBe(records);
   const events = project.pullEvents();
-  expect(events.filter(({ payload }) => payload.no > records)).toEqual([]);
+  expect(
+    events.filter(({ payload }) => !('no' in payload) || payload.no > records),
+  ).toEqual([]);
 }

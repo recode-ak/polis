@@ -12,7 +12,7 @@
 
 - → Вызывает UC: [Участники полиса](../polis/getParticipants.md), [Полис](../polis/getPolis.md)
 - → Проверяет правило: [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner)
-- → Публикует: [От задачи отказались](events.md#task/declined)
+- → Публикует: [От задачи отказались](events.md#task/declined), [От поручения отказался один из списка](events.md#task/refused), [Задача закрыта](events.md#task/settled)
 - → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [От задачи уже отказался](errors.md#task/TASK_ALREADY_DECLINED), [Задача закрыта](errors.md#task/TASK_CLOSED), [Задачи нет](errors.md#task/TASK_NOT_FOUND), [Задача приложения](errors.md#task/TASK_OF_APP), [Задачу уже делают](errors.md#task/TASK_TAKEN)
 - → Работает с агрегатом: [Задача](task.md)
 

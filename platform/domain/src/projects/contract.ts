@@ -8,6 +8,8 @@
 export { ProjectErrors } from './project/project.errors';
 /** Кто: «История». Зачем: записи проекта — это его события. */
 export { ProjectEvents } from './project/project.events';
+/** Кто: сборка; другие приложения. Зачем: вести о проекте соседям и их маршрут. */
+export { ProjectNoticeEvents } from './project/project-notice.events';
 /** Кто: транспорт, процесс `stage-acceptance`; `External…` — другие приложения. Зачем: принять стадию. */
 export {
   AcceptStageUcDef,
@@ -132,6 +134,8 @@ export {
 export { TaskErrors } from './task/task.errors';
 /** Кто: «История». Зачем: записи задачи — это её события. */
 export { TaskEvents } from './task/task.events';
+/** Кто: сборка; другие приложения. Зачем: вести о задаче соседям и их маршрут. */
+export { TaskNoticeEvents } from './task/task-notice.events';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: поручить задачу другим. */
 export {
   AssignTaskUcDef,

@@ -14,6 +14,7 @@ import { ProjectPolicy } from '../project.policy';
 import { ProjectRules } from '../project.rules';
 import { ProjectInputFields, ProjectState } from '../project.state';
 import { ClosingOutput } from '../project-closing';
+import { ProjectNoticeEvents } from '../project-notice.events';
 
 const COMPLETE_PROJECT = {
   name: 'completeProject',
@@ -48,7 +49,7 @@ const COMPLETE_PROJECT = {
     ProjectErrors.CLOSED,
     ProjectErrors.STAGES_NOT_ACCEPTED,
   ],
-  emits: [ProjectEvents.completed],
+  emits: [ProjectEvents.completed, ProjectNoticeEvents.closed],
 } as const;
 
 export const CompleteProjectUcDef = UseCaseDef.define({

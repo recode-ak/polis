@@ -22,7 +22,7 @@
 | UC | 87 |
 | Задание | 2 |
 | Доменное правило | 27 |
-| Событие | 54 |
+| Событие | 62 |
 | Ошибка | 75 |
 | Процесс | 3 |
 | Этап процесса | 9 |
@@ -55,5 +55,5 @@
 | [История](polis/history/index.md) | [errors.md](polis/history/errors.md) 1 |
 | [Труд](polis/labor/index.md) | [errors.md](polis/labor/errors.md) 1 |
 | [Полис](polis/polis/index.md) | [events.md](polis/polis/events.md) 25 · [errors.md](polis/polis/errors.md) 39 |
-| [Проекты](polis/projects/index.md) | [events.md](polis/projects/events.md) 29 · [errors.md](polis/projects/errors.md) 30 |
+| [Проекты](polis/projects/index.md) | [events.md](polis/projects/events.md) 37 · [errors.md](polis/projects/errors.md) 30 |
 | [Пользователи](polis/user/index.md) (внешний модуль) | [errors.md](polis/user/errors.md) 2 |

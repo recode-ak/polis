@@ -18,6 +18,7 @@ import {
   TaskPeopleInput,
   TaskState,
 } from '../task.state';
+import { TaskNoticeEvents } from '../task-notice.events';
 
 const ASSIGN_TASK = {
   name: 'assignTask',
@@ -48,7 +49,7 @@ const ASSIGN_TASK = {
     TaskErrors.CLOSED,
     TaskErrors.NOTHING_CHANGED,
   ],
-  emits: [TaskEvents.assigned],
+  emits: [TaskEvents.assigned, TaskNoticeEvents.opened],
 } as const;
 
 export const AssignTaskUcDef = UseCaseDef.define({

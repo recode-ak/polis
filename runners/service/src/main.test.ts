@@ -3,8 +3,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { join } from 'node:path';
 import { App } from '@polis/assembly';
 import { UserModuleDef } from '@polis/domain/user/contract';
-import { GuestCaller, type Identified, UserCaller } from 'dmg-core';
-import { ApiApp, CommandEndpoint, HttpCommandTransport } from 'dmg-core/app';
+import { GuestCaller, type Identified, Trace, UserCaller } from 'dmg-core';
+import {
+  ApiApp,
+  CommandEndpoint,
+  FeedEndpoint,
+  HttpCommandTransport,
+  MemoryFeed,
+} from 'dmg-core/app';
 import {
   expectOk,
   MemoryLogger,
@@ -48,6 +54,7 @@ function spawn(args: string[], vars: Vars = {}) {
     MODEL_KEY: _____,
     INTAKE_PORT: ______,
     INTAKE_KEYS: _______,
+    FEED_URL: ________,
     ...env
   } = process.env;
   const data = { APP_DATA_DIR: dir().path, APP_MODE: 'development' };
@@ -104,8 +111,11 @@ function slowPeople() {
   return { service, asked, answer };
 }
 
+const traceOf = (name: string) =>
+  Trace.fromRequest({ requestId: crypto.randomUUID(), channel: { name } });
+
 /** Действие в этом процессе — подготовить данные. */
-async function seed(module: string, uc: string, input: object) {
+async function seed(module: string, uc: string, input: object, by = 'cli') {
   const app = new App(
     { mode: 'test', dataDir: dir().path, users: { people } },
     { logger: new MemoryLogger() },
@@ -113,7 +123,7 @@ async function seed(module: string, uc: string, input: object) {
   const anna = new UserCaller<Identified>({ uuid: ANNA });
   const command = { uc, input };
   return expectOk(
-    await app.dispatchByName(module, command, anna, testTrace()),
+    await app.dispatchByName(module, command, anna, traceOf(by)),
   ) as Record<string, string>;
 }
 
@@ -333,6 +343,81 @@ describe('приём из сети', () => {
         }
       } finally {
         await taken.stop(true);
+      }
+    },
+    LIMIT,
+  );
+});
+
+describe('вести соседям', () => {
+  const OFF = 'События приложениям не уходят: не задан FEED_URL';
+  const SCHOOL = 'open-school';
+  /** Команда, у которой есть весть: поручение себе закрыто. */
+  const command = async (vars: Vars, taskId: string) => {
+    const args = ['--user', ANNA, '--input', JSON.stringify({ taskId })];
+    const proc = spawn([CLI, 'call', 'projects.completeTask', ...args], vars);
+    const said = await new Response(proc.stderr).text();
+    return { code: await proc.exited, said: said.trim() };
+  };
+  const errand = async () => {
+    const { polisId } = await seed('polis', 'registerPolis', {
+      ...{ name: 'Школа', leaderId: ANNA, basis: 'так решили' },
+      ownerApp: SCHOOL,
+    });
+    const [first = '', second = ''] = ['one', 'two'].map(testUuid);
+    for (const taskId of [first, second]) {
+      const about = { taskId, polisId, text: 'Позвонить', assigneeId: ANNA };
+      // Действует хозяин полиса, а не команда: имя — из подписи.
+      await seed('projects', 'createTask', about, SCHOOL);
+    }
+    return [first, second] as const;
+  };
+
+  it(
+    'адреса нет — говорят об этом и сервис, и команда; негодный — код 3',
+    async () => {
+      const [taskId] = await errand();
+      const { proc } = await start();
+      proc.kill('SIGTERM');
+      expect(await new Response(proc.stderr).text()).toContain(OFF);
+      expect(await proc.exited).toBe(0);
+      expect(await command({}, taskId)).toEqual({ code: 0, said: OFF });
+
+      const { code, reason } = await refused({ FEED_URL: 'шина' });
+      expect(code).toBe(3);
+      expect(reason).toStartWith('FEED_URL: ожидается адрес');
+    },
+    LIMIT,
+  );
+
+  it(
+    'весть команды относит сервис; остановка прощается с шиной, код 0',
+    async () => {
+      const [taskId] = await errand();
+      const feed = new MemoryFeed({ clock: Date.now });
+      const { handle } = new FeedEndpoint({ feed, logger: new MemoryLogger() });
+      const bus = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: handle });
+      const heard = async () => {
+        const page = await feed.from('polis').read(SCHOOL, null);
+        return page.kind === 'page' ? page.events : [];
+      };
+      try {
+        const vars = { FEED_URL: `http://127.0.0.1:${bus.port}` };
+        const { proc } = await start(vars);
+        expect(await command(vars, taskId)).toEqual({ code: 0, said: '' });
+        while ((await heard().catch(() => [])).length === 0) {
+          await Bun.sleep(50);
+        }
+        expect(await heard()).toMatchObject([
+          { envelope: { name: 'projects.task.settled', payload: { taskId } } },
+        ]);
+        proc.kill('SIGTERM');
+        expect(await proc.exited).toBe(0);
+        expect(await new Response(proc.stderr).text()).not.toContain(OFF);
+        // Простился — читателю сразу видно, что издателя нет.
+        await expect(heard()).rejects.toThrow();
+      } finally {
+        await bus.stop(true);
       }
     },
     LIMIT,

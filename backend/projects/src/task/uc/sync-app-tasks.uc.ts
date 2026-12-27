@@ -129,7 +129,7 @@ export class SyncAppTasksUc extends UseCaseFromDef<
    * остальное. Своих записей у сверки нет.
    */
   protected async execute(
-    { kind, items }: Input,
+    { kind, items, quiet }: Input,
     { own, ownGoals, ...places }: Loaded & Fetched,
     _uow: UnitOfWork,
     caller: Caller<Identified>,
@@ -153,7 +153,8 @@ export class SyncAppTasksUc extends UseCaseFromDef<
       const res = sayAppTask(task, { current, wasGoal }, places.app, now);
       if (!res.ok) return res;
       if (!res.value.changed) continue;
-      const written = await this.open.handle({ kind, ...item }, caller, trace);
+      const open = { kind, ...item, quiet };
+      const written = await this.open.handle(open, caller, trace);
       if (written.ok) {
         if (!current) opened += 1;
         continue;

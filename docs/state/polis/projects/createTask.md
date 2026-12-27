@@ -12,7 +12,7 @@
 
 - → Вызывает UC: [Участники полиса](../polis/getParticipants.md), [Полис](../polis/getPolis.md)
 - → Проверяет правило: [Полис открыт](../polis/polis.md#polisOpen), [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner), [Названа цель, а не проект](project.md#goalNotProject), [Цель открыта](project.md#goalOpen), [Названные — члены или участники полиса](task.md#assigneeIsHere), [Цель стоит в полисе задачи](task.md#goalIsHere), [Id свободен](task.md#idFree)
-- → Публикует: [Задача поставлена](events.md#task/created)
+- → Публикует: [Задача поставлена](events.md#task/created), [Задача досталась человеку](events.md#task/opened)
 - → Отказывает ошибкой: [Полис закрыт](../polis/errors.md#polis/POLIS_CLOSED), [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [У проекта свой полис](errors.md#project/PROJECT_HAS_OWN_POLIS), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Цель стоит в другом полисе](errors.md#task/TASK_GOAL_ELSEWHERE), [Id занят](errors.md#task/TASK_ID_TAKEN), [Человека нет в полисе](errors.md#task/TASK_PERSON_NOT_HERE)
 - → Работает с агрегатом: [Задача](task.md)
 

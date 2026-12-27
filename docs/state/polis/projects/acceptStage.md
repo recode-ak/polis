@@ -12,7 +12,7 @@
 
 - → Вызывает UC: [Участники полиса](../polis/getParticipants.md), [Полис](../polis/getPolis.md)
 - → Проверяет правило: [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner)
-- → Публикует: [Стадия принята](events.md#project/stageAccepted)
+- → Публикует: [Стадия принята](events.md#project/stageAccepted), [Стадию приняли](events.md#project/stagePassed)
 - → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Принимающий говорит сам](errors.md#project/PROJECT_ACCEPTOR_DECIDES), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [У проекта нет заказчика](errors.md#project/PROJECT_CUSTOMER_ABSENT), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Стадии нет](errors.md#project/PROJECT_STAGE_NOT_FOUND), [Стадия не в том состоянии](errors.md#project/PROJECT_STAGE_WRONG_STATE)
 - → Работает с агрегатом: [Проект](project.md)
 - ← Выполняет: [Ждёт приёмки](../stage-acceptance/index.md#submitted)

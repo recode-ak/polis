@@ -37,7 +37,7 @@ export class SubmitStageUc extends UseCaseFromDef<
 
   protected async execute(
     { stage, ready, where }: Input,
-    { project }: ProjectAccess,
+    { project, sender }: ProjectAccess,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
@@ -46,6 +46,7 @@ export class SubmitStageUc extends UseCaseFromDef<
       { stage, ready, where },
       by,
       this.now(),
+      sender.ownerApp,
     );
     if (!submitted.ok) return submitted;
     uow.register(project, this.resolve.projectRepo);

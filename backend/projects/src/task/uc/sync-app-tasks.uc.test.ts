@@ -67,7 +67,7 @@ describe('SyncAppTasksUc', () => {
         ['renamed', 'open', 1],
       ],
     ]);
-    const kinds = stand.ctx.published.map(({ name, payload }) => [
+    const kinds = stand.past.map(({ name, payload }) => [
       ...[name, (payload as { app?: string }).app],
     ]);
     expect(kinds.sort()).toEqual([
@@ -146,7 +146,7 @@ describe('SyncAppTasksUc', () => {
     const inGoal = item('new', { goalId: PROJECT });
     expect(expectOk(await sync([inGoal]))).toEqual({ ...done, opened: 1 });
     expect(stand.tasks.saved).toMatchObject([{ goalId: PROJECT }]);
-    expect(stand.ctx.published).toMatchObject([{ payload: { goal } }]);
+    expect(stand.past).toMatchObject([{ payload: { goal } }]);
     const asked = stand.polis.received.length;
     expect(expectOk(await sync([inGoal]))).toEqual(done);
     // Всё так и было: полис спрошен раз, до открытия дело не дошло.
@@ -155,7 +155,7 @@ describe('SyncAppTasksUc', () => {
     expect(expectOk(await sync([item('new')]))).toEqual(done);
     expect(stand.tasks.saved).toHaveLength(2);
     expect(stand.tasks.saved[1]?.goalId).toBeUndefined();
-    expect(stand.ctx.published[1]).toMatchObject({
+    expect(stand.past[1]).toMatchObject({
       name: 'projects.task.appChanged',
       payload: { goal: null, was: { goal } },
     });
@@ -206,7 +206,8 @@ describe('SyncAppTasksUc', () => {
     let told = 0;
     const put = outbox.put.bind(outbox);
     spyOn(outbox, 'put').mockImplementation(async (events) => {
-      told += events.length;
+      // Весть приложению — не запись истории.
+      told += events.filter(({ payload }) => 'no' in Object(payload)).length;
       lag.push(stand.tasks.saved.length - told);
       await put(events);
     });

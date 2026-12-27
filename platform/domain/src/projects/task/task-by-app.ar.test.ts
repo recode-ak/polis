@@ -34,6 +34,9 @@ const open = (more: More = {}) =>
   expectOk(TaskAr.createByApp({ uuid: ID, ...said, ...more }, SCHOOL, T0));
 /** Открыта раньше: события открытия уже ушли. */
 const stored = (more: More = {}) => TaskAr.restore(open(more).snapshot());
+/** Записи о прошлом; вести приложению — в task-notice.ar.test.ts. */
+const recorded = (task: TaskAr) =>
+  task.pullEvents().filter(({ payload }) => 'no' in payload);
 const restate = (task: TaskAr, more: Partial<RestateTask> = {}) =>
   task.restate({ ...said, wasGoal: null, ...more }, T1);
 
@@ -55,7 +58,7 @@ describe('TaskAr.createByApp', () => {
     expect(task.app).toEqual({
       ...{ name: SCHOOL, kind: about.kind, key: about.key },
     });
-    expect(task.pullEvents()).toEqual([
+    expect(recorded(task)).toEqual([
       {
         name: 'projects.task.appOpened',
         payload: {
@@ -137,7 +140,7 @@ describe('TaskAr.restate', () => {
   ])('новое — %j: в событии только оно и что было', (more, changed, was) => {
     const task = stored();
     expectOk(restate(task, more));
-    expect(task.pullEvents()).toEqual([
+    expect(recorded(task)).toEqual([
       {
         name: 'projects.task.appChanged',
         payload: { no: 2, at: T1, app: SCHOOL, ...changed, was },
@@ -212,7 +215,7 @@ describe('TaskAr.close', () => {
       expect(task.isOpen).toBe(false);
       expect(task.doerIds).toEqual([]);
       expect(task.peopleIds()).toEqual([VERA, OLEG]);
-      expect(task.pullEvents()).toEqual([
+      expect(recorded(task)).toEqual([
         {
           name: 'projects.task.appClosed',
           payload: { no: 2, at: T1, app: SCHOOL, outcome },

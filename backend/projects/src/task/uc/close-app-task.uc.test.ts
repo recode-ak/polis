@@ -46,7 +46,7 @@ describe('CloseAppTaskUc', () => {
     async (outcome) => {
       expect(expectOk(await close({ outcome }))).toEqual({ closed: true });
       expect(stand.stored()).toEqual({ state: outcome, version: 1 });
-      expect(stand.ctx.published).toMatchObject([
+      expect(stand.past).toMatchObject([
         {
           name: 'projects.task.appClosed',
           payload: { no: 2, at: T1, app: SCHOOL, outcome },

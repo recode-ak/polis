@@ -16,6 +16,9 @@ export const MODEL_VARS = ['MODEL_URL', 'MODEL_NAME', 'MODEL_KEY'] as const;
 /** Что сказать, когда модели нет. */
 export const MODEL_OFF = `Разбор сессий выключен: не заданы ${MODEL_VARS.join(', ')}`;
 
+/** Что сказать, когда шины нет. */
+export const FEED_OFF = 'События приложениям не уходят: не задан FEED_URL';
+
 const MODES: readonly AppMode[] = ['test', 'development', 'production'];
 
 /**
@@ -23,7 +26,9 @@ const MODES: readonly AppMode[] = ['test', 'development', 'production'];
  * точка входа и передаёт сюда словарём). Переменные: `APP_MODE` (по
  * умолчанию `development`), `APP_DATA_DIR` (обязателен), `USERS_URL` — адрес
  * сервиса людей (обязателен в `production`; нет — люди из файла каталога
- * данных), `MODEL_URL`, `MODEL_NAME`, `MODEL_KEY` — модель разбора. Переменные одного раннера он разбирает сам. Негодное значение — исключение (ошибка конфигурации, ERR-01).
+ * данных), `MODEL_URL`, `MODEL_NAME`, `MODEL_KEY` — модель разбора, `FEED_URL` — адрес шины событий
+ * (нет — вести приложениям не уходят). Переменные одного раннера он разбирает
+ * сам. Негодное значение — исключение (ошибка конфигурации, ERR-01).
  */
 export class RunnerEnv {
   constructor(
@@ -35,7 +40,8 @@ export class RunnerEnv {
     const mode = RunnerEnv.mode(this.vars.APP_MODE);
     const dataDir = RunnerEnv.dataDir(this.vars.APP_DATA_DIR);
     const users = this.users(mode, dataDir);
-    return { mode, dataDir, users, model: this.model() };
+    const [model, feedUrl] = [this.model(), this.feedUrl()];
+    return { mode, dataDir, users, model, feedUrl };
   }
 
   /**
@@ -55,6 +61,18 @@ export class RunnerEnv {
       throw new Error('MODEL_URL: ожидается адрес http:// или https://');
     }
     return { url, name, key };
+  }
+
+  /** К адресу шины дописывают путь: строка запроса и якорь его испортят. */
+  private feedUrl(): string | undefined {
+    const { FEED_URL: url } = this.vars;
+    if (!url) return undefined;
+    if (!RunnerEnv.isHttp(url) || /[?#]/.test(url)) {
+      throw new Error(
+        'FEED_URL: ожидается адрес http:// или https:// без «?» и «#»',
+      );
+    }
+    return url;
   }
 
   /** Адрес проверен здесь: иначе упала бы сборка, мимо кода ошибки окружения. */

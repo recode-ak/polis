@@ -45,11 +45,12 @@ export class DeclineTaskUc extends UseCaseFromDef<
 
   protected async execute(
     { reason }: Input,
-    { task }: AssigneeAccess,
+    { task, sender }: AssigneeAccess,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
-    const res = task.decline(reason, this.subject(caller).uuid, this.now());
+    const by = this.subject(caller).uuid;
+    const res = task.decline(reason, by, this.now(), sender.ownerApp);
     if (!res.ok) return res;
     uow.register(task, this.resolve.taskRepo);
     return ok({});
