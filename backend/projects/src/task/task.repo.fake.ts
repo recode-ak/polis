@@ -14,6 +14,10 @@ export class TaskRepoFake
     super(TaskArDef, TaskAr.restore);
   }
 
+  /** По одной: что пачка пишется целиком или никак, сверяет тест хранилища. */
+  saveAll = async (tasks: readonly TaskAr[]) => {
+    for (const task of tasks) await this.save(task);
+  };
   findById = async (uuid: string) => this.restored(uuid);
   findOpenByPerson = async (personId: string) =>
     this.where(() => true)

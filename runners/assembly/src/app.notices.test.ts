@@ -1,5 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+  spyOn,
+} from 'bun:test';
 import { existsSync } from 'node:fs';
+import { EventFile } from '@polis/be-app';
 import {
   type Caller,
   type Identified,
@@ -8,8 +17,10 @@ import {
   UserCaller,
 } from 'dmg-core';
 import { FeedEndpoint, MemoryFeed } from 'dmg-core/app';
+import { SqliteStore } from 'dmg-core/app/sqlite';
 import {
   AwaitingBus,
+  expectErr,
   expectOk,
   MemoryLogger,
   testUuid,
@@ -42,18 +53,22 @@ beforeEach(() => {
   bus = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: handle });
   feedUrl = `http://127.0.0.1:${bus.port}`;
 });
-afterEach(() => bus.stop(true));
+afterEach(() => {
+  jest.restoreAllMocks();
+  return bus.stop(true);
+});
 
 const open = (
   url: string | undefined = feedUrl,
   reactions = new AwaitingBus(),
+  logger = new MemoryLogger(),
 ) =>
   new App(
     {
       ...{ mode: 'test', dataDir: dir().path, users: { people } },
       ...(url && { feedUrl: url }),
     },
-    { bus: reactions, logger: new MemoryLogger() },
+    { bus: reactions, logger },
   );
 const act = async (
   app: App,
@@ -212,5 +227,38 @@ describe('App: вести соседям', () => {
       expect(lost(open(''), uc)).toBe(false);
     }
     expect(lost(open(), 'completeTask')).toBe(false);
+  });
+
+  it('сверка: история не записалась — ошибка и вестей нет; не записались вести — успех и строка в логе', async () => {
+    const { polisId } = await opened(open());
+    const logger = new MemoryLogger();
+    const app = open(feedUrl, new AwaitingBus(), logger);
+    const row = { key: 'k2', refs: {}, text: 'Заявка' };
+    const sync = (kind: string) =>
+      app.dispatchByName(
+        'projects',
+        {
+          uc: 'syncAppTasks',
+          input: { kind, items: [{ ...row, polisId, personIds: [VERA] }] },
+        },
+        alone,
+        Trace.fromRequest({
+          requestId: crypto.randomUUID(),
+          channel: { name: SCHOOL },
+        }),
+      );
+    const commit = spyOn(SqliteStore.prototype, 'commit');
+    const full = new Error('диск полон');
+    spyOn(EventFile.prototype, 'put').mockRejectedValueOnce(full);
+    expectErr(await sync('one'), 'SERVER_INTERNAL');
+    expect(commit).not.toHaveBeenCalled();
+
+    commit.mockRejectedValueOnce(full);
+    const res = expectOk(await sync('two'));
+    expect(res).toEqual({ opened: 1, closed: 0, refused: [] });
+    expect(logger.records.at(-1)).toMatchObject({
+      level: 'error',
+      message: 'Исходящие не записаны: события не уйдут шине',
+    });
   });
 });

@@ -1,5 +1,5 @@
 import { TaskAr, TaskArDef } from '@polis/domain/projects';
-import { JsonFile, type StoredRecord, VersionedRepository } from 'dmg-core/app';
+import { JsonFile, Lock, VersionConflict } from 'dmg-core/app';
 import * as v from 'valibot';
 import type { TaskRepo } from '../task/task.repo';
 
@@ -14,15 +14,13 @@ type RowsFile = Pick<JsonFile, 'read' | 'write'>;
  * действует в одном процессе, поэтому действия по одному пускает корень сборки
  * (D-PL-29).
  */
-export class TaskJsonRepo
-  extends VersionedRepository<TaskAr>
-  implements TaskRepo
-{
+export class TaskJsonRepo implements TaskRepo {
   readonly aggregate = TaskArDef;
+  /** Прочесть, сверить версии и записать — без чужой записи посередине. */
+  private readonly lock = new Lock();
   private readonly file: RowsFile;
 
   constructor(file: string | RowsFile) {
-    super();
     this.file = typeof file === 'string' ? new JsonFile(file) : file;
   }
 
@@ -63,14 +61,26 @@ export class TaskJsonRepo
       .toSorted((a, b) => a.waitsSince - b.waitsSince);
   }
 
-  protected async stored(uuid: string): Promise<StoredRecord | undefined> {
-    return (await this.rows()).find((r) => r.uuid === uuid);
+  save(task: TaskAr): Promise<void> {
+    return this.saveAll([task]);
   }
 
-  protected async write(ar: TaskAr): Promise<void> {
-    const next = (await this.rows()).filter((r) => r.uuid !== ar.uuid);
-    next.push(ar.snapshot());
-    await this.file.write(next);
+  /** Сверяет все версии до записи; файл читает и пишет один раз. */
+  saveAll(tasks: readonly TaskAr[]): Promise<void> {
+    return this.lock.run(async () => {
+      const rows = new Map((await this.rows()).map((r) => [r.uuid, r]));
+      for (const task of tasks) {
+        const { uuid, storedVersion } = task;
+        // У новой нет ни строки, ни версии.
+        if (rows.get(uuid)?.version !== storedVersion) {
+          throw new VersionConflict(this.aggregate, uuid);
+        }
+        // Изменённая встаёт последней.
+        rows.delete(uuid);
+        rows.set(uuid, task.snapshot());
+      }
+      await this.file.write([...rows.values()]);
+    });
   }
 
   private async rows() {

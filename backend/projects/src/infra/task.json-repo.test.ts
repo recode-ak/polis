@@ -1,6 +1,7 @@
 import { expect, it } from 'bun:test';
 import { TaskAr, type TaskArDef } from '@polis/domain/projects';
 import { ok, type StateOf } from 'dmg-core';
+import { VersionConflict } from 'dmg-core/app';
 import { expectOk, RepoContract, testUuid, useTempDir } from 'dmg-core/testing';
 import type { TaskRepo } from '../task/task.repo';
 import { TaskRepoFake } from '../task/task.repo.fake';
@@ -243,4 +244,26 @@ it('в памяти: сначала пусто, записанное наход�
   expect(await repo.findOpenByPerson(OLEG)).toEqual([]);
   await repo.save(create(U1));
   expect((await repo.findById(U1))?.uuid).toBe(U1);
+});
+
+it('пачка пишется целиком: одна версия разошлась — в файле всё прежнее', async () => {
+  const path = dir().file('projects.task.json');
+  const repo = new TaskJsonRepo(path);
+  await repo.saveAll([create(U1), create(U2)]);
+  expect((await repo.findAll()).map(({ uuid }) => uuid)).toEqual([U1, U2]);
+
+  const before = await Bun.file(path).text();
+  await expect(repo.saveAll([create(U3), create(U2)])).rejects.toThrow(
+    VersionConflict,
+  );
+  expect(await Bun.file(path).text()).toBe(before);
+});
+
+it('пачка и одиночная запись разом — целы обе', async () => {
+  const repo = new TaskJsonRepo(dir().file('projects.task.json'));
+  await Promise.all([
+    ...[repo.saveAll([create(U1), create(U2)]), repo.save(create(U3))],
+    repo.saveAll([create(U4)]),
+  ]);
+  expect(await repo.findAll()).toHaveLength(4);
 });

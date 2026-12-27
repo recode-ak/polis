@@ -7,10 +7,12 @@ import {
   type Identified,
 } from 'dmg-core';
 import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
+import { TaskJsonRepo } from '../../infra/task.json-repo';
 import {
   as,
   fromApp,
   LEADER,
+  OLEG,
   POLIS,
   PROJECT,
   T0,
@@ -128,8 +130,9 @@ describe('SyncAppTasksUc', () => {
   });
 
   it('полис закрыли, пока шла сверка, — негодна строка, а не вся сверка', async () => {
-    const own = [seeded('gone')];
-    // Свои задачи сверка читает после полисов: тут его и закрывают.
+    seeded('gone');
+    const own = await stand.tasks.findOpenByApp(SCHOOL, KIND);
+    // Полисы сверка спрашивает последними: закрыли раньше — она это видит.
     spyOn(stand.tasks, 'findOpenByApp').mockImplementationOnce(async () => {
       stand.shut.add(POLIS);
       return own;
@@ -199,21 +202,58 @@ describe('SyncAppTasksUc', () => {
     stand.expectNothingWritten();
   });
 
-  it('у каждой записи сразу её событие: обрыв оставит без истории не больше одной', async () => {
-    for (const key of ['renamed', 'gone', 'lost']) seeded(key);
-    const { outbox } = stand.ctx.app;
-    const lag: number[] = [];
-    let told = 0;
-    const put = outbox.put.bind(outbox);
-    spyOn(outbox, 'put').mockImplementation(async (events) => {
-      // Весть приложению — не запись истории.
-      told += events.filter(({ payload }) => 'no' in Object(payload)).length;
-      lag.push(stand.tasks.saved.length - told);
-      await put(events);
+  it('всё разом: новая, правка, закрытая и отказ; события — у записанных, одной партией', async () => {
+    for (const key of ['renamed', 'gone', 'held']) seeded(key);
+    const put = spyOn(stand.ctx.app.outbox, 'put');
+    const items = [
+      item('new'),
+      item('held', { text: 'Другое', polisId: TEAM }),
+      item('renamed', { text: 'Новое название' }),
+    ];
+    expect(expectOk(await sync(items))).toEqual({
+      ...{ opened: 1, closed: 1 },
+      refused: [{ key: 'held', code: 'ACCESS_DENIED' }],
     });
-    const renamed = item('renamed', { text: 'Новое название' });
-    expectOk(await sync([item('new'), item('more'), renamed]));
-    expect(lag).toEqual([0, 0, 0, 0, 0]);
+    expect(put).toHaveBeenCalledTimes(1);
+    const events = put.mock.calls.flatMap(([batch]) => batch);
+    const saved = stand.tasks.saved.map(({ uuid, app }) => [uuid, app?.key]);
+    const keyOf = new Map(saved as [string, string][]);
+    expect(
+      events.map(({ name, aggregateId }) => [
+        ...[name.split('.').at(-1), keyOf.get(aggregateId)],
+      ]),
+    ).toEqual([
+      ...[['appOpened', 'new'], ...[VERA, OLEG].map(() => ['opened', 'new'])],
+      ['appChanged', 'renamed'],
+      ...[
+        ['appClosed', 'gone'],
+        ['settled', 'gone'],
+      ],
+    ]);
+  });
+
+  it('тихо: новых вестей нет, а о закрытой — есть', async () => {
+    seeded('gone');
+    const put = spyOn(stand.ctx.app.outbox, 'put');
+    const input = { kind: KIND, items: [item('new')], quiet: true };
+    expectOk(await uc.handle(input, ALONE, fromApp(SCHOOL)));
+    const names = put.mock.calls.flatMap(([batch]) => batch.map((e) => e.name));
+    expect(names).toEqual([
+      'projects.task.appOpened',
+      'projects.task.appClosed',
+      'projects.task.settled',
+    ]);
+  });
+
+  it('история не записалась — ошибка; задачи уже записаны, и повтор её не вернёт', async () => {
+    seeded('gone');
+    spyOn(stand.ctx.app.outbox, 'put').mockRejectedValueOnce(
+      new Error('диск полон'),
+    );
+    expectErr(await sync([item('new')]), 'SERVER_INTERNAL');
+    expect(stand.written().map(([key]) => key)).toEqual(['new', 'gone']);
+    expect(expectOk(await sync([item('new')]))).toEqual(done);
+    expect(stand.past).toEqual([]);
   });
 
   it('строка негодна, а её задача открыта — задача остаётся как была', async () => {
@@ -236,29 +276,17 @@ describe('SyncAppTasksUc', () => {
     stand.expectNothingWritten();
   });
 
-  it('сбой посреди записи — повтор доводит, вторых задач нет', async () => {
+  it('задачи не записались — ошибка, событий нет; повтор делает всё', async () => {
     seeded('renamed');
     seeded('gone');
     const items = [item('new'), item('renamed', { text: 'Новое название' })];
-    stand.tasks.failOn(testUuid('gone'));
+    spyOn(stand.tasks, 'saveAll').mockRejectedValueOnce(new Error('сбой'));
     expectErr(await sync(items), 'SERVER_INTERNAL');
-    expect(stand.written().length).toBeGreaterThan(0);
-
-    const rows = stand.tasks.saved;
-    const again = new AppTaskUcStand();
-    for (const key of ['renamed', 'gone']) {
-      again.seedApp({ uuid: testUuid(key), key });
-    }
-    again.tasks.seed(...rows);
-    stand = again;
-    uc = new SyncAppTasksUc(stand.deps, stand.module);
-    const { closed } = expectOk(await sync(items));
-    expect(closed).toBe(1);
+    stand.expectNothingWritten();
+    expect(expectOk(await sync(items))).toEqual({
+      ...{ ...done, opened: 1, closed: 1 },
+    });
     expect(expectOk(await sync(items))).toEqual(done);
-    const open = await stand.tasks.findOpenByApp(SCHOOL, KIND);
-    expect(open.map((task) => task.app?.key).sort()).toEqual([
-      ...['new', 'renamed'],
-    ]);
   });
 
   it('ключ повторён, строка негодна по форме — INPUT_VALIDATION с её местом, ничего не записано', async () => {
@@ -286,5 +314,67 @@ describe('SyncAppTasksUc', () => {
     for (const by of [as(LEADER), new GuestCaller<Identified>()]) {
       expectErr(await sync([], SCHOOL, by), 'UNAUTHORIZED');
     }
+  });
+});
+
+describe('SyncAppTasksUc: файл задач', () => {
+  /** Файл задач, который считает обращения. */
+  const counted = () => {
+    let rows: unknown;
+    const count = { reads: 0, writes: 0 };
+    const file = {
+      read: async () => {
+        count.reads += 1;
+        return rows;
+      },
+      write: async (next: unknown) => {
+        count.writes += 1;
+        rows = next;
+      },
+    };
+    const taskRepo = new TaskJsonRepo(file);
+    uc = new SyncAppTasksUc({ ...stand.deps, taskRepo }, stand.module);
+    return { count, file, repo: taskRepo };
+  };
+  const keys = (from: number, count: number) =>
+    Array.from({ length: count }, (_, at) => `k${from + at}`);
+
+  it('обращений столько же, сколько бы строк ни было', async () => {
+    for (const size of [1, 40]) {
+      const { count } = counted();
+      const old = keys(0, size * 2).map((key) => item(key));
+      expect(expectOk(await sync(old)).opened).toBe(size * 2);
+      Object.assign(count, { reads: 0, writes: 0 });
+      // Половина прежних — с другим текстом, половина не названа, новые.
+      const items = [
+        ...keys(0, size).map((key) => item(key, { text: 'Другое' })),
+        ...keys(size * 2, size).map((key) => item(key)),
+      ];
+      expect(expectOk(await sync(items))).toEqual({
+        ...{ ...done, opened: size, closed: size },
+      });
+      // Прочесть свои; сверить версии и записать.
+      expect(count).toEqual({ reads: 2, writes: 1 });
+    }
+  });
+
+  it('одну из задач изменили параллельно — VERSION_CONFLICT, не записано ничего', async () => {
+    const { count, repo } = counted();
+    expectOk(await sync([item('one'), item('two')]));
+    const find = repo.findOpenByApp.bind(repo);
+    spyOn(repo, 'findOpenByApp').mockImplementationOnce(async (app, kind) => {
+      const own = await find(app, kind);
+      const [, rival] = await find(app, kind);
+      if (rival?.close('done', T0).ok) await repo.save(rival);
+      return own;
+    });
+    const put = spyOn(stand.ctx.app.outbox, 'put');
+    const writes = count.writes + 1;
+    expectErr(await sync([item('new')]), 'VERSION_CONFLICT');
+    // Одна запись — соперника.
+    expect(count.writes).toBe(writes);
+    expect(put).not.toHaveBeenCalled();
+    const open = await repo.findOpenByApp(SCHOOL, KIND);
+    expect(open.map(({ app }) => app?.key)).toEqual(['one']);
   });
 });
