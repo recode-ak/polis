@@ -11,7 +11,7 @@
 ## Связи
 
 - → Вызывает UC: [Полис](../polis/getPolis.md)
-- → Проверяет правило: [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner), [Имя свободно в компании](project.md#nameFree)
+- → Проверяет правило: [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner), [Имя свободно в полисе](project.md#nameFree)
 - → Публикует: [Проект изменён](events.md#project/changed)
 - → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [Имя занято](errors.md#project/PROJECT_NAME_TAKEN), [Ничего не меняется](errors.md#project/PROJECT_NOTHING_CHANGED), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Нужна причина](errors.md#project/PROJECT_REASON_REQUIRED)
 - → Работает с агрегатом: [Проект](project.md)
@@ -20,7 +20,7 @@
 
 - `type`: command
 - `callers`: user, system
-- `policy`: `canManage` — Организатор управляющего полиса или руководитель проекта: `canOrganize` — Организатор управляющего полиса или `isManager` — Руководитель проекта, пока он член компании; отказ: «Это может только организатор полиса, который управляет делом, или руководитель проекта. У проекта со своим полисом это его полис: нужно решать — стань организатором полиса проекта.»
+- `policy`: `canManage` — Организатор управляющего полиса или руководитель проекта: `canOrganize` — Организатор управляющего полиса или `isManager` — Руководитель проекта, пока он член полиса; отказ: «Это может только организатор полиса, который управляет делом, или руководитель проекта. У проекта со своим полисом это его полис: нужно решать — стань организатором полиса проекта.»
 
 ### `input`
 

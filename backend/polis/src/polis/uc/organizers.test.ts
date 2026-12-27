@@ -111,7 +111,7 @@ describe('действия организатора компании', () => {
       const { payload } = expectErr(await act(uc, OLEG), 'ACCESS_DENIED');
       expect(payload).toEqual({
         rule: RULE,
-        denyMessage: 'Это может только организатор этой компании.',
+        denyMessage: 'Это может только организатор этого полиса.',
       });
       stand.expectNothingWritten();
     },

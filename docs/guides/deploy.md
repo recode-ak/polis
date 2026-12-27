@@ -84,7 +84,12 @@ P="env APP_MODE=production APP_DATA_DIR=data USERS_URL=http://127.0.0.1:4519 .to
 1. У кого назван `ownerApp` — `$P call polis.listPolises`.
 2. Каким именем подписывается каждое приложение, которое эти полисы меняет, — в журнале операций, в каталоге сервиса: имя, действие и сколько раз оно что-то записало. Должно совпасть с `ownerApp` буква в букву; `cli` — команда, «—» — приложение не назвалось. Кто давно ничего не записывал, здесь не виден — смотри `app` источника в его раннере.
    ```bash
-   jq -r 'select(.kind=="useCase" and (.writes|length>0)) | [.trace.channel.name // "—", .module+"."+.op] | @tsv' data/oplog/*.jsonl | sort | uniq -c
+   .tools/node_modules/.bin/bun -e '
+   for (const file of new Bun.Glob("data/oplog/*.jsonl").scanSync())
+     for (const line of (await Bun.file(file).text()).split("\n").filter(Boolean)) {
+       const { kind, writes, trace, module, op } = JSON.parse(line);
+       if (kind === "useCase" && writes?.length) console.log(`${trace?.channel?.name ?? "—"}\t${module}.${op}`);
+     }' < /dev/null | sort | uniq -c
    ```
 3. Не совпало — сначала поправить имя у приложения и выкатить его: прежнему сервису имя безразлично. Полис ведут из двух приложений — решить, чей он, и сменить хозяина командой, `setOwnerApp`; снять его нельзя.
 

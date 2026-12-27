@@ -19,7 +19,7 @@
 
 - `type`: command
 - `callers`: user, system
-- `policy`: `canLeave` — Член компании; отказ: «Не член компании.»
+- `policy`: `canLeave` — Член полиса; отказ: «Не член полиса.»
 
 ### `input`
 

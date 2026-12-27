@@ -29,10 +29,10 @@ const canOrganize = Rule.of({
     company.isOrganizedBy(subject.uuid),
 });
 
-/** Вышел из компании — прав нет, хоть проект и числит его руководителем. */
+/** Вышел из полиса — прав нет, хоть проект и числит его руководителем. */
 const isManager = Rule.of({
   name: 'isManager',
-  label: 'Руководитель проекта, пока он член компании',
+  label: 'Руководитель проекта, пока он член полиса',
   denyMessage: 'Это может только руководитель проекта.',
   check: (
     subject: { readonly uuid: string },
@@ -98,7 +98,7 @@ export const ProjectPolicy = PolicyDef.define({
       check: ({ uuid }: { readonly uuid: string }, { from, to }: TransferCtx) =>
         from.isOrganizedBy(uuid) && to.isOrganizedBy(uuid),
     }),
-    /** Членства не требует: свои слова исправит и вышедший из компании. */
+    /** Членства не требует: свои слова исправит и вышедший из полиса. */
     canCorrect: Rule.of({
       name: 'canCorrect',
       label: 'Автор записи',

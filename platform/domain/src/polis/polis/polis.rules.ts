@@ -136,9 +136,9 @@ const datedByOwner = DomainRuleDef.define({
 
 export const PolisRules = RulesDef.define({
   name: 'polis',
-  label: 'Правила компаний',
+  label: 'Правила полисов',
   description:
-    'Допустимость действий при нынешних компаниях и ответе сервиса людей.',
+    'Допустимость действий при нынешних полисах и ответе сервиса людей.',
   rules: {
     idFree,
     sentByOwner,

@@ -10,13 +10,13 @@
 
 | Модуль | Операция | Кто может |
 |---|---|---|
-| «Полис» | `renamePolis`, `describePolis`, `setVoicePath` | организатор компании |
-| | `acceptMember`, `grantVoice`, `revokeVoice`, `excludeMember` | организатор компании |
-| | `addOrganizer`, `removeOrganizer`, `changeLeader` | организатор компании |
+| «Полис» | `renamePolis`, `describePolis`, `setVoicePath` | организатор полиса |
+| | `acceptMember`, `grantVoice`, `revokeVoice`, `excludeMember` | организатор полиса |
+| | `addOrganizer`, `removeOrganizer`, `changeLeader` | организатор полиса |
 | | `openEnrollment`, `closeEnrollment`, `addParticipant`, `endParticipation`, `setOutcome` | организатор полиса |
 | | `joinPolis` — вступить в участники самому | любой, кто не член, пока набор открыт |
 | | `leaveParticipation` — уйти самому | участник |
-| | `leavePolis` — выйти самому | член компании, кроме руководителя: он сначала передаёт руководство |
+| | `leavePolis` — выйти самому | член полиса, кроме руководителя: он сначала передаёт руководство |
 | | `foundPolis` — завести полис внутри | организатор родителя |
 | | [`enterPolis`](#войти-из-родителя) — войти самому, сразу организатором | организатор полиса, в котором этот стоит |
 | | `correctBasis` | автор записи |

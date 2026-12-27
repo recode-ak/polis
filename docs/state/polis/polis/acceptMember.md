@@ -13,7 +13,7 @@
 - → Вызывает UC: [Люди по списку uuid](../user/getUsersByIds.md) (внешний модуль)
 - → Проверяет правило: [Человека знает сервис людей](polis.md#personKnown), [Меняет приложение-хозяин](polis.md#sentByOwner)
 - → Публикует: [Человек принят](events.md#polis/accepted)
-- → Отказывает ошибкой: [Уже член компании](errors.md#polis/POLIS_ALREADY_MEMBER), [Полис закрыт](errors.md#polis/POLIS_CLOSED), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](errors.md#polis/POLIS_OWNER_APP_OTHER), [Человек не найден](errors.md#polis/POLIS_PERSON_UNKNOWN)
+- → Отказывает ошибкой: [Уже член полиса](errors.md#polis/POLIS_ALREADY_MEMBER), [Полис закрыт](errors.md#polis/POLIS_CLOSED), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](errors.md#polis/POLIS_OWNER_APP_OTHER), [Человек не найден](errors.md#polis/POLIS_PERSON_UNKNOWN)
 - → Работает с агрегатом: [Полис](polis.md)
 - ← Выполняет: [Зовут в компанию](../membership/index.md#invited)
 
@@ -21,7 +21,7 @@
 
 - `type`: command
 - `callers`: user, system
-- `policy`: `canOrganize` — Организатор компании; отказ: «Это может только организатор этой компании.»
+- `policy`: `canOrganize` — Организатор полиса; отказ: «Это может только организатор этого полиса.»
 
 ### `input`
 

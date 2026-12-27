@@ -9,7 +9,7 @@ export const PolisErrors = ErrorDef.define('POLIS', {
     description:
       'Полиса с таким идентификатором нет; по имени находится только компания, что стоит сама.',
     payload: v.object({
-      polisId: v.optional(F.uuid('компании')),
+      polisId: v.optional(F.uuid('полиса')),
       name: v.optional(PolisFields.name),
     }),
   },
@@ -58,7 +58,7 @@ export const PolisErrors = ErrorDef.define('POLIS', {
   RECORD_NOT_FOUND: {
     kind: 'not_found',
     label: 'Записи нет',
-    description: 'В истории компании нет записи с таким номером.',
+    description: 'В истории полиса нет записи с таким номером.',
     payload: v.object({ record: PolisFields.recordNo }),
   },
   BASIS_ABSENT: {
@@ -114,25 +114,25 @@ export const PolisErrors = ErrorDef.define('POLIS', {
   },
   ALREADY_MEMBER: {
     kind: 'conflict',
-    label: 'Уже член компании',
+    label: 'Уже член полиса',
     description:
-      'Человек уже член компании: принять его ещё раз нельзя, участником он быть не может.',
+      'Человек уже член полиса: принять его ещё раз нельзя, участником он быть не может.',
   },
   NOT_MEMBER: {
     kind: 'conflict',
-    label: 'Не член компании',
+    label: 'Не член полиса',
     description:
-      'Человек сейчас не член компании, а это действие — только о её членах.',
+      'Человек сейчас не член полиса, а это действие — только о его членах.',
   },
   VOICE_ALREADY: {
     kind: 'conflict',
     label: 'Голос уже есть',
-    description: 'У этого члена компании голос уже есть.',
+    description: 'У этого члена полиса голос уже есть.',
   },
   VOICE_ABSENT: {
     kind: 'conflict',
     label: 'Голоса и так нет',
-    description: 'У этого члена компании голоса нет: снимать нечего.',
+    description: 'У этого члена полиса голоса нет: снимать нечего.',
   },
   ORGANIZER_ALREADY: {
     kind: 'conflict',
@@ -155,7 +155,7 @@ export const PolisErrors = ErrorDef.define('POLIS', {
   LEADER_SAME: {
     kind: 'conflict',
     label: 'Уже руководитель',
-    description: 'Этот человек и так руководит компанией.',
+    description: 'Этот человек и так руководит полисом.',
   },
   LEADER_PROTECTED: {
     kind: 'conflict',
@@ -168,7 +168,7 @@ export const PolisErrors = ErrorDef.define('POLIS', {
     kind: 'conflict',
     label: 'Руководитель не может выйти',
     description:
-      'Этот человек руководит компанией, а без руководителя она не остаётся. Передай руководство другому организатору и выходи. Другого организатора нет — сначала возьми в организаторы члена с голосом. Полис закрыт — руководство не передать, и руководитель в нём остаётся: дел это ему не прибавляет.',
+      'Этот человек руководит полисом, а без руководителя он не остаётся. Передай руководство другому организатору и выходи. Другого организатора нет — сначала возьми в организаторы члена с голосом. Полис закрыт — руководство не передать, и руководитель в нём остаётся: дел это ему не прибавляет.',
   },
   ENROLLMENT_OPEN: {
     kind: 'conflict',

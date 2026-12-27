@@ -13,14 +13,14 @@
 - → Вызывает UC: [Люди по списку uuid](../user/getUsersByIds.md) (внешний модуль)
 - → Проверяет правило: [День события называет хозяин](polis.md#ownerNamed), [Человека знает сервис людей](polis.md#personKnown), [Меняет приложение-хозяин](polis.md#sentByOwner)
 - → Публикует: [Добавлен в участники](events.md#polis/participantAdded)
-- → Отказывает ошибкой: [Уже член компании](errors.md#polis/POLIS_ALREADY_MEMBER), [Уже участник](errors.md#polis/POLIS_ALREADY_PARTICIPANT), [Нужна причина](errors.md#polis/POLIS_BASIS_REQUIRED), [Полис закрыт](errors.md#polis/POLIS_CLOSED), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Хозяин полиса не назван](errors.md#polis/POLIS_OWNER_APP_ABSENT), [Полис ведёт другое приложение](errors.md#polis/POLIS_OWNER_APP_OTHER), [День раньше, чем можно](errors.md#polis/POLIS_PERIOD_DAY_EARLY), [Id периода занят](errors.md#polis/POLIS_PERIOD_ID_TAKEN), [Человек не найден](errors.md#polis/POLIS_PERSON_UNKNOWN)
+- → Отказывает ошибкой: [Уже член полиса](errors.md#polis/POLIS_ALREADY_MEMBER), [Уже участник](errors.md#polis/POLIS_ALREADY_PARTICIPANT), [Нужна причина](errors.md#polis/POLIS_BASIS_REQUIRED), [Полис закрыт](errors.md#polis/POLIS_CLOSED), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Хозяин полиса не назван](errors.md#polis/POLIS_OWNER_APP_ABSENT), [Полис ведёт другое приложение](errors.md#polis/POLIS_OWNER_APP_OTHER), [День раньше, чем можно](errors.md#polis/POLIS_PERIOD_DAY_EARLY), [Id периода занят](errors.md#polis/POLIS_PERIOD_ID_TAKEN), [Человек не найден](errors.md#polis/POLIS_PERSON_UNKNOWN)
 - → Работает с агрегатом: [Полис](polis.md)
 
 ## Свойства
 
 - `type`: command
 - `callers`: user, system
-- `policy`: `canOrganize` — Организатор компании; отказ: «Это может только организатор этой компании.»
+- `policy`: `canOrganize` — Организатор полиса; отказ: «Это может только организатор этого полиса.»
 
 ### `input`
 

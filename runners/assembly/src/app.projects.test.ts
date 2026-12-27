@@ -376,7 +376,7 @@ describe('App: projects → polis, user', () => {
     };
     expect(denied[0]).toMatchObject(organize);
     expect(denied[1]).toMatchObject({
-      denyMessage: 'Это может только организатор этой компании.',
+      denyMessage: 'Это может только организатор этого полиса.',
     });
     expect(denied[2]).toMatchObject({
       denyMessage:

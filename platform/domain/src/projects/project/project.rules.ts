@@ -137,7 +137,7 @@ const insideClosed = DomainRuleDef.define({
   },
 });
 
-/** Имя, которое хотят взять, и остальные проекты той же компании. */
+/** Имя, которое хотят взять, и остальные проекты того же полиса. */
 export type ProjectNameCtx = {
   /** Нет — имя не меняют. */
   readonly name?: string;
@@ -146,9 +146,9 @@ export type ProjectNameCtx = {
 
 const nameFree = DomainRuleDef.define({
   name: 'nameFree',
-  label: 'Имя свободно в компании',
+  label: 'Имя свободно в полисе',
   description:
-    'Имени нет и не было ни у одного другого проекта этой компании, и у закрытого; регистр и лишние пробелы не в счёт. У проектов других компаний имя может быть таким же.',
+    'Имени нет и не было ни у одного другого проекта этого полиса, и у закрытого; регистр и лишние пробелы не в счёт. У проектов других полисов имя может быть таким же.',
   error: ProjectErrors.NAME_TAKEN,
   check: ({ name, others }: ProjectNameCtx) =>
     name !== undefined && others.some((project) => project.hasHeldName(name))
@@ -156,7 +156,7 @@ const nameFree = DomainRuleDef.define({
       : ok(),
 });
 
-/** Кого ставят руководителем проекта и в какой компании. */
+/** Кого ставят руководителем проекта и в каком полисе. */
 export type ManagerCtx = CompanyCtx & {
   /** Нет — ведёт руководитель своего полиса проекта. */
   readonly managerId?: string;
@@ -164,9 +164,9 @@ export type ManagerCtx = CompanyCtx & {
 
 const managerIsMember = DomainRuleDef.define({
   name: 'managerIsMember',
-  label: 'Руководитель проекта — член компании',
+  label: 'Руководитель проекта — член полиса',
   description:
-    'Вести цель может любой член компании, с голосом или без; посторонний — нет.',
+    'Вести цель может любой член полиса, с голосом или без; посторонний — нет.',
   error: ProjectErrors.MANAGER_NOT_MEMBER,
   check: ({ managerId, company }: ManagerCtx) =>
     managerId === undefined || company.hasMember(managerId)
@@ -231,8 +231,7 @@ const polisOwnerNamed = DomainRuleDef.define({
 export const ProjectRules = RulesDef.define({
   name: 'project',
   label: 'Правила проектов',
-  description:
-    'Допустимость действий при нынешних проектах и составе компании.',
+  description: 'Допустимость действий при нынешних проектах и составе полиса.',
   rules: {
     idFree,
     sentByPolisOwner,

@@ -2,7 +2,7 @@ import type { ObjectRecord } from '@polis/kernel';
 import { PolicyDef, type ReadonlyAr, Rule } from 'dmg-core';
 import type { PolisAr } from './polis.ar';
 
-/** Контекст прав: компания, над которой действие. */
+/** Контекст прав: полис, над которым действие. */
 export type PolisCtx = { readonly polis: ReadonlyAr<PolisAr> };
 
 /** Контекст права войти: родитель полиса, в который входят. */
@@ -13,14 +13,14 @@ export type PolisRecordCtx = { readonly record: Pick<ObjectRecord, 'by'> };
 
 export const PolisPolicy = PolicyDef.define({
   name: 'polis',
-  label: 'Права в компании',
+  label: 'Права в полисе',
   description:
-    'Кто ведёт компанию — её организаторы, руководитель среди них всегда; кто может выйти — сам член; кто может исправить основание — автор записи; кто может войти сверху — организатор полиса уровнем выше. В участники вступают и уходят только за себя.',
+    'Кто ведёт полис — его организаторы, руководитель среди них всегда; кто может выйти — сам член; кто может исправить основание — автор записи; кто может войти сверху — организатор полиса уровнем выше. В участники вступают и уходят только за себя.',
   rules: {
     canOrganize: Rule.of({
       name: 'canOrganize',
-      label: 'Организатор компании',
-      denyMessage: 'Это может только организатор этой компании.',
+      label: 'Организатор полиса',
+      denyMessage: 'Это может только организатор этого полиса.',
       check: (subject: { readonly uuid: string }, { polis }: PolisCtx) =>
         polis.isOrganizedBy(subject.uuid),
     }),
@@ -36,8 +36,8 @@ export const PolisPolicy = PolicyDef.define({
     /** Руководитель — тоже член: выйти ему не даёт агрегат. */
     canLeave: Rule.of({
       name: 'canLeave',
-      label: 'Член компании',
-      denyMessage: 'Не член компании.',
+      label: 'Член полиса',
+      denyMessage: 'Не член полиса.',
       check: (subject: { readonly uuid: string }, { polis }: PolisCtx) =>
         polis.hasMember(subject.uuid),
     }),

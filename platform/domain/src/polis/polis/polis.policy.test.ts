@@ -45,7 +45,7 @@ describe('PolisPolicy.canOrganize', () => {
     expect(evaluate(uuid, of)).toMatchObject({
       allowed: false,
       rule: 'canOrganize',
-      denyMessage: 'Это может только организатор этой компании.',
+      denyMessage: 'Это может только организатор этого полиса.',
     });
   });
 

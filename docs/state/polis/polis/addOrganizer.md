@@ -12,14 +12,14 @@
 
 - → Проверяет правило: [Меняет приложение-хозяин](polis.md#sentByOwner)
 - → Публикует: [Взят в организаторы](events.md#polis/organizerAdded)
-- → Отказывает ошибкой: [Полис закрыт](errors.md#polis/POLIS_CLOSED), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Не член компании](errors.md#polis/POLIS_NOT_MEMBER), [Уже организатор](errors.md#polis/POLIS_ORGANIZER_ALREADY), [Организатору нужен голос](errors.md#polis/POLIS_ORGANIZER_NEEDS_VOICE), [Полис ведёт другое приложение](errors.md#polis/POLIS_OWNER_APP_OTHER)
+- → Отказывает ошибкой: [Полис закрыт](errors.md#polis/POLIS_CLOSED), [Полиса нет](errors.md#polis/POLIS_NOT_FOUND), [Не член полиса](errors.md#polis/POLIS_NOT_MEMBER), [Уже организатор](errors.md#polis/POLIS_ORGANIZER_ALREADY), [Организатору нужен голос](errors.md#polis/POLIS_ORGANIZER_NEEDS_VOICE), [Полис ведёт другое приложение](errors.md#polis/POLIS_OWNER_APP_OTHER)
 - → Работает с агрегатом: [Полис](polis.md)
 
 ## Свойства
 
 - `type`: command
 - `callers`: user, system
-- `policy`: `canOrganize` — Организатор компании; отказ: «Это может только организатор этой компании.»
+- `policy`: `canOrganize` — Организатор полиса; отказ: «Это может только организатор этого полиса.»
 
 ### `input`
 
