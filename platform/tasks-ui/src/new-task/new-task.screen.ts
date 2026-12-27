@@ -2,6 +2,7 @@ import {
   ExternalGetParticipantsUcDef,
   ExternalGetPolisUcDef,
   ExternalListPolisesUcDef,
+  PolisErrors,
 } from '@polis/domain/polis/contract';
 import {
   ExternalCreateTaskUcDef,
@@ -120,7 +121,16 @@ export const NewTaskScreenDef = ScreenDef.define({
       description: 'Новое поручение записано.',
     },
   },
-  catches: [TaskErrors.ID_TAKEN, CoreErrors.SERVICE_UNAVAILABLE],
+  // Цели здесь не назвать, поэтому отказов о ней не бывает.
+  catches: [
+    TaskErrors.ID_TAKEN,
+    TaskErrors.PERSON_NOT_HERE,
+    PolisErrors.OWNER_APP_OTHER,
+    PolisErrors.CLOSED,
+    PolisErrors.NOT_FOUND,
+    CoreErrors.ACCESS_DENIED,
+    CoreErrors.SERVICE_UNAVAILABLE,
+  ],
   examples: {
     where: {
       label: 'Где',

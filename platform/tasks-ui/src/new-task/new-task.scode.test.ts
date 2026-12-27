@@ -3,12 +3,13 @@ import {
   ExternalGetParticipantsUcDef,
   ExternalGetPolisUcDef,
   ExternalListPolisesUcDef,
+  PolisErrors,
 } from '@polis/domain/polis/contract';
 import {
   ExternalCreateTaskUcDef,
   TaskErrors,
 } from '@polis/domain/projects/contract';
-import { type OutputOf, ok } from 'dmg-core';
+import { CoreErrors, type OutputOf, ok } from 'dmg-core';
 import { testUuid } from 'dmg-core/testing';
 import { NewTaskScreenDef, TaskScreenDef } from '../index';
 import {
@@ -263,6 +264,77 @@ describe('«Поставить задачу»', () => {
     expect(NewTaskView.caught(TaskErrors.ID_TAKEN.code)).toBe(
       'Эта задача уже поставлена, она есть в «Я поручил». Для новой отметь людей заново.',
     );
+  });
+
+  it.each([
+    [
+      'автора исключили, пока он писал',
+      CoreErrors.ACCESS_DENIED.make({
+        rule: 'polisMember',
+        denyMessage: 'Ставит член полиса: кто в нём, скажет getPolis.',
+      }),
+      'Ты здесь больше не состоишь, поставить задачу не выйдет.',
+    ],
+    [
+      'отмеченный ушёл',
+      TaskErrors.PERSON_NOT_HERE.make({ personId: IVAN.personId }),
+      'Кто-то из отмеченных здесь больше не состоит. Нажми «Отмена» и отметь людей заново.',
+    ],
+    [
+      'полис ведёт другое приложение',
+      PolisErrors.OWNER_APP_OTHER.make({ ownerApp: 'open-school' }),
+      'Здесь задачи ставят в другом приложении.',
+    ],
+    [
+      'полис закрыли',
+      PolisErrors.CLOSED.make(),
+      'Здесь уже всё закрыто: новую задачу не поставить.',
+    ],
+    [
+      'полиса нет',
+      PolisErrors.NOT_FOUND.make({ polisId: BURO }),
+      'Этого места больше нет.',
+    ],
+  ])('%s: сказано просто, написанное цело', async (_, error, words) => {
+    const garden = world([polis('Бюро')]);
+    garden.kit.ucs.answer(ExternalCreateTaskUcDef, refusal(error));
+    const { act } = await garden.open(chosen(IVAN));
+
+    expect(await act('give', { text: 'Позвонить' })).toMatchObject({
+      kind: 'refused',
+      refusal: { code: error.code, caught: true },
+    });
+    expect(NewTaskView.caught(error.code)).toBe(words);
+  });
+
+  it('отмеченный ушёл — в новую задачу он не попадёт', async () => {
+    const garden = world([polis('Бюро')]);
+    garden.kit.ucs.answer(ExternalCreateTaskUcDef, ok({ taskId: id('новая') }));
+    const { act, look } = await garden.open(chosen(IVAN, person('Ушедший')));
+
+    expect(look().text).toContain('Делает: Иван');
+    await act('give', { text: 'Позвонить' });
+
+    expect(garden.kit.ucs.calls.at(-1)?.input).toMatchObject({
+      assigneeId: IVAN.personId,
+    });
+  });
+
+  it('отметка на второй странице на ней и оставляет', async () => {
+    const crowd = Array.from({ length: 20 }, (_, i) =>
+      person(`Сосед ${String(i).padStart(2, '0')}`),
+    );
+    const garden = world([
+      polis('Бюро', { members: [member(VERA), ...crowd.map(member)] }),
+    ]);
+    const { act } = await garden.open(
+      NewTaskScreenDef.at({ polisId: BURO, page: 1 }),
+    );
+    const personId = crowd[10]?.personId ?? '';
+
+    expect(await act('pickPerson', { personId })).toMatchObject({
+      address: { params: { page: 1, people: [personId] } },
+    });
   });
 
   it('связь оборвалась на постановке — человек остаётся с тем же адресом', async () => {

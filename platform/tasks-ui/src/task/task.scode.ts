@@ -3,7 +3,7 @@ import {
   ExternalGetTaskUcDef,
   TaskErrors,
 } from '@polis/domain/projects/contract';
-import { type DomainError, ok, type Result } from 'dmg-core';
+import { CoreErrors, type DomainError, ok, type Result } from 'dmg-core';
 import {
   type ActionSteps,
   type AvailabilityFns,
@@ -30,6 +30,8 @@ const LATE: Readonly<Record<string, ScreenNote>> = {
   [TaskErrors.TAKEN.code]: notes.taken,
   [TaskErrors.ALREADY_DECLINED.code]: notes.declined,
   [PolisErrors.OWNER_APP_OTHER.code]: notes.elsewhere,
+  [TaskErrors.OF_APP.code]: notes.ofApp,
+  [CoreErrors.ACCESS_DENIED.code]: notes.notYours,
 };
 
 /** Экран остаётся и перечитывается; иной отказ скажет само перечитывание. */
@@ -42,25 +44,34 @@ const after = {
   },
 };
 
+const withReason = {
+  command: ({
+    params,
+    input,
+  }: At & { readonly input: { reason: string } }) => ({
+    ...params,
+    ...input,
+  }),
+  ...after,
+};
+
 export class TaskScreenCode extends ScreenCode<Screen, Subject> {
   override readonly actions: Partial<ActionSteps<Screen, Subject>> = {
     take: { command: ({ params }) => params, ...after },
     complete: { command: ({ params }) => params, ...after },
-    decline: {
-      command: ({ params, input }) => ({ ...params, ...input }),
-      ...after,
-    },
-    cancel: {
-      command: ({ params, input }) => ({ ...params, ...input }),
-      ...after,
-    },
+    decline: withReason,
+    declineListed: withReason,
+    cancel: withReason,
     leave: { done: () => TaskScreenDef.exits.left.with() },
   };
 
   override readonly availability: Partial<AvailabilityFns<Screen, Subject>> = {
     take: shownIf(({ asked }: Data) => asked),
     complete: shownIf(({ does }: Data) => does),
-    decline: shownIf(({ does, asked }: Data) => does || asked),
+    decline: shownIf(({ does, asked, last }: Data) => (does || asked) && last),
+    declineListed: shownIf(
+      ({ does, asked, last }: Data) => (does || asked) && !last,
+    ),
     cancel: shownIf(({ gave }: Data) => gave),
   };
 

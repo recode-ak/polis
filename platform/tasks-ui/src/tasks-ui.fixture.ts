@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, setSystemTime } from 'bun:test';
 import { ExternalPolisModuleDef } from '@polis/domain/polis/contract';
 import {
   ExternalAcceptStageUcDef,
@@ -13,8 +14,10 @@ import {
   err,
   type OutputOf,
   ok,
+  UserCaller,
 } from 'dmg-core';
-import { testUuid } from 'dmg-core/testing';
+import { InProcEventBus } from 'dmg-core/app';
+import { MemoryLogger, testUuid } from 'dmg-core/testing';
 import {
   AddressCodec,
   type AnyScreenDef,
@@ -37,11 +40,15 @@ import {
 import {
   AppChatViews,
   ChatViews,
+  Conversations,
+  MemoryConversationStore,
   PlainText,
   ScreenComposer,
   ScreenPresenter,
 } from 'dmg-ui/chat-ui';
 import { MemoryMessenger } from 'dmg-ui/chat-ui/testing';
+import { UiServer } from 'dmg-ui/server';
+import { MemoryUiObserver } from 'dmg-ui/testing';
 import { RuntimeKit, requestTrace } from 'dmg-ui/testing/fixtures';
 import * as v from 'valibot';
 import {
@@ -71,6 +78,16 @@ export const id = (name: string) => testUuid(`task-${name}`);
 
 /** Полдень UTC дня декабря 2026. */
 export const dec = (day: number) => Date.UTC(2026, 11, day, 12);
+
+/** Сегодня — 27 декабря 2026: год в днях виден только у чужого года. */
+export const inDecember = () => {
+  beforeAll(() => {
+    setSystemTime(dec(27));
+  });
+  afterAll(() => {
+    setSystemTime();
+  });
+};
 
 type Summary = OutputOf<typeof ExternalListPersonTasksUcDef>[number];
 export type Task = OutputOf<typeof ExternalGetTaskUcDef>;
@@ -203,7 +220,7 @@ class WaterPlugCode extends PlugCode<typeof WaterPlugDef> {
     look: () => BedScreenDef.at({}),
   };
 
-  /** Грядки «сделано» уже нет: решать нечего. */
+  /** Грядки «сделано» уже нет: решать нечего; на «сломано» карточка падает. */
   override async load({
     given,
   }: PlugLoadContext<typeof WaterPlugDef>): Promise<
@@ -211,6 +228,7 @@ class WaterPlugCode extends PlugCode<typeof WaterPlugDef> {
   > {
     const { bed } = given.refs;
     if (bed === undefined || bed.startsWith('сделано')) return undefined;
+    if (bed.startsWith('сломано')) throw new Error('грядка не ответила');
     return { data: { bed }, take: {} };
   }
 }
@@ -262,24 +280,28 @@ export const GardenUiAppDef = UiAppDef.define({
   },
 });
 
-export const gardenCodes = () =>
-  AppCodeLoaders.ofSet(GardenUiSetDef, [
-    tasksCodes({ app: APP }),
-    CodeLoaders.of(GardenUiModuleDef, [
-      CodeLoader.plug(WaterPlugDef, async () => new WaterPlugCode()),
-      CodeLoader.screen(BedScreenDef, async () => new BedScreenCode()),
-    ]),
-  ]);
+const codeModules = (logger: MemoryLogger) => [
+  tasksCodes({ app: APP, logger }),
+  CodeLoaders.of(GardenUiModuleDef, [
+    CodeLoader.plug(WaterPlugDef, async () => new WaterPlugCode()),
+    CodeLoader.screen(BedScreenDef, async () => new BedScreenCode()),
+  ]),
+];
+
+const viewModules = () => [
+  tasksChatViews,
+  ChatViews.of(GardenUiModuleDef, [
+    ScreenPresenter.of(BedScreenDef, {
+      render: (_, kit) => kit.message('Грядка'),
+    }),
+  ]),
+];
+
+export const gardenCodes = (logger = new MemoryLogger()) =>
+  AppCodeLoaders.ofSet(GardenUiSetDef, codeModules(logger));
 
 export const gardenViews = () =>
-  AppChatViews.ofSet(GardenUiSetDef, [
-    tasksChatViews,
-    ChatViews.of(GardenUiModuleDef, [
-      ScreenPresenter.of(BedScreenDef, {
-        render: (_, kit) => kit.message('Грядка'),
-      }),
-    ]),
-  ]);
+  AppChatViews.ofSet(GardenUiSetDef, viewModules());
 
 export const CONTEXT = {
   locale: 'ru-RU',
@@ -307,7 +329,8 @@ type Address = Parameters<RuntimeKit['runtime']['open']>[0];
 
 /** Человек перед экраном: видит текст с кнопками и нажимает. */
 export class Garden {
-  readonly kit = new RuntimeKit(gardenCodes());
+  readonly log = new MemoryLogger();
+  readonly kit = new RuntimeKit(gardenCodes(this.log));
 
   private readonly subject: { readonly uuid: string };
 
@@ -343,3 +366,88 @@ export class Garden {
     return { shown, look, act };
   }
 }
+
+const PEER = 'chat';
+
+/** Человек в беседе с ботом: жмёт кнопки, пишет слова, видит последнее сообщение. */
+export class GardenChat {
+  readonly ucs = new Garden().kit.ucs;
+
+  private readonly messenger = MemoryMessenger.editing();
+  private readonly conversations: Conversations<{ readonly uuid: string }>;
+  private signals = 0;
+
+  constructor({ personId }: { personId: string } = IVAN) {
+    const logger = new MemoryLogger();
+    const callers = {
+      resolve: async (uuid: string) => ok(new UserCaller({ uuid })),
+    };
+    this.conversations = new Conversations({
+      app: GardenUiAppDef,
+      codes: AppCodeLoaders.of(GardenUiAppDef, codeModules(logger)),
+      views: AppChatViews.of(GardenUiAppDef, viewModules()),
+      server: new UiServer({
+        set: GardenUiSetDef,
+        dispatch: {
+          dispatch: ({ module, uc, input }) =>
+            this.ucs.call({
+              module: module.name,
+              uc: uc.name,
+              input,
+              requestId: crypto.randomUUID(),
+            }),
+        },
+        context: { bus: new InProcEventBus(logger), logger },
+      }),
+      observer: new MemoryUiObserver(),
+      messenger: this.messenger,
+      store: new MemoryConversationStore(),
+      logger,
+      people: async () => personId,
+      peers: async () => PEER,
+      callers,
+      places: { place: async () => CONTEXT },
+    });
+  }
+
+  open(address: Address) {
+    return this.signal({ kind: 'open', address: json(address) });
+  }
+
+  say(text: string) {
+    return this.signal({ kind: 'text', text });
+  }
+
+  press(label: string) {
+    const option = this.last().options.find((one) => one.label === label);
+    if (option === undefined) {
+      throw new Error(`кнопки «${label}» нет: ${this.labels().join(', ')}`);
+    }
+    return this.signal({ kind: 'press', ref: option.ref, press: label });
+  }
+
+  text(): string {
+    return PlainText.of(this.last().text);
+  }
+
+  labels(): string[] {
+    return this.last().options.map(({ label }) => label);
+  }
+
+  private last() {
+    const line = this.messenger.chat(PEER).at(-1);
+    if (line === undefined) throw new Error('бот молчит');
+    return line.message;
+  }
+
+  private signal(signal: Said): Promise<void> {
+    this.signals += 1;
+    const head = { id: `s-${this.signals}`, peer: PEER, sender: 'sender' };
+    return this.conversations.receive({ ...head, ...signal });
+  }
+}
+
+type Said =
+  | { readonly kind: 'open'; readonly address: ReturnType<typeof json> }
+  | { readonly kind: 'text'; readonly text: string }
+  | { readonly kind: 'press'; readonly ref: string; readonly press: string };

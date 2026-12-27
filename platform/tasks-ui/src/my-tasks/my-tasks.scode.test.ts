@@ -12,10 +12,13 @@ import {
   errand,
   Garden,
   id,
+  inDecember,
   json,
   offered,
   type Task,
 } from '../tasks-ui.fixture';
+
+inDecember();
 
 const at = (params: Parameters<typeof MyTasksScreenDef.at>[0]) =>
   MyTasksScreenDef.at(params);
@@ -125,11 +128,63 @@ describe('«Мои задачи»', () => {
     const tasks = [errand('а'), appTask('укроп'), appTask('редис')];
     const byId = await open(tasks, { task: id('укроп') });
     const byKey = await open(tasks, { kind: 'garden.water', key: 'редис' });
-    const gone = await open(tasks, { task: id('нет такой') });
 
     expect(byId.look().text).toContain('«укроп»');
     expect(byKey.look().text).toContain('«редис»');
-    expect(gone.look().text).toContain('1 из 3');
+  });
+
+  it.each([
+    ['по id', { task: id('нет такой') }],
+    ['по виду и ключу', { kind: 'garden.water', key: 'нет такого' }],
+    ['карточке нечего решать', { task: id('сделано') }],
+  ])('задачи по ссылке уже нет, %s: другую не показать', async (_, params) => {
+    const tasks = [errand('а'), appTask('укроп'), appTask('сделано')];
+    const { look, act } = await open(tasks, params);
+
+    expect(look()).toEqual({
+      text: 'Мои задачи\n\nЭтой задачи уже нет: её закрыли или передали.',
+      labels: ['Мои задачи', 'В начало'],
+    });
+    expect(await act('all')).toMatchObject({ address: json(at({})) });
+  });
+
+  it('без ссылки кнопки к «Моим задачам» нет', async () => {
+    const { look } = await open([errand('а')]);
+
+    expect(look().labels).not.toContain('Мои задачи');
+  });
+
+  it('карточка упала — прочие целы, эта без кнопок, причина в логе', async () => {
+    const { look, garden } = await open([
+      appTask('сломано'),
+      errand('б', { since: dec(26) }),
+    ]);
+
+    expect(look()).toEqual({
+      text: 'Мои задачи · 1 из 2\n\nсломано\nЖдёт: с 24 дек.',
+      labels: ['След. »', 'Я поручил', 'В начало'],
+    });
+    expect(garden.log.records).toMatchObject([
+      { level: 'error', source: 'polisTasks', meta: { kind: 'garden.water' } },
+    ]);
+    expect(JSON.stringify(garden.log.records)).toContain('грядка не ответила');
+  });
+
+  it('порядок — по дню, который назвало приложение, а не по дню открытия', async () => {
+    const { look } = await open([
+      appTask('укроп', { since: dec(24) }),
+      errand('раньше', { since: dec(22) }),
+    ]);
+
+    expect(look().text).toContain('1 из 2\n\nраньше');
+  });
+
+  it('срок другого года — с годом, прошедший — как есть', async () => {
+    const next = await open([errand('а', { due: '2027-01-15' })]);
+    const past = await open([errand('а', { due: '2026-12-01' })]);
+
+    expect(next.look().text).toContain('Срок: 15 янв. 2027 г.');
+    expect(past.look().text).toContain('Срок: 1 дек.\n');
   });
 
   it('ключ бывает и у другого вида: открыта задача названного', async () => {

@@ -14,12 +14,24 @@
 | `UiAppDef`, `stories` | `ViewMyTasksStoryDef`, `HandleTaskStoryDef`, `ViewAuthoredTasksStoryDef`, `GiveTaskStoryDef` |
 | `UiAppDef`, `notifications` | `TaskOpenedNotificationDef`, `TaskSettledNotificationDef`, `TaskRefusedNotificationDef` |
 | `UiAppDef`, `entries` | своя точка, например `tasks`, с адресом `MyTasksScreenDef.at({})` |
-| `AppCodeLoaders` | `tasksCodes({ app: 'shop' })` — имя, которым приложение подписывается у polis |
+| `AppCodeLoaders` | `tasksCodes({ app: 'shop', logger })`: имя, которым приложение подписывается у polis, и его лог |
 | `AppChatViews` | `tasksChatViews` |
 
-Модуль зовётся `polisTasks`, это имя занято. Команду и пункт меню он не берёт.
+Модуль зовётся `polisTasks`, это имя занято. Команду и пункт меню он не берёт. Проверяешь набор целиком, `AppCodeLoaders.ofSet` и `AppChatViews.ofSet`, — `tasksCodes` и `tasksChatViews` нужны и там.
 
-**Уведомления** ждут событий: `FeedReader` из `dmg-core/app` с издателем `{ name: 'open-polis', modules: [ProjectsModuleDef], … }`, и `UiNotifier` из `dmg-ui/server`. Беседам нужен `peers` — адрес человека по его id. Нет их — экраны работают, сообщений нет.
+**Уведомления** ждут событий: `FeedReader` из `dmg-core/app` и `UiNotifier` из `dmg-ui/server`. Беседам нужен `peers` — адрес человека по его id. Нет их — экраны работают, сообщений нет. Издатель для `publishers`:
+
+```ts
+const polisPublisher = {
+  name: 'polis', // издатель — сервис, а не пакет: с другим именем не придёт ничего
+  modules: [ProjectsModuleDef],
+  progress: new JsonFile('data/feed-polis.json'),
+  resync: async () => ok(),
+};
+```
+
+- **`progress`** — файл закладки: до какого места прочитано. У каждого издателя свой.
+- **`resync`** — привести своё к состоянию polis, когда события пропущены. Копии задач у себя не держишь — `ok()`; открываешь свои — сверь их здесь, `syncAppTasks`.
 
 ## Карточка вида
 
@@ -49,11 +61,12 @@ export const PackOrderPlugDef = PlugDef.define({
 - **`load` вернул `undefined` — решать нечего:** задача не показана и уведомления нет. Так отвечай, когда дело решено или решает другой.
 - **Кнопка со ссылкой, `to`,** ведёт только на первый экран истории своего модуля: иначе граф красный, UI-03.
 - **Задачу закрывает операция приложения,** `closeAppTask`. Кнопка этого за неё не сделает.
-- **Карточки нет** — человек видит `text` задачи без кнопок.
+- **Подтверждение называет, что решают:** в `confirm.label` — «Принять стадию „Форма“?», а не «Принять?». Карточку читают в чате, где рядом стоят другие.
+- **Карточки нет или она упала** — человек видит `text` задачи без кнопок, остальные задачи целы. Почему упала — в логе приложения, источник `polisTasks`.
 
 ## Чего ждать
 
 - **polis не отвечает** — «Задачи временно недоступны. Попробуй чуть позже.» Твои экраны и операции от этого не зависят.
 - **Показаны первые 20 задач,** остальные появятся, когда человек разберёт эти: каждая карточка — твоё чтение.
-- **Адрес на задачу:** `MyTasksScreenDef.at({ task: taskId })` или `at({ kind, key })`. Её уже нет — откроется первая.
+- **Адрес на задачу:** `MyTasksScreenDef.at({ task: taskId })` или `at({ kind, key })`. Её уже нет — так и сказано, с кнопкой ко всем: другую вместо неё не показываем, человек решил бы не ту.
 - **Повтор события** отсеивает `UiNotifier`, пока жив снимок беседы: `MemoryConversationStore` забывает его с перезапуском.

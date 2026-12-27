@@ -16,11 +16,13 @@ import { LEAVE, LEFT } from '../words/texts';
 
 const flag = (about: string) => v.pipe(v.boolean(), v.description(about));
 
+const SEEN = 'Её увидят все, кому видна задача';
+
 /** Поле причины: свои слова вопроса у отказа и у отмены. */
-const reason = (label: string) =>
+const reason = (label: string, hint = SEEN) =>
   ({
     name: 'reason',
-    meaning: { label, hint: 'Её увидят все, кому видна задача' },
+    meaning: { label, hint },
   }) as const;
 
 /** Одно поручение: что с ним и что с ним может сделать этот человек. */
@@ -38,6 +40,7 @@ export const TaskScreenDef = ScreenDef.define({
     does: flag('Человек её делает'),
     asked: flag('Человеку предложили, и он не отказался'),
     gave: flag('Человек её поставил, и она открыта'),
+    last: flag('Откажется — задача закроется: больше она никому не предложена'),
   }),
   actions: {
     take: {
@@ -56,7 +59,15 @@ export const TaskScreenDef = ScreenDef.define({
     },
     decline: {
       label: 'Отказаться',
-      description: 'Человек отказывается и говорит почему.',
+      description: 'Отказывается единственный, и задача закрывается.',
+      uc: ExternalDeclineTaskUcDef,
+      fields: [
+        reason('Причина отказа', `После отказа задача закроется. ${SEEN}`),
+      ],
+    },
+    declineListed: {
+      label: 'Отказаться',
+      description: 'Отказывается один из списка, задача ждёт остальных.',
       uc: ExternalDeclineTaskUcDef,
       fields: [reason('Причина отказа')],
     },
@@ -86,14 +97,27 @@ export const TaskScreenDef = ScreenDef.define({
       label: 'Эту задачу ведут в другом приложении.',
       description: 'Полис ведёт другое приложение: отсюда её не изменить.',
     },
+    ofApp: {
+      label: 'Эту задачу закроет само приложение.',
+      description: 'Задачу открыло приложение: люди её не меняют.',
+    },
+    notYours: {
+      label:
+        'Тебе её уже не изменить: задачу передали другим или ты там больше не состоишь.',
+      description: 'Права на действие у человека больше нет.',
+    },
   },
   catches: [
     TaskErrors.NOT_FOUND,
+    PolisErrors.NOT_FOUND,
+    TaskErrors.OF_APP,
     TaskErrors.CLOSED,
     TaskErrors.TAKEN,
     TaskErrors.ALREADY_DECLINED,
     PolisErrors.OWNER_APP_OTHER,
-    CoreErrors.SERVICE_UNAVAILABLE,
+    CoreErrors.ACCESS_DENIED,
+    // С полем человек остаётся на форме, а без него ушёл бы на экран.
+    { error: CoreErrors.SERVICE_UNAVAILABLE, field: 'reason' },
   ],
   examples: {
     active: {
@@ -108,6 +132,7 @@ export const TaskScreenDef = ScreenDef.define({
         does: true,
         asked: false,
         gave: false,
+        last: true,
       },
     },
     vacant: {
@@ -122,6 +147,7 @@ export const TaskScreenDef = ScreenDef.define({
         does: false,
         asked: false,
         gave: true,
+        last: false,
       },
     },
   },

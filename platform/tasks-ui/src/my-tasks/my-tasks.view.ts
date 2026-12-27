@@ -15,6 +15,8 @@ type Card = NonNullable<Data['card']>;
 const DECIDE = 'decide';
 const EMPTY = 'Ничего не ждёт. Когда появится задача, она будет здесь.';
 
+const GONE = 'Этой задачи уже нет: её закрыли или передали.';
+
 const appendCard = (text: TextBuilder, card: Card) => {
   if (card.kind === 'plain') {
     text.bold(card.text).line();
@@ -36,10 +38,13 @@ export const MyTasksView = ScreenPresenter.of(MyTasksScreenDef, {
   caught: UNAVAILABLE,
   render: ({ data }, kit) => {
     if (data === undefined) return kit.message(MyTasksScreenDef.label);
-    const { card, page, total, more } = data;
+    const { card, page, total, more, gone } = data;
     const text = new TextBuilder();
     if (card === undefined) {
-      text.bold(MyTasksScreenDef.label).paragraph().text(EMPTY);
+      text
+        .bold(MyTasksScreenDef.label)
+        .paragraph()
+        .text(gone ? GONE : EMPTY);
       return kit.message(text.build(), kit.options);
     }
     text

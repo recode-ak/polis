@@ -8,7 +8,7 @@ import {
   ExternalTakeTaskUcDef,
   TaskErrors,
 } from '@polis/domain/projects/contract';
-import { ok } from 'dmg-core';
+import { CoreErrors, ok } from 'dmg-core';
 import { TaskScreenDef } from '../index';
 import {
   appTask,
@@ -16,8 +16,10 @@ import {
   down,
   errand,
   Garden,
+  GardenChat,
   IVAN,
   id,
+  inDecember,
   offered,
   PETR,
   person,
@@ -26,6 +28,8 @@ import {
   type Task,
   VERA,
 } from '../tasks-ui.fixture';
+
+inDecember();
 
 const open = async (task: Task, me = IVAN) => {
   const garden = new Garden(me);
@@ -96,6 +100,33 @@ describe('поручение', () => {
     expect(await buttons(errand('а'), VERA)).toEqual(['Отменить']);
     expect(await buttons(offered('б'))).toEqual(['Беру', 'Отказаться']);
     expect(await buttons(offered('б'), VERA)).toEqual(['Отменить']);
+  });
+
+  it('вышел из полиса — кнопок нет: ни исполнителю, ни названному', async () => {
+    const doing = errand('а', {
+      assignee: { person: IVAN, how: 'assigned', at: dec(20), left: true },
+    });
+    const asked = offered('б', {
+      people: [
+        { person: IVAN, left: true },
+        { person: PETR, left: false },
+      ],
+    });
+
+    expect(await buttons(doing)).toEqual([]);
+    expect(await buttons(asked)).toEqual([]);
+  });
+
+  it('срок и день другого года — с годом', async () => {
+    const task = errand('а', {
+      due: '2027-01-15',
+      state: 'done',
+      closed: { at: Date.UTC(2025, 11, 30, 12) },
+    });
+    const { look } = await open(task);
+
+    expect(look().text).toContain('Срок: 15 янв. 2027 г.');
+    expect(look().text).toContain('Закрыта: 30 дек. 2025 г.');
   });
 
   it('закрытая — и исполнителю кнопок нет', async () => {
@@ -228,6 +259,20 @@ describe('поручение', () => {
       PolisErrors.OWNER_APP_OTHER.make({ ownerApp: 'school' }),
       'Эту задачу ведут в другом приложении.',
     ],
+    [
+      'задачу открыло приложение',
+      TaskErrors.OF_APP.make({ app: 'garden' }),
+      'Эту задачу закроет само приложение.',
+    ],
+    [
+      'человек вышел или задачу передали',
+      CoreErrors.ACCESS_DENIED.make({
+        rule: 'taskAssignee',
+        denyMessage:
+          'Берёт названный: кто назван, скажет getTask, возьми — takeTask.',
+      }),
+      'Тебе её уже не изменить: задачу передали другим или ты там больше не состоишь.',
+    ],
   ])('опередили — %s: сказано, экран свежий', async (_, error, words) => {
     const { garden, act } = await open(offered('б'));
     garden.kit.ucs.answer(ExternalTakeTaskUcDef, refusal(error));
@@ -236,6 +281,7 @@ describe('поручение', () => {
 
     expect(outcome).toMatchObject({ kind: 'stayed' });
     expect(JSON.stringify(outcome)).toContain(words);
+    expect(JSON.stringify(outcome)).not.toMatch(/[a-z]+Task\b/);
     expect(garden.kit.ucs.names().at(-1)).toBe('getTask');
   });
 
@@ -248,6 +294,33 @@ describe('поручение', () => {
     await act('take');
 
     expect(look().text).toContain('временно недоступны');
+  });
+
+  it('каждый отказ действий назван своими словами', () => {
+    const { catches, actions } = TaskScreenDef;
+    const own = new Set(catches.map(({ code }) => code));
+    const possible = Object.values(actions).flatMap(
+      ({ uc }) => uc?.errors ?? [],
+    );
+
+    expect(possible.length).toBeGreaterThan(0);
+    expect(
+      [...possible, CoreErrors.ACCESS_DENIED]
+        .map(({ code }) => code)
+        .filter((code) => !own.has(code)),
+    ).toEqual([]);
+  });
+
+  it('полиса задачи нет — тоже «такой задачи нет»', async () => {
+    const garden = new Garden();
+    const [taskId, polisId] = [id('а'), id('полис')];
+    garden.kit.ucs.answer(
+      ExternalGetTaskUcDef,
+      refusal(PolisErrors.NOT_FOUND.make({ polisId })),
+    );
+    const { look } = await garden.open(TaskScreenDef.at({ taskId }));
+
+    expect(look().text).toContain('Такой задачи нет.');
   });
 
   it('задачи нет', async () => {
@@ -285,5 +358,71 @@ describe('поручение', () => {
     const { people: _, ...bare } = offered('б');
 
     expect((await open(bare)).look().text).not.toContain('Предложено');
+  });
+});
+
+describe('поручение в беседе', () => {
+  const start = async (task: Task, me = IVAN) => {
+    const chat = new GardenChat(me);
+    chat.ucs.answer(ExternalGetTaskUcDef, ok(task));
+    await chat.open(TaskScreenDef.at({ taskId: task.taskId }));
+    return chat;
+  };
+
+  it.each([
+    ['Отказаться', ExternalDeclineTaskUcDef, IVAN],
+    ['Отменить', ExternalCancelTaskUcDef, VERA],
+  ])(
+    '«%s», связь оборвалась: вопрос на месте, повтор проходит',
+    async (label, uc, me) => {
+      const chat = await start(errand('а'), me);
+      chat.ucs.answer(uc, down());
+      await chat.press(label);
+      await chat.say('уехал до пятницы');
+
+      // Форма осталась: сказано, что случилось, и причину ждут снова.
+      expect(chat.text()).toContain('Задачи временно недоступны.');
+      expect(chat.text()).toContain('Введи: Причина');
+
+      chat.ucs.answer(uc, ok({}));
+      await chat.say('уехал до пятницы');
+
+      const sent = { taskId: errand('а').taskId, reason: 'уехал до пятницы' };
+      expect(
+        chat.ucs.calls
+          .filter((call) => call.uc === uc.name)
+          .map(({ input }) => input),
+      ).toEqual([sent, sent]);
+      expect(chat.text()).not.toContain('Введи');
+    },
+  );
+
+  const asks = async (task: Task) => {
+    const chat = await start(task);
+    await chat.press('Отказаться');
+    return chat.text();
+  };
+  const CLOSES = 'задача закроется';
+
+  it('отказ закроет задачу — предупреждает, пока причину не написали', async () => {
+    const last = offered('в', {
+      people: [
+        { person: IVAN, left: false },
+        { person: PETR, left: false, declinedAt: dec(21) },
+      ],
+    });
+
+    expect(await asks(errand('а'))).toContain(CLOSES);
+    expect(await asks(last)).toContain(CLOSES);
+  });
+
+  it('есть кому взять вместо него — не предупреждает', async () => {
+    const taken = offered('г', {
+      state: 'active',
+      assignee: { person: IVAN, how: 'taken', at: dec(21), left: false },
+    });
+
+    expect(await asks(offered('б'))).not.toContain(CLOSES);
+    expect(await asks(taken)).not.toContain(CLOSES);
   });
 });

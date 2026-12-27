@@ -1,5 +1,6 @@
 import { ExternalGetTaskUcDef } from '@polis/domain/projects/contract';
 import { CoreErrors, type DomainError, ok, type Result } from 'dmg-core';
+import type { Logger } from 'dmg-core/app';
 import {
   type Address,
   NotificationCode,
@@ -31,6 +32,10 @@ const stillHis = (
     : assignee.person.personId === personId);
 
 export class TaskOpenedNotificationCode extends NotificationCode<Note> {
+  constructor(private readonly logger: Logger) {
+    super();
+  }
+
   /** polis не ответил — сказать без слов: иначе о задаче человек не узнает. */
   override async load({
     payload: { taskId, personId },
@@ -52,7 +57,7 @@ export class TaskOpenedNotificationCode extends NotificationCode<Note> {
       const many = assignee === undefined && people.length > 1;
       return ok({ line: text, facts: words.brief(task), many });
     }
-    const card = await TaskCard.of(app, plugs);
+    const card = await TaskCard.of(app, plugs, this.logger);
     if (card === undefined) return NoticeErrors.OUTDATED.err();
     const bare = { facts: [], many: false };
     if (card === 'none') return ok({ line: text, ...bare });

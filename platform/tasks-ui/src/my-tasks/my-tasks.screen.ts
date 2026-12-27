@@ -46,7 +46,9 @@ export const MyTasksScreenDef = ScreenDef.define({
     page: PageNumber,
     task: v.pipe(
       v.optional(F.uuid('задачи')),
-      v.description('Открыть на этой задаче; её нет — на странице `page`'),
+      v.description(
+        'Открыть на этой задаче; её уже нет — так и сказать, другую не показывать',
+      ),
     ),
     kind: v.pipe(
       v.optional(v.string()),
@@ -61,6 +63,10 @@ export const MyTasksScreenDef = ScreenDef.define({
   data: v.object({
     total: count('Сколько задач в показе'),
     page: count('Номер показанной с нуля'),
+    gone: v.pipe(
+      v.boolean(),
+      v.description('Задачи, на которую вела ссылка, уже нет'),
+    ),
     more: v.pipe(v.boolean(), v.description('Есть и не вошедшие в показ')),
     card: v.pipe(
       v.optional(v.variant('kind', [CaseCard, PlainCard])),
@@ -76,6 +82,10 @@ export const MyTasksScreenDef = ScreenDef.define({
     },
     previous: { ...PREVIOUS, description: 'Предыдущая задача.' },
     next: { ...NEXT, description: 'Следующая задача.' },
+    all: {
+      label: 'Мои задачи',
+      description: 'Задачи по ссылке нет — к остальным.',
+    },
     authored: {
       label: 'Я поручил',
       description: 'Что человек поручил другим.',
@@ -93,6 +103,7 @@ export const MyTasksScreenDef = ScreenDef.define({
       data: {
         total: 3,
         page: 1,
+        gone: false,
         more: false,
         card: { kind: 'case', waits: WAITS, case: SAMPLE_CASE },
       },
@@ -104,6 +115,7 @@ export const MyTasksScreenDef = ScreenDef.define({
       data: {
         total: 20,
         page: 0,
+        gone: false,
         more: true,
         card: {
           kind: 'plain',
@@ -114,11 +126,17 @@ export const MyTasksScreenDef = ScreenDef.define({
         },
       },
     },
+    gone: {
+      label: 'Задачи уже нет',
+      description: 'Открыта по ссылке, а её закрыли.',
+      params: { task: SAMPLE_IDS.task },
+      data: { total: 0, page: 0, gone: true, more: false },
+    },
     empty: {
       label: 'Ничего не ждёт',
       description: 'Задач нет.',
       params: {},
-      data: { total: 0, page: 0, more: false },
+      data: { total: 0, page: 0, gone: false, more: false },
     },
   },
 });

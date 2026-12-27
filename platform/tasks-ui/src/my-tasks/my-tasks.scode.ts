@@ -1,5 +1,6 @@
 import { ExternalListPersonTasksUcDef } from '@polis/domain/projects/contract';
 import { type DomainError, type OutputOf, ok, type Result } from 'dmg-core';
+import type { Logger } from 'dmg-core/app';
 import {
   type ActionSteps,
   type AvailabilityFns,
@@ -32,9 +33,13 @@ const pageStarts = (count: number) =>
 /** С какого дня ждёт: у задачи приложения — с названного им. */
 const waitsFrom = ({ app, since }: Task) => app?.since ?? since;
 
-/** `app` — имя приложения: чужие задачи здесь ни показать, ни решить. */
+const NOTHING = { total: 0, page: 0, gone: false, more: false };
+
 export class MyTasksScreenCode extends ScreenCode<Screen, Subject> {
-  constructor(private readonly app: string) {
+  /** `app` — имя приложения: чужие задачи здесь ни показать, ни решить. */
+  constructor(
+    private readonly own: { readonly app: string; readonly logger: Logger },
+  ) {
     super();
   }
 
@@ -51,6 +56,7 @@ export class MyTasksScreenCode extends ScreenCode<Screen, Subject> {
       done: ({ data }) => MyTasksScreenDef.at({ page: data.page - 1 }),
     },
     next: { done: ({ data }) => MyTasksScreenDef.at({ page: data.page + 1 }) },
+    all: { done: () => MyTasksScreenDef.at({}) },
     authored: { done: () => AuthoredTasksScreenDef.at({}) },
     leave: { done: () => MyTasksScreenDef.exits.left.with() },
   };
@@ -59,6 +65,8 @@ export class MyTasksScreenCode extends ScreenCode<Screen, Subject> {
     open: shownIf(
       ({ card }: Data) => card?.kind === 'plain' && card.errandId !== undefined,
     ),
+    all: shownIf(({ gone }: Data) => gone),
+    authored: shownIf(({ gone }: Data) => !gone),
     previous: shownIf(({ page }: Data) => page > 0),
     next: shownIf(({ page, total }: Data) => page < total - 1),
   };
@@ -70,12 +78,12 @@ export class MyTasksScreenCode extends ScreenCode<Screen, Subject> {
     context,
   }: LoadContext<Screen, Subject>): Promise<Result<Data, DomainError>> {
     const personId = context.subject?.uuid;
-    if (personId === undefined) return ok({ total: 0, page: 0, more: false });
+    if (personId === undefined) return ok(NOTHING);
     const found = await read(ExternalListPersonTasksUcDef, { personId });
     if (!found.ok) return found;
 
     const waiting = found.value.filter(
-      ({ app }) => app === undefined || app.name === this.app,
+      ({ app }) => app === undefined || app.name === this.own.app,
     );
     waiting.sort((a, b) => waitsFrom(a) - waitsFrom(b));
     const asked = waiting.findIndex((task) =>
@@ -86,7 +94,7 @@ export class MyTasksScreenCode extends ScreenCode<Screen, Subject> {
       const cards = await Promise.all(
         tasks.map(async (task) => ({
           task,
-          card: await MyTasksScreenCode.card(task, words, plugs),
+          card: await this.card(task, words, plugs),
         })),
       );
       return cards.flatMap(({ task, card }) =>
@@ -106,15 +114,25 @@ export class MyTasksScreenCode extends ScreenCode<Screen, Subject> {
     const at = shown.findIndex(({ task }) =>
       MyTasksScreenCode.is(task, params),
     );
+    // Другую вместо неё не показываем: человек решит не ту.
+    if (at < 0 && MyTasksScreenCode.linked(params)) {
+      return ok({ ...NOTHING, gone: true });
+    }
     const last = Math.max(shown.length - 1, 0);
     const page = at >= 0 ? at : Math.min(params.page ?? 0, last);
     const card = shown[page]?.card;
     return ok({
       total: shown.length,
       page,
+      gone: false,
       more: waiting.length > seen + (asked >= seen ? 1 : 0),
       ...(card === undefined ? {} : { card }),
     });
+  }
+
+  /** Ведёт ли адрес на одну задачу. */
+  private static linked({ task, kind, key }: ParamsOf<Screen>): boolean {
+    return task !== undefined || (kind !== undefined && key !== undefined);
   }
 
   /** Та ли это задача, на которую ведёт адрес. */
@@ -126,7 +144,7 @@ export class MyTasksScreenCode extends ScreenCode<Screen, Subject> {
     return key !== undefined && app?.kind === kind && app?.key === key;
   }
 
-  private static async card(
+  private async card(
     task: Task,
     words: TaskWords,
     plugs: PlugsPort,
@@ -137,7 +155,7 @@ export class MyTasksScreenCode extends ScreenCode<Screen, Subject> {
       const facts = words.errand(task);
       return { kind: 'plain', waits, text, facts, errandId: taskId };
     }
-    const card = await TaskCard.of(app, plugs);
+    const card = await TaskCard.of(app, plugs, this.own.logger);
     if (card === 'none') return { kind: 'plain', waits, text, facts: [] };
     return card && { kind: 'case', waits, case: card };
   }

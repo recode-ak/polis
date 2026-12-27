@@ -9,7 +9,6 @@ import {
   type AvailabilityFns,
   type DataOf,
   type LoadContext,
-  type ParamsOf,
   ScreenCode,
 } from 'dmg-ui';
 import { TaskScreenDef } from '../task/task.screen';
@@ -21,18 +20,16 @@ import { OwnPolises } from './own-polises';
 
 type Screen = typeof NewTaskScreenDef;
 type Data = DataOf<Screen>;
-type Params = ParamsOf<Screen>;
 type Context = LoadContext<Screen, Subject>;
 type Row = Data['people'][number];
 
-/** Что уже выбрано: полис к отметке известен и тогда, когда он один. */
-const picked = ({ params, data }: { params: Params; data: Data }) => {
-  const { people = [] } = params;
-  const polisId = data.polis?.polisId;
+/** Что уже выбрано; отмеченный, который успел уйти, — уже не выбран. */
+const picked = ({ polis, chosen }: Data) => {
+  const polisId = polis?.polisId;
   if (polisId === undefined) {
     throw new Error('newTask: полис не выбран, людей на экране нет');
   }
-  return { polisId, people };
+  return { polisId, people: chosen.map(({ personId }) => personId) };
 };
 
 export class NewTaskScreenCode extends ScreenCode<Screen, Subject> {
@@ -43,8 +40,8 @@ export class NewTaskScreenCode extends ScreenCode<Screen, Subject> {
   override readonly actions: Partial<ActionSteps<Screen, Subject>> = {
     pickPolis: { done: ({ input }) => NewTaskScreenDef.at(input) },
     pickPerson: {
-      done: ({ params, data, input: { personId } }) => {
-        const { people, polisId } = picked({ params, data });
+      done: ({ data, input: { personId } }) => {
+        const { people, polisId } = picked(data);
         return NewTaskScreenDef.at({
           polisId,
           taskId: crypto.randomUUID(),
@@ -65,7 +62,7 @@ export class NewTaskScreenCode extends ScreenCode<Screen, Subject> {
     },
     give: {
       command: ({ params, data, input }) => {
-        const { people, polisId } = picked({ params, data });
+        const { people, polisId } = picked(data);
         const { taskId } = params;
         if (taskId === undefined) {
           throw new Error('newTask: никто не отмечен, кнопка закрыта');

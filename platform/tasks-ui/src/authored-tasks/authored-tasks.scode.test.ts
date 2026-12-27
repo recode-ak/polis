@@ -13,12 +13,15 @@ import {
   Garden,
   IVAN,
   id,
+  inDecember,
   json,
   offered,
   said,
   type Task,
   VERA,
 } from '../tasks-ui.fixture';
+
+inDecember();
 
 const open = async (tasks: readonly Task[], page?: number) => {
   const garden = new Garden(VERA);

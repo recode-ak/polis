@@ -1,4 +1,6 @@
+import { PolisErrors } from '@polis/domain/polis/contract';
 import { TaskErrors } from '@polis/domain/projects/contract';
+import { CoreErrors } from 'dmg-core';
 import type { DataOf } from 'dmg-ui';
 import { ScreenPresenter, TextBuilder, ViewRows } from 'dmg-ui/chat-ui';
 import { appendFacts } from '../words/fact-lines';
@@ -28,6 +30,15 @@ export const NewTaskView = ScreenPresenter.of(NewTaskScreenDef, {
     ...UNAVAILABLE,
     [TaskErrors.ID_TAKEN.code]:
       'Эта задача уже поставлена, она есть в «Я поручил». Для новой отметь людей заново.',
+    [TaskErrors.PERSON_NOT_HERE.code]:
+      'Кто-то из отмеченных здесь больше не состоит. Нажми «Отмена» и отметь людей заново.',
+    [PolisErrors.OWNER_APP_OTHER.code]:
+      'Здесь задачи ставят в другом приложении.',
+    [PolisErrors.CLOSED.code]:
+      'Здесь уже всё закрыто: новую задачу не поставить.',
+    [PolisErrors.NOT_FOUND.code]: 'Этого места больше нет.',
+    [CoreErrors.ACCESS_DENIED.code]:
+      'Ты здесь больше не состоишь, поставить задачу не выйдет.',
   },
   render: ({ data }, kit) => {
     if (data === undefined) return kit.message(NewTaskScreenDef.label);

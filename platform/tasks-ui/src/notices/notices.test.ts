@@ -4,6 +4,7 @@ import {
   TaskErrors,
 } from '@polis/domain/projects/contract';
 import { CoreErrors, ok, type Result } from 'dmg-core';
+import { MemoryLogger } from 'dmg-core/testing';
 import { ReadStub } from 'dmg-ui/testing';
 import {
   MyTasksScreenDef,
@@ -20,6 +21,7 @@ import {
   dec,
   errand,
   IVAN,
+  inDecember,
   KIND,
   offered,
   PETR,
@@ -31,6 +33,8 @@ import {
 import { TaskOpenedNotificationCode } from './task-opened.ncode';
 import { TaskRefusedNotificationCode } from './task-refused.ncode';
 import { TaskSettledNotificationCode } from './task-settled.ncode';
+
+inDecember();
 
 const place = { locale: 'ru-RU', timeZone: 'Asia/Oral' };
 const silent = () =>
@@ -46,8 +50,9 @@ const stub = (answer: Result<Task, never> | ReturnType<typeof silent>) =>
   new ReadStub().answer(ExternalGetTaskUcDef, answer);
 
 describe('«Новая задача»', () => {
-  const code = new TaskOpenedNotificationCode();
-  const say = async (task: Task, from = stub(ok(task))) => {
+  const log = new MemoryLogger();
+  const code = new TaskOpenedNotificationCode(log);
+  const say = async (task: Task, from = stub(ok(task)), over: object = {}) => {
     const payload = {
       ...about(task),
       personId: IVAN.personId,
@@ -55,9 +60,10 @@ describe('«Новая задача»', () => {
         ? { kind: task.app.kind, key: task.app.key, refs: task.app.refs }
         : {}),
     };
-    const loaded = await code.load(
-      from.notificationContext({ payload, place }),
-    );
+    const loaded = await code.load({
+      ...from.notificationContext({ payload, place }),
+      ...over,
+    });
     return {
       loaded,
       text: loaded.ok
@@ -134,6 +140,19 @@ describe('«Новая задача»', () => {
 
     expect((await say(task, from)).text).toBe('Новая задача: Полей грядку');
     expect((await say(task)).text).toBe('Новая задача: укроп');
+  });
+
+  it('карточка упала — уведомление есть, причина в логе', async () => {
+    const plugs = {
+      keys: () => [KIND],
+      show: async () => {
+        throw new Error('грядка не ответила');
+      },
+    };
+    const { text } = await say(appTask('укроп'), undefined, { plugs });
+
+    expect(text).toBe('Новая задача: укроп');
+    expect(JSON.stringify(log.records)).toContain('грядка не ответила');
   });
 
   it.each([

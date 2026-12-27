@@ -32,7 +32,7 @@ import {
   ProjectsModuleDef,
   TaskNoticeEvents,
 } from '@polis/domain/projects/contract';
-import type { AppUser } from '@polis/kernel';
+import { type AppUser, POLIS_APP } from '@polis/kernel';
 import {
   type AnyModuleDef,
   type AnyUseCaseDef,
@@ -79,9 +79,6 @@ const NO_MODEL: LanguageModel = {
   name: '',
   askJson: async () => err('модель не названа'),
 };
-
-/** Имя сервиса у шины: по нему приложения читают его вести. */
-const POLIS_APP = 'polis';
 
 /** Все вести: каждая уходит приложению, которое в ней названо. */
 const NOTICES = [
