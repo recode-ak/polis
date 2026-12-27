@@ -26,7 +26,7 @@ const byProjects = new SystemCaller(
   { kind: 'useCase', module: 'projects', name: 'changePolisKind' },
   new UserCaller({ uuid: GULNARA }),
 );
-const set = (kind: 'department' | 'company', polisId = TEAM) =>
+const set = (kind: 'project' | 'department' | 'company', polisId = TEAM) =>
   uc.handle({ polisId, kind, basis }, byProjects, TEST_TRACE);
 
 describe('SetPolisKindUc', () => {
@@ -79,6 +79,28 @@ describe('SetPolisKindUc', () => {
     stand.repo.seed(closed.snapshot());
     expectErr(await set('department'), 'POLIS_CLOSED');
     stand.expectNothingWritten();
+  });
+
+  it('проектом: мешают подразделения прямо внутри — и только они', async () => {
+    const team = stand.seedInside('команда', 'department');
+    const parent = { polisId: team.uuid, name: 'команда' };
+    stand.seedInside('поток', 'project', parent);
+    const office = stand.seedInside('методисты', 'department', parent);
+    // Глубже и рядом — не его содержимое.
+    const deep = { polisId: office.uuid, name: 'методисты' };
+    stand.seedInside('приём', 'department', deep);
+    stand.seedInside('соседи', 'department');
+
+    const res = await set('project');
+    expect(expectErr(res, 'POLIS_INSIDE_FORBIDDEN').payload).toEqual({
+      polises: [{ polisId: office.uuid, name: 'методисты' }],
+    });
+    stand.expectNothingWritten();
+
+    stand.seedInside('методисты', 'project', parent);
+    expect(expectOk(await set('project'))).toEqual({ changed: true });
+    expect(stand.repo.saved.map(({ uuid }) => uuid)).toEqual([TEAM]);
+    expect(stand.repo.restoredOrThrow(TEAM).kind).toBe('project');
   });
 
   it('человек сам не зовёт, и организатор: только «Проекты»', async () => {

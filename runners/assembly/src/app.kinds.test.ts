@@ -73,6 +73,16 @@ const create = async (polisId: string, name: string, own: object) => {
 const change = (polisId: string, kind: Kind, by = LEADER) =>
   send('projects.changePolisKind', { polisId, kind, basis }, by);
 
+const result = 'Выпуск сдан';
+const toProject = (polisId: string, by = LEADER) =>
+  send(
+    'projects.changePolisKind',
+    { polisId, kind: 'project', basis, result },
+    by,
+  );
+const made = async (res: ReturnType<typeof toProject>) =>
+  (expectOk(await res) as { projectId: string }).projectId;
+
 const polis = async (polisId: string) =>
   plain(await act('polis.getPolis', { polisId, nested: true }));
 const project = async (projectId: string) =>
@@ -342,6 +352,230 @@ describe('App: смена вида — порядок записи и сбой',
     expect((await project(deal)).closed).not.toHaveProperty('became');
     expect(await polis(school)).toMatchObject({ kind: 'department' });
     expect(await polis(school)).toHaveProperty('closed');
+  });
+});
+
+const kindsOf = async (objectId: string) =>
+  (await history(objectId)).map(({ kind }: { kind: string }) => kind);
+
+describe('App: подразделение становится проектом', () => {
+  const list = async (polisId: string) =>
+    plain(await act('projects.listProjects', { polisId }));
+  const refused = async (code: string, polisId: string, by = LEADER) => {
+    const before = await files();
+    const { payload } = expectErr(await toProject(polisId, by), code);
+    expect(await files()).toEqual(before);
+    return payload;
+  };
+  let office: string;
+  beforeEach(async () => {
+    office = await found(company, 'Методисты', 'department');
+  });
+
+  it('в компании: у родителя новое дело, полис и всё внутри прежние', async () => {
+    const guest = { polisId: office, personId: GULNARA };
+    await act('polis.addParticipant', guest);
+    await act('polis.openEnrollment', { polisId: office });
+    const goal = await create(office, 'Сайт', { managerId: LEADER });
+    const stream = await found(office, 'Поток', 'project');
+    const inner = await create(office, 'Поток', { ownPolisId: stream });
+    const before = await polis(office);
+    const asked = { polisId: office };
+    const people = await act('polis.getParticipants', asked);
+
+    const deal = await made(toProject(office));
+
+    const { departments: _, ...rest } = before;
+    expect(await polis(office)).toEqual({ ...rest, kind: 'project' });
+    expect(await act('polis.getParticipants', asked)).toEqual(people);
+    expect((await polis(company)).departments).toEqual([]);
+    for (const id of [goal, inner]) {
+      expect((await project(id)).state).toBe('open');
+    }
+    const fresh = await project(deal);
+    expect(fresh).toMatchObject({
+      ...{ projectId: deal, polis: { polisId: company }, ownPolisId: office },
+      ...{ name: 'Методисты', state: 'open', manager: shown(LEADER) },
+    });
+    for (const absent of ['acceptor', 'customer', 'due', 'closed']) {
+      expect(fresh).not.toHaveProperty(absent);
+    }
+    expect(await list(company)).toMatchObject([
+      { name: 'Школа' },
+      { projectId: deal, ownPolisId: office, state: 'open' },
+    ]);
+    const said = { at: now, by: shown(LEADER) };
+    expect((await history(office)).at(-1)).toMatchObject({
+      ...{ kind: 'kindChanged', ...said, polisKind: 'project' },
+      ...{ basis: { text: basis }, was: { polisKind: 'department' } },
+    });
+    expect(await history(deal)).toMatchObject([
+      { kind: 'created', no: 1, ...said, name: 'Методисты', result },
+    ]);
+  });
+
+  it('в подразделении — можно; дело встаёт в нём, а не выше', async () => {
+    const inner = await found(office, 'Приём', 'department');
+    const deal = await made(toProject(inner));
+    expect((await project(deal)).polis.polisId).toBe(office);
+    expect(await list(office)).toMatchObject([{ projectId: deal }]);
+  });
+
+  it('внутри подразделение — отказ называет его; стало проектом само — можно', async () => {
+    const inner = await found(office, 'Приём', 'department');
+    await found(office, 'Поток', 'project');
+    expect(await refused('POLIS_INSIDE_FORBIDDEN', office)).toEqual({
+      polises: [{ polisId: inner, name: 'Приём' }],
+    });
+    await made(toProject(inner));
+    await made(toProject(office));
+    expect((await polis(office)).kind).toBe('project');
+  });
+
+  it('имя занято чужим делом — отказ; полис переименовали — можно', async () => {
+    const goal = await create(company, 'методисты', { managerId: LEADER });
+    const { name } = (await refused('PROJECT_NAME_TAKEN', office)) as {
+      name: string;
+    };
+    expect(name).toBe('Методисты');
+    const renaming = { projectId: goal, name: 'Методички' };
+    await act('projects.changeProject', renaming);
+    await refused('PROJECT_NAME_TAKEN', office);
+    await act('projects.stopProject', { projectId: goal, reason: why });
+    await refused('PROJECT_NAME_TAKEN', office);
+
+    await act('polis.renamePolis', { polisId: office, name: 'Учебный цех' });
+    const deal = await made(toProject(office));
+    expect((await project(deal)).name).toBe('Учебный цех');
+  });
+
+  it('право, компания, закрытый, стоит сам, уже проект с делом', async () => {
+    for (const by of [VERA, INNA, GULNARA]) {
+      await refused('ACCESS_DENIED', office, by);
+    }
+    await refused('POLIS_KIND_FINAL', await found(company, 'Кафе', 'company'));
+    await refused('POLIS_PARENT_ABSENT', company);
+    await refused('POLIS_KIND_SAME', school);
+    await act('projects.stopProject', { projectId: deal, reason: why });
+    await refused('POLIS_CLOSED', school);
+  });
+
+  it('проект-полис без дела получает его, новой записи о виде нет', async () => {
+    const bare = await found(company, 'Кружок', 'project');
+    const own = await made(toProject(bare));
+    expect(await project(own)).toMatchObject({ ownPolisId: bare });
+    expect(await kindsOf(bare)).not.toContain('kindChanged');
+    await refused('POLIS_KIND_SAME', bare);
+  });
+
+  it('круг, и второй: прежние дела закрыты, имя то же; новое выполнено — полис закрыт, люди в родителе', async () => {
+    // Дело школы звалось иначе: теперь имя даёт полис.
+    await act('polis.renamePolis', { polisId: school, name: 'Школа' });
+    const deals = [deal];
+    const ended: object[] = [];
+    for (const _ of [1, 2]) {
+      now += DAY;
+      expectOk(await change(school, 'department'));
+      ended.push(await project(deals.at(-1) as string));
+      now += DAY;
+      deals.push(await made(toProject(school)));
+    }
+    const [first, second, last] = deals as [string, string, string];
+    expect(new Set(deals).size).toBe(3);
+    expect(await list(company)).toMatchObject([
+      { projectId: first, name: 'Школа', closed: { became: 'department' } },
+      { projectId: second, name: 'Школа', closed: { became: 'department' } },
+      { projectId: last, name: 'Школа', state: 'open' },
+    ]);
+    const changes = (await kindsOf(school)).filter(
+      (kind: string) => kind === 'kindChanged',
+    );
+    expect(changes).toHaveLength(4);
+
+    const stop = { projectId: first, reason: why };
+    expectErr(await send('projects.stopProject', stop), 'PROJECT_CLOSED');
+    expect(await polis(school)).not.toHaveProperty('closed');
+
+    const { moved } = await act<{ moved: object[] }>(
+      'projects.completeProject',
+      { projectId: last, words: 'Выпустили' },
+    );
+    expect(moved).toEqual([]);
+    expect(await polis(school)).toHaveProperty('closed');
+    expect((await polis(company)).members).toHaveLength(3);
+    expect([await project(first), await project(second)]).toEqual(ended);
+  });
+
+  it('полис переименовали между переводами; новое дело берёт и прежнее своё имя', async () => {
+    expectOk(await change(school, 'department'));
+    await act('polis.renamePolis', { polisId: school, name: 'Академия' });
+    const fresh = await made(toProject(school));
+    expect((await project(fresh)).name).toBe('Академия');
+    // «Школа» — у прежнего дела этого же полиса; чужой цели она занята.
+    const taken = { polisId: company, name: 'Школа', result, managerId: VERA };
+    const goal = await send('projects.createProject', taken);
+    expectErr(goal, 'PROJECT_NAME_TAKEN');
+    await act('projects.changeProject', { projectId: fresh, name: 'Школа' });
+    expect((await project(fresh)).name).toBe('Школа');
+  });
+
+  describe('сбой', () => {
+    let watching: ReturnType<typeof watch> | undefined;
+    afterEach(() => watching?.stop());
+    const failOnDeal = async (act: () => Promise<unknown>) => {
+      const { prototype } = ProjectJsonRepo;
+      const spy = spyOn(prototype, 'save').mockRejectedValue(new Error('диск'));
+      try {
+        return await act();
+      } finally {
+        spy.mockRestore();
+      }
+    };
+
+    it('полис, потом дело', async () => {
+      watching = watch();
+      const deal = await made(toProject(office));
+      expect(watching.saved).toEqual([office, deal]);
+    });
+
+    it('не записался полис — всё прежнее; повтор переводит', async () => {
+      watching = watch(office);
+      await refused('SERVER_INTERNAL', office);
+      watching.stop();
+      await made(toProject(office));
+      expect((await polis(office)).kind).toBe('project');
+    });
+
+    it('не записалось дело — полис уже проект; повтор заводит одно, запись о виде одна', async () => {
+      const res = await failOnDeal(() => toProject(office));
+      expectErr(res as Awaited<ReturnType<typeof send>>, 'SERVER_INTERNAL');
+      expect((await polis(office)).kind).toBe('project');
+      expect(await list(company)).toHaveLength(1);
+
+      const deal = await made(toProject(office));
+
+      expect(await list(company)).toMatchObject([{}, { projectId: deal }]);
+      expect(await kindsOf(office)).toEqual(['registered', 'kindChanged']);
+      await refused('POLIS_KIND_SAME', office);
+    });
+
+    it('после круга дело завели сами, createProject: прежнее ему не мешает', async () => {
+      await act('polis.renamePolis', { polisId: school, name: 'Школа' });
+      expectOk(await change(school, 'department'));
+      await failOnDeal(() => toProject(school));
+      const fresh = await create(company, 'Школа', { ownPolisId: school });
+      expect((await project(fresh)).state).toBe('open');
+    });
+
+    it('оборвался перевод из проекта, и передумали: дело прежнее, второго нет', async () => {
+      await failOnDeal(() => change(school, 'department'));
+      expect((await polis(school)).kind).toBe('department');
+      expect(await made(toProject(school))).toBe(deal);
+      expect((await polis(school)).kind).toBe('project');
+      expect(await list(company)).toMatchObject([
+        { projectId: deal, state: 'open', name: 'Школа' },
+      ]);
+    });
   });
 });
 

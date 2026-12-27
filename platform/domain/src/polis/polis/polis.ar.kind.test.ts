@@ -6,7 +6,7 @@ import type { PolisKind } from './polis.state';
 import { PolisClosing } from './polis-closing';
 
 // Полис меняет вид: проект — в подразделение или компанию, подразделение — в
-// компанию. Кто вправе — в «Проектах».
+// проект или компанию. Кто вправе — в «Проектах».
 
 const LEADER = testUuid('nurbolat');
 const VERA = testUuid('vera');
@@ -40,11 +40,12 @@ describe('PolisAr.changeKind', () => {
     ['project', 'department'],
     ['project', 'company'],
     ['department', 'company'],
+    ['department', 'project'],
   ] as const)('%s → %s: новый вид, прочее как было', (from, kind) => {
     const polis = inside(from);
     const { version: _, updatedAt: __, ...before } = polis.snapshot();
 
-    const change = { kind, basis, parent: company() };
+    const change = { kind, basis, parent: company(), inside: [] };
     expectOk(polis.changeKind(change, GULNARA, T1));
 
     expect(polis.kind).toBe(kind);
@@ -61,6 +62,7 @@ describe('PolisAr.changeKind', () => {
     ['project', 'project', 'company', 'POLIS_KIND_SAME'],
     ['company', 'company', 'company', 'POLIS_KIND_SAME'],
     ['company', 'department', 'company', 'POLIS_KIND_FINAL'],
+    ['company', 'project', 'company', 'POLIS_KIND_FINAL'],
     ['project', 'department', 'project', 'POLIS_PLACE_FORBIDDEN'],
     ['project', 'company', 'project', 'POLIS_PLACE_FORBIDDEN'],
     ['project', 'company', 'department', 'POLIS_PLACE_FORBIDDEN'],
@@ -71,7 +73,7 @@ describe('PolisAr.changeKind', () => {
       const polis = inside(from);
       const before = polis.snapshot();
 
-      const change = { kind, basis, parent: inside(parent) };
+      const change = { kind, basis, parent: inside(parent), inside: [] };
       expectErr(polis.changeKind(change, GULNARA, T1), code);
 
       expect(polis.snapshot()).toEqual(before);
@@ -79,12 +81,50 @@ describe('PolisAr.changeKind', () => {
     },
   );
 
+  it('внутри стоят подразделения — проектом не стать: отказ называет их, и закрытое', () => {
+    const polis = inside('department');
+    const before = polis.snapshot();
+    const [office, stream, old] = [
+      { polisId: testUuid('office'), name: 'Методисты', kind: 'department' },
+      { polisId: testUuid('stream'), name: 'Поток', kind: 'project' },
+      { polisId: testUuid('old'), name: 'Приём', kind: 'department' },
+    ] as const;
+    const place = { parent: company(), inside: [office, stream, old] };
+
+    const change = { kind: 'project', basis, ...place } as const;
+    const res = polis.changeKind(change, GULNARA, T1);
+
+    expect(expectErr(res, 'POLIS_INSIDE_FORBIDDEN').payload).toEqual({
+      polises: [
+        { polisId: office.polisId, name: 'Методисты' },
+        { polisId: old.polisId, name: 'Приём' },
+      ],
+    });
+    expect(polis.snapshot()).toEqual(before);
+    expect(said(polis)).toEqual([]);
+
+    expectOk(polis.changeKind({ ...change, inside: [stream] }, GULNARA, T1));
+    expect(polis.takesInside('department')).toBe(false);
+  });
+
+  it('компании внутри мешают не меньше: подходит ли, говорит таблица мест', () => {
+    const shop = {
+      polisId: testUuid('shop'),
+      name: 'Касса',
+      kind: 'company',
+    } as const;
+    const place = { parent: company(), inside: [shop] };
+    const change = { kind: 'project', basis, ...place } as const;
+    const res = inside('department').changeKind(change, GULNARA, T1);
+    expectErr(res, 'POLIS_INSIDE_FORBIDDEN');
+  });
+
   it('закрытый — POLIS_CLOSED, и раньше прочих отказов', () => {
     const polis = inside('project');
     const closing = new PolisClosing(polis, company());
     expectOk(closing.run('Проект выполнен', LEADER, T0));
     for (const kind of ['project', 'company'] as const) {
-      const change = { kind, basis, parent: inside('project') };
+      const change = { kind, basis, parent: inside('project'), inside: [] };
       expectErr(polis.changeKind(change, GULNARA, T1), 'POLIS_CLOSED');
     }
   });
@@ -94,19 +134,19 @@ describe('PolisAr.changeKind', () => {
     expect(polis.takesInside('department')).toBe(false);
 
     const parent = company();
-    expectOk(
-      polis.changeKind({ kind: 'department', basis, parent }, LEADER, T1),
-    );
+    const change = { basis, parent, inside: [] };
+    expectOk(polis.changeKind({ ...change, kind: 'department' }, LEADER, T1));
     expect(polis.takesInside('department')).toBe(true);
     expect(polis.takesInside('company')).toBe(false);
 
-    expectOk(polis.changeKind({ kind: 'company', basis, parent }, LEADER, T1));
+    expectOk(polis.changeKind({ ...change, kind: 'company' }, LEADER, T1));
     expect(polis.takesInside('company')).toBe(true);
   });
 
   it('слова исправляет автор: вид прежний, исправление — отдельной записью', () => {
     const polis = inside('project');
-    const change = { kind: 'department', basis, parent: company() } as const;
+    const place = { parent: company(), inside: [] };
+    const change = { kind: 'department', basis, ...place } as const;
     expectOk(polis.changeKind(change, GULNARA, T1));
     polis.pullEvents();
 

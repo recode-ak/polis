@@ -10,12 +10,6 @@ export const PolisKind = F.picklist(
 
 export type PolisKind = v.InferOutput<typeof PolisKind>;
 
-/** Кем полис становится потом: проектом — никогда. */
-export const NewPolisKind = F.picklist(
-  ['department', 'company'],
-  'Новый вид: подразделение или компания',
-);
-
 /** Кто внутри кого стоит: и место нового полиса, и списки в ответе — отсюда. */
 export const KINDS_INSIDE: Record<PolisKind, readonly PolisKind[]> = {
   company: ['project', 'department', 'company'],

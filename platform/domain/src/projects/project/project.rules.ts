@@ -68,13 +68,17 @@ const ownPolisIsProject = DomainRuleDef.define({
 const ownPolisFree = DomainRuleDef.define({
   name: 'ownPolisFree',
   label: 'У своего полиса ещё нет проекта',
-  description: 'Один полис — один проект, и закрытый проект полис занимает.',
+  description:
+    'Один полис — один проект, и закрытый проект полис занимает; не занимает закрытый тем, что полис сменил вид.',
   error: ProjectErrors.OWN_POLIS_BUSY,
   check: ({
     ownPolisId,
     others,
   }: OwnPolis & Pick<ProjectNameCtx, 'others'>) => {
-    const busy = others.find((project) => project.ownPolisId === ownPolisId);
+    const busy = others.find(
+      (project) =>
+        project.ownPolisId === ownPolisId && !project.isPastOf(ownPolisId),
+    );
     return ownPolisId !== undefined && busy
       ? ProjectErrors.OWN_POLIS_BUSY.err({ projectId: busy.uuid })
       : ok();
@@ -140,7 +144,7 @@ const insideClosed = DomainRuleDef.define({
 });
 
 /** Имя, которое хотят взять, и остальные проекты того же полиса. */
-export type ProjectNameCtx = {
+export type ProjectNameCtx = OwnPolis & {
   /** Нет — имя не меняют. */
   readonly name?: string;
   readonly others: readonly ReadonlyAr<ProjectAr>[];
@@ -150,10 +154,13 @@ const nameFree = DomainRuleDef.define({
   name: 'nameFree',
   label: 'Имя свободно в полисе',
   description:
-    'Имени нет и не было ни у одного другого проекта этого полиса, и у закрытого; регистр и лишние пробелы не в счёт. У проектов других полисов имя может быть таким же.',
+    'Имени нет и не было ни у одного другого проекта этого полиса, и у закрытого; регистр и лишние пробелы не в счёт. Своё прежнее дело, закрытое сменой вида того же полиса, не в счёт. У проектов других полисов имя может быть таким же.',
   error: ProjectErrors.NAME_TAKEN,
-  check: ({ name, others }: ProjectNameCtx) =>
-    name !== undefined && others.some((project) => project.hasHeldName(name))
+  check: ({ name, ownPolisId, others }: ProjectNameCtx) =>
+    name !== undefined &&
+    others.some(
+      (project) => project.hasHeldName(name) && !project.isPastOf(ownPolisId),
+    )
       ? ProjectErrors.NAME_TAKEN.err({ name })
       : ok(),
 });

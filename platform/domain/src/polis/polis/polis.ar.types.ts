@@ -43,11 +43,16 @@ export type OwnerAppDecision = {
   readonly basis: string;
 };
 
-/** Кем полис станет, почему и внутри кого стоит. */
+/** Кем полис станет, почему, внутри кого стоит и кто стоит прямо в нём. */
 export type KindDecision = {
   readonly kind: PolisKind;
   readonly basis: string;
   readonly parent: { takesInside(kind: PolisKind): boolean };
+  readonly inside: readonly {
+    readonly polisId: string;
+    readonly name: string;
+    readonly kind: PolisKind;
+  }[];
 };
 
 /** Исправление основания: номер записи, её слова сейчас и новые. */

@@ -4,7 +4,7 @@ import * as v from 'valibot';
 import { PolisArDef } from '../polis.ar';
 import { PolisErrors } from '../polis.errors';
 import { PolisEvents } from '../polis.events';
-import { NewPolisKind, PolisFields, PolisState } from '../polis.state';
+import { PolisFields, PolisKind, PolisState } from '../polis.state';
 
 /**
  * Внутренняя: вид меняют только вместе с делом, чей это полис. Право проверили
@@ -14,14 +14,14 @@ export const SetPolisKindUcDef = UseCaseDef.define({
   name: 'setPolisKind',
   label: 'Записать новый вид полиса',
   description:
-    'Меняет вид полиса: проекту — на подразделение или компанию, подразделению — на компанию. Место сверяет с родителем; люди, хозяин и всё, что внутри, не меняются. Автор записи — кто перевёл. Вид уже такой — успех без перемен: так повтор доводит начатое.',
+    'Меняет вид полиса: проекту — на подразделение или компанию, подразделению — на проект или компанию. Место сверяет с родителем, содержимое — с тем, что стоит прямо внутри; люди, хозяин и всё, что внутри, не меняются. Автор записи — кто перевёл. Вид уже такой — успех без перемен: так повтор доводит начатое.',
   type: 'command',
   aggregate: PolisArDef,
   callers: ['system'],
   policy: allowAll,
   input: actionInput({
     polisId: PolisState.entries.uuid,
-    kind: NewPolisKind,
+    kind: PolisKind,
     basis: PolisFields.basis,
   }),
   output: v.object({
@@ -32,6 +32,7 @@ export const SetPolisKindUcDef = UseCaseDef.define({
     PolisErrors.CLOSED,
     PolisErrors.KIND_FINAL,
     PolisErrors.PLACE_FORBIDDEN,
+    PolisErrors.INSIDE_FORBIDDEN,
   ],
   emits: [PolisEvents.kindChanged],
 });

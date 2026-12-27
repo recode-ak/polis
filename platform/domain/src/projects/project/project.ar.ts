@@ -228,6 +228,15 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   }
 
   /**
+   * Закрыто ли тем, что этот полис сменил вид. Он работает дальше и может снова
+   * стать проектом: такое дело не держит для него ни его самого, ни имён.
+   */
+  isPastOf(polisId: string | undefined): boolean {
+    const { ownPolisId, closed } = this.state;
+    return ownPolisId === polisId && closed?.became !== undefined;
+  }
+
+  /**
    * Новые имя, результат, заказчик и срок; в событие — только новое. Перенести
    * или снять срок — с причиной.
    */

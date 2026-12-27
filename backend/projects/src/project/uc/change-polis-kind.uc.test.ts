@@ -13,6 +13,7 @@ import {
   fromApp,
   LEADER,
   MARAT,
+  noText,
   OLEG,
   POLIS,
   PROJECT,
@@ -46,6 +47,7 @@ const change = (input: object = {}, by = MARAT) =>
     // Новый запрос каждый раз: на тот же самый платформа повторит ответ.
     fromApp(),
   );
+const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
 const settings = () =>
   stand.polis.received.filter(({ def }) => def === SetPolisKindUcDef);
 
@@ -159,11 +161,166 @@ describe('ChangePolisKindUc', () => {
     expect(settings()).toEqual([]);
   });
 
-  it('проектом не сделать, причина обязательна — INPUT_VALIDATION', async () => {
-    for (const wrong of [{ kind: 'project' }, { basis: ' ' }]) {
+  it('причина обязательна, вид — из трёх: INPUT_VALIDATION', async () => {
+    for (const wrong of [{ kind: 'цех' }, { basis: ' ' }]) {
       expectErr(await change(wrong), 'INPUT_VALIDATION');
     }
     expect(settings()).toEqual([]);
+  });
+});
+
+describe('ChangePolisKindUc: проектом', () => {
+  const result = 'Набор закончен';
+  const toProject = (input: object = {}, by = MARAT) =>
+    change({ kind: 'project', result, ...input }, by);
+  const department = (kind = 'department') =>
+    stand.team(VERA, kind, POLIS, { organizers: BOTH });
+  /** Прежнее дело того же полиса: закрыто сменой вида. */
+  const past = (name: string) =>
+    stand.seedOther({ name, ownPolisId: TEAM }, (p) =>
+      p.become('department', 'так', VERA, T0),
+    );
+  beforeEach(() => department());
+
+  it('у родителя — новое дело: имя и руководитель от полиса, результат назван', async () => {
+    const { projectId } = expectOk(await toProject()) as { projectId: string };
+
+    expect(settings().map(({ input }) => input)).toEqual([
+      { polisId: TEAM, kind: 'project', basis },
+    ]);
+    const made = stand.repo.restoredOrThrow(projectId).snapshot();
+    expect(made).toMatchObject({
+      ...{ polisId: POLIS, ownPolisId: TEAM, name: 'Команда', result },
+      ...{ state: 'open', stages: [], formerNames: [] },
+    });
+    for (const absent of ['managerId', 'acceptorId', 'customer', 'due']) {
+      expect(made[absent as 'due']).toBeUndefined();
+    }
+    const [record, ...rest] = stand.recorded();
+    expect(rest).toEqual([]);
+    expect(plain(record)).toEqual({
+      ...{ kind: 'created', no: 1, at: T1, by: MARAT },
+      ...{ name: 'Команда', result, managerId: LEADER },
+    });
+  });
+
+  it('результата нет или он не к месту — INPUT_VALIDATION, «Полис» не спрошен', async () => {
+    const absent = expectErr(
+      await change({ kind: 'project' }),
+      'INPUT_VALIDATION',
+    );
+    expect(absent.payload.issues).toEqual([
+      { path: 'result', message: 'Поле не заполнено' },
+    ]);
+    const empty = expectErr(
+      await toProject({ result: ' ' }),
+      'INPUT_VALIDATION',
+    );
+    expect(empty.payload.issues).toEqual([noText('result')]);
+    for (const kind of ['department', 'company']) {
+      const extra = expectErr(
+        await change({ kind, result }),
+        'INPUT_VALIDATION',
+      );
+      expect(extra.payload.issues).toEqual([
+        { path: 'result', message: 'Такого поля нет' },
+      ]);
+    }
+    expect(stand.polis.received).toEqual([]);
+  });
+
+  it.each([
+    ['открытого дела', () => stand.seedOther({ name: 'Команда' })],
+    [
+      'закрытого, и прежнее',
+      () =>
+        stand.seedOther(
+          { name: 'команда' },
+          (p) => p.changeDetails({ name: 'Иначе' }, VERA, T0),
+          (p) => p.stop('так', VERA, T0),
+        ),
+    ],
+    [
+      'прежнего дела другого полиса',
+      () =>
+        stand.seedOther(
+          { name: 'Команда', ownPolisId: testUuid('next-team') },
+          (p) => p.become('department', 'так', VERA, T0),
+        ),
+    ],
+  ])('имя %s — PROJECT_NAME_TAKEN, «Полис» не тронут', async (_, given) => {
+    given();
+    const { payload } = expectErr(await toProject(), 'PROJECT_NAME_TAKEN');
+    expect(payload).toEqual({ name: 'Команда' });
+    expect(settings()).toEqual([]);
+    stand.expectNothingWritten();
+  });
+
+  it('своё прежнее дело не мешает: оно закрыто, рядом новое', async () => {
+    const before = past('Команда').snapshot();
+    const { projectId } = expectOk(await toProject()) as { projectId: string };
+    expect(projectId).not.toBe(before.uuid);
+    expect(stand.repo.saved.map(({ uuid }) => uuid)).toEqual([projectId]);
+    expect(stand.repo.restoredOrThrow(before.uuid).snapshot()).toEqual(before);
+  });
+
+  it('полис занят делом, которое закрыли иначе, — PROJECT_OWN_POLIS_BUSY', async () => {
+    const other = stand.seedOther({ ownPolisId: TEAM }, (p) =>
+      p.stop('так', VERA, T0),
+    );
+    const res = await toProject();
+    const { payload } = expectErr(res, 'PROJECT_OWN_POLIS_BUSY');
+    expect(payload).toEqual({ projectId: other.uuid });
+    expect(settings()).toEqual([]);
+  });
+
+  it('уже проект: дела нет — заводит, есть открытое — POLIS_KIND_SAME', async () => {
+    department('project');
+    stand.polis.answer(SetPolisKindUcDef, () => ok({ changed: false }));
+    past('Команда');
+    const { projectId } = expectOk(await toProject()) as { projectId: string };
+    expect(stand.recorded()).toMatchObject([{ kind: 'created' }]);
+    stand.repo.seed(stand.repo.restoredOrThrow(projectId).snapshot());
+
+    expectErr(await toProject(), 'POLIS_KIND_SAME');
+    expect(stand.recorded()).toHaveLength(1);
+  });
+
+  it('смена вида оборвалась, дело ещё открыто — оно и остаётся, второго нет', async () => {
+    const deal = stand.seed('submitted', { ownPolisId: TEAM });
+    expect(expectOk(await toProject())).toEqual({ projectId: deal.uuid });
+    expect(settings()).toHaveLength(1);
+    stand.expectNothingWritten();
+  });
+
+  it.each([
+    PolisErrors.INSIDE_FORBIDDEN.err({ polises: [] }),
+    PolisErrors.CLOSED.err(),
+  ])('«Полис» отказал — дела нет: %#', async (refused) => {
+    stand.polis.answer(SetPolisKindUcDef, () => refused);
+    expect(await toProject()).toMatchObject({ error: refused.error });
+    stand.expectNothingWritten();
+  });
+
+  it('закрыт или компания — это важнее занятого имени', async () => {
+    stand.seedOther({ name: 'Команда' });
+    const closed = { at: T0, basis: 'Проект «Команда» выполнен' };
+    const own = { organizers: BOTH, closed };
+    stand.team(VERA, 'project', POLIS, own);
+    stand.polis.answer(SetPolisKindUcDef, () => PolisErrors.CLOSED.err());
+    expectErr(await toProject(), 'POLIS_CLOSED');
+
+    department('company');
+    stand.polis.answer(SetPolisKindUcDef, () => PolisErrors.KIND_FINAL.err());
+    expectErr(await toProject(), 'POLIS_KIND_FINAL');
+    stand.expectNothingWritten();
+  });
+
+  it('право и хозяин — раньше имени', async () => {
+    stand.seedOther({ name: 'Команда' });
+    expectErr(await toProject({}, VERA), 'ACCESS_DENIED');
+    stand.owners = { [TEAM]: 'open-school' };
+    expectErr(await toProject(), 'POLIS_OWNER_APP_OTHER');
   });
 });
 

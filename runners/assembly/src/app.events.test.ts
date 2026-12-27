@@ -280,6 +280,14 @@ describe('App: файл событий', () => {
       'polis.polis.kindChanged',
       'projects.project.stopped',
     ]);
+    const back = { ...above, kind: 'project', result: 'Сдано' };
+    const again = await added(async () =>
+      expectOk(await run(ProjectsModuleDef, 'changePolisKind', back)),
+    );
+    expect(again).toEqual([
+      'polis.polis.kindChanged',
+      'projects.project.created',
+    ]);
 
     const ends = ['stopProject', 'cancelProject'];
     const moves = ['transferProject', 'giveOwnPolis', 'changePolisKind'];

@@ -343,12 +343,12 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   }
 
   /**
-   * Новый вид: проект — подразделением или компанией, подразделение —
-   * компанией. Место сверяют с родителем; что стоит внутри, подходит и новому
-   * виду: он берёт не меньше прежнего.
+   * Новый вид: проект — подразделением или компанией, подразделение — проектом
+   * или компанией. Новому виду должны подходить и место, и то, что стоит прямо
+   * внутри, — закрытое тоже: оно остаётся там навсегда.
    */
   changeKind(
-    { kind, basis, parent }: KindDecision,
+    { kind, basis, parent, inside }: KindDecision,
     by: string,
     at: Timestamp,
   ): Result<
@@ -358,6 +358,7 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
       | typeof PolisErrors.KIND_SAME
       | typeof PolisErrors.KIND_FINAL
       | typeof PolisErrors.PLACE_FORBIDDEN
+      | typeof PolisErrors.INSIDE_FORBIDDEN
     >
   > {
     return this.changeOpen(at, (draft, emit) => {
@@ -365,6 +366,12 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
       if (was.polisKind === kind) return PolisErrors.KIND_SAME.err();
       if (was.polisKind === 'company') return PolisErrors.KIND_FINAL.err();
       if (!parent.takesInside(kind)) return PolisErrors.PLACE_FORBIDDEN.err();
+      const polises = inside
+        .filter((one) => !KINDS_INSIDE[kind].includes(one.kind))
+        .map(({ polisId, name }) => ({ polisId, name }));
+      if (polises.length > 0) {
+        return PolisErrors.INSIDE_FORBIDDEN.err({ polises });
+      }
       draft.kind = kind;
       const said = nextRecord(draft, by, at);
       emit(

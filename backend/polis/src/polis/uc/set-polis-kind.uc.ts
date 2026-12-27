@@ -14,7 +14,12 @@ import type { PolisDeps } from '../../polis.module';
 
 type Input = ParsedInputOf<typeof SetPolisKindUcDef>;
 
-type Loaded = { readonly polis: PolisAr; readonly parent: PolisAr };
+type Loaded = {
+  readonly polis: PolisAr;
+  readonly parent: PolisAr;
+  /** Кто стоит прямо в полисе. */
+  readonly inside: readonly PolisAr[];
+};
 
 export class SetPolisKindUc extends UseCaseFromDef<
   typeof SetPolisKindUcDef,
@@ -31,19 +36,21 @@ export class SetPolisKindUc extends UseCaseFromDef<
     const polis = byId(polisId);
     // Родитель есть всегда: без него «Проекты» отказали раньше.
     const parent = byId(polis?.parentId);
+    const inside = all.filter((one) => one.parentId === polisId);
     return polis && parent
-      ? ok({ polis, parent })
+      ? ok({ polis, parent, inside })
       : PolisErrors.NOT_FOUND.err({ polisId });
   }
 
   protected async execute(
     { kind, basis }: Input,
-    { polis, parent }: Loaded,
+    { polis, parent, inside }: Loaded,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
     const by = this.subject(caller).uuid;
-    const res = polis.changeKind({ kind, basis, parent }, by, this.now());
+    const place = { parent, inside: inside.map((one) => one.details()) };
+    const res = polis.changeKind({ kind, basis, ...place }, by, this.now());
     if (!res.ok) {
       const { error } = res;
       const isSame = error.code === 'POLIS_KIND_SAME';

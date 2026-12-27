@@ -170,6 +170,12 @@ const steps = (school: string): Step[] => {
       'POLIS_KIND_SAME',
     ],
     [
+      ANNA,
+      'projects.changePolisKind',
+      { polisId: CREW, kind: 'project', basis, result: 'Сдано' },
+      'POLIS_KIND_SAME',
+    ],
+    [
       VERA,
       'projects.completeProject',
       { projectId: DEAL, words: 'Прошли' },
@@ -251,6 +257,53 @@ describe.each([
       codes[path] ??= codeOf(await send(app, step));
     }
     expect(codes).toEqual(expected);
+  });
+});
+
+describe.each([
+  ['живой сервис', onService],
+  ['в памяти', inMemory],
+] as const)('%s: подразделение становится проектом', (_, open) => {
+  const result = 'Набор выпущен';
+  const change = (polisId: string, more: object): Step => [
+    ...([ANNA, 'projects.changePolisKind'] as const),
+    ...([{ polisId, basis: 'так вернее', ...more }, ''] as const),
+  ];
+
+  it('ответ называет новое дело; без результата и с подразделением внутри — отказ', async () => {
+    const { app, school } = await open();
+    const [office, inner] = [testUuid('office'), testUuid('inner')];
+    const found = { kind: 'department', leaderId: ANNA, basis: 'своё дело' };
+    for (const place of [
+      { polisId: office, parentId: school, name: 'Методисты' },
+      { polisId: inner, parentId: office, name: 'Приём' },
+    ]) {
+      const input = { ...found, ...place };
+      expectOk(await send(app, [ANNA, 'polis.foundPolis', input, '']));
+    }
+
+    const bare = await send(app, change(office, { kind: 'project' }));
+    expect(codeOf(bare)).toBe('INPUT_VALIDATION');
+    const blocked = await send(
+      app,
+      change(office, { kind: 'project', result }),
+    );
+    expect(blocked).toMatchObject({
+      error: {
+        code: 'POLIS_INSIDE_FORBIDDEN',
+        payload: { polises: [{ polisId: inner, name: 'Приём' }] },
+      },
+    });
+
+    const res = await send(app, change(inner, { kind: 'project', result }));
+    const { projectId } = expectOk(res) as { projectId: string };
+    const asked = { projectId };
+    const deal = await send(app, [ANNA, 'projects.getProject', asked, '']);
+    const own = { projectId, ownPolisId: inner, name: 'Приём', result };
+    expect(expectOk(deal)).toMatchObject({ ...own, state: 'open' });
+
+    const back = await send(app, change(inner, { kind: 'department' }));
+    expect(expectOk(back)).toEqual({});
   });
 });
 
