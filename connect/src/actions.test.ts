@@ -553,13 +553,14 @@ describe('действия приложения', () => {
     ['живой сервис', onService],
     ['в памяти', inMemory],
   ])(
-    '%s: зарегистрировать или закрыть компанию, назвать хозяина и спросить открытые проекты нельзя',
+    '%s: зарегистрировать или закрыть компанию, назвать хозяина, сменить вид мимо «Проектов» и спросить открытые проекты нельзя',
     async (_, open) => {
       const { app } = await open();
       for (const [module, uc, input] of [
         ['polis', 'registerPolis', { name: 'Чужая' }],
         ['polis', 'setOwnerApp', { ownerApp: 'u7-dev' }],
         ['polis', 'closePolis', { polisId: testUuid('polis'), basis }],
+        ['polis', 'setPolisKind', { kind: 'company', basis }],
         ['projects', 'listOpenProjects', {}],
       ] as const) {
         const res = await app.ask(module, uc, input, ANNA);
