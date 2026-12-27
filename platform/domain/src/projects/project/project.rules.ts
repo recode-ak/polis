@@ -11,7 +11,7 @@ export type ProjectIdCtx = {
   /** Нет — id даст сервер. */
   readonly projectId: string | undefined;
   readonly same: ReadonlyAr<ProjectAr> | undefined;
-  /** По id уже есть история: он может быть и у полиса. */
+  /** По id уже есть история: он может быть и у полиса, и у задачи. */
   readonly recorded: boolean;
 };
 
@@ -19,7 +19,7 @@ const idFree = DomainRuleDef.define({
   name: 'idFree',
   label: 'Id свободен',
   description:
-    'С названным id ещё нет ни проекта, ни полиса: история ищет по одному id.',
+    'С названным id ещё нет ни проекта, ни полиса, ни задачи: история ищет по одному id.',
   error: ProjectErrors.ID_TAKEN,
   check: ({ projectId, same, recorded }: ProjectIdCtx) =>
     projectId !== undefined && (same || recorded)

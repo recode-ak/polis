@@ -20,7 +20,7 @@ export const ProjectErrors = ErrorDef.define('PROJECT', {
     kind: 'conflict',
     label: 'Id занят',
     description:
-      'По этому id уже есть проект — своё заведение прошло раньше — или полис: тогда нужен другой id. Что там, скажет getProject. Нового проекта и записи не появилось.',
+      'По этому id уже есть проект — своё заведение прошло раньше — или по нему живёт полис или задача: тогда нужен другой id. Чей он, скажет getHistory: в ответе — object. Нового проекта и записи не появилось.',
     payload: v.object({ projectId: F.uuid('проекта') }),
   },
   OWN_POLIS_WRONG_PLACE: {
