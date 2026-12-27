@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'bun:test';
+import { beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { GetPolisUcDef } from '@polis/domain/polis/contract';
 import {
   type Caller,
@@ -92,7 +92,7 @@ describe('SyncAppTasksUc', () => {
     expect(stand.written().map(([key]) => key)).toEqual(['one', 'two']);
   });
 
-  it('негодные строки — в refused с кодом, остальные записаны; полис спрошен раз', async () => {
+  it('негодные строки — в refused с кодом, остальные записаны', async () => {
     stand.seedOther({ uuid: PROJECT, polisId: OTHER_POLIS });
     stand.shut.add(OTHER_POLIS);
     const res = expectOk(
@@ -119,10 +119,100 @@ describe('SyncAppTasksUc', () => {
       ],
     });
     expect(stand.written().map(([key]) => key)).toEqual(['good', 'fine']);
-    const asked = stand.polis.received.filter(
-      ({ def }) => def === GetPolisUcDef,
-    );
-    expect(asked).toHaveLength(5);
+  });
+
+  it('полис спрошен раз, сколько бы строк ни было; без перемен больше его не зовут', async () => {
+    for (const key of ['one', 'two']) seeded(key);
+    expect(expectOk(await sync([item('one'), item('two')]))).toEqual(done);
+    expect(stand.polis.received).toHaveLength(1);
+  });
+
+  it('полис закрыли, пока шла сверка, — негодна строка, а не вся сверка', async () => {
+    const own = [seeded('gone')];
+    // Свои задачи сверка читает после полисов: тут его и закрывают.
+    spyOn(stand.tasks, 'findOpenByApp').mockImplementationOnce(async () => {
+      stand.shut.add(POLIS);
+      return own;
+    });
+    expect(expectOk(await sync([item('new')]))).toEqual({
+      ...{ opened: 0, closed: 1 },
+      refused: [{ key: 'new', code: 'POLIS_CLOSED' }],
+    });
+  });
+
+  it('строка с целью — открыта в ней; переезд в «Текущие» помнит, откуда', async () => {
+    stand.seed();
+    const goal = { projectId: PROJECT, name: 'open-polis' };
+    const inGoal = item('new', { goalId: PROJECT });
+    expect(expectOk(await sync([inGoal]))).toEqual({ ...done, opened: 1 });
+    expect(stand.tasks.saved).toMatchObject([{ goalId: PROJECT }]);
+    expect(stand.ctx.published).toMatchObject([{ payload: { goal } }]);
+    const asked = stand.polis.received.length;
+    expect(expectOk(await sync([inGoal]))).toEqual(done);
+    // Всё так и было: полис спрошен раз, до открытия дело не дошло.
+    expect(stand.polis.received).toHaveLength(asked + 1);
+
+    expect(expectOk(await sync([item('new')]))).toEqual(done);
+    expect(stand.tasks.saved).toHaveLength(2);
+    expect(stand.tasks.saved[1]?.goalId).toBeUndefined();
+    expect(stand.ctx.published[1]).toMatchObject({
+      name: 'projects.task.appChanged',
+      payload: { goal: null, was: { goal } },
+    });
+  });
+
+  it('цель — проект или закрыта: строка в refused', async () => {
+    const [own, shut] = [testUuid('own-project'), testUuid('shut-goal')];
+    stand.seedOther({ uuid: own, ownPolisId: TEAM });
+    stand.seedOther({ uuid: shut }, (goal) => goal.stop('Так', LEADER, T0));
+    const items = [
+      item('own', { goalId: own }),
+      item('shut', { goalId: shut }),
+    ];
+    expect(expectOk(await sync(items))).toEqual({
+      ...done,
+      refused: [
+        { key: 'own', code: 'PROJECT_HAS_OWN_POLIS' },
+        { key: 'shut', code: 'PROJECT_CLOSED' },
+      ],
+    });
+    stand.expectNothingWritten();
+  });
+
+  it('перемен нет, а цель уже не годится, — строка в refused, задача цела', async () => {
+    const [own, shut] = [testUuid('own-project'), testUuid('shut-goal')];
+    stand.seedOther({ uuid: own, ownPolisId: TEAM });
+    stand.seedOther({ uuid: shut }, (goal) => goal.stop('Так', LEADER, T0));
+    seeded('own', { goal: { projectId: own, name: 'Проект' } });
+    seeded('shut', { goal: { projectId: shut, name: 'Цель' } });
+    const items = [
+      item('own', { goalId: own }),
+      item('shut', { goalId: shut }),
+    ];
+    expect(expectOk(await sync(items))).toEqual({
+      ...done,
+      refused: [
+        { key: 'own', code: 'PROJECT_HAS_OWN_POLIS' },
+        { key: 'shut', code: 'PROJECT_CLOSED' },
+      ],
+    });
+    stand.expectNothingWritten();
+  });
+
+  it('у каждой записи сразу её событие: обрыв оставит без истории не больше одной', async () => {
+    for (const key of ['renamed', 'gone', 'lost']) seeded(key);
+    const { outbox } = stand.ctx.app;
+    const lag: number[] = [];
+    let told = 0;
+    const put = outbox.put.bind(outbox);
+    spyOn(outbox, 'put').mockImplementation(async (events) => {
+      told += events.length;
+      lag.push(stand.tasks.saved.length - told);
+      await put(events);
+    });
+    const renamed = item('renamed', { text: 'Новое название' });
+    expectOk(await sync([item('new'), item('more'), renamed]));
+    expect(lag).toEqual([0, 0, 0, 0, 0]);
   });
 
   it('строка негодна, а её задача открыта — задача остаётся как была', async () => {
@@ -170,14 +260,21 @@ describe('SyncAppTasksUc', () => {
     ]);
   });
 
-  it('ключ повторён, людей нет — INPUT_VALIDATION, ничего не записано', async () => {
+  it('ключ повторён, строка негодна по форме — INPUT_VALIDATION с её местом, ничего не записано', async () => {
     seeded('gone');
     const twice = expectErr(
       await sync([item('a'), item('b'), item('a', { personIds: [VERA] })]),
       'INPUT_VALIDATION',
     );
     expect(JSON.stringify(twice.payload)).toContain('Ключ повторён');
-    expectErr(await sync([item('a', { personIds: [] })]), 'INPUT_VALIDATION');
+    const bad = [
+      ...[item('a'), item('b', { personIds: [] })],
+      item('c', { text: 'я'.repeat(501) }),
+    ];
+    const { issues } = expectErr(await sync(bad), 'INPUT_VALIDATION').payload;
+    expect(issues.map(({ path }) => path)).toEqual([
+      ...['items.1.personIds', 'items.2.text'],
+    ]);
     stand.expectNothingWritten();
   });
 

@@ -65,16 +65,16 @@
 
 ### Без человека
 
-Своё правило — «30 дней без занятий» — хозяин записывает от себя, с вызывающим своей задачи, `SystemCaller`, за которым никого нет. Открыто три операции: `addParticipant`, `endParticipation`, `setOutcome`.
+Своё правило — «30 дней без занятий» — хозяин записывает от себя, с вызывающим своей задачи, `SystemCaller`, за которым никого нет. О людях полиса открыто три операции: `addParticipant`, `endParticipation`, `setOutcome`. Ещё три — о задачах, которые приложение открывает людям само: `openAppTask`, `closeAppTask`, `syncAppTasks`; причины у них нет, а правила — в описаниях самих операций, `open-polis/projects`.
 
 ```ts
 const end = { polisId, personId, periodId, basis: '30 дней без занятий' };
 const res = await this.call(EndParticipationUcDef, end, caller, trace); // caller — от реакции или задачи
 ```
 
-- **Причина обязательна** у всех трёх: без неё `addParticipant` и `setOutcome` ответят `POLIS_BASIS_REQUIRED`, `endParticipation` — `INPUT_VALIDATION`, ничего не записано. Не нужна только [перенесённому](./connect-past.md).
+- **Причина обязательна** у первых трёх: без неё `addParticipant` и `setOutcome` ответят `POLIS_BASIS_REQUIRED`, `endParticipation` — `INPUT_VALIDATION`, ничего не записано. Не нужна только [перенесённому](./connect-past.md).
 - **Автор — приложение:** `app` вместо `by` у записи истории и у `outcome` в `getParticipants`. Такую причину никто не исправит, `correctBasis` — только автору-человеку: пиши её сразу верно.
-- **Не хозяину, полису без хозяина и любой другой операции, и с задачами, — `ACCESS_DENIED`.** Гость за операцией — тоже он: приложением он не станет.
+- **Не хозяину, полису без хозяина и любой другой операции, и с поручениями, — `ACCESS_DENIED`.** Свою задачу приложение закроет и после смены хозяина. Гость за операцией — тоже он: приложением он не станет.
 
 ## Войти из родителя
 

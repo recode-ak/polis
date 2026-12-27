@@ -19,6 +19,8 @@ import {
 import type { ProjectsDeps } from '../../projects.module';
 import { checkNamed, checkOwner, sayAppTask } from '../app-task';
 import { goalsOf, type TaskGoals } from '../task-view';
+import { CloseAppTaskUc } from './close-app-task.uc';
+import { OpenAppTaskUc } from './open-app-task.uc';
 
 type Input = ParsedInputOf<typeof SyncAppTasksUcDef>;
 type Item = Input['items'][number];
@@ -72,8 +74,13 @@ export class SyncAppTasksUc extends UseCaseFromDef<
   Identified,
   Fetched
 > {
+  private readonly open: OpenAppTaskUc;
+  private readonly close: CloseAppTaskUc;
+
   constructor(deps: ProjectsDeps, module: typeof ProjectsModuleDef) {
     super(SyncAppTasksUcDef, deps, module);
+    this.open = new OpenAppTaskUc(deps, module);
+    this.close = new CloseAppTaskUc(deps, module);
   }
 
   protected async load(
@@ -117,15 +124,17 @@ export class SyncAppTasksUc extends UseCaseFromDef<
   }
 
   /**
-   * Записи идут по очереди, и сорваться может любая: повтор увидит, что уже
-   * сделано, и доведёт остальное.
+   * Каждую перемену записывает своя операция — вместе с её событием: обрыв
+   * посередине оставит без истории не больше одной задачи, а повтор доведёт
+   * остальное. Своих записей у сверки нет.
    */
   protected async execute(
     { kind, items }: Input,
     { own, ownGoals, ...places }: Loaded & Fetched,
-    uow: UnitOfWork,
+    _uow: UnitOfWork,
+    caller: Caller<Identified>,
+    trace: Trace,
   ) {
-    const { taskRepo } = this.resolve;
     const now = this.now();
     const byKey = new Map(own.map((task) => [task.app?.key, task]));
     const refused: { key: string; code: string }[] = [];
@@ -143,15 +152,37 @@ export class SyncAppTasksUc extends UseCaseFromDef<
       const task = { kind, ...said, goal };
       const res = sayAppTask(task, { current, wasGoal }, places.app, now);
       if (!res.ok) return res;
-      if (res.value.changed) uow.register(res.value.changed, taskRepo);
-      if (!current) opened += 1;
+      if (!res.value.changed) continue;
+      const written = await this.open.handle({ kind, ...item }, caller, trace);
+      if (written.ok) {
+        if (!current) opened += 1;
+        continue;
+      }
+      // Место меняли, пока сверка шла: негодна строка, а не вся сверка.
+      const { error } = written;
+      switch (error.code) {
+        case 'ACCESS_DENIED':
+        case 'POLIS_NOT_FOUND':
+        case 'POLIS_CLOSED':
+        case 'PROJECT_NOT_FOUND':
+        case 'PROJECT_HAS_OWN_POLIS':
+        case 'PROJECT_CLOSED':
+        case 'TASK_GOAL_ELSEWHERE':
+          refused.push({ key: item.key, code: error.code });
+          break;
+        default:
+          return err(error);
+      }
     }
     const named = new Set(items.map(({ key }) => key));
-    const gone = own.filter(({ app }) => app && !named.has(app.key));
-    for (const task of gone) {
-      const res = task.close('cancelled', now);
-      if (res.ok) uow.register(task, taskRepo);
+    let closed = 0;
+    for (const { app } of own) {
+      if (!app || named.has(app.key)) continue;
+      const over = { kind, key: app.key, outcome: 'cancelled' } as const;
+      const res = await this.close.handle(over, caller, trace);
+      if (!res.ok) return res;
+      if (res.value.closed) closed += 1;
     }
-    return ok({ opened, closed: gone.length, refused });
+    return ok({ opened, closed, refused });
   }
 }
