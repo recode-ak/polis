@@ -64,6 +64,31 @@ describe('ListPersonTasksUc', () => {
     expect((await list()).map(({ goal }) => goal)).toEqual([undefined, goal]);
   });
 
+  it('ждущая, где он в силе, — вместе со своей; отличает state', async () => {
+    const personIds = [OLEG, VERA];
+    stand.seedTask({ at: T1 });
+    stand.seedTask({ uuid: OLDER, personIds });
+    expect((await list()).map(({ taskId, state }) => [taskId, state])).toEqual([
+      [OLDER, 'waiting'],
+      [TASK, 'active'],
+    ]);
+    expect((await list(VERA)).map(({ taskId }) => taskId)).toEqual([OLDER]);
+  });
+
+  it('взял сам — его, давняя — первая; взял другой или отказался — её нет', async () => {
+    const personIds = [OLEG, VERA];
+    stand.seedTask({ at: T0 + 1 });
+    const older = { uuid: OLDER, personIds };
+    stand.seedTask(older, (task) => task.take(OLEG, T1));
+    const mine = [OLDER, TASK];
+    expect((await list()).map(({ taskId }) => taskId)).toEqual(mine);
+    expect(await list(VERA)).toEqual([]);
+
+    stand.seedTask(older, (task) => task.decline('Нет', OLEG, T1));
+    expect((await list()).map(({ taskId }) => taskId)).toEqual([TASK]);
+    expect(await list(VERA)).toMatchObject([{ state: 'waiting' }]);
+  });
+
   it('закрытых и чужих нет; незнакомый человек — пусто', async () => {
     stand.seedTask({}, (task) => task.complete(OLEG, T1));
     // Олег поставил, но делает не он.

@@ -41,6 +41,12 @@ const create = (
     trace,
   );
 
+/** Кого назвали — как есть: `VALID` называет исполнителя. */
+const toList = (named: object) => {
+  const { assigneeId: _, ...content } = VALID;
+  return uc.handle({ ...content, ...named } as never, as(VERA), TEST_TRACE);
+};
+
 describe('CreateTaskUc', () => {
   it('рядовой член ставит задачу члену: она открыта, в истории — одна запись', async () => {
     const said = { taskId: TASK, due: '2026-12-01' };
@@ -49,7 +55,7 @@ describe('CreateTaskUc', () => {
     expect(stand.tasks.restoredOrThrow(TASK).details()).toEqual({
       ...{ taskId: TASK, polisId: POLIS, text: 'Позвонить', due: said.due },
       ...{ authorId: VERA, state: 'active', since: T1 },
-      ...{ closed: undefined, goalId: undefined },
+      ...{ closed: undefined, goalId: undefined, people: undefined },
       assignee: { personId: OLEG, how: 'assigned', at: T1 },
     });
     expect(stand.ctx.published).toMatchObject([
@@ -87,6 +93,44 @@ describe('CreateTaskUc', () => {
       const res = await create(VERA, { assigneeId });
       const { payload } = expectErr(res, 'TASK_PERSON_NOT_HERE');
       expect(payload).toEqual({ personId: assigneeId });
+    }
+    stand.expectNothingWritten();
+  });
+
+  it('списку: ждёт, в истории — весь список; повторы схлопнуты', async () => {
+    const personIds = [OLEG, GULNARA, OLEG];
+    const { taskId } = expectOk(await toList({ personIds }));
+    const { state, assignee, people } = stand.tasks
+      .restoredOrThrow(taskId)
+      .details();
+    expect({ state, assignee, people }).toEqual({
+      ...{ state: 'waiting', assignee: undefined },
+      people: [{ personId: OLEG }, { personId: GULNARA }],
+    });
+    expect(stand.ctx.published).toMatchObject([
+      { payload: { personIds: [OLEG, GULNARA] } },
+    ]);
+    expectOk(await toList({ personIds: [VERA] }));
+  });
+
+  it('в списке кого-то нет — первый из них, ничего не записано', async () => {
+    const res = await toList({ personIds: [OLEG, ALIEN, testUuid('x')] });
+    const { payload } = expectErr(res, 'TASK_PERSON_NOT_HERE');
+    expect(payload).toEqual({ personId: ALIEN });
+    stand.expectNothingWritten();
+  });
+
+  it('оба способа, ни одного и пустой список — отказ ввода', async () => {
+    const wrong = [
+      { assigneeId: OLEG, personIds: [OLEG] },
+      {},
+      { personIds: [] },
+      { personIds: ['x'] },
+    ];
+    for (const said of wrong) {
+      const res = await toList(said);
+      const { issues } = expectErr(res, 'INPUT_VALIDATION').payload;
+      expect(issues.length).toBeGreaterThan(0);
     }
     stand.expectNothingWritten();
   });

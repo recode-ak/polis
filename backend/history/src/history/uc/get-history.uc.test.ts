@@ -236,6 +236,7 @@ const PROJECT: Record<keyof typeof ProjectEvents, Case> = {
 };
 
 const goal = { projectId: ID, name: 'Сайт' };
+const DUE = '2027-03-01';
 const TASK: Record<keyof typeof TaskEvents, Case> = {
   created: {
     stored: {
@@ -247,9 +248,26 @@ const TASK: Record<keyof typeof TaskEvents, Case> = {
       assignee: oleg,
     },
   },
+  taken: { stored: {} },
   moved: { stored: { goal: null, was: { goal } } },
+  assigned: {
+    stored: {
+      ...{ ...why, assigneeId: OLEG },
+      was: { assigneeId: VERA, personIds: [VERA, OLEG] },
+    },
+    shown: {
+      ...{ ...whyShown, assignee: oleg },
+      was: { assignee: vera, people: [vera, oleg] },
+    },
+  },
+  changed: {
+    stored: { text: 'Написать', due: null, was: { text: 'А', due: DUE } },
+  },
   completed: { stored: {} },
-  declined: { stored: why, shown: whyShown },
+  declined: {
+    stored: { ...why, waits: true },
+    shown: { ...whyShown, waits: true },
+  },
   cancelled: { stored: why, shown: whyShown },
 };
 
@@ -300,6 +318,40 @@ describe('GetHistoryUc', () => {
       records = [{ object: 'project', ...head, by: LEADER, ...stored }];
       expect(await answer()).toStrictEqual({
         object: 'project',
+        records: [{ ...head, by: leader, ...shown }],
+      });
+    },
+  );
+
+  it.each([
+    [
+      'created',
+      { polisId: ID, text: 'А', personIds: [VERA, OLEG] },
+      { polisId: ID, text: 'А', people: [vera, oleg] },
+    ],
+    ['declined', why, whyShown],
+    [
+      'assigned',
+      { ...why, personIds: [VERA, OLEG], was: { assigneeId: OLEG } },
+      { ...whyShown, people: [vera, oleg], was: { assignee: oleg } },
+    ],
+    [
+      'assigned',
+      { ...why, assigneeId: OLEG, was: { personIds: [VERA] } },
+      { ...whyShown, assignee: oleg, was: { people: [vera] } },
+    ],
+    [
+      'changed',
+      { text: 'Б', was: { text: 'А' } },
+      { text: 'Б', was: { text: 'А' } },
+    ],
+  ] as const)(
+    'задача, %s: чего в записи нет, того нет и в ответе',
+    async (kind, stored, shown) => {
+      const head = { kind, no: 7, at: T1 };
+      records = [{ object: 'task', ...head, by: LEADER, ...stored }];
+      expect(await answer()).toStrictEqual({
+        object: 'task',
         records: [{ ...head, by: leader, ...shown }],
       });
     },

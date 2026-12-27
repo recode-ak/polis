@@ -10,7 +10,7 @@ const summary = {
   taskId: testUuid('task'),
   polis: { polisId: testUuid('polis'), name: 'u7-dev' },
   text: 'Позвонить в типографию',
-  ...{ state: 'waiting', since: 0 },
+  ...{ state: 'postponed', since: 0 },
 };
 const person = { personId: testUuid('vera') };
 const assignee = { person, how: 'drawn', at: 0, left: false };

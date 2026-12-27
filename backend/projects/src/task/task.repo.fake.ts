@@ -15,9 +15,9 @@ export class TaskRepoFake
   }
 
   findById = async (uuid: string) => this.restored(uuid);
-  findOpenByAssignee = async (personId: string) =>
-    this.where(({ assignee }) => assignee.personId === personId)
-      .filter((task) => task.isOpen)
+  findOpenByPerson = async (personId: string) =>
+    this.where(() => true)
+      .filter((task) => task.doerIds.includes(personId))
       .toSorted(byDay);
   findByPolis = async (polisId: string) =>
     this.where((task) => task.polisId === polisId).toSorted(byDay);

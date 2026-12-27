@@ -16,7 +16,7 @@ const was = <E extends v.ObjectEntries>(entries: E) =>
 /** Поля события, где лежит uuid человека: в ответе вместо них — человек. */
 const PEOPLE = [
   ...(['by', 'personId', 'previousLeaderId'] as const),
-  ...(['managerId', 'acceptorId', 'assigneeId'] as const),
+  ...(['managerId', 'acceptorId', 'assigneeId', 'personIds'] as const),
 ] as const;
 type PeopleField = (typeof PEOPLE)[number];
 
@@ -217,8 +217,35 @@ const taskReason = wordsVo(
 /** Записи задачи. */
 const TaskRecordVo = v.variant('kind', [
   record('created', TaskEvents.created, {
-    assignee: person('Кого назначили исполнителем'),
+    assignee: ifSaid(
+      PersonVo,
+      'Кого назначили исполнителем; нет — назван список',
+    ),
+    people: ifSaid(
+      v.array(PersonVo),
+      'Список, из которого берут; нет — назначен исполнитель',
+    ),
   }),
+  record('taken', TaskEvents.taken, {}),
+  record('assigned', TaskEvents.assigned, {
+    assignee: ifSaid(
+      PersonVo,
+      'Кого назначили исполнителем; нет — назван список',
+    ),
+    people: ifSaid(
+      v.array(PersonVo),
+      'Новый список, из которого берут; нет — назначен исполнитель',
+    ),
+    reason: taskReason,
+    was: was({
+      assignee: ifSaid(PersonVo, 'Кто делал; нет — никто не взял'),
+      people: ifSaid(
+        v.array(PersonVo),
+        'Кто из прежнего списка не отказался; нет — списка не было',
+      ),
+    }),
+  }),
+  record('changed', TaskEvents.changed, {}),
   record('moved', TaskEvents.moved, {}),
   record('completed', TaskEvents.completed, {}),
   record('declined', TaskEvents.declined, { reason: taskReason }),

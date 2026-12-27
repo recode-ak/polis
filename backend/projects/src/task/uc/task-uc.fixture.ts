@@ -32,6 +32,8 @@ type Seed = {
   readonly due?: string;
   readonly authorId?: string;
   readonly assigneeId?: string;
+  /** Список вместо исполнителя: задача ждёт, кто возьмёт. */
+  readonly personIds?: readonly string[];
   readonly at?: number;
 };
 
@@ -78,11 +80,12 @@ export class TaskUcStand extends ProjectUcStand {
     );
   }
 
-  /** Задача Веры, делает её Олег; `acts` — что с ней успели сделать. */
+  /** Задача Веры, делает её Олег, если не назван список; `acts` — что с ней успели сделать. */
   seedTask(input: Seed = {}, ...acts: readonly Act[]): TaskAr {
     const { authorId = VERA, at = T0, ...said } = input;
     const content = {
-      ...{ uuid: TASK, polisId: POLIS, assigneeId: OLEG },
+      ...{ uuid: TASK, polisId: POLIS },
+      ...(!said.personIds && { assigneeId: OLEG }),
       text: 'Позвонить в типографию',
       ...said,
     };

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
+import type { TaskAr } from '@polis/domain/projects';
 import type { Trace } from 'dmg-core/app';
 import { expectErr, expectOk, TEST_TRACE } from 'dmg-core/testing';
 import {
@@ -82,6 +83,48 @@ describe('DeclineTaskUc', () => {
     expect(payload).toEqual({ state: 'declined' });
     expect(stand.stored()).toEqual(before);
     expect(stand.ctx.published).toHaveLength(1);
+  });
+
+  it('из списка: ждёт остальных; последний закрыл', async () => {
+    stand.seedTask({ personIds: [OLEG, GULNARA] });
+    expectOk(await decline());
+    expect(stand.stored().state).toBe('waiting');
+    expectErr(await decline(), 'TASK_ALREADY_DECLINED');
+    expectOk(await decline(GULNARA));
+    expect(stand.stored().state).toBe('declined');
+    expect(stand.ctx.published).toMatchObject([
+      { payload: { no: 2, by: OLEG, reason, waits: true } },
+      { payload: { no: 3, by: GULNARA, reason } },
+    ]);
+    expect(stand.ctx.published[1]?.payload).not.toHaveProperty('waits');
+  });
+
+  it('взял другой — TASK_TAKEN; ни автор, ни организатор из списка не выйдут', async () => {
+    const personIds = [OLEG, GULNARA];
+    stand.seedTask({ personIds }, (task) => task.take(GULNARA, T1));
+    const { payload } = expectErr(await decline(), 'TASK_TAKEN');
+    expect(payload).toEqual({ assigneeId: GULNARA });
+    for (const by of [VERA, LEADER]) {
+      expectErr(await decline(by), 'ACCESS_DENIED');
+    }
+    stand.expectNothingWritten();
+  });
+
+  it('порядок: закрыта, уже отказался, взял другой', async () => {
+    const personIds = [OLEG, GULNARA];
+    const past = [
+      (task: TaskAr) => task.decline(reason, OLEG, T1),
+      (task: TaskAr) => task.take(GULNARA, T1),
+    ];
+    stand.seedTask({ personIds }, ...past);
+    stand.owners = { [POLIS]: 'u7-dev' };
+    const other = fromApp('open-school');
+    expectErr(await decline(OLEG, {}, other), 'POLIS_OWNER_APP_OTHER');
+    const own = fromApp('u7-dev');
+    expectErr(await decline(OLEG, {}, own), 'TASK_ALREADY_DECLINED');
+    stand.seedTask({ personIds }, ...past, (t) => t.complete(GULNARA, T1));
+    expectErr(await decline(OLEG, {}, own), 'TASK_CLOSED');
+    stand.expectNothingWritten();
   });
 
   it('нет задачи; чужое приложение', async () => {

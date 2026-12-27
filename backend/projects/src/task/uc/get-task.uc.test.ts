@@ -55,6 +55,61 @@ describe('GetTaskUc', () => {
     });
   });
 
+  it('ждёт: список, кто здесь, а кто отказался; исполнителя нет', async () => {
+    const personIds = [OLEG, GULNARA];
+    stand.seedTask({ personIds }, (task) => task.decline('Нет', OLEG, T1));
+    const gulnara = { personId: GULNARA, name: 'Гульнара' };
+    const task = expectOk(await get());
+    expect(task.assignee).toBeUndefined();
+    expect(task).toMatchObject({ state: 'waiting', vacant: false });
+    expect(task.people).toEqual([
+      { person: oleg, left: false, declinedAt: T1 },
+      { person: gulnara, left: false },
+    ]);
+  });
+
+  it('назначенная без списка — people нет', async () => {
+    stand.seedTask();
+    expect(JSON.stringify(expectOk(await get()))).not.toContain('people');
+  });
+
+  it('в силе только ушедший — ждёт и vacant: отказавшийся не в счёт', async () => {
+    const personIds = [OLEG, GULNARA];
+    stand.seedTask({ personIds }, (task) => task.decline('Нет', OLEG, T1));
+    stand.gone(GULNARA);
+    expect(expectOk(await get())).toMatchObject({
+      ...{ state: 'waiting', vacant: true },
+      people: [{ left: false }, { left: true }],
+    });
+  });
+
+  it('один из списка здесь — не vacant', async () => {
+    stand.seedTask({ personIds: [OLEG, GULNARA] });
+    stand.gone(GULNARA);
+    expect(expectOk(await get()).vacant).toBe(false);
+  });
+
+  it('взявший ушёл — vacant, хоть в списке кто-то и есть', async () => {
+    const personIds = [OLEG, GULNARA];
+    stand.seedTask({ personIds }, (task) => task.take(GULNARA, T1));
+    expect(expectOk(await get())).toMatchObject({
+      ...{ state: 'active', vacant: false, since: T0 },
+      assignee: { how: 'taken', at: T1 },
+    });
+    stand.gone(GULNARA);
+    expect(expectOk(await get())).toMatchObject({
+      ...{ state: 'active', vacant: true, assignee: { left: true } },
+    });
+  });
+
+  it('выполнили не беря — ни исполнителя, ни места; список остался', async () => {
+    stand.seedTask({ personIds: [OLEG] }, (task) => task.complete(MARAT, T1));
+    const task = expectOk(await get());
+    expect(task.assignee).toBeUndefined();
+    expect(task).toMatchObject({ state: 'done', vacant: false });
+    expect(task.people).toEqual([{ person: oleg, left: false }]);
+  });
+
   it('в цели: какая — с нынешним именем; в «Текущих» поля нет', async () => {
     stand.seed();
     stand.seedTask({ goal: { projectId: PROJECT, name: 'Прежнее имя' } });

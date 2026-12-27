@@ -27,22 +27,18 @@ const company = (...members: string[]) =>
 const here = { periods: [{ gone: { at: 1 } }, {}] };
 const gone = { periods: [{ gone: { at: 1 } }] };
 
+const CONTENT = {
+  uuid: testUuid('task'),
+  polisId: testUuid('polis'),
+  text: 'Позвонить',
+};
+
 /** Задача Анны, её делает Вера. */
-const task = expectOk(
-  TaskAr.create(
-    {
-      uuid: testUuid('task'),
-      polisId: testUuid('polis'),
-      text: 'Позвонить',
-      assigneeId: VERA,
-    },
-    ANNA,
-    0,
-  ),
-);
+const task = expectOk(TaskAr.create({ ...CONTENT, assigneeId: VERA }, ANNA, 0));
 
 const { canCancel, canComplete, canCreate, canDecline, canMove } =
   TaskPolicy.rules;
+const { canAssign, canChange, canTake } = TaskPolicy.rules;
 
 /** Кому из названных можно. */
 const who = (check: (uuid: string) => object) =>
@@ -85,6 +81,58 @@ describe('TaskPolicy: исполнитель', () => {
   );
 });
 
+describe('TaskPolicy: список', () => {
+  const OLEG = testUuid('oleg');
+  const ALL = [LEADER, MARAT, ANNA, VERA, OLEG, ALIEN];
+  const person = { personId: OLEG };
+  const waiting = () =>
+    expectOk(TaskAr.create({ ...CONTENT, personIds: [VERA, OLEG] }, ANNA, 0));
+  /** Кому можно взять, отказаться и выполнить; Олег — участник полиса. */
+  const rights = (row: TaskAr, polis = company(ANNA, VERA, ALIEN)) => {
+    const people = new PolisPeople(polis, [{ person, ...here }]);
+    const ctx = { task: row, company: polis, people };
+    return [canTake, canDecline, canComplete].map((rule) =>
+      ALL.filter((uuid) =>
+        Bun.deepEquals(rule.evaluate({ uuid }, ctx), allowed),
+      ),
+    );
+  };
+
+  it('ждёт: берут и отказываются названные, выполняет только организатор', () => {
+    const named = [VERA, OLEG];
+    expect(rights(waiting())).toEqual([named, named, [LEADER, MARAT]]);
+  });
+
+  it('отказавшийся остаётся названным: ему ответят, что случилось', () => {
+    const row = waiting();
+    expectOk(row.decline('Некогда', VERA, 1));
+    expect(rights(row).slice(0, 2)).toEqual([
+      [VERA, OLEG],
+      [VERA, OLEG],
+    ]);
+  });
+
+  it('взял — выполняет и он, опоздавший — нет', () => {
+    const row = waiting();
+    expectOk(row.take(OLEG, 1));
+    expect(rights(row)[2]).toEqual([LEADER, MARAT, OLEG]);
+  });
+
+  it('вышедший из полиса не берёт и не отказывается', () => {
+    const [take, decline] = rights(waiting(), company(ANNA));
+    expect([take, decline]).toEqual([[OLEG], [OLEG]]);
+  });
+
+  it('назначенный без списка: взять может звать только он', () => {
+    expect(rights(task)[0]).toEqual([VERA]);
+    const polis = company(ANNA);
+    const ctx = { task, company: polis, people: new PolisPeople(polis, []) };
+    expect(canTake.evaluate({ uuid: LEADER }, ctx)).toMatchObject({
+      ...{ allowed: false, rule: 'canTake' },
+    });
+  });
+});
+
 describe('TaskPolicy.canCancel', () => {
   it('автор — член: он и любой организатор, исполнитель — нет', () => {
     const ctx = { task, company: company(ANNA, VERA) };
@@ -125,5 +173,24 @@ describe('TaskPolicy.canMove', () => {
       LEADER,
       MARAT,
     ]);
+  });
+});
+
+describe.each([
+  ['canAssign', canAssign],
+  ['canChange', canChange],
+])('TaskPolicy.%s', (rule, can) => {
+  it('автор — член и любой организатор; исполнитель и прочие члены — нет', () => {
+    const ctx = { task, company: company(ANNA, VERA, ALIEN) };
+    const able = who((uuid) => can.evaluate({ uuid }, ctx));
+    expect(able).toEqual([LEADER, MARAT, ANNA]);
+    expect(can.evaluate({ uuid: VERA }, ctx)).toMatchObject({
+      ...{ allowed: false, rule },
+    });
+  });
+
+  it('автор вышел: только организаторы', () => {
+    const ctx = { task, company: company(VERA) };
+    expect(who((uuid) => can.evaluate({ uuid }, ctx))).toEqual([LEADER, MARAT]);
   });
 });

@@ -65,6 +65,29 @@ describe('CompleteTaskUc', () => {
     stand.expectNothingWritten();
   });
 
+  it('ждущую отмечает организатор, не беря: исполнителя нет; из списка — нельзя', async () => {
+    stand.seedTask({ personIds: [OLEG, GULNARA] });
+    for (const by of [OLEG, GULNARA, VERA]) {
+      expectErr(await complete(by), 'ACCESS_DENIED');
+    }
+    stand.expectNothingWritten();
+    expectOk(await complete(MARAT));
+    const { state, assignee, closed } = stand.tasks
+      .restoredOrThrow(TASK)
+      .details();
+    expect({ state, assignee, closed }).toEqual({
+      ...{ state: 'done', assignee: undefined },
+      closed: { by: MARAT, at: T1 },
+    });
+  });
+
+  it('взявший из списка выполняет', async () => {
+    const personIds = [OLEG, GULNARA];
+    stand.seedTask({ personIds }, (task) => task.take(GULNARA, T1));
+    expectErr(await complete(OLEG), 'ACCESS_DENIED');
+    expectOk(await complete(GULNARA));
+  });
+
   it('исполнитель ушёл, член он был или участник, — ACCESS_DENIED; организатору можно', async () => {
     stand.seedTask();
     stand.members(LEADER, VERA);

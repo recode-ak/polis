@@ -36,9 +36,9 @@ export class TaskJsonRepo
     return (await this.rows()).map(TaskAr.restore);
   }
 
-  async findOpenByAssignee(personId: string): Promise<TaskAr[]> {
-    return (await this.byDay()).filter(
-      (task) => task.isOpen && task.isAssignedTo(personId),
+  async findOpenByPerson(personId: string): Promise<TaskAr[]> {
+    return (await this.byDay()).filter((task) =>
+      task.doerIds.includes(personId),
     );
   }
 

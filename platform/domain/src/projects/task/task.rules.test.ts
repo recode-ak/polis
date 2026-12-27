@@ -55,10 +55,20 @@ describe('TaskRules.assigneeIsHere', () => {
   it('член — можно, посторонний — TASK_PERSON_NOT_HERE', () => {
     const vera = { person: { personId: VERA }, since: 0, voice: false };
     const people = new PolisPeople(new Company({ members: [vera] }), []);
-    expectOk(assigneeIsHere.check({ assigneeId: VERA, people }));
-    const res = assigneeIsHere.check({ assigneeId: OLEG, people });
+    expectOk(assigneeIsHere.check({ named: [VERA], people }));
+    const res = assigneeIsHere.check({ named: [OLEG], people });
     const { payload } = expectErr(res, 'TASK_PERSON_NOT_HERE');
     expect(payload).toEqual({ personId: OLEG });
+  });
+
+  it('в списке — первый, кого нет; никого не названо — молчит', () => {
+    const vera = { person: { personId: VERA }, since: 0, voice: false };
+    const people = new PolisPeople(new Company({ members: [vera] }), []);
+    const named = [VERA, OLEG, testUuid('stranger')];
+    const res = assigneeIsHere.check({ named, people });
+    const { payload } = expectErr(res, 'TASK_PERSON_NOT_HERE');
+    expect(payload).toEqual({ personId: OLEG });
+    expectOk(assigneeIsHere.check({ named: [], people }));
   });
 });
 

@@ -107,6 +107,16 @@ describe('ListTasksUc', () => {
     ]);
   });
 
+  it('ждущая — со списком, и имена в нём', async () => {
+    stand.seedTask({ uuid: FAR, personIds: [OLEG, GULNARA], at: T0 + 4 });
+    const waiting = (await list()).at(-1);
+    expect(waiting).toMatchObject({ state: 'waiting', vacant: false });
+    expect(waiting?.people).toEqual([
+      { person: { personId: OLEG, name: 'Олег' }, left: false },
+      { person: { personId: GULNARA, name: 'Гульнара' }, left: false },
+    ]);
+  });
+
   it('цель передали: закрытая задача — по прежнему полису, с её именем', async () => {
     const team = { polis: { polisId: OTHER_POLIS, name: 'gis-expert' } };
     const acceptors = new Acceptors(new Company({ members: [] }), []);

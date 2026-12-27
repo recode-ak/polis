@@ -122,11 +122,21 @@ export {
 export { TaskErrors } from './task/task.errors';
 /** Кто: «История». Зачем: записи задачи — это её события. */
 export { TaskEvents } from './task/task.events';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: поручить задачу другим. */
+export {
+  AssignTaskUcDef,
+  ExternalAssignTaskUcDef,
+} from './task/uc/assign-task.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: отменить задачу. */
 export {
   CancelTaskUcDef,
   ExternalCancelTaskUcDef,
 } from './task/uc/cancel-task.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: исправить задачу. */
+export {
+  ChangeTaskUcDef,
+  ExternalChangeTaskUcDef,
+} from './task/uc/change-task.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: выполнить задачу. */
 export {
   CompleteTaskUcDef,
@@ -162,3 +172,8 @@ export {
   ExternalMoveTaskUcDef,
   MoveTaskUcDef,
 } from './task/uc/move-task.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: взять задачу из списка. */
+export {
+  ExternalTakeTaskUcDef,
+  TakeTaskUcDef,
+} from './task/uc/take-task.uc';

@@ -13,7 +13,14 @@ export const TaskFields = {
       'Срок, день в виде ГГГГ-ММ-ДД, можно и прошедший; нет — не назван',
     ),
   ),
+  newDue: v.pipe(
+    v.optional(v.nullable(F.day('Срок'))),
+    v.description(
+      'Новый срок, день в виде ГГГГ-ММ-ДД; null — снять срок; нет — прежний',
+    ),
+  ),
   assigneeId: F.uuid('исполнителя'),
+  personIds: v.array(F.uuid('человека из списка')),
   reason: TextFields.block('Причина'),
 };
 
@@ -23,10 +30,41 @@ export const TaskInputFields = {
   reason: TextLimits.block(TaskFields.reason),
 };
 
+/** Кому поручить — на входе: одно из двух, это сверяет `onlyOneWay`. */
+export const TaskPeopleInput = {
+  assigneeId: v.pipe(
+    v.optional(TaskFields.assigneeId),
+    v.description('Кого назначить исполнителем; нет — назван personIds'),
+  ),
+  personIds: v.pipe(
+    v.optional(
+      v.pipe(
+        TaskFields.personIds,
+        v.minLength(1, 'Нужен хотя бы один человек'),
+      ),
+    ),
+    v.description(
+      'Список вместо исполнителя: задача ждёт, кто из них возьмёт; повторы и порядок ничего не значат; нет — назван assigneeId',
+    ),
+  ),
+};
+
+type PeopleInput = {
+  readonly assigneeId?: string | undefined;
+  readonly personIds?: readonly string[] | undefined;
+};
+
+/** Проверка входа целиком: назван исполнитель или список, но не оба. */
+export const onlyOneWay = <T extends PeopleInput>() =>
+  v.check<T, string>(
+    ({ assigneeId, personIds }) => !assigneeId !== !personIds,
+    'Нужно одно из двух: assigneeId — назначить этого человека; personIds — ждать, кто из списка возьмёт',
+  );
+
 /** Открыта ли задача и чем закончена. */
 const TaskStanding = F.picklist(
-  ['active', 'done', 'declined', 'cancelled'],
-  'Состояние задачи: у исполнителя, выполнена, исполнитель отказался, отменена',
+  ['waiting', 'active', 'done', 'declined', 'cancelled'],
+  'Состояние задачи: ждёт, кто возьмёт, у исполнителя, выполнена, отказались все, кому поручали, отменена',
 );
 
 /** Схема строгая: незнакомое поле останавливает чтение, а не стирается. */
@@ -41,15 +79,33 @@ export const TaskState = v.strictObject({
   due: TaskFields.due,
   authorId: F.uuid('того, кто поставил'),
   assignee: v.pipe(
-    v.strictObject({
-      personId: TaskFields.assigneeId,
-      how: F.picklist(
-        ['assigned', 'taken'],
-        'Как стал исполнителем: назначен или взял сам',
+    v.optional(
+      v.strictObject({
+        personId: TaskFields.assigneeId,
+        how: F.picklist(
+          ['assigned', 'taken'],
+          'Как стал исполнителем: назначен или взял сам',
+        ),
+        at: F.timestamp('когда стал исполнителем'),
+      }),
+    ),
+    v.description('Исполнитель; остаётся и у закрытой; нет — никто не взял'),
+  ),
+  people: v.pipe(
+    v.optional(
+      v.array(
+        v.strictObject({
+          personId: F.uuid('человека из списка'),
+          declinedAt: v.pipe(
+            v.optional(F.timestamp('отказа')),
+            v.description('Когда отказался; нет — в силе'),
+          ),
+        }),
       ),
-      at: F.timestamp('когда стал исполнителем'),
-    }),
-    v.description('Исполнитель; остаётся и у закрытой'),
+    ),
+    v.description(
+      'Список, кому предложили; остаётся у взятой и у закрытой; нет — назначили без списка',
+    ),
   ),
   state: TaskStanding,
   closed: v.pipe(
@@ -75,6 +131,6 @@ export type TaskState = v.InferOutput<typeof TaskState>;
 export const TaskStateText = v.pipe(
   v.string(),
   v.description(
-    'Состояние: active — у исполнителя, done — выполнена, declined — исполнитель отказался, cancelled — отменена; могут появиться новые',
+    'Состояние: waiting — ждёт, кто возьмёт из списка, active — у исполнителя, done — выполнена, declined — отказались все, кому поручали, cancelled — отменена; могут появиться новые',
   ),
 );

@@ -69,6 +69,18 @@ describe.each(ACTIONS)('цель, %s', (uc, input) => {
     expect([left.polisId, left.goalId]).toEqual([POLIS, PROJECT]);
   });
 
+  it('ждущая, которую никто не взял, держит так же', async () => {
+    const task = stand.seedTask({ goal: GOAL, personIds: [OLEG, VERA] });
+    await expectHeld(uc, input, [named]);
+
+    expectOk(task.decline(reason, OLEG, T0));
+    stand.tasks.seed(task.snapshot());
+    await expectHeld(uc, input, [named]);
+    expectOk(task.decline(reason, VERA, T0));
+    stand.tasks.seed(task.snapshot());
+    expectOk(await act(uc, input));
+  });
+
   it('задачу убрали в «Текущие» — можно', async () => {
     const task = stand.seedTask({ goal: GOAL });
     expectOk(task.move({ goal: null, was: GOAL }, VERA, T0));

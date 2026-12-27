@@ -31,7 +31,7 @@ export class ListPersonTasksUc extends UseCaseFromDef<
   }
 
   protected async load({ personId }: Input) {
-    const tasks = await this.resolve.taskRepo.findOpenByAssignee(personId);
+    const tasks = await this.resolve.taskRepo.findOpenByPerson(personId);
     return ok({ tasks });
   }
 

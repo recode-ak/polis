@@ -85,13 +85,38 @@ const ofProject = (records: RecordsOf<'project'>, names: PeopleNames) =>
     }
   });
 
+/** Люди задачи: исполнитель или список; чего запись не говорит, того и нет. */
+const taskPeople = (
+  said: {
+    readonly assigneeId?: string | undefined;
+    readonly personIds?: readonly string[] | undefined;
+  },
+  names: PeopleNames,
+) => ({
+  ...(said.assigneeId && { assignee: names.person(said.assigneeId) }),
+  ...(said.personIds && {
+    people: said.personIds.map((id) => names.person(id)),
+  }),
+});
+
 /** Записи задачи — так же. */
 const ofTask = (records: RecordsOf<'task'>, names: PeopleNames) =>
   records.map((record) => {
     const by = authorOf(record, names);
-    if (record.kind !== 'created') return { ...record, by };
-    const { assigneeId, ...created } = record;
-    return { ...created, by, assignee: names.person(assigneeId) };
+    switch (record.kind) {
+      case 'created': {
+        const { assigneeId, personIds, ...created } = record;
+        const people = taskPeople({ assigneeId, personIds }, names);
+        return { ...created, by, ...people };
+      }
+      case 'assigned': {
+        const { assigneeId, personIds, was, ...assigned } = record;
+        const people = taskPeople({ assigneeId, personIds }, names);
+        return { ...assigned, by, ...people, was: taskPeople(was, names) };
+      }
+      default:
+        return { ...record, by };
+    }
   });
 
 export class GetHistoryUc extends UseCaseFromDef<

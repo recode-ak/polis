@@ -20,12 +20,12 @@ import {
 } from 'dmg-core/app';
 import { senderOf } from '../../project/project-access';
 import type { ProjectsDeps } from '../../projects.module';
-import type { TaskAccess } from '../task-access';
+import { namedIn, type TaskAccess } from '../task-access';
 
 type Input = ParsedInputOf<typeof CreateTaskUcDef>;
 type Loaded = Omit<TaskAccess, 'task'>;
 
-/** Контекст правил: свободен ли id, годится ли цель и здесь ли исполнитель. */
+/** Контекст правил: свободен ли id, годится ли цель и здесь ли названные. */
 type Fetched = {
   readonly taskId: string | undefined;
   readonly same: TaskAr | undefined;
@@ -33,7 +33,7 @@ type Fetched = {
   readonly recorded: boolean;
   readonly polisId: string;
   readonly goal: ProjectAr | undefined;
-  readonly assigneeId: string;
+  readonly named: readonly string[];
   readonly people: PolisPeople;
 };
 
@@ -61,7 +61,7 @@ export class CreateTaskUc extends UseCaseFromDef<
   }
 
   protected override async fetch(
-    { taskId, polisId, goalId, assigneeId }: Input,
+    { taskId, polisId, goalId, ...said }: Input,
     { company }: Loaded,
     caller: Caller<Identified>,
     trace: Trace,
@@ -79,12 +79,12 @@ export class CreateTaskUc extends UseCaseFromDef<
     const people = new PolisPeople(company, res.value.participants);
     return ok({
       ...{ taskId, same, recorded: past.length > 0 },
-      ...{ polisId, goal, assigneeId, people },
+      ...{ polisId, goal, named: namedIn(said), people },
     });
   }
 
   protected async execute(
-    { taskId, polisId, text, due, assigneeId }: Input,
+    { taskId, polisId, text, due, assigneeId, personIds }: Input,
     { goal }: Loaded & Fetched,
     uow: UnitOfWork,
     caller: Caller<Identified>,
@@ -92,7 +92,7 @@ export class CreateTaskUc extends UseCaseFromDef<
     const created = TaskAr.create(
       {
         uuid: taskId ?? crypto.randomUUID(),
-        ...{ polisId, text, assigneeId },
+        ...{ polisId, text, assigneeId, personIds },
         ...(due && { due }),
         ...(goal && { goal: { projectId: goal.uuid, name: goal.name } }),
       },

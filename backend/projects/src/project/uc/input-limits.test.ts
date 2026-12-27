@@ -57,6 +57,8 @@ const TEXTS: Readonly<Record<string, number>> = {
   'returnStage.saidBy': LINE,
   'correctWords.text': BLOCK,
   'createTask.text': LINE,
+  'changeTask.text': LINE,
+  'assignTask.reason': BLOCK,
   'declineTask.reason': BLOCK,
   'cancelTask.reason': BLOCK,
 };

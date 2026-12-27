@@ -19,22 +19,25 @@ export const HistoryArDef = AggregateDef.define({
   errors: HistoryErrors,
 });
 
-/** О ком запись, кроме автора; у смены руководителя и принимающего — оба. */
+/** О ком запись; у смены руководителя, принимающего и людей задачи — и прежние. */
 function peopleOf(record: StoredRecord): string[] {
   const people: (string | null | undefined)[] = [];
   if ('personId' in record) people.push(record.personId);
   if ('previousLeaderId' in record) people.push(record.previousLeaderId);
   if ('managerId' in record) people.push(record.managerId);
   if ('assigneeId' in record) people.push(record.assigneeId);
-  if (record.kind === 'managerAssigned' || record.kind === 'ownPolisGiven') {
-    people.push(record.was.managerId);
+  if ('personIds' in record) people.push(...(record.personIds ?? []));
+  if ('acceptorId' in record) people.push(record.acceptorId);
+  if ('was' in record) {
+    const { was } = record;
+    if ('managerId' in was) people.push(was.managerId);
+    if ('acceptorId' in was) people.push(was.acceptorId);
+    if ('assigneeId' in was) people.push(was.assigneeId);
+    if ('personIds' in was) people.push(...(was.personIds ?? []));
   }
-  if (
-    record.kind === 'acceptorAssigned' ||
-    record.kind === 'changed' ||
-    record.kind === 'ownPolisGiven'
-  ) {
-    people.push(record.acceptorId, record.was.acceptorId);
+  // Взял и отказался сам: о ком запись, говорит её автор.
+  if (record.kind === 'taken' || record.kind === 'declined') {
+    people.push(record.by);
   }
   return people.filter((id) => typeof id === 'string');
 }

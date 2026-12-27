@@ -185,6 +185,7 @@ const DONE = testUuid('task-done');
 const DECLINED = testUuid('task-declined');
 const CANCELLED = testUuid('task-cancelled');
 const MOVED = testUuid('task-moved');
+const LISTED = testUuid('task-listed');
 const errands = (polisId: string, goalId: string): Step[] => [
   ...[DONE, DECLINED, CANCELLED].map(
     (taskId): Step => [
@@ -203,6 +204,16 @@ const errands = (polisId: string, goalId: string): Step[] => [
   ],
   [BORIS, 'projects.moveTask', { taskId: MOVED, goalId: null }],
   [BORIS, 'projects.moveTask', { taskId: MOVED, goalId }],
+  [
+    ANNA,
+    'projects.createTask',
+    { taskId: LISTED, polisId, text: 'Вывеска', personIds: [BORIS, VERA] },
+  ],
+  [BORIS, 'projects.takeTask', { taskId: LISTED }],
+  [BORIS, 'projects.declineTask', { taskId: LISTED, reason }],
+  [ANNA, 'projects.changeTask', { taskId: LISTED, due: DUE }],
+  [ANNA, 'projects.assignTask', { taskId: LISTED, assigneeId: BORIS, reason }],
+  [BORIS, 'projects.completeTask', { taskId: LISTED }],
 ];
 
 /** Кто записал: имя, а не uuid, — так расхождение видно сразу. */
@@ -414,7 +425,19 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
       { taskId: DONE, state: 'done' },
       { taskId: DECLINED, closed: { reason: { text: reason } } },
       { taskId: CANCELLED, state: 'cancelled' },
+      { taskId: LISTED, state: 'done', due: DUE },
       { taskId: MOVED, goal: shop, assignee: { left: true } },
+    ]);
+    const boris = { personId: BORIS, name: 'Борис' };
+    const both = [boris, { personId: VERA, name: 'Вера' }];
+    const listing = expectOk(await app.history(LISTED)).records;
+    expect(listing).toMatchObject([
+      { kind: 'created', people: both },
+      { kind: 'taken', by: boris },
+      { kind: 'declined', by: boris, waits: true },
+      { kind: 'changed', due: DUE, was: { due: null } },
+      { kind: 'assigned', assignee: boris, was: { people: [both[1]] } },
+      { kind: 'completed', by: boris },
     ]);
     const errand = await app.ask(
       ...(['projects', 'getTask', { taskId: DECLINED }, ANNA] as const),

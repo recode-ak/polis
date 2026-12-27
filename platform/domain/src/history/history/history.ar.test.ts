@@ -8,6 +8,7 @@ import { HistoryAr } from './history.ar';
 const LEADER = testUuid('nurbolat');
 const VERA = testUuid('vera');
 const OLEG = testUuid('oleg');
+const ANNA = testUuid('anna');
 const ID = testUuid('object');
 const day = (date: number) => Date.UTC(2027, 0, date);
 
@@ -175,6 +176,40 @@ describe('HistoryAr.list: отборы', () => {
     expect(task.list().records[1]).toMatchObject({
       reason: { text: 'не нужно', at: day(2) },
     });
+  });
+
+  it('задача: названные, новые и прежние; взял и отказался — автор записи', () => {
+    const was = { assigneeId: OLEG, personIds: [OLEG, VERA] };
+    const why = { reason: 'так' };
+    const task = historyOf('task', [
+      [
+        'created',
+        1,
+        LEADER,
+        { polisId: ID, text: 'Позвонить', personIds: [VERA, OLEG] },
+      ],
+      ['taken', 2, OLEG, {}],
+      ['assigned', 3, LEADER, { ...why, personIds: [ANNA], was }],
+      ['declined', 4, ANNA, { ...why, waits: true }],
+      ['assigned', 5, OLEG, { ...why, assigneeId: VERA, was: {} }],
+      ['changed', 6, VERA, { text: 'Написать', was: { text: 'Позвонить' } }],
+      ['completed', 7, VERA, {}],
+    ]);
+    expect(numbers(task, { personId: VERA })).toEqual([1, 3, 5]);
+    expect(numbers(task, { personId: OLEG })).toEqual([1, 2, 3]);
+    expect(numbers(task, { personId: ANNA })).toEqual([3, 4]);
+    expect(numbers(task, { personId: LEADER })).toEqual([]);
+    const all = new Set([LEADER, VERA, OLEG, ANNA]);
+    expect(new Set(task.peopleIds())).toEqual(all);
+  });
+
+  it('прежний исполнитель назван и там, где списка не было', () => {
+    const said = { personIds: [VERA], reason: 'так' };
+    const task = historyOf('task', [
+      ['assigned', 1, LEADER, { ...said, was: { assigneeId: OLEG } }],
+    ]);
+    expect(numbers(task, { personId: OLEG })).toEqual([1]);
+    expect(task.peopleIds()).toContain(OLEG);
   });
 
   it('с мига — и сама запись этого мига, с её номером', () => {

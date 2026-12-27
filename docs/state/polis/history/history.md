@@ -53,4 +53,4 @@
 | `updatedAt` | integer | да | Время изменения |
 | `version` | integer | нет | Версия сущности (оптимистичная блокировка) |
 | `object` | "task" | да | Чья история |
-| `records` | object \| object \| object \| object \| object[] (поля — в Def, отпечаток 0f16) | да | Записи по порядку |
+| `records` | object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток 303f) | да | Записи по порядку |

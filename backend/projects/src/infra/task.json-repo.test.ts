@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test';
 import { TaskAr, type TaskArDef } from '@polis/domain/projects';
-import type { StateOf } from 'dmg-core';
+import { ok, type StateOf } from 'dmg-core';
 import { expectOk, RepoContract, testUuid, useTempDir } from 'dmg-core/testing';
 import type { TaskRepo } from '../task/task.repo';
 import { TaskRepoFake } from '../task/task.repo.fake';
@@ -35,6 +35,19 @@ const done = (uuid: string) => {
   return task;
 };
 
+/** Задача списку, Вере и Олегу, и что с ней успели сделать. */
+const listed = (
+  uuid: string,
+  at = T0,
+  act: (task: TaskAr) => ReturnType<TaskAr['take']> = () => ok(),
+) => {
+  const content = { uuid, polisId: POLIS, text: 'Позвонить' };
+  const personIds = [VERA, OLEG];
+  const task = expectOk(TaskAr.create({ ...content, personIds }, VERA, at));
+  expectOk(act(task));
+  return task;
+};
+
 new RepoContract<TaskAr, StateOf<typeof TaskArDef>, TaskRepo>({
   name: 'TaskJsonRepo',
   real: (path) => new TaskJsonRepo(path),
@@ -43,14 +56,25 @@ new RepoContract<TaskAr, StateOf<typeof TaskArDef>, TaskRepo>({
   restore: TaskAr.restore,
   queries: [
     {
-      name: 'findOpenByAssignee: открытые этого человека, давние первыми',
+      name: 'findOpenByPerson: открытые этого человека, давние первыми',
       rows: [
         create(U1, T0 + 1),
         create(U2),
         create(U3, T0, VERA),
         done(U4),
       ].map((task) => task.snapshot()),
-      ask: (repo) => repo.findOpenByAssignee(OLEG),
+      ask: (repo) => repo.findOpenByPerson(OLEG),
+      expect: [U2, U1],
+    },
+    {
+      name: 'findOpenByPerson: ждущие, где он в силе, и взятая им, а не другим',
+      rows: [
+        listed(U1, T0 + 2),
+        listed(U2, T0 + 1, (task) => task.take(OLEG, T0 + 3)),
+        listed(U3, T0, (task) => task.take(VERA, T0)),
+        listed(U4, T0, (task) => task.decline('Нет', OLEG, T0)),
+      ].map((task) => task.snapshot()),
+      ask: (repo) => repo.findOpenByPerson(OLEG),
       expect: [U2, U1],
     },
     {
@@ -86,10 +110,22 @@ it('цель возвращается той же', async () => {
   expect((await repo.findById(U1))?.goalId).toBe(GOAL.projectId);
 });
 
+it('список и кто отказался возвращаются теми же', async () => {
+  const path = dir().file('projects.task.json');
+  const task = listed(U1, T0, (row) => row.decline('Нет', VERA, T0));
+  await new TaskJsonRepo(path).save(task);
+  const row = (await new TaskJsonRepo(path).findById(U1))?.snapshot();
+  expect(row?.people).toEqual([
+    { personId: VERA, declinedAt: T0 },
+    { personId: OLEG },
+  ]);
+  expect(row?.state).toBe('waiting');
+});
+
 it('файла нет — задач нет', async () => {
   const repo = new TaskJsonRepo(dir().file('нет.json'));
   expect(await repo.findById(U1)).toBeUndefined();
-  expect(await repo.findOpenByAssignee(OLEG)).toEqual([]);
+  expect(await repo.findOpenByPerson(OLEG)).toEqual([]);
   expect(await repo.findByPolis(POLIS)).toEqual([]);
   expect(await repo.findAll()).toEqual([]);
 });
@@ -104,7 +140,7 @@ it('findAll — и закрытые, и чужие: по ним выкатка �
 
 it('в памяти: сначала пусто, записанное находится', async () => {
   const repo = new TaskMemoryRepo();
-  expect(await repo.findOpenByAssignee(OLEG)).toEqual([]);
+  expect(await repo.findOpenByPerson(OLEG)).toEqual([]);
   await repo.save(create(U1));
   expect((await repo.findById(U1))?.uuid).toBe(U1);
 });

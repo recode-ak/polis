@@ -8,6 +8,7 @@ import {
   type Result,
   type Timestamp,
 } from 'dmg-core';
+import { renewal } from '../renewal';
 import { TaskErrors } from './task.errors';
 import { TaskEvents } from './task.events';
 import { TaskState } from './task.state';
@@ -16,7 +17,7 @@ export const TaskArDef = AggregateDef.define({
   name: 'task',
   label: 'Задача',
   description:
-    'Поручение человеку в «Текущих» полиса или в его цели: что сделать, к какому дню, кто поставил, кто делает и чем кончилось. Каждая перемена — ещё и событие: из них — история. Закрытая не открывается, задачи не удаляются.',
+    'Поручение человеку в «Текущих» полиса или в его цели: что сделать, к какому дню, кто поставил, кто делает или из кого ждут, кто возьмёт, и чем кончилось. Каждая перемена — ещё и событие: из них — история. Закрытая не открывается, задачи не удаляются.',
   state: TaskState,
   events: TaskEvents,
   errors: TaskErrors,
@@ -24,19 +25,41 @@ export const TaskArDef = AggregateDef.define({
 
 type TaskEvent = EventsOf<typeof TaskArDef>;
 type ClosedError = ErrorOf<typeof TaskErrors.CLOSED>;
+type SameError = ErrorOf<typeof TaskErrors.NOTHING_CHANGED>;
+/** Задача уже не для него: сам отказался или её делают. */
+type LateError =
+  | ErrorOf<typeof TaskErrors.ALREADY_DECLINED>
+  | ErrorOf<typeof TaskErrors.TAKEN>;
 
 /** Цель: в задаче остаётся id, в записи истории — и имя на тот день. */
 export type TaskGoal = { readonly projectId: string; readonly name: string };
 
+/**
+ * Кого называют: `assigneeId` — назначают; иначе — список `personIds`, из него
+ * берут сами. Что названо одно из двух, сверил вход операции.
+ */
+export type NamedPeople = {
+  readonly assigneeId?: string;
+  readonly personIds?: readonly string[];
+};
+
 /** Вход постановки задачи. */
-export type CreateTask = {
+export type CreateTask = NamedPeople & {
   readonly uuid: string;
   readonly polisId: string;
   /** Нет — в «Текущие». */
   readonly goal?: TaskGoal;
   readonly text: string;
   readonly due?: string;
-  readonly assigneeId: string;
+};
+
+/** Новые люди вместо прежних. */
+export type AssignTask = NamedPeople & { readonly reason: string };
+
+/** Правка: `due: null` — снять срок. */
+export type ChangeTask = {
+  readonly text?: string;
+  readonly due?: string | null;
 };
 
 /** Куда перемещают и где лежит сейчас; `null` — «Текущие». */
@@ -45,17 +68,63 @@ export type MoveTask = {
   readonly was: TaskGoal | null;
 };
 
+type OpenState = 'waiting' | 'active';
+const isOpenState = (state: TaskState['state']): state is OpenState =>
+  state === 'waiting' || state === 'active';
+
+const openOf = ({ state }: TaskState): Result<void, ClosedError> =>
+  isOpenState(state) ? ok() : TaskErrors.CLOSED.err({ state });
+
+/** Кого назвали — для записи; повторы в списке схлопнуты. */
+const saidPeople = ({ assigneeId, personIds = [] }: NamedPeople) =>
+  assigneeId === undefined
+    ? { personIds: [...new Set(personIds)] }
+    : { assigneeId };
+
+/** Те же люди в самой задаче: назначенный делает, список ждёт. */
+const standing = (
+  { assigneeId, personIds }: ReturnType<typeof saidPeople>,
+  at: Timestamp,
+): Pick<TaskState, 'state' | 'assignee' | 'people'> =>
+  assigneeId === undefined
+    ? { state: 'waiting', people: personIds?.map((personId) => ({ personId })) }
+    : {
+        state: 'active',
+        assignee: { personId: assigneeId, how: 'assigned', at },
+      };
+
+/** Кто из списка не отказался. Ушёл ли он из полиса, задача не знает. */
+const inForce = ({ people = [] }: Pick<TaskState, 'people'>): string[] =>
+  people
+    .filter(({ declinedAt }) => declinedAt === undefined)
+    .map(({ personId }) => personId);
+
+/** Открыта, и сам он от неё ещё не отказался. */
+const pendingFor = (
+  draft: TaskState,
+  by: string,
+): Result<void, ClosedError | ErrorOf<typeof TaskErrors.ALREADY_DECLINED>> => {
+  const open = openOf(draft);
+  if (!open.ok) return open;
+  const said = draft.people?.find(({ personId }) => personId === by);
+  return said?.declinedAt === undefined
+    ? ok()
+    : TaskErrors.ALREADY_DECLINED.err();
+};
+
+const isSameSet = (one: readonly string[], other: readonly string[]) =>
+  one.length === other.length && one.every((id) => other.includes(id));
+
 /** Закрыть открытую; возвращает номер, время и автора записи об этом. */
 const closeAs = (
   draft: TaskState,
-  state: Exclude<TaskState['state'], 'active'>,
+  state: Exclude<TaskState['state'], OpenState>,
   by: string,
   at: Timestamp,
   reason?: string,
 ): Result<ReturnType<typeof nextRecord>, ClosedError> => {
-  if (draft.state !== 'active') {
-    return TaskErrors.CLOSED.err({ state: draft.state });
-  }
+  const open = openOf(draft);
+  if (!open.ok) return open;
   const said = nextRecord(draft, by, at);
   draft.state = state;
   draft.closed = { record: said.no, by, at, ...(reason && { reason }) };
@@ -81,24 +150,24 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
   }
 
   static create(
-    { uuid, assigneeId, goal, ...content }: CreateTask,
+    { uuid, assigneeId, personIds, goal, ...content }: CreateTask,
     by: string,
     at: Timestamp,
   ): Result<TaskAr, never> {
+    const named = saidPeople({ assigneeId, personIds });
     const state: TaskState = {
       ...TaskAr.newState(uuid, at),
       ...content,
       ...(goal && { goalId: goal.projectId }),
       authorId: by,
-      assignee: { personId: assigneeId, how: 'assigned', at },
-      state: 'active',
+      ...standing(named, at),
       lastRecord: 0,
     };
     const created = {
       ...nextRecord(state, by, at),
       ...content,
       ...(goal && { goal }),
-      assigneeId,
+      ...named,
     };
     return ok(new TaskAr(state, [TaskEvents.created.make(created)]));
   }
@@ -126,11 +195,30 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
   }
 
   get isOpen(): boolean {
-    return this.state.state === 'active';
+    return isOpenState(this.state.state);
   }
 
   isAssignedTo(personId: string): boolean {
-    return this.state.assignee.personId === personId;
+    return this.state.assignee?.personId === personId;
+  }
+
+  /** Исполнитель или любой в списке, и тот, кто уже отказался. */
+  isNamed(personId: string): boolean {
+    const { people = [] } = this.state;
+    return (
+      this.isAssignedTo(personId) ||
+      people.some((person) => person.personId === personId)
+    );
+  }
+
+  /**
+   * Кому её делать: исполнитель, а пока ждёт — все, кто не отказался; у закрытой
+   * — никто. В полисе ли они ещё, задача не знает.
+   */
+  get doerIds(): readonly string[] {
+    const { state, assignee } = this.state;
+    if (state === 'waiting') return inForce(this.state);
+    return state === 'active' && assignee ? [assignee.personId] : [];
   }
 
   /** В цель того же полиса или в «Текущие»; люди и срок прежние. */
@@ -138,17 +226,85 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
     { goal, was }: MoveTask,
     by: string,
     at: Timestamp,
-  ): Result<void, ClosedError | ErrorOf<typeof TaskErrors.NOTHING_CHANGED>> {
+  ): Result<void, ClosedError | SameError> {
     return this.change(at, (draft, emit) => {
-      if (draft.state !== 'active') {
-        return TaskErrors.CLOSED.err({ state: draft.state });
-      }
+      const open = openOf(draft);
+      if (!open.ok) return open;
       if (draft.goalId === goal?.projectId) {
         return TaskErrors.NOTHING_CHANGED.err();
       }
       draft.goalId = goal?.projectId;
       const said = nextRecord(draft, by, at);
       emit(TaskEvents.moved.make({ ...said, goal, was: { goal: was } }));
+      return ok();
+    });
+  }
+
+  /** Что сделать и срок; в событие — только новое. */
+  changeDetails(
+    said: ChangeTask,
+    by: string,
+    at: Timestamp,
+  ): Result<void, ClosedError | SameError> {
+    return this.change(at, (draft, emit) => {
+      const open = openOf(draft);
+      if (!open.ok) return open;
+      const { text, due = null } = draft;
+      const news = renewal<Required<ChangeTask>>(said, { text, due });
+      if (!news) return TaskErrors.NOTHING_CHANGED.err();
+      const { changed, was } = news;
+      if (changed.text !== undefined) draft.text = changed.text;
+      if (changed.due !== undefined) draft.due = changed.due ?? undefined;
+      const record = nextRecord(draft, by, at);
+      emit(TaskEvents.changed.make({ ...record, ...changed, was }));
+      return ok();
+    });
+  }
+
+  /** Человек из списка взял; назван ли он в задаче — в праве. */
+  take(by: string, at: Timestamp): Result<void, ClosedError | LateError> {
+    return this.change(at, (draft, emit) => {
+      const free = pendingFor(draft, by);
+      if (!free.ok) return free;
+      const { assignee } = draft;
+      if (assignee) {
+        return TaskErrors.TAKEN.err({ assigneeId: assignee.personId });
+      }
+      draft.state = 'active';
+      draft.assignee = { personId: by, how: 'taken', at };
+      emit(TaskEvents.taken.make(nextRecord(draft, by, at)));
+      return ok();
+    });
+  }
+
+  /**
+   * Другие люди вместо прежних, вместе с прежними отказами. Те же самые — не
+   * перемена: запоздалый повтор не снимет того, кто уже взял.
+   */
+  assign(
+    { reason, ...said }: AssignTask,
+    by: string,
+    at: Timestamp,
+  ): Result<void, ClosedError | SameError> {
+    return this.change(at, (draft, emit) => {
+      const open = openOf(draft);
+      if (!open.ok) return open;
+      const named = saidPeople(said);
+      const { assignee, people } = draft;
+      const same = named.personIds
+        ? isSameSet(named.personIds, inForce(draft))
+        : named.assigneeId === assignee?.personId;
+      if (same) return TaskErrors.NOTHING_CHANGED.err();
+      const was = {
+        ...(assignee && { assigneeId: assignee.personId }),
+        ...(people && { personIds: inForce(draft) }),
+      };
+      const next = standing(named, at);
+      draft.state = next.state;
+      draft.assignee = next.assignee;
+      draft.people = next.people;
+      const record = nextRecord(draft, by, at);
+      emit(TaskEvents.assigned.make({ ...record, ...named, reason, was }));
       return ok();
     });
   }
@@ -162,13 +318,29 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
     });
   }
 
-  /** Отказ исполнителя: задача закрыта, а не ждёт другого. */
+  /** Остался в списке кто-то ещё — задача ждёт его; никого — закрыта. */
   decline(
     reason: string,
     by: string,
     at: Timestamp,
-  ): Result<void, ClosedError> {
+  ): Result<void, ClosedError | LateError> {
     return this.change(at, (draft, emit) => {
+      const free = pendingFor(draft, by);
+      if (!free.ok) return free;
+      const { assignee, people = [] } = draft;
+      if (assignee && assignee.personId !== by) {
+        return TaskErrors.TAKEN.err({ assigneeId: assignee.personId });
+      }
+      for (const person of people) {
+        if (person.personId === by) person.declinedAt = at;
+      }
+      if (inForce(draft).length > 0) {
+        draft.state = 'waiting';
+        draft.assignee = undefined;
+        const record = nextRecord(draft, by, at);
+        emit(TaskEvents.declined.make({ ...record, reason, waits: true }));
+        return ok();
+      }
       const said = closeAs(draft, 'declined', by, at, reason);
       if (!said.ok) return said;
       emit(TaskEvents.declined.make({ ...said.value, reason }));
@@ -195,12 +367,13 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
       due,
       authorId,
       assignee,
+      people,
       state,
       closed,
     } = this.state;
     return {
       ...{ taskId: uuid, polisId, goalId, text, due },
-      ...{ authorId, assignee, state },
+      ...{ authorId, assignee, people, state },
       since: this.state.createdAt,
       closed: closed && endingOf(closed),
     };
@@ -208,8 +381,12 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
 
   /** Все, кого называет задача; повторы возможны. */
   peopleIds(): readonly string[] {
-    const { authorId, assignee, closed } = this.state;
-    const people = [authorId, assignee.personId];
-    return closed ? [...people, closed.by] : people;
+    const { authorId, assignee, people = [], closed } = this.state;
+    return [
+      authorId,
+      ...(assignee ? [assignee.personId] : []),
+      ...people.map(({ personId }) => personId),
+      ...(closed ? [closed.by] : []),
+    ];
   }
 }

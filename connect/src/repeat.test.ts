@@ -76,7 +76,7 @@ const codeOf = (res: Result<unknown, DomainError>) =>
 
 const basis = 'Решили вместе';
 const reason = 'Передумали';
-const [TASK_1, TASK_2, TASK_3, TASK_4] = [1, 2, 3, 4].map((n) =>
+const [TASK_1, TASK_2, TASK_3, TASK_4, TASK_5] = [1, 2, 3, 4, 5].map((n) =>
   testUuid(`task-${n}`),
 );
 const HALL = testUuid('hall');
@@ -215,6 +215,26 @@ const steps = (school: string): Step[] => {
     [VERA, 'projects.completeTask', { taskId: TASK_4 }, 'TASK_CLOSED'],
     [
       VERA,
+      'projects.createTask',
+      { ...of, taskId: TASK_5, text: 'Афиша', assigneeId: VERA },
+      'TASK_ID_TAKEN',
+    ],
+    [
+      VERA,
+      'projects.assignTask',
+      { taskId: TASK_5, personIds: [VERA], reason },
+      'TASK_NOTHING_CHANGED',
+    ],
+    [VERA, 'projects.takeTask', { taskId: TASK_5 }, 'TASK_TAKEN'],
+    [
+      VERA,
+      'projects.changeTask',
+      { taskId: TASK_5, text: 'Афиша весны' },
+      'TASK_NOTHING_CHANGED',
+    ],
+    [VERA, 'projects.completeTask', { taskId: TASK_5 }, 'TASK_CLOSED'],
+    [
+      VERA,
       'projects.stopProject',
       { projectId: HALL, reason },
       'PROJECT_CLOSED',
@@ -266,7 +286,7 @@ describe.each([
     const { app, school } = await open();
     const ids = [
       ...[school, TEAM, CREW, DEAL, GOAL, IDLE, SPARE],
-      ...[HALL, TASK_1, TASK_2, TASK_3, TASK_4],
+      ...[HALL, TASK_1, TASK_2, TASK_3, TASK_4, TASK_5],
     ] as string[];
     for (const step of steps(school)) {
       expectOk(await send(app, step));
@@ -287,6 +307,9 @@ describe.each([
       ...{ 'projects.createProject': 'PROJECT_ID_TAKEN' },
       ...{ 'projects.createTask': 'TASK_ID_TAKEN' },
       ...{ 'projects.moveTask': 'TASK_CLOSED' },
+      ...{ 'projects.assignTask': 'TASK_CLOSED' },
+      ...{ 'projects.takeTask': 'TASK_CLOSED' },
+      ...{ 'projects.changeTask': 'TASK_CLOSED' },
       ...{ 'projects.completeTask': 'TASK_CLOSED' },
       ...{ 'projects.declineTask': 'TASK_CLOSED' },
       ...{ 'projects.cancelTask': 'TASK_CLOSED' },

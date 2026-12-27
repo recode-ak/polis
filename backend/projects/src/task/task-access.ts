@@ -4,6 +4,7 @@ import type {
 } from '@polis/domain/polis/contract';
 import {
   Company,
+  type CreateTask,
   PolisPeople,
   type TaskAr,
   TaskErrors,
@@ -17,13 +18,20 @@ import {
 } from '../project/project-access';
 import type { TaskRepo } from './task.repo';
 
-/** Контекст прав `canCancel`, `canMove` и правила `sentByPolisOwner`. */
+/** Контекст прав автора и организатора и правила `sentByPolisOwner`. */
 export type TaskAccess = Pick<ProjectAccess, 'company' | 'sender'> & {
   readonly task: TaskAr;
 };
 
-/** Контекст прав `canComplete` и `canDecline`: ещё и кто сейчас в полисе. */
+/** Контекст прав исполнителя и названных: ещё и кто сейчас в полисе. */
 export type AssigneeAccess = TaskAccess & { readonly people: PolisPeople };
+
+/** Кого называет ввод: исполнитель или список — правилу «здесь ли они». */
+export const namedIn = ({
+  assigneeId,
+  personIds = [],
+}: Pick<CreateTask, 'assigneeId' | 'personIds'>): readonly string[] =>
+  assigneeId === undefined ? personIds : [assigneeId];
 
 /**
  * Задача и полис, где она стоит. «Полис» спрашивает сама

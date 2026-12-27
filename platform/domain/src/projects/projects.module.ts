@@ -87,9 +87,17 @@ import {
 import { TransferProjectUcDef } from './project/uc/transfer-project.uc';
 import { TaskArDef } from './task/task.ar';
 import {
+  AssignTaskUcDef,
+  ExternalAssignTaskUcDef,
+} from './task/uc/assign-task.uc';
+import {
   CancelTaskUcDef,
   ExternalCancelTaskUcDef,
 } from './task/uc/cancel-task.uc';
+import {
+  ChangeTaskUcDef,
+  ExternalChangeTaskUcDef,
+} from './task/uc/change-task.uc';
 import {
   CompleteTaskUcDef,
   ExternalCompleteTaskUcDef,
@@ -112,6 +120,7 @@ import {
   ListTasksUcDef,
 } from './task/uc/list-tasks.uc';
 import { ExternalMoveTaskUcDef, MoveTaskUcDef } from './task/uc/move-task.uc';
+import { ExternalTakeTaskUcDef, TakeTaskUcDef } from './task/uc/take-task.uc';
 // gen:defs:imports
 
 export const ProjectsModuleDef = ModuleDef.define({
@@ -155,6 +164,9 @@ export const ProjectsModuleDef = ModuleDef.define({
     ListOpenProjectsUcDef,
     CreateTaskUcDef,
     MoveTaskUcDef,
+    ChangeTaskUcDef,
+    AssignTaskUcDef,
+    TakeTaskUcDef,
     CompleteTaskUcDef,
     DeclineTaskUcDef,
     CancelTaskUcDef,
@@ -179,7 +191,7 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
   name: ProjectsModuleDef.name,
   label: 'Проекты (open-polis)',
   description:
-    'Проекты компании, их стадии и приёмка: прочитать и изменить от имени человека, право проверяет open-polis. Дело с `ownPolisId` — проект: им управляют организаторы его полиса. Без него — цель: ею управляют организаторы полиса, где она стоит, свою правит и её руководитель; дали ей свой полис — она проект. Назван принимающий — принимает, возвращает и закрывает выполненным только он. Задача — поручение человеку в «Текущих» полиса или в его цели: ставит её любой член, выполняет исполнитель или отмечает организатор, перемещает и отменяет автор или организатор.',
+    'Проекты компании, их стадии и приёмка: прочитать и изменить от имени человека, право проверяет open-polis. Дело с `ownPolisId` — проект: им управляют организаторы его полиса. Без него — цель: ею управляют организаторы полиса, где она стоит, свою правит и её руководитель; дали ей свой полис — она проект. Назван принимающий — принимает, возвращает и закрывает выполненным только он. Задача — поручение человеку в «Текущих» полиса или в его цели: ставит её любой член — исполнителю или списку, из которого берут сами; выполняет исполнитель или отмечает организатор; правит, поручает другим, перемещает и отменяет автор или организатор.',
   external: true,
   dependsOn: [ExternalPolisModuleDef],
   aggregates: [ProjectArDef, TaskArDef],
@@ -207,6 +219,9 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
     ExternalListProjectsUcDef,
     ExternalCreateTaskUcDef,
     ExternalMoveTaskUcDef,
+    ExternalChangeTaskUcDef,
+    ExternalAssignTaskUcDef,
+    ExternalTakeTaskUcDef,
     ExternalCompleteTaskUcDef,
     ExternalDeclineTaskUcDef,
     ExternalCancelTaskUcDef,

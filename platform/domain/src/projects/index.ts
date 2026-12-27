@@ -4,6 +4,8 @@ export * from './contract';
 export { Acceptors, Company, PolisPeople } from './project/company';
 export { ProjectAr, ProjectArDef } from './project/project.ar';
 export {
+  type AssignTask,
+  type ChangeTask,
   type CreateTask,
   TaskAr,
   TaskArDef,

@@ -13,6 +13,7 @@ import {
   type Result,
   type Timestamp,
 } from 'dmg-core';
+import { renewal } from '../renewal';
 import type {
   AcceptStage,
   AddStage,
@@ -133,21 +134,6 @@ function decided(
   return customer === undefined
     ? ProjectErrors.CUSTOMER_ABSENT.err()
     : ok({ customer, saidBy });
-}
-
-/**
- * Что из названного и правда новое и что было на его месте; всё прежнее —
- * `undefined`.
- */
-function renewal<T extends object>(said: Partial<T>, now: T) {
-  const changed: Partial<T> = {};
-  const was: Partial<T> = {};
-  for (const field of Object.keys(now) as (keyof T)[]) {
-    if (said[field] === undefined || said[field] === now[field]) continue;
-    changed[field] = said[field];
-    was[field] = now[field];
-  }
-  return Object.keys(changed).length > 0 ? { changed, was } : undefined;
 }
 
 /** Сказанное без номера записи: он нужен только исправлению. */

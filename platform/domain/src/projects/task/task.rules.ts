@@ -63,20 +63,23 @@ const goalOpen = DomainRuleDef.define({
 
 /** Кому поручают и кто сейчас в полисе. */
 export type AssigneeCtx = {
-  readonly assigneeId: string;
+  /** Исполнитель или весь список; пусто — людей не называют, правило молчит. */
+  readonly named: readonly string[];
   readonly people: PolisPeople;
 };
 
 const assigneeIsHere = DomainRuleDef.define({
   name: 'assigneeIsHere',
-  label: 'Исполнитель — член или участник полиса',
+  label: 'Названные — члены или участники полиса',
   description:
-    'Поручить можно любому члену полиса, и себе, и нынешнему участнику; постороннему и ушедшему — нет.',
+    'Поручить можно любому члену полиса, и себе, и нынешнему участнику; постороннему и ушедшему — нет. Назван список — так о каждом в нём.',
   error: TaskErrors.PERSON_NOT_HERE,
-  check: ({ assigneeId, people }: AssigneeCtx) =>
-    people.includes(assigneeId)
+  check: ({ named, people }: AssigneeCtx) => {
+    const personId = named.find((id) => !people.includes(id));
+    return personId === undefined
       ? ok()
-      : TaskErrors.PERSON_NOT_HERE.err({ personId: assigneeId }),
+      : TaskErrors.PERSON_NOT_HERE.err({ personId });
+  },
 });
 
 export const TaskRules = RulesDef.define({

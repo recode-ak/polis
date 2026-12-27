@@ -290,7 +290,7 @@ describe('App: файл событий', () => {
     ]);
 
     const tasks = [
-      ...['createTask', 'moveTask'],
+      ...['createTask', 'moveTask', 'changeTask', 'assignTask', 'takeTask'],
       ...['completeTask', 'declineTask', 'cancelTask'],
     ];
     const closings = [
@@ -320,6 +320,18 @@ describe('App: файл событий', () => {
       expectOk(await run(ProjectsModuleDef, 'moveTask', loose)),
     );
     expect(shifted).toEqual(['projects.task.moved']);
+    const { taskId } = errand;
+    const people = [
+      ['changeTask', { text: 'Написать' }, 'changed'],
+      ['assignTask', { personIds: [LEADER], reason }, 'assigned'],
+      ['takeTask', {}, 'taken'],
+    ] as const;
+    for (const [uc, said, event] of people) {
+      const names = await added(async () =>
+        expectOk(await run(ProjectsModuleDef, uc, { taskId, ...said })),
+      );
+      expect(names).toEqual([`projects.task.${event}`]);
+    }
 
     const ends = ['stopProject', 'cancelProject'];
     const moves = ['transferProject', 'giveOwnPolis', 'changePolisKind'];

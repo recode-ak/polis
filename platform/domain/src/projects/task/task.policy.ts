@@ -5,10 +5,10 @@ import type { TaskAr } from './task.ar';
 
 type Subject = { readonly uuid: string };
 
-/** Контекст прав отменить и переместить: задача и полис, где она стоит. */
+/** Контекст прав автора и организатора: задача и полис, где она стоит. */
 export type TaskCtx = CompanyCtx & { readonly task: ReadonlyAr<TaskAr> };
 
-/** Контекст права исполнителя: ещё и кто сейчас в полисе, с участниками. */
+/** Контекст прав исполнителя и названных: ещё и кто сейчас в полисе, с участниками. */
 export type AssigneeAccessCtx = TaskCtx & { readonly people: PolisPeople };
 
 const isOrganizer = Rule.of({
@@ -28,20 +28,28 @@ const isAuthor = Rule.of({
     task.authorId === uuid && company.hasMember(uuid),
 });
 
-const canDecline = Rule.of({
-  name: 'canDecline',
+const isAssignee = Rule.of({
+  name: 'isAssignee',
   label: 'Исполнитель, пока он член или участник полиса',
-  denyMessage:
-    'Отказаться от задачи может только её исполнитель, пока он член полиса или его участник. Кто исполнитель, скажет getTask; ненужную отменяет автор или организатор — cancelTask.',
+  denyMessage: 'Это может только исполнитель задачи.',
   check: ({ uuid }: Subject, { task, people }: AssigneeAccessCtx) =>
     task.isAssignedTo(uuid) && people.includes(uuid),
 });
+
+/**
+ * Исполнитель или любой в списке, и отказавшийся, и опоздавший: ему отвечают,
+ * что с задачей стало, а не «нет права».
+ */
+const isNamedHere = (
+  { uuid }: Subject,
+  { task, people }: AssigneeAccessCtx,
+): boolean => task.isNamed(uuid) && people.includes(uuid);
 
 export const TaskPolicy = PolicyDef.define({
   name: 'task',
   label: 'Права на задачу',
   description:
-    'Ставит задачу любой член полиса; отказывается от неё исполнитель, пока он член полиса или его участник; отмечает выполненной он же или любой организатор; отменяет и перемещает автор, пока он член, или любой организатор.',
+    'Ставит задачу любой член полиса; берёт её и отказывается от неё тот, кого она называет — исполнитель или человек из списка, — пока он член полиса или его участник; отмечает выполненной исполнитель или любой организатор; отменяет, перемещает, правит и поручает другим автор, пока он член, или любой организатор.',
   rules: {
     canCreate: Rule.of({
       name: 'canCreate',
@@ -51,15 +59,28 @@ export const TaskPolicy = PolicyDef.define({
       check: ({ uuid }: Subject, { company }: CompanyCtx) =>
         company.hasMember(uuid),
     }),
-    canDecline,
+    canTake: Rule.of({
+      name: 'canTake',
+      label: 'Названный в задаче, пока он член или участник полиса',
+      denyMessage:
+        'Взять задачу может только тот, кого она называет, пока он член полиса или его участник: ни автор, ни организатор вне списка — нет. Кого называет, скажет getTask; назвать другого может автор или организатор — assignTask.',
+      check: isNamedHere,
+    }),
+    canDecline: Rule.of({
+      name: 'canDecline',
+      label: 'Названный в задаче, пока он член или участник полиса',
+      denyMessage:
+        'Отказаться от задачи может только её исполнитель или человек из её списка, пока он член полиса или его участник. Кто это, скажет getTask; ненужную отменяет автор или организатор — cancelTask.',
+      check: isNamedHere,
+    }),
     canComplete: Rule.anyOf(
       {
         name: 'canComplete',
         label: 'Исполнитель или организатор полиса',
         denyMessage:
-          'Отметить задачу выполненной может только её исполнитель, пока он член полиса или его участник, или организатор полиса. Кто исполнитель, скажет getTask, кто организатор — getPolis.',
+          'Отметить задачу выполненной может только её исполнитель, пока он член полиса или его участник, или организатор полиса; человек из списка сначала берёт её — takeTask. Кто исполнитель, скажет getTask, кто организатор — getPolis.',
       },
-      canDecline,
+      isAssignee,
       isOrganizer,
     ),
     canMove: Rule.anyOf(
@@ -68,6 +89,26 @@ export const TaskPolicy = PolicyDef.define({
         label: 'Автор или организатор полиса',
         denyMessage:
           'Переместить задачу может только тот, кто её поставил, пока он член полиса, или организатор полиса. Кто автор, скажет getTask, кто организатор — getPolis.',
+      },
+      isAuthor,
+      isOrganizer,
+    ),
+    canAssign: Rule.anyOf(
+      {
+        name: 'canAssign',
+        label: 'Автор или организатор полиса',
+        denyMessage:
+          'Поручить задачу другим может только тот, кто её поставил, пока он член полиса, или организатор полиса. Кто автор, скажет getTask, кто организатор — getPolis; исполнитель вместо этого отказывается — declineTask.',
+      },
+      isAuthor,
+      isOrganizer,
+    ),
+    canChange: Rule.anyOf(
+      {
+        name: 'canChange',
+        label: 'Автор или организатор полиса',
+        denyMessage:
+          'Исправить задачу может только тот, кто её поставил, пока он член полиса, или организатор полиса. Кто автор, скажет getTask, кто организатор — getPolis.',
       },
       isAuthor,
       isOrganizer,

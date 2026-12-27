@@ -113,6 +113,87 @@ describe('App: задачи', () => {
     expect((await history()).records).toHaveLength(2);
   });
 
+  it('список: взял один, отказался — ждёт другого; на диске, в ответе и в истории', async () => {
+    const personIds = [VERA, LEADER];
+    const content = { polisId, text: 'Позвонить', personIds };
+    await act('projects.createTask', { taskId: TASK, ...content });
+    await act('projects.takeTask', { taskId: TASK }, VERA);
+    const why = { taskId: TASK, reason: 'Уезжаю' };
+    await act('projects.declineTask', why, VERA);
+    await act('projects.takeTask', { taskId: TASK });
+    await act('projects.changeTask', { taskId: TASK, due: '2027-02-01' });
+    await act('projects.assignTask', { ...why, assigneeId: VERA });
+
+    expect(await stored()).toMatchObject([
+      { state: 'active', assignee: { personId: VERA, how: 'assigned' } },
+    ]);
+    const reason = { text: 'Уезжаю', at: T0 };
+    const by = (no: number, person: object) => ({ no, at: T0, by: person });
+    const said = { polisId, text: 'Позвонить', people: [vera, leader] };
+    expect((await history()).records).toEqual([
+      { kind: 'created', ...by(1, leader), ...said },
+      { kind: 'taken', ...by(2, vera) },
+      { kind: 'declined', ...by(3, vera), reason, waits: true },
+      { kind: 'taken', ...by(4, leader) },
+      {
+        ...{ kind: 'changed', ...by(5, leader) },
+        ...{ due: '2027-02-01', was: { due: null } },
+      },
+      {
+        ...{ kind: 'assigned', ...by(6, leader), reason, assignee: vera },
+        was: { assignee: leader, people: [leader] },
+      },
+    ]);
+  });
+
+  it('взяли двое разом — один успех, второму TASK_TAKEN с id первого', async () => {
+    const personIds = [VERA, LEADER];
+    const content = { polisId, text: 'Позвонить', personIds };
+    await act('projects.createTask', { taskId: TASK, ...content });
+    const take = (by: string) =>
+      send('projects.takeTask', { taskId: TASK }, by);
+
+    const results = await Promise.all([take(VERA), take(LEADER)]);
+
+    const [row] = (await stored()) as { assignee: { personId: string } }[];
+    const denied = results.filter((res) => !res.ok);
+    expect(denied).toHaveLength(1);
+    for (const res of denied) {
+      const { payload } = expectErr(res, 'TASK_TAKEN');
+      expect(payload).toEqual({ assigneeId: row?.assignee.personId });
+    }
+    const { records } = await history();
+    expect(records.map(({ kind }: { kind: string }) => kind)).toEqual([
+      ...['created', 'taken'],
+    ]);
+  });
+
+  it('взять и отменить разом — отменена, взявший узнаёт об этом', async () => {
+    const taskIds = [testUuid('first'), testUuid('second')] as const;
+    const take = (taskId: string) =>
+      send('projects.takeTask', { taskId }, VERA);
+    const cancel = (taskId: string) =>
+      send('projects.cancelTask', { taskId, reason: 'Не нужно' });
+    // Кто первый — не обещано: пробуем оба порядка.
+    const tries = [
+      [taskIds[0], () => [take(taskIds[0]), cancel(taskIds[0])]],
+      [taskIds[1], () => [cancel(taskIds[1]), take(taskIds[1])]],
+    ] as const;
+    for (const [taskId, both] of tries) {
+      const content = { polisId, text: 'Позвонить', personIds: [VERA] };
+      await act('projects.createTask', { taskId, ...content });
+      const results = await Promise.all(both());
+
+      const denied = results.flatMap((res) => (res.ok ? [] : [res.error.code]));
+      const { state, assignee } = await act<{
+        state: string;
+        assignee?: object;
+      }>('projects.getTask', { taskId });
+      expect(state).toBe('cancelled');
+      expect(denied).toEqual(assignee ? [] : ['TASK_CLOSED']);
+    }
+  });
+
   it('цель и задача разом: закрыть и поставить, закрыть и переместить — проходит одно', async () => {
     const makeGoal = async (name: string) =>
       (

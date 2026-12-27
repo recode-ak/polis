@@ -26,7 +26,12 @@ export const TaskSummaryFields = {
     v.description('Кто поставил; нет — поставил не человек'),
   ),
   state: TaskStateText,
-  since: F.timestamp('постановки'),
+  since: v.pipe(
+    F.timestamp('постановки'),
+    v.description(
+      'День постановки; взяли её или поручили другому позже — он прежний',
+    ),
+  ),
 };
 
 const AssigneeVo = v.object({
@@ -37,10 +42,30 @@ const AssigneeVo = v.object({
       'Как стал исполнителем: assigned — назначили, taken — взял сам; могут появиться новые',
     ),
   ),
-  at: F.timestamp('когда стал исполнителем'),
+  at: v.pipe(
+    F.timestamp('когда стал исполнителем'),
+    v.description(
+      'Когда назначили или взял — бывает и позже постановки, since',
+    ),
+  ),
   left: v.pipe(
     v.boolean(),
     v.description('Ушёл: больше не член полиса и не его участник'),
+  ),
+});
+
+/** Человек из списка, кому задачу предложили. */
+const ListedVo = v.object({
+  person: v.pipe(PersonVo, v.description('Кому предложили')),
+  left: v.pipe(
+    v.boolean(),
+    v.description('Ушёл: больше не член полиса и не его участник'),
+  ),
+  declinedAt: v.pipe(
+    v.optional(F.timestamp('отказа')),
+    v.description(
+      'Когда отказался; нет — в силе: пока задача ждёт, может взять',
+    ),
   ),
 });
 
@@ -52,7 +77,9 @@ const ClosedVo = v.object({
   ),
   reason: v.pipe(
     v.optional(wordsVo(TaskFields.reason, 'Почему закрыли')),
-    v.description('Почему отказались или отменили; нет — причины не называли'),
+    v.description(
+      'Почему отказались или отменили; нет — выполнена, причины не просят',
+    ),
   ),
 });
 
@@ -61,11 +88,19 @@ export const TaskDetailFields = {
   ...TaskSummaryFields,
   assignee: v.pipe(
     v.optional(AssigneeVo),
-    v.description('Исполнитель, и у закрытой; нет — не назначен'),
+    v.description('Исполнитель, и у закрытой; нет — никто не взял'),
+  ),
+  people: v.pipe(
+    v.optional(v.array(ListedVo)),
+    v.description(
+      'Список, из которого берут; остаётся у взятой и у закрытой; нет — назначили без списка',
+    ),
   ),
   vacant: v.pipe(
     v.boolean(),
-    v.description('Открыта, а исполнителя нет или он ушёл'),
+    v.description(
+      'Открыта, а делать некому: исполнитель ушёл, или ждёт, а из не отказавшихся в полисе никого',
+    ),
   ),
   closed: v.pipe(
     v.optional(ClosedVo),

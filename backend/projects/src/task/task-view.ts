@@ -36,7 +36,7 @@ export function taskSummary(
   };
 }
 
-/** Задача целиком: ещё и кто делает, здесь ли он и чем кончилась. */
+/** Задача целиком: ещё и кто делает, кому предложили, здесь ли они и чем кончилась. */
 export function taskDetails(
   task: TaskAr,
   polisName: string,
@@ -44,13 +44,22 @@ export function taskDetails(
   names: PeopleNames,
   people: PolisPeople,
 ) {
-  const { assignee, closed } = task.details();
-  const { personId, how, at } = assignee;
-  const left = !people.includes(personId);
+  const { assignee, people: listed, closed } = task.details();
+  const shown = (personId: string) => ({
+    person: names.person(personId),
+    left: !people.includes(personId),
+  });
   return {
     ...taskSummary(task, polisName, goals, names),
-    assignee: { person: names.person(personId), how, at, left },
-    vacant: task.isOpen && left,
+    assignee: assignee && {
+      ...shown(assignee.personId),
+      ...{ how: assignee.how, at: assignee.at },
+    },
+    people: listed?.map(({ personId, declinedAt }) => ({
+      ...shown(personId),
+      ...(declinedAt !== undefined && { declinedAt }),
+    })),
+    vacant: task.isOpen && !task.doerIds.some((id) => people.includes(id)),
     closed: closed && { ...closed, by: names.person(closed.by) },
   };
 }

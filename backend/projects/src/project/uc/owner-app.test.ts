@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'bun:test';
 import { ClosePolisUcDef } from '@polis/domain/polis/contract';
 import { ProjectsModuleDef } from '@polis/domain/projects';
 import { type Caller, type Identified, SystemCaller } from 'dmg-core';
-import { expectErr, expectOk } from 'dmg-core/testing';
+import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
 import { createProjectsModule } from '../../projects.module';
 import { TASK, TaskUcStand } from '../../task/uc/task-uc.fixture';
 import {
@@ -29,6 +29,8 @@ const first = { projectId: PROJECT, stage: 1 };
 type Reached = Parameters<ProjectUcStand['seed']>[0];
 
 /** Действие Марата, организатора, и до чего дошла стадия перед ним. */
+/** Задача, которую может взять Марат. */
+const WAITING = testUuid('waiting-task');
 const LED: Readonly<Record<string, readonly [Reached, object]>> = {
   createProject: [
     'next',
@@ -56,6 +58,9 @@ const LED: Readonly<Record<string, readonly [Reached, object]>> = {
   submitStage: ['started', { ...first, ready: 'Текст', where: 'docs' }],
   createTask: ['next', { polisId: POLIS, text: 'Позвонить', assigneeId: VERA }],
   moveTask: ['next', { taskId: TASK, goalId: PROJECT }],
+  assignTask: ['next', { taskId: TASK, assigneeId: VERA, reason }],
+  changeTask: ['next', { taskId: TASK, text: 'Написать' }],
+  takeTask: ['next', { taskId: WAITING }],
   completeTask: ['next', { taskId: TASK }],
   declineTask: ['next', { taskId: TASK, reason }],
   cancelTask: ['next', { taskId: TASK, reason }],
@@ -66,6 +71,7 @@ beforeEach(() => {
   stand = new TaskUcStand();
   // Отказаться может только исполнитель.
   stand.seedTask({ assigneeId: MARAT });
+  stand.seedTask({ uuid: WAITING, personIds: [MARAT] });
   stand.team(VERA, 'project', POLIS, { organizers: [VERA, MARAT] });
   stand.participants({});
   // Хозяин и у полиса внутри: спросить надо управляющий, а не его.
