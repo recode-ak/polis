@@ -6,8 +6,7 @@ import { ReportErrors } from '../report.errors';
 import { ReportPolicy } from '../report.policy';
 import { ReportState } from '../report.state';
 
-/** День стирания — часы. */
-export const EraseReportUcDef = UseCaseDef.define({
+const ERASE_REPORT = {
   name: 'eraseReport',
   label: 'Стереть отчёт',
   description:
@@ -21,4 +20,10 @@ export const EraseReportUcDef = UseCaseDef.define({
   output: v.object({}),
   errors: [ReportErrors.NOT_FOUND],
   emits: [],
-});
+} as const;
+
+/** День стирания — часы. */
+export const EraseReportUcDef = UseCaseDef.define(ERASE_REPORT);
+
+/** Та же операция в договоре для других приложений. */
+export const ExternalEraseReportUcDef = UseCaseDef.define(ERASE_REPORT);

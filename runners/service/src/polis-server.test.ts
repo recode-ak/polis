@@ -260,6 +260,30 @@ describe('действия', () => {
   });
 });
 
+describe('отчёты', () => {
+  it('человек записал о себе и прочёл', async () => {
+    const { raw } = live();
+    const reportId = testUuid('report');
+    const day = '2026-01-10';
+    const said = { reportId, polisId, goalId: projectId, day, text: 'Макет' };
+    expectOk(await raw('reports', 'writeReport', said));
+
+    const days = { from: day, to: day, timeZone: 'Asia/Oral' };
+    const res = await raw('reports', 'listReports', { polisId, ...days });
+    expect(res).toMatchObject({
+      ok: true,
+      value: {
+        entries: [
+          {
+            ...{ id: reportId, by: { personId: BORIS, name: 'Борис' } },
+            ...{ goal: { projectId, name: 'Сайт' }, words: { text: 'Макет' } },
+          },
+        ],
+      },
+    });
+  });
+});
+
 describe('сервис людей молчит — компания без имён', () => {
   const nameless = {
     leader: { personId: ANNA },
@@ -309,6 +333,7 @@ describe('не открыто', () => {
     ['сменить вид', 'polis', 'setPolisKind', { kind: 'company', basis: 'моё' }],
     ['передать проект', 'projects', 'transferProject', {}],
     ['открытые проекты', 'projects', 'listOpenProjects', {}],
+    ['выполненные поручения', 'projects', 'listDoneTasks', {}],
     ['чей репозиторий', 'projects', 'findProjectsByRepos', { repos: [] }],
     ['скрыть запись', 'labor', 'hideWork', {}],
     ['приём сессии', 'artifacts', 'acceptSessionPart', {}],

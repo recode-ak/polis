@@ -8,7 +8,7 @@ import { ReportRules } from '../report.rules';
 import { AppReportInput } from '../report.state';
 
 /** Право — хозяин полиса без человека, `ownerAlone`: его проверяет сама операция. */
-export const RecordAppReportUcDef = UseCaseDef.define({
+const RECORD_APP_REPORT = {
   name: 'recordAppReport',
   label: 'Записать отчёт приложения',
   description:
@@ -37,5 +37,13 @@ export const RecordAppReportUcDef = UseCaseDef.define({
     ReportErrors.DAY_LATE,
   ],
   emits: [],
+} as const;
+
+export const RecordAppReportUcDef = UseCaseDef.define({
+  ...RECORD_APP_REPORT,
   calls: [GetPolisUcDef, GetProjectUcDef],
 });
+
+/** Та же операция в договоре для других приложений: соседей он не знает. */
+export const ExternalRecordAppReportUcDef =
+  UseCaseDef.define(RECORD_APP_REPORT);

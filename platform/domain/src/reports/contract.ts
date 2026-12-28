@@ -5,13 +5,30 @@
 
 /** Кто: транспорт. Зачем: ветвление по коду отказа. */
 export { ReportErrors } from './report/report.errors';
-/** Кто: транспорт. Зачем: стереть свой отчёт. */
-export { EraseReportUcDef } from './report/uc/erase-report.uc';
-/** Кто: транспорт. Зачем: записать отчёт от имени приложения. */
-export { RecordAppReportUcDef } from './report/uc/record-app-report.uc';
-/** Кто: транспорт. Зачем: исправить свой отчёт. */
-export { ReviseReportUcDef } from './report/uc/revise-report.uc';
-/** Кто: транспорт. Зачем: записать, что человек сделал сам. */
-export { WriteReportUcDef } from './report/uc/write-report.uc';
-/** Кто: сборка приложения. Зачем: паспорт модуля. */
-export { ReportsModuleDef } from './reports.module';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: стереть свой отчёт. */
+export {
+  EraseReportUcDef,
+  ExternalEraseReportUcDef,
+} from './report/uc/erase-report.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: показать, что сделано за дни. */
+export {
+  ExternalListReportsUcDef,
+  ListReportsUcDef,
+} from './report/uc/list-reports.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: записать отчёт от имени приложения. */
+export {
+  ExternalRecordAppReportUcDef,
+  RecordAppReportUcDef,
+} from './report/uc/record-app-report.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: исправить свой отчёт. */
+export {
+  ExternalReviseReportUcDef,
+  ReviseReportUcDef,
+} from './report/uc/revise-report.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: записать, что человек сделал сам. */
+export {
+  ExternalWriteReportUcDef,
+  WriteReportUcDef,
+} from './report/uc/write-report.uc';
+/** Кто: сборка приложения; `External…` — пакет `open-polis`. Зачем: паспорт модуля. */
+export { ExternalReportsModuleDef, ReportsModuleDef } from './reports.module';

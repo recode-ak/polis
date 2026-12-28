@@ -13,7 +13,7 @@ import { ReportRules } from '../report.rules';
 import { NewReportInput } from '../report.state';
 import { RecordAppReportUcDef } from './record-app-report.uc';
 
-export const WriteReportUcDef = UseCaseDef.define({
+const WRITE_REPORT = {
   name: 'writeReport',
   label: 'Написать отчёт о своей работе',
   description:
@@ -41,5 +41,12 @@ export const WriteReportUcDef = UseCaseDef.define({
     ReportErrors.DAY_LATE,
   ],
   emits: [],
+} as const;
+
+export const WriteReportUcDef = UseCaseDef.define({
+  ...WRITE_REPORT,
   calls: [GetPolisUcDef, GetParticipantsUcDef, GetProjectUcDef],
 });
+
+/** Та же операция в договоре для других приложений: соседей он не знает. */
+export const ExternalWriteReportUcDef = UseCaseDef.define(WRITE_REPORT);

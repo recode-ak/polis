@@ -4,6 +4,7 @@ import * as history from './history';
 import * as labor from './labor';
 import * as polis from './polis';
 import * as projects from './projects';
+import * as reports from './reports';
 
 // Приложение берёт операцию по имени: `this.call(GrantVoiceUcDef, …)`.
 
@@ -12,6 +13,7 @@ describe.each([
   { entry: 'projects', def: projects.ProjectsModuleDef, out: projects },
   { entry: 'labor', def: labor.LaborModuleDef, out: labor },
   { entry: 'history', def: history.HistoryModuleDef, out: history },
+  { entry: 'reports', def: reports.ReportsModuleDef, out: reports },
   { entry: 'apps', def: apps.AppsModuleDef, out: apps },
 ])('вход open-polis/$entry', ({ def, out }) => {
   it('отдаёт каждую операцию договора под её именем, и только их', () => {

@@ -14,6 +14,7 @@ import {
   ProjectJsonRepo,
   TaskJsonRepo,
 } from '@polis/be-projects';
+import { createReportsModule, ReportSqliteRepo } from '@polis/be-reports';
 import {
   AppsModuleDef,
   ExternalAppsModuleDef,
@@ -41,6 +42,10 @@ import {
   ProjectsModuleDef,
   TaskNoticeEvents,
 } from '@polis/domain/projects/contract';
+import {
+  ExternalReportsModuleDef,
+  ReportsModuleDef,
+} from '@polis/domain/reports/contract';
 import { POLIS_APP } from '@polis/kernel';
 import { type Identified, ok, Trace, UserCaller } from 'dmg-core';
 import {
@@ -147,6 +152,14 @@ export class LiveService {
           }),
       },
       {
+        def: ReportsModuleDef,
+        create: (deps) =>
+          createReportsModule({
+            ...deps,
+            reportRepo: new ReportSqliteRepo(`${dir}/reports.db`),
+          }),
+      },
+      {
         def: HistoryModuleDef,
         create: (deps) => createHistoryModule({ ...deps, records: events }),
       },
@@ -164,6 +177,7 @@ export class LiveService {
         ExternalPolisModuleDef,
         ExternalProjectsModuleDef,
         ExternalLaborModuleDef,
+        ExternalReportsModuleDef,
         ExternalHistoryModuleDef,
         ExternalAppsModuleDef,
       ],

@@ -3,6 +3,7 @@ import { ExternalHistoryModuleDef } from '@polis/domain/history/contract';
 import { ExternalLaborModuleDef } from '@polis/domain/labor/contract';
 import { ExternalPolisModuleDef } from '@polis/domain/polis/contract';
 import { ExternalProjectsModuleDef } from '@polis/domain/projects/contract';
+import { ExternalReportsModuleDef } from '@polis/domain/reports/contract';
 import { serializeError } from 'dmg-core';
 import { CommandEndpoint, type EndpointApi, type Logger } from 'dmg-core/app';
 
@@ -14,6 +15,7 @@ const OPEN = [
   ExternalPolisModuleDef,
   ExternalProjectsModuleDef,
   ExternalLaborModuleDef,
+  ExternalReportsModuleDef,
   ExternalHistoryModuleDef,
   ExternalAppsModuleDef,
 ];

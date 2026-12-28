@@ -139,6 +139,7 @@ import {
   ExternalListAuthoredTasksUcDef,
   ListAuthoredTasksUcDef,
 } from './task/uc/list-authored-tasks.uc';
+import { ListDoneTasksUcDef } from './task/uc/list-done-tasks.uc';
 import {
   ExternalListPersonTasksUcDef,
   ListPersonTasksUcDef,
@@ -224,6 +225,7 @@ export const ProjectsModuleDef = ModuleDef.define({
     ListPersonTasksUcDef,
     ListAuthoredTasksUcDef,
     ListAppTasksUcDef,
+    ListDoneTasksUcDef,
     MoveProjectUcDef,
     GetCurrentUcDef,
     TurnIntoGoalUcDef,

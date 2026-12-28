@@ -13,6 +13,7 @@
 - → Вызывает UC: [Полис](../polis/getPolis.md), [Люди по списку uuid](../user/getUsersByIds.md) (внешний модуль)
 - → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND)
 - → Работает с агрегатом: [Проект](project.md)
+- ← Вызывает UC: [Что сделано за дни](../reports/listReports.md)
 
 ## Свойства
 

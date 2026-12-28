@@ -6,8 +6,7 @@ import { ReportErrors } from '../report.errors';
 import { ReportPolicy } from '../report.policy';
 import { ReportInputFields, ReportState } from '../report.state';
 
-/** День правки — часы. */
-export const ReviseReportUcDef = UseCaseDef.define({
+const REVISE_REPORT = {
   name: 'reviseReport',
   label: 'Исправить отчёт',
   description:
@@ -29,4 +28,10 @@ export const ReviseReportUcDef = UseCaseDef.define({
     ReportErrors.NOTHING_CHANGED,
   ],
   emits: [],
-});
+} as const;
+
+/** День правки — часы. */
+export const ReviseReportUcDef = UseCaseDef.define(REVISE_REPORT);
+
+/** Та же операция в договоре для других приложений. */
+export const ExternalReviseReportUcDef = UseCaseDef.define(REVISE_REPORT);

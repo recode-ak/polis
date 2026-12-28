@@ -27,3 +27,4 @@ export {
 } from './record-words';
 export { TextFields } from './text-fields';
 export { TextLimits } from './text-limits';
+export { daysIn, TimeZoneField } from './zone-day';

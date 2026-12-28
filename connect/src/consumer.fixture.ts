@@ -19,6 +19,7 @@ import {
   type OpenPolisSource,
   polis,
   projects,
+  reports,
 } from './index';
 import {
   GetProjectWorkUcDef,
@@ -49,6 +50,7 @@ export function consumer(source: OpenPolisSource, mode: AppMode = 'test') {
     polis(source),
     projects(source),
     labor(source),
+    reports(source),
     history(source),
     apps(source),
     { def: DeskModuleDef, create: createDeskModule },

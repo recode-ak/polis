@@ -2,12 +2,14 @@ import { describe, expect, it } from 'bun:test';
 import { HistoryModuleDef as InnerHistoryDef } from '@polis/domain/history/contract';
 import { LaborModuleDef as InnerLaborDef } from '@polis/domain/labor/contract';
 import { ProjectsModuleDef as InnerProjectsDef } from '@polis/domain/projects/contract';
+import { ReportsModuleDef as InnerReportsDef } from '@polis/domain/reports/contract';
 import { expectErr, expectOk, TEST_NOW, testUuid } from 'dmg-core/testing';
 import { consumer } from './consumer.fixture';
 import { HistoryModuleDef } from './history';
 import { type CompaniesSource, company, project } from './index';
 import { LaborModuleDef } from './labor';
 import { ProjectsModuleDef } from './projects';
+import { ReportsModuleDef } from './reports';
 
 // Приложение на проектах и работе в памяти. Что пример значит — тесты примеров
 // в `backend/projects` и `backend/labor`, поведение операций — там же.
@@ -67,19 +69,25 @@ const source = { companies, projects: [site] };
 const boris = { personId: BORIS, name: 'Борис' };
 const stageOne = { stage: 1, name: 'Форма заказа' };
 
-describe('open-polis/projects, open-polis/labor и open-polis/history — договоры', () => {
+describe('open-polis/projects, /labor, /reports и /history — договоры', () => {
   it.each([
     {
       def: ProjectsModuleDef,
       inner: InnerProjectsDef,
       needs: ['polis'],
-      closed: ['transferProject', 'listOpenProjects'],
+      closed: ['transferProject', 'listOpenProjects', 'listDoneTasks'],
     },
     {
       def: LaborModuleDef,
       inner: InnerLaborDef,
       needs: ['polis', 'projects'],
       closed: ['hideWork'],
+    },
+    {
+      def: ReportsModuleDef,
+      inner: InnerReportsDef,
+      needs: ['polis', 'projects'],
+      closed: [],
     },
     { def: HistoryModuleDef, inner: InnerHistoryDef, needs: [], closed: [] },
   ])(

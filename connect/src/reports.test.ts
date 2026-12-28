@@ -1,0 +1,211 @@
+import { afterEach, describe, expect, it } from 'bun:test';
+import type { DomainError, OutputOf, Result } from 'dmg-core';
+import {
+  expectErr,
+  expectOk,
+  TEST_NOW,
+  testUuid,
+  useTempDir,
+} from 'dmg-core/testing';
+import { person } from 'open-users/connect';
+import { consumer } from './consumer.fixture';
+import { LiveService } from './live-service.fixture';
+import type { ListReportsUcDef } from './reports';
+
+// Отчётность глазами приложений: по сети и в памяти — одно и то же. Правила
+// записи, день и порядок держат тесты `backend/reports`.
+
+const [ANNA, VERA, INNA] = [testUuid(1), testUuid(2), testUuid(3)];
+const SCHOOL = 'open-school' as const;
+const anna = { personId: ANNA, name: 'Анна' };
+const vera = { personId: VERA, name: 'Вера' };
+const [FLOW, NEXT, GOAL] = [
+  testUuid('flow'),
+  testUuid('next'),
+  testUuid('goal'),
+];
+const [REPORT, TASK] = [testUuid('report'), testUuid('task')];
+
+const dir = useTempDir('open-polis-reports-');
+let service: LiveService | undefined;
+afterEach(async () => {
+  await service?.down();
+  service = undefined;
+});
+
+type App = ReturnType<typeof consumer>;
+type Entry = OutputOf<typeof ListReportsUcDef>['entries'][number];
+/** Два приложения на одном polis: школа ведёт поток, прочее — чужое. */
+type Opened = { readonly school: App; readonly alien: App };
+
+const companies = [
+  {
+    ...{ polisId: testUuid('school'), name: 'Школа' },
+    leader: anna,
+    members: [{ ...vera, voice: false }],
+  },
+];
+
+/** Человек не назван — зовёт само приложение. */
+const send = async (app: App, path: string, input: object, uuid?: string) => {
+  const [module = '', uc = ''] = path.split('.');
+  const res = uuid
+    ? app.ask(module, uc, input, uuid)
+    : app.alone(module, uc, input);
+  return (await res) as Result<unknown, DomainError>;
+};
+const act = async (app: App, path: string, input: object, uuid?: string) =>
+  expectOk(await send(app, path, input, uuid));
+
+const found = (app: App, parentId: string, polisId: string, name: string) => {
+  const place = { parentId, kind: 'project', leaderId: ANNA, basis: 'Набор' };
+  const flow = { ...place, polisId, name, ownerApp: SCHOOL };
+  return act(app, 'polis.foundPolis', flow, ANNA);
+};
+/** Поток Анны, в нём Вера и её цель: одними операциями в обоих источниках. */
+const seed = async (school: App, parentId: string) => {
+  await found(school, parentId, FLOW, 'Поток');
+  await found(school, parentId, NEXT, 'Второй поток');
+  const member = { polisId: FLOW, personId: VERA, voice: false };
+  await act(school, 'polis.acceptMember', { ...member, basis: 'Набор' }, ANNA);
+  const goal = { projectId: GOAL, polisId: FLOW, name: 'Диплом' };
+  const plan = { ...goal, result: 'Защищён', managerId: ANNA };
+  await act(school, 'projects.createProject', plan, ANNA);
+};
+
+const onService = async (): Promise<Opened> => {
+  const people = [anna, vera].map(({ personId: uuid, name }, at) =>
+    person({ uuid, name, telegramId: 1 + at }),
+  );
+  service = new LiveService(dir().path, { people });
+  const made = await service.act(ANNA, 'registerPolis', {
+    ...{ name: 'Школа', leaderId: ANNA, basis: 'Пример' },
+  });
+  const { url } = service;
+  const school = consumer({ url, app: SCHOOL });
+  await seed(school, (made as { polisId: string }).polisId);
+  return { school, alien: consumer({ url, app: 'shop' }) };
+};
+const inMemory = async (): Promise<Opened> => {
+  const school = consumer({ companies, app: SCHOOL });
+  await seed(school, testUuid('school'));
+  // Хранилище в памяти у каждого приложения своё: чужому поток заводят заново.
+  const alien = consumer({ companies, app: 'shop' });
+  await found(alien, testUuid('school'), FLOW, 'Поток');
+  return { school, alien };
+};
+
+const day = '2025-12-30';
+const today = new Date(TEST_NOW).toISOString().slice(0, 10);
+const about = {
+  ...{ reportId: REPORT, polisId: FLOW, goalId: GOAL, day },
+  ...{ personId: VERA, text: 'Сдала макет' },
+};
+/** Читает гость: день записи и сегодня — внутри. */
+const read = async (app: App, place: object): Promise<Entry[]> => {
+  const days = { from: '2020-01-01', to: '2099-01-01', timeZone: 'UTC' };
+  const res = await app.ask('reports', 'listReports', { ...days, ...place });
+  return (expectOk(res) as { entries: Entry[] }).entries;
+};
+const at = expect.any(Number);
+const polis = { polisId: FLOW, name: 'Поток' };
+const goal = { projectId: GOAL, name: 'Диплом' };
+
+describe.each([
+  ['живой сервис', onService],
+  ['в памяти', inMemory],
+] as const)('%s: отчётность', (_, open) => {
+  it('О1, О2: школа записала и повторила — запись одна, видна в цели и в потоке', async () => {
+    const { school } = await open();
+    const record = () => act(school, 'reports.recordAppReport', about);
+    expect(await record()).toEqual({ recorded: true });
+    expect(await record()).toEqual({ recorded: false });
+    const entry = {
+      ...{ kind: 'report', id: REPORT, day, at, person: vera, app: SCHOOL },
+      ...{ polis, goal, words: { text: 'Сдала макет', at } },
+    };
+    expect(await read(school, { goalId: GOAL })).toEqual([entry]);
+    expect(await read(school, { polisId: FLOW })).toEqual([entry]);
+    expect(await read(school, { polisId: NEXT })).toEqual([]);
+  });
+
+  it('О5: чужому приложению — ACCESS_DENIED, человеку — UNAUTHORIZED', async () => {
+    const { school, alien } = await open();
+    const { goalId: _, ...input } = about;
+    const path = 'reports.recordAppReport';
+    expectErr(await send(alien, path, input), 'ACCESS_DENIED');
+    expectErr(await send(school, path, input, ANNA), 'UNAUTHORIZED');
+    expect(await read(school, { polisId: FLOW })).toEqual([]);
+  });
+
+  it('О6: итог потока — без person, строки в присланном порядке', async () => {
+    const { school } = await open();
+    const { goalId: _, personId: __, ...common } = about;
+    const people = [
+      { personId: INNA, text: 'Вёрстка' },
+      { personId: VERA, text: 'Макет' },
+    ];
+    await act(school, 'reports.recordAppReport', { ...common, people });
+    expect(await read(school, { polisId: FLOW })).toEqual([
+      {
+        ...{ kind: 'report', id: REPORT, day, at, app: SCHOOL, polis },
+        words: {
+          ...{ text: 'Сдала макет', at },
+          people: [
+            { person: { personId: INNA }, text: 'Вёрстка' },
+            { person: vera, text: 'Макет' },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it('О8: исправили — прежнее рядом; стёрли — ни слова', async () => {
+    const { school } = await open();
+    await act(school, 'reports.recordAppReport', about);
+    const text = 'Сдала два макета';
+    await act(school, 'reports.reviseReport', { reportId: REPORT, text });
+    const [revised] = await read(school, { goalId: GOAL });
+    expect(revised?.words).toEqual({
+      ...{ text, at },
+      previous: [{ text: 'Сдала макет', at }],
+    });
+
+    await act(school, 'reports.eraseReport', { reportId: REPORT });
+    const [erased] = await read(school, { goalId: GOAL });
+    expect(erased).toEqual({
+      ...{ kind: 'report', id: REPORT, day, at, person: vera, app: SCHOOL },
+      ...{ polis, goal, erasedAt: at },
+    });
+  });
+
+  it('О11: поручение — рядом с отчётом человека о себе; труд исполнителя', async () => {
+    const { school } = await open();
+    const task = { taskId: TASK, polisId: FLOW, goalId: GOAL };
+    const given = { ...task, text: 'Собрать макет', assigneeId: VERA };
+    await act(school, 'projects.createTask', given, ANNA);
+    const done = { taskId: TASK, words: 'Собрала' };
+    await act(school, 'projects.completeTask', done, ANNA);
+    const { personId: _, ...mine } = about;
+    await act(school, 'reports.writeReport', mine, VERA);
+
+    const [own, closed] = await read(school, { goalId: GOAL });
+    expect(own).toMatchObject({ kind: 'report', person: vera, by: vera });
+    expect(closed).toEqual({
+      ...{ kind: 'task', id: TASK, day: expect.any(String), at },
+      ...{ person: vera, by: anna, polis, goal },
+      ...{ task: { text: 'Собрать макет' }, words: { text: 'Собрала', at } },
+    });
+  });
+
+  it('неверный вход и незнакомая цель — отказ с кодом', async () => {
+    const { school } = await open();
+    const days = { from: day, to: today, timeZone: 'Asia/Oral' };
+    const ask = (input: object) =>
+      send(school, 'reports.listReports', { ...days, ...input }, ANNA);
+    expectErr(await ask({}), 'INPUT_VALIDATION');
+    const zone = { polisId: FLOW, timeZone: 'Asia/Uralsk' };
+    expectErr(await ask(zone), 'INPUT_VALIDATION');
+    expectErr(await ask({ goalId: testUuid('no') }), 'PROJECT_NOT_FOUND');
+  });
+});

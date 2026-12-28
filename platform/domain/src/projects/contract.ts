@@ -196,6 +196,8 @@ export {
   ExternalListAuthoredTasksUcDef,
   ListAuthoredTasksUcDef,
 } from './task/uc/list-authored-tasks.uc';
+/** Кто: «Отчётность». Зачем: поручения, закрытые выполненными за промежуток, со словами. */
+export { ListDoneTasksUcDef } from './task/uc/list-done-tasks.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: открытые задачи человека. */
 export {
   ExternalListPersonTasksUcDef,

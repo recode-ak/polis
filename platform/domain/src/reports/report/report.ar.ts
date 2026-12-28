@@ -89,6 +89,16 @@ export class ReportAr extends Aggregate<typeof ReportArDef> {
     return this.state.at;
   }
 
+  /** Отчёт сейчас — для ответов. */
+  details() {
+    const { uuid, polisId, goalId, day, personId, by, app, at } = this.state;
+    const { words, erasedAt } = this.state;
+    return {
+      ...{ reportId: uuid, polisId, goalId, day, personId },
+      ...{ by, app, at, words, erasedAt },
+    };
+  }
+
   /** Записал ли именно он: человек или приложение, сделавшее это само. */
   isBy(author: Author): boolean {
     const { by, app } = this.state;

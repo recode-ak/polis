@@ -79,6 +79,7 @@ const reason = 'Передумали';
 const [TASK_1, TASK_2, TASK_3, TASK_4, TASK_5, TASK_6] = [
   ...[1, 2, 3, 4, 5, 6],
 ].map((n) => testUuid(`task-${n}`));
+const [REPORT, MINE] = [testUuid('report'), testUuid('mine')];
 const HALL = testUuid('hall');
 const [TEAM, DEAL, GOAL, CREW, IDLE, SPARE, P1, P2] = [
   ...(['team', 'deal', 'goal', 'crew', 'idle', 'spare', 'p1', 'p2'] as const),
@@ -93,6 +94,7 @@ const steps = (school: string): Step[] => {
   const goal = { ...work, managerId: ANNA };
   const deal = { ...work, projectId: DEAL, name: 'Весна', ownPolisId: TEAM };
   const crew = { ...place, polisId: CREW, name: 'Сайт' };
+  const report = { ...of, reportId: REPORT, day: '2025-12-30', text: 'Афиша' };
   const add = { ...of, personId: INNA, periodId: P2, basis };
   return [
     [ANNA, 'polis.foundPolis', team, 'POLIS_ID_TAKEN'],
@@ -250,6 +252,16 @@ const steps = (school: string): Step[] => {
       { taskId: TASK_4, text: 'Сняли' },
       'TASK_NOTHING_CHANGED',
     ],
+    // Отчёт повторяют спокойно: второй записи нет, отвечают `recorded: false`.
+    [null, 'reports.recordAppReport', report, 'ok'],
+    [
+      null,
+      'reports.reviseReport',
+      { reportId: REPORT, text: 'Повесили обе' },
+      'REPORT_NOTHING_CHANGED',
+    ],
+    [VERA, 'reports.writeReport', { ...report, reportId: MINE }, 'ok'],
+    [VERA, 'reports.eraseReport', { reportId: MINE }, 'ok'],
     // Стёртое стирают ещё раз — успех, а не отказ.
     [VERA, 'projects.eraseTaskWords', { taskId: TASK_4 }, 'ok'],
     [
@@ -353,6 +365,10 @@ describe.each([
       ...{ 'projects.completeTask': 'TASK_CLOSED' },
       ...{ 'projects.sayTaskWords': 'TASK_NOTHING_CHANGED' },
       ...{ 'projects.eraseTaskWords': 'ok' },
+      ...{ 'reports.recordAppReport': 'REPORT_ID_TAKEN' },
+      ...{ 'reports.reviseReport': 'REPORT_NOTHING_CHANGED' },
+      ...{ 'reports.writeReport': 'REPORT_ERASED' },
+      ...{ 'reports.eraseReport': 'ok' },
       ...{ 'projects.declineTask': 'TASK_CLOSED' },
       ...{ 'projects.cancelTask': 'TASK_CLOSED' },
       ...{ 'polis.joinPolis': 'POLIS_PERIOD_ID_TAKEN' },
@@ -367,8 +383,8 @@ describe.each([
     const codes: Record<string, string | undefined> = {};
     for (const step of all) {
       const [, path, input] = step;
-      const { polisId, projectId, taskId } = input as Record<string, string>;
-      const aboutPolis = projectId === undefined && taskId === undefined;
+      const { polisId, ...about } = input as Record<string, string>;
+      const aboutPolis = !about.projectId && !about.taskId && !about.reportId;
       // Прочее повтор в закрытом полисе меняет: войти, выйти, назвать итог можно.
       if (!(path in expected)) continue;
       if (aboutPolis && polisId !== TEAM) continue;
