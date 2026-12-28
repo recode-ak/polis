@@ -52,7 +52,7 @@
 - [Собрать источник open-polis](./guides/connect-build.md) — сервис или примеры, тесты; [как читать ответы](./guides/connect-answers.md)
 - [Менять из приложения](./guides/connect-actions.md) — приложение правит компанию или проект от имени человека
 - [Вести проект из приложения](./guides/connect-projects.md) — отдаёшь дело команде, называешь принимающего, закрываешь проект
-- [Задачи и «Текущие»](./guides/connect-tasks.md) — приложение ставит людям задачи и показывает их; боту — [готовые экраны](./guides/connect-screens.md)
+- [Задачи и «Текущие»](./guides/connect-tasks.md) — люди получают задачи; боту — [экраны](./guides/connect-screens.md), [«Записать сделанное»](./guides/connect-done.md)
 - [Задачи от имени приложения](./guides/connect-app-tasks.md) — открывает само; [сверка](./guides/connect-app-sync.md); [отчёты](./guides/connect-reports.md) — что сделано за день
 - [Повторить действие](./guides/connect-repeat.md) — ответ на действие потерялся или на повтор пришёл отказ
 - [Опоздавшее и перенос](./guides/connect-past.md) — случилось раньше, чем записали, или приложение переносит своё прошлое
