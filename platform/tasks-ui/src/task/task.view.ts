@@ -1,18 +1,10 @@
-import { PolisErrors } from '@polis/domain/polis/contract';
-import { TaskErrors } from '@polis/domain/projects/contract';
 import { ScreenPresenter, TextBuilder } from 'dmg-ui/chat-ui';
 import { appendFacts } from '../words/fact-lines';
-import { UNAVAILABLE } from '../words/texts';
+import { TaskRefusals } from '../words/task-refusals';
 import { TaskScreenDef } from './task.screen';
 
-const GONE = 'Такой задачи нет.';
-
 export const TaskView = ScreenPresenter.of(TaskScreenDef, {
-  caught: {
-    ...UNAVAILABLE,
-    [TaskErrors.NOT_FOUND.code]: GONE,
-    [PolisErrors.NOT_FOUND.code]: GONE,
-  },
+  caught: TaskRefusals.decide,
   render: ({ data }, kit) => {
     if (data === undefined) return kit.message(TaskScreenDef.label);
     const text = new TextBuilder()

@@ -1,10 +1,10 @@
 import { ScreenPresenter, TextBuilder, ViewRows } from 'dmg-ui/chat-ui';
-import { UNAVAILABLE } from '../words/texts';
+import { TaskRefusals } from '../words/task-refusals';
 import { AuthoredTasksScreenDef } from './authored-tasks.screen';
 
 /** Список номерами: сами поручения — в тексте, его беседа дописывает сама. */
 export const AuthoredTasksView = ScreenPresenter.of(AuthoredTasksScreenDef, {
-  caught: UNAVAILABLE,
+  caught: TaskRefusals.read,
   choices: { open: 'numbers' },
   render: ({ data }, kit) => {
     if (data === undefined) return kit.message(AuthoredTasksScreenDef.label);

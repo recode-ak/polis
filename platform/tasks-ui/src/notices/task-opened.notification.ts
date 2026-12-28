@@ -7,7 +7,7 @@ import * as v from 'valibot';
 import { MyTasksScreenDef } from '../my-tasks/my-tasks.screen';
 import { TaskScreenDef } from '../task/task.screen';
 import { TaskKindSocketDef } from '../task-kind.socket';
-import { FactsVo } from '../words/fact';
+import { TaskFactsVo } from '../words/fact';
 import { SAMPLE_CASE, SAMPLE_IDS, SAMPLE_TEXT } from '../words/sample';
 import { SAMPLE_NOTICE } from './notice-payload.sample';
 
@@ -25,7 +25,7 @@ export const TaskOpenedNotificationDef = NotificationDef.define({
       v.optional(v.string()),
       v.description('Что сделать; нет — polis не ответил'),
     ),
-    facts: FactsVo,
+    facts: TaskFactsVo,
     many: v.pipe(
       v.boolean(),
       v.description('Предложена нескольким, сделает один'),

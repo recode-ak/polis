@@ -13,8 +13,9 @@ import {
 import { CoreErrors, F } from 'dmg-core';
 import { ScreenDef } from 'dmg-ui';
 import * as v from 'valibot';
-import { FactsVo } from '../words/fact';
+import { TaskFactsVo } from '../words/fact';
 import { SAMPLE_FACTS, SAMPLE_IDS, SAMPLE_TEXT } from '../words/sample';
+import { LATE } from '../words/task-refusals';
 import { LEAVE, LEFT } from '../words/texts';
 
 const flag = (about: string) => v.pipe(v.boolean(), v.description(about));
@@ -38,7 +39,7 @@ export const TaskScreenDef = ScreenDef.define({
   data: v.object({
     text: v.pipe(v.string(), v.description('Что сделать')),
     state: v.pipe(v.string(), v.description('Состояние словами')),
-    facts: FactsVo,
+    facts: TaskFactsVo,
     vacant: flag('Открыта, а делать некому'),
     does: flag('Человек её делает'),
     asked: flag('Человеку предложили, и он не отказался'),
@@ -85,28 +86,27 @@ export const TaskScreenDef = ScreenDef.define({
   exits: { left: LEFT },
   notes: {
     closed: {
-      label: 'Задачу уже закрыли.',
+      label: LATE.closed,
       description: 'Кто-то закрыл раньше; экран свежий.',
     },
     taken: {
-      label: 'Задачу уже делают.',
+      label: LATE.taken,
       description: 'Её взяли или поручили раньше; экран свежий.',
     },
     declined: {
-      label: 'От этой задачи уже был отказ.',
+      label: LATE.declined,
       description: 'Прошлый отказ прошёл; экран свежий.',
     },
     elsewhere: {
-      label: 'Эту задачу ведут в другом приложении.',
+      label: LATE.elsewhere,
       description: 'Полис ведёт другое приложение: отсюда её не изменить.',
     },
     ofApp: {
-      label: 'Эту задачу закроет само приложение.',
+      label: LATE.ofApp,
       description: 'Задачу открыло приложение: люди её не меняют.',
     },
     notYours: {
-      label:
-        'Тебе её уже не изменить: задачу передали другим или ты там больше не состоишь.',
+      label: LATE.notYours,
       description: 'Права на действие у человека больше нет.',
     },
   },
