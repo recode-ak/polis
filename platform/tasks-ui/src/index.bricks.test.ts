@@ -116,7 +116,7 @@ describe('Свои экраны из кирпичей', () => {
     own.kit.ucs.answer(ExternalListPersonTasksUcDef, down());
     const { look } = await own.open(DeedsScreenDef.at({}));
 
-    expect(look().text).toContain('Задачи временно недоступны.');
+    expect(look().text).toContain('Ответ не пришёл. Попробуй ещё раз.');
   });
 
   it('поручение: кнопки по праву, об отказе предупреждено', async () => {

@@ -414,6 +414,16 @@ export const refusal = (error: DomainError) => err(ErrorDef.serialize(error));
 export const down = () =>
   refusal(CoreErrors.SERVICE_UNAVAILABLE.make({ service: 'projects' }));
 
+/** Ключ отправки занят: другим входом или первой попыткой, она ещё идёт. */
+export const taken = (reason: 'input' | 'in_progress') =>
+  refusal(CoreErrors.REQUEST_CONFLICT.make({ requestId: 'r-1', reason }));
+
+/** На «Итоге» вернуться к последнему полю и написать иначе. */
+export const rewrite = async (chat: GardenChat, text: string) => {
+  await chat.press('◀️ Пред.');
+  await chat.say(text);
+};
+
 /** Слова с днём, как их отдаёт polis. */
 export const said = (text: string, day = 28) => ({ text, at: dec(day) });
 
@@ -564,14 +574,19 @@ export class GardenChat {
 
   /**
    * polis исполнил, а ответ потерялся; повтор с тем же ключом он узнаёт и
-   * отвечает прежним «готово». Новый ключ — ответ теряется снова.
+   * отвечает прежним «готово», а на другой вход — что ключ уже занят. Новый
+   * ключ — ответ теряется снова.
    */
   loseAnswer(uc: AnyUseCaseDef, run: () => void, answer: object = {}) {
-    const known = new Set<string>();
+    const known = new Map<string, string>();
     this.ucs.answer(uc, (call) => {
       if (!('requestId' in call)) throw new Error('вызов без ключа');
-      if (known.has(call.requestId)) return ok(answer);
-      known.add(call.requestId);
+      const { requestId } = call;
+      const input = JSON.stringify(call.input);
+      const first = known.get(requestId);
+      if (first === input) return ok(answer);
+      if (first !== undefined) return taken('input');
+      known.set(requestId, input);
       run();
       return down();
     });

@@ -172,6 +172,19 @@ export const TaskScreenDef = ScreenDef.define({
       label: LATE.notDone,
       description: 'Выполненной её закрыл не человек, или она не выполнена.',
     },
+    same: {
+      label: LATE.same,
+      description: 'Прислан тот же текст, или прошлый отчёт прошёл.',
+    },
+    recorded: {
+      label: LATE.recorded,
+      description:
+        'Ответ потерялся, человек изменил текст; на экране записанный.',
+    },
+    running: {
+      label: LATE.running,
+      description: 'Первая попытка с тем же текстом ещё не закончилась.',
+    },
     lost: {
       label: LATE.lost,
       description:
@@ -188,7 +201,10 @@ export const TaskScreenDef = ScreenDef.define({
     PolisErrors.OWNER_APP_OTHER,
     CoreErrors.ACCESS_DENIED,
     TaskErrors.NOT_DONE,
-    { error: TaskErrors.NOTHING_CHANGED, field: 'text' },
+    TaskErrors.NOTHING_CHANGED,
+    // Форма закрывается и при `in_progress`: оставить её можно только на весь
+    // код, а тогда карточка под изменённым текстом осталась бы прежней.
+    CoreErrors.REQUEST_CONFLICT,
     // Прошло ли, неизвестно, но повтор безвреден: написанное остаётся на
     // форме. Действия без полей возвращают на карточку, с заметкой `lost`.
     { error: CoreErrors.SERVICE_UNAVAILABLE, form: true },

@@ -19,6 +19,7 @@ import { OwnTasks } from '../own-tasks';
 import { actionsOf, taskRole } from '../task-actions';
 import type { Subject } from '../tasks-ui.types';
 import { shownIf } from '../words/shown-if';
+import { stillRunning } from '../words/task-refusals';
 import { TaskWords } from '../words/task-words';
 import { TaskScreenDef } from './task.screen';
 
@@ -37,15 +38,17 @@ const LATE: Readonly<Record<string, ScreenNote>> = {
   [TaskErrors.OF_APP.code]: notes.ofApp,
   [CoreErrors.ACCESS_DENIED.code]: notes.notYours,
   [TaskErrors.NOT_DONE.code]: notes.notDone,
+  [TaskErrors.NOTHING_CHANGED.code]: notes.same,
+  [CoreErrors.REQUEST_CONFLICT.code]: notes.recorded,
   [CoreErrors.SERVICE_UNAVAILABLE.code]: notes.lost,
 };
 
 /** Экран остаётся и перечитывается; иной отказ скажет само перечитывание. */
 const after = {
   done: ({ params }: At) => TaskScreenDef.at(params),
-  caught: ({ params }: At, { code }: DomainError) => {
+  caught: ({ params }: At, error: DomainError) => {
     const to = TaskScreenDef.at(params);
-    const note = LATE[code];
+    const note = stillRunning(error) ? notes.running : LATE[error.code];
     return note === undefined ? to : { to, note: note.with() };
   },
 };

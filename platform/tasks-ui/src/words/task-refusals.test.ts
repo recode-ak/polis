@@ -54,7 +54,7 @@ describe('Слова отказов', () => {
   it('у решений — у каждого отказа свои', () => {
     expect(decide).toEqual({
       [CoreErrors.SERVICE_UNAVAILABLE.code]:
-        'Задачи временно недоступны. Попробуй чуть позже.',
+        'Ответ не пришёл. Попробуй ещё раз.',
       [CoreErrors.ACCESS_DENIED.code]:
         'Тебе её уже не изменить: задачу передали другим или ты там больше не состоишь.',
       [PolisErrors.NOT_FOUND.code]: 'Такой задачи нет.',
@@ -73,7 +73,7 @@ describe('Слова отказов', () => {
   it('polis не отвечает — одни слова на всех', () => {
     const { code } = CoreErrors.SERVICE_UNAVAILABLE;
 
-    expect(read[code]).toBe('Задачи временно недоступны. Попробуй чуть позже.');
+    expect(read[code]).toBe('Ответ не пришёл. Попробуй ещё раз.');
     expect([decide[code], give[code]]).toEqual([read[code], read[code]]);
   });
 
