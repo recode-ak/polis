@@ -66,14 +66,18 @@ describe('вход open-polis/tasks-ui', () => {
     expect(files).toContain('platform/tasks-ui/package.json');
   });
 
-  it.each(['package.json', 'platform/tasks-ui/package.json'])(
-    'dmg-ui в %s — необязательный peer, а не зависимость',
-    (path) => {
+  // Диапазон — один раз, в корне: приложению его говорит он.
+  it.each([
+    ['package.json', '>=0.64.0'],
+    ['platform/tasks-ui/package.json', '*'],
+  ])(
+    'dmg-ui в %s — необязательный peer %s, а не зависимость',
+    (path, range) => {
       const { dependencies, peerDependencies, peerDependenciesMeta } =
         read(path);
 
       expect(dependencies['dmg-ui']).toBeUndefined();
-      expect(peerDependencies['dmg-ui']).toBe('>=0.64.0');
+      expect(peerDependencies['dmg-ui']).toBe(range);
       expect(peerDependenciesMeta['dmg-ui']).toEqual({ optional: true });
     },
   );
