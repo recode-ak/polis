@@ -1,13 +1,15 @@
 import { RecordFields } from '@polis/kernel';
 import { type EventEnvelope, JsonFile, Lock, type Outbox } from 'dmg-core/app';
 import * as v from 'valibot';
-import type { LoggedRecord, RecordLog } from './record-log';
+import type { LoggedRecord, RecordFile, RecordLog } from './record-log';
 
 const Rows = v.array(v.unknown());
 
+const Owned = v.object({ objectId: v.string() });
+
 /** Чья строка: до разбора остального, чтобы опечатка закрыла один объект. */
-const isOf = (row: unknown, objectId: string): boolean =>
-  v.is(v.object({ objectId: v.literal(objectId) }), row);
+const objectOf = (row: unknown): unknown =>
+  v.is(Owned, row) ? row.objectId : undefined;
 
 /** Общее у строк любого события; остальные поля остаются как есть. */
 const RecordRows = v.array(
@@ -53,7 +55,7 @@ function recordOf(row: RecordRow): LoggedRecord {
  * одному, но в пределах процесса: разные процессы разводит замок каталога
  * (D-PL-29).
  */
-export class EventFile implements Outbox, RecordLog {
+export class EventFile implements Outbox, RecordLog, RecordFile {
   private readonly lock = new Lock();
   private readonly file: RowsFile;
 
@@ -69,9 +71,17 @@ export class EventFile implements Outbox, RecordLog {
   }
 
   async of(objectId: string): Promise<readonly LoggedRecord[]> {
+    return (await this.all()).of(objectId);
+  }
+
+  /** Поля строк разбираются, когда спросят их объект. */
+  async all(): Promise<RecordLog> {
     const rows = v.parse(Rows, await this.rows());
-    const own = rows.filter((row) => isOf(row, objectId));
-    return v.parse(RecordRows, own).map(recordOf);
+    const byObject = Map.groupBy(rows, objectOf);
+    return {
+      of: async (objectId) =>
+        v.parse(RecordRows, byObject.get(objectId) ?? []).map(recordOf),
+    };
   }
 
   /** Файла ещё нет — и строк нет. */

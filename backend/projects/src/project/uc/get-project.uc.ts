@@ -16,6 +16,7 @@ import { type ParsedInputOf, type Trace, UseCaseFromDef } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
 import { acceptorsOf } from '../project-access';
 import { managingCompany, ProjectManagers } from '../project-manager';
+import { shownClosing } from '../project-view';
 
 type Input = ParsedInputOf<typeof GetProjectUcDef>;
 type Loaded = { readonly project: ProjectAr };
@@ -98,7 +99,7 @@ export class GetProjectUc extends UseCaseFromDef<
       ...managers.of({ managerId, ownPolisId: project.ownPolisId }),
       acceptor: acceptorId ? names.person(acceptorId) : undefined,
       acceptorLeft: acceptorId ? !acceptors.includes(acceptorId) : undefined,
-      closed: signed(closed),
+      closed: shownClosing(closed, names),
       stages: stages.map((stage) => ({
         ...stage,
         started: signed(stage.started),

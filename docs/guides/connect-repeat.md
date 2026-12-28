@@ -42,7 +42,7 @@
 | `setOutcome` | организатор или никто | `POLIS_OUTCOME_SAME` |
 | `leavePolis` | кто выходит | `ACCESS_DENIED` — как и всякому, кто не член: проверь `members` в `getPolis` |
 | `correctBasis`, `correctWords` | автор записи | `POLIS_BASIS_SAME`, `PROJECT_NOTHING_CHANGED` |
-| `createProject` | организатор полиса, где дело встанет | `PROJECT_ID_TAKEN` |
+| `createProject` | организатор полиса, где дело встанет, или никто: цель | `PROJECT_ID_TAKEN` |
 | `giveOwnPolis` | организатор полиса, где стоит цель | `PROJECT_HAS_OWN_POLIS`, если `ownPolisId` в отказе — твой |
 | `changePolisKind` | организатор полиса и родителя | `POLIS_KIND_SAME`; `projectId` нового дела — в `listProjects` |
 | `assignManager`, `assignAcceptor` | организатор | `PROJECT_NOTHING_CHANGED` |
@@ -50,9 +50,9 @@
 | `startStage`, `submitStage` | организатор или руководитель дела | `PROJECT_STAGE_WRONG_STATE` со `state` — `started`, `submitted` |
 | `removeStage`, `splitStage` | организатор или руководитель дела | `PROJECT_STAGE_NOT_FOUND`: прежнего номера в плане больше нет |
 | `acceptStage` | принимающий или организатор | `PROJECT_STAGE_WRONG_STATE` со `state: 'accepted'` |
-| `completeProject` | принимающий или организатор | `PROJECT_CLOSED` со `state: 'completed'` |
+| `completeProject` | принимающий, организатор или никто: цель | `PROJECT_CLOSED` со `state: 'completed'` |
 | `cancelProject` | организатор | `PROJECT_CLOSED` со `state: 'stopped'` и `cancelled: true` |
-| `stopProject` | организатор | `PROJECT_CLOSED` со `state: 'stopped'` без `cancelled` и `became` |
+| `stopProject` | организатор или никто: цель | `PROJECT_CLOSED` со `state: 'stopped'` без `cancelled` и `became` |
 | `moveProject` | организатор | `PROJECT_NOTHING_CHANGED` |
 | `createTask` | член полиса | `TASK_ID_TAKEN` |
 | `takeTask` | названный в списке | `TASK_TAKEN`, если `assigneeId` в отказе — твой |

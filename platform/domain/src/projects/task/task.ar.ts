@@ -1,4 +1,9 @@
-import { type Author, nextRecord, type Words } from '@polis/kernel';
+import {
+  type Author,
+  type Happened,
+  nextRecord,
+  type Words,
+} from '@polis/kernel';
 import {
   Aggregate,
   AggregateDef,
@@ -90,6 +95,8 @@ export type AppTask = {
 export type OpenAppTask = AppTask & {
   readonly uuid: string;
   readonly since?: Timestamp;
+  /** Временно, 270: день начала перенесённой; вестей о ней нет. */
+  readonly happened?: Happened;
 };
 
 /** Та же задача, названная снова; `wasGoal` — где лежит сейчас, с именем. */
@@ -98,7 +105,8 @@ export type RestateTask = AppTask & { readonly wasGoal: TaskGoal | null };
 type Outcome = v.InferOutput<typeof AppTaskOutcome>;
 
 type OpenState = 'waiting' | 'active' | 'open';
-const isOpenState = (state: TaskState['state']): state is OpenState =>
+/** Открыта ли — и по строке хранилища, до сборки задачи. */
+export const isOpenState = (state: TaskState['state']): state is OpenState =>
   state === 'waiting' || state === 'active' || state === 'open';
 
 /** Чем кончилась — для отказа «закрыта». */
@@ -208,7 +216,11 @@ const closeAs = (
   state: Exclude<TaskState['state'], OpenState>,
   by: Author,
   at: Timestamp,
-  more: { readonly reason?: string; readonly projectId?: string } = {},
+  more: {
+    readonly reason?: string;
+    readonly projectId?: string;
+    readonly happened?: Happened;
+  } = {},
 ): Result<ReturnType<typeof nextRecord>, ClosedError> => {
   const open = openOf(draft);
   if (!open.ok) return open;
@@ -270,15 +282,17 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
 
   /** Задача от приложения `name`; ведёт ли оно полис, сверила операция. */
   static createByApp(
-    { uuid, kind, key, refs, since, expiresAt, quiet, ...said }: OpenAppTask,
+    { uuid, kind, key, refs, since, expiresAt, ...said }: OpenAppTask,
     name: string,
     at: Timestamp,
   ): Result<TaskAr, never> {
-    const { goal, personIds: named, ...content } = said;
+    const { goal, personIds: named, quiet, happened, ...content } = said;
+    const past = happened && { happened };
     const personIds = [...new Set(named)];
     const times = { since, expiresAt };
     const state: TaskState = {
       ...TaskAr.newState(uuid, at),
+      ...past,
       ...content,
       ...(goal && { goalId: goal.projectId }),
       app: { name, kind, key, refs, ...times },
@@ -289,11 +303,12 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
     const opened = {
       ...nextRecord(state, { app: name }, at),
       ...{ taskKind: kind, key, refs, goal, ...content, ...times, personIds },
+      ...past,
     };
     return ok(
       new TaskAr(state, [
         TaskEvents.appOpened.make(opened),
-        ...(quiet ? [] : openedTo(personIds, state, name)),
+        ...(quiet || past ? [] : openedTo(personIds, state, name)),
       ]),
     );
   }
@@ -361,6 +376,16 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
       this.isAssignedTo(personId) ||
       people.some((person) => person.personId === personId)
     );
+  }
+
+  /**
+   * Его ли это работа, сейчас или в прошлом: исполнитель, а в задаче приложения
+   * — любой, кого оно назвало. Предложили, но не взял, или отказался — нет.
+   */
+  isWorkOf(personId: string): boolean {
+    const { app, state } = this.state;
+    if (app) return this.isNamed(personId);
+    return state !== 'declined' && this.isAssignedTo(personId);
   }
 
   /**
@@ -602,12 +627,19 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
   }
 
   /** Приложение закрывает свою задачу. */
-  close(outcome: Outcome, at: Timestamp): Result<void, ClosedError> {
+  close(
+    outcome: Outcome,
+    at: Timestamp,
+    /** Временно, 270: день конца перенесённой; вести о ней нет. */
+    happened?: Happened,
+  ): Result<void, ClosedError> {
+    const past = happened && { happened };
     return this.change(at, (draft, emit) => {
       const { name } = appOf(draft);
-      const said = closeAs(draft, outcome, { app: name }, at);
+      const said = closeAs(draft, outcome, { app: name }, at, past);
       if (!said.ok) return said;
-      emit(TaskEvents.appClosed.make({ ...said.value, outcome }));
+      emit(TaskEvents.appClosed.make({ ...said.value, outcome, ...past }));
+      if (past) return ok();
       for (const notice of settledOf(draft, name)) emit(notice);
       return ok();
     });
@@ -628,11 +660,13 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
       state,
       closed,
       createdAt,
+      happened,
     } = this.state;
     return {
       ...{ taskId: uuid, polisId, goalId, text, due },
       ...{ authorId, assignee, people, state },
       since: createdAt,
+      ...(happened && { happened }),
       ...(app && {
         app: {
           ...{ name: app.name, kind: app.kind, key: app.key, refs: app.refs },

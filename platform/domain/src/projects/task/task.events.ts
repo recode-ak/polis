@@ -1,4 +1,4 @@
-import { RecordFields, TextFields } from '@polis/kernel';
+import { HappenedField, RecordFields, TextFields } from '@polis/kernel';
 import { EventDef, F } from 'dmg-core';
 import * as v from 'valibot';
 import { AppTaskFields, AppTaskOutcome, TaskFields } from './task.state';
@@ -210,6 +210,7 @@ export const TaskEvents = EventDef.define('projects.task', {
       since: AppTaskFields.since,
       expiresAt: AppTaskFields.expiresAt,
       personIds: appPeople,
+      happened: HappenedField,
     }),
   },
   appChanged: {
@@ -226,6 +227,10 @@ export const TaskEvents = EventDef.define('projects.task', {
     label: 'Приложение закрыло задачу',
     description:
       'Приложение закрыло свою задачу и сказало, чем она кончилась. Закрытая не открывается: то же дело снова — новая задача.',
-    payload: v.object({ ...RecordFields, outcome: AppTaskOutcome }),
+    payload: v.object({
+      ...RecordFields,
+      outcome: AppTaskOutcome,
+      happened: HappenedField,
+    }),
   },
 });
