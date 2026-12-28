@@ -105,6 +105,10 @@ const codec = new AddressCodec(DoneUiSetDef);
 export const json = (address: Parameters<AddressCodec['encode']>[0]) =>
   codec.encode(address);
 
+/** Куда привело нажатие: сверяй целиком, лишний параметр — тоже ошибка. */
+export const went = (answer: unknown) =>
+  (answer as { readonly address?: unknown }).address;
+
 /** Экраны этого приложения для `Garden` и `GardenChat`. */
 export const DONE = {
   app: DoneUiAppDef,

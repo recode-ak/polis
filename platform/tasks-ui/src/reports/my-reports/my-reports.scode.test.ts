@@ -22,6 +22,7 @@ import {
   records,
   report,
   reportId,
+  went,
 } from '../reports.fixture';
 
 inDecember();
@@ -109,16 +110,16 @@ describe('«Сделано мной»', () => {
     expect(first.look().text).not.toContain('дело 0');
     expect(first.look().labels).toContain('След. »');
     expect(first.look().labels).not.toContain('« Пред.');
-    expect(await first.act('next')).toMatchObject({
-      address: json(MyReportsScreenDef.at({ page: 1 })),
-    });
+    expect(went(await first.act('next'))).toEqual(
+      json(MyReportsScreenDef.at({ page: 1 })),
+    );
 
     const beyond = await open(many, 7);
     expect(beyond.look().text).toContain('дело 0');
     expect(beyond.look().labels).not.toContain('След. »');
-    expect(await beyond.act('previous')).toMatchObject({
-      address: json(MyReportsScreenDef.at({ page: 0 })),
-    });
+    expect(went(await beyond.act('previous'))).toEqual(
+      json(MyReportsScreenDef.at({ page: 0 })),
+    );
   });
 
   it('длинное обрезано, восемь длинных влезают в сообщение', async () => {
@@ -136,11 +137,9 @@ describe('«Сделано мной»', () => {
   it('открыть — сама запись, с её днём', async () => {
     const { act } = await open([report('а', 20)]);
 
-    expect(await act('open', { reportId: reportId('а') })).toMatchObject({
-      address: json(
-        ReportScreenDef.at({ reportId: reportId('а'), day: '2026-12-20' }),
-      ),
-    });
+    expect(went(await act('open', { reportId: reportId('а') }))).toEqual(
+      json(ReportScreenDef.at({ reportId: reportId('а'), day: '2026-12-20' })),
+    );
   });
 
   it('«Записать» — каждый раз новый id и сегодняшний день, а не день списка', async () => {

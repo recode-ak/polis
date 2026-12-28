@@ -30,6 +30,7 @@ import {
   records,
   report,
   reportId,
+  went,
 } from '../reports.fixture';
 import { ReportView } from './report.view';
 
@@ -79,9 +80,7 @@ describe('запись', () => {
       labels: ['Исправить текст', 'Стереть', 'К записям', 'В начало'],
     });
     expect(bold()).toEqual(['Запись', 'Когда:', 'Где:', 'Сделано:']);
-    expect(await act('list')).toMatchObject({
-      address: json(MyReportsScreenDef.at({})),
-    });
+    expect(went(await act('list'))).toEqual(json(MyReportsScreenDef.at({})));
   });
 
   it('спрошен один её день', async () => {

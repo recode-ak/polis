@@ -43,6 +43,7 @@ import {
   report,
   reportId,
   takesPart,
+  went,
 } from '../reports.fixture';
 import { NewReportView } from './new-report.view';
 
@@ -136,9 +137,9 @@ describe('где', () => {
       text: 'Записать сделанное\n\nГде сделано?',
       labels: ['Бюро', 'Ремонт', 'Кружок', 'В начало'],
     });
-    expect(await act('pickPlace', { placeId: BURO })).toMatchObject({
-      address: json(at({ polisId: BURO })),
-    });
+    expect(went(await act('pickPlace', { placeId: BURO }))).toEqual(
+      json(at({ polisId: BURO })),
+    );
   });
 
   it('есть открытые цели — к чему запись; закрытых и проектов нет', async () => {
@@ -161,9 +162,9 @@ describe('где', () => {
     expect(await act('pickPlace', { placeId: REPAIR.projectId })).toMatchObject(
       { address: json(ready) },
     );
-    expect(await act('pickPlace', { placeId: BURO })).toMatchObject({
-      address: json(at({ polisId: BURO, placeId: BURO })),
-    });
+    expect(went(await act('pickPlace', { placeId: BURO }))).toEqual(
+      json(at({ polisId: BURO, placeId: BURO })),
+    );
   });
 
   it('выбрано — видно, и сменить можно; день прежний', async () => {
@@ -183,9 +184,9 @@ describe('где', () => {
         'В начало',
       ],
     });
-    expect(await act('otherPlace')).toMatchObject({
-      address: json(at({ day: '2026-12-20' })),
-    });
+    expect(went(await act('otherPlace'))).toEqual(
+      json(at({ day: '2026-12-20' })),
+    );
   });
 
   it('«Без цели» — запись к самому полису', async () => {
@@ -240,9 +241,7 @@ describe('где', () => {
 
     expect(first.look().labels).toHaveLength(8 + 2);
     expect(first.look().labels).not.toContain('« Пред.');
-    expect(await first.act('next')).toMatchObject({
-      address: json(at({ page: 1 })),
-    });
+    expect(went(await first.act('next'))).toEqual(json(at({ page: 1 })));
 
     const second = await garden.open(at({ page: 1 }));
     expect(second.look().labels).toEqual([
@@ -251,13 +250,11 @@ describe('где', () => {
       '« Пред.',
       'В начало',
     ]);
-    expect(await second.act('previous')).toMatchObject({
-      address: json(at({ page: 0 })),
-    });
+    expect(went(await second.act('previous'))).toEqual(json(at({ page: 0 })));
     const placeId = testUuid('Полис 9');
-    expect(await second.act('pickPlace', { placeId })).toMatchObject({
-      address: json(at({ polisId: placeId })),
-    });
+    expect(went(await second.act('pickPlace', { placeId }))).toEqual(
+      json(at({ polisId: placeId })),
+    );
   });
 
   it('полис выбран — остальные полисы заново не читаются', async () => {
@@ -303,11 +300,9 @@ describe('когда', () => {
   it('вчера — нажатием, место прежнее', async () => {
     const { act } = await withGoal().open(ready);
 
-    expect(await act('pickDay', { day: '2026-12-26' })).toMatchObject({
-      address: json(
-        at({ polisId: BURO, placeId: REPAIR.projectId, day: '2026-12-26' }),
-      ),
-    });
+    expect(went(await act('pickDay', { day: '2026-12-26' }))).toEqual(
+      json(at({ polisId: BURO, placeId: REPAIR.projectId, day: '2026-12-26' })),
+    );
   });
 
   it('сегодня — в поясе человека: за полночь в Уральске это уже 28-е', async () => {
@@ -369,9 +364,7 @@ describe('когда', () => {
       at({ day: '2026-12-20' }),
     );
 
-    expect(await act('otherDay', { day: DAY })).toMatchObject({
-      address: json(at()),
-    });
+    expect(went(await act('otherDay', { day: DAY }))).toEqual(json(at()));
   });
 
   it('в адресе завтра — «Записать» закрыто, день сменить можно', async () => {
@@ -455,9 +448,9 @@ describe('что', () => {
       at({ polisId: BURO, placeId: REPAIR.projectId, day }),
     );
 
-    expect(await act('write', { text: 'Починил' })).toMatchObject({
-      address: json(ReportScreenDef.at({ reportId: NEW, day })),
-    });
+    expect(went(await act('write', { text: 'Починил' }))).toEqual(
+      json(ReportScreenDef.at({ reportId: NEW, day })),
+    );
     expect(sent(garden.kit.ucs)).toEqual([
       {
         reportId: NEW,
