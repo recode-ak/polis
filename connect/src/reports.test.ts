@@ -11,7 +11,7 @@ import { person } from 'open-users/connect';
 import { consumer } from './consumer.fixture';
 import { project } from './index';
 import { LiveService, TOLD } from './live-service.fixture';
-import type { ListReportsUcDef } from './reports';
+import type { GetSummaryTimeUcDef, ListReportsUcDef } from './reports';
 
 // Отчётность глазами приложений: по сети и в памяти — одно и то же. Правила
 // записи, день и порядок держат тесты `backend/reports`.
@@ -245,6 +245,28 @@ describe.each([
     const input = { from: day, to: today, timeZone: 'UTC', personId: 'Вера' };
     const path = 'reports.listPersonReports';
     expectErr(await send(school, path, input, ANNA), 'INPUT_VALIDATION');
+  });
+
+  it('О36, О37: час итога — у компании потока; назвала Анна — прочёл гость', async () => {
+    const { school } = await open();
+    const ask = async () => {
+      const input = { polisId: FLOW };
+      const res = await school.ask('reports', 'getSummaryTime', input);
+      return expectOk(res) as OutputOf<typeof GetSummaryTimeUcDef>;
+    };
+    const { company, ...before } = await ask();
+    expect(company.name).toBe('Школа');
+    expect(before).toEqual({ hour: 5, timeZone: 'Asia/Oral', next: at });
+    const time = { hour: 19, timeZone: 'Asia/Almaty' };
+    const set = (polisId: string, uuid: string) =>
+      send(school, 'reports.setSummaryTime', { polisId, ...time }, uuid);
+    expectErr(await set(company.polisId, VERA), 'ACCESS_DENIED');
+    expectErr(await set(FLOW, ANNA), 'SUMMARY_NOT_COMPANY');
+    expect(expectOk(await set(company.polisId, ANNA))).toEqual({});
+    expect(await ask()).toEqual({
+      ...{ company, ...time, named: { by: anna, at }, next: at },
+    });
+    expectErr(await set(company.polisId, ANNA), 'SUMMARY_TIME_SAME');
   });
 
   it('неверный вход и незнакомая цель — отказ с кодом', async () => {

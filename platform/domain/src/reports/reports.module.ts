@@ -6,6 +6,15 @@ import {
   ProjectsModuleDef,
 } from '../projects/contract';
 import { UserModuleDef } from '../user/contract';
+import { CompanyDayArDef } from './company-day/company-day.ar';
+import {
+  ExternalGetSummaryTimeUcDef,
+  GetSummaryTimeUcDef,
+} from './company-day/uc/get-summary-time.uc';
+import {
+  ExternalSetSummaryTimeUcDef,
+  SetSummaryTimeUcDef,
+} from './company-day/uc/set-summary-time.uc';
 import { ReportArDef } from './report/report.ar';
 import {
   EraseReportUcDef,
@@ -47,6 +56,7 @@ export const ReportsModuleDef = ModuleDef.define({
   ],
   aggregates: [
     ReportArDef,
+    CompanyDayArDef,
     // gen:defs:aggregates
   ],
   useCases: [
@@ -56,6 +66,8 @@ export const ReportsModuleDef = ModuleDef.define({
     EraseReportUcDef,
     ListReportsUcDef,
     ListPersonReportsUcDef,
+    SetSummaryTimeUcDef,
+    GetSummaryTimeUcDef,
     // gen:defs:useCases
   ],
   reactions: [
@@ -74,7 +86,7 @@ export const ExternalReportsModuleDef = ModuleDef.define({
     'Что сделано за день, словами: отчёты к полису или к его цели, поручения, закрытые выполненными, и работа с агентами. Отчёт пишет приложение, которое ведёт полис, или человек о себе; правит и стирает только записавший. Читают все: по полису, по цели или по человеку.',
   external: true,
   dependsOn: [ExternalPolisModuleDef, ExternalProjectsModuleDef],
-  aggregates: [ReportArDef],
+  aggregates: [ReportArDef, CompanyDayArDef],
   useCases: [
     ExternalRecordAppReportUcDef,
     ExternalWriteReportUcDef,
@@ -82,6 +94,8 @@ export const ExternalReportsModuleDef = ModuleDef.define({
     ExternalEraseReportUcDef,
     ExternalListReportsUcDef,
     ExternalListPersonReportsUcDef,
+    ExternalSetSummaryTimeUcDef,
+    ExternalGetSummaryTimeUcDef,
   ],
   reactions: [],
   jobs: [],

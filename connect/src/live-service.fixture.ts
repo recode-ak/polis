@@ -14,7 +14,11 @@ import {
   ProjectJsonRepo,
   TaskJsonRepo,
 } from '@polis/be-projects';
-import { createReportsModule, ReportSqliteRepo } from '@polis/be-reports';
+import {
+  CompanyDaySqliteRepo,
+  createReportsModule,
+  ReportSqliteRepo,
+} from '@polis/be-reports';
 import {
   AppsModuleDef,
   ExternalAppsModuleDef,
@@ -160,6 +164,7 @@ export class LiveService {
           createReportsModule({
             ...deps,
             reportRepo: new ReportSqliteRepo(`${dir}/reports.db`),
+            companyDayRepo: new CompanyDaySqliteRepo(`${dir}/reports.db`),
           }),
       },
       {

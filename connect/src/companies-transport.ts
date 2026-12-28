@@ -9,7 +9,11 @@ import {
   ProjectMemoryRepo,
   TaskMemoryRepo,
 } from '@polis/be-projects';
-import { createReportsModule, ReportSqliteRepo } from '@polis/be-reports';
+import {
+  CompanyDaySqliteRepo,
+  createReportsModule,
+  ReportSqliteRepo,
+} from '@polis/be-reports';
 import { AppsModuleDef } from '@polis/domain/apps/contract';
 import { ArtifactsModuleDef } from '@polis/domain/artifacts/contract';
 import { HistoryModuleDef } from '@polis/domain/history/contract';
@@ -99,6 +103,7 @@ export class CompaniesTransport implements CommandTransport<Identified> {
     const workRepo = new WorkSqliteRepo(':memory:');
     const sessionRepo = new SessionSqliteRepo(':memory:');
     const reportRepo = new ReportSqliteRepo(':memory:');
+    const companyDayRepo = new CompanyDaySqliteRepo(':memory:');
     // События сервиса остаются у него: между приложениями они не доставляются.
     // Дошли бы до шины приложения — его реакция срабатывала бы только в
     // разработке.
@@ -143,7 +148,8 @@ export class CompaniesTransport implements CommandTransport<Identified> {
       },
       {
         def: ReportsModuleDef,
-        create: (deps) => createReportsModule({ ...deps, reportRepo }),
+        create: (deps) =>
+          createReportsModule({ ...deps, reportRepo, companyDayRepo }),
       },
       {
         def: HistoryModuleDef,

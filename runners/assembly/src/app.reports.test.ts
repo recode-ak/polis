@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   type Caller,
+  GuestCaller,
   type Identified,
   SystemCaller,
   Trace,
@@ -131,5 +132,30 @@ describe('App: отчёты', () => {
     expect(keeping(reportId).toSorted()).toEqual([
       ...['oplog/2027-01-11.jsonl', 'reports.db'],
     ]);
+  });
+});
+
+describe('App: час итога дня', () => {
+  it('назвал руководитель — после перезапуска читает гость, по проекту внутри; в истории его нет', async () => {
+    const guest = new GuestCaller();
+    const ask = () =>
+      act<Record<string, unknown> & { company: { polisId: string } }>(
+        ...(['reports.getSummaryTime', { polisId }, guest] as const),
+      );
+    const { company, ...before } = await ask();
+    expect(before).toEqual({
+      ...{ hour: 5, timeZone: 'Asia/Oral' },
+      next: Date.parse('2027-01-12T05:00+05:00'),
+    });
+    const time = { hour: 19, timeZone: 'Asia/Almaty' };
+    const input = { polisId: company.polisId, ...time };
+    const denied = await send('reports.setSummaryTime', input, vera);
+    expectErr(denied, 'ACCESS_DENIED');
+    expect(await act('reports.setSummaryTime', input, leader)).toEqual({});
+    expect(await ask()).toEqual({
+      ...{ company, ...time, next: Date.parse('2027-01-11T19:00+05:00') },
+      named: { by: { personId: LEADER, name: 'Нурболат' }, at: T0 },
+    });
+    expect(keeping('setSummaryTime')).toEqual(['oplog/2027-01-11.jsonl']);
   });
 });

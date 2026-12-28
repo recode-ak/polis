@@ -37,6 +37,7 @@ import {
   testAppContext,
   testUuid,
 } from 'dmg-core/testing';
+import { CompanyDayRepoFake } from '../../company-day/company-day.repo.fake';
 import type { ReportsDeps } from '../../reports.module';
 import { ReportRepoFake } from '../report.repo.fake';
 
@@ -130,6 +131,7 @@ export class ReportUcStand {
       this.users,
     ]),
     reportRepo: this.repo,
+    companyDayRepo: new CompanyDayRepoFake(),
   };
 
   constructor() {

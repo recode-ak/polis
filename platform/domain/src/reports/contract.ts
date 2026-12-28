@@ -4,6 +4,18 @@
  */
 
 /** Кто: транспорт. Зачем: ветвление по коду отказа. */
+export { SummaryErrors } from './company-day/company-day.errors';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: показать час итога и когда ждать следующий. */
+export {
+  ExternalGetSummaryTimeUcDef,
+  GetSummaryTimeUcDef,
+} from './company-day/uc/get-summary-time.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: назвать час итога компании. */
+export {
+  ExternalSetSummaryTimeUcDef,
+  SetSummaryTimeUcDef,
+} from './company-day/uc/set-summary-time.uc';
+/** Кто: транспорт. Зачем: ветвление по коду отказа. */
 export { ReportErrors } from './report/report.errors';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: стереть свой отчёт. */
 export {

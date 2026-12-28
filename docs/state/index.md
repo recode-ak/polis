@@ -18,12 +18,12 @@
 | Вид | Узлов |
 |---|---|
 | Модуль | 8 |
-| Агрегат | 9 |
-| UC | 100 |
+| Агрегат | 10 |
+| UC | 102 |
 | Задание | 2 |
-| Доменное правило | 32 |
+| Доменное правило | 35 |
 | Событие | 62 |
-| Ошибка | 84 |
+| Ошибка | 86 |
 | Процесс | 3 |
 | Этап процесса | 9 |
 
@@ -57,5 +57,5 @@
 | [Труд](polis/labor/index.md) | [errors.md](polis/labor/errors.md) 1 |
 | [Полис](polis/polis/index.md) | [events.md](polis/polis/events.md) 25 · [errors.md](polis/polis/errors.md) 39 |
 | [Проекты](polis/projects/index.md) | [events.md](polis/projects/events.md) 37 · [errors.md](polis/projects/errors.md) 32 |
-| [Отчётность](polis/reports/index.md) | [errors.md](polis/reports/errors.md) 7 |
+| [Отчётность](polis/reports/index.md) | [errors.md](polis/reports/errors.md) 9 |
 | [Пользователи](polis/user/index.md) (внешний модуль) | [errors.md](polis/user/errors.md) 2 |

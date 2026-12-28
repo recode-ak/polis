@@ -1,0 +1,94 @@
+import {
+  GetPolisUcDef,
+  ListPolisesUcDef,
+  PolisErrors,
+  PolisModuleDef,
+} from '@polis/domain/polis/contract';
+import { ReportsModuleDef } from '@polis/domain/reports';
+import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
+import { CoreErrors, ok } from 'dmg-core';
+import { ModuleFacades } from 'dmg-core/app';
+import { StubFacade, testAppContext, testUuid } from 'dmg-core/testing';
+import { ReportRepoFake } from '../../report/report.repo.fake';
+import type { ReportsDeps } from '../../reports.module';
+import { CompanyDayRepoFake } from '../company-day.repo.fake';
+
+/** Организатор всех полисов. */
+export const LEADER = testUuid('leader');
+/** Член компании, не организатор. */
+export const MEMBER = testUuid('member');
+export const COMPANY = testUuid('company');
+export const DEPARTMENT = testUuid('department');
+/** Проект внутри подразделения. */
+export const PROJECT = testUuid('project');
+/** Компания внутри компании и проект в ней. */
+export const NESTED = testUuid('nested');
+export const NESTED_PROJECT = testUuid('nested-project');
+/** 11 января 2027, 14:00 по Asia/Oral. */
+export const T0 = Date.UTC(2027, 0, 11, 9);
+
+type Polis = {
+  readonly polisId: string;
+  readonly name: string;
+  readonly kind: string;
+  readonly parentId?: string;
+};
+const POLISES: readonly Polis[] = [
+  { polisId: COMPANY, name: 'Мастерская', kind: 'company' },
+  ...[
+    { polisId: DEPARTMENT, name: 'Цех', kind: 'department', parentId: COMPANY },
+    { polisId: PROJECT, name: 'Сайт', kind: 'project', parentId: DEPARTMENT },
+    { polisId: NESTED, name: 'Школа', kind: 'company', parentId: COMPANY },
+    { polisId: NESTED_PROJECT, name: 'Поток', kind: 'project' },
+  ].map((polis) => ({ parentId: NESTED, ...polis })),
+];
+
+/** Компания с подразделением, проектом и вложенной компанией. */
+export class CompanyDayUcStand {
+  readonly repo = new CompanyDayRepoFake();
+  readonly polis = new StubFacade(PolisModuleDef);
+  readonly users = new StubFacade(UserModuleDef);
+  readonly ctx = testAppContext({ at: T0 });
+  /** Кто ведёт полисы; нет — не назван. */
+  ownerApp: string | undefined;
+  /** Полисы закрыты. */
+  closed = false;
+  readonly module = ReportsModuleDef;
+  readonly deps: ReportsDeps = {
+    app: this.ctx.app,
+    facades: new ModuleFacades([this.polis, this.users]),
+    reportRepo: new ReportRepoFake(),
+    companyDayRepo: this.repo,
+  };
+
+  constructor() {
+    this.polis.answer(GetPolisUcDef, (input) => {
+      const polisId = 'polisId' in input ? input.polisId : '';
+      const polis = POLISES.find((one) => one.polisId === polisId);
+      if (!polis) return PolisErrors.NOT_FOUND.err({ polisId });
+      const { ownerApp, closed } = this;
+      return ok({
+        ...{ ...polis, since: 0, ownerApp, inside: [] },
+        leader: { personId: LEADER },
+        members: [
+          { person: { personId: LEADER }, since: 0, organizerSince: 0 },
+          { person: { personId: MEMBER }, since: 0 },
+        ].map((member) => ({ ...member, voice: true })),
+        closed: closed ? { basis: 'Окончен', at: 0 } : undefined,
+      }) as never;
+    });
+    this.polis.answer(ListPolisesUcDef, () => ok([...POLISES]) as never);
+    this.users.answer(GetUsersByIdsUcDef, ({ userIds }) => {
+      const user = { name: 'Анна', telegramId: 1, createdAt: 0 };
+      const users = userIds.map((uuid) => ({ uuid, ...user }));
+      return ok({ users, unavailable: [] }) as never;
+    });
+  }
+
+  /** Сервис людей не отвечает. */
+  silence(): void {
+    this.users.answer(GetUsersByIdsUcDef, () =>
+      CoreErrors.SERVICE_UNAVAILABLE.err({ service: 'user' }),
+    );
+  }
+}

@@ -1,6 +1,9 @@
 import { ReportsModuleDef } from '@polis/domain/reports';
 import type { Identified } from 'dmg-core';
 import { type ModuleDeps, ModuleFromDef, type ModuleMap } from 'dmg-core/app';
+import type { CompanyDayRepo } from './company-day/company-day.repo';
+import { GetSummaryTimeUc } from './company-day/uc/get-summary-time.uc';
+import { SetSummaryTimeUc } from './company-day/uc/set-summary-time.uc';
 import type { ReportRepo } from './report/report.repo';
 import { EraseReportUc } from './report/uc/erase-report.uc';
 import { ListPersonReportsUc } from './report/uc/list-person-reports.uc';
@@ -13,6 +16,7 @@ import { WriteReportUc } from './report/uc/write-report.uc';
 /** Резолвер модуля: зависимости фреймворка (`ModuleDeps`) + репозитории. */
 export type ReportsDeps = ModuleDeps & {
   readonly reportRepo: ReportRepo;
+  readonly companyDayRepo: CompanyDayRepo;
   // gen:deps
 };
 
@@ -25,6 +29,8 @@ export const reportsMap = {
     eraseReport: EraseReportUc,
     listReports: ListReportsUc,
     listPersonReports: ListPersonReportsUc,
+    setSummaryTime: SetSummaryTimeUc,
+    getSummaryTime: GetSummaryTimeUc,
     // gen:defs:useCases
   },
   reactions: {

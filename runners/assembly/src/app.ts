@@ -21,7 +21,11 @@ import {
   ProjectJsonRepo,
   TaskJsonRepo,
 } from '@polis/be-projects';
-import { createReportsModule, ReportSqliteRepo } from '@polis/be-reports';
+import {
+  CompanyDaySqliteRepo,
+  createReportsModule,
+  ReportSqliteRepo,
+} from '@polis/be-reports';
 import { AppsModuleDef } from '@polis/domain/apps/contract';
 import {
   ArtifactsModuleDef,
@@ -188,6 +192,9 @@ export class App {
           createReportsModule({
             ...deps,
             reportRepo: new ReportSqliteRepo(join(env.dataDir, 'reports.db')),
+            companyDayRepo: new CompanyDaySqliteRepo(
+              join(env.dataDir, 'reports.db'),
+            ),
             // gen:repos:reports
           }),
       },
