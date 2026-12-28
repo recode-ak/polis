@@ -114,7 +114,7 @@ describe('«Новая задача»', () => {
     data: {},
   });
 
-  it('задача приложения: строка карточки, ссылка — в «Мои задачи» на неё', async () => {
+  it('задача приложения: строка карточки, ссылка — в «На мне» на неё', async () => {
     const task = appTask('укроп');
     const from = stub(ok(task)).answerShow(
       TaskKindSocketDef,

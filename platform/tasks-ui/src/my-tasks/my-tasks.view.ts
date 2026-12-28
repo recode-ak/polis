@@ -17,10 +17,13 @@ const EMPTY = 'Ничего не ждёт. Когда появится зада�
 
 const GONE = 'Эта задача тебя больше не ждёт.';
 
+const OFFERED = 'Её ещё никто не взял — можешь взять ты.';
+
 const appendCard = (text: TextBuilder, card: Card) => {
   if (card.kind === 'plain') {
     text.bold(card.text).line();
-    return appendFacts(text, [...card.facts, card.waits]);
+    appendFacts(text, [...card.facts, card.waits]);
+    return card.offered ? text.paragraph().text(OFFERED) : text;
   }
   const { title = '', lines = [], facts = [] } = card.case.texts;
   text.bold(title);
