@@ -123,6 +123,29 @@ describe('ListPersonParticipationsUc: что входит', () => {
     expect(await namesOf({ personId: VERA })).toEqual(ids);
   });
 
+  it('ушёл и вернулся — место по первому приходу, а не по последнему', async () => {
+    given(stand.seed('а', testUuid('а')), (p) => {
+      join(p, VERA, T0);
+      expectOk(p.leaveParticipation({ basis: 'отпуск' }, VERA, T0 + DAY));
+      const again = { personId: VERA, periodId: testUuid('again') };
+      expectOk(p.addParticipant(again, LEADER, T0 + 3 * DAY));
+    });
+    given(stand.seed('б', testUuid('б')), (p) => join(p, VERA, T0 + 2 * DAY));
+
+    expect(await namesOf({ personId: VERA })).toEqual(['а', 'б']);
+  });
+
+  it('приход перенесён из прошлого — место по дню записи, а не по happened', async () => {
+    given(stand.seed('а', testUuid('а')), (p) => join(p, VERA, T0));
+    given(stand.seed('б', testUuid('б')), (p) => {
+      const happened = { day: '2025-05-14', imported: true };
+      const past = { personId: VERA, periodId: testUuid('past'), happened };
+      expectOk(p.addParticipant(past, LEADER, T0 + DAY));
+    });
+
+    expect(await namesOf({ personId: VERA })).toEqual(['а', 'б']);
+  });
+
   it('член и руководитель — не участники; принятый в члены бывший участник виден', async () => {
     stand.seedWithVera(true);
     given(stand.seed('gis', testUuid('gis')), (p) => {
