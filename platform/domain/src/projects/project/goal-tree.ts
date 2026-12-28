@@ -1,5 +1,6 @@
 import type { ReadonlyAr } from 'dmg-core';
 import type { ProjectAr } from './project.ar';
+import type { Deciders } from './project.ar.types';
 
 type Goal = ReadonlyAr<ProjectAr>;
 
@@ -37,6 +38,16 @@ export class GoalTree {
     if (named !== undefined) return { personId: named, isNamed: true };
     const personId = outer?.managerId;
     return personId === undefined ? undefined : { personId, isNamed: false };
+  }
+
+  /**
+   * Чем связано решение: названный говорит сам, а со слов заказчика — только
+   * когда не назван никто. Руководитель внешней не назван, ему можно.
+   */
+  decidersOf(goal: Goal): Deciders {
+    const acceptor = this.acceptorOf(goal);
+    const acceptorId = acceptor?.isNamed ? acceptor.personId : undefined;
+    return { acceptorId, customer: this.customerOf(goal) };
   }
 
   /** Заказчик один на всё дерево — у верхней цели. */

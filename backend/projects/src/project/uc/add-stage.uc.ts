@@ -12,10 +12,15 @@ import { type ProjectAccess, projectAccess } from '../project-access';
 
 type Input = ParsedInputOf<typeof AddStageUcDef>;
 
+/** Контекст правила `onePlan`. */
+type Fetched = { readonly adds: 'stage' };
+
 export class AddStageUc extends UseCaseFromDef<
   typeof AddStageUcDef,
   ProjectsDeps,
-  ProjectAccess
+  ProjectAccess,
+  Identified,
+  Fetched
 > {
   constructor(deps: ProjectsDeps, module: typeof ProjectsModuleDef) {
     super(AddStageUcDef, deps, module);
@@ -30,6 +35,10 @@ export class AddStageUc extends UseCaseFromDef<
       // biome-ignore lint/plugin: API-07 — кто организатор управляющего полиса и член ли руководитель проекта, нужно праву
       this.call(GetPolisUcDef, input, caller, trace),
     );
+  }
+
+  protected override async fetch() {
+    return ok({ adds: 'stage' as const });
   }
 
   protected async execute(

@@ -78,6 +78,15 @@ const TEXTS: Readonly<Record<string, number>> = {
   'importGoal.kind': LINE,
   'importGoal.lessons.key': LINE,
   'importGoal.lessons.text': LINE,
+  'addGoal.name': LINE,
+  'addGoal.result': BLOCK,
+  'addGoal.check': BLOCK,
+  'submitGoal.ready': BLOCK,
+  'submitGoal.where': BLOCK,
+  'acceptGoal.words': BLOCK,
+  'acceptGoal.saidBy': LINE,
+  'returnGoal.words': BLOCK,
+  'returnGoal.saidBy': LINE,
 };
 
 /** Скрыты в журнале операций: своего текста отказа у них нет, говорит ядро. */

@@ -8,8 +8,10 @@ import { TASK, TaskUcStand } from '../../task/uc/task-uc.fixture';
 import {
   as,
   fromApp,
+  GOALS,
   MARAT,
   OLEG,
+  OUTER,
   POLIS,
   PROJECT,
   type ProjectUcStand,
@@ -57,6 +59,17 @@ const LED: Readonly<Record<string, readonly [Reached, object]>> = {
   removeStage: ['next', { ...first, reason }],
   startStage: ['next', first],
   submitStage: ['started', { ...first, ready: 'Текст', where: 'docs' }],
+  addGoal: ['next', { goalId: OUTER, name: 'Корзина', result: 'Работает' }],
+  startGoal: ['next', { projectId: GOALS.next }],
+  submitGoal: [
+    'next',
+    { projectId: GOALS.started, ready: 'Макет', where: 'figma' },
+  ],
+  acceptGoal: [
+    'next',
+    { projectId: GOALS.submitted, words: 'Да', basis: 'own' },
+  ],
+  returnGoal: ['next', { projectId: GOALS.submitted, words: 'Нет цен' }],
   createTask: ['next', { polisId: POLIS, text: 'Позвонить', assigneeId: VERA }],
   moveTask: ['next', { taskId: TASK, goalId: PROJECT }],
   assignTask: ['next', { taskId: TASK, assigneeId: VERA, reason }],
@@ -79,6 +92,8 @@ beforeEach(() => {
   stand.seedTask({ uuid: WAITING, personIds: [MARAT] });
   stand.team(VERA, 'project', POLIS, { organizers: [VERA, MARAT] });
   stand.participants({});
+  // Марат — организатор и принимающий: за руководителя внешней он не примет.
+  stand.seedGoals({ acceptorId: MARAT });
   // Хозяин и у полиса внутри: спросить надо управляющий, а не его.
   stand.owners = { [POLIS]: OWNER, [TEAM]: 'u7-dev' };
 });

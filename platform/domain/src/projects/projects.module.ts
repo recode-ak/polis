@@ -3,9 +3,14 @@ import { ExternalPolisModuleDef, PolisModuleDef } from '../polis/contract';
 import { UserModuleDef } from '../user/contract';
 import { ProjectArDef } from './project/project.ar';
 import {
+  AcceptGoalUcDef,
+  ExternalAcceptGoalUcDef,
+} from './project/uc/accept-goal.uc';
+import {
   AcceptStageUcDef,
   ExternalAcceptStageUcDef,
 } from './project/uc/accept-stage.uc';
+import { AddGoalUcDef, ExternalAddGoalUcDef } from './project/uc/add-goal.uc';
 import {
   AddStageUcDef,
   ExternalAddStageUcDef,
@@ -78,6 +83,10 @@ import {
   RemoveStageUcDef,
 } from './project/uc/remove-stage.uc';
 import {
+  ExternalReturnGoalUcDef,
+  ReturnGoalUcDef,
+} from './project/uc/return-goal.uc';
+import {
   ExternalReturnStageUcDef,
   ReturnStageUcDef,
 } from './project/uc/return-stage.uc';
@@ -86,6 +95,10 @@ import {
   SplitStageUcDef,
 } from './project/uc/split-stage.uc';
 import {
+  ExternalStartGoalUcDef,
+  StartGoalUcDef,
+} from './project/uc/start-goal.uc';
+import {
   ExternalStartStageUcDef,
   StartStageUcDef,
 } from './project/uc/start-stage.uc';
@@ -93,6 +106,10 @@ import {
   ExternalStopProjectUcDef,
   StopProjectUcDef,
 } from './project/uc/stop-project.uc';
+import {
+  ExternalSubmitGoalUcDef,
+  SubmitGoalUcDef,
+} from './project/uc/submit-goal.uc';
 import {
   ExternalSubmitStageUcDef,
   SubmitStageUcDef,
@@ -232,6 +249,11 @@ export const ProjectsModuleDef = ModuleDef.define({
     GetCurrentUcDef,
     TurnIntoGoalUcDef,
     ImportGoalUcDef,
+    AddGoalUcDef,
+    StartGoalUcDef,
+    SubmitGoalUcDef,
+    AcceptGoalUcDef,
+    ReturnGoalUcDef,
     // gen:defs:useCases
   ],
   reactions: [
@@ -298,6 +320,11 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
     ExternalGetCurrentUcDef,
     ExternalTurnIntoGoalUcDef,
     ExternalImportGoalUcDef,
+    ExternalAddGoalUcDef,
+    ExternalStartGoalUcDef,
+    ExternalSubmitGoalUcDef,
+    ExternalAcceptGoalUcDef,
+    ExternalReturnGoalUcDef,
   ],
   reactions: [],
   jobs: [],

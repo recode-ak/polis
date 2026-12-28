@@ -7,7 +7,11 @@ import {
   PolisModuleDef,
   SetPolisKindUcDef,
 } from '@polis/domain/polis/contract';
-import { ProjectAr, ProjectsModuleDef } from '@polis/domain/projects';
+import {
+  type InsideGoal,
+  ProjectAr,
+  ProjectsModuleDef,
+} from '@polis/domain/projects';
 import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
 import {
   CoreErrors,
@@ -44,6 +48,14 @@ export const POLIS = testUuid('polis');
 export const PROJECT = testUuid('project');
 /** Полис-проект внутри компании: команда, которая сама ведёт своё дело. */
 export const TEAM = testUuid('team');
+/** Верхняя цель, внутри которой стоят вложенные. */
+export const OUTER = testUuid('outer');
+/** Вложенные в неё, по одной на каждый ход. */
+export const GOALS = {
+  next: testUuid('goal-next'),
+  started: testUuid('goal-started'),
+  submitted: testUuid('goal-submitted'),
+};
 export const T0 = Date.UTC(2026, 11, 23);
 export const T1 = Date.UTC(2027, 1, 1);
 
@@ -264,6 +276,59 @@ export class ProjectUcStand {
     return project;
   }
 
+  /**
+   * Верхняя цель Веры и три вложенные: впереди, в работе и сданная. Ведёт их
+   * `managerId`, не назван — Олег; `acceptorId` — принимающий верхней.
+   */
+  seedGoals(
+    extra: {
+      readonly customer?: string;
+      readonly acceptorId?: string;
+      readonly managerId?: string;
+    } = {},
+  ): void {
+    const { acceptorId, customer, managerId = OLEG } = extra;
+    const name = 'Портал';
+    this.seedOther({ uuid: OUTER, name, managerId: VERA, customer }, (outer) =>
+      acceptorId
+        ? outer.assignAcceptor({ acceptorId, reason: 'так' }, LEADER, T0)
+        : ok(),
+    );
+    const start = (goal: ProjectAr) => goal.startGoal(OLEG, T0);
+    const sent = { ready: 'Макет', where: 'figma' };
+    const submit = (goal: ProjectAr) => goal.submitGoal(sent, OLEG, T0);
+    const goal = { projectId: OUTER, name };
+    this.seedOther({
+      ...{ uuid: GOALS.next, name: 'Меню', managerId },
+      inside: { goal, order: 1 },
+    });
+    this.seedOther(
+      {
+        uuid: GOALS.started,
+        name: 'Каталог',
+        managerId,
+        inside: { goal, order: 2 },
+      },
+      start,
+    );
+    this.seedOther(
+      {
+        uuid: GOALS.submitted,
+        name: 'Поиск',
+        managerId,
+        inside: { goal, order: 3 },
+      },
+      ...[start, submit],
+    );
+  }
+
+  /** Меняет записанную цель так, будто это было раньше. */
+  givenGoal(uuid: string, ...acts: readonly Act[]): void {
+    const goal = this.repo.restoredOrThrow(uuid);
+    for (const act of acts) expectOk(act(goal));
+    this.repo.seed(goal.snapshot());
+  }
+
   /** Другой проект; `acts` — что с ним успели сделать. */
   seedOther(
     input: {
@@ -272,6 +337,9 @@ export class ProjectUcStand {
       ownPolisId?: string;
       name?: string;
       current?: true;
+      managerId?: string;
+      customer?: string | undefined;
+      inside?: InsideGoal;
       at?: number;
     } = {},
     ...acts: readonly Act[]

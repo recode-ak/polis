@@ -6,7 +6,9 @@ import * as v from 'valibot';
 import { ListDealsUc } from './list-deals.uc';
 import {
   as,
+  GOALS,
   LEADER,
+  OUTER,
   POLIS,
   PROJECT,
   ProjectUcStand,
@@ -45,6 +47,16 @@ describe('ListDealsUc', () => {
     };
     expect(expectOk(await ask({ polisId: POLIS }))).toEqual([deal]);
     expect(expectOk(await ask({ projectIds: [PROJECT] }))).toEqual([deal]);
+  });
+
+  it('вложенная — с прямой внешней, верхняя — без неё', async () => {
+    stand.seedGoals();
+    const [outer, nested] = expectOk(
+      await ask({ projectIds: [OUTER, GOALS.next] }),
+    );
+    expect(outer?.goalId).toBeUndefined();
+    expect(nested).toMatchObject({ projectId: GOALS.next, goalId: OUTER });
+    expect(await ids({ polisId: POLIS })).toHaveLength(4);
   });
 
   it('О29: стадию убрали — она последней, с именем', async () => {

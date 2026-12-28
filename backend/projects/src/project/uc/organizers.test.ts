@@ -5,8 +5,10 @@ import { createProjectsModule } from '../../projects.module';
 import { TASK, TaskUcStand } from '../../task/uc/task-uc.fixture';
 import {
   as,
+  GOALS,
   MARAT,
   OLEG,
+  OUTER,
   POLIS,
   PROJECT,
   type ProjectUcStand,
@@ -50,6 +52,12 @@ const INPUTS: Readonly<Record<string, readonly [Reached, object]>> = {
   removeStage: ['next', { ...first, reason }],
   startStage: ['next', first],
   submitStage: ['started', { ...first, ready: 'Текст', where: 'docs' }],
+  addGoal: ['next', { goalId: OUTER, name: 'Корзина', result: 'Работает' }],
+  startGoal: ['next', { projectId: GOALS.next }],
+  submitGoal: [
+    'next',
+    { projectId: GOALS.started, ready: 'Макет', where: 'figma' },
+  ],
 };
 
 const DENIED: Readonly<Record<string, string>> = {
@@ -69,6 +77,9 @@ const ACTIONS = ProjectsModuleDef.useCases.flatMap(({ name, policy }) => {
       : 'name' in policy
         ? policy.name
         : '';
+  // Вложенную без принимающего принимает руководитель внешней, а не
+  // организатор: `nested-goals.test`.
+  if (name === 'acceptGoal' || name === 'returnGoal') return [];
   return rule in DENIED ? [{ uc: String(name), rule }] : [];
 });
 
@@ -78,6 +89,8 @@ beforeEach(() => {
   // Поставила Вера, делает Олег: целью её не сделать ни автору, ни ему.
   stand.seedTask();
   stand.participants({});
+  // Олег здесь посторонний: и вложенные ведёт Вера.
+  stand.seedGoals({ managerId: VERA });
   stand.team();
 });
 
@@ -108,6 +121,7 @@ describe('действия организатора над проектами', 
       // А эти зовёт само приложение, без человека.
       ...['openAppTask', 'closeAppTask', 'syncAppTasks'],
       'importGoal',
+      ...['acceptGoal', 'returnGoal'],
     ]);
   });
 

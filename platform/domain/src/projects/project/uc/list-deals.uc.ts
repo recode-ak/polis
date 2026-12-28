@@ -42,9 +42,7 @@ export const ListDealsUcDef = UseCaseDef.define({
       ),
       goalId: v.pipe(
         v.optional(F.uuid('внешней цели')),
-        v.description(
-          'Цель, внутри которой стоит эта; нет — верхняя. Вложенных пока не заводят: сейчас поля нет ни у кого',
-        ),
+        v.description('Цель, внутри которой прямо стоит эта; нет — верхняя'),
       ),
       stages: v.pipe(
         v.array(v.object({ stage: StageFields.stage, name: StageFields.name })),
