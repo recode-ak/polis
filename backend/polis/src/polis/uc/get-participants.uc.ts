@@ -9,6 +9,7 @@ import { PeopleAnswer, type PeopleNames } from '@polis/kernel';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import { type ParsedInputOf, type Trace, UseCaseFromDef } from 'dmg-core/app';
 import type { PolisDeps } from '../../polis.module';
+import { participationView, signersOf } from '../participation-view';
 
 type Input = ParsedInputOf<typeof GetParticipantsUcDef>;
 type Loaded = { readonly polis: PolisAr };
@@ -36,29 +37,21 @@ export class GetParticipantsUc extends UseCaseFromDef<
     caller: Caller<Identified>,
     trace: Trace,
   ) {
-    const people = polis
-      .participants()
-      .flatMap(({ personId, outcome }) =>
-        outcome?.by ? [personId, outcome.by] : [personId],
-      );
-    const userIds = [...new Set(people)];
+    const participants = polis.participants();
+    const userIds = [
+      ...new Set(
+        participants.flatMap((one) => [one.personId, ...signersOf(one)]),
+      ),
+    ];
     const res = await this.call(GetUsersByIdsUcDef, { userIds }, caller, trace);
     return PeopleAnswer.names(res);
   }
 
   protected async execute(_input: Input, { polis, names }: Loaded & Fetched) {
-    const participants = polis
-      .participants()
-      .map(({ personId, periods, outcome }) => ({
-        person: names.person(personId),
-        periods: [...periods],
-        ...(outcome && {
-          outcome: {
-            ...outcome,
-            by: outcome.by === undefined ? undefined : names.person(outcome.by),
-          },
-        }),
-      }));
+    const participants = polis.participants().map((participant) => ({
+      person: names.person(participant.personId),
+      ...participationView(participant, names),
+    }));
     return ok({ participants });
   }
 }

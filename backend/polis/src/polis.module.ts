@@ -21,6 +21,7 @@ import { GrantVoiceUc } from './polis/uc/grant-voice.uc';
 import { JoinPolisUc } from './polis/uc/join-polis.uc';
 import { LeaveParticipationUc } from './polis/uc/leave-participation.uc';
 import { LeavePolisUc } from './polis/uc/leave-polis.uc';
+import { ListPersonParticipationsUc } from './polis/uc/list-person-participations.uc';
 import { ListPolisesUc } from './polis/uc/list-polises.uc';
 import { OpenEnrollmentUc } from './polis/uc/open-enrollment.uc';
 import { RegisterPolisUc } from './polis/uc/register-polis.uc';
@@ -69,6 +70,7 @@ export const polisMap = {
     listPolises: ListPolisesUc,
     getPolis: GetPolisUc,
     getParticipants: GetParticipantsUc,
+    listPersonParticipations: ListPersonParticipationsUc,
     closePolis: ClosePolisUc,
     setPolisKind: SetPolisKindUc,
     // gen:defs:useCases

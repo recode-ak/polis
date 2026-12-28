@@ -59,6 +59,11 @@ export { JoinPolisUcDef } from './polis/uc/join-polis.uc';
 export { LeaveParticipationUcDef } from './polis/uc/leave-participation.uc';
 /** Кто: транспорт, процесс `membership`, другие приложения. Зачем: выйти самому. */
 export { LeavePolisUcDef } from './polis/uc/leave-polis.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: где человек участвует и участвовал. */
+export {
+  ExternalListPersonParticipationsUcDef,
+  ListPersonParticipationsUcDef,
+} from './polis/uc/list-person-participations.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: все компании. */
 export {
   ExternalListPolisesUcDef,

@@ -76,7 +76,7 @@ const steps = [
 
 ## Что увидят
 
-- **Оба дня:** в истории у записи — `at` и `happened`; в ответах `happened` стоит рядом с днём записи — у `getPolis` и его `inside`, у `getProject` и `listProjects`, у их `closed`, у `came`, `gone` и `outcome` в `getParticipants`. Поля нет — случилось в день записи.
+- **Оба дня:** в истории у записи — `at` и `happened`; в ответах `happened` стоит рядом с днём записи — у `getPolis` и его `inside`, у `getProject` и `listProjects`, у их `closed`, у `came`, `gone` и `outcome` в `getParticipants` и `listPersonParticipations`. Поля нет — случилось в день записи.
 - **`since`, `at`, `recordedAt` прежние:** всегда день записи. Показываешь человеку день прихода — бери `happened?.day`, а нет его — `at`.
 - **`imported: true` — «перенесено»:** рядом с автором так и покажи, иначе перенёсшего примут за того, кто решал. `approximate: true` — «примерно».
 - **Приложение на прежнем теге** `happened` не видит: покажет день записи.

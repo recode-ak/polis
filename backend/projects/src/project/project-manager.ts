@@ -33,15 +33,19 @@ export class ProjectManagers {
 export const leaderOf = (polis: Pick<Polis, 'inside'>, polisId?: string) =>
   ownPolisOf(polis, polisId).leader;
 
-/** Свой полис проекта — среди стоящих внутри `polis`: имя, руководитель и чьё он приложение. */
+/** Полис, который управляет делом, — из ответа о том, где дело стоит. */
+export const managingCompany = (polis: Polis, ownPolisId?: string) =>
+  new Company(ownPolisId ? ownPolisOf(polis, ownPolisId) : polis);
+
+/** Свой полис проекта — среди стоящих внутри `polis`: имя, люди и чьё он приложение. */
 export function ownPolisOf(
   { inside }: Pick<Polis, 'inside'>,
   polisId?: string,
 ) {
   const own = inside.find((one) => one.polisId === polisId);
   if (own?.leader) {
-    const { name, leader, ownerApp } = own;
-    return { name, leader, ownerApp };
+    const { name, leader, ownerApp, closed, members = [] } = own;
+    return { name, leader, ownerApp, closed, members };
   }
   // ERR-01: недостижимо — свой полис сверен, когда его назвали, места он не
   // меняет, а руководителя не говорят только о вложенной компании без `nested`:

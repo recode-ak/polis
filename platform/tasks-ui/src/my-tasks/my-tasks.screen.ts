@@ -1,8 +1,10 @@
+import { ExternalListPolisesUcDef } from '@polis/domain/polis/contract';
 import { ExternalListPersonTasksUcDef } from '@polis/domain/projects/contract';
 import { CoreErrors, F } from 'dmg-core';
 import { type AnyScreenDef, PlugShow, ScreenDef } from 'dmg-ui';
 import * as v from 'valibot';
 import { AuthoredTasksScreenDef } from '../authored-tasks/authored-tasks.screen';
+import { NewTaskScreenDef } from '../new-task/new-task.screen';
 import { TaskScreenDef } from '../task/task.screen';
 import { TaskKindSocketDef } from '../task-kind.socket';
 import { FactsVo, FactVo } from '../words/fact';
@@ -41,7 +43,8 @@ const WAITS = { label: 'Ждёт', text: 'с 20 дек.' };
 export const MyTasksScreenDef = ScreenDef.define({
   name: 'myTasks',
   label: 'Мои задачи',
-  description: 'Поручения и задачи приложения, которые ждут человека.',
+  description:
+    'Что ждёт человека: задачи приложения и поручения в полисах, где оно хозяин.',
   params: v.strictObject({
     page: PageNumber,
     task: v.pipe(
@@ -59,7 +62,7 @@ export const MyTasksScreenDef = ScreenDef.define({
       v.description('Ключ задачи этого вида'),
     ),
   }),
-  reads: [ExternalListPersonTasksUcDef],
+  reads: [ExternalListPersonTasksUcDef, ExternalListPolisesUcDef],
   data: v.object({
     total: count('Сколько задач в показе'),
     page: count('Номер показанной с нуля'),
@@ -85,6 +88,11 @@ export const MyTasksScreenDef = ScreenDef.define({
     all: {
       label: 'Мои задачи',
       description: 'Задачи по ссылке нет — к остальным.',
+    },
+    give: {
+      label: 'Поставить задачу',
+      description: 'Поручить новое дело.',
+      to: (): readonly AnyScreenDef[] => [NewTaskScreenDef],
     },
     authored: {
       label: 'Я поручил',
