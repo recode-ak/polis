@@ -1,4 +1,5 @@
 import { expect } from 'bun:test';
+import type { LanguageModel } from '@polis/be-app';
 import {
   LaborModuleDef,
   ListDoneWorkUcDef,
@@ -22,6 +23,7 @@ import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
 import {
   CoreErrors,
   type DomainError,
+  err,
   type Identified,
   type OutputOf,
   ok,
@@ -38,6 +40,7 @@ import {
   testUuid,
 } from 'dmg-core/testing';
 import { CompanyDayRepoFake } from '../../company-day/company-day.repo.fake';
+import { DaySummaryRepoFake } from '../../day-summary/day-summary.repo.fake';
 import type { ReportsDeps } from '../../reports.module';
 import { ReportRepoFake } from '../report.repo.fake';
 
@@ -75,6 +78,12 @@ export const fromApp = (name?: string) =>
     requestId: crypto.randomUUID(),
     ...(name !== undefined && { channel: { name } }),
   });
+
+/** Операции модель не зовут. */
+export const NO_MODEL: LanguageModel = {
+  name: '',
+  askJson: async () => err('модели нет'),
+};
 
 type Closed = { readonly at: number; readonly happened?: { at: number } };
 type Goal = {
@@ -132,6 +141,8 @@ export class ReportUcStand {
     ]),
     reportRepo: this.repo,
     companyDayRepo: new CompanyDayRepoFake(),
+    daySummaryRepo: new DaySummaryRepoFake(),
+    model: NO_MODEL,
   };
 
   constructor() {

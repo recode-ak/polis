@@ -116,7 +116,7 @@ export class RunnerCli {
     return res.ok ? EXIT_OK : EXIT_REJECTED;
   }
 
-  /** Оба задания по разу; итог каждого — как у `call`. */
+  /** Все задания по разу; итог каждого — как у `call`. */
   private async jobs(io: CliIo): Promise<number> {
     if (!this.app.hasModel) {
       io.err(MODEL_OFF);

@@ -52,6 +52,11 @@ export class CompanyDayAr extends Aggregate<typeof CompanyDayArDef> {
     return this.state.upTo;
   }
 
+  /** Промежуток уже собирают. */
+  get isStarted(): boolean {
+    return this.state.started !== undefined;
+  }
+
   /** Ждать модель дальше нельзя: вместо пересказа — перечень. */
   isOutOfPatience(now: Timestamp): boolean {
     const { started } = this.state;

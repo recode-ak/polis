@@ -17,6 +17,7 @@ import {
 import {
   CompanyDaySqliteRepo,
   createReportsModule,
+  DaySummarySqliteRepo,
   ReportSqliteRepo,
 } from '@polis/be-reports';
 import {
@@ -72,6 +73,9 @@ export const TOLD = {
   phrase: 'Форма отправляет заказ',
   blocker: 'Нет ключа почты',
 };
+
+/** Отвечает одно и то же. */
+const MODEL = { name: 'm-1', askJson: async () => ok(TOLD) };
 
 /** Вести ждут шину в отдельном файле, как у сервиса. */
 const noticeStore = (dir: string) =>
@@ -147,7 +151,7 @@ export class LiveService {
             sessionRepo: new SessionSqliteRepo(`${dir}/artifacts.db`),
             readers: sessionReaders,
             openTurns: new MemoryOpenTurns(),
-            model: { name: 'm-1', askJson: async () => ok(TOLD) },
+            model: MODEL,
           }),
       },
       {
@@ -165,6 +169,8 @@ export class LiveService {
             ...deps,
             reportRepo: new ReportSqliteRepo(`${dir}/reports.db`),
             companyDayRepo: new CompanyDaySqliteRepo(`${dir}/reports.db`),
+            daySummaryRepo: new DaySummarySqliteRepo(`${dir}/reports.db`),
+            model: MODEL,
           }),
       },
       {

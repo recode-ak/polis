@@ -1,11 +1,10 @@
+import { Database } from 'bun:sqlite';
 import { expect, it } from 'bun:test';
 import { cpSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { CompanyDaySqliteRepo, ReportSqliteRepo } from '@polis/be-reports';
-import { CompanyDayAr, ReportAr } from '@polis/domain/reports';
-import { expectOk, testUuid, useTempDir } from 'dmg-core/testing';
+import { testUuid, useTempDir } from 'dmg-core/testing';
 
-const [COMPANY, ANNA] = [testUuid('company'), testUuid('anna')];
+const COMPANY = testUuid('company');
 const dir = useTempDir('backup-');
 
 /** SDK снимков живёт на сервере; здесь — ровно то, что зовёт скрипт. */
@@ -16,14 +15,15 @@ bc_finalize() { echo '{"files":[{"path":"data/polis.polis.json"}]}' > "$1/manife
 bc_verify_snapshot() { :; }
 `;
 
-const reports = () => {
+/** База отчётов с этими таблицами; скрипт читает в ней только номера. */
+const reports = (...tables: string[]) => {
   mkdirSync(join(dir().path, 'data'));
-  return join(dir().path, 'data/reports.db');
-};
-const nameHour = async (path: string) => {
-  const day = expectOk(CompanyDayAr.create(COMPANY, 0));
-  expectOk(day.setTime({ hour: 19, timeZone: 'Asia/Oral' }, ANNA, 0));
-  await new CompanyDaySqliteRepo(path).save(day);
+  const db = new Database(join(dir().path, 'data/reports.db'));
+  for (const table of tables) {
+    db.run(`CREATE TABLE ${table} (uuid TEXT PRIMARY KEY)`);
+    db.run(`INSERT INTO ${table} VALUES (?)`, [COMPANY]);
+  }
+  db.close();
 };
 
 /** Копия скрипта над своим каталогом данных. */
@@ -44,18 +44,13 @@ async function backup(): Promise<{ code: number | null; said: string }> {
 }
 
 it('час назван раньше первого отчёта, таблицы отчётов нет — снимок есть', async () => {
-  await nameHour(reports());
+  reports('companyDay');
   const { code, said } = await backup();
   expect(said).toContain('отчётов — 0');
   expect(code).toBe(0);
 });
 
-it('отчёты считает, а часы — нет', async () => {
-  const path = reports();
-  await nameHour(path);
-  const place = { uuid: testUuid('report'), polisId: COMPANY };
-  const input = { ...place, day: '2027-01-10', text: 'Макет' };
-  const report = expectOk(ReportAr.create(input, ANNA, 0));
-  await new ReportSqliteRepo(path).save(report);
+it('отчёты считает, а часы и итоги — нет', async () => {
+  reports('companyDay', 'daySummary', 'report');
   expect((await backup()).said).toContain('отчётов — 1');
 });

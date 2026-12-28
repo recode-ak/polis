@@ -15,6 +15,8 @@ import {
   ExternalSetSummaryTimeUcDef,
   SetSummaryTimeUcDef,
 } from './company-day/uc/set-summary-time.uc';
+import { DaySummaryArDef } from './day-summary/day-summary.ar';
+import { CollectDaySummariesJobDef } from './day-summary/job/collect-day-summaries.job';
 import { ReportArDef } from './report/report.ar';
 import {
   EraseReportUcDef,
@@ -46,7 +48,7 @@ export const ReportsModuleDef = ModuleDef.define({
   name: 'reports',
   label: 'Отчётность',
   description:
-    'Что сделано за день, словами: отчёт к полису или к его цели. Пишет приложение, которое ведёт полис, — о ком угодно и общий — или человек о себе; правит и стирает только записавший. Чтения — по месту и по человеку — показывают отчёты вместе со словами закрытых задач и записей работы; сами эти слова остаются в задаче и в «Труде», там же и часы: копий здесь нет. Отчёт ничего не принимает и дела не двигает.',
+    'Что сделано за день, словами: отчёт к полису или к его цели. Пишет приложение, которое ведёт полис, — о ком угодно и общий — или человек о себе; правит и стирает только записавший. Чтения — по месту и по человеку — показывают отчёты вместе со словами закрытых задач и записей работы; сами эти слова остаются в задаче и в «Труде», там же и часы: копий здесь нет. Раз в день собирает и итог: что сделано за день по цели, в полисе и в компании, пересказом модели. Отчёт и итог ничего не принимают и дела не двигают.',
   dependsOn: [
     PolisModuleDef,
     ProjectsModuleDef,
@@ -57,6 +59,7 @@ export const ReportsModuleDef = ModuleDef.define({
   aggregates: [
     ReportArDef,
     CompanyDayArDef,
+    DaySummaryArDef,
     // gen:defs:aggregates
   ],
   useCases: [
@@ -74,6 +77,7 @@ export const ReportsModuleDef = ModuleDef.define({
     // gen:defs:reactions
   ],
   jobs: [
+    CollectDaySummariesJobDef,
     // gen:defs:jobs
   ],
 });

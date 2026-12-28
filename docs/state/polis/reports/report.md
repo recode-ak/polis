@@ -10,7 +10,7 @@
 
 ## Связи
 
-- ← Работает с агрегатом: [Стереть отчёт](eraseReport.md), [Что сделал человек за дни](listPersonReports.md), [Что сделано за дни](listReports.md), [Записать отчёт приложения](recordAppReport.md), [Исправить отчёт](reviseReport.md), [Написать отчёт о своей работе](writeReport.md)
+- ← Работает с агрегатом: [Собрать итоги дня](index.md#collectDaySummaries), [Стереть отчёт](eraseReport.md), [Что сделал человек за дни](listPersonReports.md), [Что сделано за дни](listReports.md), [Записать отчёт приложения](recordAppReport.md), [Исправить отчёт](reviseReport.md), [Написать отчёт о своей работе](writeReport.md)
 
 ## Состав
 

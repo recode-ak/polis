@@ -15,6 +15,8 @@ export {
   ExternalSetSummaryTimeUcDef,
   SetSummaryTimeUcDef,
 } from './company-day/uc/set-summary-time.uc';
+/** Кто: сборка приложения. Зачем: собрать итоги дня по команде. */
+export { CollectDaySummariesJobDef } from './day-summary/job/collect-day-summaries.job';
 /** Кто: транспорт. Зачем: ветвление по коду отказа. */
 export { ReportErrors } from './report/report.errors';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: стереть свой отчёт. */

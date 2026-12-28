@@ -24,6 +24,7 @@ import {
 import {
   CompanyDaySqliteRepo,
   createReportsModule,
+  DaySummarySqliteRepo,
   ReportSqliteRepo,
 } from '@polis/be-reports';
 import { AppsModuleDef } from '@polis/domain/apps/contract';
@@ -40,7 +41,10 @@ import {
   ProjectsModuleDef,
   TaskNoticeEvents,
 } from '@polis/domain/projects/contract';
-import { ReportsModuleDef } from '@polis/domain/reports/contract';
+import {
+  CollectDaySummariesJobDef,
+  ReportsModuleDef,
+} from '@polis/domain/reports/contract';
 import { type AppUser, POLIS_APP } from '@polis/kernel';
 import {
   type AnyModuleDef,
@@ -88,6 +92,12 @@ const NO_MODEL: LanguageModel = {
   name: '',
   askJson: async () => err('модель не названа'),
 };
+
+/**
+ * Итог дня: модель думает, но недолго — с обычной глубиной итог компании не
+ * уложился бы в срок.
+ */
+const SUMMARY_MODEL = { effort: 'low', timeoutMs: 120_000 } as const;
 
 /** Все вести: каждая уходит приложению, которое в ней названо. */
 const NOTICES = [
@@ -195,6 +205,12 @@ export class App {
             companyDayRepo: new CompanyDaySqliteRepo(
               join(env.dataDir, 'reports.db'),
             ),
+            daySummaryRepo: new DaySummarySqliteRepo(
+              join(env.dataDir, 'reports.db'),
+            ),
+            model: env.model
+              ? new OpenAiModel(env.model, SUMMARY_MODEL)
+              : NO_MODEL,
             // gen:repos:reports
           }),
       },
@@ -293,29 +309,33 @@ export class App {
   }
 
   /**
-   * Запускает задания по расписанию; возвращает остановку. Разбор и запись —
-   * в разных планировщиках: прогоны одного идут по очереди, и запись ждала бы
-   * модель. Замок каталога заданиям не нужен (D-PL-30). Остановка ждёт только
-   * запись: модель отвечает до минуты, а прерванный вызов повторит следующий
-   * запуск — кусок так и ждёт.
+   * Запускает задания по расписанию; возвращает остановку. Разбор, запись и
+   * итог дня — в разных планировщиках: прогоны одного идут по очереди, и
+   * запись ждала бы модель. Замок каталога заданиям не нужен (D-PL-30).
+   * Остановка ждёт только запись: модель отвечает до двух минут, а прерванный
+   * вызов повторит следующий запуск — кусок и место итога так и ждут.
    */
   startJobs(): () => Promise<void> {
-    const [parsing, recording] = [
+    const [parsing, recording, summing] = [
       this.scheduler(ArtifactsModuleDef),
       this.scheduler(LaborModuleDef),
+      this.scheduler(ReportsModuleDef),
     ];
     parsing.start();
     recording.start();
+    summing.start();
     return () => {
       void parsing.stop();
+      void summing.stop();
       return recording.stop();
     };
   }
 
-  /** Задания по одному разу, по порядку: разобрать, затем записать. */
+  /** Задания по одному разу, по порядку: разобрать, записать, подвести итог. */
   async runJobs() {
     const parse = ParseQuietSessionsJobDef;
     const record = RecordWorkJobDef;
+    const collect = CollectDaySummariesJobDef;
     return {
       [parse.name]: await this.api.runJob(
         ArtifactsModuleDef,
@@ -326,6 +346,11 @@ export class App {
         LaborModuleDef,
         record,
         Trace.forJob(record),
+      ),
+      [collect.name]: await this.api.runJob(
+        ReportsModuleDef,
+        collect,
+        Trace.forJob(collect),
       ),
     };
   }

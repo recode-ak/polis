@@ -169,6 +169,28 @@ describe.each([
     expect(await byGoal('2027-01-10', '2027-01-11')).toEqual(['вечер']);
   });
 
+  it('по нескольким полисам сразу: только названные, дни включительно', async () => {
+    const repo: ReportRepo = make();
+    for (const [name, day, polisId] of [
+      ['а', '2027-01-10', POLIS],
+      ['б', '2027-01-11', OTHER],
+      ['поздний', '2027-01-12', OTHER],
+      ['чужой', '2027-01-10', FAR],
+    ] as const) {
+      await repo.save(create(name, { day, polisId }, T0));
+    }
+    const found = await repo.findByPolises(
+      [POLIS, OTHER],
+      ...(['2027-01-10', '2027-01-11'] as const),
+    );
+    expect(found.map(({ uuid }) => uuid)).toEqual([
+      ...[testUuid('а'), testUuid('б')],
+    ]);
+    expect(await repo.findByPolises([], '2027-01-01', '2027-01-31')).toEqual(
+      [],
+    );
+  });
+
   it('по человеку: где он назван целиком, во всех полисах; строка в общем — нет', async () => {
     const repo: ReportRepo = make();
     const [vera, inna] = [testUuid('vera'), testUuid('inna')];

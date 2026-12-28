@@ -1,0 +1,93 @@
+import type { ListPolisesUcDef } from '@polis/domain/polis/contract';
+import {
+  type DayRecord,
+  momentOfReport,
+  type Place,
+  type SummaryWindow,
+} from '@polis/domain/reports';
+import type { OutputOf } from 'dmg-core';
+import type { BareEntry, Deal } from '../report/report-entries';
+
+export type Polis = OutputOf<typeof ListPolisesUcDef>[number];
+
+/** Компания и всё внутри неё; вложенная компания собирает свои итоги сама. */
+export function polisesOf(company: Polis, all: readonly Polis[]): Polis[] {
+  const inside = all.filter(
+    ({ parentId, kind }) => parentId === company.polisId && kind !== 'company',
+  );
+  return [company, ...inside.flatMap((polis) => polisesOf(polis, all))];
+}
+
+const kindOf = (kind: string): Place['kind'] =>
+  kind === 'company' || kind === 'project' ? kind : 'department';
+
+const standingOf = (deal: Deal | undefined): Place['standing'] =>
+  deal && (deal.due || deal.stageCount)
+    ? { due: deal.due, ...deal.stageCount }
+    : undefined;
+
+/**
+ * Места компании: её полисы, первой — она сама, и цели в них. Дело со своим
+ * полисом — не место: им стал полис, у него результат, срок и счёт дела.
+ */
+export function placesOf(
+  [company, ...inside]: readonly Polis[],
+  deals: readonly Deal[],
+): Place[] {
+  const byId = new Map(deals.map((deal) => [deal.projectId, deal]));
+  const byPolis = new Map(deals.map((deal) => [deal.ownPolisId, deal]));
+  const polisPlace = ({ polisId, name, kind }: Polis): Place => {
+    const deal = byPolis.get(polisId);
+    const { result } = deal ?? {};
+    const standing = standingOf(deal);
+    return { polisId, kind: kindOf(kind), name, result, standing };
+  };
+  return [
+    ...(company ? [polisPlace(company)] : []),
+    ...inside.map((polis) => ({
+      ...polisPlace(polis),
+      parentId: polis.parentId,
+    })),
+    ...deals
+      .filter(({ ownPolisId }) => !ownPolisId)
+      .map((deal): Place => {
+        const { projectId, name, result, polisId, goalId } = deal;
+        const outer = goalId ? byId.get(goalId) : undefined;
+        const parentId = outer?.ownPolisId ?? outer?.projectId ?? polisId;
+        const standing = standingOf(deal);
+        return {
+          ...{ polisId, goalId: projectId, kind: 'goal', name, result },
+          ...{ parentId, standing },
+        };
+      }),
+  ];
+}
+
+/** Записи промежутка со словами, каждая — у своего места. */
+export function recordsOf(
+  entries: readonly BareEntry[],
+  places: readonly Place[],
+  { from, to, timeZone }: SummaryWindow,
+): DayRecord[] {
+  const polisOfGoal = new Map(places.map((p) => [p.goalId, p.polisId]));
+  return entries.flatMap((entry) => {
+    const { kind, id, polisId, goalId, day, personId, app } = entry;
+    const { task, work, words } = entry;
+    const at =
+      kind === 'report' ? momentOfReport(day, entry.at, timeZone) : entry.at;
+    // У поручения остаётся его текст: закрыли молча или слова стёрли потом.
+    const text = [task && `Поручение: ${task.text}`, words?.text]
+      .filter(Boolean)
+      .join('. Сделано: ');
+    if (!text || at < from || at >= to) return [];
+    // Своё дело полиса и цель, что уже не здесь, — записи самого полиса.
+    const isHere = goalId !== undefined && polisOfGoal.get(goalId) === polisId;
+    return [
+      {
+        ...{ kind, id, polisId, goalId: isHere ? goalId : undefined, at },
+        ...{ personId, app, people: words?.people, text },
+        ...{ topic: work?.topic, blocker: work?.blocker },
+      },
+    ];
+  });
+}

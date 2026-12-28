@@ -1,4 +1,4 @@
-import { EventMemory, SplitOutbox } from '@polis/be-app';
+import { EventMemory, type LanguageModel, SplitOutbox } from '@polis/be-app';
 import { createAppsModule } from '@polis/be-apps';
 import { createArtifactsModule, SessionSqliteRepo } from '@polis/be-artifacts';
 import { createHistoryModule } from '@polis/be-history';
@@ -12,6 +12,7 @@ import {
 import {
   CompanyDaySqliteRepo,
   createReportsModule,
+  DaySummarySqliteRepo,
   ReportSqliteRepo,
 } from '@polis/be-reports';
 import { AppsModuleDef } from '@polis/domain/apps/contract';
@@ -45,6 +46,12 @@ import type { CompaniesSource } from './open-polis';
 /** Журнал операций ведёт сервис; в журнале приложения им не место. */
 const NO_LOG = { append: async () => {} };
 
+/** Заданий в памяти нет: модель звать некому. */
+const NO_MODEL: LanguageModel = {
+  name: '',
+  askJson: async () => err('модели нет'),
+};
+
 /**
  * «Труд» спрашивает «Артефакты», что ещё идёт. В памяти сессий нет и принять
  * их нечем: читать файлы и спрашивать модель некому.
@@ -52,7 +59,7 @@ const NO_LOG = { append: async () => {} };
 const NO_SESSIONS = {
   readers: {} as never,
   openTurns: {} as never,
-  model: { name: '', askJson: async () => err('модели нет') },
+  model: NO_MODEL,
 };
 
 /**
@@ -104,6 +111,7 @@ export class CompaniesTransport implements CommandTransport<Identified> {
     const sessionRepo = new SessionSqliteRepo(':memory:');
     const reportRepo = new ReportSqliteRepo(':memory:');
     const companyDayRepo = new CompanyDaySqliteRepo(':memory:');
+    const daySummaryRepo = new DaySummarySqliteRepo(':memory:');
     // События сервиса остаются у него: между приложениями они не доставляются.
     // Дошли бы до шины приложения — его реакция срабатывала бы только в
     // разработке.
@@ -149,7 +157,11 @@ export class CompaniesTransport implements CommandTransport<Identified> {
       {
         def: ReportsModuleDef,
         create: (deps) =>
-          createReportsModule({ ...deps, reportRepo, companyDayRepo }),
+          createReportsModule({
+            ...deps,
+            ...{ reportRepo, companyDayRepo, daySummaryRepo },
+            model: NO_MODEL,
+          }),
       },
       {
         def: HistoryModuleDef,

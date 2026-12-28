@@ -10,7 +10,7 @@
 
 ## Связи
 
-- ← Работает с агрегатом: [Час итога дня](getSummaryTime.md), [Назвать час итога дня](setSummaryTime.md)
+- ← Работает с агрегатом: [Собрать итоги дня](index.md#collectDaySummaries), [Час итога дня](getSummaryTime.md), [Назвать час итога дня](setSummaryTime.md)
 
 ## Состав
 
