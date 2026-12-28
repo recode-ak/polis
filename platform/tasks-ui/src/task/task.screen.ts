@@ -191,11 +191,8 @@ export const TaskScreenDef = ScreenDef.define({
       description:
         'polis не ответил на действие без полей: прошло ли, неизвестно.',
     },
-    refused: {
-      label: LATE.refused,
-      description: 'polis отказал причиной, которой приложение не знает.',
-    },
   },
+  // `SERVICE_REFUSED` здесь нет: форма с написанным остаётся, `words/unread.ts`.
   catches: [
     TaskErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
@@ -210,9 +207,6 @@ export const TaskScreenDef = ScreenDef.define({
     // Форма закрывается и при `in_progress`: оставить её можно только на весь
     // код, а тогда карточка под изменённым текстом осталась бы прежней.
     CoreErrors.REQUEST_CONFLICT,
-    // Форма закрывается: слова экрана для этого отказа — о чтении, на форме
-    // после «Отправить» они были бы неправдой.
-    CoreErrors.SERVICE_REFUSED,
     // Прошло ли, неизвестно, но повтор безвреден: написанное остаётся на
     // форме. Действия без полей возвращают на карточку, с заметкой `lost`.
     { error: CoreErrors.SERVICE_UNAVAILABLE, form: true },

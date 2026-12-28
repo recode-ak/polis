@@ -320,20 +320,6 @@ describe('поручение', () => {
     });
   });
 
-  it('незнакомый отказ действия — слова платформы, экран свежий', async () => {
-    const { garden, act, look } = await open(offered('б'));
-    garden.kit.ucs.answer(ExternalTakeTaskUcDef, unknown());
-
-    const outcome = await act('take');
-
-    expect(outcome).toMatchObject({
-      kind: 'stayed',
-      note: CoreErrors.SERVICE_REFUSED.label,
-    });
-    expect(look().text).toContain('Ждёт, кто возьмёт');
-    expect(look().text).not.toContain('не открывается');
-  });
-
   it('каждый отказ действий назван своими словами', () => {
     const { catches, actions } = TaskScreenDef;
     const own = new Set(catches.map(({ code }) => code));

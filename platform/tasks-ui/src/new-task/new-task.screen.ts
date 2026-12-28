@@ -133,6 +133,7 @@ export const NewTaskScreenDef = ScreenDef.define({
   },
   // Цели здесь не назвать, поэтому отказов о ней не бывает.
   // Написанное остаётся на форме; уводит с неё только занятый ключ отправки.
+  // `SERVICE_REFUSED` здесь нет: чтение говорит своей ошибкой, `words/unread.ts`.
   catches: [
     { error: TaskErrors.ID_TAKEN, form: true },
     { error: TaskErrors.PERSON_NOT_HERE, form: true },

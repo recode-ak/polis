@@ -1,6 +1,7 @@
 import { PolisErrors } from '@polis/domain/polis/contract';
 import { TaskErrors } from '@polis/domain/projects/contract';
 import { CoreErrors, type DomainError } from 'dmg-core';
+import { UnreadErrors } from './unread';
 
 const GONE = 'Такой задачи нет.';
 
@@ -22,8 +23,6 @@ export const LATE = {
     'Тебе её уже не изменить: задачу передали другим или ты там больше не состоишь.',
   notDone: 'У этой задачи отчёта нет.',
   same: 'Отчёт уже такой.',
-  /** Причина приложению неизвестна: слова платформы, как у любого действия. */
-  refused: CoreErrors.SERVICE_REFUSED.label,
 } as const;
 
 /** polis не ответил: платформа сама добавит «Повторить» и «В начало». */
@@ -32,13 +31,10 @@ const UNAVAILABLE = {
 };
 
 /**
- * Отказ, которого приложение не знает. У действий слов нет: таблицы читает и
- * экран, а «не открывается» после «Выполнено» было бы неправдой.
+ * Отказ, которого приложение не знает. У действий слов нет: «не открывается»
+ * после «Выполнено» было бы неправдой.
  */
-const unread = (what: string) => ({
-  [CoreErrors.SERVICE_REFUSED.code]:
-    `${what} сейчас не открывается. Попробуй позже.`,
-});
+const unread = (said: string) => ({ [CoreErrors.SERVICE_REFUSED.code]: said });
 
 const NO_TASK = {
   [TaskErrors.NOT_FOUND.code]: GONE,
@@ -60,9 +56,16 @@ export const stillRunning = ({ code, payload }: DomainError): boolean =>
  */
 export const TaskRefusals = {
   /** Читаешь список. */
-  read: { ...UNAVAILABLE, ...unread('Список') },
-  /** Открываешь поручение. */
-  open: { ...UNAVAILABLE, ...NO_TASK, ...unread('Задача') },
+  read: {
+    ...UNAVAILABLE,
+    ...unread('Список сейчас не открывается. Попробуй позже.'),
+  },
+  /** Открываешь поручение: для экрана, который только читает. */
+  open: {
+    ...UNAVAILABLE,
+    ...NO_TASK,
+    ...unread(UnreadErrors.TASK_UNREAD.label),
+  },
   /**
    * Решаешь: взять, выполнить, отказаться, отменить;
    * говоришь, что сделано, или стираешь.

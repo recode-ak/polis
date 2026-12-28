@@ -35,6 +35,7 @@ import {
   refusal,
   rewrite,
   taken,
+  unknown,
   VERA,
 } from '../tasks-ui.fixture';
 import { NewTaskView } from './new-task.view';
@@ -408,6 +409,20 @@ describe('«Поставить задачу»', () => {
     expect(chat.labels()).toContain('✅ Отправить');
   });
 
+  it('в беседе: незнакомый отказ — слова платформы, «Отправить» шлёт написанное снова', async () => {
+    const { chat, task } = await lost();
+    chat.ucs.answer(ExternalCreateTaskUcDef, unknown());
+    await chat.press('✅ Отправить');
+
+    expect(chat.text()).toContain(CoreErrors.SERVICE_REFUSED.label);
+    expect(chat.text()).not.toContain('не открывается');
+    expect(chat.text()).toContain('Что сделать: Позвонить');
+
+    await chat.press('✅ Отправить');
+
+    expect(given(chat)).toEqual([task.taskId, task.taskId, task.taskId]);
+  });
+
   it('длинный список людей — по восемь; отмеченные за страницей названы', async () => {
     const crowd = Array.from({ length: 20 }, (_, i) =>
       person(`Сосед ${String(i).padStart(2, '0')}`),
@@ -450,6 +465,24 @@ describe('«Поставить задачу»', () => {
 
     expect(look().labels).toContain('Имя неизвестно');
   });
+
+  it.each([
+    ['listPolises', ExternalListPolisesUcDef, NewTaskScreenDef.at({})],
+    ['getPolis у списка', ExternalGetPolisUcDef, NewTaskScreenDef.at({})],
+    ['getPolis', ExternalGetPolisUcDef, chosen(IVAN)],
+    ['getParticipants', ExternalGetParticipantsUcDef, chosen(IVAN)],
+  ])(
+    'незнакомый отказ чтения %s — сейчас не открывается',
+    async (_, uc, address) => {
+      const garden = world([polis('Бюро')]);
+      garden.kit.ucs.answer(uc, unknown());
+
+      expect((await garden.open(address)).look()).toEqual({
+        text: 'Сейчас не открывается. Попробуй позже.',
+        labels: ['Повторить', 'В начало'],
+      });
+    },
+  );
 
   it('polis молчит', async () => {
     const garden = new Garden(VERA);
