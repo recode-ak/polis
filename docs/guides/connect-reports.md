@@ -43,7 +43,7 @@ await this.call(RecordAppReportUcDef, { reportId, polisId, day, text: 'Зани�
 
 ## Записать от человека
 
-`writeReport` — те же поля без `personId` и `people`: человек пишет только о себе. Он член полиса или нынешний участник; назван хозяин полиса — только из этого приложения. Можно и прямо с экрана. Id придумай и сохрани до вызова.
+`writeReport` — те же поля без `personId` и `people`: человек пишет только о себе. Он член полиса или нынешний участник; назван хозяин полиса — только из этого приложения. Боту на `dmg-ui` экран [готов](./connect-done.md). Id придумай и сохрани до вызова.
 
 ```ts
 await this.call(WriteReportUcDef, { reportId: crypto.randomUUID(), polisId, day, text: 'Починил принтер' }, caller, trace);
