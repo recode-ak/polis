@@ -1,6 +1,7 @@
 import {
   ExternalGetParticipantsUcDef,
   ExternalGetPolisUcDef,
+  PolisErrors,
 } from '@polis/domain/polis/contract';
 import { type DomainError, ok, type Result } from 'dmg-core';
 import {
@@ -126,6 +127,10 @@ export class NewTaskScreenCode extends ScreenCode<Screen, Subject> {
     ]);
     if (!polis.ok) return polis;
     if (!joined.ok) return joined;
+    // Поставленное там эти экраны не покажут, а у чужого polis и откажет.
+    if (polis.value.ownerApp !== this.app) {
+      return PolisErrors.NOT_FOUND.err({ polisId });
+    }
     const here = [
       ...polis.value.members,
       ...joined.value.participants.filter(

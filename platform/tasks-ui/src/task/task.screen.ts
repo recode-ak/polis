@@ -1,4 +1,7 @@
-import { PolisErrors } from '@polis/domain/polis/contract';
+import {
+  ExternalListPolisesUcDef,
+  PolisErrors,
+} from '@polis/domain/polis/contract';
 import {
   ExternalCancelTaskUcDef,
   ExternalCompleteTaskUcDef,
@@ -31,7 +34,7 @@ export const TaskScreenDef = ScreenDef.define({
   label: 'Поручение',
   description: 'Что поручено, кому, к какому дню и чем кончилось.',
   params: v.strictObject({ taskId: F.uuid('задачи') }),
-  reads: [ExternalGetTaskUcDef],
+  reads: [ExternalGetTaskUcDef, ExternalListPolisesUcDef],
   data: v.object({
     text: v.pipe(v.string(), v.description('Что сделать')),
     state: v.pipe(v.string(), v.description('Состояние словами')),

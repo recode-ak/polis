@@ -1,3 +1,4 @@
+import { ExternalListPolisesUcDef } from '@polis/domain/polis/contract';
 import { ExternalListAuthoredTasksUcDef } from '@polis/domain/projects/contract';
 import { type DomainError, ok, type Result } from 'dmg-core';
 import {
@@ -8,6 +9,7 @@ import {
   ScreenCode,
 } from 'dmg-ui';
 import { NewTaskScreenDef } from '../new-task/new-task.screen';
+import { OwnTasks } from '../own-tasks';
 import { TaskScreenDef } from '../task/task.screen';
 import type { Subject } from '../tasks-ui.types';
 import { clip } from '../words/clip';
@@ -36,6 +38,11 @@ const inOrder = (tasks: readonly Task[]) => {
 };
 
 export class AuthoredTasksScreenCode extends ScreenCode<Screen, Subject> {
+  /** `app` — имя приложения: поручения чужих полисов здесь не показаны. */
+  constructor(private readonly app: string) {
+    super();
+  }
+
   override readonly actions: Partial<ActionSteps<Screen, Subject>> = {
     open: { done: ({ input }) => TaskScreenDef.at(input) },
     previous: {
@@ -63,9 +70,16 @@ export class AuthoredTasksScreenCode extends ScreenCode<Screen, Subject> {
     if (personId === undefined) {
       return ok({ opened: 0, closed: 0, page: 0, last: 0, tasks: [] });
     }
-    const found = await read(ExternalListAuthoredTasksUcDef, { personId });
+    const [found, polises] = await Promise.all([
+      read(ExternalListAuthoredTasksUcDef, { personId }),
+      read(ExternalListPolisesUcDef, {}),
+    ]);
     if (!found.ok) return found;
-    const { all, open, closed } = inOrder(found.value);
+    if (!polises.ok) return polises;
+    const own = new OwnTasks(this.app, polises.value);
+    const { all, open, closed } = inOrder(
+      found.value.filter((task) => own.has(task)),
+    );
     const { rows, page, last } = pageOf(all, params.page);
     const words = new TaskWords({ timeZone: context.timeZone, personId });
     return ok({

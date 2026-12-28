@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { ExternalListPolisesUcDef } from '@polis/domain/polis/contract';
 import { ExternalListAuthoredTasksUcDef } from '@polis/domain/projects/contract';
 import { ok } from 'dmg-core';
 import {
@@ -15,7 +16,9 @@ import {
   id,
   inDecember,
   json,
+  NOBODYS,
   offered,
+  SCHOOL,
   said,
   type Task,
   VERA,
@@ -98,6 +101,32 @@ describe('«Я поручил»', () => {
     expect(await first.act('next')).toMatchObject({
       address: json(AuthoredTasksScreenDef.at({ page: 1 })),
     });
+  });
+
+  it('поручения чужого и ничьего полиса не видны, не в счёте и не на страницах', async () => {
+    const foreign = Array.from({ length: 9 }, (_, i) =>
+      errand(`№${i}`, { polis: i % 2 ? SCHOOL : NOBODYS, since: dec(1) }),
+    );
+    const { look } = await open([
+      ...foreign,
+      { ...closed('чужая', 'done', 12), polis: SCHOOL },
+      errand('своя'),
+    ]);
+
+    expect(look()).toEqual({
+      text: 'Я поручил\nОткрыто 1, закрыто 0\n\n1. своя — делает Иван',
+      labels: ['1', 'Поставить задачу', 'В начало'],
+    });
+  });
+
+  it('полисы не прочитались — отказ, а не неполный список', async () => {
+    const garden = new Garden(VERA);
+    garden.kit.ucs
+      .answer(ExternalListAuthoredTasksUcDef, ok([errand('а')]))
+      .answer(ExternalListPolisesUcDef, down());
+    const { look } = await garden.open(AuthoredTasksScreenDef.at({}));
+
+    expect(look().text).toContain('временно недоступны');
   });
 
   it('длинные слова обрезаны: восемь строк влезают в сообщение', async () => {

@@ -20,6 +20,7 @@ import {
   IVAN,
   id,
   json,
+  listed,
   PETR,
   person,
   refusal,
@@ -28,7 +29,6 @@ import {
 import { NewTaskView } from './new-task.view';
 
 type Polis = OutputOf<typeof ExternalGetPolisUcDef>;
-type Listed = OutputOf<typeof ExternalListPolisesUcDef>[number];
 type Inside = Polis['inside'][number];
 type Who = { personId: string; name: string };
 
@@ -38,24 +38,13 @@ const member = (who: Who): Polis['members'][number] => ({
   voice: false,
 });
 
-const listed = (name: string, over: Partial<Listed> = {}): Listed => ({
-  polisId: testUuid(name),
-  name,
-  kind: 'company',
-  enrollmentOpen: false,
-  since: dec(1),
-  leader: VERA,
-  withVoice: 1,
-  withoutVoice: 0,
-  ...over,
-});
-
 const inside = (name: string, over: Partial<Inside> = {}): Inside => ({
   polisId: testUuid(name),
   name,
   kind: 'project',
   parentId: testUuid('Бюро'),
   members: [member(VERA)],
+  ownerApp: APP,
   ...over,
 });
 
@@ -68,6 +57,7 @@ const polis = (name: string, over: Partial<Polis> = {}): Polis => ({
   leader: VERA,
   members: [member(VERA), member(IVAN)],
   inside: [],
+  ownerApp: APP,
   ...over,
 });
 
@@ -78,10 +68,8 @@ const world = (polises: readonly Polis[], me = VERA) => {
       ExternalListPolisesUcDef,
       ok(
         polises.flatMap((one) => [
-          listed(one.name, one.ownerApp ? { ownerApp: one.ownerApp } : {}),
-          ...one.inside.map(({ name, kind }) =>
-            listed(name, { kind, parentId: one.polisId }),
-          ),
+          listed(one),
+          ...one.inside.map((own) => listed(own, { parentId: one.polisId })),
         ]),
       ),
     )
@@ -123,6 +111,12 @@ const world = (polises: readonly Polis[], me = VERA) => {
 
 const BURO = testUuid('Бюро');
 
+/** Тот же полис, но хозяин не назван. */
+const ownerless = <T extends { ownerApp?: string | undefined }>(one: T) => {
+  const { ownerApp: _, ...rest } = one;
+  return rest;
+};
+
 describe('«Поставить задачу»', () => {
   it('полис один — сразу люди: члены и нынешние участники, себя — «Ты»', async () => {
     const { look } = await world([polis('Бюро')]).open(NewTaskScreenDef.at({}));
@@ -138,7 +132,7 @@ describe('«Поставить задачу»', () => {
     });
   });
 
-  it('несколько — сначала где; чужие, закрытые и без меня не показаны', async () => {
+  it('несколько — сначала где; чужие, ничьи, закрытые и без меня не показаны', async () => {
     const garden = world([
       polis('Бюро', {
         inside: [
@@ -146,7 +140,8 @@ describe('«Поставить задачу»', () => {
           inside('Дочерняя', { kind: 'company' }),
           inside('Закрытый', { closed: { at: dec(3), basis: 'сделали' } }),
           inside('Чужой', { ownerApp: 'school' }),
-          inside('Свой', { ownerApp: APP }),
+          ownerless(inside('Ничей')),
+          inside('Свой'),
           inside('Без меня', { members: [member(IVAN)] }),
         ],
       }),
@@ -170,6 +165,24 @@ describe('«Поставить задачу»', () => {
       address: json(NewTaskScreenDef.at({ polisId: BURO })),
     });
   });
+
+  it.each([
+    ['чужой', polis('Бюро', { ownerApp: 'school' })],
+    ['без хозяина', ownerless(polis('Бюро'))],
+  ])(
+    'адрес на полис %s — «этого места нет», людей не показать',
+    async (_, one) => {
+      const garden = world([one]);
+      const { look } = await garden.open(
+        NewTaskScreenDef.at({ polisId: BURO }),
+      );
+
+      expect(look()).toEqual({
+        text: 'Этого места больше нет.',
+        labels: ['Повторить', 'В начало'],
+      });
+    },
+  );
 
   it('негде — сказано', async () => {
     const { look } = await world([polis('Бюро')], PETR).open(
