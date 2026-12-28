@@ -8,6 +8,8 @@
 export { ProjectErrors } from './project/project.errors';
 /** Кто: «История». Зачем: записи проекта — это его события. */
 export { ProjectEvents } from './project/project.events';
+/** Кто: сборка; другие приложения. Зачем: вести о проекте соседям и их маршрут. */
+export { ProjectNoticeEvents } from './project/project-notice.events';
 /** Кто: транспорт, процесс `stage-acceptance`; `External…` — другие приложения. Зачем: принять стадию. */
 export {
   AcceptStageUcDef,
@@ -60,6 +62,11 @@ export {
   CreateProjectUcDef,
   ExternalCreateProjectUcDef,
 } from './project/uc/create-project.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: чем полис занят сейчас. */
+export {
+  ExternalGetCurrentUcDef,
+  GetCurrentUcDef,
+} from './project/uc/get-current.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: проект сейчас. */
 export {
   ExternalGetProjectUcDef,
@@ -76,6 +83,11 @@ export {
   ExternalListProjectsUcDef,
   ListProjectsUcDef,
 } from './project/uc/list-projects.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: переместить цель в «Текущие» или в «Дела». */
+export {
+  ExternalMoveProjectUcDef,
+  MoveProjectUcDef,
+} from './project/uc/move-project.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: перенести срок стадии. */
 export {
   ExternalMoveStageDueUcDef,
@@ -118,3 +130,94 @@ export {
   ExternalProjectsModuleDef,
   ProjectsModuleDef,
 } from './projects.module';
+/** Кто: транспорт, другие приложения. Зачем: ветвление по коду отказа. */
+export { TaskErrors } from './task/task.errors';
+/** Кто: «История». Зачем: записи задачи — это её события. */
+export { TaskEvents } from './task/task.events';
+/** Кто: сборка; другие приложения. Зачем: вести о задаче соседям и их маршрут. */
+export { TaskNoticeEvents } from './task/task-notice.events';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: поручить задачу другим. */
+export {
+  AssignTaskUcDef,
+  ExternalAssignTaskUcDef,
+} from './task/uc/assign-task.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: отменить задачу. */
+export {
+  CancelTaskUcDef,
+  ExternalCancelTaskUcDef,
+} from './task/uc/cancel-task.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: исправить задачу. */
+export {
+  ChangeTaskUcDef,
+  ExternalChangeTaskUcDef,
+} from './task/uc/change-task.uc';
+/** Кто: `External…` — другие приложения, без человека. Зачем: закрыть свою задачу людям. */
+export {
+  CloseAppTaskUcDef,
+  ExternalCloseAppTaskUcDef,
+} from './task/uc/close-app-task.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: выполнить задачу. */
+export {
+  CompleteTaskUcDef,
+  ExternalCompleteTaskUcDef,
+} from './task/uc/complete-task.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: поставить задачу. */
+export {
+  CreateTaskUcDef,
+  ExternalCreateTaskUcDef,
+} from './task/uc/create-task.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: отказаться от задачи. */
+export {
+  DeclineTaskUcDef,
+  ExternalDeclineTaskUcDef,
+} from './task/uc/decline-task.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: задача сейчас. */
+export {
+  ExternalGetTaskUcDef,
+  GetTaskUcDef,
+} from './task/uc/get-task.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: открытые задачи приложения. */
+export {
+  ExternalListAppTasksUcDef,
+  ListAppTasksUcDef,
+} from './task/uc/list-app-tasks.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: что человек поручил. */
+export {
+  ExternalListAuthoredTasksUcDef,
+  ListAuthoredTasksUcDef,
+} from './task/uc/list-authored-tasks.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: открытые задачи человека. */
+export {
+  ExternalListPersonTasksUcDef,
+  ListPersonTasksUcDef,
+} from './task/uc/list-person-tasks.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: задачи полиса или одной цели. */
+export {
+  ExternalListTasksUcDef,
+  ListTasksUcDef,
+} from './task/uc/list-tasks.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: переместить задачу. */
+export {
+  ExternalMoveTaskUcDef,
+  MoveTaskUcDef,
+} from './task/uc/move-task.uc';
+/** Кто: `External…` — другие приложения, без человека. Зачем: открыть или поправить свою задачу людям. */
+export {
+  ExternalOpenAppTaskUcDef,
+  OpenAppTaskUcDef,
+} from './task/uc/open-app-task.uc';
+/** Кто: `External…` — другие приложения, без человека. Зачем: привести свои задачи к списку. */
+export {
+  ExternalSyncAppTasksUcDef,
+  SyncAppTasksUcDef,
+} from './task/uc/sync-app-tasks.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: взять задачу из списка. */
+export {
+  ExternalTakeTaskUcDef,
+  TakeTaskUcDef,
+} from './task/uc/take-task.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: сделать задачу целью. */
+export {
+  ExternalTurnIntoGoalUcDef,
+  TurnIntoGoalUcDef,
+} from './task/uc/turn-into-goal.uc';

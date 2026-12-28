@@ -50,6 +50,7 @@ export const ProjectSummaryFields = {
   name: ProjectFields.name,
   customer: ProjectFields.customer,
   ownPolisId: ProjectFields.ownPolisId,
+  current: ProjectFields.current,
   manager: v.pipe(
     PersonVo,
     v.description(
@@ -95,3 +96,24 @@ export const ProjectSummaryFields = {
     v.description('Когда последний раз приняли стадию; нет — не принимали'),
   ),
 };
+
+const NextDueVo = v.object({
+  stage: StageFields.stage,
+  name: StageFields.name,
+  due: v.pipe(StageFields.due, v.description('Срок стадии, день')),
+  firstDue: v.pipe(
+    StageFields.due,
+    v.description('Первый срок этой стадии: не тот же — переносили'),
+  ),
+});
+
+/** Дело в списке: `listProjects` и `getCurrent`. */
+export const ListedProjectVo = v.object({
+  ...ProjectSummaryFields,
+  nextDue: v.pipe(
+    v.optional(NextDueVo),
+    v.description(
+      'Стадия с самым ранним сроком среди непринятых, и с прошедшим; нет — сроков не называли, всё принято или проект закрыт',
+    ),
+  ),
+});

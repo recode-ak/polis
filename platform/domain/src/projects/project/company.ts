@@ -37,10 +37,18 @@ type Participants = readonly {
   readonly periods: readonly { readonly gone?: unknown }[];
 }[];
 
-/**
- * Кто вправе быть принимающим: организатор полиса или его нынешний участник —
- * у последнего периода нет конца.
- */
+/** Идёт ли участие человека: у последнего периода нет конца. */
+const isParticipant = (participants: Participants, personId: string): boolean =>
+  participants.some(({ person, periods }) => {
+    const last = periods.at(-1);
+    return (
+      person.personId === personId &&
+      last !== undefined &&
+      last.gone === undefined
+    );
+  });
+
+/** Кто вправе быть принимающим: организатор полиса или его нынешний участник. */
 export class Acceptors {
   constructor(
     private readonly company: Company,
@@ -50,14 +58,22 @@ export class Acceptors {
   includes(personId: string): boolean {
     return (
       this.company.isOrganizedBy(personId) ||
-      this.participants.some(({ person, periods }) => {
-        const last = periods.at(-1);
-        return (
-          person.personId === personId &&
-          last !== undefined &&
-          last.gone === undefined
-        );
-      })
+      isParticipant(this.participants, personId)
+    );
+  }
+}
+
+/** Кто сейчас в полисе: любой член или нынешний участник. */
+export class PolisPeople {
+  constructor(
+    private readonly company: Company,
+    private readonly participants: Participants,
+  ) {}
+
+  includes(personId: string): boolean {
+    return (
+      this.company.hasMember(personId) ||
+      isParticipant(this.participants, personId)
     );
   }
 }

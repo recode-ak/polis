@@ -1,7 +1,7 @@
 import { PersonVo, wordsVo } from '@polis/kernel';
 import * as v from 'valibot';
 import { PolisEvents } from '../../polis/contract';
-import { ProjectEvents } from '../../projects/contract';
+import { ProjectEvents, TaskEvents } from '../../projects/contract';
 import { kindVo, type RecordedEvent } from './history.state';
 
 const person = (label: string) => v.pipe(PersonVo, v.description(label));
@@ -16,7 +16,7 @@ const was = <E extends v.ObjectEntries>(entries: E) =>
 /** Поля события, где лежит uuid человека: в ответе вместо них — человек. */
 const PEOPLE = [
   ...(['by', 'personId', 'previousLeaderId'] as const),
-  ...(['managerId', 'acceptorId'] as const),
+  ...(['managerId', 'acceptorId', 'assigneeId', 'personIds'] as const),
 ] as const;
 type PeopleField = (typeof PEOPLE)[number];
 
@@ -157,6 +157,7 @@ const ProjectRecordVo = v.variant('kind', [
     was: was({
       manager: person('Кто вёл цель'),
       acceptor: ifSaid(PersonVo, 'Кто принимал и не остался'),
+      current: ProjectEvents.ownPolisGiven.payload.entries.was.entries.current,
     }),
   }),
   record('acceptorAssigned', ProjectEvents.acceptorAssigned, {
@@ -209,6 +210,66 @@ const ProjectRecordVo = v.variant('kind', [
   record('wordsCorrected', ProjectEvents.wordsCorrected, {}),
 ]);
 
+const taskReason = wordsVo(
+  TaskEvents.cancelled.payload.entries.reason,
+  'Причина',
+);
+
+/** Что приложение меняло в своей задаче; людей читатель видит по именам. */
+const { personIds: _personIds, ...restated } =
+  TaskEvents.appChanged.payload.entries.was.entries;
+const calledPeople = ifSaid(
+  v.array(PersonVo),
+  'Кого зовёт приложение; нет — не меняли',
+);
+
+/** Записи задачи. */
+const TaskRecordVo = v.variant('kind', [
+  record('created', TaskEvents.created, {
+    assignee: ifSaid(
+      PersonVo,
+      'Кого назначили исполнителем; нет — назван список',
+    ),
+    people: ifSaid(
+      v.array(PersonVo),
+      'Список, из которого берут; нет — назначен исполнитель',
+    ),
+  }),
+  record('taken', TaskEvents.taken, {}),
+  record('assigned', TaskEvents.assigned, {
+    assignee: ifSaid(
+      PersonVo,
+      'Кого назначили исполнителем; нет — назван список',
+    ),
+    people: ifSaid(
+      v.array(PersonVo),
+      'Новый список, из которого берут; нет — назначен исполнитель',
+    ),
+    reason: taskReason,
+    was: was({
+      assignee: ifSaid(PersonVo, 'Кто делал; нет — никто не взял'),
+      people: ifSaid(
+        v.array(PersonVo),
+        'Кто из прежнего списка не отказался; нет — списка не было',
+      ),
+    }),
+  }),
+  record('changed', TaskEvents.changed, {}),
+  record('moved', TaskEvents.moved, {}),
+  record('completed', TaskEvents.completed, {}),
+  record('declined', TaskEvents.declined, { reason: taskReason }),
+  record('cancelled', TaskEvents.cancelled, { reason: taskReason }),
+  record('became', TaskEvents.became, {}),
+  record('appOpened', TaskEvents.appOpened, {
+    people: v.pipe(v.array(PersonVo), v.description('Кого зовёт приложение')),
+  }),
+  record('appChanged', TaskEvents.appChanged, {
+    people: calledPeople,
+    was: was({ ...restated, people: calledPeople }),
+  }),
+  record('appClosed', TaskEvents.appClosed, {}),
+]);
+
 const inOrder = 'Записи по порядку; номера — из полной истории';
 
 /** История в ответе: какие бывают записи, говорит `object`. */
@@ -220,5 +281,9 @@ export const HistoryAnswer = v.variant('object', [
   v.object({
     object: v.pipe(v.literal('project'), v.description('История проекта')),
     records: v.pipe(v.array(ProjectRecordVo), v.description(inOrder)),
+  }),
+  v.object({
+    object: v.pipe(v.literal('task'), v.description('История задачи')),
+    records: v.pipe(v.array(TaskRecordVo), v.description(inOrder)),
   }),
 ]);

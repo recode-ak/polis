@@ -13,12 +13,13 @@ import { ProjectPolicy } from '../project.policy';
 import { ProjectRules } from '../project.rules';
 import { ProjectInputFields, ProjectState } from '../project.state';
 import { ClosingOutput } from '../project-closing';
+import { ProjectNoticeEvents } from '../project-notice.events';
 
 const STOP_PROJECT = {
   name: 'stopProject',
   label: 'Остановить проект',
   description:
-    'Начали и не закончили: закрывает проект насовсем, сколько бы стадий ни приняли, — принятое остаётся видно. Передумали или завели по ошибке — cancelProject. У проекта со своим полисом сначала закрывают всё, что внутри; с ним закрывается и полис, а его члены становятся членами полиса, где проект стоит: у кого был голос — с голосом. Открыть снова нельзя: после закрытия исправляют только слова записей. Причина обязательна. Кончилось раньше и теперь переносят — happened: день тот же и у его полиса. Имя остаётся за проектом. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
+    'Начали и не закончили: закрывает проект насовсем, сколько бы стадий ни приняли, — принятое остаётся видно. Передумали или завели по ошибке — cancelProject. Сначала закрывают всё, что внутри: у цели — её задачи, у проекта со своим полисом — и дела, и полисы. С проектом закрывается и его полис, а его члены становятся членами полиса, где проект стоит: у кого был голос — с голосом. Открыть снова нельзя: после закрытия исправляют только слова записей. Причина обязательна. Кончилось раньше и теперь переносят — happened: день тот же и у его полиса. Имя остаётся за проектом. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
   type: 'command',
   aggregate: ProjectArDef,
   callers: ['user', 'system'],
@@ -43,7 +44,7 @@ const STOP_PROJECT = {
     ProjectErrors.INSIDE_OPEN,
     ProjectErrors.CLOSED,
   ],
-  emits: [ProjectEvents.stopped],
+  emits: [ProjectEvents.stopped, ProjectNoticeEvents.closed],
 } as const;
 
 export const StopProjectUcDef = UseCaseDef.define({

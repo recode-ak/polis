@@ -5,7 +5,7 @@
 
 /** Кто: транспорт. Зачем: ветвление по коду отказа. */
 export { HistoryErrors } from './history/history.errors';
-/** Кто: транспорт; `External…` — другие приложения. Зачем: что менялось в компании или проекте. */
+/** Кто: транспорт; `External…` — другие приложения. Зачем: что менялось в компании, проекте или задаче. */
 export {
   ExternalGetHistoryUcDef,
   GetHistoryUcDef,

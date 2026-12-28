@@ -1,10 +1,14 @@
-import { EventMemory } from '@polis/be-app';
+import { EventMemory, SplitOutbox } from '@polis/be-app';
 import { createAppsModule } from '@polis/be-apps';
 import { createArtifactsModule, SessionSqliteRepo } from '@polis/be-artifacts';
 import { createHistoryModule } from '@polis/be-history';
 import { createLaborModule, WorkSqliteRepo } from '@polis/be-labor';
 import { createPolisModule, PolisMemoryRepo } from '@polis/be-polis';
-import { createProjectsModule, ProjectMemoryRepo } from '@polis/be-projects';
+import {
+  createProjectsModule,
+  ProjectMemoryRepo,
+  TaskMemoryRepo,
+} from '@polis/be-projects';
 import { AppsModuleDef } from '@polis/domain/apps/contract';
 import { ArtifactsModuleDef } from '@polis/domain/artifacts/contract';
 import { HistoryModuleDef } from '@polis/domain/history/contract';
@@ -88,6 +92,7 @@ export class CompaniesTransport implements CommandTransport<Identified> {
     );
     const polisRepo = new PolisMemoryRepo(examples.companies);
     const projectRepo = new ProjectMemoryRepo(examples.projects);
+    const taskRepo = new TaskMemoryRepo();
     // Хранилища «Труда» и «Артефактов» — настоящие, база в памяти.
     const workRepo = new WorkSqliteRepo(':memory:');
     const sessionRepo = new SessionSqliteRepo(':memory:');
@@ -101,7 +106,12 @@ export class CompaniesTransport implements CommandTransport<Identified> {
     ]);
     // Номер запроса занят в хранилище приложения: общее отвергло бы действие.
     const replay = new InProcReplayStore({ clock: app.clock });
-    const inner = { ...app, replay, outbox: events, oplog: NO_LOG };
+    // Вести в памяти никуда не уходят: тест приложения кладёт их в `MemoryFeed`.
+    const outbox = new SplitOutbox({
+      modules: [ProjectsModuleDef],
+      records: events,
+    });
+    const inner = { ...app, replay, outbox, oplog: NO_LOG };
     this.service = new ApiApp<Identified>(inner, [
       users({ people }),
       {
@@ -112,7 +122,12 @@ export class CompaniesTransport implements CommandTransport<Identified> {
       {
         def: ProjectsModuleDef,
         create: (deps) =>
-          createProjectsModule({ ...deps, projectRepo, records: events }),
+          createProjectsModule({
+            ...deps,
+            projectRepo,
+            taskRepo,
+            records: events,
+          }),
       },
       {
         def: ArtifactsModuleDef,

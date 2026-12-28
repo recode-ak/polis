@@ -65,12 +65,12 @@ export class AssignAcceptorUc extends UseCaseFromDef<
 
   protected async execute(
     { projectId: _, ...input }: Input,
-    { project }: ProjectAccess & Fetched,
+    { project, sender }: ProjectAccess & Fetched,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
     const by = this.subject(caller).uuid;
-    const res = project.assignAcceptor(input, by, this.now());
+    const res = project.assignAcceptor(input, by, this.now(), sender.ownerApp);
     if (!res.ok) return res;
     uow.register(project, this.resolve.projectRepo);
     return ok({});

@@ -13,6 +13,7 @@ import {
   type Result,
   type Timestamp,
 } from 'dmg-core';
+import { renewal } from '../renewal';
 import type {
   AcceptStage,
   AddStage,
@@ -36,6 +37,7 @@ import type {
 import { ProjectErrors } from './project.errors';
 import { ProjectEvents } from './project.events';
 import { ProjectState, type StageState, type StageVo } from './project.state';
+import { ProjectNoticeEvents } from './project-notice.events';
 import { moveDue, ProjectPlan } from './project-plan';
 
 export const ProjectArDef = AggregateDef.define({
@@ -44,7 +46,7 @@ export const ProjectArDef = AggregateDef.define({
   description:
     'Дело компании как сейчас: результат, кто ведёт, стадии и их приёмка, ушедшие из плана, чем закончено. Каждая перемена — ещё и событие: из них — история. Ни проект, ни стадия не удаляются.',
   state: ProjectState,
-  events: ProjectEvents,
+  events: { ...ProjectEvents, ...ProjectNoticeEvents },
   errors: ProjectErrors,
 });
 
@@ -84,15 +86,18 @@ const isReasonMissing = (
   reason: string | undefined,
 ): boolean => firstDue !== undefined && reason === undefined;
 
+/** Чем кончился — для отказа «закрыт». */
+const endingOf = ({ state, closed }: ProjectState) => ({
+  state,
+  ...(closed?.cancelled && { cancelled: true }),
+  ...(closed?.became && { became: closed.became }),
+});
+
 /** Проект, если он открыт: закрытый больше не меняется. */
 const openOf = (project: ProjectState): Result<ProjectState, ClosedError> =>
   project.state === 'open'
     ? ok(project)
-    : ProjectErrors.CLOSED.err({
-        state: project.state,
-        ...(project.closed?.cancelled && { cancelled: true }),
-        ...(project.closed?.became && { became: project.closed.became }),
-      });
+    : ProjectErrors.CLOSED.err(endingOf(project));
 
 /** Кто ведёт цель; у проекта со своим полисом такого человека нет. */
 function managerOf({ managerId }: ProjectState): string {
@@ -133,19 +138,16 @@ function decided(
 }
 
 /**
- * Что из названного и правда новое и что было на его месте; всё прежнее —
- * `undefined`.
+ * О каком проекте весть и кому: приложению-хозяину управляющего полиса; его
+ * нет — нет и вести.
  */
-function renewal<T extends object>(said: Partial<T>, now: T) {
-  const changed: Partial<T> = {};
-  const was: Partial<T> = {};
-  for (const field of Object.keys(now) as (keyof T)[]) {
-    if (said[field] === undefined || said[field] === now[field]) continue;
-    changed[field] = said[field];
-    was[field] = now[field];
-  }
-  return Object.keys(changed).length > 0 ? { changed, was } : undefined;
-}
+const noticeOf = (
+  { uuid, polisId, ownPolisId }: ProjectState,
+  app: string | undefined,
+) =>
+  app === undefined
+    ? undefined
+    : { app, projectId: uuid, polisId: ownPolisId ?? polisId };
 
 /** Сказанное без номера записи: он нужен только исправлению. */
 function shown<S extends { readonly record: number }>(said: S | undefined) {
@@ -164,7 +166,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     by: string,
     at: Timestamp,
   ): Result<ProjectAr, never> {
-    const { uuid, polisId, ownPolisId, ...content } = input;
+    const { uuid, polisId, ownPolisId, fromTask, ...content } = input;
     const state: ProjectState = {
       ...ProjectAr.newState(uuid, at),
       polisId,
@@ -181,7 +183,11 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       addedAfterStart: 0,
       lastRecord: 0,
     };
-    const created = { ...nextRecord(state, by, at), ...content };
+    const created = {
+      ...nextRecord(state, by, at),
+      ...content,
+      fromTask,
+    };
     return ok(new ProjectAr(state, [ProjectEvents.created.make(created)]));
   }
 
@@ -197,9 +203,19 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     return this.state.state === 'open';
   }
 
+  /** Чем кончился: слова отказа `PROJECT_CLOSED`. */
+  ending() {
+    return endingOf(this.state);
+  }
+
   /** Свой полис проекта; нет — это цель. */
   get ownPolisId(): string | undefined {
     return this.state.ownPolisId;
+  }
+
+  /** Цель в «Текущих»; нет — в «Делах». */
+  get isCurrent(): boolean {
+    return this.state.current === true;
   }
 
   /** Кто принимает; нет — любой организатор управляющего полиса. */
@@ -275,6 +291,24 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     });
   }
 
+  /** В «Текущие» своего полиса или в «Дела»; остальное прежнее. Цель ли это — в правилах. */
+  move(
+    current: boolean,
+    by: string,
+    at: Timestamp,
+  ): Result<void, ClosedError | SameError> {
+    return this.change(at, (draft, emit) => {
+      const open = openOf(draft);
+      if (!open.ok) return open;
+      const was = { current: draft.current === true };
+      if (was.current === current) return ProjectErrors.NOTHING_CHANGED.err();
+      draft.current = current ? true : undefined;
+      const said = { ...nextRecord(draft, by, at), current };
+      emit(ProjectEvents.changed.make({ ...said, was }));
+      return ok();
+    });
+  }
+
   /** Вести цель будет другой; цель ли это и член ли он компании — в правилах. */
   assignManager(
     { managerId, reason }: AssignManager,
@@ -294,11 +328,16 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     });
   }
 
-  /** Кто будет принимать; `null` — снять. Из того ли он полиса — в правилах. */
+  /**
+   * Кто будет принимать; `null` — снять. Из того ли он полиса — в правилах.
+   * `ownerApp`, здесь и дальше, — кому весть: хозяин управляющего полиса, какой
+   * он после перемены.
+   */
   assignAcceptor(
     { acceptorId, reason }: AssignAcceptor,
     by: string,
     at: Timestamp,
+    ownerApp?: string,
   ): Result<void, ClosedError | SameError> {
     return this.change(at, (draft, emit) => {
       const open = openOf(draft);
@@ -310,28 +349,39 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       draft.acceptorId = acceptorId ?? undefined;
       const said = { ...nextRecord(draft, by, at), acceptorId, reason };
       emit(ProjectEvents.acceptorAssigned.make({ ...said, was }));
+      const about = noticeOf(draft, ownerApp);
+      const now = { acceptorId: draft.acceptorId };
+      if (about) {
+        emit(ProjectNoticeEvents.acceptorChanged.make({ ...about, ...now }));
+      }
       return ok();
     });
   }
 
   /**
    * Цель стала проектом: управляет ею теперь свой полис, и ведёт его
-   * руководитель; принимающий, которого там нет, снят. Остальное прежнее. Цель
-   * ли это и годится ли полис, сверяют правила.
+   * руководитель; принимающий, которого там нет, снят, и в «Текущих» её больше
+   * нет. Остальное прежнее. Цель ли это и годится ли полис, сверяют правила.
    */
   giveOwnPolis(
     { ownPolis, managerId, reason, acceptors }: GiveOwnPolis,
     by: string,
     at: Timestamp,
+    ownerApp?: string,
   ): Result<void, ClosedError> {
     return this.change(at, (draft, emit) => {
       const open = openOf(draft);
       if (!open.ok) return open;
       const { acceptorId } = draft;
-      const was = { managerId: managerOf(draft) };
+      const place = draft.current;
+      const was = { managerId: managerOf(draft), current: place };
       draft.ownPolisId = ownPolis.polisId;
       draft.managerId = undefined;
-      const now = { ownPolis, managerId, reason };
+      draft.current = undefined;
+      const now = {
+        ...{ ownPolis, managerId, reason },
+        ...(place && { current: false as const }),
+      };
       const said = { ...nextRecord(draft, by, at), ...now };
       if (acceptorId === undefined || acceptors.includes(acceptorId)) {
         emit(ProjectEvents.ownPolisGiven.make({ ...said, was }));
@@ -340,6 +390,8 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       draft.acceptorId = undefined;
       const left = { acceptorId: null, was: { ...was, acceptorId } };
       emit(ProjectEvents.ownPolisGiven.make({ ...said, ...left }));
+      const about = noticeOf(draft, ownerApp);
+      if (about) emit(ProjectNoticeEvents.acceptorChanged.make({ ...about }));
       return ok();
     });
   }
@@ -353,6 +405,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     { polis, fromName, reason, acceptors }: TransferProject,
     by: string,
     at: Timestamp,
+    ownerApp?: string,
   ): Result<void, ClosedError | SameError> {
     return this.change(at, (draft, emit) => {
       const open = openOf(draft);
@@ -369,6 +422,8 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       draft.acceptorId = undefined;
       const left = { acceptorId: null, was: { ...was, acceptorId } };
       emit(ProjectEvents.changed.make({ ...said, ...left }));
+      const about = noticeOf(draft, ownerApp);
+      if (about) emit(ProjectNoticeEvents.acceptorChanged.make({ ...about }));
       return ok();
     });
   }
@@ -379,6 +434,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     at: Timestamp,
     words?: string,
     happened?: Happened,
+    ownerApp?: string,
   ): Result<
     void,
     ClosedError | ErrorOf<typeof ProjectErrors.STAGES_NOT_ACCEPTED>
@@ -399,6 +455,10 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
         ...(happened && { happened }),
       };
       emit(ProjectEvents.completed.make({ ...said, words, happened }));
+      const outcome = 'completed';
+      // Переносят прошлое: сообщать о нём не о чем.
+      const about = happened ? undefined : noticeOf(draft, ownerApp);
+      if (about) emit(ProjectNoticeEvents.closed.make({ ...about, outcome }));
       return ok();
     });
   }
@@ -409,8 +469,10 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     by: string,
     at: Timestamp,
     happened?: Happened,
+    ownerApp?: string,
   ): Result<void, ClosedError> {
-    return this.halt(reason, by, at, { ...(happened && { happened }) });
+    const mark = { ...(happened && { happened }) };
+    return this.halt(reason, by, at, mark, ownerApp);
   }
 
   /** Отменён — остановлен с признаком: прежний тег четвёртого состояния не знает. */
@@ -419,9 +481,10 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     by: string,
     at: Timestamp,
     happened?: Happened,
+    ownerApp?: string,
   ): Result<void, ClosedError> {
     const mark = { cancelled: true, ...(happened && { happened }) } as const;
-    return this.halt(reason, by, at, mark);
+    return this.halt(reason, by, at, mark, ownerApp);
   }
 
   /** Свой полис стал другого вида: он работает дальше, а дело закрыто. */
@@ -430,8 +493,9 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     reason: string,
     by: string,
     at: Timestamp,
+    ownerApp?: string,
   ): Result<void, ClosedError> {
-    return this.halt(reason, by, at, { became: kind });
+    return this.halt(reason, by, at, { became: kind }, ownerApp);
   }
 
   /** Чем и когда кончилось — для закрытия своего полиса; дело уже закрыто. */
@@ -574,6 +638,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     { stage, ready, where }: SubmitStage,
     by: string,
     at: Timestamp,
+    ownerApp?: string,
   ): Result<void, MoveError> {
     return this.change(at, (draft, emit) => {
       const found = stageOf(draft, stage, ['started']);
@@ -588,6 +653,9 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
         where: { text: where, at },
       };
       emit(ProjectEvents.stageSubmitted.make({ ...said, stage, ready, where }));
+      const about = noticeOf(draft, ownerApp);
+      if (about)
+        emit(ProjectNoticeEvents.stageAwaits.make({ ...about, stage }));
       return ok();
     });
   }
@@ -597,6 +665,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     { stage, words, basis, saidBy }: AcceptStage,
     by: string,
     at: Timestamp,
+    ownerApp?: string,
   ): Result<void, MoveError | DecisionError> {
     return this.change(at, (draft, emit) => {
       const found = stageOf(draft, stage, ['submitted']);
@@ -615,6 +684,9 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       };
       const accepted = { ...said, stage, words, ...whose.value };
       emit(ProjectEvents.stageAccepted.make(accepted));
+      const about = noticeOf(draft, ownerApp);
+      if (about)
+        emit(ProjectNoticeEvents.stagePassed.make({ ...about, stage }));
       return ok();
     });
   }
@@ -624,6 +696,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     { stage, words, basis, saidBy }: ReturnStage,
     by: string,
     at: Timestamp,
+    ownerApp?: string,
   ): Result<void, MoveError | DecisionError> {
     return this.change(at, (draft, emit) => {
       const found = stageOf(draft, stage, ['submitted']);
@@ -645,6 +718,8 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       };
       const returned = { ...said, stage, words, ...whose.value };
       emit(ProjectEvents.stageReturned.make(returned));
+      const about = noticeOf(draft, ownerApp);
+      if (about) emit(ProjectNoticeEvents.stageBack.make({ ...about, stage }));
       return ok();
     });
   }
@@ -728,6 +803,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       readonly became?: string;
       readonly happened?: Happened;
     },
+    ownerApp: string | undefined,
   ): Result<void, ClosedError> {
     return this.change(at, (draft, emit) => {
       const open = openOf(draft);
@@ -737,6 +813,10 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       draft.state = 'stopped';
       draft.closed = { record: said.no, by, at, ...mark, reason: why };
       emit(ProjectEvents.stopped.make({ ...said, ...mark, reason }));
+      const { cancelled, became, happened } = mark;
+      const outcome = became ? 'became' : cancelled ? 'cancelled' : 'stopped';
+      const about = happened ? undefined : noticeOf(draft, ownerApp);
+      if (about) emit(ProjectNoticeEvents.closed.make({ ...about, outcome }));
       return ok();
     });
   }
@@ -746,10 +826,12 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     const { name, customer, managerId, due, firstDue, dueMoves } = this.state;
     const { uuid, ownPolisId, acceptorId, createdAt, state, closed } =
       this.state;
+    const { current } = this.state;
     const plan = new ProjectPlan(this.state);
     return {
       projectId: uuid,
       ownPolisId,
+      current,
       since: createdAt,
       name,
       customer,

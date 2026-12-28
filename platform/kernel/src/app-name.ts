@@ -7,6 +7,9 @@ import type * as v from 'valibot';
  */
 const NAMES = ['polis', 'open-users', 'open-school', 'u7-dev'] as const;
 
+/** Имя самого сервиса у шины: по нему приложения читают его вести. */
+export const POLIS_APP = 'polis' satisfies (typeof NAMES)[number];
+
 /** Имя приложения на входе действия: только из списка. */
 export const AppName = F.picklist(NAMES, 'Имя приложения из списка');
 export type AppName = v.InferOutput<typeof AppName>;

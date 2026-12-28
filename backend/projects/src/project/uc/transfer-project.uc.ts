@@ -8,6 +8,7 @@ import {
   type ProjectAr,
   ProjectErrors,
   type ProjectsModuleDef,
+  type TaskAr,
   TransferProjectUcDef,
 } from '@polis/domain/projects';
 import { type Caller, type Identified, ok } from 'dmg-core';
@@ -31,10 +32,13 @@ type Loaded = {
   readonly sender: ProjectAccess['sender'];
   readonly fromName: string;
   readonly toName: string;
+  /** Кто ведёт новый полис: о снятом принимающем узнаёт он. */
+  readonly toApp: string | undefined;
 };
 
 /**
- * Контекст правил `managerIsMember` и `nameFree`: `company` — новый полис.
+ * Контекст правил `managerIsMember` и `nameFree`: `company` — новый полис, — и
+ * `insideClosed`: дел и полисов внутри цели не бывает.
  * `managerId` нет у проекта со своим полисом — его раньше отсеет `noOwnPolis`.
  */
 type Fetched = {
@@ -42,6 +46,9 @@ type Fetched = {
   readonly managerId?: string;
   readonly name: string;
   readonly others: readonly ProjectAr[];
+  readonly inside: ProjectAccess['inside'];
+  readonly within: readonly ProjectAr[];
+  readonly tasks: readonly TaskAr[];
   /** Кто вправе принимать в новом полисе. */
   readonly acceptors: Acceptors;
 };
@@ -78,6 +85,7 @@ export class TransferProjectUc extends UseCaseFromDef<
       sender: senderOf(from.value, trace),
       fromName: from.value.name,
       toName: to.value.name,
+      toApp: to.value.ownerApp,
     });
   }
 
@@ -96,7 +104,14 @@ export class TransferProjectUc extends UseCaseFromDef<
     const { name, managerId } = project.details();
     const all = await this.resolve.projectRepo.findByPolis(polisId);
     const others = all.filter(({ uuid }) => uuid !== projectId);
+    // Уже там — задач не показываем: повтор должен услышать «не изменилось».
+    const { polisId: placedAt } = project;
+    const tasks =
+      placedAt === polisId
+        ? []
+        : await this.resolve.taskRepo.findByPolis(placedAt);
     return ok({
+      ...{ inside: [], within: [], tasks },
       ...{ company: to, managerId, name, others },
       acceptors: acceptors.value,
     });
@@ -104,7 +119,7 @@ export class TransferProjectUc extends UseCaseFromDef<
 
   protected async execute(
     { polisId, reason }: Input,
-    { project, fromName, toName, acceptors }: Loaded & Fetched,
+    { project, fromName, toName, toApp, acceptors }: Loaded & Fetched,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
@@ -112,6 +127,7 @@ export class TransferProjectUc extends UseCaseFromDef<
       { polis: { polisId, name: toName }, fromName, reason, acceptors },
       this.subject(caller).uuid,
       this.now(),
+      toApp,
     );
     if (!res.ok) return res;
     uow.register(project, this.resolve.projectRepo);

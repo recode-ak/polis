@@ -80,7 +80,7 @@ export function labor<U extends Identified>(
   return external(ExternalLaborModuleDef, source);
 }
 
-/** Модуль «История» — так же: что менялось в компании или проекте. */
+/** Модуль «История» — так же: что менялось в компании, проекте или задаче. */
 export function history<U extends Identified>(
   source: OpenPolisSource,
 ): ModuleFactory<U> {

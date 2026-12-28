@@ -87,7 +87,7 @@ export class ChangePolisKindUc extends UseCaseFromDef<
 
   protected async execute(
     input: Input,
-    { project, fresh }: Loaded,
+    { project, fresh, sender }: Loaded,
     uow: UnitOfWork,
     caller: Caller<Identified>,
     trace: Trace,
@@ -98,7 +98,13 @@ export class ChangePolisKindUc extends UseCaseFromDef<
     let deal: ProjectAr | undefined;
     if (input.kind !== 'project') {
       deal = project;
-      const closed = deal?.become(input.kind, basis, by, this.now());
+      const closed = deal?.become(
+        input.kind,
+        basis,
+        by,
+        this.now(),
+        sender.ownerApp,
+      );
       // biome-ignore lint/plugin: ERR-01: недостижимо — дело взяли открытым
       if (closed?.ok === false) throw new Error('open-polis: дело уже закрыто');
     } else if (fresh) {

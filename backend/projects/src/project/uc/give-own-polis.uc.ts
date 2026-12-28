@@ -7,8 +7,8 @@ import {
   Company,
   GiveOwnPolisUcDef,
   type ProjectAr,
-  ProjectErrors,
   type ProjectsModuleDef,
+  type TaskAr,
 } from '@polis/domain/projects';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import {
@@ -18,23 +18,21 @@ import {
   UseCaseFromDef,
 } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
-import { acceptorsOf, type ProjectAccess, senderOf } from '../project-access';
+import { acceptorsOf, type PlaceAccess, placeAccess } from '../project-access';
 import { ownPolisOf } from '../project-manager';
 
 type Input = ParsedInputOf<typeof GiveOwnPolisUcDef>;
 
 /**
- * Контекст права `canOrganize` и правил: полис — всегда тот, где дело стоит.
- * `projectAccess` не годится: повтору он дал бы уже свой полис проекта, и давший
- * услышал бы «нет прав» вместо «уже проект».
+ * Контекст правил своего полиса и `insideClosed`. Правилу хватит задач цели:
+ * дел внутри неё не бывает, а `inside` из `PlaceAccess` — о полисе, где она стоит.
  */
-type Loaded = Omit<ProjectAccess, 'polisId'>;
-
-/** Контекст правил своего полиса. */
 type Fetched = {
   readonly polisId: string;
   readonly ownPolisId: string;
   readonly others: readonly ProjectAr[];
+  readonly within: readonly ProjectAr[];
+  readonly tasks: readonly TaskAr[];
   /** Кто вправе принимать в своём полисе. */
   readonly acceptors: Acceptors;
 };
@@ -42,7 +40,7 @@ type Fetched = {
 export class GiveOwnPolisUc extends UseCaseFromDef<
   typeof GiveOwnPolisUcDef,
   ProjectsDeps,
-  Loaded,
+  PlaceAccess,
   Identified,
   Fetched
 > {
@@ -55,20 +53,18 @@ export class GiveOwnPolisUc extends UseCaseFromDef<
     caller: Caller<Identified>,
     trace: Trace,
   ) {
-    const project = await this.resolve.projectRepo.findById(projectId);
-    if (!project) return ProjectErrors.NOT_FOUND.err({ projectId });
-    const { polisId } = project;
-    // biome-ignore lint/plugin: API-07 — кто организатор полиса, где стоит дело, нужно праву
-    const polis = await this.call(GetPolisUcDef, { polisId }, caller, trace);
-    if (!polis.ok) return polis;
-    const { inside } = polis.value;
-    const sender = senderOf(polis.value, trace);
-    return ok({ project, company: new Company(polis.value), inside, sender });
+    return placeAccess(
+      this.resolve.projectRepo,
+      projectId,
+      trace,
+      // biome-ignore lint/plugin: API-07 — кто организатор полиса, где стоит дело, нужно праву
+      (input) => this.call(GetPolisUcDef, input, caller, trace),
+    );
   }
 
   protected override async fetch(
     { ownPolisId }: Input,
-    { project, inside }: Loaded,
+    { project, inside }: PlaceAccess,
     caller: Caller<Identified>,
     trace: Trace,
   ) {
@@ -83,21 +79,26 @@ export class GiveOwnPolisUc extends UseCaseFromDef<
     );
     if (!acceptors.ok) return acceptors;
     const others = await this.resolve.projectRepo.findByPolis(polisId);
-    return ok({ polisId, ownPolisId, others, acceptors: acceptors.value });
+    const tasks = await this.resolve.taskRepo.findByPolis(polisId);
+    return ok({
+      ...{ polisId, ownPolisId, others, within: [], tasks },
+      acceptors: acceptors.value,
+    });
   }
 
   protected async execute(
     { ownPolisId, reason }: Input,
-    { project, inside, acceptors }: Loaded & Fetched,
+    { project, inside, acceptors }: PlaceAccess & Fetched,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
-    const { name, leader } = ownPolisOf({ inside }, ownPolisId);
+    const { name, leader, ownerApp } = ownPolisOf({ inside }, ownPolisId);
     const ownPolis = { polisId: ownPolisId, name };
     const res = project.giveOwnPolis(
       { ownPolis, managerId: leader.personId, reason, acceptors },
       this.subject(caller).uuid,
       this.now(),
+      ownerApp,
     );
     if (!res.ok) return res;
     uow.register(project, this.resolve.projectRepo);

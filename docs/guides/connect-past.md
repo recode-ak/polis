@@ -20,7 +20,7 @@
 | `addParticipant`, `endParticipation` | можно | можно |
 | `foundPolis`, `createProject`, `setOutcome`, `completeProject`, `stopProject`, `cancelProject` | нет | можно |
 
-«Нет» — `INPUT_VALIDATION`; у остальных операций `happened` нет вовсе.
+«Нет» — `INPUT_VALIDATION`; у остальных операций, и у всех с задачами, `happened` нет вовсе.
 
 - **Все дни считай по UTC:** так open-polis берёт день записи. Смешаешь с местными — около полуночи одно событие получит разные дни, и сверка периодов может ответить `POLIS_PERIOD_DAY_EARLY`.
 - **Называет только приложение-хозяин:** при заведении — хозяин полиса, где заводишь, у дела — хозяин управляющего полиса. Чужому — `POLIS_OWNER_APP_OTHER`, и уходу с `happened` тоже, хотя без него он открыт любому. Хозяин не назван — `POLIS_OWNER_APP_ABSENT`: назвать его просят команду polis.

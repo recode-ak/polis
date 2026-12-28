@@ -8,6 +8,7 @@ import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
 import { ProjectRules } from '../project.rules';
 import { ProjectState, StageFields, StageInputFields } from '../project.state';
+import { ProjectNoticeEvents } from '../project-notice.events';
 
 const SUBMIT_STAGE = {
   name: 'submitStage',
@@ -35,7 +36,7 @@ const SUBMIT_STAGE = {
     ProjectErrors.STAGE_NOT_FOUND,
     ProjectErrors.STAGE_WRONG_STATE,
   ],
-  emits: [ProjectEvents.stageSubmitted],
+  emits: [ProjectEvents.stageSubmitted, ProjectNoticeEvents.stageAwaits],
 } as const;
 
 export const SubmitStageUcDef = UseCaseDef.define({

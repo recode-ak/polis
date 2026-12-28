@@ -14,10 +14,12 @@ import { ChangeStageUc } from './project/uc/change-stage.uc';
 import { CompleteProjectUc } from './project/uc/complete-project.uc';
 import { CorrectWordsUc } from './project/uc/correct-words.uc';
 import { CreateProjectUc } from './project/uc/create-project.uc';
+import { GetCurrentUc } from './project/uc/get-current.uc';
 import { GetProjectUc } from './project/uc/get-project.uc';
 import { GiveOwnPolisUc } from './project/uc/give-own-polis.uc';
 import { ListOpenProjectsUc } from './project/uc/list-open-projects.uc';
 import { ListProjectsUc } from './project/uc/list-projects.uc';
+import { MoveProjectUc } from './project/uc/move-project.uc';
 import { MoveStageDueUc } from './project/uc/move-stage-due.uc';
 import { RemoveStageUc } from './project/uc/remove-stage.uc';
 import { ReturnStageUc } from './project/uc/return-stage.uc';
@@ -26,12 +28,31 @@ import { StartStageUc } from './project/uc/start-stage.uc';
 import { StopProjectUc } from './project/uc/stop-project.uc';
 import { SubmitStageUc } from './project/uc/submit-stage.uc';
 import { TransferProjectUc } from './project/uc/transfer-project.uc';
+import type { TaskRepo } from './task/task.repo';
+import { AssignTaskUc } from './task/uc/assign-task.uc';
+import { CancelTaskUc } from './task/uc/cancel-task.uc';
+import { ChangeTaskUc } from './task/uc/change-task.uc';
+import { CloseAppTaskUc } from './task/uc/close-app-task.uc';
+import { CompleteTaskUc } from './task/uc/complete-task.uc';
+import { CreateTaskUc } from './task/uc/create-task.uc';
+import { DeclineTaskUc } from './task/uc/decline-task.uc';
+import { GetTaskUc } from './task/uc/get-task.uc';
+import { ListAppTasksUc } from './task/uc/list-app-tasks.uc';
+import { ListAuthoredTasksUc } from './task/uc/list-authored-tasks.uc';
+import { ListPersonTasksUc } from './task/uc/list-person-tasks.uc';
+import { ListTasksUc } from './task/uc/list-tasks.uc';
+import { MoveTaskUc } from './task/uc/move-task.uc';
+import { OpenAppTaskUc } from './task/uc/open-app-task.uc';
+import { SyncAppTasksUc } from './task/uc/sync-app-tasks.uc';
+import { TakeTaskUc } from './task/uc/take-task.uc';
+import { TurnIntoGoalUc } from './task/uc/turn-into-goal.uc';
 // gen:defs:imports
 
 /** Резолвер модуля: зависимости фреймворка (`ModuleDeps`), репозитории и события. */
 export type ProjectsDeps = ModuleDeps & {
   readonly projectRepo: ProjectRepo;
   readonly records: RecordLog;
+  readonly taskRepo: TaskRepo;
   // gen:deps
 };
 
@@ -61,6 +82,25 @@ export const projectsMap = {
     listProjects: ListProjectsUc,
     getProject: GetProjectUc,
     listOpenProjects: ListOpenProjectsUc,
+    createTask: CreateTaskUc,
+    moveTask: MoveTaskUc,
+    changeTask: ChangeTaskUc,
+    assignTask: AssignTaskUc,
+    takeTask: TakeTaskUc,
+    completeTask: CompleteTaskUc,
+    declineTask: DeclineTaskUc,
+    cancelTask: CancelTaskUc,
+    openAppTask: OpenAppTaskUc,
+    closeAppTask: CloseAppTaskUc,
+    syncAppTasks: SyncAppTasksUc,
+    getTask: GetTaskUc,
+    listTasks: ListTasksUc,
+    listPersonTasks: ListPersonTasksUc,
+    listAuthoredTasks: ListAuthoredTasksUc,
+    listAppTasks: ListAppTasksUc,
+    moveProject: MoveProjectUc,
+    getCurrent: GetCurrentUc,
+    turnIntoGoal: TurnIntoGoalUc,
     // gen:defs:useCases
   },
   reactions: {
