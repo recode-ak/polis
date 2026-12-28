@@ -1,9 +1,11 @@
-import { TaskAr, TaskArDef } from '@polis/domain/projects';
+import { isOpenState, TaskAr, TaskArDef } from '@polis/domain/projects';
 import { JsonFile, Lock, VersionConflict } from 'dmg-core/app';
 import * as v from 'valibot';
 import type { TaskRepo } from '../task/task.repo';
 
 const Rows = v.array(TaskArDef.state);
+
+type Row = v.InferOutput<typeof Rows>[number];
 
 /** Где лежат строки: файл или, без сервиса, память. */
 type RowsFile = Pick<JsonFile, 'read' | 'write'>;
@@ -35,28 +37,35 @@ export class TaskJsonRepo implements TaskRepo {
   }
 
   async findOpenByPerson(personId: string): Promise<TaskAr[]> {
-    return (await this.byDay()).filter((task) =>
-      task.doerIds.includes(personId),
-    );
+    const open = await this.byDay(({ state }) => isOpenState(state));
+    return open.filter((task) => task.doerIds.includes(personId));
   }
 
   async findOpenByApp(app: string, kind?: string): Promise<TaskAr[]> {
-    return (await this.byDay())
-      .filter((task) => task.isOpen && task.app?.name === app)
-      .filter((task) => kind === undefined || task.app?.kind === kind);
+    return this.byDay(
+      (row) =>
+        isOpenState(row.state) &&
+        row.app?.name === app &&
+        (kind === undefined || row.app.kind === kind),
+    );
   }
 
   async findByAuthor(personId: string): Promise<TaskAr[]> {
-    return (await this.byDay()).filter((task) => task.authorId === personId);
+    return this.byDay(({ authorId }) => authorId === personId);
   }
 
   async findByPolis(polisId: string): Promise<TaskAr[]> {
-    return (await this.byDay()).filter((task) => task.polisId === polisId);
+    return this.byDay((row) => row.polisId === polisId);
   }
 
-  /** Изменённую строку запись ставит последней, поэтому порядок — по дню, с которого ждёт. */
-  private async byDay(): Promise<TaskAr[]> {
+  /**
+   * Изменённую строку запись ставит последней, поэтому порядок — по дню, с
+   * которого ждёт. Отбирают строки до сборки: она ещё раз сверяет схему, а
+   * задач тысячи.
+   */
+  private async byDay(isWanted: (row: Row) => boolean): Promise<TaskAr[]> {
     return (await this.rows())
+      .filter(isWanted)
       .map(TaskAr.restore)
       .toSorted((a, b) => a.waitsSince - b.waitsSince);
   }

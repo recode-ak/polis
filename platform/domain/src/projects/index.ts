@@ -9,6 +9,7 @@ export {
   type AssignTask,
   type ChangeTask,
   type CreateTask,
+  isOpenState,
   TaskAr,
   TaskArDef,
   type TaskGoal,

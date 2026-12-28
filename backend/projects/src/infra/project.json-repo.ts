@@ -31,6 +31,12 @@ export class ProjectJsonRepo
     return row && ProjectAr.restore(row);
   }
 
+  async findByIds(uuids: readonly string[]): Promise<ProjectAr[]> {
+    return (await this.rows())
+      .filter((r) => uuids.includes(r.uuid))
+      .map(ProjectAr.restore);
+  }
+
   async findAll(): Promise<ProjectAr[]> {
     return (await this.rows()).map(ProjectAr.restore);
   }

@@ -5,17 +5,15 @@ import type { ProjectRepo } from '../project/project.repo';
 /** Цели задач с нынешними именами, по id. */
 export type TaskGoals = ReadonlyMap<string, TaskGoal>;
 
-/** Каждую цель спрашивают раз, сколько бы задач в ней ни лежало. */
+/** Все цели — одним чтением: у ведущего их десятки. */
 export async function goalsOf(
   repo: ProjectRepo,
   tasks: readonly TaskAr[],
 ): Promise<TaskGoals> {
-  const ids = new Set(tasks.flatMap(({ goalId }) => goalId ?? []));
-  const found = await Promise.all([...ids].map((id) => repo.findById(id)));
+  const ids = [...new Set(tasks.flatMap(({ goalId }) => goalId ?? []))];
+  const found = ids.length > 0 ? await repo.findByIds(ids) : [];
   return new Map(
-    found
-      .filter((goal) => goal !== undefined)
-      .map(({ uuid, name }) => [uuid, { projectId: uuid, name }]),
+    found.map(({ uuid, name }) => [uuid, { projectId: uuid, name }]),
   );
 }
 

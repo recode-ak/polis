@@ -13,6 +13,8 @@ export class ProjectRepoFake
   }
 
   findById = async (uuid: string) => this.restored(uuid);
+  findByIds = async (uuids: readonly string[]) =>
+    this.where(({ uuid }) => uuids.includes(uuid));
   findAll = async () => this.where(() => true);
   findByPolis = async (polisId: string) =>
     this.where((project) => project.polisId === polisId);

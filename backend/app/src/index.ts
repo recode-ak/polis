@@ -6,7 +6,7 @@ export { EventFile } from './event-file';
 /** Кто: сборка без сервиса — компании в памяти. Зачем: то же без диска. */
 export { EventMemory } from './event-memory';
 /** Кто: «История». Зачем: записи объекта из событий. */
-export type { LoggedRecord, RecordLog } from './record-log';
+export type { LoggedRecord, RecordFile, RecordLog } from './record-log';
 /** Кто: сборки. Зачем: записи — в прошлое, вести — приложениям. */
 export { SplitOutbox } from './split-outbox';
 /** Кто: хранилища модулей. Зачем: агрегаты в SQLite (D-PL-30). */

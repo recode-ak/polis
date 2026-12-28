@@ -98,7 +98,8 @@ export type RestateTask = AppTask & { readonly wasGoal: TaskGoal | null };
 type Outcome = v.InferOutput<typeof AppTaskOutcome>;
 
 type OpenState = 'waiting' | 'active' | 'open';
-const isOpenState = (state: TaskState['state']): state is OpenState =>
+/** Открыта ли — и по строке хранилища, до сборки задачи. */
+export const isOpenState = (state: TaskState['state']): state is OpenState =>
   state === 'waiting' || state === 'active' || state === 'open';
 
 /** Чем кончилась — для отказа «закрыта». */

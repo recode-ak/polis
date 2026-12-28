@@ -11,3 +11,9 @@ export type RecordLog = {
   /** По порядку; id никому не принадлежит — пусто. */
   of(objectId: string): Promise<readonly LoggedRecord[]>;
 };
+
+/** Записи всех объектов одним чтением — тому, кто спросит о каждом. */
+export type RecordFile = {
+  /** Какими они были в миг вызова. */
+  all(): Promise<RecordLog>;
+};
