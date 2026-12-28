@@ -77,6 +77,39 @@ describe('dayOfSummary', () => {
   });
 });
 
+describe('часы переводят у полуночи', () => {
+  // В Гренландии 23:00 субботы весной нет, а осенью он дважды; в Гаване весной
+  // нет полуночи.
+  const zones = ['America/Nuuk', 'America/Scoresbysund', 'America/Havana'];
+  it.each(zones)('%s: в любой час итог у каждого дня один', (timeZone) => {
+    const first = Temporal.PlainDate.from('2027-01-02');
+    const year = Array.from({ length: 360 }, (_, days) =>
+      first.add({ days }).toString(),
+    );
+    for (let hour = 0; hour < 24; hour++) {
+      const time = { hour, timeZone };
+      let to = nextBoundary(at('2027-01-01T00:00Z'), time);
+      while (dayOfSummary(to, time) < '2027-01-02') to = nextBoundary(to, time);
+      const days = year.map(() => {
+        const day = dayOfSummary(to, time);
+        expect(lastBoundary(to, time)).toBe(to);
+        to = nextBoundary(to, time);
+        return day;
+      });
+      expect([hour, days]).toEqual([hour, year]);
+    }
+  });
+
+  it('Nuuk, 27 марта 2027: сутки кончаются в 23 часа по счёту, отчёт — в своём дне', () => {
+    const [start, end] = ['2027-03-27T00:00-02:00', '2027-03-28T00:00-01:00'];
+    const of = (moment: string) =>
+      momentOfReport('2027-03-27', at(moment), 'America/Nuuk');
+    expect(of('2027-03-20T00:00Z')).toBe(at(start));
+    expect(of('2027-04-01T00:00Z')).toBe(at(end) - 1);
+    expect(at(end) - at(start)).toBe(23 * HOUR);
+  });
+});
+
 describe('momentOfReport', () => {
   const day = '2026-12-29';
   const last = at('2026-12-30T00:00+05:00') - 1;

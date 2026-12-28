@@ -75,8 +75,11 @@ export function windowAfter(
 
 /** За какой день итог с концом `to`: час до полудня — вчерашний. */
 export function dayOfSummary(to: Timestamp, time: SummaryTime): string {
-  const day = dayAt(to, time.timeZone);
-  return time.hour < 12 ? daysAfter(day, -1) : day;
+  const { hour, timeZone } = time;
+  if (hour < 12) return daysAfter(dayAt(to, timeZone), -1);
+  // Последний миг, а не граница: 23 часов весной в Гренландии нет, и граница
+  // встаёт на полночь — уже в следующем дне.
+  return dayAt(to - 1, timeZone);
 }
 
 /**
