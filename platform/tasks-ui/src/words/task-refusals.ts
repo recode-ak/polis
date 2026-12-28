@@ -1,6 +1,7 @@
 import { PolisErrors } from '@polis/domain/polis/contract';
 import { TaskErrors } from '@polis/domain/projects/contract';
 import { CoreErrors, type DomainError } from 'dmg-core';
+import { UnreadErrors } from './unread';
 
 const GONE = 'Такой задачи нет.';
 
@@ -30,6 +31,17 @@ const UNAVAILABLE = {
 };
 
 /**
+ * Отказ, которого приложение не знает. У действий слов нет: «не открывается»
+ * после «Выполнено» было бы неправдой.
+ */
+const unread = (said: string) => ({ [CoreErrors.SERVICE_REFUSED.code]: said });
+
+const NO_TASK = {
+  [TaskErrors.NOT_FOUND.code]: GONE,
+  [PolisErrors.NOT_FOUND.code]: GONE,
+};
+
+/**
  * Ключ отправки занят первой попыткой с тем же текстом, и она ещё идёт. Иначе
  * человек изменил текст, а первая записана или вот-вот запишется.
  */
@@ -40,19 +52,27 @@ export const stillRunning = ({ code, payload }: DomainError): boolean =>
 
 /**
  * Что сказать человеку на отказ polis: код — слова. Один и тот же отказ в
- * разных местах значит разное, поэтому таблиц три.
+ * разных местах значит разное, поэтому таблиц четыре.
  */
 export const TaskRefusals = {
   /** Читаешь список. */
-  read: UNAVAILABLE,
+  read: {
+    ...UNAVAILABLE,
+    ...unread('Список сейчас не открывается. Попробуй позже.'),
+  },
+  /** Открываешь поручение: для экрана, который только читает. */
+  open: {
+    ...UNAVAILABLE,
+    ...NO_TASK,
+    ...unread(UnreadErrors.TASK_UNREAD.label),
+  },
   /**
-   * Открываешь поручение и решаешь: взять, выполнить, отказаться, отменить;
+   * Решаешь: взять, выполнить, отказаться, отменить;
    * говоришь, что сделано, или стираешь.
    */
   decide: {
     ...UNAVAILABLE,
-    [TaskErrors.NOT_FOUND.code]: GONE,
-    [PolisErrors.NOT_FOUND.code]: GONE,
+    ...NO_TASK,
     [TaskErrors.CLOSED.code]: LATE.closed,
     [TaskErrors.TAKEN.code]: LATE.taken,
     [TaskErrors.ALREADY_DECLINED.code]: LATE.declined,

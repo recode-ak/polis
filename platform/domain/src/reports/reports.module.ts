@@ -1,4 +1,5 @@
 import { ModuleDef } from 'dmg-core';
+import { LaborModuleDef } from '../labor/contract';
 import { ExternalPolisModuleDef, PolisModuleDef } from '../polis/contract';
 import {
   ExternalProjectsModuleDef,
@@ -10,6 +11,10 @@ import {
   EraseReportUcDef,
   ExternalEraseReportUcDef,
 } from './report/uc/erase-report.uc';
+import {
+  ExternalListPersonReportsUcDef,
+  ListPersonReportsUcDef,
+} from './report/uc/list-person-reports.uc';
 import {
   ExternalListReportsUcDef,
   ListReportsUcDef,
@@ -32,10 +37,11 @@ export const ReportsModuleDef = ModuleDef.define({
   name: 'reports',
   label: 'Отчётность',
   description:
-    'Что сделано за день, словами: отчёт к полису или к его цели. Пишет приложение, которое ведёт полис, — о ком угодно и общий — или человек о себе; правит и стирает только записавший. Чтение показывает отчёты вместе со словами закрытых задач; сами эти слова остаются в задаче, часы — в «Труде»: копий здесь нет. Отчёт ничего не принимает и дела не двигает.',
+    'Что сделано за день, словами: отчёт к полису или к его цели. Пишет приложение, которое ведёт полис, — о ком угодно и общий — или человек о себе; правит и стирает только записавший. Чтения — по месту и по человеку — показывают отчёты вместе со словами закрытых задач и записей работы; сами эти слова остаются в задаче и в «Труде», там же и часы: копий здесь нет. Отчёт ничего не принимает и дела не двигает.',
   dependsOn: [
     PolisModuleDef,
     ProjectsModuleDef,
+    LaborModuleDef,
     UserModuleDef,
     // gen:defs:dependsOn
   ],
@@ -49,6 +55,7 @@ export const ReportsModuleDef = ModuleDef.define({
     ReviseReportUcDef,
     EraseReportUcDef,
     ListReportsUcDef,
+    ListPersonReportsUcDef,
     // gen:defs:useCases
   ],
   reactions: [
@@ -64,7 +71,7 @@ export const ExternalReportsModuleDef = ModuleDef.define({
   name: ReportsModuleDef.name,
   label: 'Отчётность (open-polis)',
   description:
-    'Что сделано за день, словами: отчёты к полису или к его цели и поручения, закрытые выполненными. Отчёт пишет приложение, которое ведёт полис, или человек о себе; правит и стирает только записавший, читают все.',
+    'Что сделано за день, словами: отчёты к полису или к его цели, поручения, закрытые выполненными, и работа с агентами. Отчёт пишет приложение, которое ведёт полис, или человек о себе; правит и стирает только записавший. Читают все: по полису, по цели или по человеку.',
   external: true,
   dependsOn: [ExternalPolisModuleDef, ExternalProjectsModuleDef],
   aggregates: [ReportArDef],
@@ -74,6 +81,7 @@ export const ExternalReportsModuleDef = ModuleDef.define({
     ExternalReviseReportUcDef,
     ExternalEraseReportUcDef,
     ExternalListReportsUcDef,
+    ExternalListPersonReportsUcDef,
   ],
   reactions: [],
   jobs: [],

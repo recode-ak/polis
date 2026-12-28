@@ -24,14 +24,16 @@ export class ListDoneTasksUc extends UseCaseFromDef<
   }
 
   /** Цель ищут по ней самой: закрытые задачи остались за прежним полисом. */
-  protected async load({ polisId, goalId, from, to }: Input) {
+  protected async load({ polisId, goalId, personId, from, to }: Input) {
     const { taskRepo, projectRepo } = this.resolve;
     if (goalId && !(await projectRepo.findById(goalId))) {
       return ProjectErrors.NOT_FOUND.err({ projectId: goalId });
     }
-    const all = polisId
-      ? await taskRepo.findByPolis(polisId)
-      : await taskRepo.findByGoals(new Set(goalId ? [goalId] : []));
+    const all = personId
+      ? await taskRepo.findClosedByAssignee(personId)
+      : polisId
+        ? await taskRepo.findByPolis(polisId)
+        : await taskRepo.findByGoals(new Set(goalId ? [goalId] : []));
     const tasks = all.filter((task) => {
       const at = task.details().closed?.at ?? 0;
       return task.ensureDone().ok && at >= from && at < to;

@@ -10,6 +10,11 @@ export {
   EraseReportUcDef,
   ExternalEraseReportUcDef,
 } from './report/uc/erase-report.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: показать, что сделал человек. */
+export {
+  ExternalListPersonReportsUcDef,
+  ListPersonReportsUcDef,
+} from './report/uc/list-person-reports.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: показать, что сделано за дни. */
 export {
   ExternalListReportsUcDef,

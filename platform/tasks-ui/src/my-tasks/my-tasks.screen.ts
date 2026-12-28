@@ -108,7 +108,7 @@ export const MyTasksScreenDef = ScreenDef.define({
     leave: { ...LEAVE, back: true },
   },
   exits: { left: LEFT },
-  catches: [CoreErrors.SERVICE_UNAVAILABLE],
+  catches: [CoreErrors.SERVICE_UNAVAILABLE, CoreErrors.SERVICE_REFUSED],
   examples: {
     case: {
       label: 'Карточка приложения',

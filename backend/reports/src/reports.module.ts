@@ -3,6 +3,7 @@ import type { Identified } from 'dmg-core';
 import { type ModuleDeps, ModuleFromDef, type ModuleMap } from 'dmg-core/app';
 import type { ReportRepo } from './report/report.repo';
 import { EraseReportUc } from './report/uc/erase-report.uc';
+import { ListPersonReportsUc } from './report/uc/list-person-reports.uc';
 import { ListReportsUc } from './report/uc/list-reports.uc';
 import { RecordAppReportUc } from './report/uc/record-app-report.uc';
 import { ReviseReportUc } from './report/uc/revise-report.uc';
@@ -23,6 +24,7 @@ export const reportsMap = {
     reviseReport: ReviseReportUc,
     eraseReport: EraseReportUc,
     listReports: ListReportsUc,
+    listPersonReports: ListPersonReportsUc,
     // gen:defs:useCases
   },
   reactions: {

@@ -6,7 +6,7 @@ import {
   ExternalGetTaskUcDef,
   TaskErrors,
 } from '@polis/domain/projects/contract';
-import { CoreErrors, type DomainError, ok, type Result } from 'dmg-core';
+import { CoreErrors, type DomainError, err, ok, type Result } from 'dmg-core';
 import {
   type ActionSteps,
   type AvailabilityFns,
@@ -21,6 +21,7 @@ import type { Subject } from '../tasks-ui.types';
 import { shownIf } from '../words/shown-if';
 import { stillRunning } from '../words/task-refusals';
 import { TaskWords } from '../words/task-words';
+import { UnreadErrors, unreadAs } from '../words/unread';
 import { TaskScreenDef } from './task.screen';
 
 type Screen = typeof TaskScreenDef;
@@ -67,6 +68,9 @@ const written = {
   ...after,
 };
 
+const unread = (error: DomainError) =>
+  err(unreadAs(error, UnreadErrors.TASK_UNREAD));
+
 export class TaskScreenCode extends ScreenCode<Screen, Subject> {
   /** `app` — имя приложения: чужая задача для него — «такой нет». */
   constructor(private readonly app: string) {
@@ -108,8 +112,8 @@ export class TaskScreenCode extends ScreenCode<Screen, Subject> {
       read(ExternalGetTaskUcDef, params),
       read(ExternalListPolisesUcDef, {}),
     ]);
-    if (!found.ok) return found;
-    if (!polises.ok) return polises;
+    if (!found.ok) return unread(found.error);
+    if (!polises.ok) return unread(polises.error);
     const task = found.value;
     if (!new OwnTasks(this.app, polises.value).has(task)) {
       return TaskErrors.NOT_FOUND.err(params);
