@@ -36,6 +36,17 @@ describe('ReportSqliteRepo', () => {
     );
   });
 
+  it('чей это труд — в своём столбце; у общего он пуст', async () => {
+    const repo = new ReportSqliteRepo(file());
+    const vera = testUuid('vera');
+    await repo.save(create('общий'));
+    await repo.save(create('a', { personId: vera }, T0 + 1));
+    const db = new Database(file(), { readonly: true });
+    const rows = db.query('SELECT person FROM report ORDER BY at').all();
+    db.close();
+    expect(rows).toEqual([{ person: null }, { person: vera }]);
+  });
+
   it('стёртое из базы пропадает целиком, рядом ничего не остаётся', async () => {
     const repo = new ReportSqliteRepo(file());
     // Случайное не сжимается: занимает много страниц, и освободятся они все.
