@@ -18,7 +18,7 @@
 
 Исключение — `acceptMember` и `addParticipant` с `service: 'user'` в отказе: не ответил сервис людей, ничего не записано.
 
-**Id придумай и сохрани до первого вызова:** `polisId` у `foundPolis`, `projectId` у `createProject`, `taskId` у `createTask`, `periodId` у участников. Без своего id повтор заведения ответит «имя занято», и чьё оно, не понять, а запоздавший уход закроет новый период того, кто вернулся.
+**Id придумай и сохрани до первого вызова:** `polisId` у `foundPolis`, `projectId` у `createProject`, `taskId` у `createTask`, `periodId` у участников, `reportId` у отчётов. Без своего id повтор заведения ответит «имя занято», и чьё оно, не понять, а запоздавший уход закроет новый период того, кто вернулся.
 
 ## Таблица
 
@@ -56,7 +56,9 @@
 | `moveProject` | организатор | `PROJECT_NOTHING_CHANGED` |
 | `createTask` | член полиса | `TASK_ID_TAKEN` |
 | `takeTask` | названный в списке | `TASK_TAKEN`, если `assigneeId` в отказе — твой |
-| `completeTask` | исполнитель или организатор | `TASK_CLOSED` со `state: 'done'` |
+| `completeTask` | исполнитель или организатор | `TASK_CLOSED` со `state: 'done'`; дошли ли `words` — в `closed.words` |
+| [`sayTaskWords`](./connect-tasks.md#что-сделано) | кто закрыл задачу | `TASK_NOTHING_CHANGED` |
+| `eraseTaskWords` | кто закрыл задачу | не отказ: слова уже стёрты |
 | `declineTask` | исполнитель или названный в списке | `TASK_ALREADY_DECLINED` или `TASK_CLOSED` со `state: 'declined'` |
 | `cancelTask` | автор или организатор | `TASK_CLOSED` со `state: 'cancelled'` |
 | `assignTask`, `changeTask`, `moveTask` | автор или организатор | `TASK_NOTHING_CHANGED`; у `assignTask` — пока [никто из списка не отказался](#повтор-опоздал) |
@@ -64,6 +66,10 @@
 | [`openAppTask`](./connect-app-tasks.md) | никто | не отказ: тот же `taskId`, `openedFor` пуст |
 | `closeAppTask` | никто | не отказ: `closed: false` |
 | `syncAppTasks` | никто | не отказ: `opened: 0`, `closed: 0` |
+| [`recordAppReport`](./connect-reports.md) | никто | не отказ: `recorded: false` |
+| `writeReport` | кто пишет | не отказ: `recorded: false` |
+| `reviseReport` | кто записал | `REPORT_NOTHING_CHANGED` |
+| `eraseReport` | кто записал | не отказ: слова уже стёрты |
 
 **Вслепую не повторяй** `addStage` и `returnStage`: сначала `getProject`. Повтор `addStage` заведёт вторую стадию, а повтор `returnStage` вернёт и новую сдачу.
 
@@ -79,6 +85,7 @@
   - `POLIS_NOT_PARTICIPANT` у `setOutcome` — человек участником не был, итог не записан;
   - `POLIS_PERIOD_NOT_FOUND` — у этого человека такого периода нет: проверь id;
   - `PROJECT_CLOSED` с другим `state`, `cancelled` или с `became` — закрыли иначе;
+  - `REPORT_ID_TAKEN` — под этим `reportId` записано другое, а то же самое ответило бы `recorded: false`; `REPORT_ERASED` — был записан и стёрт;
   - `TASK_CLOSED` с другим `state` — тоже; `TASK_TAKEN` с чужим `assigneeId` — взял другой.
 
 ## Повтор опоздал
@@ -88,7 +95,9 @@
 - **Полис закрыт.** Заведение, приход и уход со своим id ответят «уже так», как в таблице. Приём, голос, организаторы, руководитель и набор — `POLIS_CLOSED`: прошла ли первая попытка, видно в `getPolis`.
 - **Итог сменили** — старый `setOutcome` вернёт прежний текст, и в закрытом полисе тоже. Так же прежнее вернут `renamePolis`, `changeLeader`, `changeProject` и любая другая правка, которую с тех пор отменили: их опоздавший повтор — новое действие. Сначала перечитай.
 - **Задачу или цель с тех пор переместили, поправили или отдали другим** — опоздавшие `assignTask`, `changeTask`, `moveTask` и `moveProject` вернут прежнее, а `assignTask` ещё и снимет того, кто взял. Сначала `getTask` или `getProject`.
-- **Задачу приложения с тех пор закрыли** — опоздавший `openAppTask` откроет новую, с тем же ключом. Не повторяй его сам: [сверь](./connect-app-sync.md#сверка-обязательна) по нынешнему списку.
+- **Слова о сделанном с тех пор исправили или стёрли** — опоздавший `sayTaskWords` вернёт прежние, и стёртые тоже, а опоздавший `eraseTaskWords` сотрёт сказанные заново. Сначала `getTask`.
+- **Отчёт с тех пор исправили** — опоздавший `reviseReport` вернёт прежние слова. Сначала `listReports`.
+- **Задачу приложения с тех пор закрыли** — опоздавший `openAppTask` откроет новую, с тем же ключом. Повторяй не его, а [свою команду](./connect-app-tasks.md#сначала-polis-потом-своё): она сперва посмотрит, ждёт ли ещё дело.
 - **Кто-то из списка успел отказаться** — повтор `assignTask` с тем же списком не «уже так», а новое действие: отказ забыт, человека зовут снова, а взявший снят. Сначала `getTask`.
 - **Закрытие оборвалось** — полис может быть закрыт, а дело ещё открыто: закрой его тем же действием и с тем же `happened`, [оно дойдёт до конца](./connect-projects.md#закрыть-проект).
 - **Смена вида оборвалась** — вид может быть новый, а дело ещё открыто или не заведено: повтори то же, [оно закроется или появится](./connect-projects.md#полис-меняет-вид). `turnIntoGoal` — так же: задача закрыта, цели нет, [повтори](./connect-tasks.md#сделать-целью).

@@ -126,6 +126,10 @@ import {
   DeclineTaskUcDef,
   ExternalDeclineTaskUcDef,
 } from './task/uc/decline-task.uc';
+import {
+  EraseTaskWordsUcDef,
+  ExternalEraseTaskWordsUcDef,
+} from './task/uc/erase-task-words.uc';
 import { ExternalGetTaskUcDef, GetTaskUcDef } from './task/uc/get-task.uc';
 import {
   ExternalListAppTasksUcDef,
@@ -135,6 +139,7 @@ import {
   ExternalListAuthoredTasksUcDef,
   ListAuthoredTasksUcDef,
 } from './task/uc/list-authored-tasks.uc';
+import { ListDoneTasksUcDef } from './task/uc/list-done-tasks.uc';
 import {
   ExternalListPersonTasksUcDef,
   ListPersonTasksUcDef,
@@ -148,6 +153,10 @@ import {
   ExternalOpenAppTaskUcDef,
   OpenAppTaskUcDef,
 } from './task/uc/open-app-task.uc';
+import {
+  ExternalSayTaskWordsUcDef,
+  SayTaskWordsUcDef,
+} from './task/uc/say-task-words.uc';
 import {
   ExternalSyncAppTasksUcDef,
   SyncAppTasksUcDef,
@@ -204,6 +213,8 @@ export const ProjectsModuleDef = ModuleDef.define({
     AssignTaskUcDef,
     TakeTaskUcDef,
     CompleteTaskUcDef,
+    SayTaskWordsUcDef,
+    EraseTaskWordsUcDef,
     DeclineTaskUcDef,
     CancelTaskUcDef,
     OpenAppTaskUcDef,
@@ -214,6 +225,7 @@ export const ProjectsModuleDef = ModuleDef.define({
     ListPersonTasksUcDef,
     ListAuthoredTasksUcDef,
     ListAppTasksUcDef,
+    ListDoneTasksUcDef,
     MoveProjectUcDef,
     GetCurrentUcDef,
     TurnIntoGoalUcDef,
@@ -268,6 +280,8 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
     ExternalAssignTaskUcDef,
     ExternalTakeTaskUcDef,
     ExternalCompleteTaskUcDef,
+    ExternalSayTaskWordsUcDef,
+    ExternalEraseTaskWordsUcDef,
     ExternalDeclineTaskUcDef,
     ExternalCancelTaskUcDef,
     ExternalOpenAppTaskUcDef,

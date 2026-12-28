@@ -9,12 +9,14 @@ import {
   ProjectMemoryRepo,
   TaskMemoryRepo,
 } from '@polis/be-projects';
+import { createReportsModule, ReportSqliteRepo } from '@polis/be-reports';
 import { AppsModuleDef } from '@polis/domain/apps/contract';
 import { ArtifactsModuleDef } from '@polis/domain/artifacts/contract';
 import { HistoryModuleDef } from '@polis/domain/history/contract';
 import { LaborModuleDef } from '@polis/domain/labor/contract';
 import { PolisModuleDef } from '@polis/domain/polis/contract';
 import { ProjectsModuleDef } from '@polis/domain/projects/contract';
+import { ReportsModuleDef } from '@polis/domain/reports/contract';
 import {
   type Caller,
   type Command,
@@ -93,9 +95,10 @@ export class CompaniesTransport implements CommandTransport<Identified> {
     const polisRepo = new PolisMemoryRepo(examples.companies);
     const projectRepo = new ProjectMemoryRepo(examples.projects);
     const taskRepo = new TaskMemoryRepo();
-    // Хранилища «Труда» и «Артефактов» — настоящие, база в памяти.
+    // Хранилища «Труда», «Артефактов» и «Отчётности» — настоящие, база в памяти.
     const workRepo = new WorkSqliteRepo(':memory:');
     const sessionRepo = new SessionSqliteRepo(':memory:');
+    const reportRepo = new ReportSqliteRepo(':memory:');
     // События сервиса остаются у него: между приложениями они не доставляются.
     // Дошли бы до шины приложения — его реакция срабатывала бы только в
     // разработке.
@@ -137,6 +140,10 @@ export class CompaniesTransport implements CommandTransport<Identified> {
       {
         def: LaborModuleDef,
         create: (deps) => createLaborModule({ ...deps, workRepo }),
+      },
+      {
+        def: ReportsModuleDef,
+        create: (deps) => createReportsModule({ ...deps, reportRepo }),
       },
       {
         def: HistoryModuleDef,

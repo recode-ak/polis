@@ -11,12 +11,13 @@
     "@polis/be-labor": "file:./backend/labor",
     "@polis/be-history": "file:./backend/history",
     "@polis/be-apps": "file:./backend/apps",
+    "@polis/be-reports": "file:./backend/reports",
     "@polis/tasks-ui": "file:./platform/tasks-ui",
     "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.2"
   },
   "peerDependencies": {
     "dmg-core": ">=0.34.0",
-    "dmg-ui": ">=0.63.0",
+    "dmg-ui": ">=0.64.0",
     "valibot": "^1.5.0"
   },
   "peerDependenciesMeta": {
@@ -26,14 +27,14 @@
   },
   "devDependencies": {
     "dmg-core": "git+ssh://git@github.com/recode-ak/dmg-core.git#v0.34.0",
-    "dmg-ui": "git+ssh://git@github.com/recode-ak/dmg-ui.git#v0.63.0",
+    "dmg-ui": "git+ssh://git@github.com/recode-ak/dmg-ui.git#v0.64.0",
     "valibot": "^1.5.0",
     "@valibot/to-json-schema": "^1.8.0",
     "@biomejs/biome": "2.5.13",
     "typescript": "^7.0.2",
     "@types/bun": "latest"
   },
-  "version": "0.16.0",
+  "version": "0.17.0",
   "type": "module",
   "workspaces": [
     "platform/*",
@@ -45,6 +46,7 @@
     "./polis": "./connect/src/polis.ts",
     "./projects": "./connect/src/projects.ts",
     "./labor": "./connect/src/labor.ts",
+    "./reports": "./connect/src/reports.ts",
     "./history": "./connect/src/history.ts",
     "./apps": "./connect/src/apps.ts",
     "./tasks-ui": "./connect/src/tasks-ui.ts",
@@ -61,6 +63,7 @@
     "platform/domain/src/labor",
     "platform/domain/src/history",
     "platform/domain/src/apps",
+    "platform/domain/src/reports",
     "platform/domain/package.json",
     "platform/tasks-ui/src",
     "platform/tasks-ui/package.json",
@@ -78,6 +81,8 @@
     "backend/history/package.json",
     "backend/apps/src",
     "backend/apps/package.json",
+    "backend/reports/src",
+    "backend/reports/package.json",
     "docs/guides/connect.md",
     "docs/guides/connect-actions.md",
     "docs/guides/connect-answers.md",
@@ -87,6 +92,7 @@
     "docs/guides/connect-past.md",
     "docs/guides/connect-projects.md",
     "docs/guides/connect-repeat.md",
+    "docs/guides/connect-reports.md",
     "docs/guides/connect-screens.md",
     "docs/guides/connect-tasks.md",
     "CHANGELOG.md",

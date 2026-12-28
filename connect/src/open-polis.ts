@@ -4,6 +4,7 @@ import { ExternalHistoryModuleDef } from '@polis/domain/history/contract';
 import { ExternalLaborModuleDef } from '@polis/domain/labor/contract';
 import { ExternalPolisModuleDef } from '@polis/domain/polis/contract';
 import { ExternalProjectsModuleDef } from '@polis/domain/projects/contract';
+import { ExternalReportsModuleDef } from '@polis/domain/reports/contract';
 import type { AnyModuleDef, Identified } from 'dmg-core';
 import {
   HttpCommandTransport,
@@ -78,6 +79,13 @@ export function labor<U extends Identified>(
   source: OpenPolisSource,
 ): ModuleFactory<U> {
   return external(ExternalLaborModuleDef, source);
+}
+
+/** Модуль «Отчётность» — так же: что сделано, день за днём. */
+export function reports<U extends Identified>(
+  source: OpenPolisSource,
+): ModuleFactory<U> {
+  return external(ExternalReportsModuleDef, source);
 }
 
 /** Модуль «История» — так же: что менялось в компании, проекте или задаче. */

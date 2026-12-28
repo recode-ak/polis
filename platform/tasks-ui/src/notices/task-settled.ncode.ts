@@ -9,7 +9,6 @@ import {
 } from 'dmg-ui';
 import { TaskScreenDef } from '../task/task.screen';
 import { TaskWords } from '../words/task-words';
-import { NoticeErrors } from './notice.errors';
 import type { TaskSettledNotificationDef } from './task-settled.notification';
 
 type Note = typeof TaskSettledNotificationDef;
@@ -26,7 +25,7 @@ export class TaskSettledNotificationCode extends NotificationCode<Note> {
     place,
     read,
   }: NotificationLoadContext<Note>): Promise<
-    Result<NotificationDataOf<Note>, DomainError>
+    Result<NotificationDataOf<Note> | undefined, DomainError>
   > {
     const found = await read(ExternalGetTaskUcDef, { taskId });
     if (!found.ok) return found;
@@ -34,7 +33,7 @@ export class TaskSettledNotificationCode extends NotificationCode<Note> {
     const head = HEADS[state];
     const by = closed?.by;
     if (head === undefined || by === undefined || by.personId === authorId) {
-      return NoticeErrors.OUTDATED.err();
+      return ok(undefined);
     }
     const words = new TaskWords({ ...place, personId: authorId });
     return ok({
@@ -43,6 +42,7 @@ export class TaskSettledNotificationCode extends NotificationCode<Note> {
       facts: [
         { label: 'Кто', text: words.person(by) },
         ...words.reason(found.value),
+        ...words.done(found.value),
       ],
     });
   }

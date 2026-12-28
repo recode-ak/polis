@@ -37,13 +37,16 @@ import { CloseAppTaskUc } from './task/uc/close-app-task.uc';
 import { CompleteTaskUc } from './task/uc/complete-task.uc';
 import { CreateTaskUc } from './task/uc/create-task.uc';
 import { DeclineTaskUc } from './task/uc/decline-task.uc';
+import { EraseTaskWordsUc } from './task/uc/erase-task-words.uc';
 import { GetTaskUc } from './task/uc/get-task.uc';
 import { ListAppTasksUc } from './task/uc/list-app-tasks.uc';
 import { ListAuthoredTasksUc } from './task/uc/list-authored-tasks.uc';
+import { ListDoneTasksUc } from './task/uc/list-done-tasks.uc';
 import { ListPersonTasksUc } from './task/uc/list-person-tasks.uc';
 import { ListTasksUc } from './task/uc/list-tasks.uc';
 import { MoveTaskUc } from './task/uc/move-task.uc';
 import { OpenAppTaskUc } from './task/uc/open-app-task.uc';
+import { SayTaskWordsUc } from './task/uc/say-task-words.uc';
 import { SyncAppTasksUc } from './task/uc/sync-app-tasks.uc';
 import { TakeTaskUc } from './task/uc/take-task.uc';
 import { TurnIntoGoalUc } from './task/uc/turn-into-goal.uc';
@@ -89,6 +92,8 @@ export const projectsMap = {
     assignTask: AssignTaskUc,
     takeTask: TakeTaskUc,
     completeTask: CompleteTaskUc,
+    sayTaskWords: SayTaskWordsUc,
+    eraseTaskWords: EraseTaskWordsUc,
     declineTask: DeclineTaskUc,
     cancelTask: CancelTaskUc,
     openAppTask: OpenAppTaskUc,
@@ -99,6 +104,7 @@ export const projectsMap = {
     listPersonTasks: ListPersonTasksUc,
     listAuthoredTasks: ListAuthoredTasksUc,
     listAppTasks: ListAppTasksUc,
+    listDoneTasks: ListDoneTasksUc,
     moveProject: MoveProjectUc,
     getCurrent: GetCurrentUc,
     turnIntoGoal: TurnIntoGoalUc,

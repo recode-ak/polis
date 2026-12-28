@@ -1,17 +1,18 @@
 import { PolisErrors } from '@polis/domain/polis/contract';
 import { TaskErrors } from '@polis/domain/projects/contract';
-import { CoreErrors } from 'dmg-core';
-
-/** polis не ответил: платформа сама добавит «Повторить» и «В начало». */
-const UNAVAILABLE = {
-  [CoreErrors.SERVICE_UNAVAILABLE.code]:
-    'Задачи временно недоступны. Попробуй чуть позже.',
-};
+import { CoreErrors, type DomainError } from 'dmg-core';
 
 const GONE = 'Такой задачи нет.';
 
-/** Решение опередили: экран поручения говорит это над свежей задачей. */
+/** Решение не прошло: экран поручения говорит это над свежей задачей. */
 export const LATE = {
+  /** И чтению, и отправке: прошла ли она, неизвестно, повтор безвреден. */
+  unavailable: 'Ответ не пришёл. Попробуй ещё раз.',
+  /** Над карточкой; не перечиталась и она — рядом встанет `unavailable`. */
+  lost: 'Прошло ли действие, неизвестно. Проверь, прежде чем повторить.',
+  /** Не «записана»: при изменённом тексте она может ещё идти. */
+  recorded: 'Прошлая отправка уже принята.',
+  running: 'Прошлая отправка ещё идёт. Проверь чуть позже, записалась ли.',
   closed: 'Задачу уже закрыли.',
   taken: 'Задачу уже делают.',
   declined: 'От этой задачи уже был отказ.',
@@ -19,7 +20,23 @@ export const LATE = {
   ofApp: 'Эту задачу закроет само приложение.',
   notYours:
     'Тебе её уже не изменить: задачу передали другим или ты там больше не состоишь.',
+  notDone: 'У этой задачи отчёта нет.',
+  same: 'Отчёт уже такой.',
 } as const;
+
+/** polis не ответил: платформа сама добавит «Повторить» и «В начало». */
+const UNAVAILABLE = {
+  [CoreErrors.SERVICE_UNAVAILABLE.code]: LATE.unavailable,
+};
+
+/**
+ * Ключ отправки занят первой попыткой с тем же текстом, и она ещё идёт. Иначе
+ * человек изменил текст, а первая записана или вот-вот запишется.
+ */
+export const stillRunning = ({ code, payload }: DomainError): boolean =>
+  code === CoreErrors.REQUEST_CONFLICT.code &&
+  CoreErrors.REQUEST_CONFLICT.restore(payload)?.payload.reason ===
+    'in_progress';
 
 /**
  * Что сказать человеку на отказ polis: код — слова. Один и тот же отказ в
@@ -28,7 +45,10 @@ export const LATE = {
 export const TaskRefusals = {
   /** Читаешь список. */
   read: UNAVAILABLE,
-  /** Открываешь поручение и решаешь: взять, выполнить, отказаться, отменить. */
+  /**
+   * Открываешь поручение и решаешь: взять, выполнить, отказаться, отменить;
+   * говоришь, что сделано, или стираешь.
+   */
   decide: {
     ...UNAVAILABLE,
     [TaskErrors.NOT_FOUND.code]: GONE,
@@ -39,6 +59,8 @@ export const TaskRefusals = {
     [PolisErrors.OWNER_APP_OTHER.code]: LATE.elsewhere,
     [TaskErrors.OF_APP.code]: LATE.ofApp,
     [CoreErrors.ACCESS_DENIED.code]: LATE.notYours,
+    [TaskErrors.NOT_DONE.code]: LATE.notDone,
+    [TaskErrors.NOTHING_CHANGED.code]: LATE.same,
   },
   /** Ставишь новую. */
   give: {

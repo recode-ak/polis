@@ -1,0 +1,79 @@
+import type { ListDoneTasksUcDef } from '@polis/domain/projects/contract';
+import type { ReportAr, ReportEntry } from '@polis/domain/reports';
+import type { PeopleNames } from '@polis/kernel';
+import type { OutputOf } from 'dmg-core';
+
+type DoneTask = OutputOf<typeof ListDoneTasksUcDef>[number];
+type Report = ReturnType<ReportAr['details']>;
+type Words = NonNullable<Report['words']>;
+type Edition = Omit<Words, 'previous'>;
+
+/** Запись, пока люди, полис и цель — идентификаторами. */
+export type BareEntry = Omit<Report, 'reportId'> & {
+  readonly kind: 'report' | 'task';
+  readonly id: string;
+  readonly task?: { readonly text: string };
+};
+
+/** Имена полисов и целей, по id. */
+export type PlaceNames = ReadonlyMap<string, string>;
+
+export function entryOfReport(report: ReportAr): BareEntry {
+  const { reportId, ...said } = report.details();
+  return { kind: 'report', id: reportId, ...said };
+}
+
+/** `day` — день закрытия в поясе спросившего. */
+export function entryOfTask(task: DoneTask, day: string): BareEntry {
+  const { taskId, text, polisId, goal, assigneeId, closed } = task;
+  const { at, by, words, wordsErasedAt } = closed;
+  return {
+    ...{ kind: 'task', id: taskId, polisId, goalId: goal?.projectId },
+    ...{ day, at, personId: assigneeId, by, app: undefined },
+    ...{ task: { text }, words, erasedAt: wordsErasedAt },
+  };
+}
+
+/** День, миг, id: ответ одинаков при каждом вызове. */
+export const byDay = (a: BareEntry, b: BareEntry): number =>
+  compare(a.day, b.day) || a.at - b.at || compare(a.id, b.id);
+
+const compare = (a: string, b: string) => Number(a > b) - Number(a < b);
+
+/** Все, кого называет запись; повторы возможны. */
+export function peopleIn({ personId, by, words }: BareEntry): string[] {
+  const editions = words ? [words, ...(words.previous ?? [])] : [];
+  const lines = editions.flatMap(({ people = [] }) => people);
+  const named = [personId, by].filter((id) => id !== undefined);
+  return [...named, ...lines.map((line) => line.personId)];
+}
+
+/** Запись для ответа: у людей, полиса и цели — нынешние имена. */
+export function entryView(
+  { personId, by, polisId, goalId, words, ...entry }: BareEntry,
+  names: PeopleNames,
+  places: PlaceNames,
+): ReportEntry {
+  const edition = ({ text, people, at }: Edition) => ({
+    text,
+    ...(people && {
+      people: people.map((line) => ({
+        person: names.person(line.personId),
+        text: line.text,
+      })),
+    }),
+    at,
+  });
+  const nameOf = (id: string) => places.get(id) ?? id;
+  return {
+    ...entry,
+    person: personId ? names.person(personId) : undefined,
+    by: by ? names.person(by) : undefined,
+    polis: { polisId, name: nameOf(polisId) },
+    goal: goalId ? { projectId: goalId, name: nameOf(goalId) } : undefined,
+    words: words && {
+      ...edition(words),
+      ...(words.previous && { previous: words.previous.map(edition) }),
+    },
+  };
+}

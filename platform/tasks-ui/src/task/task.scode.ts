@@ -19,6 +19,7 @@ import { OwnTasks } from '../own-tasks';
 import { actionsOf, taskRole } from '../task-actions';
 import type { Subject } from '../tasks-ui.types';
 import { shownIf } from '../words/shown-if';
+import { stillRunning } from '../words/task-refusals';
 import { TaskWords } from '../words/task-words';
 import { TaskScreenDef } from './task.screen';
 
@@ -28,7 +29,7 @@ type At = { readonly params: { readonly taskId: string } };
 
 const { notes } = TaskScreenDef;
 
-/** Опередили: что сказать над свежим экраном. */
+/** Не прошло: что сказать над свежим экраном. */
 const LATE: Readonly<Record<string, ScreenNote>> = {
   [TaskErrors.CLOSED.code]: notes.closed,
   [TaskErrors.TAKEN.code]: notes.taken,
@@ -36,23 +37,30 @@ const LATE: Readonly<Record<string, ScreenNote>> = {
   [PolisErrors.OWNER_APP_OTHER.code]: notes.elsewhere,
   [TaskErrors.OF_APP.code]: notes.ofApp,
   [CoreErrors.ACCESS_DENIED.code]: notes.notYours,
+  [TaskErrors.NOT_DONE.code]: notes.notDone,
+  [TaskErrors.NOTHING_CHANGED.code]: notes.same,
+  [CoreErrors.REQUEST_CONFLICT.code]: notes.recorded,
+  [CoreErrors.SERVICE_UNAVAILABLE.code]: notes.lost,
 };
 
 /** Экран остаётся и перечитывается; иной отказ скажет само перечитывание. */
 const after = {
   done: ({ params }: At) => TaskScreenDef.at(params),
-  caught: ({ params }: At, { code }: DomainError) => {
+  caught: ({ params }: At, error: DomainError) => {
     const to = TaskScreenDef.at(params);
-    const note = LATE[code];
+    const note = stillRunning(error) ? notes.running : LATE[error.code];
     return note === undefined ? to : { to, note: note.with() };
   },
 };
 
-const withReason = {
-  command: ({
+const plain = { command: ({ params }: At) => params, ...after };
+
+/** С тем, что человек написал. */
+const written = {
+  command: <I extends object>({
     params,
     input,
-  }: At & { readonly input: { reason: string } }) => ({
+  }: At & { readonly input: I }) => ({
     ...params,
     ...input,
   }),
@@ -66,11 +74,14 @@ export class TaskScreenCode extends ScreenCode<Screen, Subject> {
   }
 
   override readonly actions: Partial<ActionSteps<Screen, Subject>> = {
-    take: { command: ({ params }) => params, ...after },
-    complete: { command: ({ params }) => params, ...after },
-    decline: withReason,
-    declineListed: withReason,
-    cancel: withReason,
+    take: plain,
+    complete: written,
+    decline: written,
+    declineListed: written,
+    cancel: written,
+    sayWords: written,
+    reviseWords: written,
+    eraseWords: plain,
     leave: { done: () => TaskScreenDef.exits.left.with() },
   };
 
@@ -83,6 +94,9 @@ export class TaskScreenCode extends ScreenCode<Screen, Subject> {
       return decline && !declineCloses;
     }),
     cancel: shownIf((data: Data) => actionsOf(data).cancel),
+    sayWords: shownIf((data: Data) => actionsOf(data).sayWords),
+    reviseWords: shownIf((data: Data) => actionsOf(data).reviseWords),
+    eraseWords: shownIf((data: Data) => actionsOf(data).eraseWords),
   };
 
   override async load({
@@ -107,6 +121,7 @@ export class TaskScreenCode extends ScreenCode<Screen, Subject> {
       state: words.state(task),
       facts: words.facts(task),
       vacant: task.vacant,
+      erased: task.closed?.wordsErasedAt !== undefined,
       ...taskRole(task, personId),
     });
   }

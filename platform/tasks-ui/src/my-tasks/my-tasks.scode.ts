@@ -4,6 +4,7 @@ import { type DomainError, type OutputOf, ok, type Result } from 'dmg-core';
 import type { Logger } from 'dmg-core/app';
 import {
   type ActionSteps,
+  type AfterPlugContext,
   type AvailabilityFns,
   type DataOf,
   type LoadContext,
@@ -82,6 +83,11 @@ export class MyTasksScreenCode extends ScreenCode<Screen, Subject> {
     previous: shownIf(({ page }: Data) => page > 0),
     next: shownIf(({ page, total }: Data) => page < total - 1),
   };
+
+  /** Решено по ссылке — дальше общий список: на решённую адрес не держим. */
+  override afterPlug({ params }: AfterPlugContext<Screen, Subject>) {
+    return linked(params) && MyTasksScreenDef.at({});
+  }
 
   override async load({
     params,

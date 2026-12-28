@@ -14,6 +14,7 @@ import * as v from 'valibot';
 import { TaskScreenDef } from '../task/task.screen';
 import { PageFields, PageNumber } from '../words/page';
 import { SAMPLE_IDS } from '../words/sample';
+import { LATE } from '../words/task-refusals';
 import { LEAVE, LEFT, NEXT, PREVIOUS } from '../words/texts';
 
 const PolisRow = v.object({
@@ -120,16 +121,27 @@ export const NewTaskScreenDef = ScreenDef.define({
       label: 'Задача поставлена.',
       description: 'Новое поручение записано.',
     },
+    recorded: {
+      label: LATE.recorded,
+      description:
+        'Ответ потерялся, человек изменил написанное; открыта сама задача.',
+    },
+    running: {
+      label: LATE.running,
+      description: 'Первая попытка ещё не закончилась; id задачи прежний.',
+    },
   },
   // Цели здесь не назвать, поэтому отказов о ней не бывает.
+  // Написанное остаётся на форме; уводит с неё только занятый ключ отправки.
   catches: [
-    TaskErrors.ID_TAKEN,
-    TaskErrors.PERSON_NOT_HERE,
-    PolisErrors.OWNER_APP_OTHER,
-    PolisErrors.CLOSED,
-    PolisErrors.NOT_FOUND,
-    CoreErrors.ACCESS_DENIED,
-    CoreErrors.SERVICE_UNAVAILABLE,
+    { error: TaskErrors.ID_TAKEN, form: true },
+    { error: TaskErrors.PERSON_NOT_HERE, form: true },
+    { error: PolisErrors.OWNER_APP_OTHER, form: true },
+    { error: PolisErrors.CLOSED, form: true },
+    { error: PolisErrors.NOT_FOUND, form: true },
+    { error: CoreErrors.ACCESS_DENIED, form: true },
+    { error: CoreErrors.SERVICE_UNAVAILABLE, form: true },
+    CoreErrors.REQUEST_CONFLICT,
   ],
   examples: {
     where: {

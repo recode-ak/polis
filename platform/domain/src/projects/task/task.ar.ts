@@ -2,6 +2,7 @@ import {
   type Author,
   type Happened,
   nextRecord,
+  reworded,
   type Words,
 } from '@polis/kernel';
 import {
@@ -32,6 +33,7 @@ export const TaskArDef = AggregateDef.define({
 
 type TaskEvent = EventsOf<typeof TaskArDef>;
 type ClosedError = ErrorOf<typeof TaskErrors.CLOSED>;
+type NotDoneError = ErrorOf<typeof TaskErrors.NOT_DONE>;
 type SameError = ErrorOf<typeof TaskErrors.NOTHING_CHANGED>;
 /** Задача уже не для него: сам отказался или её делают. */
 type LateError =
@@ -117,6 +119,15 @@ const refusalOf = ({ state, closed }: TaskState) => ({
 
 const openOf = (task: TaskState): Result<void, ClosedError> =>
   isOpenState(task.state) ? ok() : TaskErrors.CLOSED.err(refusalOf(task));
+
+/** Чем закрыта, если выполнил её человек: слова бывают только у такой. */
+const doneOf = ({
+  state,
+  closed,
+}: TaskState): Result<NonNullable<TaskState['closed']>, NotDoneError> =>
+  state === 'done' && closed?.by !== undefined
+    ? ok(closed)
+    : TaskErrors.NOT_DONE.err({ state });
 
 /** Кого назвали — для записи; повторы в списке схлопнуты. */
 const saidPeople = ({ assigneeId, personIds = [] }: NamedPeople) =>
@@ -220,6 +231,7 @@ const closeAs = (
     readonly reason?: string;
     readonly projectId?: string;
     readonly happened?: Happened;
+    readonly words?: Words;
   } = {},
 ): Result<ReturnType<typeof nextRecord>, ClosedError> => {
   const open = openOf(draft);
@@ -234,6 +246,7 @@ const closeAs = (
 /**
  * Чем кончилась — для ответов: номер записи читателю ни к чему, а причина — в
  * том же виде, что у проекта. Исправлять её пока нельзя: день — сама запись.
+ * Слова о сделанном уже в этом виде.
  */
 const endingOf = ({
   record: _,
@@ -492,16 +505,63 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
     });
   }
 
+  /** `words` — что сделано; в событие не идут: оттуда их было бы не стереть. */
   complete(
     by: string,
     at: Timestamp,
     ownerApp?: string,
+    words?: string,
   ): Result<void, ClosedError> {
     return this.change(at, (draft, emit) => {
-      const said = closeAs(draft, 'done', by, at);
+      const more = words === undefined ? {} : { words: { text: words, at } };
+      const said = closeAs(draft, 'done', by, at, more);
       if (!said.ok) return said;
       emit(TaskEvents.completed.make(said.value));
       for (const notice of settledOf(draft, ownerApp)) emit(notice);
+      return ok();
+    });
+  }
+
+  /** Он ли закрыл; чем — не важно. */
+  isClosedBy(personId: string): boolean {
+    return this.state.closed?.by === personId;
+  }
+
+  /** Выполнил ли её человек: иначе слов у неё не бывает. */
+  ensureDone(): Result<void, NotDoneError> {
+    const done = doneOf(this.state);
+    return done.ok ? ok() : done;
+  }
+
+  /**
+   * Сказать, что сделано, или исправить сказанное: прежние слова — рядом, а
+   * стёртые не возвращаются. Записи истории нет: из неё слова не стереть.
+   */
+  sayWords(
+    text: string,
+    at: Timestamp,
+  ): Result<void, NotDoneError | SameError> {
+    return this.change(at, (draft) => {
+      const done = doneOf(draft);
+      if (!done.ok) return done;
+      const { words } = done.value;
+      if (words?.text === text) return TaskErrors.NOTHING_CHANGED.err();
+      done.value.words = words ? reworded(words, text, at) : { text, at };
+      delete done.value.wordsErasedAt;
+      return ok();
+    });
+  }
+
+  /** Стереть слова вместе с прежними; нет их — ничего не меняется. */
+  eraseWords(at: Timestamp): Result<void, NotDoneError> {
+    const now = doneOf(this.state);
+    if (!now.ok) return now;
+    if (now.value.words === undefined) return ok();
+    return this.change(at, (draft) => {
+      const done = doneOf(draft);
+      if (!done.ok) return done;
+      delete done.value.words;
+      done.value.wordsErasedAt = at;
       return ok();
     });
   }

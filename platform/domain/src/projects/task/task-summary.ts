@@ -7,6 +7,7 @@ import {
   TaskFields,
   TaskState,
   TaskStateText,
+  TaskWordsFields,
 } from './task.state';
 
 /** Что о задаче говорят и сама она, и списки. */
@@ -112,6 +113,7 @@ const ClosedVo = v.object({
   ),
   projectId: TaskFields.becameId,
   happened: HappenedField,
+  ...TaskWordsFields,
 });
 
 /** Задача целиком: ещё и кто делает и чем кончилась. */
