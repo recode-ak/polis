@@ -570,6 +570,11 @@ export class GardenChat {
     return this.signal({ kind: 'press', ref: option.ref, press: label });
   }
 
+  /** Команда возврата: кнопки «Назад» на экране может и не быть. */
+  back() {
+    return this.signal({ kind: 'back' });
+  }
+
   text(): string {
     return PlainText.of(this.last().text);
   }
@@ -612,6 +617,7 @@ export class GardenChat {
 }
 
 type Said =
+  | { readonly kind: 'back' }
   | { readonly kind: 'open'; readonly address: ReturnType<typeof json> }
   | { readonly kind: 'text'; readonly text: string }
   | { readonly kind: 'press'; readonly ref: string; readonly press: string };

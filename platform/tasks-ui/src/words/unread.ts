@@ -17,6 +17,11 @@ export const UnreadErrors = ErrorDef.define('POLIS_TASKS', {
     label: 'Сейчас не открывается. Попробуй позже.',
     description: 'Полисы или люди не прочлись: незнакомый отказ polis.',
   },
+  REPORT_UNREAD: {
+    kind: 'conflict',
+    label: 'Запись сейчас не открывается. Попробуй позже.',
+    description: 'Отчёт не прочёлся: незнакомый отказ polis.',
+  },
 });
 
 /** Незнакомый отказ чтения — словами экрана; код polis уже в логе приложения. */
