@@ -112,6 +112,7 @@ subscriber.on(ProjectNoticeEvents.stageAwaits, async () => void (await sync()));
 | `TaskNoticeEvents.refused` | от поручения отказался один, остальных ждут | сообщить `authorId` |
 | `ProjectNoticeEvents.stageAwaits`, `stageBack`, `stagePassed` | стадию сдали, вернули, приняли | открываешь задачи о стадиях — запустить сверку |
 | `ProjectNoticeEvents.closed`, `acceptorChanged` | дело закрыто; принимающий другой | то же |
+| `CompanyDayNoticeEvents.summaryReady`, из `open-polis/reports` | собран итог дня компании | [разослать его](./connect-day-summary.md#весть-итог-готов) |
 
 - **Кому:** о задаче приложения — открывшему её, об остальном — хозяину полиса, `ownerApp`. Не назван — никому.
 - **Первые три [готовые экраны](./connect-screens.md) превращают в сообщения сами,** своя подписка им не нужна.

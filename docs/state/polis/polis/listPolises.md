@@ -12,7 +12,7 @@
 
 - → Вызывает UC: [Люди по списку uuid](../user/getUsersByIds.md) (внешний модуль)
 - → Работает с агрегатом: [Полис](polis.md)
-- ← Вызывает UC: [Открытые задачи приложения](../projects/listAppTasks.md), [Что человек поручил](../projects/listAuthoredTasks.md), [Открытые проекты](../projects/listOpenProjects.md), [Задачи человека](../projects/listPersonTasks.md), [Собрать итоги дня](../reports/index.md#collectDaySummaries), [Метка отчётности](../reports/getReportingMark.md), [Час итога дня](../reports/getSummaryTime.md), [Что сделал человек за дни](../reports/listPersonReports.md)
+- ← Вызывает UC: [Открытые задачи приложения](../projects/listAppTasks.md), [Что человек поручил](../projects/listAuthoredTasks.md), [Открытые проекты](../projects/listOpenProjects.md), [Задачи человека](../projects/listPersonTasks.md), [Собрать итоги дня](../reports/index.md#collectDaySummaries), [Метка отчётности](../reports/getReportingMark.md), [Час итога дня](../reports/getSummaryTime.md), [Итоги дней](../reports/listDaySummaries.md), [Что сделал человек за дни](../reports/listPersonReports.md), [Записи итога](../reports/listSummaryEntries.md)
 
 ## Свойства
 

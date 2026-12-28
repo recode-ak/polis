@@ -10,7 +10,13 @@
 
 ## Связи
 
-- ← Работает с агрегатом: [Собрать итоги дня](index.md#collectDaySummaries)
+- ← Работает с агрегатом: [Собрать итоги дня](index.md#collectDaySummaries), [Итоги дней](listDaySummaries.md), [Записи итога](listSummaryEntries.md)
+
+## Состав
+
+| Вид | Узлов |
+|---|---|
+| [Ошибка](errors.md) | 1 |
 
 ## Свойства
 

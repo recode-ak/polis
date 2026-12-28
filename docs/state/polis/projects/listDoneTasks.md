@@ -13,7 +13,7 @@
 - → Вызывает UC: [Полис](../polis/getPolis.md)
 - → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND)
 - → Работает с агрегатом: [Задача](task.md)
-- ← Вызывает UC: [Собрать итоги дня](../reports/index.md#collectDaySummaries), [Что сделал человек за дни](../reports/listPersonReports.md), [Что сделано за дни](../reports/listReports.md)
+- ← Вызывает UC: [Собрать итоги дня](../reports/index.md#collectDaySummaries), [Итоги дней](../reports/listDaySummaries.md), [Что сделал человек за дни](../reports/listPersonReports.md), [Что сделано за дни](../reports/listReports.md), [Записи итога](../reports/listSummaryEntries.md)
 
 ## Свойства
 

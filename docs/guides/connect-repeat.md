@@ -70,6 +70,8 @@
 | `writeReport` | кто пишет | не отказ: `recorded: false` |
 | `reviseReport` | кто записал | `REPORT_NOTHING_CHANGED` |
 | `eraseReport` | кто записал | не отказ: слова уже стёрты |
+| [`setSummaryTime`](./connect-day-summary.md#час) | организатор компании | `COMPANY_DAY_TIME_SAME` |
+| `setReportingMark` | организатор или никто | не отказ: метка та же |
 
 **Вслепую не повторяй** `addStage` и `returnStage`: сначала `getProject`. Повтор `addStage` заведёт вторую стадию, а повтор `returnStage` вернёт и новую сдачу.
 
