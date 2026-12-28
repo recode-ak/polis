@@ -13,6 +13,7 @@ export {
   ExternalFoundPolisUcDef as FoundPolisUcDef,
   ExternalGetParticipantsUcDef as GetParticipantsUcDef,
   ExternalGetPolisUcDef as GetPolisUcDef,
+  ExternalListPersonParticipationsUcDef as ListPersonParticipationsUcDef,
   ExternalListPolisesUcDef as ListPolisesUcDef,
   ExternalPolisModuleDef as PolisModuleDef,
   GrantVoiceUcDef,

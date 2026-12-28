@@ -151,6 +151,62 @@ describe.each([
     ]);
   });
 
+  it('участия человека и ушёл ли принимающий — гостю и самому приложению одно и то же', async () => {
+    const { polisId, named } = await open();
+    const school = named(OWNER);
+    const act = async (path: string, input: object) => {
+      const [module = '', uc = ''] = path.split('.');
+      return expectOk((await school.ask(module, uc, input, ANNA)) as Answer);
+    };
+    const [flow, projectId] = [testUuid('flow'), testUuid('site')];
+    const place = { parentId: polisId, polisId: flow, kind: 'project' };
+    const led = { leaderId: ANNA, name: 'Поток', basis };
+    await act('polis.foundPolis', { ...place, ...led });
+    const vera = { polisId: flow, personId: VERA, basis };
+    await act('polis.addParticipant', { ...vera, periodId: testUuid('p1') });
+    const about = { polisId, ownPolisId: flow, name: 'Сайт', result: 'Есть' };
+    await act('projects.createProject', { ...about, projectId });
+    const read = async (module: string, uc: string, input: object) => {
+      const own = expectOk((await school.ask(module, uc, input)) as Answer);
+      const other = await school.alone(module, uc, input);
+      expect(expectOk(other as Answer)).toEqual(own);
+      return own;
+    };
+    const left = async () =>
+      (
+        (await read('projects', 'getProject', { projectId })) as {
+          acceptorLeft?: boolean;
+        }
+      ).acceptorLeft;
+
+    expect(await left()).toBeUndefined();
+    const said = { projectId, acceptorId: VERA, reason: basis };
+    await act('projects.assignAcceptor', said);
+    expect(await left()).toBe(false);
+    await act('polis.endParticipation', vera);
+    await act('polis.setOutcome', { ...vera, outcome: 'Пройден' });
+    expect(await left()).toBe(true);
+
+    const name = 'listPersonParticipations';
+    for (const input of [{}, { parentId: polisId }]) {
+      const mine = { personId: VERA, ...input };
+      const [one, ...others] = (await read('polis', name, mine)) as object[];
+      expect(others).toEqual([]);
+      expect(one).toMatchObject({
+        polis: { ...{ polisId: flow, name: 'Поток' }, parentId: polisId },
+        periods: [{ periodId: testUuid('p1'), gone: { how: 'ended', basis } }],
+        outcome: { text: 'Пройден', by: { personId: ANNA, name: 'Анна' } },
+      });
+      expect(one).not.toHaveProperty('polis.closed');
+    }
+    expect(await read('polis', name, { personId: BORIS })).toEqual([]);
+    const wrong = { personId: VERA, parentId: testUuid('nowhere') };
+    const missing = await school.ask('polis', name, wrong);
+    expect(expectErr(missing as Answer, 'POLIS_NOT_FOUND')).toMatchObject({
+      payload: { polisId: wrong.parentId },
+    });
+  });
+
   it('задачи приложения: имя — из источника; открыла, сверила, закрыла; людям — TASK_OF_APP', async () => {
     const { polisId, named } = await open();
     const [shop, school] = [named('shop'), named(OWNER)];

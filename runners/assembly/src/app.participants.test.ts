@@ -249,6 +249,53 @@ describe('App: участники полиса', () => {
   });
 });
 
+describe('App: участия человека', () => {
+  const list = async (personId: string, parentId?: string) => {
+    const input = { personId, parentId };
+    const res = await send('polis.listPersonParticipations', input, INNA);
+    return JSON.parse(JSON.stringify(expectOk(res)));
+  };
+  /** Поток внутри школы, Айдана — его участница с этого дня. */
+  const flow = async (name: string, periodId: string) => {
+    const made = { parentId: polisId, kind: 'project', leaderId: LEADER };
+    const input = { ...made, name, basis };
+    const res = await send('polis.foundPolis', input);
+    const { polisId: id } = expectOk(res) as { polisId: string };
+    const added = { polisId: id, personId: AIDANA, periodId };
+    await act('addParticipant', added);
+    return id;
+  };
+
+  it('все полисы — по дню первого прихода; ушедшая и её итог видны', async () => {
+    const first = await flow('Поток 1', P1);
+    now = T0 + DAY;
+    const second = await flow('Поток 2', P2);
+    await act('addParticipant', { personId: AIDANA, periodId: P3 });
+    now = T0 + 2 * DAY;
+    // Запись меняет место полиса в файле, а порядок ответа — нет.
+    const left = { polisId: first, personId: AIDANA, basis };
+    await act('endParticipation', left);
+    await act('setOutcome', { ...left, outcome: 'Пройден' }, LEADER);
+
+    const all = await list(AIDANA);
+
+    expect(all[0]).toMatchObject({
+      polis: { polisId: first, name: 'Поток 1', kind: 'project' },
+      periods: [{ periodId: P1, gone: { how: 'ended', basis } }],
+      outcome: { text: 'Пройден', by: leader },
+    });
+    const rest = [second, polisId].toSorted();
+    expect(all.slice(1)).toMatchObject(
+      rest.map((id) => ({ polis: { polisId: id } })),
+    );
+    expect(await list(AIDANA, polisId)).toMatchObject([
+      { polis: { polisId: first } },
+      { polis: { polisId: second } },
+    ]);
+    expect(await list(INNA)).toEqual([]);
+  });
+});
+
 /** Ответы, какими их ждёт приложение на теге `v0.9.0`: короткая копия схем. */
 const Person = v.object({ personId: v.string(), name: v.optional(v.string()) });
 const OldPolis = v.object({
