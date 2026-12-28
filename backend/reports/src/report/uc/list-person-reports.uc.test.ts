@@ -16,6 +16,7 @@ import { ListPersonReportsUc } from './list-person-reports.uc';
 import { ListReportsUc } from './list-reports.uc';
 import {
   ALIEN,
+  ALONE,
   as,
   GOAL,
   GONE,
@@ -179,9 +180,9 @@ describe('ListPersonReportsUc: что входит', () => {
     ]);
   });
 
-  it('видят все: гость, другой человек и он сам', async () => {
+  it('видят все: гость, другой человек, он сам и приложение без человека', async () => {
     stand.work(T0);
-    for (const caller of [new GuestCaller(), as(ALIEN), as(VERA)]) {
+    for (const caller of [new GuestCaller(), as(ALIEN), as(VERA), ALONE]) {
       expect(expectOk(await ask({}, caller)).entries).toHaveLength(1);
     }
   });
@@ -256,6 +257,8 @@ describe('ListPersonReportsUc: соседи', () => {
     const { input } = stand.projects.received.at(-1) ?? {};
     const { projectIds } = input as { projectIds: string[] };
     expect(projectIds.toSorted()).toEqual([GOAL, site.projectId].toSorted());
+    const asked = stand.users.received.at(-1)?.input as { userIds: string[] };
+    expect(asked.userIds).toHaveLength(new Set(asked.userIds).size);
   });
 
   it('дел у записей нет — о делах не спрашивают', async () => {
