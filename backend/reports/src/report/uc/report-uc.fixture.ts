@@ -1,5 +1,9 @@
 import { expect } from 'bun:test';
 import {
+  LaborModuleDef,
+  ListDoneWorkUcDef,
+} from '@polis/domain/labor/contract';
+import {
   GetParticipantsUcDef,
   GetPolisUcDef,
   PolisErrors,
@@ -7,8 +11,8 @@ import {
 } from '@polis/domain/polis/contract';
 import {
   GetProjectUcDef,
+  ListDealsUcDef,
   ListDoneTasksUcDef,
-  ListProjectsUcDef,
   ProjectErrors,
   ProjectsModuleDef,
 } from '@polis/domain/projects/contract';
@@ -37,6 +41,7 @@ import { ReportRepoFake } from '../report.repo.fake';
 
 export const REPORT = testUuid('report');
 export const TASK = testUuid('task');
+export const WORK = testUuid('work');
 export const POLIS = testUuid('polis');
 export const GOAL = testUuid('goal');
 /** Руководит полисом. */
@@ -76,6 +81,8 @@ type Goal = {
   readonly closed?: Closed;
 };
 type DoneTask = OutputOf<typeof ListDoneTasksUcDef>[number];
+type DoneWork = OutputOf<typeof ListDoneWorkUcDef>[number];
+type Deal = OutputOf<typeof ListDealsUcDef>[number];
 type Act = (report: ReportAr) => Result<unknown, DomainError>;
 type Seed = Partial<Parameters<typeof ReportAr.create>[0]> & {
   readonly by?: string | { readonly app: string };
@@ -98,10 +105,16 @@ export class ReportUcStand {
   readonly repo = new ReportRepoFake();
   readonly polis = new StubFacade(PolisModuleDef);
   readonly projects = new StubFacade(ProjectsModuleDef);
+  readonly labor = new StubFacade(LaborModuleDef);
   readonly users = new StubFacade(UserModuleDef);
   readonly ctx = testAppContext({ at: T0 });
   /** Что закрыто выполненным в обоих полисах. */
   readonly doneTasks: DoneTask[] = [];
+  /** Что записал «Труд». */
+  readonly works: DoneWork[] = [];
+  /** Стадии цели, и ушедшие; прочие дела — в `deals`. */
+  stages: Deal['stages'] = [];
+  readonly deals: Deal[] = [];
   /** Кто ведёт полис; нет — не назван. */
   ownerApp: string | undefined = SCHOOL;
   polisClosed: Closed | undefined;
@@ -109,7 +122,12 @@ export class ReportUcStand {
   readonly module = ReportsModuleDef;
   readonly deps: ReportsDeps = {
     app: this.ctx.app,
-    facades: new ModuleFacades([this.polis, this.projects, this.users]),
+    facades: new ModuleFacades([
+      this.polis,
+      this.projects,
+      this.labor,
+      this.users,
+    ]),
     reportRepo: this.repo,
   };
 
@@ -147,11 +165,27 @@ export class ReportUcStand {
       const name = 'Диплом';
       return ok({ projectId, name, polis: { polisId }, ...goal }) as never;
     });
-    // Только те, что стоят в полисе сейчас: переданной здесь нет.
-    this.projects.answer(ListProjectsUcDef, ({ polisId }) => {
-      const here = polisId === (this.goal.polisId ?? POLIS);
-      return ok(here ? [{ projectId: GOAL, name: 'Диплом' }] : []) as never;
+    this.projects.answer(ListDealsUcDef, ({ polisId, projectIds }) => {
+      const { ownPolisId, polisId: stands = POLIS } = this.goal;
+      const { stages } = this;
+      const goal = { projectId: GOAL, name: 'Диплом', stages };
+      const all = [{ ...goal, polisId: ownPolisId ?? stands }, ...this.deals];
+      return ok(
+        all.filter((deal) =>
+          projectIds
+            ? projectIds.includes(deal.projectId)
+            : deal.polisId === polisId,
+        ),
+      );
     });
+    this.labor.answer(ListDoneWorkUcDef, ({ projectIds, from, to }) =>
+      ok(
+        this.works.filter(
+          ({ projectId, endedAt }) =>
+            projectIds.includes(projectId) && endedAt >= from && endedAt < to,
+        ),
+      ),
+    );
     this.projects.answer(
       ListDoneTasksUcDef,
       ({ polisId, goalId, from, to }) => {
@@ -201,6 +235,16 @@ export class ReportUcStand {
       ...{ taskId: TASK, text: 'Собрать макет', polisId: POLIS },
       ...{ assigneeId: VERA, ...said },
       closed: { at, by: VERA, ...closed },
+    });
+  }
+
+  /** Работа Веры по цели, записанная через минуту после конца. */
+  work(endedAt: number, said: Partial<DoneWork> = {}): void {
+    this.works.push({
+      ...{ workId: WORK, projectId: GOAL, personId: VERA },
+      ...{ endedAt, recordedAt: endedAt + 60_000 },
+      text: { topic: 'Макет', phrase: 'Макет открывается' },
+      ...said,
     });
   }
 
