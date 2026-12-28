@@ -68,6 +68,9 @@ const LED: Readonly<Record<string, readonly [Reached, object]>> = {
   turnIntoGoal: ['next', { taskId: TASK, result: 'Работает', managerId: VERA }],
 };
 
+/** Их хозяин делает и сам: `app-alone.test.ts`. */
+const ALONE = ['createProject', 'completeProject', 'stopProject'];
+
 let stand: TaskUcStand;
 beforeEach(() => {
   stand = new TaskUcStand();
@@ -140,7 +143,7 @@ describe('управляющий полис ведёт названное при
     expectOk(await act(uc, input, app));
   });
 
-  it.each(Object.entries(LED))(
+  it.each(Object.entries(LED).filter(([uc]) => !ALONE.includes(uc)))(
     '%s: приложение без человека — отказ и хозяину',
     async (uc, [reached, input]) => {
       stand.seed(reached);

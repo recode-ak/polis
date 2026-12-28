@@ -385,6 +385,14 @@ export const ProjectState = v.pipe(
       v.optional(
         v.strictObject({
           ...said,
+          by: v.pipe(
+            v.optional(F.uuid('закрывшего')),
+            v.description('Нет — закрыло приложение'),
+          ),
+          app: v.pipe(
+            v.optional(F.string('Приложение, закрывшее дело')),
+            v.description('Нет — закрыл человек'),
+          ),
           reason: v.pipe(
             v.optional(words(reason, 'Причина')),
             v.description(
@@ -421,6 +429,10 @@ export const ProjectState = v.pipe(
     'Нужно ровно одно: managerId — цель, ownPolisId — проект со своим полисом',
   ),
   v.check((said) => onlyGoalIsCurrent(said), CURRENT_IS_GOAL),
+  v.check(
+    ({ closed }) => !closed || !closed.by !== !closed.app,
+    'Закрыл либо человек, либо приложение',
+  ),
 );
 
 export type ProjectState = v.InferOutput<typeof ProjectState>;

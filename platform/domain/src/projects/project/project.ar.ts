@@ -1,4 +1,6 @@
 import {
+  type Author,
+  authorFields,
   ComparedName,
   type Happened,
   nextRecord,
@@ -163,7 +165,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
 
   static create(
     input: CreateProject,
-    by: string,
+    by: Author,
     at: Timestamp,
   ): Result<ProjectAr, never> {
     const { uuid, polisId, ownPolisId, fromTask, ...content } = input;
@@ -430,7 +432,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
 
   /** Выполнен: приняты все стадии; нет ни одной — словами, что приняли. */
   complete(
-    by: string,
+    by: Author,
     at: Timestamp,
     words?: string,
     happened?: Happened,
@@ -450,7 +452,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       const said = nextRecord(draft, by, at);
       draft.state = 'completed';
       draft.closed = {
-        ...{ record: said.no, by, at },
+        ...{ record: said.no, at, ...authorFields(by) },
         ...(words !== undefined && { words: { text: words, at } }),
         ...(happened && { happened }),
       };
@@ -466,7 +468,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   /** Остановлен, сколько бы стадий ни приняли: принятое остаётся видно. */
   stop(
     reason: string,
-    by: string,
+    by: Author,
     at: Timestamp,
     happened?: Happened,
     ownerApp?: string,
@@ -796,7 +798,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   /** Закрыт с причиной, а не выполнен; отменённого и переведённого отличает признак. */
   private halt(
     reason: string,
-    by: string,
+    by: Author,
     at: Timestamp,
     mark: {
       readonly cancelled?: true;
@@ -811,7 +813,8 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       const said = nextRecord(draft, by, at);
       const why = { text: reason, at };
       draft.state = 'stopped';
-      draft.closed = { record: said.no, by, at, ...mark, reason: why };
+      const record = { record: said.no, at, ...authorFields(by) };
+      draft.closed = { ...record, ...mark, reason: why };
       emit(ProjectEvents.stopped.make({ ...said, ...mark, reason }));
       const { cancelled, became, happened } = mark;
       const outcome = became ? 'became' : cancelled ? 'cancelled' : 'stopped';

@@ -10,7 +10,14 @@ import {
 } from './project.state';
 
 const ClosingVo = v.object({
-  by: v.pipe(PersonVo, v.description('Кто закрыл')),
+  by: v.pipe(
+    v.optional(PersonVo),
+    v.description('Кто закрыл, человек; нет — закрыло приложение, оно в app'),
+  ),
+  app: v.pipe(
+    v.optional(F.string('Имя приложения')),
+    v.description('Какое приложение закрыло само; нет — закрыл человек'),
+  ),
   at: F.timestamp('закрытия'),
   reason: v.pipe(
     v.optional(wordsVo(ProjectFields.reason, 'Почему остановили')),

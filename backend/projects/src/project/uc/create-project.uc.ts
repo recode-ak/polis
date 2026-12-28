@@ -14,13 +14,16 @@ import {
   UseCaseFromDef,
 } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
+import { authorAlone, checkGoalAlone, isAlone } from '../goal-alone';
 import { type ProjectAccess, senderOf } from '../project-access';
 import { leaderOf } from '../project-manager';
 
 type Input = ParsedInputOf<typeof CreateProjectUcDef>;
 
 /** Контекст права `canOrganize`; `inside` — правилам своего полиса, `sender` — `sentByPolisOwner`. */
-type Loaded = Pick<ProjectAccess, 'company' | 'inside' | 'sender'>;
+type Loaded = Pick<ProjectAccess, 'company' | 'inside' | 'sender'> & {
+  readonly ownPolisId: string | undefined;
+};
 
 /** Контекст правил: id, день события, свой полис, руководитель и имя. */
 type Fetched = {
@@ -48,7 +51,7 @@ export class CreateProjectUc extends UseCaseFromDef<
   }
 
   protected async load(
-    { polisId }: Input,
+    { polisId, ownPolisId }: Input,
     caller: Caller<Identified>,
     trace: Trace,
   ) {
@@ -57,7 +60,15 @@ export class CreateProjectUc extends UseCaseFromDef<
     if (!polis.ok) return polis;
     const { inside } = polis.value;
     const sender = senderOf(polis.value, trace);
-    return ok({ company: new Company(polis.value), inside, sender });
+    const company = new Company(polis.value);
+    return ok({ company, inside, sender, ownPolisId });
+  }
+
+  /** Без человека — только хозяин; человека проверяет право. */
+  protected override checkPolicy(led: Loaded, caller: Caller<Identified>) {
+    return isAlone(caller)
+      ? checkGoalAlone(led)
+      : super.checkPolicy(led, caller);
   }
 
   protected override async fetch(input: Input) {
@@ -81,7 +92,7 @@ export class CreateProjectUc extends UseCaseFromDef<
 
   protected async execute(
     { projectId, ...input }: Input,
-    { inside }: Loaded & Fetched,
+    { inside, sender }: Loaded & Fetched,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
@@ -92,7 +103,7 @@ export class CreateProjectUc extends UseCaseFromDef<
         managerId:
           input.managerId ?? leaderOf({ inside }, input.ownPolisId).personId,
       },
-      this.subject(caller).uuid,
+      authorAlone({ sender }, caller) ?? this.subject(caller).uuid,
       this.now(),
     );
     if (!created.ok) return created;

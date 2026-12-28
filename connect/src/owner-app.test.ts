@@ -151,6 +151,41 @@ describe.each([
     ]);
   });
 
+  it('без человека: цель и её уроки ведёт хозяин, а находит их по человеку', async () => {
+    const { polisId, named } = await open();
+    const [shop, school] = [named('shop'), named(OWNER)];
+    const say = async (uc: string, input: object, app = school) =>
+      (await app.alone('projects', uc, input)) as Answer;
+    const [site, shelf] = [testUuid('site'), testUuid('shelf')];
+    const about = { polisId, result: 'Работает', managerId: BORIS };
+    const goal = { ...about, projectId: site, name: 'Сайт — Вера' };
+
+    expectErr(await say('createProject', goal, shop), 'ACCESS_DENIED');
+    expectOk(await say('createProject', goal));
+    const other = { ...about, projectId: shelf, name: 'Полка — Борис' };
+    expectOk(await say('createProject', other));
+    const lesson = { kind: 'study.lesson', key: 'e1:l1' };
+    const task = { ...lesson, refs: {}, text: 'Урок 1', personIds: [VERA] };
+    expectOk(await say('openAppTask', { ...task, polisId, goalId: site }));
+    const done = { projectId: site, words: 'Прошла' };
+    expectErr(await say('completeProject', done), 'PROJECT_INSIDE_OPEN');
+    expectOk(await say('closeAppTask', { ...lesson, outcome: 'done' }));
+    expectOk(await say('completeProject', done));
+
+    const mine = { polisId, personId: VERA };
+    const list = expectOk(
+      (await school.ask('projects', 'listProjects', mine)) as Answer,
+    ) as { projectId: string; closed: object }[];
+    expect(list.map(({ projectId }) => projectId)).toEqual([site]);
+    expect(list[0]?.closed).toMatchObject({ app: OWNER });
+    expect(list[0]?.closed).not.toHaveProperty('by');
+    const { records } = expectOk(await school.history(site));
+    expect(records.map(({ kind, by, app }) => [kind, by, app])).toEqual([
+      ['created', undefined, OWNER],
+      ['completed', undefined, OWNER],
+    ]);
+  });
+
   it('участия человека и ушёл ли принимающий — гостю и самому приложению одно и то же', async () => {
     const { polisId, named } = await open();
     const school = named(OWNER);
