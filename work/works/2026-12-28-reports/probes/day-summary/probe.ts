@@ -1,7 +1,13 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { composeDay, type DaySummary, missedAt } from './compose';
+import {
+  composeDay,
+  type DayRecord,
+  type DaySummary,
+  LIMITS,
+  missedAt,
+} from './compose';
 import { companyDays } from './data';
 import { type Call, fakeModel, liveModel } from './model';
 import { sample } from './sample';
@@ -43,27 +49,40 @@ const start = windowOf(said.from).from;
 const end = windowOf(said.to ?? said.from).to;
 
 const calls: Call[] = [];
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} с`;
+const onCall = (call: Call) => {
+  calls.push(call);
+  const { place, ms, ok, input, output } = call;
+  console.error(
+    `${ok ? 'ответ' : 'НЕТ ОТВЕТА'} ${seconds(ms)}, токенов ${input}+${output}: ${place}`,
+  );
+};
 const { MODEL_URL: url, MODEL_NAME: name, MODEL_KEY: key } = process.env;
 if (said.live && !(url && name && key))
   throw new Error('Для --live нужны MODEL_URL, MODEL_NAME, MODEL_KEY');
 const ask =
   said.live && url && name && key
-    ? liveModel({ url, name, key }, calls)
-    : fakeModel(calls);
+    ? liveModel({ url, name, key }, onCall)
+    : fakeModel(onCall);
 
 if (said.data && !said.company) throw new Error('С --data нужна --company');
+const reading = performance.now();
 const { company, places, records, names } =
   said.data && said.company
     ? await companyDays(said.data, said.company, start, end, time)
     : sample;
+console.error(
+  `прочитано за ${seconds(performance.now() - reading)}: мест ${places.length}, записей ${records.length}`,
+);
+const placeNames = new Map(places.map(({ id, name }) => [id, name]));
 
 const numbers = (text: string) => text.match(/\d+(?:[.,]\d+)*/g) ?? [];
 
 /** На что смотреть человеку первым: признаки, а не приговор. */
 function signs(summary: DaySummary, source: string): string[] {
   if (summary.made !== 'model') return [];
-  const { text, people, blockers } = summary;
-  const all = [text, ...people.map((p) => p.text ?? ''), ...blockers].join(' ');
+  const { text, people } = summary;
+  const all = [text, ...people.map((p) => p.text ?? '')].join(' ');
   const strange = numbers(all).filter((n) => !numbers(source).includes(n));
   const named = names.filter((n) => all.includes(n));
   const has = (words: RegExp) => words.test(all) && !words.test(source);
@@ -71,6 +90,7 @@ function signs(summary: DaySummary, source: string): string[] {
     ...(strange.length ? [`числа не из материала: ${strange.join(', ')}`] : []),
     ...(named.length ? [`имён в тексте: ${named.length}`] : []),
     ...(has(/принят/i) ? ['«принято», которого в записях нет'] : []),
+    ...(has(/исполнител/i) ? ['была метка человека'] : []),
     ...(/коммит|ветк|гейт|рефактор|деплой/i.test(all)
       ? ['слова разработки']
       : []),
@@ -78,66 +98,86 @@ function signs(summary: DaySummary, source: string): string[] {
   ];
 }
 
+/** Итог страницей: слова, люди, помехи, приписка, сомнения. */
+function pageOf(summary: DaySummary, now: readonly DayRecord[]): string {
+  const { place, text, people, blockers, made } = summary;
+  const entered = new Set(summary.entered);
+  const source = now
+    .filter(({ id }) => entered.has(id))
+    .map((r) => `${r.text} ${r.topic ?? ''}`)
+    .join(' ');
+  const missed = missedAt(summary, places, now).length;
+  const shown = blockers.slice(0, LIMITS.blockers);
+  const rest = blockers.length - shown.length;
+  return [
+    `### ${place.name} (${place.kind}, ${made})`,
+    text,
+    ...people.map((p, i) => `- человек ${i + 1}: ${p.text ?? 'весь итог'}`),
+    ...shown.map((b) => `- мешает (${placeNames.get(b.placeId)}): ${b.text}`),
+    ...(rest > 0 ? [`- и ещё помех: ${rest}`] : []),
+    ...(missed ? [`- не вошли: ${missed}`] : []),
+    ...signs(summary, source).map((d) => `- СМОТРЕТЬ: ${d}`),
+  ].join('\n');
+}
+
+const [priceIn, priceOut] = [said['price-in'], said['price-out']].map(Number);
+function cost(filled: number): string {
+  const sum = (pick: (call: Call) => number) =>
+    calls.reduce((total, call) => total + pick(call), 0);
+  const [input, output] = [sum((c) => c.input), sum((c) => c.output)];
+  const failed = calls.filter(({ ok }) => !ok).length;
+  const slowest = Math.max(0, ...calls.map(({ ms }) => ms));
+  const lines = [
+    '## Цена',
+    `Модель: ${said.live ? 'из MODEL_*' : 'поддельная, токены — прикидка'}`,
+    `Дней с итогом: ${filled}; вызовов ${calls.length}, без ответа ${failed}, самый долгий ${seconds(slowest)}`,
+    `Токенов: вход ${input} (из кеша ${sum((c) => c.cached)}), выход ${output}`,
+  ];
+  if (priceIn && priceOut && filled > 0) {
+    const spent = (input * priceIn + output * priceOut) / 1_000_000;
+    const month = (spent / filled) * 30;
+    lines.push(
+      `Деньги: ${spent.toFixed(4)} за всё, ${month.toFixed(2)} за 30 таких дней — в валюте цен, кеш по полной цене`,
+    );
+  }
+  return lines.join('\n');
+}
+
+// Обрыв посреди пробы не теряет готового: файл переписывается после каждого
+// итога, последняя строка говорит, докуда дошли.
 const pages: string[] = [`# ${company}: итоги дня`];
+const file = said.out && join(said.out, 'day-summary.md');
+if (said.out) mkdirSync(said.out, { recursive: true });
+const save = (tail: readonly string[]) => {
+  if (file) writeFileSync(file, `${[...pages, ...tail].join('\n\n')}\n`);
+};
+
 let filled = 0;
 for (let from = start; from < end; from = nextBoundary(from, time)) {
   const to = nextBoundary(from, time);
+  const date = dayOfWindow(to, time);
   const now = records.filter(({ at }) => at >= from && at < to);
-  const before = calls.length;
-  const day = await composeDay(places, now, ask);
+  const [before, started] = [calls.length, performance.now()];
+  const soFar: string[] = [];
+  const day = await composeDay(places, now, ask, {
+    onReady: (summary) => {
+      soFar.push(pageOf(summary, now));
+      save([`## ${date}: не закончен`, ...soFar, cost(filled)]);
+    },
+  });
   if (day.summaries.length > 0) filled += 1;
+  const took = seconds(performance.now() - started);
   const used = calls.length - before;
-  pages.push(
-    `## ${dayOfWindow(to, time)}: записей ${now.length}, вызовов ${used}`,
-  );
-  for (const summary of day.summaries.toReversed()) {
-    const { place, text, people, blockers, made } = summary;
-    const entered = new Set(summary.entered);
-    const source = now
-      .filter(({ id }) => entered.has(id))
-      .map((r) => `${r.text} ${r.topic ?? ''} ${r.blocker ?? ''}`)
-      .join(' ');
-    const missed = missedAt(summary, places, now).length;
-    const doubts = signs(summary, source);
-    pages.push(
-      [
-        `### ${place.name} (${place.kind}, ${made})`,
-        text,
-        ...people.map((p, i) => `- человек ${i + 1}: ${p.text ?? 'весь итог'}`),
-        ...blockers.map((b) => `- мешает: ${b}`),
-        ...(missed ? [`- не вошли: ${missed}`] : []),
-        ...doubts.map((d) => `- СМОТРЕТЬ: ${d}`),
-      ].join('\n'),
-    );
-  }
-  for (const { place, reason } of day.waiting)
-    pages.push(`### ${place.name}: итога нет — ${reason}`);
+  const page = [
+    `## ${date}: записей ${now.length}, вызовов ${used}, ${took}`,
+    ...day.summaries.toReversed().map((summary) => pageOf(summary, now)),
+    ...day.waiting.map(
+      ({ place, reason }) => `### ${place.name}: итога нет — ${reason}`,
+    ),
+  ];
+  pages.push(...page);
+  save([cost(filled)]);
+  if (file) console.log(page[0]);
+  else console.log(`${page.join('\n\n')}\n`);
 }
-
-const sum = (pick: (call: Call) => number) =>
-  calls.reduce((total, call) => total + pick(call), 0);
-const [input, output] = [sum((c) => c.input), sum((c) => c.output)];
-const failed = calls.filter(({ ok }) => !ok).length;
-const slowest = Math.round(Math.max(0, ...calls.map(({ ms }) => ms)));
-const cost = [
-  '## Цена',
-  `Модель: ${said.live ? 'из MODEL_*' : 'поддельная, токены — прикидка'}`,
-  `Дней с итогом: ${filled}; вызовов ${calls.length}, без ответа ${failed}, самый долгий ${slowest} мс`,
-  `Токенов: вход ${input} (из кеша ${sum((c) => c.cached)}), выход ${output}`,
-];
-const [priceIn, priceOut] = [said['price-in'], said['price-out']].map(Number);
-if (priceIn && priceOut && filled > 0) {
-  const spent = (input * priceIn + output * priceOut) / 1_000_000;
-  const month = (spent / filled) * 30;
-  cost.push(
-    `Деньги: ${spent.toFixed(4)} за всё, ${month.toFixed(2)} за 30 таких дней — в валюте цен, кеш по полной цене`,
-  );
-}
-pages.push(cost.join('\n'));
-
-const report = `${pages.join('\n\n')}\n`;
-if (said.out) {
-  mkdirSync(said.out, { recursive: true });
-  await Bun.write(join(said.out, 'day-summary.md'), report);
-  console.log(cost.join('\n'));
-} else console.log(report);
+console.log(cost(filled));

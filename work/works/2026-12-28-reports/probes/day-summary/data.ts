@@ -96,13 +96,15 @@ export async function companyDays(
   };
 }
 
-/** Слова стёрты или запись скрыта — пересказывать нечего. */
+/**
+ * Слова стёрты или запись скрыта — пересказывать нечего; у поручения остаётся
+ * его текст, закрыли его молча или слова стёрли потом.
+ */
 function recordOf(
-  { kind, id, day, at, person, app, task, work, words, erasedAt }: Entry,
+  { kind, id, day, at, person, app, task, work, words }: Entry,
   placeId: string,
   timeZone: string,
 ): DayRecord | undefined {
-  if (erasedAt !== undefined && !words) return undefined;
   const text = [task && `Поручение: ${task.text}`, words?.text]
     .filter(Boolean)
     .join('. Сделано: ');

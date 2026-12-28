@@ -2,6 +2,7 @@ import type { Ask } from './compose';
 
 /** Что стоил один вызов; токенов сервис не назвал — нули. */
 export type Call = {
+  readonly place: string;
   readonly input: number;
   readonly cached: number;
   readonly output: number;
@@ -25,13 +26,14 @@ type Reply = {
  */
 export function liveModel(
   spec: { readonly url: string; readonly name: string; readonly key: string },
-  calls: Call[],
+  onCall: (call: Call) => void,
 ): Ask {
-  return async (instructions, text) => {
+  return async (instructions, text, place) => {
     const started = performance.now();
     let usage: Usage = {};
     const done = (ok: boolean) =>
-      calls.push({
+      onCall({
+        place: `${place.kind} ${place.name}`,
         input: usage.prompt_tokens ?? 0,
         cached: usage.prompt_cache_hit_tokens ?? 0,
         output: usage.completion_tokens ?? 0,
@@ -78,16 +80,12 @@ export function liveModel(
 type Sent = {
   readonly place: { readonly peopleLimit: number };
   readonly records: readonly {
-    readonly n: number;
-    readonly who?: readonly string[];
+    readonly who: readonly string[];
     readonly text: string;
-    readonly blocker?: string;
   }[];
   readonly inside: readonly {
-    readonly n: number;
     readonly text: string;
-    readonly people?: readonly { readonly who: string }[];
-    readonly blockers: readonly string[];
+    readonly people: readonly { readonly who: string }[];
   }[];
 };
 
@@ -96,30 +94,23 @@ type Sent = {
  * токенов — прикидка, 3 знака на токен.
  */
 export const fakeModel =
-  (calls: Call[]): Ask =>
-  async (instructions, text) => {
+  (onCall: (call: Call) => void): Ask =>
+  async (instructions, text, about) => {
     const { place, records, inside } = JSON.parse(text) as Sent;
     const all = [...records, ...inside];
     const who = [
-      ...records.flatMap((r) => r.who ?? []),
-      ...inside.flatMap((s) => (s.people ?? []).map((p) => p.who)),
+      ...records.flatMap((r) => r.who),
+      ...inside.flatMap((s) => s.people.map((p) => p.who)),
     ];
     const value = {
       text: all.map((r) => r.text.slice(0, 80)).join('; '),
       people: place.peopleLimit
         ? [...new Set(who)].map((who) => ({ who, text: 'Работал над делом' }))
         : [],
-      blockers: [
-        ...records.flatMap(({ n, blocker }) =>
-          blocker ? [{ of: [n], text: blocker }] : [],
-        ),
-        ...inside.flatMap(({ n, blockers }) =>
-          blockers.map((text) => ({ of: [n], text })),
-        ),
-      ],
     };
     const tokens = (signs: number) => Math.ceil(signs / 3);
-    calls.push({
+    onCall({
+      place: `${about.kind} ${about.name}`,
       input: tokens(instructions.length + text.length),
       cached: 0,
       output: tokens(JSON.stringify(value).length),

@@ -21,10 +21,11 @@ import {
 // Проверка устройства на выдуманных записях: `bun check.ts`.
 
 const HOUR = 3_600_000;
+const BANK = { placeId: 'pay', text: 'Банк не прислал боевые ключи' };
 const iso = (at: number) => new Date(at).toISOString().slice(0, 16);
 const { places, records } = sample;
 const calls: Call[] = [];
-const ask = fakeModel(calls);
+const ask = fakeModel((call) => calls.push(call));
 const at = (summaries: Awaited<ReturnType<typeof composeDay>>['summaries']) =>
   new Map(summaries.map((s) => [s.place.id, s]));
 
@@ -82,24 +83,40 @@ const cases: Record<string, () => unknown> = {
   },
   async 'помеха доходит до компании, снятая — нет'() {
     const { summaries } = await composeDay(places, records, ask);
-    const { blockers } = at(summaries).get('co') ?? { blockers: [] };
-    assert.deepEqual(blockers, ['Банк не прислал боевые ключи']);
+    assert.deepEqual(at(summaries).get('co')?.blockers, [BANK]);
   },
-  async 'модель забыла помеху — дописал код'() {
-    const forgetful: Ask = async () => ({
-      ok: true,
-      value: { text: 'Сделали', people: [], blockers: [] },
+  async 'две помехи одной цели доходят до компании, модели не уходят'() {
+    const sent: string[] = [];
+    const second: DayRecord = {
+      ...{
+        id: 'w5',
+        kind: 'work',
+        placeId: 'pay',
+        at: Date.UTC(2027, 0, 11, 15),
+      },
+      ...{ topic: 'Договор', text: 'Договор вычитан', blocker: 'Нет подписи' },
+    };
+    const all = [...records, second];
+    const { summaries } = await composeDay(places, all, (i, text, place) => {
+      sent.push(text);
+      return ask(i, text, place);
     });
-    const { summaries } = await composeDay(places, records, forgetful);
-    const { blockers } = at(summaries).get('co') ?? { blockers: [] };
-    assert.deepEqual(blockers, ['Банк не прислал боевые ключи']);
+    const told = at(summaries)
+      .get('co')
+      ?.blockers.map(({ text }) => text);
+    assert.deepEqual(told, [BANK.text, 'Нет подписи']);
+    assert.ok(!sent.some((text) => /Банк не прислал|Нет подписи/.test(text)));
   },
   async 'приложение рассказало само — модель в потоке не зовут'() {
     const asked: string[] = [];
-    const { summaries } = await composeDay(places, records, (i, text) => {
-      asked.push(text);
-      return ask(i, text);
-    });
+    const { summaries } = await composeDay(
+      places,
+      records,
+      (i, text, place) => {
+        asked.push(text);
+        return ask(i, text, place);
+      },
+    );
     const got = at(summaries);
     const flow = got.get('flow');
     assert.equal(flow?.made, 'app');
@@ -122,10 +139,10 @@ const cases: Record<string, () => unknown> = {
   async 'модель молчит — ждут место и всё над ним, соседи готовы'() {
     const { summaries, waiting } = await composeDay(
       ...([places, records] as const),
-      async (i, text) =>
-        text.includes('"name":"Оплата"') && text.includes('"kind":"goal"')
+      async (i, text, place) =>
+        place.id === 'pay'
           ? { ok: false, error: 'нет ответа' }
-          : ask(i, text),
+          : ask(i, text, place),
     );
     const got = at(summaries);
     assert.deepEqual(
@@ -150,14 +167,12 @@ const cases: Record<string, () => unknown> = {
     });
     const co = at(summaries).get('co');
     assert.deepEqual([co?.made, waiting.length], ['list', 0]);
-    assert.deepEqual(co?.blockers, ['Банк не прислал боевые ключи']);
+    assert.deepEqual(co?.blockers, [BANK]);
   },
-  async 'ответ не по схеме, с меткой или чужой ссылкой — не итог'() {
-    const good = { text: 'Сделали', people: [], blockers: [] };
+  async 'ответ не по схеме — не итог'() {
+    const good = { text: 'Сделали', people: [] };
     const bad = [
       ...[null, {}, { ...good, text: ' ' }, { ...good, people: 'нет' }],
-      { ...good, text: 'Ч1 починил вход' },
-      { ...good, text: 'Смотрите http://example.com' },
     ];
     const one = records.filter(({ placeId }) => placeId === 'dep');
     for (const value of bad) {
@@ -168,9 +183,9 @@ const cases: Record<string, () => unknown> = {
   },
   async 'имена и id людей модели не уходят'() {
     const sent: string[] = [];
-    await composeDay(places, records, (i, text) => {
+    await composeDay(places, records, (i, text, place) => {
       sent.push(text);
-      return ask(i, text);
+      return ask(i, text, place);
     });
     assert.ok(sent.length > 0);
     assert.ok(!sent.some((text) => /p-(ann|boris|vera)/.test(text)));
@@ -178,7 +193,7 @@ const cases: Record<string, () => unknown> = {
   'огромный день: посылка в пределе, лишнее не вошло'() {
     const place: Place = { id: 'co', kind: 'company', name: 'Большая' };
     const many = Array.from({ length: 400 }, (_, i) => ({
-      ...{ people: [], blockers: [], entered: [`r${i}`] },
+      ...{ people: [], entered: [`r${i}`] },
       text: 'слово '.repeat(300),
     }));
     const { text, taken } = sentTo(place, many);
@@ -200,6 +215,142 @@ const cases: Record<string, () => unknown> = {
       const missed = missedAt(summary, places, all).map(({ id }) => id);
       assert.deepEqual(missed, ['late']);
     }
+  },
+  async 'своя ссылка с точкой цела, чужая вырезана, метка заменена'() {
+    const link = 'https://a.kz/x';
+    const one = [
+      {
+        ...{ id: 'a', kind: 'report', placeId: 'dep' },
+        at: 1,
+        text: `Вот ${link} ${'и '.repeat(300)}`,
+      },
+    ];
+    const answer: Ask = async () => ({
+      ok: true,
+      value: {
+        text: `Ч1 сделал (${link}). См. http://b.kz/y, всё`,
+        people: [],
+      },
+    });
+    const { summaries } = await composeDay(places, one, answer);
+    const text = at(summaries).get('dep')?.text;
+    assert.equal(text, `исполнитель сделал (${link}). См. , всё`);
+  },
+  async 'строки приложения о людях выше не идут, текст — идёт'() {
+    const sent: string[] = [];
+    const named = records.map((r) =>
+      r.id === 's1'
+        ? { ...r, people: [{ personId: 'p-boris', text: 'Не сдал работу' }] }
+        : r,
+    );
+    const inDep = places.map((p) =>
+      p.id === 'flow' ? { ...p, parentId: 'dep' } : p,
+    );
+    await composeDay(inDep, named, (i, text, place) => {
+      sent.push(text);
+      return ask(i, text, place);
+    });
+    assert.ok(sent.some((text) => text.includes('Прошли урок 3')));
+    assert.ok(!sent.some((text) => text.includes('Не сдал')));
+  },
+  async 'рассказ приложения о подразделении не гасит проект под ним'() {
+    const tree: Place[] = [
+      { id: 'co', kind: 'company', name: 'Школа' },
+      { id: 'dep', kind: 'department', name: 'Набор', parentId: 'co' },
+      { id: 'dep-goal', kind: 'goal', name: 'Анкеты', parentId: 'dep' },
+      { id: 'pro', kind: 'project', name: 'Сайт', parentId: 'dep' },
+    ];
+    const at0 = { kind: 'work', at: 1, personId: 'p' };
+    const day: DayRecord[] = [
+      {
+        id: 'g',
+        kind: 'report',
+        placeId: 'dep',
+        at: 2,
+        app: 'school',
+        text: 'Набрали',
+      },
+      {
+        ...at0,
+        id: 'x',
+        placeId: 'dep-goal',
+        text: 'Анкета',
+        blocker: 'Сервер упал',
+      },
+      { ...at0, id: 'y', placeId: 'pro', text: 'Вход' },
+      { ...at0, id: 'z', placeId: 'pro', text: 'Выход' },
+    ];
+    const { summaries } = await composeDay(tree, day, ask);
+    const got = at(summaries);
+    assert.equal(got.has('dep-goal'), false);
+    assert.equal(got.get('pro')?.made, 'model');
+    const dep = got.get('dep');
+    const co = got.get('co');
+    assert.ok(dep && co);
+    assert.deepEqual(co.entered.toSorted(), ['g', 'y', 'z']);
+    const ids = (s: typeof dep) => missedAt(s, tree, day).map(({ id }) => id);
+    assert.deepEqual([ids(dep), ids(co)], [['x'], ['x']]);
+    // Помеху человека приложение не заслоняет.
+    const texts = [dep, co].map((s) => s.blockers.map(({ text }) => text));
+    assert.deepEqual(texts, [['Сервер упал'], ['Сервер упал']]);
+  },
+  async 'единственный итог ниже передаёт вверх, чем составлен'() {
+    const day = records.filter(({ placeId }) => placeId === 'dep');
+    const { summaries } = await composeDay(places, day, ask);
+    assert.equal(at(summaries).get('dep')?.made, 'model');
+    assert.equal(at(summaries).get('co')?.made, 'model');
+  },
+  async 'два общих отчёта: человек один раз'() {
+    const twice = records.flatMap((r) =>
+      r.id === 's1' ? [r, { ...r, id: 's3', text: 'Прошли урок 4' }] : [r],
+    );
+    const { summaries } = await composeDay(places, twice, ask);
+    const flow = at(summaries).get('flow');
+    assert.equal(flow?.people.length, 1);
+    assert.ok(flow?.text.includes('урок 4'));
+  },
+  async 'сразу — не больше четырёх, и итог отдают по готовности'() {
+    const many: Place[] = [
+      { id: 'co', kind: 'company', name: 'Большая' },
+      ...Array.from({ length: 10 }, (_, i) => ({
+        ...{ id: `g${i}`, kind: 'goal' as const, name: `Дело ${i}` },
+        parentId: 'co',
+      })),
+    ];
+    const day = many.slice(1).flatMap(({ id }) =>
+      ['a', 'b'].map((n) => ({
+        ...{ id: `${id}${n}`, kind: 'work', placeId: id, at: 1, text: n },
+      })),
+    );
+    let [now, most] = [0, 0];
+    const ready: string[] = [];
+    const slow: Ask = async (i, text, place) => {
+      most = Math.max(most, ++now);
+      await Bun.sleep(5);
+      now -= 1;
+      return ask(i, text, place);
+    };
+    const onReady = (s: { place: Place }) => ready.push(s.place.id);
+    await composeDay(many, day, slow, { onReady });
+    assert.deepEqual([most, ready.length, ready.at(-1)], [4, 11, 'co']);
+  },
+  'час сменили посреди сборки — начатый промежуток прежний'() {
+    const zone = 'Asia/Oral';
+    const [was, next] = [5, 19].map((hour) => ({ hour, timeZone: zone }));
+    assert.ok(was && next);
+    const upTo = momentOf('2027-01-11', 5, zone);
+    const begun = nextBoundary(upTo, was);
+    // Без записи о начатом граница уехала бы назад, внутрь собранного.
+    assert.ok(nextBoundary(upTo, next) < begun);
+    assert.equal(nextBoundary(begun, next), momentOf('2027-01-12', 19, zone));
+  },
+  'отчёт за 29-е, записанный 30-го в 00:05 Уральска, — в итоге 5:00'() {
+    const zone = 'Asia/Oral';
+    const said = momentOf('2026-12-30', 0, zone) + 5 * 60_000;
+    assert.equal(iso(said), '2026-12-29T19:05');
+    const moment = momentOfReport('2026-12-29', said, zone);
+    const to = momentOf('2026-12-30', 5, zone);
+    assert.ok(moment < to && moment >= momentOf('2026-12-29', 5, zone));
   },
 };
 
