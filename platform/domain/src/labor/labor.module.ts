@@ -13,6 +13,7 @@ import {
 } from './work/uc/get-project-work.uc';
 import { ExternalGetWorkUcDef, GetWorkUcDef } from './work/uc/get-work.uc';
 import { HideWorkUcDef } from './work/uc/hide-work.uc';
+import { ListDoneWorkUcDef } from './work/uc/list-done-work.uc';
 import { ExternalListWorkUcDef, ListWorkUcDef } from './work/uc/list-work.uc';
 import { WorkArDef } from './work/work.ar';
 // gen:defs:imports
@@ -38,6 +39,7 @@ export const LaborModuleDef = ModuleDef.define({
     GetWorkUcDef,
     GetProjectWorkUcDef,
     HideWorkUcDef,
+    ListDoneWorkUcDef,
     // gen:defs:useCases
   ],
   reactions: [

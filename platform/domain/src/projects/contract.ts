@@ -82,6 +82,8 @@ export {
   ExternalImportGoalUcDef,
   ImportGoalUcDef,
 } from './project/uc/import-goal.uc';
+/** Кто: «Отчётность». Зачем: какими делами управляет полис и как зовут их стадии. */
+export { ListDealsUcDef } from './project/uc/list-deals.uc';
 export { ListOpenProjectsUcDef } from './project/uc/list-open-projects.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: проекты компании. */
 export {

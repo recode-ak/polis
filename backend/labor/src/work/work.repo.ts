@@ -6,6 +6,11 @@ export type WorkRepo = Repository<WorkAr> & {
   findById(uuid: string): Promise<WorkAr | undefined>;
   /** Записи проекта, чья работа кончилась в промежутке; новые сверху. */
   findByProject(projectId: string, period: Period): Promise<WorkAr[]>;
+  /** Записи этих проектов, чья работа кончилась в промежутке; порядок любой. */
+  findByProjects(
+    projectIds: readonly string[],
+    period: Period,
+  ): Promise<WorkAr[]>;
   /** Записи проекта, чьё время касается промежутка; новые сверху. */
   findTouching(projectId: string, period: Period): Promise<WorkAr[]>;
   /** Записи этих людей в других проектах, чьё время касается промежутка. */
