@@ -72,6 +72,44 @@ describe('CollectDaySummariesJob — день', () => {
     expect(stand.of(COMPANY)[0]?.standing).toBeUndefined();
   });
 
+  it('счёт — вложенных целей, есть они — не стадий; сделанное без приёмки — отдельно', async () => {
+    const goals = { submitted: 1, started: 0, total: 4, stopped: 2 };
+    const counts = [
+      { ...goals, accepted: 1, done: 2 },
+      { ...goals, accepted: 2, done: 0 },
+    ];
+    for (const [at, count] of counts.entries()) {
+      const deal = stand.deals.find(({ projectId }) => projectId === PAY);
+      Object.assign(deal ?? {}, {
+        ...{ goals: count, stageCount: { accepted: 5, total: 5 } },
+      });
+      stand.work(`чек ${at}`, PAY, DAWN + at * DAY);
+      await collect(END + at * DAY);
+    }
+    expect(stand.of(PAY).map(({ standing }) => standing)).toEqual([
+      { accepted: 1, done: 2, total: 4 },
+      { accepted: 2, total: 4 },
+    ]);
+  });
+
+  it('О40: три уровня целей — запись нижней во всех над ней, соседней нет', async () => {
+    const [leaf, other] = [testUuid('leaf'), testUuid('other')];
+    for (const [projectId, goalId] of [
+      [leaf, REFUND],
+      [other, PAY],
+    ] as const) {
+      stand.deals.push({
+        ...{ projectId, goalId, name: projectId, polisId: SITE, stages: [] },
+      });
+    }
+    stand.work('бланк', leaf, DAWN + HOUR);
+    await collect();
+    for (const place of [leaf, REFUND, PAY, SITE, COMPANY]) {
+      expect(ids(stand.of(place)[0])).toEqual(uuids('бланк'));
+    }
+    expect(stand.of(other)).toEqual([]);
+  });
+
   it('О41: пустой день — итога нет, собрано дальше; второй прогон ничего не пишет', async () => {
     expect((await collect()).processed).toBeGreaterThan(0);
     expect([stand.repo.saved.length, stand.upTo()]).toEqual([0, END]);

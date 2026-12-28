@@ -72,7 +72,10 @@ export const DaySummaryState = v.strictObject({
     v.optional(
       v.strictObject({
         due: v.optional(F.day('Срок, ГГГГ-ММ-ДД')),
-        accepted: v.optional(F.int('Сколько принято')),
+        accepted: v.optional(F.int('Сколько принял человек')),
+        done: v.optional(
+          F.int('Сколько выполнило приложение, без приёмки; нет — ни одной'),
+        ),
         total: v.optional(F.int('Сколько всего, без остановленных')),
       }),
     ),

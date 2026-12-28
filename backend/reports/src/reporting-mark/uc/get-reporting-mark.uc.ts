@@ -49,8 +49,11 @@ export class GetReportingMarkUc extends UseCaseFromDef<
     const { polisId } = place.value;
     const polises = await this.call(ListPolisesUcDef, {}, caller, trace);
     if (!polises.ok) return polises;
-    const line = lineUp(polisId, polises.value);
-    if (line.length === 0) return PolisErrors.NOT_FOUND.err({ polisId });
+    const above = lineUp(polisId, polises.value);
+    if (above.length === 0) return PolisErrors.NOT_FOUND.err({ polisId });
+    // Внешняя цель могла стать полисом внутри этого, а вложенная — остаться.
+    const inside = polises.value.filter(({ parentId }) => parentId === polisId);
+    const line = [...above, ...inside];
     const polisIds = line.map((polis) => polis.polisId);
     const deals = await this.call(ListDealsUcDef, { polisIds }, caller, trace);
     if (!deals.ok) return deals;

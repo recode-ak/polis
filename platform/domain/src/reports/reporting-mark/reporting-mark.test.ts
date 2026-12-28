@@ -89,6 +89,26 @@ describe('NearestMark', () => {
     expect(marks.of({ polisId: FLOW })?.at).toEqual({ polisId: CO });
   });
 
+  it('три уровня: метка верхней цели — и на самой нижней; верхняя стала проектом — метка его', () => {
+    const [leaf, own] = [testUuid('leaf'), testUuid('own')];
+    const place = { polisId: SITE, goalId: leaf };
+    const all = [...deals, { ...place, projectId: leaf, goalId: REFUND }];
+    const marked = [record(PAY), record(SITE, 'sensitive')];
+    expect(new NearestMark(polises, all, marked).of(place)?.at).toEqual(pay);
+    // Вложенная осталась, где стояла, а внешняя над ней — уже полис.
+    const became = all.map((deal) =>
+      deal.projectId === PAY
+        ? { projectId: PAY, polisId: own, ownPolisId: own }
+        : deal,
+    );
+    const grown = [...polises, { polisId: own, parentId: SITE }];
+    const moved = (...marks: ReportingMarkAr[]) =>
+      new NearestMark(grown, became, marks).of(place)?.at;
+    expect(moved(...marked)).toEqual({ polisId: own });
+    expect(moved(record(own), record(SITE))).toEqual({ polisId: own });
+    expect(moved(record(SITE))).toEqual({ polisId: SITE });
+  });
+
   it('О85: цель стала проектом — её метка на полисе; сняли с полиса — снята', () => {
     const goal = record(SITE_DEAL);
     const [polis, deal] = [

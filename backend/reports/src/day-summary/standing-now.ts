@@ -58,9 +58,21 @@ export async function standingNow(
       inside.set(one.polisId, one);
     }
   }
-  const polisIds = [...inside.keys()];
-  const deals = await ask(ListDealsUcDef, { polisIds });
+  let deals = await ask(ListDealsUcDef, { polisIds: [...inside.keys()] });
   if (!deals.ok) return deals;
+  // Цель стала проектом, а вложенные в неё остались в полисе над ним.
+  const left = deals.value
+    .filter(({ goals }) => goals)
+    .flatMap(({ ownPolisId }) => inside.get(ownPolisId ?? '')?.parentId ?? []);
+  const above = polises.filter(
+    ({ polisId }) => left.includes(polisId) && !inside.has(polisId),
+  );
+  if (above.length > 0) {
+    for (const polis of above) inside.set(polis.polisId, polis);
+    deals = await ask(ListDealsUcDef, { polisIds: [...inside.keys()] });
+    if (!deals.ok) return deals;
+  }
+  const polisIds = [...inside.keys()];
   // Первым — тот, над кем здесь никого: остальные места знают, что над ними.
   const topFirst = [...inside.values()].toSorted(
     (a, b) =>
