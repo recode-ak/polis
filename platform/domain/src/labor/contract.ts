@@ -19,6 +19,8 @@ export {
 } from './work/uc/get-work.uc';
 /** Кто: транспорт, процесс `work-record`. Зачем: скрыть свою запись. */
 export { HideWorkUcDef } from './work/uc/hide-work.uc';
+/** Кто: «Отчётность». Зачем: сделанное по делам за промежуток, со словами. */
+export { ListDoneWorkUcDef } from './work/uc/list-done-work.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: показать записи проекта или темы. */
 export {
   ExternalListWorkUcDef,

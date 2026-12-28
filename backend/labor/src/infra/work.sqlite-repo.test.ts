@@ -65,6 +65,24 @@ describe.each([
     expect(await repo.findLast(testUuid('нет'))).toBeUndefined();
   });
 
+  it('findByProjects: названные дела, начало входит, конец — нет; назвали дважды — запись одна; ни одного — пусто', async () => {
+    const repo: WorkRepo = make();
+    const [other, alien] = [testUuid('other'), testUuid('alien')];
+    await repo.save(create('a', T0));
+    await repo.save(create('b', T0 + 9, { projectId: other }));
+    await repo.save(create('c', T0 + 5, { projectId: alien }));
+    await repo.save(create('d', T0 + 10));
+    await repo.save(create('e', T0 - 1));
+    const period = { from: T0, to: T0 + 10 };
+    const ask = async (projectIds: string[]) =>
+      (await repo.findByProjects(projectIds, period)).map(({ uuid }) => uuid);
+    expect(new Set(await ask([PROJECT, other]))).toEqual(
+      new Set([testUuid('a'), testUuid('b')]),
+    );
+    expect(await ask([PROJECT, PROJECT])).toEqual([testUuid('a')]);
+    expect(await ask([])).toEqual([]);
+  });
+
   it('время касается промежутка: и час человека, что длиннее хода; свои и чужие — порознь', async () => {
     const repo: WorkRepo = make();
     const oleg = { personId: testUuid('oleg') };

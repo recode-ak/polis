@@ -9,7 +9,8 @@ import {
 } from 'dmg-core/testing';
 import { person } from 'open-users/connect';
 import { consumer } from './consumer.fixture';
-import { LiveService } from './live-service.fixture';
+import { project } from './index';
+import { LiveService, TOLD } from './live-service.fixture';
 import type { ListReportsUcDef } from './reports';
 
 // Отчётность глазами приложений: по сети и в памяти — одно и то же. Правила
@@ -207,5 +208,117 @@ describe.each([
     const zone = { polisId: FLOW, timeZone: 'Asia/Uralsk' };
     expectErr(await ask(zone), 'INPUT_VALIDATION');
     expectErr(await ask({ goalId: testUuid('no') }), 'PROJECT_NOT_FOUND');
+  });
+});
+
+describe('отчётность: работа с агентом', () => {
+  const MINUTE = 60_000;
+  const SITE = 'Сайт';
+  /** Позже начала стадии: раньше её — работа «без стадии». */
+  const start = TEST_NOW + MINUTE;
+  const place = { polisId: testUuid('school'), name: 'Школа' };
+
+  /** Цель «Сайт» со стадией и работа Веры по ней — приёмом сессии. */
+  const recorded = async () => {
+    const people = [anna, vera].map(({ personId: uuid, name }, at) =>
+      person({ uuid, name, telegramId: 1 + at }),
+    );
+    service = new LiveService(dir().path, { people });
+    const live = service.act.bind(service);
+    const school = { name: place.name, leaderId: ANNA, basis: 'Пример' };
+    const made = await live(ANNA, 'registerPolis', school);
+    const { polisId } = made as { polisId: string };
+    const member = { polisId, personId: VERA, voice: false, basis: 'Набор' };
+    await live(ANNA, 'acceptMember', member);
+    const plan = { projectId: GOAL, polisId, name: SITE, result: 'Работает' };
+    const goal = { ...plan, managerId: ANNA };
+    await live(ANNA, 'createProject', goal, 'projects');
+    const stage = { name: 'Форма', result: 'Готово', check: 'Посмотреть' };
+    const first = { projectId: GOAL, stage: 1 };
+    const add = { projectId: GOAL, ...stage };
+    await live(ANNA, 'addStage', add, 'projects');
+    await live(ANNA, 'startStage', first, 'projects');
+
+    const row = (minute: number, fields: object) =>
+      `${JSON.stringify({
+        ...{ uuid: `строка-${minute}`, cwd: '/w/site' },
+        timestamp: new Date(start + minute * MINUTE).toISOString(),
+        ...fields,
+      })}\n`;
+    const human = { type: 'user', origin: { kind: 'human' } };
+    const input = { file_path: '/w/site/a.ts' };
+    const content = [{ type: 'tool_use', name: 'Edit', input }];
+    const text = [
+      row(0, { ...human, message: { content: 'сделай форму' } }),
+      row(10, { type: 'assistant', message: { content } }),
+      row(11, { ...human, message: { content: 'спасибо' } }),
+    ].join('');
+    const part = {
+      ...{ agent: 'claude-code', session: 's-1', file: 's-1.jsonl' },
+      ...{ from: 0, text },
+      projects: [{ dir: '/w/site', project: `${place.name}/${SITE}` }],
+    };
+    await live(VERA, 'acceptSessionPart', part, 'artifacts');
+    service.setNow(TEST_NOW + 60 * MINUTE);
+    await service.recordWork();
+    const app = consumer({ url: service.url, app: SCHOOL });
+    return { app, polisId, service };
+  };
+  const endedAt = start + 10 * MINUTE;
+  const { phrase, ...about } = TOLD;
+  const stage = { stage: 1, name: 'Форма' };
+  const entry = {
+    ...{ kind: 'work', id: expect.any(String), at: endedAt },
+    ...{ day: new Date(endedAt).toISOString().slice(0, 10), person: vera },
+    goal: { projectId: GOAL, name: SITE },
+  };
+
+  it('по сети: запись целиком, по цели и по полису; скрыли — слов нет, след остался', async () => {
+    const { app, polisId, service } = await recorded();
+    const polis = { ...place, polisId };
+    const [found, ...rest] = await read(app, { goalId: GOAL });
+    expect(rest).toEqual([]);
+    expect(found).toEqual({
+      ...{ ...entry, polis },
+      ...{ work: { recordedAt: at, ...about, stage } },
+      words: { text: phrase, at },
+    });
+    expect(found?.work?.recordedAt).toBeGreaterThan(endedAt);
+    expect(await read(app, { polisId })).toEqual([found as Entry]);
+
+    const hide = { workId: found?.id as string };
+    await service.act(VERA, 'hideWork', hide, 'labor');
+    expect(await read(app, { goalId: GOAL })).toEqual([
+      {
+        ...{ ...entry, polis, erasedAt: at },
+        work: { recordedAt: found?.work?.recordedAt, stage },
+      } as Entry,
+    ]);
+  });
+
+  it('в памяти: запись примера — та же', async () => {
+    const { polisId } = place;
+    const id = testUuid('work');
+    const site = project({
+      ...{ projectId: GOAL, polisId, name: SITE, result: 'Работает' },
+      manager: ANNA,
+      stages: [
+        {
+          ...{ name: 'Форма', result: 'Готово', check: 'Посмотреть' },
+          state: 'started',
+        },
+      ],
+      work: [
+        { workId: id, person: VERA, at: start, minutes: 10, ...TOLD, stage: 1 },
+      ],
+    });
+    const app = consumer({ companies, projects: [site], app: SCHOOL });
+    const known = {
+      ...{ ...entry, id, polis: place },
+      ...{ work: { recordedAt: at, ...about, stage } },
+      words: { text: phrase, at },
+    };
+    expect(await read(app, { goalId: GOAL })).toEqual([known]);
+    expect(await read(app, { polisId })).toEqual([known]);
   });
 });

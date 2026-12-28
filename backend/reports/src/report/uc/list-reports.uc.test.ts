@@ -17,6 +17,7 @@ import {
   T1,
   TASK,
   VERA,
+  WORK,
 } from './report-uc.fixture';
 
 // Выборку поручений держит `listDoneTasks`; здесь — день, порядок и что видно.
@@ -252,13 +253,36 @@ describe('ListReportsUc: порядок и место', () => {
     stand.seed({ goalId: GOAL });
     expect(await read()).toMatchObject([{ goal, polis }]);
     const asked = stand.projects.received.map(({ def }) => def.name);
-    expect(asked).toEqual(['listDoneTasks', 'listProjects']);
+    expect(asked).toEqual(['listDoneTasks', 'listDeals']);
   });
 
-  it('имя переданной цели есть, и когда задач в ней нет', async () => {
+  it('имя переданной цели есть, и когда задач в ней нет; спрошено одним вопросом', async () => {
     stand.goal = { polisId: NEXT_POLIS };
+    const other = { projectId: testUuid('other'), name: 'Сайт' };
+    stand.deals.push({ ...other, polisId: NEXT_POLIS, stages: [] });
     stand.seed({ goalId: GOAL });
-    expect(await read()).toMatchObject([{ goal, polis }]);
+    stand.seed({ uuid: testUuid('two'), goalId: other.projectId, at: T1 });
+    expect(await read()).toMatchObject([
+      { goal, polis },
+      { goal: other, polis },
+    ]);
+    const asked = stand.projects.received.map(({ def }) => def.name);
+    expect(asked).toEqual(['listDoneTasks', 'listDeals', 'listDeals']);
+  });
+
+  it('записей много — полис спрошен один раз, ушедшее дело названо один раз', async () => {
+    stand.goal = { polisId: NEXT_POLIS };
+    for (const uuid of [REPORT, testUuid('two')]) {
+      stand.seed({ uuid, goalId: GOAL });
+    }
+    expect(await read()).toMatchObject([
+      { goal, polis },
+      { goal, polis },
+    ]);
+    expect(stand.polis.received).toHaveLength(1);
+    expect(stand.projects.received.at(-1)?.input).toEqual({
+      projectIds: [GOAL],
+    });
   });
 
   it('дело со своим полисом прежние записи отдаёт', async () => {
@@ -275,6 +299,127 @@ describe('ListReportsUc: порядок и место', () => {
     const [report, task] = await read();
     expect(report?.person).toEqual(person);
     expect([task?.person, task?.by]).toEqual([person, person]);
+  });
+});
+
+describe('ListReportsUc: запись «Труда»', () => {
+  const stage = { stage: 2, name: 'Вёрстка' };
+
+  it('кто работал, дело, стадия, тема, помеха и слова; by, app и task нет', async () => {
+    stand.stages = [{ stage: 1, name: 'Замысел' }, stage];
+    const text = { topic: 'Макет', phrase: 'Готов', blocker: 'Нет ключа' };
+    stand.work(T0, { stage: 2, recordedAt: T1, text });
+    const entry = {
+      ...{ kind: 'work', id: WORK, day: '2027-01-11', at: T0 },
+      ...{ person: vera, polis, goal },
+      work: { recordedAt: T1, topic: 'Макет', blocker: 'Нет ключа', stage },
+      words: { text: 'Готов', at: T1 },
+    };
+    expect(await read()).toEqual([entry]);
+    expect(await read({ goalId: GOAL })).toEqual([entry]);
+  });
+
+  it('помехи и стадии не было — полей нет', async () => {
+    stand.work(T0);
+    const [entry] = await read();
+    const recordedAt = T0 + 60_000;
+    expect(entry?.work).toEqual({ recordedAt, topic: 'Макет' });
+  });
+
+  it.each([{ goalId: GOAL }, { polisId: POLIS }])(
+    'О19: 21:30 UTC 27-го — в Уральске 28-е, по UTC 27-е; ровно в одном дне, %o',
+    async (place) => {
+      stand.work(Date.UTC(2026, 11, 27, 21, 30));
+      const on = async (day: string, timeZone: string) =>
+        (await read({ ...place, from: day, to: day, timeZone })).map(
+          (entry) => entry.day,
+        );
+      expect(await on('2026-12-27', 'Asia/Oral')).toEqual([]);
+      expect(await on('2026-12-28', 'Asia/Oral')).toEqual(['2026-12-28']);
+      expect(await on('2026-12-27', 'UTC')).toEqual(['2026-12-27']);
+      expect(await on('2026-12-28', 'UTC')).toEqual([]);
+    },
+  );
+
+  it('О20: скрытая — без слов, темы и помехи; есть erasedAt, recordedAt и стадия', async () => {
+    stand.stages = [stage];
+    stand.work(T0, {
+      ...{ stage: 2, recordedAt: T1, text: undefined, hiddenAt: T1 + 5 },
+    });
+    expect(await read()).toEqual([
+      {
+        ...{ kind: 'work', id: WORK, day: '2027-01-11', at: T0 },
+        ...{ person: vera, polis, goal, erasedAt: T1 + 5 },
+        work: { recordedAt: T1, stage },
+      } as never,
+    ]);
+  });
+
+  it('О30: кончилась до полуночи, записана после — день конца, recordedAt позже', async () => {
+    // Полночь в Уральске — 19:00 UTC.
+    const [endedAt, recordedAt] = [18, 20].map((hour) =>
+      Date.UTC(2027, 0, 11, hour, 30),
+    ) as [number, number];
+    stand.work(endedAt, { recordedAt });
+    const [entry] = await read();
+    expect(entry).toMatchObject({ day: '2027-01-11', at: endedAt });
+    expect(entry?.work?.recordedAt).toBe(recordedAt);
+    expect(entry?.words?.at).toBe(recordedAt);
+  });
+
+  it('О31: отчёт, поручение и работа одного дня — по at', async () => {
+    const day = '2027-01-11';
+    stand.work(T0 + 2, { workId: testUuid('late') });
+    stand.done(T0 + 1);
+    stand.work(T0 - 1);
+    stand.seed({ day, at: T0 });
+    expect(await ids()).toEqual([WORK, REPORT, TASK, testUuid('late')]);
+  });
+
+  it('О22, О33: цель передана — работа у нового полиса, отчёт у прежнего; по цели всё', async () => {
+    stand.goal = { polisId: NEXT_POLIS };
+    stand.seed({ goalId: GOAL });
+    stand.work(T0);
+    const next = { polisId: NEXT_POLIS, name: 'Другая группа' };
+    expect(await ids()).toEqual([REPORT]);
+    expect(await read({ polisId: NEXT_POLIS })).toMatchObject([
+      { id: WORK, polis: next, goal },
+    ]);
+    expect(await read({ goalId: GOAL })).toMatchObject([
+      { id: REPORT, polis },
+      { id: WORK, polis: next },
+    ]);
+  });
+
+  it('О23, О28: работа всех дел полиса, каждая при своём деле и своей стадии', async () => {
+    const past = { projectId: testUuid('past'), name: 'Диплом прежде' };
+    const planned = { stage: 2, name: 'Прежняя' };
+    stand.stages = [stage];
+    stand.deals.push({ ...past, polisId: POLIS, stages: [planned] });
+    stand.work(T0, { stage: 2 });
+    const { projectId } = past;
+    stand.work(T1, { workId: testUuid('old'), projectId, stage: 2 });
+    expect(await read()).toMatchObject([
+      { id: WORK, goal, work: { stage } },
+      { id: testUuid('old'), goal: past, work: { stage: planned } },
+    ]);
+  });
+
+  it('дел у полиса нет — «Труд» не спрашивают', async () => {
+    stand.goal = { polisId: NEXT_POLIS };
+    expect(await read()).toEqual([]);
+    expect(stand.labor.received).toEqual([]);
+  });
+
+  it('О34: сервис людей молчит — запись есть, person без имени', async () => {
+    stand.work(T0);
+    stand.silence();
+    const [entry] = await read();
+    expect(entry).toMatchObject({
+      id: WORK,
+      words: { text: 'Макет открывается' },
+    });
+    expect(entry?.person).toEqual({ personId: VERA });
   });
 });
 

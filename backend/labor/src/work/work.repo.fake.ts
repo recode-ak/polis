@@ -22,6 +22,13 @@ export class WorkRepoFake
       .filter(({ endedAt }) => endedAt >= from && endedAt < to)
       .toSorted((a, b) => b.endedAt - a.endedAt);
 
+  findByProjects = async (projectIds: readonly string[], period: Period) => {
+    const found = [...new Set(projectIds)].map((projectId) =>
+      this.findByProject(projectId, period),
+    );
+    return (await Promise.all(found)).flat();
+  };
+
   findTouching = async (projectId: string, period: Period) =>
     (await this.findByProject(projectId, {})).filter((work) =>
       touches(work, period),

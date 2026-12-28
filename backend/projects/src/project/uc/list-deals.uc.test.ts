@@ -1,0 +1,110 @@
+import { beforeEach, describe, expect, it } from 'bun:test';
+import { type Caller, type Identified, SystemCaller } from 'dmg-core';
+import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
+import { ListDealsUc } from './list-deals.uc';
+import {
+  as,
+  LEADER,
+  POLIS,
+  PROJECT,
+  ProjectUcStand,
+  T0,
+  TEAM,
+  VERA,
+} from './project-uc.fixture';
+
+const OTHER = testUuid('other-project');
+const NEXT = testUuid('next-polis');
+const system = new SystemCaller<Identified>({
+  ...{ module: 'reports', kind: 'useCase', name: 'listReports' },
+});
+
+let stand: ProjectUcStand;
+beforeEach(() => {
+  stand = new ProjectUcStand();
+});
+const ask = (input: object, caller: Caller<Identified> = system) =>
+  new ListDealsUc(stand.deps, stand.module).handle(
+    input as never,
+    caller,
+    TEST_TRACE,
+  );
+const ids = async (input: object) =>
+  expectOk(await ask(input))
+    .map(({ projectId }) => projectId)
+    .toSorted();
+
+describe('ListDealsUc', () => {
+  it('цель: имя, где стоит, стадии по плану; по полису и по себе — одно и то же', async () => {
+    stand.seed('started');
+    const deal = {
+      ...{ projectId: PROJECT, name: 'open-polis', polisId: POLIS },
+      stages: [{ stage: 1, name: 'Замысел' }],
+    };
+    expect(expectOk(await ask({ polisId: POLIS }))).toEqual([deal]);
+    expect(expectOk(await ask({ projectIds: [PROJECT] }))).toEqual([deal]);
+  });
+
+  it('О29: стадию убрали — она последней, с именем', async () => {
+    stand.seed();
+    const next = { name: 'Показ', result: 'Есть', check: 'Открыть' };
+    stand.given(
+      (project) => project.addStage(next, VERA, T0),
+      (project) =>
+        project.removeStage({ stage: 1, reason: 'лишняя' }, VERA, T0),
+    );
+    const [deal] = expectOk(await ask({ polisId: POLIS }));
+    expect(deal?.stages).toEqual([
+      { stage: 2, name: 'Показ' },
+      { stage: 1, name: 'Замысел' },
+    ]);
+  });
+
+  it('О29: стадию переименовали — номер прежний, имя нынешнее', async () => {
+    const news = { stage: 1, name: 'Рамка' };
+    stand.seed('started');
+    stand.given((project) => project.changeStage(news, VERA, T0));
+    const [deal] = expectOk(await ask({ projectIds: [PROJECT] }));
+    expect(deal?.stages).toEqual([news]);
+  });
+
+  it('О23: у дела свой полис — оно его, а у того, где стоит, нет', async () => {
+    stand.seed('next', { ownPolisId: TEAM });
+    expect(await ids({ polisId: POLIS })).toEqual([]);
+    expect(expectOk(await ask({ polisId: TEAM }))).toMatchObject([
+      { projectId: PROJECT, polisId: TEAM },
+    ]);
+    expect(expectOk(await ask({ projectIds: [PROJECT] }))).toMatchObject([
+      { polisId: TEAM },
+    ]);
+  });
+
+  it('О28: полис менял вид и вернулся — оба дела его, и закрытое', async () => {
+    const own = { polisId: POLIS, ownPolisId: TEAM };
+    stand.seedOther(own, (project) =>
+      project.become('department', 'без срока', LEADER, T0),
+    );
+    stand.seed('next', { ownPolisId: TEAM });
+    expect(await ids({ polisId: TEAM })).toEqual([PROJECT, OTHER].toSorted());
+  });
+
+  it('закрытые входят, чужие — нет', async () => {
+    stand.seedOther({}, (p) => p.stop('передумали', LEADER, T0));
+    stand.seedOther({ uuid: testUuid('alien'), polisId: NEXT });
+    expect(await ids({ polisId: POLIS })).toEqual([OTHER]);
+  });
+
+  it('незнакомых просто нет', async () => {
+    stand.seed();
+    expect(await ids({ polisId: testUuid('no') })).toEqual([]);
+    const projectIds = [PROJECT, testUuid('no')];
+    expect(await ids({ projectIds })).toEqual([PROJECT]);
+  });
+
+  it('названо одно из двух, и не человеком', async () => {
+    expectErr(await ask({}), 'INPUT_VALIDATION');
+    const both = { polisId: POLIS, projectIds: [PROJECT] };
+    expectErr(await ask(both), 'INPUT_VALIDATION');
+    expectErr(await ask({ polisId: POLIS }, as(LEADER)), 'UNAUTHORIZED');
+  });
+});

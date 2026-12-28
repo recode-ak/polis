@@ -5,6 +5,7 @@ import { RecordWorkJob } from './work/job/record-work.job';
 import { GetProjectWorkUc } from './work/uc/get-project-work.uc';
 import { GetWorkUc } from './work/uc/get-work.uc';
 import { HideWorkUc } from './work/uc/hide-work.uc';
+import { ListDoneWorkUc } from './work/uc/list-done-work.uc';
 import { ListWorkUc } from './work/uc/list-work.uc';
 import type { WorkRepo } from './work/work.repo';
 // gen:defs:imports
@@ -22,6 +23,7 @@ export const laborMap = {
     getWork: GetWorkUc,
     getProjectWork: GetProjectWorkUc,
     hideWork: HideWorkUc,
+    listDoneWork: ListDoneWorkUc,
     // gen:defs:useCases
   },
   reactions: {

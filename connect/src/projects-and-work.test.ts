@@ -75,13 +75,18 @@ describe('open-polis/projects, /labor, /reports и /history — договоры
       def: ProjectsModuleDef,
       inner: InnerProjectsDef,
       needs: ['polis'],
-      closed: ['transferProject', 'listOpenProjects', 'listDoneTasks'],
+      closed: [
+        'transferProject',
+        'listOpenProjects',
+        'listDeals',
+        'listDoneTasks',
+      ],
     },
     {
       def: LaborModuleDef,
       inner: InnerLaborDef,
       needs: ['polis', 'projects'],
-      closed: ['hideWork'],
+      closed: ['hideWork', 'listDoneWork'],
     },
     {
       def: ReportsModuleDef,

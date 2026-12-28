@@ -59,6 +59,7 @@ import {
   ExternalImportGoalUcDef,
   ImportGoalUcDef,
 } from './project/uc/import-goal.uc';
+import { ListDealsUcDef } from './project/uc/list-deals.uc';
 import { ListOpenProjectsUcDef } from './project/uc/list-open-projects.uc';
 import {
   ExternalListProjectsUcDef,
@@ -207,6 +208,7 @@ export const ProjectsModuleDef = ModuleDef.define({
     ListProjectsUcDef,
     GetProjectUcDef,
     ListOpenProjectsUcDef,
+    ListDealsUcDef,
     CreateTaskUcDef,
     MoveTaskUcDef,
     ChangeTaskUcDef,

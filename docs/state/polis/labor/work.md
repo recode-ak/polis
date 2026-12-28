@@ -10,7 +10,7 @@
 
 ## Связи
 
-- ← Работает с агрегатом: [Что сделано по проекту](getProjectWork.md), [Запись работы](getWork.md), [Скрыть запись](hideWork.md), [Записи работы проекта](listWork.md), [Записать работу](index.md#recordWork)
+- ← Работает с агрегатом: [Что сделано по проекту](getProjectWork.md), [Запись работы](getWork.md), [Скрыть запись](hideWork.md), [Сделанная работа](listDoneWork.md), [Записи работы проекта](listWork.md), [Записать работу](index.md#recordWork)
 
 ## Состав
 

@@ -1,18 +1,26 @@
-import type { ListDoneTasksUcDef } from '@polis/domain/projects/contract';
+import type { ListDoneWorkUcDef } from '@polis/domain/labor/contract';
+import type {
+  ListDealsUcDef,
+  ListDoneTasksUcDef,
+} from '@polis/domain/projects/contract';
 import type { ReportAr, ReportEntry } from '@polis/domain/reports';
 import type { PeopleNames } from '@polis/kernel';
 import type { OutputOf } from 'dmg-core';
 
 type DoneTask = OutputOf<typeof ListDoneTasksUcDef>[number];
+type DoneWork = OutputOf<typeof ListDoneWorkUcDef>[number];
+/** Дело: имя, управляющий полис и стадии. */
+export type Deal = OutputOf<typeof ListDealsUcDef>[number];
 type Report = ReturnType<ReportAr['details']>;
 type Words = NonNullable<Report['words']>;
 type Edition = Omit<Words, 'previous'>;
 
 /** Запись, пока люди, полис и цель — идентификаторами. */
 export type BareEntry = Omit<Report, 'reportId'> & {
-  readonly kind: 'report' | 'task';
+  readonly kind: 'report' | 'task' | 'work';
   readonly id: string;
   readonly task?: { readonly text: string };
+  readonly work?: ReportEntry['work'];
 };
 
 /** Имена полисов и целей, по id. */
@@ -31,6 +39,27 @@ export function entryOfTask(task: DoneTask, day: string): BareEntry {
     ...{ kind: 'task', id: taskId, polisId, goalId: goal?.projectId },
     ...{ day, at, personId: assigneeId, by, app: undefined },
     ...{ task: { text }, words, erasedAt: wordsErasedAt },
+  };
+}
+
+/**
+ * `day` — день конца работы в поясе спросившего. Полиса запись не хранит: он —
+ * управляющий делом сейчас.
+ */
+export function entryOfWork(
+  done: DoneWork,
+  deal: Deal,
+  day: string,
+): BareEntry {
+  const { workId, personId, endedAt, recordedAt, text, hiddenAt } = done;
+  const { projectId, polisId } = deal;
+  const stage = deal.stages.find(({ stage }) => stage === done.stage);
+  return {
+    ...{ kind: 'work', id: workId, polisId, goalId: projectId },
+    ...{ day, at: endedAt, personId, by: undefined, app: undefined },
+    work: { recordedAt, topic: text?.topic, blocker: text?.blocker, stage },
+    words: text && { text: text.phrase, at: recordedAt },
+    erasedAt: hiddenAt,
   };
 }
 
