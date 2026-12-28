@@ -29,7 +29,7 @@ open-polis хранит компании, которые живут по при�
 | «Труд», `open-polis/labor` | `getProjectWork` | `{ projectId, from?, to? }` | сводка за промежуток: сделанное по темам и что мешает, время людей и агентов, кто работал, идёт ли сейчас |
 | | `listWork` | `{ projectId, from?, to?, topic? }` | записи работы, новые сверху |
 | | `getWork` | `{ workId }` | запись целиком: подробности и время |
-| «Отчётность», `open-polis/reports` | `listReports` | `{ goalId }` или `{ polisId }`; `from, to, timeZone` | [что сделано за дни](./connect-reports.md#прочесть): отчёты и поручения, закрытые выполненными, одним списком — `entries` |
+| «Отчётность», `open-polis/reports` | `listReports` | `{ goalId }` или `{ polisId }`; `from, to, timeZone` | [что сделано за дни](./connect-reports.md#прочесть): отчёты, поручения, закрытые выполненными, и работа с агентом одним списком — `entries` |
 | «История», `open-polis/history` | `getHistory` | `{ objectId, personId?, since? }` | записи компании, проекта или задачи по порядку: что, когда, о ком, кто записал, что было раньше и какими словами |
 | «Приложения», `open-polis/apps` | `listApps` | `{}` | `apps`: какие приложения знает polis — `name` для кода, `label` для людей |
 
