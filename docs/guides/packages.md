@@ -15,14 +15,21 @@
 
 Отправленный тег не двигается: сломался — новая версия. Состав пакета — `files` корневого `package.json`; новый модуль — ещё и вход в `exports`.
 
-## Подъём пакета платформы
+## Подъём пакета из git
+
+Версия каждого пакета — `dmg-core`, `dmg-ui`, `open-users` — одна строка корневого `package.json`:
+
+| Пакет | В корне | Почему там |
+|---|---|---|
+| `dmg-core`, `dmg-ui` | тег в `devDependencies`, диапазон в `peerDependencies` | копия общая с приложением: в `dependencies` у него встало бы второе ядро, а наш гейт остался бы зелёным |
+| `open-users` | тег в `dependencies` | у приложения может стоять другая версия |
+
+У частей (`platform/*`, `backend/*`, `runners/*`, `connect`) — `"peerDependencies": { "<пакет>": "*" }`: при подъёме их не трогают.
 
 1. `CHANGELOG.md` пакета — от новой версии до своей; у «Ломает» — «Что сломано» и «Подъём» решения (`bunx dmg-core docs show D-<n>`).
-2. Новый тег — в корневом `package.json`: зависимость и `overrides`.
-3. `bun install`, `bun run docs:gen`, `bun run check`; `package.json` и `bun.lock` — одним коммитом.
+2. Поправь тег в этой строке, затем `bun install`. Не `bun add`: он допишет вторую строку.
+3. Нижняя граница в `peerDependencies` — наименьшая версия, на которой пакет работает. Поднимай, только когда взял новое, вместе с [гайдом](./connect.md#установка) и `CHANGELOG.md`; проверяет её [проба установки](#выпуск-пакета-open-polis) на этой версии.
+4. `bun run docs:gen`, `bun run check`; `package.json`, `bun.lock` и состояние — одним коммитом.
 
-В `package.json` пакетов (`platform/*`, `backend/*`, `runners/*`, `connect`) стоит диапазон `^0.28.0`, а версию для всех задаёт `overrides` корня: при подъёме их не трогают. `gen module` пишет в новый пакет адрес из корня вместе с тегом — замени его на диапазон, как у соседей.
-
-## Подъём `open-users`
-
-Тег стоит в шести `package.json` — корень, `platform/domain`, `runners/assembly`, `runners/cli`, `runners/service`, `connect`: меняй во всех сразу, `overrides` для него нет. Сначала `CHANGELOG.md` пакета, затем `bun install`, `bun run docs:gen`, `bun run check`; `package.json`, `bun.lock` и состояние — одним коммитом.
+- **`overrides` и `catalog:` не заводи:** первый держит прежнюю версию, когда тег уже поднят, второй не разрешится у приложения.
+- **`gen module`** пишет в новую часть адрес `dmg-core` вместе с тегом — перенеси в `"peerDependencies": { "dmg-core": "*" }`.
