@@ -1,3 +1,4 @@
+import { ExternalListPolisesUcDef } from '@polis/domain/polis/contract';
 import { ExternalListAuthoredTasksUcDef } from '@polis/domain/projects/contract';
 import { CoreErrors, F } from 'dmg-core';
 import { type AnyScreenDef, ScreenDef } from 'dmg-ui';
@@ -15,9 +16,10 @@ const count = (about: string) =>
 export const AuthoredTasksScreenDef = ScreenDef.define({
   name: 'authoredTasks',
   label: 'Я поручил',
-  description: 'Поручения человека, открытые и закрытые, с исходом.',
+  description:
+    'Поручения человека в полисах, где приложение — хозяин: открытые и закрытые, с исходом.',
   params: v.strictObject({ page: PageNumber }),
-  reads: [ExternalListAuthoredTasksUcDef],
+  reads: [ExternalListAuthoredTasksUcDef, ExternalListPolisesUcDef],
   data: v.object({
     opened: count('Сколько открыто'),
     closed: count('Сколько закрыто'),

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { ExternalListPolisesUcDef } from '@polis/domain/polis/contract';
 import {
   ExternalAcceptStageUcDef,
   ExternalListPersonTasksUcDef,
@@ -14,7 +15,9 @@ import {
   id,
   inDecember,
   json,
+  NOBODYS,
   offered,
+  SCHOOL,
   type Task,
 } from '../tasks-ui.fixture';
 
@@ -98,6 +101,32 @@ describe('«Мои задачи»', () => {
     expect(look().text).toContain('1 из 1\n\nсвоя');
   });
 
+  it('поручения чужого и ничьего полиса не видны и не в счёте', async () => {
+    const { look } = await open([
+      errand('из школы', { polis: SCHOOL, since: dec(1) }),
+      errand('ничья', { polis: NOBODYS, since: dec(2) }),
+      errand('своя'),
+    ]);
+
+    expect(look().text).toContain('1 из 1\n\nсвоя');
+  });
+
+  it('свою задачу приложение показывает и в чужом полисе', async () => {
+    const { look } = await open([{ ...appTask('укроп'), polis: SCHOOL }]);
+
+    expect(look().text).toContain('1 из 1\n\nПолей грядку «укроп»');
+  });
+
+  it('чужие поручения не занимают места среди первых двадцати', async () => {
+    const foreign = Array.from({ length: 25 }, (_, i) =>
+      errand(`№${i}`, { polis: SCHOOL, since: dec(1) + i }),
+    );
+    const { look } = await open([...foreign, errand('своя')]);
+
+    expect(look().text).toContain('1 из 1\n\nсвоя');
+    expect(look().text).not.toContain('Это первые');
+  });
+
   it('карточки вида нет — название и день, без кнопок вида', async () => {
     const { look } = await open([appTask('анкета', { kind: 'garden.form' })]);
 
@@ -137,8 +166,14 @@ describe('«Мои задачи»', () => {
     ['по id', { task: id('нет такой') }],
     ['по виду и ключу', { kind: 'garden.water', key: 'нет такого' }],
     ['карточке нечего решать', { task: id('сделано') }],
+    ['поручение чужого полиса', { task: id('из школы') }],
   ])('задачи по ссылке уже нет, %s: другую не показать', async (_, params) => {
-    const tasks = [errand('а'), appTask('укроп'), appTask('сделано')];
+    const tasks = [
+      errand('а'),
+      appTask('укроп'),
+      appTask('сделано'),
+      errand('из школы', { polis: SCHOOL }),
+    ];
     const { look, act } = await open(tasks, params);
 
     expect(look()).toEqual({
@@ -276,6 +311,17 @@ describe('«Мои задачи»', () => {
     expect(look().text).toContain(
       'Задачи временно недоступны. Попробуй чуть позже.',
     );
+    expect(look().labels).toEqual(['Повторить', 'В начало']);
+  });
+
+  it('полисы не прочитались — отказ, а не неполный список', async () => {
+    const garden = new Garden();
+    garden.kit.ucs
+      .answer(ExternalListPersonTasksUcDef, ok([errand('а')]))
+      .answer(ExternalListPolisesUcDef, down());
+    const { look } = await garden.open(at({}));
+
+    expect(look().text).toContain('временно недоступны');
     expect(look().labels).toEqual(['Повторить', 'В начало']);
   });
 

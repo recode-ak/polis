@@ -54,6 +54,7 @@ $P call polis.joinPolis --user $V --input '{"polisId":"<polisId>"}'   # отве
 $P call polis.endParticipation --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"занятия кончились\"}"
 $P call polis.setOutcome --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"outcome\":\"Прошёл курс\"}"
 $P call polis.getParticipants --input '{"polisId":"<polisId>"}'
+$P call polis.listPersonParticipations --input '{"personId":"<uuid>"}'
 $P call history.getHistory --input "{\"objectId\":\"<polisId>\",\"personId\":\"$V\"}"
 ```
 

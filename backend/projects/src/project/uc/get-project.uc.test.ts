@@ -1,12 +1,17 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { GetPolisUcDef } from '@polis/domain/polis/contract';
+import {
+  GetParticipantsUcDef,
+  GetPolisUcDef,
+} from '@polis/domain/polis/contract';
 import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
 import { CoreErrors, GuestCaller, ok } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { GetProjectUc } from './get-project.uc';
 import {
+  ALIEN,
   GULNARA,
   LEADER,
+  MARAT,
   OLEG,
   POLIS,
   PROJECT,
@@ -26,6 +31,10 @@ beforeEach(() => {
 
 const get = (input: object = {}) =>
   uc.handle({ projectId: PROJECT, ...input }, new GuestCaller(), TEST_TRACE);
+
+/** Принимающий назван раньше. */
+const name = (acceptorId: string) =>
+  stand.given((p) => p.assignAcceptor({ acceptorId, reason }, LEADER, T0));
 
 const leader = { personId: LEADER, name: 'Нурболат' };
 const reason = 'Её слово решает';
@@ -244,10 +253,10 @@ describe('GetProjectUc', () => {
     expect([manager, managerLeft]).toEqual([vera, true]);
   });
 
-  it('соседей спрашивает по разу: о компании проекта и о тех, кого назовёт', async () => {
+  it('соседей спрашивает по разу: о компании проекта, её участниках и о тех, кого назовёт', async () => {
     stand.seed('accepted');
-    const said = { acceptorId: GULNARA, reason };
-    stand.given((p) => p.assignAcceptor(said, LEADER, T0));
+    name(GULNARA);
+    stand.participants({ [POLIS]: [GULNARA] });
     const asked: string[] = [];
     stand.users.answer(GetUsersByIdsUcDef, ({ userIds }) => {
       asked.push(...userIds);
@@ -262,6 +271,7 @@ describe('GetProjectUc', () => {
     expect(stand.users.received).toHaveLength(1);
     expect(stand.polis.received.map(({ input }) => input)).toEqual([
       { polisId: POLIS, nested: true },
+      { polisId: POLIS },
     ]);
   });
 
@@ -276,6 +286,7 @@ describe('GetProjectUc', () => {
       (p) => p.submitStage(sent, VERA, T0),
       (p) => p.acceptStage(said, GULNARA, T0),
     );
+    stand.participants({ [POLIS]: [GULNARA] });
     const gulnara = { personId: GULNARA, name: 'Гульнара' };
     const { acceptor, stages, ...rest } = expectOk(await get());
     expect(acceptor).toEqual(gulnara);
@@ -310,6 +321,58 @@ describe('GetProjectUc', () => {
     uc = new GetProjectUc(stand.deps, stand.module);
     expectErr(await get(), 'SERVER_INTERNAL');
     expect(stand.users.received).toEqual([]);
+  });
+});
+
+describe('GetProjectUc: на месте ли принимающий', () => {
+  const left = async () => expectOk(await get()).acceptorLeft;
+
+  it('не назван — поля нет, и об участниках не спрашивают', async () => {
+    stand.seed();
+    expect(await left()).toBeUndefined();
+    expect(stand.polis.received).toHaveLength(1);
+  });
+
+  it('участник цели: на месте, ушёл — и у закрытой', async () => {
+    stand.seed();
+    name(GULNARA);
+    stand.participants({ [POLIS]: [OLEG, GULNARA] });
+    expect(await left()).toBe(false);
+    stand.participants({ [POLIS]: [OLEG], [TEAM]: [GULNARA] });
+    expect(await left()).toBe(true);
+    stand.given((p) => p.stop('так', LEADER, T1));
+    expect(await left()).toBe(true);
+  });
+
+  it('организатор — на месте; остался просто членом — вправе уже не он', async () => {
+    stand.seed();
+    stand.participants({});
+    name(MARAT);
+    expect(await left()).toBe(false);
+    name(OLEG);
+    expect(await left()).toBe(true);
+  });
+
+  it('у проекта спрашивают о людях его полиса, а не того, где он стоит', async () => {
+    stand.seed('next', { ownPolisId: TEAM });
+    stand.team();
+    stand.participants({ [POLIS]: [OLEG], [TEAM]: [GULNARA] });
+    const seen: unknown[] = [];
+    for (const personId of [GULNARA, ALIEN, OLEG, MARAT]) {
+      name(personId);
+      seen.push(await left());
+    }
+    expect(seen).toEqual([false, false, true, true]);
+  });
+
+  it('«Полис» об участниках не ответил — его отказ как есть', async () => {
+    stand.seed();
+    name(GULNARA);
+    // Не SERVER_INTERNAL: им кончилось бы и падение самой операции.
+    stand.polis.answer(GetParticipantsUcDef, () =>
+      CoreErrors.SERVICE_UNAVAILABLE.err({ service: 'polis' }),
+    );
+    expectErr(await get(), 'SERVICE_UNAVAILABLE');
   });
 });
 
