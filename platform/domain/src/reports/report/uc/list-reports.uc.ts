@@ -1,5 +1,5 @@
-import { actionInput, TimeZoneField } from '@polis/kernel';
-import { allowAll, F, UseCaseDef } from 'dmg-core';
+import { actionInput } from '@polis/kernel';
+import { allowAll, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { ListDoneWorkUcDef } from '../../../labor/contract';
 import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
@@ -11,7 +11,7 @@ import {
 import { GetUsersByIdsUcDef } from '../../../user/contract';
 import { ReportArDef } from '../report.ar';
 import { ReportState } from '../report.state';
-import { ReportEntryVo } from '../report-entry';
+import { DaysFields, daysInOrder, EntriesVo } from '../report-days';
 
 /** Открыто всем, и гостю: что сделано, не скрывается. */
 const LIST_REPORTS = {
@@ -34,33 +34,15 @@ const LIST_REPORTS = {
         v.optional(ReportState.entries.polisId),
         v.description('Записи этого полиса; нет — назван goalId'),
       ),
-      from: v.pipe(
-        F.day('С какого дня'),
-        v.description('С какого дня, ГГГГ-ММ-ДД, включительно'),
-      ),
-      to: v.pipe(
-        F.day('По какой день'),
-        v.description('По какой день, ГГГГ-ММ-ДД, включительно'),
-      ),
-      timeZone: v.pipe(
-        TimeZoneField,
-        v.description(
-          'Часовой пояс, Asia/Oral: по нему закрытие задачи и конец работы относят к дню; на день отчёта не влияет',
-        ),
-      ),
+      ...DaysFields,
     }),
     v.check(
       ({ goalId, polisId }) => !goalId !== !polisId,
       'Нужно одно из двух: goalId или polisId',
     ),
-    v.check(({ from, to }) => from <= to, 'Конец, to, раньше начала, from'),
+    daysInOrder(),
   ),
-  output: v.object({
-    entries: v.pipe(
-      v.array(ReportEntryVo),
-      v.description('Записи по порядку: день, затем at'),
-    ),
-  }),
+  output: EntriesVo,
   errors: [PolisErrors.NOT_FOUND, ProjectErrors.NOT_FOUND],
 } as const;
 

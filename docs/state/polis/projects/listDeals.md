@@ -11,7 +11,7 @@
 ## Связи
 
 - → Работает с агрегатом: [Проект](project.md)
-- ← Вызывает UC: [Что сделано за дни](../reports/listReports.md)
+- ← Вызывает UC: [Что сделал человек за дни](../reports/listPersonReports.md), [Что сделано за дни](../reports/listReports.md)
 
 ## Свойства
 

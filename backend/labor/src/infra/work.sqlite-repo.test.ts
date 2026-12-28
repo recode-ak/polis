@@ -1,3 +1,4 @@
+import { Database } from 'bun:sqlite';
 import { describe, expect, it } from 'bun:test';
 import { type Period, WorkAr } from '@polis/domain/labor';
 import { VersionConflict } from 'dmg-core/app';
@@ -35,6 +36,25 @@ describe('WorkSqliteRepo', () => {
     await expect(repo.save(create('a'))).rejects.toBeInstanceOf(
       VersionConflict,
     );
+  });
+
+  it('О35: база прежней версии, без индекса, открывается: записи целы, индекс есть', async () => {
+    const file = dir().file('labor.db');
+    const work = create('a');
+    await new WorkSqliteRepo(file).save(work);
+    const db = new Database(file);
+    db.run('DROP INDEX work_person_ended');
+    db.close();
+    const found = await new WorkSqliteRepo(file).findByPerson(ANN, {});
+    const plan = new Database(file, { readonly: true })
+      .query(
+        'EXPLAIN QUERY PLAN SELECT state FROM work WHERE person = ? AND ended_at >= ? AND ended_at < ?',
+      )
+      .all(ANN, 0, T0 + 1);
+    expect(found.map((row) => row.snapshot())).toEqual([work.snapshot()]);
+    expect(plan).toMatchObject([
+      { detail: expect.stringContaining('work_person_ended') },
+    ]);
   });
 });
 
@@ -81,6 +101,24 @@ describe.each([
     );
     expect(await ask([PROJECT, PROJECT])).toEqual([testUuid('a')]);
     expect(await ask([])).toEqual([]);
+  });
+
+  it('findByPerson: его работа во всех делах, начало входит, конец — нет', async () => {
+    const repo: WorkRepo = make();
+    const oleg = { personId: testUuid('oleg') };
+    await repo.save(create('a', T0));
+    await repo.save(create('b', T0 + 9, { projectId: testUuid('other') }));
+    await repo.save(create('c', T0 + 5, oleg));
+    await repo.save(create('d', T0 + 10));
+    await repo.save(create('e', T0 - 1));
+    const period = { from: T0, to: T0 + 10 };
+    const ask = async (personId: string) =>
+      (await repo.findByPerson(personId, period)).map(({ uuid }) => uuid);
+    expect(new Set(await ask(ANN))).toEqual(
+      new Set([testUuid('a'), testUuid('b')]),
+    );
+    expect(await ask(oleg.personId)).toEqual([testUuid('c')]);
+    expect(await ask(testUuid('никто'))).toEqual([]);
   });
 
   it('время касается промежутка: и час человека, что длиннее хода; свои и чужие — порознь', async () => {

@@ -6,6 +6,7 @@ import {
 import {
   GetParticipantsUcDef,
   GetPolisUcDef,
+  ListPolisesUcDef,
   PolisErrors,
   PolisModuleDef,
 } from '@polis/domain/polis/contract';
@@ -146,6 +147,11 @@ export class ReportUcStand {
         closed: polisClosed && { basis: 'Окончен', ...polisClosed },
       }) as never;
     });
+    this.polis.answer(
+      ListPolisesUcDef,
+      () =>
+        ok([...POLISES].map(([polisId, name]) => ({ polisId, name }))) as never,
+    );
     const came = { at: 1, how: 'added' as const };
     const period = { periodId: testUuid('period'), came };
     const gone = { ...period, gone: { at: 2, how: 'left' } };
@@ -178,17 +184,22 @@ export class ReportUcStand {
         ),
       );
     });
-    this.labor.answer(ListDoneWorkUcDef, ({ projectIds, from, to }) =>
-      ok(
+    this.labor.answer(ListDoneWorkUcDef, (input) => {
+      const { projectIds, personId, from, to } = input;
+      return ok(
         this.works.filter(
-          ({ projectId, endedAt }) =>
-            projectIds.includes(projectId) && endedAt >= from && endedAt < to,
+          (work) =>
+            (projectIds
+              ? projectIds.includes(work.projectId)
+              : work.personId === personId) &&
+            work.endedAt >= from &&
+            work.endedAt < to,
         ),
-      ),
-    );
+      );
+    });
     this.projects.answer(
       ListDoneTasksUcDef,
-      ({ polisId, goalId, from, to }) => {
+      ({ polisId, goalId, personId, from, to }) => {
         if (polisId && !POLISES.has(polisId))
           return PolisErrors.NOT_FOUND.err({ polisId });
         if (goalId && goalId !== GOAL)
@@ -198,9 +209,11 @@ export class ReportUcStand {
             ({ closed, ...task }) =>
               closed.at >= from &&
               closed.at < to &&
-              (goalId
-                ? task.goal?.projectId === goalId
-                : task.polisId === polisId),
+              (personId
+                ? task.assigneeId === personId
+                : goalId
+                  ? task.goal?.projectId === goalId
+                  : task.polisId === polisId),
           ),
         );
       },

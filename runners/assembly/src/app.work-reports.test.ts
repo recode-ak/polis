@@ -21,7 +21,11 @@ const DAY = 24 * HOUR;
 /** 11 января, 9:00 UTC. */
 const T0 = Date.UTC(2027, 0, 11, 9);
 const LEADER = testUuid('nurbolat');
-const people = [person({ uuid: LEADER, name: 'Нурболат', telegramId: 1001 })];
+const VERA = testUuid('vera');
+const people = [
+  person({ uuid: LEADER, name: 'Нурболат', telegramId: 1001 }),
+  person({ uuid: VERA, name: 'Вера', telegramId: 1002 }),
+];
 const basis = 'так решили';
 
 const dir = useTempDir('app-work-reports-');
@@ -48,9 +52,9 @@ const app = () =>
     },
     { bus: new AwaitingBus(), logger: new MemoryLogger(), clock: () => now },
   );
-const act = async <T = object>(path: string, input: object) => {
+const act = async <T = object>(path: string, input: object, uuid = LEADER) => {
   const [module = '', uc = ''] = path.split('.');
-  const by = new UserCaller({ uuid: LEADER });
+  const by = new UserCaller({ uuid });
   const res = app().dispatchByName(module, { uc, input }, by, testTrace());
   return expectOk(await res) as T;
 };
@@ -64,7 +68,11 @@ const found = async (parentId: string, name: string) => {
   return (await act<{ polisId: string }>('polis.foundPolis', place)).polisId;
 };
 /** У проекта со своим полисом руководителя не называют: он у полиса. */
-const create = async (input: { polisId: string; ownPolisId?: string }) => {
+const create = async (input: {
+  polisId: string;
+  ownPolisId?: string;
+  name?: string;
+}) => {
   const manager = input.ownPolisId ? {} : { managerId: LEADER };
   const plan = { name: 'сайт', result: 'Есть', ...manager, ...input };
   return (await act<{ projectId: string }>('projects.createProject', plan))
@@ -72,7 +80,7 @@ const create = async (input: { polisId: string; ownPolisId?: string }) => {
 };
 
 /** Сессия по делу: десять минут работы с `now`, затихла и записана. */
-const work = async (session: string, address: string) => {
+const work = async (session: string, address: string, uuid = LEADER) => {
   const cwd = '/w/site';
   const line = (minute: number, fields: object) =>
     `${JSON.stringify({
@@ -89,24 +97,23 @@ const work = async (session: string, address: string) => {
     line(11, { ...human, message: { content: 'спасибо' } }),
   ].join('');
   now += HOUR / 2;
-  await act('artifacts.acceptSessionPart', {
+  const part = {
     ...{ agent: 'claude-code', session, file: `${session}.jsonl` },
     ...{ from: 0, text, projects: [{ dir: cwd, project: address }] },
-  });
+  };
+  await act('artifacts.acceptSessionPart', part, uuid);
   now += HOUR;
   await app().runJobs();
   now += DAY;
 };
 
 type Entry = OutputOf<typeof ListReportsUcDef>['entries'][number];
-/** Что видно: вид, день, полис и дело. */
+/** Что видно: вид, день, полис и дело; `personId` — срез человека. */
 const seen = async (place: object) => {
   const days = { from: '2027-01-01', to: '2027-02-01', timeZone: 'UTC' };
   const input = { ...place, ...days };
-  const { entries } = await act<{ entries: Entry[] }>(
-    'reports.listReports',
-    input,
-  );
+  const uc = 'personId' in place ? 'listPersonReports' : 'listReports';
+  const { entries } = await act<{ entries: Entry[] }>(`reports.${uc}`, input);
   return entries.map(({ kind, day, polis, goal }) => [
     ...[kind, day.slice(-2), polis.polisId, goal?.projectId],
   ]);
@@ -208,6 +215,54 @@ describe('App: работа идёт за делом', () => {
     ]);
     expect(await seen({ polisId: company })).toEqual([]);
     expect(await seen({ goalId: first })).toHaveLength(1);
+  });
+});
+
+describe('App: срез по человеку', () => {
+  it('О24, О25, О33: всё его из всех полисов; цель передана, полис закрыт, сам он вышел', async () => {
+    const [was, next] = [await register('u7-dev'), await register('gis')];
+    const member = { personId: VERA, voice: false, basis };
+    for (const polisId of [was, next]) {
+      await act('polis.acceptMember', { ...member, polisId });
+    }
+    const goalId = await create({ polisId: was });
+    const own = await found(next, 'Заказ');
+    const place = { polisId: next, ownPolisId: own, name: 'заказ' };
+    const order = await create(place);
+
+    await work('s-1', 'u7-dev/сайт', VERA);
+    const at = { polisId: was, goalId, day: '2027-01-11' };
+    const mine = { reportId: testUuid('report'), text: 'Созвонились', ...at };
+    await act('reports.writeReport', mine, VERA);
+    await work('s-2', 'gis/заказ', VERA);
+    // Те же дни и места, другой человек.
+    await work('s-3', 'u7-dev/сайт');
+    const his = { ...mine, reportId: testUuid('his') };
+    await act('reports.writeReport', his);
+    // Поручение Веры закрыл руководитель: труд её.
+    const task = { taskId: testUuid('task'), polisId: was, goalId };
+    const given = { ...task, text: 'Собрать макет', assigneeId: VERA };
+    await act('projects.createTask', given);
+    await act('projects.completeTask', { taskId: task.taskId });
+
+    const move = { projectId: goalId, polisId: next, reason: basis };
+    await act('projects.transferProject', move);
+    const done = { projectId: order, words: 'Сдан' };
+    await act('projects.completeProject', done);
+    const gone = { polisId: was, personId: VERA, basis };
+    await act('polis.excludeMember', gone);
+
+    expect(await seen({ personId: VERA })).toEqual([
+      ['work', '11', next, goalId],
+      ['report', '11', was, goalId],
+      ['work', '12', own, order],
+      ['task', '14', was, goalId],
+    ]);
+    expect(await seen({ personId: LEADER })).toEqual([
+      ['report', '11', was, goalId],
+      ['work', '13', next, goalId],
+    ]);
+    expect(await seen({ personId: testUuid('no one') })).toEqual([]);
   });
 });
 

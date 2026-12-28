@@ -99,12 +99,36 @@ describe('ReportSqliteRepo', () => {
     );
   });
 
+  it('О35: база прежней версии, без индекса, открывается: отчёты целы, индекс есть', async () => {
+    const vera = testUuid('vera');
+    const report = create('a', { personId: vera });
+    await new ReportSqliteRepo(file()).save(report);
+    const db = new Database(file());
+    db.run('DROP INDEX report_person');
+    db.close();
+    const days = ['2027-01-01', '2027-01-31'] as const;
+    const repo = new ReportSqliteRepo(file());
+    const found = await repo.findByPerson(vera, ...days);
+    const plan = new Database(file(), { readonly: true })
+      .query(
+        'EXPLAIN QUERY PLAN SELECT state FROM report WHERE person = ? AND day BETWEEN ? AND ? ORDER BY day, at',
+      )
+      .all(vera, ...days);
+    expect(found.map((row) => row.snapshot())).toEqual([report.snapshot()]);
+    expect(plan[0]).toMatchObject({
+      detail: expect.stringContaining('report_person'),
+    });
+  });
+
   it('базы ещё нет — отчётов нет, и чтение её не заводит', async () => {
     const repo = new ReportSqliteRepo(file());
     expect(await repo.findById(testUuid('a'))).toBeUndefined();
     expect(await repo.findByPolis(POLIS, '2027-01-01', '2027-01-31')).toEqual(
       [],
     );
+    expect(
+      await repo.findByPerson(testUuid('vera'), '2027-01-01', '2027-01-31'),
+    ).toEqual([]);
     expect(await repo.checkRecords()).toBe(0);
     expect(await Bun.file(file()).exists()).toBe(false);
   });
@@ -143,5 +167,33 @@ describe.each([
       ...['ранний', 'вечер', 'поздний'],
     ]);
     expect(await byGoal('2027-01-10', '2027-01-11')).toEqual(['вечер']);
+  });
+
+  it('по человеку: где он назван целиком, во всех полисах; строка в общем — нет', async () => {
+    const repo: ReportRepo = make();
+    const [vera, inna] = [testUuid('vera'), testUuid('inna')];
+    const people = [{ personId: vera, text: 'Макет' }];
+    for (const [name, day, at, more] of [
+      ['поздний', '2027-01-12', 1, { personId: vera, polisId: OTHER }],
+      ['вечер', '2027-01-10', 9, { personId: vera }],
+      ['утро', '2027-01-10', 5, { personId: vera, goalId: GOAL }],
+      ['ранний', '2027-01-09', 20, { personId: vera }],
+      ['чужой', '2027-01-10', 6, { personId: inna }],
+      ['общий', '2027-01-10', 7, { people }],
+    ] as const) {
+      await repo.save(create(name, { day, ...more }, T0 + at));
+    }
+    const names = async (personId: string, from: string, to: string) =>
+      (await repo.findByPerson(personId, from, to)).map((report) =>
+        report.snapshot().words?.text.slice(6),
+      );
+    expect(await names(vera, '2027-01-09', '2027-01-12')).toEqual([
+      ...['ранний', 'утро', 'вечер', 'поздний'],
+    ]);
+    expect(await names(vera, '2027-01-10', '2027-01-11')).toEqual([
+      ...['утро', 'вечер'],
+    ]);
+    expect(await names(inna, '2027-01-01', '2027-01-31')).toEqual(['чужой']);
+    expect(await names(testUuid('no'), '2027-01-01', '2027-01-31')).toEqual([]);
   });
 });

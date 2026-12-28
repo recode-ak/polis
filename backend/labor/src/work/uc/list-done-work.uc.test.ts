@@ -89,6 +89,31 @@ describe('ListDoneWorkUc', () => {
     expect(await ids({ projectIds: [] })).toEqual([]);
   });
 
+  it('по человеку: О21, О27 — его работа во всех делах, и скрытая; чужой и бессловесной нет', async () => {
+    const mine = { projectIds: undefined, personId: ANN };
+    const bob = { personId: testUuid('bob') };
+    repo.seed(
+      workRow('here'),
+      workRow('there', T0 + 99, { projectId: OTHER }),
+      workRow('hidden', T0, { text: undefined, hiddenAt: T0 + 9 }),
+      workRow('silent', T0, { text: undefined }),
+      workRow('his', T0, bob),
+      workRow('before', T0 - 1),
+      workRow('after', T0 + 100),
+    );
+    expect(await ids(mine)).toEqual(named('here', 'there', 'hidden'));
+    expect(await ids({ ...mine, ...bob })).toEqual(named('his'));
+    expect(await ids({ ...mine, personId: testUuid('no one') })).toEqual([]);
+  });
+
+  it.each([
+    ['ни дел, ни человека', { projectIds: undefined }],
+    ['и дела, и человек', { personId: ANN }],
+    ['дел ноль, и человек', { projectIds: [], personId: ANN }],
+  ])('%s — вход не годится', async (_, input) => {
+    expectErr(await ask(input), 'INPUT_VALIDATION');
+  });
+
   it('в журнал операций слова не попадают, остальное — как есть', async () => {
     repo.seed(
       workRow('a', T0, {

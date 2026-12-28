@@ -11,7 +11,7 @@ export const ListDoneTasksUcDef = UseCaseDef.define({
   name: 'listDoneTasks',
   label: 'Выполненные поручения',
   description:
-    'Поручения, которые люди закрыли выполненными за промежуток, со словами о сделанном: полиса — те, что закрыты в нём, или цели — из всех полисов, где она стояла. Отменённых, ставших целью и задач приложений нет.',
+    'Поручения, которые люди закрыли выполненными за промежуток, со словами о сделанном: полиса — те, что закрыты в нём, цели — из всех полисов, где она стояла, или человека — где он исполнитель, во всех полисах. Отменённых, ставших целью и задач приложений нет.',
   type: 'query',
   aggregate: TaskArDef,
   callers: ['system'],
@@ -20,11 +20,17 @@ export const ListDoneTasksUcDef = UseCaseDef.define({
     actionInput({
       polisId: v.pipe(
         v.optional(TaskFields.polisId),
-        v.description('Полис, где закрыли; нет — назван goalId'),
+        v.description('Полис, где закрыли; нет — названы goalId или personId'),
       ),
       goalId: v.pipe(
         v.optional(TaskFields.goalId),
-        v.description('Цель; нет — назван polisId'),
+        v.description('Цель; нет — названы polisId или personId'),
+      ),
+      personId: v.pipe(
+        v.optional(TaskFields.assigneeId),
+        v.description(
+          'Исполнитель; незнакомый — просто без поручений; нет — названы polisId или goalId',
+        ),
       ),
       from: v.pipe(
         F.timestamp('начала промежутка'),
@@ -36,8 +42,9 @@ export const ListDoneTasksUcDef = UseCaseDef.define({
       ),
     }),
     v.check(
-      ({ polisId, goalId }) => !polisId !== !goalId,
-      'Нужно одно из двух: polisId или goalId',
+      ({ polisId, goalId, personId }) =>
+        [polisId, goalId, personId].filter(Boolean).length === 1,
+      'Нужно одно из трёх: polisId, goalId или personId',
     ),
   ),
   output: v.array(

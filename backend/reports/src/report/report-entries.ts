@@ -26,6 +26,17 @@ export type BareEntry = Omit<Report, 'reportId'> & {
 /** Имена полисов и целей, по id. */
 export type PlaceNames = ReadonlyMap<string, string>;
 
+const DAY = 86_400_000;
+
+/**
+ * Миги, среди которых эти дни в любом поясе: от UTC он отстоит меньше чем на
+ * сутки. Раньше 1970-го мигов нет.
+ */
+export const around = (from: string, to: string) => ({
+  from: Math.max(0, Date.parse(from) - DAY),
+  to: Math.max(0, Date.parse(to) + 2 * DAY),
+});
+
 export function entryOfReport(report: ReportAr): BareEntry {
   const { reportId, ...said } = report.details();
   return { kind: 'report', id: reportId, ...said };
