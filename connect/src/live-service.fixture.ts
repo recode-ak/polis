@@ -52,6 +52,7 @@ import {
   ApiApp,
   CommandEndpoint,
   FeedSender,
+  InProcReplayStore,
   type MemoryFeed,
   type OperationRecord,
   route,
@@ -111,7 +112,9 @@ export class LiveService {
           logger: app.logger,
         }),
     });
-    this.api = new ApiApp<Identified>({ ...app, outbox }, [
+    // Как у настоящей сборки: повтор того же запроса узнаётся.
+    const replay = new InProcReplayStore({ clock: app.clock });
+    this.api = new ApiApp<Identified>({ ...app, outbox, replay }, [
       users(people),
       {
         def: PolisModuleDef,
