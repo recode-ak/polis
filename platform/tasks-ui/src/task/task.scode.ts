@@ -41,6 +41,7 @@ const LATE: Readonly<Record<string, ScreenNote>> = {
   [TaskErrors.NOTHING_CHANGED.code]: notes.same,
   [CoreErrors.REQUEST_CONFLICT.code]: notes.recorded,
   [CoreErrors.SERVICE_UNAVAILABLE.code]: notes.lost,
+  [CoreErrors.SERVICE_REFUSED.code]: notes.refused,
 };
 
 /** Экран остаётся и перечитывается; иной отказ скажет само перечитывание. */

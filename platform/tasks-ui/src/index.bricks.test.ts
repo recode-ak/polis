@@ -39,6 +39,7 @@ import {
   SCHOOL,
   said,
   type Task,
+  unknown,
   VERA,
 } from './tasks-ui.fixture';
 
@@ -117,6 +118,14 @@ describe('Свои экраны из кирпичей', () => {
     const { look } = await own.open(DeedsScreenDef.at({}));
 
     expect(look().text).toContain('Ответ не пришёл. Попробуй ещё раз.');
+  });
+
+  it('незнакомый отказ чтения — словами кирпича', async () => {
+    const own = garden();
+    own.kit.ucs.answer(ExternalListPersonTasksUcDef, unknown());
+    const { look } = await own.open(DeedsScreenDef.at({}));
+
+    expect(look().text).toBe('Список сейчас не открывается. Попробуй позже.');
   });
 
   it('поручение: кнопки по праву, об отказе предупреждено', async () => {

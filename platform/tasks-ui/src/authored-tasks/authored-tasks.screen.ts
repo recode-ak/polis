@@ -53,7 +53,7 @@ export const AuthoredTasksScreenDef = ScreenDef.define({
     leave: LEAVE,
   },
   exits: { left: LEFT },
-  catches: [CoreErrors.SERVICE_UNAVAILABLE],
+  catches: [CoreErrors.SERVICE_UNAVAILABLE, CoreErrors.SERVICE_REFUSED],
   examples: {
     some: {
       label: 'Есть поручения',

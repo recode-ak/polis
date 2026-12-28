@@ -22,11 +22,27 @@ export const LATE = {
     'Тебе её уже не изменить: задачу передали другим или ты там больше не состоишь.',
   notDone: 'У этой задачи отчёта нет.',
   same: 'Отчёт уже такой.',
+  /** Причина приложению неизвестна: слова платформы, как у любого действия. */
+  refused: CoreErrors.SERVICE_REFUSED.label,
 } as const;
 
 /** polis не ответил: платформа сама добавит «Повторить» и «В начало». */
 const UNAVAILABLE = {
   [CoreErrors.SERVICE_UNAVAILABLE.code]: LATE.unavailable,
+};
+
+/**
+ * Отказ, которого приложение не знает. У действий слов нет: таблицы читает и
+ * экран, а «не открывается» после «Выполнено» было бы неправдой.
+ */
+const unread = (what: string) => ({
+  [CoreErrors.SERVICE_REFUSED.code]:
+    `${what} сейчас не открывается. Попробуй позже.`,
+});
+
+const NO_TASK = {
+  [TaskErrors.NOT_FOUND.code]: GONE,
+  [PolisErrors.NOT_FOUND.code]: GONE,
 };
 
 /**
@@ -40,19 +56,20 @@ export const stillRunning = ({ code, payload }: DomainError): boolean =>
 
 /**
  * Что сказать человеку на отказ polis: код — слова. Один и тот же отказ в
- * разных местах значит разное, поэтому таблиц три.
+ * разных местах значит разное, поэтому таблиц четыре.
  */
 export const TaskRefusals = {
   /** Читаешь список. */
-  read: UNAVAILABLE,
+  read: { ...UNAVAILABLE, ...unread('Список') },
+  /** Открываешь поручение. */
+  open: { ...UNAVAILABLE, ...NO_TASK, ...unread('Задача') },
   /**
-   * Открываешь поручение и решаешь: взять, выполнить, отказаться, отменить;
+   * Решаешь: взять, выполнить, отказаться, отменить;
    * говоришь, что сделано, или стираешь.
    */
   decide: {
     ...UNAVAILABLE,
-    [TaskErrors.NOT_FOUND.code]: GONE,
-    [PolisErrors.NOT_FOUND.code]: GONE,
+    ...NO_TASK,
     [TaskErrors.CLOSED.code]: LATE.closed,
     [TaskErrors.TAKEN.code]: LATE.taken,
     [TaskErrors.ALREADY_DECLINED.code]: LATE.declined,

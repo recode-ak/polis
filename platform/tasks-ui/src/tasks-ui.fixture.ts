@@ -414,6 +414,12 @@ export const refusal = (error: DomainError) => err(ErrorDef.serialize(error));
 export const down = () =>
   refusal(CoreErrors.SERVICE_UNAVAILABLE.make({ service: 'projects' }));
 
+/** Отказ сервиса новее приложения: этого кода оно не знает. */
+export const unknown = () =>
+  refusal(
+    CoreErrors.SERVICE_REFUSED.make({ service: 'projects', code: 'TASK_NEW' }),
+  );
+
 /** Ключ отправки занят: другим входом или первой попыткой, она ещё идёт. */
 export const taken = (reason: 'input' | 'in_progress') =>
   refusal(CoreErrors.REQUEST_CONFLICT.make({ requestId: 'r-1', reason }));

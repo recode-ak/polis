@@ -4,7 +4,7 @@ import { TaskRefusals } from '../words/task-refusals';
 import { TaskScreenDef } from './task.screen';
 
 export const TaskView = ScreenPresenter.of(TaskScreenDef, {
-  caught: TaskRefusals.decide,
+  caught: { ...TaskRefusals.decide, ...TaskRefusals.open },
   render: ({ data }, kit) => {
     if (data === undefined) return kit.message(TaskScreenDef.label);
     const text = new TextBuilder()

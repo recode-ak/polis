@@ -21,6 +21,7 @@ import {
   SCHOOL,
   said,
   type Task,
+  unknown,
   VERA,
 } from '../tasks-ui.fixture';
 
@@ -127,6 +128,19 @@ describe('«Я поручил»', () => {
     const { look } = await garden.open(AuthoredTasksScreenDef.at({}));
 
     expect(look().text).toContain('Ответ не пришёл. Попробуй ещё раз.');
+  });
+
+  it.each([
+    ['listAuthoredTasks', ExternalListAuthoredTasksUcDef],
+    ['listPolises', ExternalListPolisesUcDef],
+  ])('незнакомый отказ чтения %s — список не открывается', async (_, uc) => {
+    const garden = new Garden(VERA);
+    garden.kit.ucs
+      .answer(ExternalListAuthoredTasksUcDef, ok([errand('а')]))
+      .answer(uc, unknown());
+    const { look } = await garden.open(AuthoredTasksScreenDef.at({}));
+
+    expect(look().text).toBe('Список сейчас не открывается. Попробуй позже.');
   });
 
   it('длинные слова обрезаны: восемь строк влезают в сообщение', async () => {

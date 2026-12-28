@@ -8,7 +8,7 @@ import {
   ExternalTakeTaskUcDef,
   TaskErrors,
 } from '@polis/domain/projects/contract';
-import { ok } from 'dmg-core';
+import { CoreErrors, ok } from 'dmg-core';
 import { TaskScreenDef } from '../index';
 import {
   appTask,
@@ -25,6 +25,7 @@ import {
   said,
   type Task,
   taken,
+  unknown,
   VERA,
 } from '../tasks-ui.fixture';
 
@@ -291,6 +292,33 @@ it('ответ потерян, повтора отчёта polis не узнал
   expect(chat.text()).toStartWith('Отчёт уже такой.\n\nа\nВыполнена\n');
   expect(chat.text()).toEndWith('Сделано: Звонил');
   expect(buttons()).toEqual(['Исправить отчёт', 'Стереть отчёт']);
+});
+
+describe('polis отказал незнакомо: о чтении — ни слова', () => {
+  const REFUSED = CoreErrors.SERVICE_REFUSED.label;
+
+  it('отчёт не записался — форма закрыта, карточка свежая', async () => {
+    const { chat, buttons } = await start(done({}));
+    chat.ucs.answer(ExternalSayTaskWordsUcDef, unknown());
+    await chat.press('Добавить отчёт');
+    await chat.say('Звонил');
+
+    expect(chat.text()).toStartWith(`${REFUSED}\n\nа\nВыполнена`);
+    expect(chat.text()).not.toContain('не открывается');
+    expect(buttons()).toEqual(['Добавить отчёт']);
+  });
+
+  it('не прочлась и карточка — сказано и об этом', async () => {
+    const { chat } = await start(offered('а'));
+    chat.ucs
+      .answer(ExternalTakeTaskUcDef, unknown())
+      .answer(ExternalGetTaskUcDef, unknown());
+    await chat.press('Беру');
+
+    expect(chat.text()).toBe(
+      `${REFUSED}\n\nЗадача сейчас не открывается. Попробуй позже.`,
+    );
+  });
 });
 
 describe('связь оборвалась, писать было нечего: карточка и что случилось', () => {

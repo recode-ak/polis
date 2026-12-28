@@ -21,6 +21,7 @@ import {
   PETR,
   SCHOOL,
   type Task,
+  unknown,
 } from '../tasks-ui.fixture';
 
 inDecember();
@@ -386,6 +387,22 @@ describe('«На мне»', () => {
 
     expect(look().text).toContain('Ответ не пришёл. Попробуй ещё раз.');
     expect(look().labels).toEqual(['Повторить', 'В начало']);
+  });
+
+  it.each([
+    ['listPersonTasks', ExternalListPersonTasksUcDef],
+    ['listPolises', ExternalListPolisesUcDef],
+  ])('незнакомый отказ чтения %s — список не открывается', async (_, uc) => {
+    const garden = new Garden();
+    garden.kit.ucs
+      .answer(ExternalListPersonTasksUcDef, ok([errand('а')]))
+      .answer(uc, unknown());
+    const { look } = await garden.open(at({}));
+
+    expect(look()).toEqual({
+      text: 'Список сейчас не открывается. Попробуй позже.',
+      labels: ['Повторить', 'В начало'],
+    });
   });
 
   it('polis замолчал на открытой карточке — решение приложения исполнено', async () => {

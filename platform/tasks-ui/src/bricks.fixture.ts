@@ -95,7 +95,7 @@ export const DeedsScreenDef = ScreenDef.define({
     },
   },
   exits: {},
-  catches: [CoreErrors.SERVICE_UNAVAILABLE],
+  catches: [CoreErrors.SERVICE_UNAVAILABLE, CoreErrors.SERVICE_REFUSED],
   examples: {
     empty: {
       label: 'Пусто',

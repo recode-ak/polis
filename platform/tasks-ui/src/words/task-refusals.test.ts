@@ -14,7 +14,7 @@ import {
 import { type AnyErrorDef, CoreErrors } from 'dmg-core';
 import { TaskRefusals } from './task-refusals';
 
-const { read, decide, give } = TaskRefusals;
+const { read, open, decide, give } = TaskRefusals;
 
 /** Коды операций, которым слов нет; отказ права и молчание бывают у всех. */
 const unsaid = (
@@ -77,6 +77,26 @@ describe('Слова отказов', () => {
     expect([decide[code], give[code]]).toEqual([read[code], read[code]]);
   });
 
+  it('незнакомый отказ: слова есть у чтений, у действий — платформы', () => {
+    const { code } = CoreErrors.SERVICE_REFUSED;
+
+    expect(read[code]).toBe('Список сейчас не открывается. Попробуй позже.');
+    expect(open[code]).toBe('Задача сейчас не открывается. Попробуй позже.');
+    expect(Object.keys({ ...decide, ...give })).not.toContain(code);
+  });
+
+  it('чтение поручения: у каждого отказа слова те же, что у решений', () => {
+    const { [CoreErrors.SERVICE_REFUSED.code]: _, ...known } = open;
+
+    expect(
+      unsaid(
+        { ...open, [CoreErrors.ACCESS_DENIED.code]: '' },
+        ExternalGetTaskUcDef,
+      ),
+    ).toEqual([]);
+    expect(decide).toMatchObject(known);
+  });
+
   it('один отказ в разных местах — разные слова', () => {
     const { code } = PolisErrors.NOT_FOUND;
 
@@ -85,7 +105,9 @@ describe('Слова отказов', () => {
   });
 
   it('экранов заготовки не называют: у приложения их может не быть', () => {
-    const said = [read, decide, give].flatMap((texts) => Object.values(texts));
+    const said = [read, open, decide, give].flatMap((texts) =>
+      Object.values(texts),
+    );
 
     expect(said.join(' ')).not.toMatch(/«/);
     expect(give[TaskErrors.ID_TAKEN.code]).toBe('Эта задача уже поставлена.');
