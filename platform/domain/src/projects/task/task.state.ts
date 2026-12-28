@@ -1,4 +1,4 @@
-import { HappenedVo, TextFields, TextLimits } from '@polis/kernel';
+import { HappenedVo, TextFields, TextLimits, wordsVo } from '@polis/kernel';
 import { BaseEntityFields, F } from 'dmg-core';
 import * as v from 'valibot';
 
@@ -22,10 +22,31 @@ export const TaskFields = {
   assigneeId: F.uuid('исполнителя'),
   personIds: v.array(F.uuid('человека из списка')),
   reason: TextFields.block('Причина'),
+  words: TextFields.block('Что сделано'),
   becameId: v.pipe(
     v.optional(F.uuid('цели, которой стала задача')),
     v.description(
       'Цель, которой стала задача; нет — закрыта иначе. Самой цели может ещё не быть, если запись сорвалась: getProject ответит PROJECT_NOT_FOUND, а повтор turnIntoGoal заведёт её с этим id',
+    ),
+  ),
+};
+
+/**
+ * Слова о сделанном — в состоянии и в ответах. Закрывший может их стереть,
+ * поэтому в журнал операций они не идут: скрыт весь объект, иначе прежние
+ * редакции легли бы туда открыто.
+ */
+export const TaskWordsFields = {
+  words: v.pipe(
+    v.optional(F.sensitive(wordsVo(TaskFields.words, 'Что сделано'))),
+    v.description(
+      'Что сделано, словами того, кто закрыл, — и у закрытой организатором за исполнителя; нет — не сказал или стёр',
+    ),
+  ),
+  wordsErasedAt: v.pipe(
+    v.optional(F.timestamp('стирания слов')),
+    v.description(
+      'Когда закрывший стёр свои слова, все редакции; нет — не стирал или сказал заново',
     ),
   ),
 };
@@ -64,6 +85,7 @@ export const AppTaskVo = v.object({
 export const TaskInputFields = {
   text: TextLimits.line(TaskFields.text),
   reason: TextLimits.block(TaskFields.reason),
+  words: F.sensitive(TextLimits.block(TaskFields.words)),
 };
 
 /** Вид и ключ на входе действий приложения. */
@@ -215,6 +237,7 @@ const TaskRow = v.strictObject({
         ),
         projectId: TaskFields.becameId,
         happened: v.optional(HappenedVo),
+        ...TaskWordsFields,
       }),
     ),
     v.description('Чем закончена; нет — открыта'),
@@ -222,7 +245,11 @@ const TaskRow = v.strictObject({
   lastRecord: F.int('Номер последней записи в истории'),
 });
 
-/** Задачу ведёт кто-то один: человек или приложение; он же её и закрывает. */
+/**
+ * Задачу ведёт кто-то один: человек или приложение; он же её и закрывает.
+ * Слова о сделанном — только у выполненной человеком, и либо они, либо след
+ * стёртых.
+ */
 export const TaskState = v.pipe(
   TaskRow,
   v.check(({ authorId, app, closed }) => {
@@ -232,6 +259,13 @@ export const TaskState = v.pipe(
       (closed === undefined || byPerson === (closed.by !== undefined))
     );
   }, 'Задачу ставит и закрывает либо человек, либо приложение'),
+  v.check(({ state, closed }) => {
+    const { by, words, wordsErasedAt } = closed ?? {};
+    const said = words !== undefined;
+    const erased = wordsErasedAt !== undefined;
+    if (!said && !erased) return true;
+    return said !== erased && state === 'done' && by !== undefined;
+  }, 'Слова или след стёртых, но не оба, — только у выполненной человеком'),
 );
 
 export type TaskState = v.InferOutput<typeof TaskState>;

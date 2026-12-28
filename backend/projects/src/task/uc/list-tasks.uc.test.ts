@@ -46,6 +46,33 @@ const ids = async (goalId?: string) =>
   (await list(goalId)).map(({ taskId }) => taskId);
 
 describe('ListTasksUc', () => {
+  it('слова закрытой — и в списке, с прежними; стёртые — только когда', async () => {
+    const say = (uuid: string) =>
+      stand.seedTask(
+        { uuid, goal: SHOP, at: T0 + 3 },
+        (task) => task.complete(OLEG, T0, undefined, 'Начал'),
+        (task) => task.sayWords('Закончил', T1),
+      );
+    say(IN_SHOP);
+    expect(await list(SHOP.projectId)).toMatchObject([
+      {
+        closed: {
+          words: {
+            ...{ text: 'Закончил', at: T1 },
+            previous: [{ text: 'Начал', at: T0 }],
+          },
+        },
+      },
+    ]);
+
+    const task = say(IN_SHOP);
+    expectOk(task.eraseWords(T1));
+    stand.tasks.seed(task.snapshot());
+    const [erased] = await list(SHOP.projectId);
+    const by = { personId: OLEG, name: 'Олег' };
+    expect(erased?.closed).toEqual({ at: T0, by, wordsErasedAt: T1 });
+  });
+
   it('все задачи полиса, и закрытые, давние первыми; чужих нет — видно и гостю', async () => {
     const [vera, oleg] = [
       { personId: VERA, name: 'Вера' },

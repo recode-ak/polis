@@ -292,6 +292,7 @@ describe('App: файл событий', () => {
     const tasks = [
       ...['createTask', 'moveTask', 'changeTask', 'assignTask', 'takeTask'],
       ...['completeTask', 'declineTask', 'cancelTask', 'turnIntoGoal'],
+      ...['sayTaskWords', 'eraseTaskWords'],
     ];
     const closings = [
       ['completeTask', {}, 'completed'],
@@ -310,6 +311,15 @@ describe('App: файл событий', () => {
         ['created', event].map((name) => `projects.task.${name}`),
       );
     }
+
+    // Слова о сделанном в файл событий не идут: оттуда их было бы не стереть.
+    const done = { taskId: testUuid('completeTask') };
+    const silent = await added(async () => {
+      const told = { ...done, text: 'Позвонил' };
+      expectOk(await run(ProjectsModuleDef, 'sayTaskWords', told));
+      expectOk(await run(ProjectsModuleDef, 'eraseTaskWords', done));
+    });
+    expect(silent).toEqual([]);
 
     const goalId = await start(polisId, 'Сайт');
     const errand = { taskId: testUuid('moved'), polisId, goalId };

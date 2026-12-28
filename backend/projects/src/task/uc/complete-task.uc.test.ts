@@ -25,6 +25,8 @@ beforeEach(() => {
 
 const complete = (by = OLEG, trace: Trace = TEST_TRACE) =>
   uc.handle({ taskId: TASK }, as(by), trace);
+const completeWith = (words: string, by = OLEG) =>
+  uc.handle({ taskId: TASK, words }, as(by), TEST_TRACE);
 
 describe('CompleteTaskUc', () => {
   it('исполнитель выполнил: закрыта, в истории — кто и когда', async () => {
@@ -123,5 +125,51 @@ describe('CompleteTaskUc', () => {
     expectErr(await complete(OLEG, other), 'POLIS_OWNER_APP_OTHER');
     expectErr(await complete(OLEG, fromApp('cli')), 'TASK_CLOSED');
     stand.expectNothingWritten();
+  });
+
+  it('со словами: они у закрытой, край обрезан; в событиях их нет', async () => {
+    stand.seedTask();
+    stand.owners = { [POLIS]: 'cli' };
+    const res = await uc.handle(
+      { taskId: TASK, words: '  Позвонил\r\nПриняли ' },
+      as(OLEG),
+      fromApp('cli'),
+    );
+    expect(expectOk(res)).toEqual({});
+
+    const text = 'Позвонил\nПриняли';
+    expect(stand.tasks.restoredOrThrow(TASK).details().closed).toEqual({
+      ...{ by: OLEG, at: T1, words: { text, at: T1 } },
+    });
+    const names = stand.ctx.published.map(({ name }) => name);
+    expect(names).toEqual(['projects.task.completed', 'projects.task.settled']);
+    expect(JSON.stringify(stand.ctx.published)).not.toContain('Позвонил');
+  });
+
+  it('за исполнителя и ждущую закрыл организатор: слова его, исполнитель прежний', async () => {
+    const said = { by: MARAT, at: T1, words: { text: 'Звонил сам', at: T1 } };
+    for (const [seed, assignee] of [
+      [{}, { personId: OLEG }],
+      [{ personIds: [OLEG, GULNARA] }, undefined],
+    ] as const) {
+      stand.seedTask(seed);
+      expectOk(await completeWith('Звонил сам', MARAT));
+      const task = stand.tasks.restoredOrThrow(TASK).details();
+      expect(task.closed).toEqual(said);
+      expect(task.assignee?.personId).toBe(assignee?.personId);
+    }
+  });
+
+  it('слова пустые или длиннее 4000 — INPUT_VALIDATION, задача открыта; 4000 — можно', async () => {
+    stand.seedTask();
+    for (const words of ['', ' \n ', 'а'.repeat(4001)]) {
+      const { payload } = expectErr(
+        await completeWith(words),
+        'INPUT_VALIDATION',
+      );
+      expect(payload.issues).toMatchObject([{ path: 'words' }]);
+    }
+    stand.expectNothingWritten();
+    expectOk(await completeWith('а'.repeat(4000)));
   });
 });

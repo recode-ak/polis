@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { EventFile } from '@polis/be-app';
 import { checkRecords } from '@polis/be-history';
 import {
@@ -18,6 +20,7 @@ import {
   useTempDir,
 } from 'dmg-core/testing';
 import { person } from 'open-users/connect';
+import * as v from 'valibot';
 import { App } from './app';
 
 // Задачи — приложение целиком, данные на диске. Каждый шаг — новое
@@ -349,6 +352,71 @@ describe('App: задачи', () => {
       );
       await readable([taskId]);
     }
+  });
+});
+
+/** Закрытая задача в `getTask` и списках, какой её знает `v0.16.0`: без слов. */
+const OldClosedTask = v.object({
+  state: v.string(),
+  closed: v.object({
+    at: v.number(),
+    by: v.object({ personId: v.string(), name: v.string() }),
+  }),
+});
+
+describe('App: слова закрытой задачи', () => {
+  it('v0.16.0 читает задачу со словами и со следом стёртых', async () => {
+    const task = { taskId: TASK };
+    const read = async () => {
+      const mine = { personId: LEADER };
+      const answers = [
+        await act('projects.getTask', task),
+        ...(await act<object[]>('projects.listTasks', { polisId })),
+        ...(await act<object[]>('projects.listAuthoredTasks', mine)),
+      ];
+      return v.parse(v.array(OldClosedTask), answers);
+    };
+    const known = { state: 'done', closed: { by: vera, at: T0 } };
+    await create();
+    await act('projects.completeTask', { ...task, words: 'Приняли' }, VERA);
+    expect(await read()).toEqual([known, known, known]);
+    await act('projects.eraseTaskWords', task, VERA);
+    expect(await read()).toEqual([known, known, known]);
+  });
+
+  /** Файлы каталога данных, где лежит этот текст, — все, и журнал операций. */
+  const keeping = (text: string) =>
+    readdirSync(dir().path, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => join(entry.parentPath, entry.name))
+      .filter((path) => readFileSync(path).includes(text))
+      .map((path) => path.slice(dir().path.length + 1));
+
+  it('закрыли со словами, поправили, стёрли — ни в одном файле их нет, и в oplog/', async () => {
+    const [first, second, denied] = ['Дозвонилась', 'Приняли', 'Чужое'];
+    await create();
+    await act('projects.completeTask', { taskId: TASK, words: first }, VERA);
+    await act('projects.sayTaskWords', { taskId: TASK, text: second }, VERA);
+    const alien = { taskId: TASK, text: denied };
+    expectErr(await send('projects.sayTaskWords', alien), 'ACCESS_DENIED');
+    const long = { taskId: TASK, text: denied.repeat(1000) };
+    const res = await send('projects.sayTaskWords', long, VERA);
+    expectErr(res, 'INPUT_VALIDATION');
+
+    // Пока не стёрты — лежат в самой задаче, и только в ней.
+    expect([first, second, denied].map(keeping)).toEqual([
+      ...[['projects.task.json'], ['projects.task.json'], []],
+    ]);
+    // Журнал операций пишется: иначе искать в нём было бы нечего.
+    expect(keeping('sayTaskWords')).toEqual(['oplog/2027-01-11.jsonl']);
+
+    await act('projects.eraseTaskWords', { taskId: TASK }, VERA);
+    expect([first, second].map(keeping)).toEqual([[], []]);
+    const [{ closed }] = await stored();
+    expect(closed).toEqual({ record: 2, by: VERA, at: T0, wordsErasedAt: T0 });
+    // Номер последней записи прежний: история сходится с задачей.
+    expect((await history()).records).toHaveLength(2);
+    await checkRecords(new EventFile(dir().file('events.json')), [TASK]);
   });
 });
 

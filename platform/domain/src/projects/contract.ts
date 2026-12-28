@@ -176,6 +176,11 @@ export {
   DeclineTaskUcDef,
   ExternalDeclineTaskUcDef,
 } from './task/uc/decline-task.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: стереть свои слова о сделанном. */
+export {
+  EraseTaskWordsUcDef,
+  ExternalEraseTaskWordsUcDef,
+} from './task/uc/erase-task-words.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: задача сейчас. */
 export {
   ExternalGetTaskUcDef,
@@ -211,6 +216,11 @@ export {
   ExternalOpenAppTaskUcDef,
   OpenAppTaskUcDef,
 } from './task/uc/open-app-task.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: сказать или исправить слова о сделанном. */
+export {
+  ExternalSayTaskWordsUcDef,
+  SayTaskWordsUcDef,
+} from './task/uc/say-task-words.uc';
 /** Кто: `External…` — другие приложения, без человека. Зачем: привести свои задачи к списку. */
 export {
   ExternalSyncAppTasksUcDef,

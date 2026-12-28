@@ -232,7 +232,26 @@ const steps = (school: string): Step[] => {
       { taskId: TASK_5, text: 'Афиша весны' },
       'TASK_NOTHING_CHANGED',
     ],
-    [VERA, 'projects.completeTask', { taskId: TASK_5 }, 'TASK_CLOSED'],
+    [
+      VERA,
+      'projects.completeTask',
+      { taskId: TASK_5, words: 'Повесили' },
+      'TASK_CLOSED',
+    ],
+    [
+      VERA,
+      'projects.sayTaskWords',
+      { taskId: TASK_5, text: 'Повесили у входа' },
+      'TASK_NOTHING_CHANGED',
+    ],
+    [
+      VERA,
+      'projects.sayTaskWords',
+      { taskId: TASK_4, text: 'Сняли' },
+      'TASK_NOTHING_CHANGED',
+    ],
+    // Стёртое стирают ещё раз — успех, а не отказ.
+    [VERA, 'projects.eraseTaskWords', { taskId: TASK_4 }, 'ok'],
     [
       VERA,
       'projects.moveProject',
@@ -332,6 +351,8 @@ describe.each([
       ...{ 'projects.takeTask': 'TASK_CLOSED' },
       ...{ 'projects.changeTask': 'TASK_CLOSED' },
       ...{ 'projects.completeTask': 'TASK_CLOSED' },
+      ...{ 'projects.sayTaskWords': 'TASK_NOTHING_CHANGED' },
+      ...{ 'projects.eraseTaskWords': 'ok' },
       ...{ 'projects.declineTask': 'TASK_CLOSED' },
       ...{ 'projects.cancelTask': 'TASK_CLOSED' },
       ...{ 'polis.joinPolis': 'POLIS_PERIOD_ID_TAKEN' },

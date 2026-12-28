@@ -103,7 +103,8 @@ describe('действия организатора над проектами', 
       'correctWords',
       // У задачи право своё: `task/uc`.
       ...['createTask', 'moveTask', 'changeTask', 'assignTask', 'takeTask'],
-      ...['completeTask', 'declineTask', 'cancelTask'],
+      ...['completeTask', 'sayTaskWords', 'eraseTaskWords'],
+      ...['declineTask', 'cancelTask'],
       // А эти зовёт само приложение, без человека.
       ...['openAppTask', 'closeAppTask', 'syncAppTasks'],
       'importGoal',

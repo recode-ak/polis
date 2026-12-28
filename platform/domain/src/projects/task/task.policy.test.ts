@@ -194,3 +194,15 @@ describe.each([
     expect(who((uuid) => can.evaluate({ uuid }, ctx))).toEqual([LEADER, MARAT]);
   });
 });
+
+describe('TaskPolicy.canReword', () => {
+  it('только закрывший: ни исполнитель, ни автор, ни другой организатор', () => {
+    const row = expectOk(
+      TaskAr.create({ ...CONTENT, assigneeId: VERA }, ANNA, 0),
+    );
+    expectOk(row.complete(MARAT, 1));
+    const { canReword } = TaskPolicy.rules;
+    const can = who((uuid) => canReword.evaluate({ uuid }, { task: row }));
+    expect(can).toEqual([MARAT]);
+  });
+});

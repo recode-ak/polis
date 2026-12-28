@@ -102,7 +102,8 @@ describe('управляющий полис ведёт названное при
       .map(({ name }) => String(name));
     expect(names.sort()).toEqual(
       [
-        ...['correctWords', 'changePolisKind', ...Object.keys(LED)],
+        ...['correctWords', 'sayTaskWords', 'eraseTaskWords'],
+        ...['changePolisKind', ...Object.keys(LED)],
         // Их зовёт само приложение, человеку они закрыты: `task/uc`.
         ...['openAppTask', 'closeAppTask', 'syncAppTasks', 'importGoal'],
       ].sort(),

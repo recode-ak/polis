@@ -47,6 +47,24 @@ const vera = { personId: VERA, name: 'Вера' };
 const oleg = { personId: OLEG, name: 'Олег' };
 
 describe('ListAuthoredTasksUc', () => {
+  it('слова закрывшего — и автору в «Я поручил», с прежними; стёртые — только когда', async () => {
+    const task = stand.seedTask(
+      {},
+      (row) => row.complete(OLEG, T0, undefined, 'Начал'),
+      (row) => row.sayWords('Закончил', T1),
+    );
+    const words = {
+      ...{ text: 'Закончил', at: T1 },
+      previous: [{ text: 'Начал', at: T0 }],
+    };
+    expect(await list()).toMatchObject([{ closed: { by: oleg, words } }]);
+
+    expectOk(task.eraseWords(T1));
+    stand.tasks.seed(task.snapshot());
+    const [erased] = await list();
+    expect(erased?.closed).toEqual({ at: T0, by: oleg, wordsErasedAt: T1 });
+  });
+
   it('поручения человека по всем полисам, и закрытые, давние первыми', async () => {
     stand.seedTask({ at: T1 }, (task) => task.decline('Уезжаю', OLEG, T1 + 5));
     const goal = { projectId: PROJECT, name: 'Прежнее' };

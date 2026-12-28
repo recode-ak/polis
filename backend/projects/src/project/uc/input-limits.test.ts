@@ -61,6 +61,8 @@ const TEXTS: Readonly<Record<string, number>> = {
   'createTask.text': LINE,
   'changeTask.text': LINE,
   'assignTask.reason': BLOCK,
+  'completeTask.words': BLOCK,
+  'sayTaskWords.text': BLOCK,
   'declineTask.reason': BLOCK,
   'cancelTask.reason': BLOCK,
   'openAppTask.kind': LINE,
@@ -77,6 +79,9 @@ const TEXTS: Readonly<Record<string, number>> = {
   'importGoal.lessons.key': LINE,
   'importGoal.lessons.text': LINE,
 };
+
+/** Скрыты в журнале операций: своего текста отказа у них нет, говорит ядро. */
+const HIDDEN = ['completeTask.words', 'sayTaskWords.text'];
 
 type Fields = Readonly<Record<string, v.GenericSchema>>;
 
@@ -130,7 +135,9 @@ describe('пределы длины во входе действий «Прое�
 
     expect(messages(schema, 'я'.repeat(max))).toBeUndefined();
     expect(messages(schema, 'я'.repeat(max + 1))).toEqual([
-      `Слишком длинно: можно до ${max} знаков`,
+      HIDDEN.includes(name)
+        ? 'Значение не подходит'
+        : `Слишком длинно: можно до ${max} знаков`,
     ]);
   });
 

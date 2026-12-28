@@ -208,7 +208,8 @@ const errands = (polisId: string, goalId: string): Step[] => [
       { taskId, polisId, text: 'Купить клей', due: DUE, assigneeId: BORIS },
     ],
   ),
-  [BORIS, 'projects.completeTask', { taskId: DONE }],
+  [BORIS, 'projects.completeTask', { taskId: DONE, words: 'Купил' }],
+  [BORIS, 'projects.sayTaskWords', { taskId: DONE, text: 'Купил два' }],
   [BORIS, 'projects.declineTask', { taskId: DECLINED, reason }],
   [ANNA, 'projects.cancelTask', { taskId: CANCELLED, reason }],
   [
@@ -228,6 +229,8 @@ const errands = (polisId: string, goalId: string): Step[] => [
   [ANNA, 'projects.changeTask', { taskId: LISTED, due: DUE }],
   [ANNA, 'projects.assignTask', { taskId: LISTED, assigneeId: BORIS, reason }],
   [BORIS, 'projects.completeTask', { taskId: LISTED }],
+  [BORIS, 'projects.sayTaskWords', { taskId: LISTED, text: 'Повесил' }],
+  [BORIS, 'projects.eraseTaskWords', { taskId: LISTED }],
   [ANNA, 'projects.moveProject', { projectId: goalId, current: true }],
   [
     ANNA,
@@ -467,10 +470,16 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
     ]);
     const all = await app.ask('projects', 'listTasks', { polisId }, ANNA);
     expect(expectOk(all as Result<unknown, DomainError>)).toMatchObject([
-      { taskId: DONE, state: 'done' },
+      {
+        ...{ taskId: DONE, state: 'done' },
+        closed: { words: { text: 'Купил два', previous: [{ text: 'Купил' }] } },
+      },
       { taskId: DECLINED, closed: { reason: { text: reason } } },
       { taskId: CANCELLED, state: 'cancelled' },
-      { taskId: LISTED, state: 'done', due: DUE },
+      {
+        ...{ taskId: LISTED, state: 'done', due: DUE },
+        closed: { wordsErasedAt: expect.any(Number) },
+      },
       { taskId: GROWN, state: 'became', closed: { projectId: depot } },
       { taskId: MOVED, goal: shop, assignee: { left: false } },
     ]);

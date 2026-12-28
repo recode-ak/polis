@@ -150,6 +150,29 @@ describe('GetTaskUc', () => {
     expect(expectOk(await get()).closed).toEqual({ at: T1, by: oleg });
   });
 
+  it('слова закрывшего: нынешние и прежние, видны и гостю; стёр — только когда', async () => {
+    const [at, now] = [T0 + 1, T0 + 2];
+    const task = stand.seedTask(
+      {},
+      (row) => row.complete(OLEG, T0, undefined, 'Дозвонился'),
+      (row) => row.sayWords('Макет приняли', at),
+    );
+    const words = {
+      ...{ text: 'Макет приняли', at },
+      previous: [{ text: 'Дозвонился', at: T0 }],
+    };
+    const said = { at: T0, by: oleg };
+    for (const caller of [new GuestCaller(), as(OLEG)]) {
+      const { closed } = expectOk(await get(caller));
+      expect(closed).toEqual({ ...said, words });
+    }
+
+    expectOk(task.eraseWords(now));
+    stand.tasks.seed(task.snapshot());
+    const { closed } = expectOk(await get());
+    expect(closed).toEqual({ ...said, wordsErasedAt: now });
+  });
+
   it('сервис людей молчит — ответ без имён', async () => {
     stand.seedTask();
     stand.silence();
