@@ -368,10 +368,11 @@ describe('GetProjectUc: на месте ли принимающий', () => {
   it('«Полис» об участниках не ответил — его отказ как есть', async () => {
     stand.seed();
     name(GULNARA);
+    // Не SERVER_INTERNAL: им кончилось бы и падение самой операции.
     stand.polis.answer(GetParticipantsUcDef, () =>
-      CoreErrors.SERVER_INTERNAL.err(),
+      CoreErrors.SERVICE_UNAVAILABLE.err({ service: 'polis' }),
     );
-    expectErr(await get(), 'SERVER_INTERNAL');
+    expectErr(await get(), 'SERVICE_UNAVAILABLE');
   });
 });
 

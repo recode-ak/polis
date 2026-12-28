@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-import { PolisErrors } from '@polis/domain/polis/contract';
+import {
+  ExternalListPolisesUcDef,
+  PolisErrors,
+} from '@polis/domain/polis/contract';
 import {
   ExternalCancelTaskUcDef,
   ExternalCompleteTaskUcDef,
@@ -20,10 +23,12 @@ import {
   IVAN,
   id,
   inDecember,
+  NOBODYS,
   offered,
   PETR,
   person,
   refusal,
+  SCHOOL,
   said,
   type Task,
   VERA,
@@ -228,12 +233,12 @@ describe('поручение', () => {
     await mine.act('decline', { reason: 'уехал' });
     await given.act('cancel', { reason: 'не нужно' });
 
-    expect(mine.garden.kit.ucs.calls.at(-2)).toMatchObject({
-      uc: 'declineTask',
+    const sent = ({ garden }: typeof mine, name: string) =>
+      garden.kit.ucs.calls.find(({ uc }) => uc === name);
+    expect(sent(mine, 'declineTask')).toMatchObject({
       input: { taskId: id('а'), reason: 'уехал' },
     });
-    expect(given.garden.kit.ucs.calls.at(-2)).toMatchObject({
-      uc: 'cancelTask',
+    expect(sent(given, 'cancelTask')).toMatchObject({
       input: { taskId: id('а'), reason: 'не нужно' },
     });
   });
@@ -282,7 +287,8 @@ describe('поручение', () => {
     expect(outcome).toMatchObject({ kind: 'stayed' });
     expect(JSON.stringify(outcome)).toContain(words);
     expect(JSON.stringify(outcome)).not.toMatch(/[a-z]+Task\b/);
-    expect(garden.kit.ucs.names().at(-1)).toBe('getTask');
+    const after = garden.kit.ucs.names();
+    expect(after.slice(after.indexOf('takeTask'))).toContain('getTask');
   });
 
   it('polis молчит и на действии — «временно недоступны»', async () => {
@@ -333,6 +339,29 @@ describe('поручение', () => {
     const { look } = await garden.open(TaskScreenDef.at({ taskId }));
 
     expect(look().text).toContain('Такой задачи нет.');
+  });
+
+  it.each([
+    ['поручение чужого полиса', errand('а', { polis: SCHOOL })],
+    ['поручение полиса без хозяина', errand('а', { polis: NOBODYS })],
+    ['задача другого приложения', appTask('а', { name: 'school' })],
+  ])('%s — «такой задачи нет», о ней ни слова', async (_, task) => {
+    const { look } = await open(task);
+
+    expect(look()).toEqual({
+      text: 'Такой задачи нет.',
+      labels: ['Повторить', 'В начало'],
+    });
+  });
+
+  it('полисы не прочитались — «временно недоступны», а не «нет»', async () => {
+    const garden = new Garden();
+    garden.kit.ucs
+      .answer(ExternalGetTaskUcDef, ok(errand('а')))
+      .answer(ExternalListPolisesUcDef, down());
+    const { look } = await garden.open(TaskScreenDef.at({ taskId: id('а') }));
+
+    expect(look().text).toContain('временно недоступны');
   });
 
   it('задачу приложения люди не закрывают: кнопок нет', async () => {

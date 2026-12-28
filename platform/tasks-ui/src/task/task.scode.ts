@@ -1,4 +1,7 @@
-import { PolisErrors } from '@polis/domain/polis/contract';
+import {
+  ExternalListPolisesUcDef,
+  PolisErrors,
+} from '@polis/domain/polis/contract';
 import {
   ExternalGetTaskUcDef,
   TaskErrors,
@@ -12,6 +15,7 @@ import {
   ScreenCode,
   type ScreenNote,
 } from 'dmg-ui';
+import { OwnTasks } from '../own-tasks';
 import type { Subject } from '../tasks-ui.types';
 import { shownIf } from '../words/shown-if';
 import { taskRole } from '../words/task-role';
@@ -56,6 +60,11 @@ const withReason = {
 };
 
 export class TaskScreenCode extends ScreenCode<Screen, Subject> {
+  /** `app` — имя приложения: чужая задача для него — «такой нет». */
+  constructor(private readonly app: string) {
+    super();
+  }
+
   override readonly actions: Partial<ActionSteps<Screen, Subject>> = {
     take: { command: ({ params }) => params, ...after },
     complete: { command: ({ params }) => params, ...after },
@@ -80,9 +89,16 @@ export class TaskScreenCode extends ScreenCode<Screen, Subject> {
     read,
     context,
   }: LoadContext<Screen, Subject>): Promise<Result<Data, DomainError>> {
-    const found = await read(ExternalGetTaskUcDef, params);
+    const [found, polises] = await Promise.all([
+      read(ExternalGetTaskUcDef, params),
+      read(ExternalListPolisesUcDef, {}),
+    ]);
     if (!found.ok) return found;
+    if (!polises.ok) return polises;
     const task = found.value;
+    if (!new OwnTasks(this.app, polises.value).has(task)) {
+      return TaskErrors.NOT_FOUND.err(params);
+    }
     const personId = context.subject?.uuid;
     const words = new TaskWords({ timeZone: context.timeZone, personId });
     return ok({

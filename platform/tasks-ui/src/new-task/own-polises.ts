@@ -13,7 +13,7 @@ type Place = Pick<
   'polisId' | 'name' | 'members' | 'closed' | 'ownerApp'
 >;
 
-/** Куда человек может поставить задачу: он член, полис открыт и не чужой. */
+/** Куда человек может поставить задачу: он член, полис открыт, а хозяин — приложение. */
 export class OwnPolises {
   constructor(
     private readonly read: Read,
@@ -48,7 +48,7 @@ export class OwnPolises {
   }
 
   private fits(
-    { members = [], closed, ownerApp = this.app }: Place,
+    { members = [], closed, ownerApp }: Place,
     personId: string,
   ): boolean {
     return (

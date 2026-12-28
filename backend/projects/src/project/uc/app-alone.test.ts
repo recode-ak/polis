@@ -78,6 +78,21 @@ describe('цель ведёт само приложение', () => {
     },
   );
 
+  // Весть та же, что от человека: приложению она приходит и о своём закрытии.
+  it('закрыло само — весть о закрытии ему же; завело — вести нет', async () => {
+    expectOk(await act('createProject'));
+    expect(stand.told()).toEqual([]);
+    for (const [uc, outcome] of [
+      ['completeProject', 'completed'],
+      ['stopProject', 'stopped'],
+    ] as const) {
+      stand.seed('accepted');
+      expectOk(await act(uc));
+      const about = { projectId: PROJECT, polisId: POLIS, app: OWNER };
+      expect(stand.told()).toEqual([{ kind: 'closed', ...about, outcome }]);
+    }
+  });
+
   it.each(Object.entries(ALONE))(
     '%s: не хозяин, без имени, команда polis, гость, хозяин не назван — ACCESS_DENIED',
     async (uc, input) => {

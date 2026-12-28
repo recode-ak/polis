@@ -34,16 +34,17 @@ export class ListProjectsUc extends UseCaseFromDef<
 
   protected async load({ polisId, personId }: Input) {
     const all = await this.resolve.projectRepo.findByPolis(polisId);
-    const own = personId && (await this.goalIdsOf(polisId, personId));
-    const projects = own ? all.filter(({ uuid }) => own.has(uuid)) : all;
+    const projects = personId ? await this.goalsOf(personId, all) : all;
     return ok({ projects: projects.map((project) => project.summary()) });
   }
 
-  /** В каких целях полиса есть работа этого человека, и закрытая. */
-  private async goalIdsOf(polisId: string, personId: string) {
-    const tasks = await this.resolve.taskRepo.findByPolis(polisId);
-    const own = tasks.filter((task) => task.isWorkOf(personId));
-    return new Set(own.flatMap(({ goalId }) => goalId ?? []));
+  /** Те из них, где есть работа этого человека, и закрытая. */
+  private async goalsOf(personId: string, all: readonly ProjectAr[]) {
+    const goalIds = new Set(all.map(({ uuid }) => uuid));
+    const tasks = await this.resolve.taskRepo.findByGoals(goalIds);
+    const work = tasks.filter((task) => task.isWorkOf(personId));
+    const own = new Set(work.map(({ goalId }) => goalId));
+    return all.filter(({ uuid }) => own.has(uuid));
   }
 
   protected override async fetch(
