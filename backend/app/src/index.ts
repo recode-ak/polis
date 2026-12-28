@@ -8,7 +8,11 @@ export { EventMemory } from './event-memory';
 /** Кто: разбор сессий и итог дня. Зачем: спросить модель, не зная какую. */
 export type { LanguageModel } from './language-model';
 /** Кто: сборка приложения. Зачем: модель из настроек запуска. */
-export { OpenAiModel, type OpenAiModelSpec } from './open-ai.model';
+export {
+  OpenAiModel,
+  type OpenAiModelOptions,
+  type OpenAiModelSpec,
+} from './open-ai.model';
 /** Кто: «История». Зачем: записи объекта из событий. */
 export type { LoggedRecord, RecordFile, RecordLog } from './record-log';
 /** Кто: сборки. Зачем: записи — в прошлое, вести — приложениям. */
