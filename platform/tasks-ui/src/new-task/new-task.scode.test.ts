@@ -7,15 +7,19 @@ import {
 } from '@polis/domain/polis/contract';
 import {
   ExternalCreateTaskUcDef,
+  ExternalGetTaskUcDef,
   TaskErrors,
 } from '@polis/domain/projects/contract';
 import { CoreErrors, ok } from 'dmg-core';
 import { testUuid } from 'dmg-core/testing';
 import { NewTaskScreenDef, TaskScreenDef } from '../index';
 import {
+  APP,
   dec,
   down,
+  errand,
   Garden,
+  GardenChat,
   IVAN,
   id,
   inside,
@@ -24,6 +28,7 @@ import {
   listed,
   member,
   PETR,
+  POLIS,
   person,
   polis,
   quit,
@@ -311,6 +316,37 @@ describe('«Поставить задачу»', () => {
 
     expect((await act('give', { text: 'Позвонить' })).kind).toBe('refused');
     expect(shown.view().address).toEqual(json(chosen(IVAN)));
+  });
+
+  it('в беседе: ответ потерян — написанное цело, «Отправить» ведёт к той же задаче', async () => {
+    const chat = new GardenChat(VERA);
+    const task = errand('новая');
+    chat.ucs
+      .answer(
+        ExternalListPolisesUcDef,
+        ok([polis('Бюро'), POLIS].map((one) => listed(one, { ownerApp: APP }))),
+      )
+      .answer(ExternalGetPolisUcDef, ok(polis('Бюро')))
+      .answer(ExternalGetParticipantsUcDef, ok({ participants: [] }))
+      .answer(ExternalGetTaskUcDef, ok(task));
+    chat.loseAnswer(ExternalCreateTaskUcDef, () => {}, { taskId: task.taskId });
+    await chat.open(chosen(IVAN));
+    await chat.press('Поставить');
+    await chat.say('Позвонить');
+    await chat.press('След. ▶️');
+    await chat.press('✅ Отправить');
+
+    expect(chat.text()).toContain('Задачи временно недоступны.');
+    expect(chat.text()).toContain('Что сделать: Позвонить');
+
+    await chat.press('✅ Отправить');
+
+    expect(chat.text()).toStartWith('Задача поставлена.');
+    expect(
+      chat.ucs.calls
+        .filter(({ uc }) => uc === 'createTask')
+        .map(({ input }) => (input as { taskId: string }).taskId),
+    ).toEqual([task.taskId, task.taskId]);
   });
 
   it('длинный список людей — по восемь; отмеченные за страницей названы', async () => {

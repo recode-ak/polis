@@ -2,21 +2,19 @@ import { describe, expect, it } from 'bun:test';
 import {
   ExternalGetTaskUcDef,
   TaskErrors,
+  TaskNoticeEvents,
 } from '@polis/domain/projects/contract';
-import { CoreErrors, ok, type Result } from 'dmg-core';
+import { ok } from 'dmg-core';
 import { MemoryLogger } from 'dmg-core/testing';
 import { ReadStub } from 'dmg-ui/testing';
 import {
   MyTasksScreenDef,
   TaskKindSocketDef,
   TaskOpenedNotificationDef,
-  TaskRefusedNotificationDef,
   TaskScreenDef,
-  TaskSettledNotificationDef,
   tasksChatViews,
 } from '../index';
 import {
-  APP,
   appTask,
   dec,
   errand,
@@ -25,29 +23,13 @@ import {
   KIND,
   offered,
   PETR,
-  POLIS,
-  said,
+  refusal,
   type Task,
-  VERA,
 } from '../tasks-ui.fixture';
+import { about, journal, place, silent, stub } from './notices.fixture';
 import { TaskOpenedNotificationCode } from './task-opened.ncode';
-import { TaskRefusedNotificationCode } from './task-refused.ncode';
-import { TaskSettledNotificationCode } from './task-settled.ncode';
 
 inDecember();
-
-const place = { locale: 'ru-RU', timeZone: 'Asia/Oral' };
-const silent = () =>
-  CoreErrors.SERVICE_UNAVAILABLE.err({ service: 'projects' });
-
-const about = (task: Task) => ({
-  app: APP,
-  taskId: task.taskId,
-  polisId: POLIS.polisId,
-});
-
-const stub = (answer: Result<Task, never> | ReturnType<typeof silent>) =>
-  new ReadStub().answer(ExternalGetTaskUcDef, answer);
 
 describe('«Новая задача»', () => {
   const log = new MemoryLogger();
@@ -66,11 +48,12 @@ describe('«Новая задача»', () => {
     });
     return {
       loaded,
-      text: loaded.ok
-        ? tasksChatViews
-            .notification(TaskOpenedNotificationDef)
-            .text(loaded.value)
-        : undefined,
+      text:
+        loaded.ok && loaded.value
+          ? tasksChatViews
+              .notification(TaskOpenedNotificationDef)
+              .text(loaded.value)
+          : undefined,
       links: loaded.ok ? code.links(loaded.value, payload) : [],
     };
   };
@@ -174,19 +157,24 @@ describe('«Новая задача»', () => {
         people: [{ person: IVAN, left: false, declinedAt: dec(25) }],
       }),
     ],
-  ])('пока весть шла — %s: не слать', async (_, task) => {
-    expect((await say(task)).loaded.ok).toBe(false);
+  ])('пока весть шла — %s: не нужно', async (_, task) => {
+    expect((await say(task)).loaded).toEqual(ok(undefined));
   });
 
-  it('карточке нечего решать, задачи нет — не слать', async () => {
+  it('карточке нечего решать — не нужно', async () => {
     const task = appTask('укроп');
     const empty = stub(ok(task)).answerShow(TaskKindSocketDef, KIND, undefined);
+
+    expect((await say(task, empty)).loaded).toEqual(ok(undefined));
+  });
+
+  it('задачи нет — отказ', async () => {
+    const task = appTask('укроп');
     const gone = new ReadStub().answer(
       ExternalGetTaskUcDef,
       TaskErrors.NOT_FOUND.err({ taskId: task.taskId }),
     );
 
-    expect((await say(task, empty)).loaded.ok).toBe(false);
     expect((await say(task, gone)).loaded.ok).toBe(false);
   });
 
@@ -197,127 +185,20 @@ describe('«Новая задача»', () => {
     expect(text).toBe('Новая задача.');
     expect(links).toEqual([TaskScreenDef.at({ taskId: task.taskId })]);
   });
-});
 
-describe('автору: задача закрыта', () => {
-  const code = new TaskSettledNotificationCode();
-  const say = async (
-    task: Task,
-    outcome = task.state,
-    from = stub(ok(task)),
-  ) => {
-    const payload = { ...about(task), outcome, authorId: VERA.personId };
-    const loaded = await code.load(
-      from.notificationContext({ payload, place }),
-    );
-    return loaded.ok
-      ? {
-          text: tasksChatViews
-            .notification(TaskSettledNotificationDef)
-            .text(loaded.value),
-          links: code.links(loaded.value, payload),
-        }
-      : undefined;
-  };
-  const closed = (state: string, over = {}) =>
-    errand('Позвонить', { state, closed: { at: dec(25), by: IVAN, ...over } });
+  it('журнал: ненужное — молча, отказ — предупреждение', async () => {
+    const payload = { ...about(errand('а')), personId: IVAN.personId };
+    const done = errand('а', { state: 'done', closed: { at: dec(25) } });
+    const gone = refusal(TaskErrors.NOT_FOUND.make({ taskId: done.taskId }));
+    const { opened } = TaskNoticeEvents;
 
-  it('выполнено: что и кто', async () => {
-    const task = closed('done');
-
-    expect(await say(task)).toEqual({
-      text: 'Выполнено: Позвонить\nКто: Иван',
-      links: [TaskScreenDef.at({ taskId: task.taskId })],
+    expect(await journal(opened, payload, ok(done))).toEqual({
+      end: 'skipped',
+      levels: [],
     });
-  });
-
-  it('выполнено со словами: ещё и что сделано', async () => {
-    const heard = await say(closed('done', { words: said('Ждут во вторник') }));
-
-    expect(heard?.text).toBe(
-      'Выполнено: Позвонить\nКто: Иван\nСделано: Ждут во вторник',
-    );
-  });
-
-  it('длинные слова обрезаны, как причина', async () => {
-    const heard = await say(closed('done', { words: said('ю'.repeat(4000)) }));
-
-    expect(heard?.text).toEndWith(`\nСделано: ${'ю'.repeat(999)}…`);
-  });
-
-  it('слова стёрли, пока весть шла, — о них ни слова', async () => {
-    const heard = await say(closed('done', { wordsErasedAt: dec(26) }));
-
-    expect(heard?.text).toBe('Выполнено: Позвонить\nКто: Иван');
-  });
-
-  it('отказались: что, кто и почему', async () => {
-    const heard = await say(closed('declined', { reason: said('нет машины') }));
-
-    expect(heard?.text).toBe(
-      'Отказались: Позвонить\nКто: Иван\nПричина: нет машины',
-    );
-  });
-
-  it('закрыл сам автор, иной исход, polis молчит — не слать', async () => {
-    expect(await say(closed('done', { by: VERA }))).toBeUndefined();
-    expect(await say(closed('cancelled'))).toBeUndefined();
-    expect(await say(closed('became'))).toBeUndefined();
-    expect(await say(closed('done'), 'done', stub(silent()))).toBeUndefined();
-  });
-});
-
-describe('автору: отказался один из списка', () => {
-  const code = new TaskRefusedNotificationCode();
-  const say = async (task: Task, who = PETR, from = stub(ok(task))) => {
-    const payload = {
-      ...about(task),
-      personId: who.personId,
-      authorId: VERA.personId,
-    };
-    const loaded = await code.load(
-      from.notificationContext({ payload, place }),
-    );
-    return loaded.ok
-      ? {
-          text: tasksChatViews
-            .notification(TaskRefusedNotificationDef)
-            .text(loaded.value),
-          links: code.links(loaded.value, payload),
-        }
-      : undefined;
-  };
-  const refused = (over: Partial<Task> = {}, who = PETR) =>
-    offered('Купить краску', {
-      people: [
-        { person: IVAN, left: false },
-        { person: who, left: false, declinedAt: dec(25) },
-      ],
-      ...over,
+    expect(await journal(opened, payload, gone)).toEqual({
+      end: 'refused',
+      levels: ['warn'],
     });
-
-  it('кто отказался, задача ждёт', async () => {
-    const task = refused();
-
-    expect(await say(task)).toEqual({
-      text: 'Отказ: Купить краску\nКто: Пётр\nЗадача ждёт остальных.',
-      links: [TaskScreenDef.at({ taskId: task.taskId })],
-    });
-  });
-
-  it('свой отказ, уже закрыта или взята, назвали снова, polis молчит — не слать', async () => {
-    const taken = {
-      state: 'active',
-      assignee: { person: IVAN, how: 'taken', at: dec(26), left: false },
-    };
-
-    expect(await say(refused({}, VERA), VERA)).toBeUndefined();
-    expect(
-      await say(refused({ state: 'done', closed: { at: dec(26) } })),
-    ).toBeUndefined();
-    expect(await say(refused(taken))).toBeUndefined();
-    expect(await say(offered('а'))).toBeUndefined();
-    expect(await say(refused({}, VERA))).toBeUndefined();
-    expect(await say(refused(), PETR, stub(silent()))).toBeUndefined();
   });
 });

@@ -175,7 +175,7 @@ export const TaskScreenDef = ScreenDef.define({
     lost: {
       label: LATE.lost,
       description:
-        'polis не ответил на действие без причины: прошло ли, неизвестно.',
+        'polis не ответил на действие без полей: прошло ли, неизвестно.',
     },
   },
   catches: [
@@ -189,9 +189,9 @@ export const TaskScreenDef = ScreenDef.define({
     CoreErrors.ACCESS_DENIED,
     TaskErrors.NOT_DONE,
     { error: TaskErrors.NOTHING_CHANGED, field: 'text' },
-    // С полем человек остаётся на форме. Поле у кода одно на весь экран:
-    // действия без причины возвращают на карточку, с заметкой.
-    { error: CoreErrors.SERVICE_UNAVAILABLE, field: 'reason' },
+    // Прошло ли, неизвестно, но повтор безвреден: написанное остаётся на
+    // форме. Действия без полей возвращают на карточку, с заметкой `lost`.
+    { error: CoreErrors.SERVICE_UNAVAILABLE, form: true },
   ],
   examples: {
     active: {

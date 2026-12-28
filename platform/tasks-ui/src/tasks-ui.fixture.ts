@@ -12,6 +12,7 @@ import {
   ExternalProjectsModuleDef,
 } from '@polis/domain/projects/contract';
 import {
+  type AnyUseCaseDef,
   AppDef,
   CoreErrors,
   type DomainError,
@@ -61,6 +62,9 @@ import {
   HandleTaskStoryDef,
   MyTasksScreenDef,
   TaskKindSocketDef,
+  TaskOpenedNotificationDef,
+  TaskRefusedNotificationDef,
+  TaskSettledNotificationDef,
   TasksUiModuleDef,
   tasksChatViews,
   tasksCodes,
@@ -351,6 +355,11 @@ export const GardenUiAppDef = UiAppDef.define({
     GiveTaskStoryDef,
     ViewBedStoryDef,
   ],
+  notifications: [
+    TaskOpenedNotificationDef,
+    TaskSettledNotificationDef,
+    TaskRefusedNotificationDef,
+  ],
   entries: {
     start: {
       label: 'На мне',
@@ -360,7 +369,7 @@ export const GardenUiAppDef = UiAppDef.define({
   },
 });
 
-const codeModules = (logger: MemoryLogger) => [
+export const codeModules = (logger: MemoryLogger) => [
   tasksCodes({ app: APP, logger }),
   CodeLoaders.of(GardenUiModuleDef, [
     CodeLoader.plug(WaterPlugDef, async () => new WaterPlugCode()),
@@ -505,12 +514,12 @@ export class GardenChat {
       server: new UiServer({
         set: ui.set,
         dispatch: {
-          dispatch: ({ module, uc, input }) =>
+          dispatch: ({ module, uc, input, trace }) =>
             this.ucs.call({
               module: module.name,
               uc: uc.name,
               input,
-              requestId: crypto.randomUUID(),
+              requestId: trace.clientRequestId ?? crypto.randomUUID(),
             }),
         },
         context: { bus: new InProcEventBus(logger), logger },
@@ -551,6 +560,21 @@ export class GardenChat {
 
   labels(): string[] {
     return this.last().options.map(({ label }) => label);
+  }
+
+  /**
+   * polis исполнил, а ответ потерялся; повтор с тем же ключом он узнаёт и
+   * отвечает прежним «готово». Новый ключ — ответ теряется снова.
+   */
+  loseAnswer(uc: AnyUseCaseDef, run: () => void, answer: object = {}) {
+    const known = new Set<string>();
+    this.ucs.answer(uc, (call) => {
+      if (!('requestId' in call)) throw new Error('вызов без ключа');
+      if (known.has(call.requestId)) return ok(answer);
+      known.add(call.requestId);
+      run();
+      return down();
+    });
   }
 
   private last() {
