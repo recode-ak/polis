@@ -4,12 +4,12 @@ import * as v from 'valibot';
 import { ProjectArDef } from '../project.ar';
 import { ProjectFields, ProjectState, StageFields } from '../project.state';
 
-/** Для «Отчётности»: чьё дело сейчас, как зовут его стадии и сколько их принято. */
+/** Для «Отчётности»: чьё дело сейчас, что оно обещало, как зовут его стадии и сколько их принято. */
 export const ListDealsUcDef = UseCaseDef.define({
   name: 'listDeals',
   label: 'Дела под управлением',
   description:
-    'Дела с их нынешним именем, управляющим полисом и именами стадий, ушедших из плана тоже. Полиса, polisId, — все, которыми управляет он: открытые, закрытые и закрытые сменой его вида; проекты со своим полисом, стоящие в нём, — не его. Незнакомых дел и полиса в ответе просто нет.',
+    'Дела с их нынешним именем, обещанным результатом, управляющим полисом и именами стадий, ушедших из плана тоже. Полиса, polisId, — все, которыми управляет он: открытые, закрытые и закрытые сменой его вида; проекты со своим полисом, стоящие в нём, — не его. Незнакомых дел и полиса в ответе просто нет.',
   type: 'query',
   aggregate: ProjectArDef,
   callers: ['system'],
@@ -43,6 +43,10 @@ export const ListDealsUcDef = UseCaseDef.define({
     v.object({
       projectId: ProjectState.entries.uuid,
       name: ProjectFields.name,
+      result: v.pipe(
+        v.optional(ProjectFields.result),
+        v.description('Результат, который дело обещало'),
+      ),
       polisId: v.pipe(
         F.uuid('полиса'),
         v.description(

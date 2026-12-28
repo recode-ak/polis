@@ -35,11 +35,11 @@ export class ListDealsUc extends UseCaseFromDef<
   protected async execute(_input: Input, { deals }: Loaded) {
     return ok(
       deals.map((deal) => {
-        const { projectId, name, ownPolisId, due, stages, dropped, progress } =
-          deal.details();
+        const { projectId, name, result, ...rest } = deal.details();
+        const { ownPolisId, due, stages, dropped, progress } = rest;
         const { accepted, total } = progress;
         return {
-          ...{ projectId, name, polisId: managing(deal) },
+          ...{ projectId, name, result, polisId: managing(deal) },
           stages: [...stages, ...dropped].map(({ stage, name }) => ({
             stage,
             name,

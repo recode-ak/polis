@@ -41,6 +41,7 @@ describe('ListDealsUc', () => {
     stand.seed('started');
     const deal = {
       ...{ projectId: PROJECT, name: 'open-polis', polisId: POLIS },
+      result: 'Любая компания живёт полисом',
       stages: [{ stage: 1, name: 'Замысел' }],
       stageCount: { accepted: 0, total: 1 },
     };
