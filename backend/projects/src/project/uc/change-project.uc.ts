@@ -20,6 +20,7 @@ type Input = ParsedInputOf<typeof ChangeProjectUcDef>;
 type Fetched = {
   readonly name: string | undefined;
   readonly ownPolisId: string | undefined;
+  readonly outerId: string | undefined;
   readonly others: readonly ProjectAr[];
 };
 

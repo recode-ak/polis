@@ -82,7 +82,7 @@ const LED: Readonly<Record<string, readonly [Reached, object]>> = {
 };
 
 /** Их хозяин делает и сам: `app-alone.test.ts`. */
-const ALONE = ['createProject', 'completeProject', 'stopProject'];
+const ALONE = ['createProject', 'addGoal', 'completeProject', 'stopProject'];
 
 let stand: TaskUcStand;
 beforeEach(() => {

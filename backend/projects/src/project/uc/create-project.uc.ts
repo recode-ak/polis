@@ -35,6 +35,8 @@ type Fetched = {
   readonly ownPolisId?: string;
   readonly managerId?: string;
   readonly name: string;
+  /** Дело верхнее: сверяют с верхними. */
+  readonly outerId: undefined;
   readonly others: readonly ProjectAr[];
   readonly happened?: Happened;
 };
@@ -85,6 +87,7 @@ export class CreateProjectUc extends UseCaseFromDef<
       ownPolisId,
       managerId,
       name,
+      outerId: undefined,
       others,
       happened,
     });

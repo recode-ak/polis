@@ -15,7 +15,7 @@ const MOVE_TASK = {
   name: 'moveTask',
   label: 'Переместить задачу',
   description:
-    'Перемещает открытую задачу в открытую цель того же полиса или в его «Текущие». Перемещает автор, пока он член полиса, или любой организатор. Id, люди и срок прежние, причины не нужно: откуда и куда — в истории. Она уже там — TASK_NOTHING_CHANGED. В другой полис задачу не перемещают.',
+    'Перемещает открытую задачу в открытую цель того же полиса или в его «Текущие»; в сданную вложенную — нет, её сначала возвращают. Перемещает автор, пока он член полиса, или любой организатор. Id, люди и срок прежние, причины не нужно: откуда и куда — в истории. Она уже там — TASK_NOTHING_CHANGED. В другой полис задачу не перемещают.',
   type: 'command',
   aggregate: TaskArDef,
   callers: ['user', 'system'],
@@ -26,6 +26,7 @@ const MOVE_TASK = {
     TaskRules.rules.goalNotProject,
     TaskRules.rules.goalIsHere,
     TaskRules.rules.goalOpen,
+    TaskRules.rules.goalNotSubmitted,
   ],
   input: actionInput({
     taskId: TaskState.entries.uuid,
@@ -44,6 +45,7 @@ const MOVE_TASK = {
     ProjectErrors.HAS_OWN_POLIS,
     TaskErrors.GOAL_ELSEWHERE,
     ProjectErrors.CLOSED,
+    ProjectErrors.GOAL_WRONG_STATE,
     TaskErrors.CLOSED,
     TaskErrors.NOTHING_CHANGED,
   ],

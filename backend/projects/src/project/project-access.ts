@@ -34,6 +34,8 @@ export type ProjectAccess = {
   readonly project: ProjectAr;
   /** Дела полиса, где стоит это: права вложенной цели идут и сверху. */
   readonly tree: GoalTree;
+  /** Те же дела, что в дереве, и само это: их можно менять. */
+  readonly placed: readonly ProjectAr[];
   readonly company: Company;
   /** Кто ведёт управляющий полис и откуда запрос — правилу `sentByPolisOwner`. */
   readonly sender: Sender;
@@ -48,8 +50,17 @@ export type AcceptanceAccess = ProjectAccess & {
   readonly acceptors: Acceptors;
 };
 
-const treeOf = async (repo: ProjectRepo, { polisId }: ProjectAr) =>
-  new GoalTree(await repo.findByPolis(polisId));
+/**
+ * Дело и все дела вокруг — одним чтением: меняют те же экземпляры, что видит
+ * дерево, и `saveAll` не получит одно дело дважды.
+ */
+async function placedAround(repo: ProjectRepo, projectId: string) {
+  const found = await repo.findById(projectId);
+  if (!found) return ProjectErrors.NOT_FOUND.err({ projectId });
+  const placed = await repo.findByPolis(found.polisId);
+  const project = placed.find(({ uuid }) => uuid === projectId) ?? found;
+  return ok({ project, placed, tree: new GoalTree(placed) });
+}
 
 /**
  * Дело и полис, который им управляет, — контекст прав всех команд над ним: у
@@ -63,16 +74,16 @@ export async function projectAccess<E>(
   trace: Trace,
   askPolis: Ask<OutputOf<typeof GetPolisUcDef>, E>,
 ) {
-  const project = await repo.findById(projectId);
-  if (!project) return ProjectErrors.NOT_FOUND.err({ projectId });
+  const around = await placedAround(repo, projectId);
+  if (!around.ok) return around;
+  const { project } = around.value;
   const polisId = project.ownPolisId ?? project.polisId;
   const polis = await askPolis({ polisId });
   if (!polis.ok) return polis;
   const { inside } = polis.value;
   const company = new Company(polis.value);
   const sender = senderOf(polis.value, trace);
-  const tree = await treeOf(repo, project);
-  return ok({ project, tree, polisId, inside, company, sender });
+  return ok({ ...around.value, polisId, inside, company, sender });
 }
 
 /** Дело и полис, где оно стоит. */
@@ -89,15 +100,15 @@ export async function placeAccess<E>(
   trace: Trace,
   askPolis: Ask<OutputOf<typeof GetPolisUcDef>, E>,
 ) {
-  const project = await repo.findById(projectId);
-  if (!project) return ProjectErrors.NOT_FOUND.err({ projectId });
+  const around = await placedAround(repo, projectId);
+  if (!around.ok) return around;
+  const { project } = around.value;
   const polis = await askPolis({ polisId: project.polisId });
   if (!polis.ok) return polis;
   const { inside } = polis.value;
   const sender = senderOf(polis.value, trace);
   const company = new Company(polis.value);
-  const tree = await treeOf(repo, project);
-  return ok({ project, tree, company, inside, sender });
+  return ok({ ...around.value, company, inside, sender });
 }
 
 /**

@@ -13,6 +13,7 @@ import {
   UseCaseFromDef,
 } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
+import { authorAlone, checkGoalAlone, isAlone } from '../goal-alone';
 import { type PlaceAccess, placeAccess } from '../project-access';
 import { leaderOf } from '../project-manager';
 
@@ -55,6 +56,19 @@ export class AddGoalUc extends UseCaseFromDef<
     );
   }
 
+  /**
+   * Без человека — только хозяин. Свой полис у внешней назовёт правило: ответ
+   * тот же, что человеку.
+   */
+  protected override checkPolicy(
+    access: PlaceAccess,
+    caller: Caller<Identified>,
+  ) {
+    return isAlone(caller)
+      ? checkGoalAlone({ sender: access.sender, ownPolisId: undefined })
+      : super.checkPolicy(access, caller);
+  }
+
   protected override async fetch(input: Input, { project }: PlaceAccess) {
     const { goalId: outerId, projectId, name, before, happened } = input;
     const { projectRepo, records } = this.resolve;
@@ -70,7 +84,7 @@ export class AddGoalUc extends UseCaseFromDef<
 
   protected async execute(
     { goalId, projectId, check, before, managerId: _, ...content }: Input,
-    { project, tree, inside, managerId }: PlaceAccess & Fetched,
+    { project, tree, inside, sender, managerId }: PlaceAccess & Fetched,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
@@ -88,7 +102,7 @@ export class AddGoalUc extends UseCaseFromDef<
           before: next && { projectId: next.uuid, name: next.name },
         },
       },
-      this.subject(caller).uuid,
+      authorAlone({ sender }, caller) ?? this.subject(caller).uuid,
       this.now(),
     );
     if (!created.ok) return created;

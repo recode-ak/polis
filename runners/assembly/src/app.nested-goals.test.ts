@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it } from 'bun:test';
+import { beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import { EventFile } from '@polis/be-app';
+import { ProjectJsonRepo } from '@polis/be-projects';
 import { Trace, UserCaller } from 'dmg-core';
 import {
   AwaitingBus,
@@ -292,5 +294,101 @@ describe('вложенные цели: приложение целиком', () 
     for (const [uc, input] of steps.slice(0, 4)) {
       await act(`projects.${uc}`, input, VERA, 'u7-dev');
     }
+  });
+});
+
+const stop = (projectId: string, by = MARAT) =>
+  send('projects.stopProject', { projectId, reason }, by);
+/** Внешняя, три вложенные — впереди, принятая и в работе — и внук в последней. */
+const seedTree = async () => {
+  const [menu, cart, search] = [
+    await add(site, 'Меню'),
+    await add(site, 'Каталог'),
+    await add(site, 'Поиск'),
+  ];
+  const deep = await add(search, 'Фильтры');
+  for (const id of [cart, search]) await start(id);
+  await submit(cart);
+  expectOk(await accept(cart, VERA));
+  return { menu, cart, search, deep };
+};
+const diskOf = (name: string) => Bun.file(dir().file(name)).text();
+const PROJECTS = 'projects.project.json';
+
+describe('остановка дерева на диске', () => {
+  it('В5: одной записью файла; у каждой в истории — с какой остановлена', async () => {
+    const { menu, cart, search, deep } = await seedTree();
+    const accepted = await rowOf(cart);
+    const write = spyOn(ProjectJsonRepo.prototype, 'saveAll');
+    expectOk(await stop(site));
+    expect(write).toHaveBeenCalledTimes(1);
+    write.mockRestore();
+    expect(await rowOf(cart)).toEqual(accepted as Row);
+    for (const id of [menu, search, deep]) {
+      expect(await rowOf(id)).toMatchObject({ state: 'stopped' });
+      expect((await history(id)).at(-1)).toMatchObject({
+        ...{ kind: 'stopped', reason: { text: reason }, stoppedWith: site },
+      });
+    }
+    const last = (await history(site)).at(-1);
+    expect(last).toMatchObject({ kind: 'stopped', reason: { text: reason } });
+    expect(last).not.toHaveProperty('stoppedWith');
+  });
+
+  it('открытая задача у внука — отказ, файл прежний', async () => {
+    const { deep } = await seedTree();
+    const task = { polisId: company, goalId: deep, text: 'Позвонить' };
+    await act('projects.createTask', { ...task, assigneeId: OLEG });
+    const before = await diskOf(PROJECTS);
+    expectErr(await stop(site), 'PROJECT_INSIDE_OPEN');
+    expect(await diskOf(PROJECTS)).toBe(before);
+  });
+
+  it('обрыв до файла дел — не изменилось ничего, повтор останавливает всё', async () => {
+    const { menu, search, deep } = await seedTree();
+    const files = () => Promise.all([PROJECTS, 'events.json'].map(diskOf));
+    const before = await files();
+    const write = spyOn(ProjectJsonRepo.prototype, 'saveAll');
+    write.mockRejectedValueOnce(new Error('диск'));
+    expectErr(await stop(site), 'SERVER_INTERNAL');
+    write.mockRestore();
+    expect(await files()).toEqual(before);
+
+    expectOk(await stop(site));
+    for (const id of [site, menu, search, deep]) {
+      expect(await rowOf(id)).toMatchObject({ state: 'stopped' });
+      expect((await history(id)).at(-1)).toMatchObject({ kind: 'stopped' });
+    }
+  });
+
+  // D-PL-34: файл дел записан, events.json — нет.
+  it('обрыв между файлами — остановлены все, записей нет ни у одной; повтор — PROJECT_CLOSED', async () => {
+    const { menu, cart, search, deep } = await seedTree();
+    const all = [site, menu, search, deep];
+    const before = await diskOf('events.json');
+    const put = spyOn(EventFile.prototype, 'put');
+    put.mockRejectedValueOnce(new Error('диск'));
+    // Человек видит сбой, хотя дерево уже остановлено.
+    expectErr(await stop(site), 'SERVER_INTERNAL');
+    put.mockRestore();
+    expect(await diskOf('events.json')).toBe(before);
+    for (const id of all) {
+      expect(await rowOf(id)).toMatchObject({
+        ...{ state: 'stopped', closed: { reason: { text: reason } } },
+      });
+      expect(await history(id)).not.toContainEqual(
+        expect.objectContaining({ kind: 'stopped' }),
+      );
+    }
+    expect(await rowOf(cart)).toMatchObject({ state: 'completed' });
+
+    // Повтор узнаёт исход, половины дерева не бывает; записей он не вернёт.
+    for (const id of all) {
+      const { payload } = expectErr(await stop(id), 'PROJECT_CLOSED');
+      expect(payload).toEqual({ state: 'stopped' });
+    }
+    expect(await diskOf('events.json')).toBe(before);
+    // Дела читаются и дальше: у внешней чужих следов нет.
+    await act('projects.getProject', { projectId: site });
   });
 });

@@ -93,6 +93,38 @@ describe('GoalTree: соседние', () => {
     expect(tree.planned(second.uuid)).toBe(0);
   });
 
+  it('всё внутри на любой глубине: внешняя раньше вложенной, и закрытые', () => {
+    const tree = new GoalTree([deep, second, first, top]);
+    expect(names(tree.below(top.uuid)).toSorted()).toEqual(
+      names([first, second, deep]).toSorted(),
+    );
+    expect(tree.below(deep.uuid)).toEqual([]);
+  });
+
+  it('счёт прямых: принятая, сделанная, сданная, в работе; остановленные — отдельно', () => {
+    const app = { app: 'open-school' };
+    const yes = { words: 'Да', basis: 'own' } as const;
+    const accepted = submit(goalOf('Принятая', top));
+    expectOk(accepted.acceptGoal(yes, {}, LEADER, T1));
+    const done = goalOf('Сделанная', top);
+    expectOk(done.complete(app, T1, 'Готово'));
+    const waiting = submit(goalOf('Сданная', top));
+    const going = goalOf('Идёт', top);
+    expectOk(going.startGoal(VERA, T1));
+    // Остановлена после сдачи: приёмки не ждёт.
+    const stopped = submit(goalOf('Брошенная', top));
+    expectOk(stopped.stop('так', LEADER, T1));
+    const goals = [top, first, accepted, done, waiting, going, stopped];
+    const tree = new GoalTree(goals);
+    expect(tree.count(top.uuid)).toEqual({
+      ...{ accepted: 1, done: 1, submitted: 1, started: 1 },
+      ...{ total: 5, stopped: 1 },
+    });
+    expect(tree.count(first.uuid)).toBeUndefined();
+    expect(tree.hasFinished(top.uuid)).toBe(true);
+    expect(new GoalTree([top, going]).hasFinished(top.uuid)).toBe(false);
+  });
+
   it('место: первая, последняя, перед первой, между; закрытая место держит', () => {
     expect(new GoalTree([top]).placeFor(top.uuid)).toBe(1);
     const third = goalOf('Третья', top, { order: 3 });

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
 import { Company, PolisPeople } from '../project/company';
 import { ProjectAr } from '../project/project.ar';
+import type { InsideGoal } from '../project/project.ar.types';
 import { TaskAr } from './task.ar';
 import { TaskRules } from './task.rules';
 
@@ -9,10 +10,10 @@ const [VERA, OLEG] = [testUuid('vera'), testUuid('oleg')];
 const [POLIS, TEAM] = [testUuid('polis'), testUuid('team')];
 const { assigneeIsHere, goalIsHere, goalNotProject, goalOpen, idFree } =
   TaskRules.rules;
-const { canGrow, notInGoal } = TaskRules.rules;
+const { canGrow, goalNotSubmitted, notInGoal } = TaskRules.rules;
 
 /** Дело в u7-dev; `ownPolisId` — со своим полисом. */
-const project = (more: { ownPolisId?: string } = {}) =>
+const project = (more: { ownPolisId?: string; inside?: InsideGoal } = {}) =>
   expectOk(
     ProjectAr.create(
       {
@@ -103,6 +104,23 @@ describe('TaskRules: цель как место', () => {
     }
   });
 
+  it('В13: сданная вложенная — PROJECT_GOAL_WRONG_STATE; вернули — можно', () => {
+    const inside = {
+      ...{ goal: { projectId: testUuid('outer'), name: 'Портал' }, order: 1 },
+    };
+    const goal = project({ inside });
+    expectOk(goalNotSubmitted.check({ goal }));
+    expectOk(goal.startGoal(VERA, 1));
+    expectOk(goal.submitGoal({ ready: 'Макет', where: 'figma' }, VERA, 1));
+    const res = goalNotSubmitted.check({ goal });
+    const { payload } = expectErr(res, 'PROJECT_GOAL_WRONG_STATE');
+    expect(payload).toEqual({ step: 'submitted' });
+    const back = { words: 'Нет цен', basis: 'own' } as const;
+    expectOk(goal.returnGoal(back, {}, VERA, 1));
+    expectOk(goalNotSubmitted.check({ goal }));
+    expectOk(goalNotSubmitted.check({ goal: undefined }));
+  });
+
   it('цель другого полиса — TASK_GOAL_ELSEWHERE: где она стоит', () => {
     const res = goalIsHere.check({ polisId: TEAM, goal: project() });
     const { payload } = expectErr(res, 'TASK_GOAL_ELSEWHERE');
@@ -125,7 +143,7 @@ describe('TaskRules: цель как место', () => {
   it('порядок правил: свой полис, место, закрыта', () => {
     expect(Object.keys(TaskRules.rules)).toEqual([
       ...['idFree', 'goalNotProject', 'goalIsHere', 'goalOpen'],
-      ...['assigneeIsHere', 'canGrow', 'notInGoal'],
+      ...['goalNotSubmitted', 'assigneeIsHere', 'canGrow', 'notInGoal'],
     ]);
   });
 });

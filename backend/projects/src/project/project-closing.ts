@@ -8,22 +8,30 @@ import {
   type ReadonlyAr,
   type Result,
 } from 'dmg-core';
+import type { UnitOfWork } from 'dmg-core/app';
+import { inOneWrite } from '../one-write';
 import type { TaskRepo } from '../task/task.repo';
 import type { ProjectRepo } from './project.repo';
 import type { ProjectAccess } from './project-access';
 
 /**
- * Контекст правил `insideClosed` — дела, что стоят в своём полисе проекта, и
- * задачи управляющего полиса — и `polisOwnerNamed`: день события.
+ * Контекст правил `insideClosed` — дела, что стоят в своём полисе проекта или
+ * внутри цели, и задачи управляющего полиса — и `polisOwnerNamed`: день события.
  */
 export type Within = {
-  readonly within: readonly ReadonlyAr<ProjectAr>[];
+  readonly within: readonly ProjectAr[];
   readonly tasks: readonly TaskAr[];
   readonly happened?: Happened;
 };
 
+/** То же, когда дело останавливают: вложенные уходят вместе с ним. */
+export type StopsWithin = Within & { readonly stopsInner: true };
+
 /** Контекст правила `insideClosed` у вложенной цели. */
-export type InsideGoal = Omit<Within, 'happened'>;
+export type InsideGoal = {
+  readonly within: readonly ReadonlyAr<ProjectAr>[];
+  readonly tasks: readonly TaskAr[];
+};
 
 /** Что стоит внутри вложенной цели, когда её сдают и принимают. */
 export async function insideGoal(
@@ -34,16 +42,41 @@ export async function insideGoal(
   return ok({ within: tree.inside(project.uuid), tasks });
 }
 
-/** У цели своего полиса нет: дел внутри неё не бывает, только задачи. */
+/** У проекта внутри — дела его полиса, у цели — вложенные на любой глубине. */
 export async function withinOf(
   repos: { readonly projectRepo: ProjectRepo; readonly taskRepo: TaskRepo },
-  { project: { ownPolisId }, polisId }: ProjectAccess,
+  { project: { uuid, ownPolisId }, tree, placed, polisId }: ProjectAccess,
   happened: Happened | undefined,
 ) {
   const { projectRepo, taskRepo } = repos;
-  const within = ownPolisId ? await projectRepo.findByPolis(ownPolisId) : [];
+  // Из того же чтения, что и дерево: вложенные уйдут в запись вместе с делом.
+  const below = tree
+    .below(uuid)
+    .flatMap((goal) => placed.find((one) => one.uuid === goal.uuid) ?? []);
+  const within = ownPolisId ? await projectRepo.findByPolis(ownPolisId) : below;
   const tasks = await taskRepo.findByPolis(polisId);
   return ok({ within, tasks, happened });
+}
+
+/**
+ * Останавливает открытые вложенные вместе с целью и готовит их к записи: все
+ * разом или ни одной (281). У проекта со своим полисом внутри уже закрыто.
+ */
+export function stopWithin(
+  project: ProjectAr,
+  within: readonly ProjectAr[],
+  repo: ProjectRepo,
+  uow: UnitOfWork,
+) {
+  const inner = project.ownPolisId ? [] : within.filter((goal) => goal.isOpen);
+  for (const goal of inner) {
+    const res = goal.stopWith(project);
+    if (!res.ok) return res;
+  }
+  const all = [project, ...inner];
+  const batch = inOneWrite(repo, all);
+  for (const one of all) uow.register(one, batch);
+  return ok();
 }
 
 /**

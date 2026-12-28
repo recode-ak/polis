@@ -375,18 +375,28 @@ describe('App: закрытый полис', () => {
 /** Записи полисов и дел по порядку; `failing` — чья падает. */
 const watch = (failing?: string) => {
   const saved: string[] = [];
-  const spies = [PolisJsonRepo, ProjectJsonRepo].map(({ prototype }) => {
-    const save = prototype.save;
-    return spyOn(prototype, 'save').mockImplementation(async function (
-      this: never,
-      ar: never,
+  const note = async (ids: readonly string[], write: () => Promise<void>) => {
+    if (ids.some((uuid) => uuid === failing)) throw new Error('диск');
+    await write();
+    saved.push(...ids);
+  };
+  const { save } = PolisJsonRepo.prototype;
+  const { saveAll } = ProjectJsonRepo.prototype;
+  const spies = [
+    spyOn(PolisJsonRepo.prototype, 'save').mockImplementation(function (
+      this: PolisJsonRepo,
+      polis,
     ) {
-      const { uuid } = ar as { uuid: string };
-      if (uuid === failing) throw new Error('диск');
-      await save.call(this, ar);
-      saved.push(uuid);
-    });
-  });
+      return note([polis.uuid], () => save.call(this, polis));
+    }),
+    spyOn(ProjectJsonRepo.prototype, 'saveAll').mockImplementation(function (
+      this: ProjectJsonRepo,
+      all,
+    ) {
+      const ids = all.map(({ uuid }) => uuid);
+      return note(ids, () => saveAll.call(this, all));
+    }),
+  ];
   return { saved, stop: () => spies.map((spy) => spy.mockRestore()) };
 };
 

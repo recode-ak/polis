@@ -58,7 +58,7 @@ export const TaskErrors = ErrorDef.define('TASK', {
     kind: 'conflict',
     label: 'Задача лежит в цели',
     description:
-      'Целей внутри цели не бывает, а эта задача лежит в цели goalId. Ничего не записано. Сначала перемести её в «Текущие» — moveTask с goalId: null, — потом сделай целью.',
+      'Целью делают только задачу из «Текущих», а эта лежит в цели goalId. Ничего не записано. Нужна цель внутри той же цели — заведи её, addGoal, а задачу отмени; нужна верхняя — перемести задачу в «Текущие», moveTask с goalId: null, и сделай целью.',
     payload: v.object({ goalId: TaskFields.goalId }),
   },
   NOTHING_CHANGED: {

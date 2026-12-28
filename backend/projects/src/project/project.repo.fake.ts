@@ -12,6 +12,10 @@ export class ProjectRepoFake
     super(ProjectArDef, ProjectAr.restore);
   }
 
+  /** По одной: что пачка пишется целиком или никак, сверяет тест хранилища. */
+  saveAll = async (projects: readonly ProjectAr[]) => {
+    for (const project of projects) await this.save(project);
+  };
   findById = async (uuid: string) => this.restored(uuid);
   findByIds = async (uuids: readonly string[]) =>
     this.where(({ uuid }) => uuids.includes(uuid));

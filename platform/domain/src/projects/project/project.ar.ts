@@ -105,6 +105,16 @@ const isReasonMissing = (
   reason: string | undefined,
 ): boolean => firstDue !== undefined && reason === undefined;
 
+/** Правка не для этой цели: она сдана, вложенная или, наоборот, верхняя. */
+type EditError = StepError | ErrorOf<typeof ProjectErrors.INSIDE_GOAL>;
+
+/** Чем закрыли, если не выполнили. */
+type HaltMark = {
+  readonly cancelled?: true;
+  readonly became?: string;
+  readonly happened?: Happened;
+};
+
 /** Чем кончился — для отказа «закрыт». */
 const endingOf = ({ state, closed }: ProjectState) => ({
   state,
@@ -156,6 +166,26 @@ function nestedOf(
     : ProjectErrors.GOAL_WRONG_STATE.err({ step: nested.step });
 }
 
+/**
+ * Можно ли так изменить открытую: сданная ждёт приёмки, заказчик — у верхней,
+ * «как проверить» — у вложенной; у верхней это говорят стадии.
+ */
+function checkEdit(
+  { nested }: ProjectState,
+  { customer, check }: ChangeProject,
+): Result<void, EditError> {
+  if (!nested) {
+    return check === undefined ? ok() : ProjectErrors.NOT_NESTED.err();
+  }
+  if (nested.step === 'submitted') {
+    return ProjectErrors.GOAL_WRONG_STATE.err({ step: nested.step });
+  }
+  // `null` — «для себя»: так у неё и есть.
+  return customer === undefined || customer === null
+    ? ok()
+    : ProjectErrors.INSIDE_GOAL.err({ goalId: nested.goalId });
+}
+
 /** Чьё решение: названный говорит сам, заказчик — чужими устами. */
 function decided(
   { acceptorId, customer }: Deciders,
@@ -172,13 +202,14 @@ function decided(
 
 /**
  * О каком проекте весть и кому: приложению-хозяину управляющего полиса; его
- * нет — нет и вести.
+ * нет — нет и вести. О вложенной прежних вестей нет: приложение на старом теге
+ * сочло бы её проектом.
  */
 const noticeOf = (
-  { uuid, polisId, ownPolisId }: ProjectState,
+  { uuid, polisId, ownPolisId, nested }: ProjectState,
   app: string | undefined,
 ) =>
-  app === undefined
+  app === undefined || nested
     ? undefined
     : { app, projectId: uuid, polisId: ownPolisId ?? polisId };
 
@@ -276,6 +307,16 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     return this.isOpen && this.state.nested?.step === 'submitted';
   }
 
+  /**
+   * Ход вложенной; у верхней его нет. Закрытая — `accepted`, если приняли люди,
+   * и `done`, если выполнило приложение; остановленная — на чём стояла.
+   */
+  get step(): GoalStep | 'accepted' | 'done' | undefined {
+    const { state, nested } = this.state;
+    if (state !== 'completed') return nested?.step;
+    return nested && (nested.acceptance ? 'accepted' : 'done');
+  }
+
   /** Сколько стадий в плане; убранные и разделённые не в счёт. */
   get stageCount(): number {
     return this.state.stages.length;
@@ -331,19 +372,22 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   }
 
   /**
-   * Новые имя, результат, заказчик и срок; в событие — только новое. Перенести
-   * или снять срок — с причиной.
+   * Новые имя, результат, заказчик, срок и, у вложенной, как проверить; в
+   * событие — только новое. Перенести или снять срок — с причиной.
    */
   changeDetails(
     { reason, ...said }: ChangeProject,
     by: string,
     at: Timestamp,
-  ): Result<void, ClosedError | SameError | ReasonError> {
+  ): Result<void, EditError | SameError | ReasonError> {
     return this.change(at, (draft, emit) => {
       const open = openOf(draft);
       if (!open.ok) return open;
-      const { name, result, customer = null, due = null } = draft;
-      const news = renewal(said, { name, result, customer, due });
+      const allowed = checkEdit(draft, said);
+      if (!allowed.ok) return allowed;
+      const { name, result, customer = null, due = null, nested } = draft;
+      const check = nested?.check ?? null;
+      const news = renewal(said, { name, result, customer, due, check });
       if (!news) return ProjectErrors.NOTHING_CHANGED.err();
       const { changed, was } = news;
       if (changed.due !== undefined && isReasonMissing(draft, reason)) {
@@ -362,6 +406,9 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       }
       if (changed.due !== undefined) {
         draft.dueMoves += moveDue(draft, changed.due);
+      }
+      if (nested && changed.check !== undefined) {
+        nested.check = changed.check ?? undefined;
       }
       const record = nextRecord(draft, by, at);
       emit(ProjectEvents.changed.make({ ...record, ...changed, reason, was }));
@@ -506,13 +553,18 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     });
   }
 
-  /** Выполнен: приняты все стадии; нет ни одной — словами, что приняли. */
+  /**
+   * Выполнен: приняты все стадии; нет ни одной — словами, что приняли. Слов не
+   * нужно и тому, внутри кого что-то сделано, `hasFinishedInside`: о вложенных
+   * знает `GoalTree`.
+   */
   complete(
     by: Author,
     at: Timestamp,
     words?: string,
     happened?: Happened,
     ownerApp?: string,
+    hasFinishedInside = false,
   ): Result<
     void,
     ClosedError | ErrorOf<typeof ProjectErrors.STAGES_NOT_ACCEPTED>
@@ -521,7 +573,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       const open = openOf(draft);
       if (!open.ok) return open;
       const { accepted, total } = new ProjectPlan(draft).progress();
-      const isUnsaid = total === 0 && words === undefined;
+      const isUnsaid = total === 0 && words === undefined && !hasFinishedInside;
       if (isUnsaid || accepted < total) {
         return ProjectErrors.STAGES_NOT_ACCEPTED.err({ accepted, total });
       }
@@ -563,6 +615,25 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   ): Result<void, ClosedError> {
     const mark = { cancelled: true, ...(happened && { happened }) } as const;
     return this.halt(reason, by, at, mark, ownerApp);
+  }
+
+  /**
+   * Остановлена вместе с внешней: исход, день, автор и причина — её, на чём
+   * стояла сама — видно. Внешняя уже закрыта; весть — одна, о ней.
+   */
+  stopWith(outer: ProjectAr): Result<void, ClosedError> {
+    const { uuid, closed } = outer.state;
+    const by = closed?.app === undefined ? closed?.by : { app: closed.app };
+    if (!closed?.reason || by === undefined) {
+      // biome-ignore lint/plugin: ERR-01: недостижимо — операция сначала останавливает внешнюю
+      throw new Error('open-polis: внешняя цель ещё не остановлена');
+    }
+    const { at, cancelled, happened, reason } = closed;
+    const mark = {
+      ...(cancelled && { cancelled }),
+      ...(happened && { happened }),
+    };
+    return this.halt(reason.text, by, at, mark, undefined, uuid);
   }
 
   /** Свой полис стал другого вида: он работает дальше, а дело закрыто. */
@@ -958,12 +1029,9 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     reason: string,
     by: Author,
     at: Timestamp,
-    mark: {
-      readonly cancelled?: true;
-      readonly became?: string;
-      readonly happened?: Happened;
-    },
+    mark: HaltMark,
     ownerApp: string | undefined,
+    stoppedWith?: string,
   ): Result<void, ClosedError> {
     return this.change(at, (draft, emit) => {
       const open = openOf(draft);
@@ -973,7 +1041,9 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       draft.state = 'stopped';
       const record = { record: said.no, at, ...authorFields(by) };
       draft.closed = { ...record, ...mark, reason: why };
-      emit(ProjectEvents.stopped.make({ ...said, ...mark, reason }));
+      emit(
+        ProjectEvents.stopped.make({ ...said, ...mark, reason, stoppedWith }),
+      );
       const { cancelled, became, happened } = mark;
       const outcome = became ? 'became' : cancelled ? 'cancelled' : 'stopped';
       const about = happened ? undefined : noticeOf(draft, ownerApp);

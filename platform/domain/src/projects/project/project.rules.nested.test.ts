@@ -1,17 +1,21 @@
 import { describe, expect, it } from 'bun:test';
 import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
+import { TaskAr } from '../task/task.ar';
 import { GoalTree } from './goal-tree';
 import { goalOf, submit, threeLevels } from './goal-tree.fixture';
 import { ProjectAr } from './project.ar';
-import { LEADER, T1, TEAM, VERA } from './project.ar.fixture';
+import { LEADER, POLIS, T0, T1, TEAM, VERA } from './project.ar.fixture';
 import { ProjectRules } from './project.rules';
 
 const {
   goalNested,
+  goalTop,
   insideClosed,
   nameFree,
   neighbourHere,
+  noGoalsInside,
   onePlan,
+  onlyAccepted,
   outerNotSubmitted,
   outerOpen,
 } = ProjectRules.rules;
@@ -130,7 +134,101 @@ describe('ProjectRules.nameFree среди вложенных', () => {
   });
 });
 
+describe('ProjectRules.goalTop', () => {
+  it('верхняя — можно; вложенная — PROJECT_INSIDE_GOAL: в какой она', () => {
+    const { top, middle } = threeLevels();
+    expectOk(goalTop.check({ project: top }));
+    const res = goalTop.check({ project: middle });
+    const { payload } = expectErr(res, 'PROJECT_INSIDE_GOAL');
+    expect(payload).toEqual({ goalId: top.uuid });
+  });
+});
+
+describe('ProjectRules.onlyAccepted', () => {
+  it('открытую вложенную человек не выполнит; приложение — да', () => {
+    const { top, middle: project } = threeLevels();
+    const res = onlyAccepted.check({ project, byPerson: true });
+    const { payload } = expectErr(res, 'PROJECT_INSIDE_GOAL');
+    expect(payload).toEqual({ goalId: top.uuid });
+    expectOk(onlyAccepted.check({ project, byPerson: false }));
+    expectOk(onlyAccepted.check({ project: top, byPerson: true }));
+  });
+
+  it('закрытая — молчит: повтору ответит она сама', () => {
+    const { middle: project } = threeLevels();
+    expectOk(project.stop('так', LEADER, T1));
+    expectOk(onlyAccepted.check({ project, byPerson: true }));
+  });
+});
+
+describe('ProjectRules.noGoalsInside', () => {
+  it('внутри заводили цель, и закрытую, — PROJECT_HAS_GOALS: сколько их', () => {
+    const { top, middle, deep } = threeLevels();
+    const second = goalOf('Меню', top);
+    expectOk(second.stop('так', LEADER, T1));
+    const tree = new GoalTree([top, middle, deep, second]);
+    const res = noGoalsInside.check({ project: top, tree });
+    const { payload } = expectErr(res, 'PROJECT_HAS_GOALS');
+    expect(payload).toEqual({ goals: 2 });
+    expectOk(noGoalsInside.check({ project: deep, tree }));
+  });
+
+  it('закрытой откажет она сама', () => {
+    const { top: project, tree } = threeLevels();
+    expectOk(project.stop('так', LEADER, T1));
+    expectOk(noGoalsInside.check({ project, tree }));
+  });
+});
+
 describe('ProjectRules.insideClosed: вложенные', () => {
+  const task = (text: string, goalId?: string) =>
+    expectOk(
+      TaskAr.create(
+        {
+          ...{ uuid: testUuid(text), polisId: POLIS, text, assigneeId: VERA },
+          ...(goalId && { goal: { projectId: goalId, name: 'Цель' } }),
+        },
+        VERA,
+        T0,
+      ),
+    );
+
+  it('остановку держат не вложенные, а открытые задачи на любой глубине', () => {
+    const { top: project, middle, deep } = threeLevels();
+    const other = goalOf('Касса');
+    const within = [middle, deep];
+    const ctx = { project, inside: [], within, stopsInner: true };
+    const free = [task('Чужая', other.uuid), task('Текущая')];
+    expectOk(insideClosed.check({ ...ctx, tasks: free }));
+    const tasks = [...free, task('Глубокая', deep.uuid)];
+    const res = insideClosed.check({ ...ctx, tasks });
+    const { payload } = expectErr(res, 'PROJECT_INSIDE_OPEN');
+    expect(payload).toMatchObject({
+      ...{ projects: [], polises: [], tasks: [{ text: 'Глубокая' }] },
+    });
+    // Выполнить мешают только свои задачи — и открытая вложенная.
+    const complete = { project: middle, inside: [], within: [], tasks };
+    expectOk(insideClosed.check(complete));
+  });
+
+  it('В28: проект держат верхние его полиса и вложенная в закрытой', () => {
+    const { managerId: _, ...own } = goalOf('Команда').snapshot();
+    const project = ProjectAr.restore({ ...own, ownPolisId: TEAM });
+    const { top, middle, deep } = threeLevels();
+    const within = [top, middle, deep];
+    const tasks = [task('Глубокая', deep.uuid)];
+    const ctx = { project, inside: [], within, tasks };
+    const named = (one: ProjectAr) => ({ projectId: one.uuid, name: one.name });
+    const both = expectErr(insideClosed.check(ctx), 'PROJECT_INSIDE_OPEN');
+    // Глубже — закроются раньше своей внешней, задача — вместе с ними.
+    expect(both.payload).toMatchObject({ projects: [named(top)], tasks: [] });
+    expectOk(top.stop('так', LEADER, T1));
+    const orphan = expectErr(insideClosed.check(ctx), 'PROJECT_INSIDE_OPEN');
+    expect(orphan.payload).toMatchObject({
+      ...{ projects: [named(middle)], tasks: [] },
+    });
+  });
+
   it('открытые прямо внутри держат цель и названы; закрытые и глубокие — нет', () => {
     const { top: project, middle, deep } = threeLevels();
     const ctx = { project, inside: [], tasks: [], within: [middle, deep] };

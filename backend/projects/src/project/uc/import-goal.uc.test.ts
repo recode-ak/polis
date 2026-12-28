@@ -286,9 +286,8 @@ describe('ImportGoalUc', () => {
     expect(stand.past[0]?.payload).toMatchObject({ app: SCHOOL });
   });
 
-  it('уроков нет, исход или закрытие незнакомы — INPUT_VALIDATION', async () => {
+  it('исход или закрытие незнакомы — INPUT_VALIDATION', async () => {
     const wrong = [
-      { lessons: [] },
       { lessons: [{ ...lesson(1), outcome: 'expired' }] },
       { closed: { outcome: 'cancelled', day: '2026-06-01', reason: 'Так' } },
       { closed: { outcome: 'completed', day: '2026-06-01' } },

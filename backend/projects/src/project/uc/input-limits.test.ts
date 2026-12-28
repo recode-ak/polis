@@ -28,6 +28,7 @@ const TEXTS: Readonly<Record<string, number>> = {
   'changeProject.name': LINE,
   'changeProject.result': BLOCK,
   'changeProject.customer': LINE,
+  'changeProject.check': BLOCK,
   'changeProject.reason': BLOCK,
   'assignManager.reason': BLOCK,
   'assignAcceptor.reason': BLOCK,

@@ -51,6 +51,8 @@ export type ChangeProject = {
   readonly result?: string;
   readonly customer?: string | null;
   readonly due?: string | null;
+  /** Как проверить вложенную; у верхней этого нет. */
+  readonly check?: string | null;
   /** Без неё срок не перенести и не снять. */
   readonly reason?: string;
 };

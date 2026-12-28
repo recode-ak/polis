@@ -10,6 +10,16 @@ export type GoalAcceptor = {
   readonly isNamed: boolean;
 };
 
+/** Сколько прямых вложенных на каком ходу; `total` — без остановленных. */
+export type GoalCount = {
+  readonly accepted: number;
+  readonly done: number;
+  readonly submitted: number;
+  readonly started: number;
+  readonly total: number;
+  readonly stopped: number;
+};
+
 /** Место между соседними: дробное, поэтому сами они не меняются. */
 const between = (left: number | undefined, right: number): number =>
   left === undefined ? right - 1 : (left + right) / 2;
@@ -61,6 +71,35 @@ export class GoalTree {
     return this.goals
       .filter((goal) => goal.goalId === goalId)
       .toSorted((a, b) => order(a) - order(b) || a.createdAt - b.createdAt);
+  }
+
+  /** Всё, что внутри, на любой глубине: внешняя раньше своей вложенной. */
+  below(goalId: string): readonly Goal[] {
+    return this.inside(goalId).flatMap((goal) => [
+      goal,
+      ...this.below(goal.uuid),
+    ]);
+  }
+
+  /** Принята или сделана ли хоть одна прямая вложенная: внешней есть чем кончиться. */
+  hasFinished(goalId: string): boolean {
+    const inside = this.inside(goalId);
+    return inside.some((goal) => goal.ending().state === 'completed');
+  }
+
+  /** Счёт прямых вложенных; внутри ничего не заводили — его нет. */
+  count(goalId: string): GoalCount | undefined {
+    const inside = this.inside(goalId);
+    if (inside.length === 0) return undefined;
+    const open = inside.filter((goal) => goal.isOpen);
+    const on = (goals: readonly Goal[], step: Goal['step']) =>
+      goals.filter((goal) => goal.step === step).length;
+    return {
+      ...{ accepted: on(inside, 'accepted'), done: on(inside, 'done') },
+      ...{ submitted: on(open, 'submitted'), started: on(open, 'started') },
+      total: this.planned(goalId),
+      stopped: inside.length - this.planned(goalId),
+    };
   }
 
   /** Сколько прямых вложенных в плане: остановленные — как убранные стадии. */
