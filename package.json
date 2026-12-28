@@ -34,7 +34,7 @@
     "typescript": "^7.0.2",
     "@types/bun": "latest"
   },
-  "version": "0.18.0",
+  "version": "0.19.0",
   "type": "module",
   "workspaces": [
     "platform/*",
@@ -89,6 +89,7 @@
     "docs/guides/connect-app-sync.md",
     "docs/guides/connect-app-tasks.md",
     "docs/guides/connect-build.md",
+    "docs/guides/connect-done.md",
     "docs/guides/connect-past.md",
     "docs/guides/connect-projects.md",
     "docs/guides/connect-repeat.md",
