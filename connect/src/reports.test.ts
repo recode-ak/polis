@@ -8,7 +8,6 @@ import {
   useTempDir,
 } from 'dmg-core/testing';
 import { person } from 'open-users/connect';
-import * as v from 'valibot';
 import { consumer } from './consumer.fixture';
 import { project } from './index';
 import { LiveService, TOLD } from './live-service.fixture';
@@ -212,42 +211,6 @@ describe.each([
   });
 });
 
-/**
- * Запись, какой её ждёт приложение на теге `v0.17.0`: копия схемы ответа,
- * `platform/domain/src/reports/report/report-entry.ts` того тега.
- */
-const OldPerson = v.object({
-  personId: v.pipe(v.string(), v.uuid()),
-  name: v.optional(v.string()),
-});
-const OldEdition = {
-  text: v.string(),
-  people: v.optional(
-    v.array(v.object({ person: OldPerson, text: v.string() })),
-  ),
-  at: v.number(),
-};
-const OldEntries = v.object({
-  entries: v.array(
-    v.object({
-      ...{ kind: v.string(), id: v.pipe(v.string(), v.uuid()) },
-      ...{ day: v.pipe(v.string(), v.isoDate()), at: v.number() },
-      ...{ person: v.optional(OldPerson), by: v.optional(OldPerson) },
-      app: v.optional(v.string()),
-      polis: v.object({ polisId: v.string(), name: v.string() }),
-      goal: v.optional(v.object({ projectId: v.string(), name: v.string() })),
-      task: v.optional(v.object({ text: v.string() })),
-      words: v.optional(
-        v.object({
-          ...OldEdition,
-          previous: v.optional(v.array(v.object(OldEdition))),
-        }),
-      ),
-      erasedAt: v.optional(v.number()),
-    }),
-  ),
-});
-
 describe('отчётность: работа с агентом', () => {
   const MINUTE = 60_000;
   const SITE = 'Сайт';
@@ -357,21 +320,5 @@ describe('отчётность: работа с агентом', () => {
     };
     expect(await read(app, { goalId: GOAL })).toEqual([known]);
     expect(await read(app, { polisId })).toEqual([known]);
-  });
-
-  it('О26: v0.17.0 читает ответ с работой, и со скрытой', async () => {
-    const { app, polisId, service } = await recorded();
-    const mine = { reportId: REPORT, polisId, day, text: 'Созвонились' };
-    await act(app, 'reports.writeReport', mine, VERA);
-    const old = async () =>
-      v.parse(OldEntries, { entries: await read(app, { polisId }) }).entries;
-    const [report, work] = await old();
-    expect(report).toMatchObject({ kind: 'report', id: REPORT });
-    expect(work).toMatchObject({ kind: 'work', words: { text: phrase } });
-    expect(work).not.toHaveProperty('work');
-
-    const hide = { workId: work?.id as string };
-    await service.act(VERA, 'hideWork', hide, 'labor');
-    expect((await old())[1]).toMatchObject({ kind: 'work', erasedAt: at });
   });
 });

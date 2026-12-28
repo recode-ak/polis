@@ -11,6 +11,7 @@ import {
   useTempDir,
 } from 'dmg-core/testing';
 import { person } from 'open-users/connect';
+import * as v from 'valibot';
 import { App } from './app';
 
 // Где видна работа, когда дело сменило полис: приложение целиком, данные на
@@ -120,6 +121,42 @@ const operations = (names: readonly string[]) =>
     )
     .filter((line) => line && names.includes(JSON.parse(line).op));
 
+/**
+ * Запись, какой её ждёт приложение на теге `v0.17.0`: копия схемы ответа,
+ * `platform/domain/src/reports/report/report-entry.ts` того тега.
+ */
+const OldPerson = v.object({
+  personId: v.pipe(v.string(), v.uuid()),
+  name: v.optional(v.string()),
+});
+const OldEdition = {
+  text: v.string(),
+  people: v.optional(
+    v.array(v.object({ person: OldPerson, text: v.string() })),
+  ),
+  at: v.number(),
+};
+const OldEntries = v.object({
+  entries: v.array(
+    v.object({
+      ...{ kind: v.string(), id: v.pipe(v.string(), v.uuid()) },
+      ...{ day: v.pipe(v.string(), v.isoDate()), at: v.number() },
+      ...{ person: v.optional(OldPerson), by: v.optional(OldPerson) },
+      app: v.optional(v.string()),
+      polis: v.object({ polisId: v.string(), name: v.string() }),
+      goal: v.optional(v.object({ projectId: v.string(), name: v.string() })),
+      task: v.optional(v.object({ text: v.string() })),
+      words: v.optional(
+        v.object({
+          ...OldEdition,
+          previous: v.optional(v.array(v.object(OldEdition))),
+        }),
+      ),
+      erasedAt: v.optional(v.number()),
+    }),
+  ),
+});
+
 describe('App: работа идёт за делом', () => {
   it('О22, О33: цель передали — работа у нового полиса, отчёт у прежнего; по цели всё', async () => {
     const [was, next] = [await register('u7-dev'), await register('gis')];
@@ -184,5 +221,35 @@ describe('App: работа идёт за делом', () => {
     ]);
     expect(await seen({ polisId: company })).toEqual([]);
     expect(await seen({ goalId: first })).toHaveLength(1);
+  });
+});
+
+describe('App: прежний тег', () => {
+  it('О26: v0.17.0 читает ответ с работой, и со скрытой', async () => {
+    const polisId = await register('u7-dev');
+    const goalId = await create({ polisId });
+    const at = { polisId, day: '2027-01-10', text: 'Созвонились' };
+    const reportId = testUuid('report');
+    await act('reports.writeReport', { reportId, ...at });
+    await work('s-1', 'u7-dev/сайт');
+    const days = { from: '2027-01-01', to: '2027-02-01', timeZone: 'UTC' };
+    const old = async () => {
+      const answer = await act('reports.listReports', { polisId, ...days });
+      const sent = JSON.parse(JSON.stringify(answer));
+      return v.parse(OldEntries, sent).entries;
+    };
+
+    const [report, done, ...rest] = await old();
+    expect(rest).toEqual([]);
+    expect(report).toMatchObject({ kind: 'report', id: reportId });
+    const goal = { projectId: goalId, name: 'сайт' };
+    const words = { text: 'Войти можно' };
+    expect(done).toMatchObject({ kind: 'work', goal, words });
+    expect(done).not.toHaveProperty('work');
+
+    await act('labor.hideWork', { workId: done?.id });
+    const [, hidden] = await old();
+    expect(hidden).toMatchObject({ kind: 'work', erasedAt: now });
+    expect(hidden).not.toHaveProperty('words');
   });
 });
