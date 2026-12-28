@@ -190,14 +190,14 @@ export class CollectDaySummariesJob extends JobFromDef<
     for (const level of day.levels) {
       for (;;) {
         await remark();
-        const drafts = level.flatMap((place) => day.draft(place) ?? []);
+        const drafts = day.drafts(level, SUMMARY_LIMITS.atOnce);
         if (drafts.length === 0) break;
         const ready = drafts.flatMap((one) => (isQuestion(one) ? [] : [one]));
         if (ready.length > 0) {
           await keep(ready);
           continue;
         }
-        const four = drafts.filter(isQuestion).slice(0, SUMMARY_LIMITS.atOnce);
+        const four = drafts.filter(isQuestion);
         const before = four.map(({ place }) => day.markedIn(place));
         const said = await Promise.all(four.map((one) => this.ask(one, about)));
         await remark();

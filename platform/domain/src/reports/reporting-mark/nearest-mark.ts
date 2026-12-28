@@ -25,6 +25,8 @@ export type ActingMark = {
 export class NearestMark {
   private readonly polises: ReadonlyMap<string, MarkPolis>;
   private readonly deals: ReadonlyMap<string, MarkDeal>;
+  /** Свой полис → дела: спрашивают о каждой записи дня. */
+  private readonly owning: ReadonlyMap<string | undefined, readonly MarkDeal[]>;
   private readonly records: ReadonlyMap<string, ReportingMarkAr>;
 
   constructor(
@@ -34,6 +36,7 @@ export class NearestMark {
   ) {
     this.polises = new Map(polises.map((polis) => [polis.polisId, polis]));
     this.deals = new Map(deals.map((deal) => [deal.projectId, deal]));
+    this.owning = Map.groupBy(deals, ({ ownPolisId }) => ownPolisId);
     this.records = new Map(records.map((record) => [record.uuid, record]));
   }
 
@@ -58,9 +61,9 @@ export class NearestMark {
   recordAt(place: PlaceRef): ReportingMarkAr | undefined {
     const own = this.records.get(placeIdOf(place));
     if (own || place.goalId) return own;
-    return [...this.deals.values()]
-      .filter(({ ownPolisId }) => ownPolisId === place.polisId)
-      .map(({ projectId }) => this.records.get(projectId))
+    return this.owning
+      .get(place.polisId)
+      ?.map(({ projectId }) => this.records.get(projectId))
       .find((record) => record !== undefined);
   }
 

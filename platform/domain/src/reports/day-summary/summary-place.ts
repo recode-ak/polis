@@ -41,9 +41,11 @@ export const placeIdOf = ({ polisId, goalId }: PlaceRef): string =>
 /** Дерево мест одной компании: кто над кем. */
 export class PlaceTree {
   private readonly byId: ReadonlyMap<string, Place>;
+  private readonly inside: ReadonlyMap<string | undefined, readonly Place[]>;
 
   constructor(readonly places: readonly Place[]) {
     this.byId = new Map(places.map((place) => [placeIdOf(place), place]));
+    this.inside = Map.groupBy(places, ({ parentId }) => parentId);
   }
 
   nameOf(ref: PlaceRef): string | undefined {
@@ -56,9 +58,8 @@ export class PlaceTree {
     return parent ? [parent, ...this.above(parent)] : [];
   }
 
-  children(place: Place): Place[] {
-    const id = placeIdOf(place);
-    return this.places.filter(({ parentId }) => parentId === id);
+  children(place: Place): readonly Place[] {
+    return this.inside.get(placeIdOf(place)) ?? [];
   }
 
   /** Цель и всё над ней до своего полиса включительно; полис — он сам. */

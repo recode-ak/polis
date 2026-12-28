@@ -41,6 +41,7 @@ const NO_DATA = 'Данных нет';
 export class SummaryDay {
   private readonly tree: PlaceTree;
   private readonly records: readonly DayRecord[];
+  private readonly recordsAt: ReadonlyMap<string, readonly DayRecord[]>;
   /** Общие отчёты приложений по местам: они и есть итог. */
   private readonly general: ReadonlyMap<string, readonly DayRecord[]>;
   private readonly done = new Map<string, ComposedSummary>();
@@ -56,6 +57,7 @@ export class SummaryDay {
     this.records = records.toSorted(
       (a, b) => a.at - b.at || Number(a.id > b.id) - Number(a.id < b.id),
     );
+    this.recordsAt = Map.groupBy(this.records, placeIdOf);
     const isGeneral = ({ app, personId }: DayRecord) => app && !personId;
     this.general = Map.groupBy(this.records.filter(isGeneral), placeIdOf);
   }
@@ -92,6 +94,23 @@ export class SummaryDay {
   }
 
   /**
+   * Черновики уровня, пока не набралось столько вопросов модели: до остальных
+   * дойдёт следующий заход, а метки к нему могут смениться.
+   */
+  drafts(level: readonly Place[], atOnce: number): Draft[] {
+    const found: Draft[] = [];
+    let questions = 0;
+    for (const place of level) {
+      if (questions === atOnce) break;
+      const draft = this.draft(place);
+      if (!draft) continue;
+      if ('question' in draft) questions += 1;
+      found.push(draft);
+    }
+    return found;
+  }
+
+  /**
    * Чем составить итог места; нет — уже записан, ждёт модель или нижних либо
    * сказать нечего. Звать ли модель, решается только здесь.
    */
@@ -113,9 +132,7 @@ export class SummaryDay {
     }
     const ready = this.readyIn(inside);
 
-    const own = this.records.filter(
-      (r) => placeIdOf(r) === placeIdOf(place) && !r.app,
-    );
+    const own = (this.recordsAt.get(id) ?? []).filter(({ app }) => !app);
     const blockers = rankedBlockers([
       ...openBlockers(own),
       ...ready.flatMap(({ summary }) => summary.blockers),
@@ -192,9 +209,9 @@ export class SummaryDay {
     const later = this.records.filter(
       (r) =>
         !r.app &&
-        !this.isMarked(r) &&
         placeIdOf(r) !== placeIdOf(place) &&
-        tree.holds(place, r, false),
+        tree.holds(place, r, false) &&
+        !this.isMarked(r),
     );
     const around = { tree, timeZone, blockers, later };
     const question = new SummaryQuestion(place, materials, around);

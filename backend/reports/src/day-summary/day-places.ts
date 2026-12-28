@@ -1,6 +1,7 @@
 import type { ListPolisesUcDef } from '@polis/domain/polis/contract';
 import {
   type DayRecord,
+  dayAt,
   momentOfReport,
   type Place,
 } from '@polis/domain/reports';
@@ -78,8 +79,11 @@ export function recordsOf(
   { from, to, timeZone }: Period,
 ): DayRecord[] {
   const polisOfGoal = new Map(places.map((p) => [p.goalId, p.polisId]));
+  // Сперва дни строкой: на месяц отчётов считать миги каждого — секунды.
+  const [first = '', last = ''] = [from, to].map((at) => dayAt(at, timeZone));
   return entries.flatMap((entry) => {
     const { kind, id, polisId, goalId, day, personId, app } = entry;
+    if (kind === 'report' && (day < first || day > last)) return [];
     const { task, work, words } = entry;
     const at =
       kind === 'report' ? momentOfReport(day, entry.at, timeZone) : entry.at;
