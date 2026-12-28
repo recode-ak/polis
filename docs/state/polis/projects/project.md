@@ -16,7 +16,7 @@
 
 | Вид | Узлов |
 |---|---|
-| Доменное правило | 12 |
+| Доменное правило | 13 |
 | [Событие](events.md) | 22 |
 | [Ошибка](errors.md) | 21 |
 
@@ -36,6 +36,7 @@
 | <a id="ownPolisFree"></a>У своего полиса ещё нет проекта `polis/projects/project/ownPolisFree` | Один полис — один проект, и закрытый проект полис занимает; не занимает закрытый тем, что полис сменил вид. |  | → Отказывает ошибкой: [У полиса уже есть проект](errors.md#project/PROJECT_OWN_POLIS_BUSY)<br>← Проверяет правило: [Сменить вид полиса](changePolisKind.md), [Завести проект](createProject.md), [Дать цели свой полис](giveOwnPolis.md) |
 | <a id="ownPolisHere"></a>Свой полис стоит там же, где проект `polis/projects/project/ownPolisHere` | Он стоит прямо внутри полиса, где стоит дело. |  | → Отказывает ошибкой: [Полис проекта стоит не здесь](errors.md#project/PROJECT_OWN_POLIS_WRONG_PLACE)<br>← Проверяет правило: [Завести проект](createProject.md), [Дать цели свой полис](giveOwnPolis.md) |
 | <a id="ownPolisIsProject"></a>Свой полис — полис-проект `polis/projects/project/ownPolisIsProject` | Подразделение и компания своим полисом проекта не бывают. |  | → Отказывает ошибкой: [Это не полис-проект](errors.md#project/PROJECT_OWN_POLIS_WRONG_KIND)<br>← Проверяет правило: [Завести проект](createProject.md), [Дать цели свой полис](giveOwnPolis.md) |
+| <a id="reportGoalNotProject"></a>Названа цель, а не проект `polis/projects/project/reportGoalNotProject` | У проекта свой полис: отчёт о нём пишут туда. |  | → Отказывает ошибкой: [У проекта свой полис](errors.md#project/PROJECT_HAS_OWN_POLIS)<br>← Проверяет правило: [Записать отчёт приложения](../reports/recordAppReport.md), [Написать отчёт о своей работе](../reports/writeReport.md) |
 
 ## Свойства
 

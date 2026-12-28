@@ -1,0 +1,13 @@
+import type { ReportAr } from '@polis/domain/reports';
+import type { Repository } from 'dmg-core/app';
+
+/**
+ * Порт репозитория: принимает и возвращает Ar (API-03). Дни — ГГГГ-ММ-ДД,
+ * включительно с обеих сторон; порядок — по дню, затем по мигу записи.
+ */
+export type ReportRepo = Repository<ReportAr> & {
+  findById(uuid: string): Promise<ReportAr | undefined>;
+  /** Отчёты полиса, и к нему самому, и к его целям. */
+  findByPolis(polisId: string, from: string, to: string): Promise<ReportAr[]>;
+  findByGoal(goalId: string, from: string, to: string): Promise<ReportAr[]>;
+};

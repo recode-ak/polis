@@ -1,0 +1,196 @@
+import { describe, expect, it } from 'bun:test';
+import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
+import { type CreateReport, ReportAr } from './report.ar';
+import {
+  ANNA,
+  about,
+  bySchool,
+  GOAL,
+  OLEG,
+  POLIS,
+  REPORT,
+  SCHOOL,
+  summary,
+  T0,
+  T1,
+  T2,
+  T3,
+  VERA,
+} from './report.fixture';
+
+const wordsOf = (report: ReportAr) => report.snapshot().words;
+
+describe('ReportAr.create', () => {
+  it('приложение: место, день, чей труд, слова и миг записи; человека-автора нет', () => {
+    const report = bySchool();
+    const { uuid, polisId, goalId, day, personId, app, at, words, ...rest } =
+      report.snapshot();
+    expect({ uuid, polisId, goalId, day, personId, app, at, words }).toEqual({
+      ...{ uuid: REPORT, polisId: POLIS, goalId: GOAL, day: '2027-01-09' },
+      ...{ personId: VERA, app: SCHOOL.app, at: T0 },
+      words: { text: 'Сдала макет', at: T0 },
+    });
+    expect(rest).toEqual({ createdAt: T0, updatedAt: T0, version: 0 });
+    expect(report.pullEvents()).toEqual([]);
+  });
+
+  it('человек — by; общий отчёт хранит строки в присланном порядке', () => {
+    const mine = expectOk(ReportAr.create(about, VERA, T0)).snapshot();
+    expect(mine.by).toBe(VERA);
+    expect(mine).not.toHaveProperty('app');
+    const { people } = summary;
+    expect(wordsOf(bySchool(summary))).toEqual({
+      text: 'Поток',
+      people,
+      at: T0,
+    });
+  });
+});
+
+describe('ReportAr.ensureSame: повтор', () => {
+  const [line, other] = [
+    { personId: VERA, text: 'Макет' },
+    { personId: OLEG, text: 'Вёрстка' },
+  ];
+  const repeat = (report: ReportAr, said: CreateReport, by = SCHOOL) =>
+    report.ensureSame(said, by);
+
+  it('всё то же — повтор, и у общего со строками', () => {
+    expectOk(repeat(bySchool(), about));
+    expectOk(repeat(bySchool(summary), structuredClone(summary)));
+    expectOk(
+      expectOk(ReportAr.create(about, VERA, T0)).ensureSame(about, VERA),
+    );
+  });
+
+  it.each<[string, Partial<CreateReport>]>([
+    ['полис', { polisId: testUuid('other') }],
+    ['цель', { goalId: testUuid('other') }],
+    ['цель не названа', { goalId: undefined }],
+    ['день', { day: '2027-01-08' }],
+    ['человек', { personId: OLEG }],
+    ['человек не назван', { personId: undefined }],
+    ['текст', { text: 'Сдала' }],
+  ])('другое — %s: REPORT_ID_TAKEN', (_, part) => {
+    const res = repeat(bySchool(), { ...about, ...part });
+    expect(expectErr(res, 'REPORT_ID_TAKEN').payload).toEqual({
+      reportId: REPORT,
+    });
+  });
+
+  it.each<[string, CreateReport['people']]>([
+    ['строк нет', undefined],
+    ['одной нет', [line]],
+    ['лишняя', [line, other, { personId: ANNA, text: 'Тесты' }]],
+    ['другой порядок', [other, line]],
+    ['другой человек', [line, { ...other, personId: ANNA }]],
+    ['другой текст', [line, { ...other, text: 'Тесты' }]],
+  ])('другие строки — %s: REPORT_ID_TAKEN', (_, people) => {
+    const res = repeat(bySchool(summary), { ...summary, people });
+    expectErr(res, 'REPORT_ID_TAKEN');
+  });
+
+  it('записал другой — человек или приложение: REPORT_ID_TAKEN', () => {
+    const other = { app: 'u7-dev' };
+    expectErr(bySchool().ensureSame(about, other), 'REPORT_ID_TAKEN');
+    expectErr(bySchool().ensureSame(about, VERA), 'REPORT_ID_TAKEN');
+  });
+
+  it('после правки: нынешние слова — повтор, прежние — уже другое', () => {
+    const report = bySchool();
+    expectOk(report.revise({ text: 'Макет приняли' }, T1));
+    expectOk(repeat(report, { ...about, text: 'Макет приняли' }));
+    expectErr(repeat(report, about), 'REPORT_ID_TAKEN');
+  });
+
+  it('стёртый — REPORT_ERASED', () => {
+    const report = bySchool();
+    expectOk(report.erase(T1));
+    expectErr(repeat(report, about), 'REPORT_ERASED');
+  });
+});
+
+describe('ReportAr.revise', () => {
+  it('две правки — прежние редакции по порядку, со строками; миг записи прежний', () => {
+    const report = bySchool(summary);
+    const people = [{ personId: OLEG, text: 'Вёрстка и тесты' }];
+    expectOk(report.revise({ text: 'Поток', people }, T1));
+    expectOk(report.revise({ text: 'Поток закрыт', people }, T2));
+
+    expect(wordsOf(report)).toEqual({
+      ...{ text: 'Поток закрыт', people, at: T2 },
+      previous: [
+        { text: 'Поток', people: summary.people, at: T0 },
+        { text: 'Поток', people, at: T1 },
+      ],
+    });
+    expect(report.snapshot().at).toBe(T0);
+    expect(report.pullEvents()).toEqual([]);
+  });
+
+  it('без people — строк больше нет, прежние видны', () => {
+    const report = bySchool(summary);
+    expectOk(report.revise({ text: 'Поток' }, T1));
+    expect(wordsOf(report)).toStrictEqual({
+      ...{ text: 'Поток', at: T1 },
+      previous: [{ text: 'Поток', people: summary.people, at: T0 }],
+    });
+  });
+
+  it('те же слова, и со строками — REPORT_NOTHING_CHANGED, отчёт прежний', () => {
+    const all: CreateReport[] = [about, summary];
+    for (const { text, people, ...place } of all) {
+      const report = bySchool({ ...place, text, people });
+      const before = report.snapshot();
+      const res = report.revise({ text, people }, T1);
+      expectErr(res, 'REPORT_NOTHING_CHANGED');
+      expect(report.snapshot()).toEqual(before);
+    }
+  });
+
+  it('строки людей в отчёте о человеке — REPORT_NOT_SUMMARY', () => {
+    const report = bySchool();
+    const people = [{ personId: OLEG, text: 'Вёрстка' }];
+    const res = report.revise({ text: 'Поток', people }, T1);
+    expectErr(res, 'REPORT_NOT_SUMMARY');
+    expect(wordsOf(report)).toEqual({ text: 'Сдала макет', at: T0 });
+  });
+
+  it('стёртый не правится, хоть бы и со строками', () => {
+    const report = bySchool();
+    expectOk(report.erase(T1));
+    const { people } = summary;
+    expectErr(report.revise({ text: 'Снова', people }, T2), 'REPORT_ERASED');
+    expect(wordsOf(report)).toBeUndefined();
+  });
+});
+
+describe('ReportAr.erase', () => {
+  it('слов и прежних редакций нет, остаётся след; повтор — успех, миг прежний', () => {
+    const report = bySchool();
+    expectOk(report.revise({ text: 'Макет приняли' }, T1));
+    const { words: _, version, updatedAt, ...kept } = report.snapshot();
+    expectOk(report.erase(T2));
+    const erased = report.snapshot();
+    expect(erased).toStrictEqual({
+      ...{ ...kept, version: version + 1, updatedAt: T2, erasedAt: T2 },
+    });
+    expect(updatedAt).toBe(T1);
+
+    expectOk(report.erase(T3));
+    expect(report.snapshot()).toEqual(erased);
+    expect(report.pullEvents()).toEqual([]);
+  });
+});
+
+describe('ReportAr.isBy: кто записал', () => {
+  it('приложение — только оно, человек — только он', () => {
+    const mine = expectOk(ReportAr.create(about, VERA, T0));
+    expect(bySchool().isBy({ ...SCHOOL })).toBe(true);
+    expect(bySchool().isBy({ app: 'u7-dev' })).toBe(false);
+    expect(bySchool().isBy(VERA)).toBe(false);
+    expect(mine.isBy(VERA)).toBe(true);
+    expect(mine.isBy(ANNA)).toBe(false);
+    expect(mine.isBy(SCHOOL)).toBe(false);
+  });
+});

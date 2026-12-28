@@ -18,6 +18,7 @@ import {
   ProjectJsonRepo,
   TaskJsonRepo,
 } from '@polis/be-projects';
+import { createReportsModule, ReportSqliteRepo } from '@polis/be-reports';
 import { AppsModuleDef } from '@polis/domain/apps/contract';
 import {
   ArtifactsModuleDef,
@@ -32,6 +33,7 @@ import {
   ProjectsModuleDef,
   TaskNoticeEvents,
 } from '@polis/domain/projects/contract';
+import { ReportsModuleDef } from '@polis/domain/reports/contract';
 import { type AppUser, POLIS_APP } from '@polis/kernel';
 import {
   type AnyModuleDef,
@@ -176,6 +178,15 @@ export class App {
       {
         def: AppsModuleDef,
         create: createAppsModule,
+      },
+      {
+        def: ReportsModuleDef,
+        create: (deps) =>
+          createReportsModule({
+            ...deps,
+            reportRepo: new ReportSqliteRepo(join(env.dataDir, 'reports.db')),
+            // gen:repos:reports
+          }),
       },
       // gen:modules
     ];

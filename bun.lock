@@ -12,6 +12,7 @@
         "@polis/be-labor": "file:./backend/labor",
         "@polis/be-polis": "file:./backend/polis",
         "@polis/be-projects": "file:./backend/projects",
+        "@polis/be-reports": "file:./backend/reports",
         "@polis/domain": "file:./platform/domain",
         "@polis/kernel": "file:./platform/kernel",
         "@polis/tasks-ui": "file:./platform/tasks-ui",
@@ -101,6 +102,16 @@
         "valibot": "^1.5.0",
       },
     },
+    "backend/reports": {
+      "name": "@polis/be-reports",
+      "dependencies": {
+        "@polis/be-app": "workspace:*",
+        "@polis/domain": "workspace:*",
+        "@polis/kernel": "workspace:*",
+        "dmg-core": "^0.28.0",
+        "valibot": "^1.5.0",
+      },
+    },
     "connect": {
       "name": "@polis/connect",
       "dependencies": {
@@ -158,6 +169,7 @@
         "@polis/be-labor": "workspace:*",
         "@polis/be-polis": "workspace:*",
         "@polis/be-projects": "workspace:*",
+        "@polis/be-reports": "workspace:*",
         "@polis/domain": "workspace:*",
         "@polis/kernel": "workspace:*",
         "dmg-core": "^0.28.0",
@@ -235,6 +247,8 @@
     "@polis/be-polis": ["@polis/be-polis@workspace:backend/polis"],
 
     "@polis/be-projects": ["@polis/be-projects@workspace:backend/projects"],
+
+    "@polis/be-reports": ["@polis/be-reports@workspace:backend/reports"],
 
     "@polis/cli": ["@polis/cli@workspace:runners/cli"],
 
