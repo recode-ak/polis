@@ -7,5 +7,8 @@
 | Дата | Коммит | База | Мутантов | Убито | Выжило | Отсеяно типами | Ложных | Пробелы | Время, с | dmg-core |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 2026-12-28 | 38dbfd0 | a5fc5f5 | 81 | 68 | 7 | 6 | 1 |  | 142.8 | 0.34.0 |
+| 2026-12-28 | 8b964fd | 96afb21 | 339 | 248 | 68 | 15 | 17 | пропущено: platform/domain/src/reports/report/uc/erase-report.uc.ts — нет тестов; пропущено: platform/domain/src/reports/report/uc/record-app-report.uc.ts — нет тестов; пропущено: platform/domain/src/reports/report/uc/revise-report.uc.ts — нет тестов; пропущено: platform/domain/src/reports/report/uc/write-report.uc.ts — нет тестов; не разобрано: 8 | 270.8 | 0.34.0 |
 
 Ложный — снятый `TextLimits.block` у `TaskInputFields.words`: связанные тесты домена предела не видят, а `input-limits.test.ts` и `complete-task.uc.test.ts` на нём краснеют, проверено руками.
+
+Фаза 2, выжившие 68. Ложных 17 — `polis-people.ts` (7), `report.ar.ts` (2), `report.state.ts` (8): команда взяла только тесты домена, а с тестами операций, `--tests`, пойманы все. Тем же прогоном проверены пропущенные файлы операций и `report.policy.ts`: выжили четыре `visible`, это показ в графе, и один текст. Остальное: 24 — тексты описаний; 24 — числа и имена в фикстурах; `app !== undefined` у `recordAppReport` — то же самое ответит `fetch`; `if (!res.ok)` у стирания — отказа у агрегата нет; 60 → 61 в `report.rules.ts` — по делу, тест добран.
