@@ -8,13 +8,21 @@ import {
 } from 'dmg-core';
 import { CompanyDayErrors } from './company-day.errors';
 import { CompanyDayState } from './company-day.state';
-import type { SummaryTime } from './summary-time';
+import {
+  DEFAULT_SUMMARY_TIME,
+  type SummaryTime,
+  type SummaryWindow,
+  windowAfter,
+} from './summary-time';
+
+/** Сколько ждём модель; минута — разброс между прогонами: они раз в час. */
+const PATIENCE_MS = 3 * 3_600_000 - 60_000;
 
 export const CompanyDayArDef = AggregateDef.define({
   name: 'companyDay',
   label: 'День компании',
   description:
-    'Час, в который у компании кончается один итог дня и начинается следующий: один на всё, что внутри неё, кроме вложенных компаний. Называет организатор; записи нет — действует 5:00 по Asia/Oral. Id записи — polisId компании. Событий нет: нынешнего назвавшего отдаёт getSummaryTime.',
+    'Час, в который у компании кончается один итог дня и начинается следующий: один на всё, что внутри неё, кроме вложенных компаний. Называет организатор; не назван — действует 5:00 по Asia/Oral. Здесь же — докуда итоги собраны и какой промежуток собирают сейчас. Id записи — polisId компании. Событий нет: нынешнего назвавшего отдаёт getSummaryTime.',
   state: CompanyDayState,
   events: {},
   errors: CompanyDayErrors,
@@ -25,28 +33,44 @@ export class CompanyDayAr extends Aggregate<typeof CompanyDayArDef> {
     super(CompanyDayArDef, state);
   }
 
-  /** Компания впервые называет час; вправе ли он, сверила операция. */
-  static create(
-    companyId: string,
-    { hour, timeZone }: SummaryTime,
-    by: string,
-    at: Timestamp,
-  ): Result<CompanyDayAr, never> {
-    return ok(
-      new CompanyDayAr({
-        ...CompanyDayAr.newState(companyId, at),
-        named: { hour, timeZone, by, at },
-      }),
-    );
+  /** Час ещё не назван и ничего не собрано. */
+  static create(companyId: string, at: Timestamp): Result<CompanyDayAr, never> {
+    return ok(new CompanyDayAr(CompanyDayAr.newState(companyId, at)));
   }
 
   static restore(snapshot: CompanyDayState): CompanyDayAr {
     return new CompanyDayAr(snapshot);
   }
 
-  /** Действующий час: кто и когда его назвал. */
+  /** Кто и когда назвал час; нет — действует тот, что по умолчанию. */
   get named(): CompanyDayState['named'] {
     return this.state.named;
+  }
+
+  /** Докуда собрано; нет — сборка ни разу не шла. */
+  get upTo(): Timestamp | undefined {
+    return this.state.upTo;
+  }
+
+  /** Ждать модель дальше нельзя: вместо пересказа — перечень. */
+  isOutOfPatience(now: Timestamp): boolean {
+    const { started } = this.state;
+    return started !== undefined && now - started.at >= PATIENCE_MS;
+  }
+
+  /**
+   * Начатый промежуток, а нет его — следующий по нынешнему часу. `collected` —
+   * докуда собрано помимо этой записи: полис мог стать компанией вчера.
+   */
+  window(now: Timestamp, collected?: Timestamp): SummaryWindow {
+    const { upTo, started, named } = this.state;
+    if (started && upTo !== undefined) {
+      const { to, hour, timeZone } = started;
+      return { from: upTo, to, hour, timeZone };
+    }
+    const known = [upTo, collected].filter((at) => at !== undefined);
+    const from = known.length > 0 ? Math.max(...known) : undefined;
+    return windowAfter(from, now, named ?? DEFAULT_SUMMARY_TIME);
   }
 
   /** Прежний час и кто его назвал не остаются. */
@@ -57,10 +81,39 @@ export class CompanyDayAr extends Aggregate<typeof CompanyDayArDef> {
   ): Result<void, ErrorOf<typeof CompanyDayErrors.TIME_SAME>> {
     return this.change(at, (draft) => {
       const { named } = draft;
-      if (named.hour === hour && named.timeZone === timeZone) {
+      if (named?.hour === hour && named.timeZone === timeZone) {
         return CompanyDayErrors.TIME_SAME.err();
       }
       draft.named = { hour, timeZone, by, at };
+      return ok();
+    });
+  }
+
+  /** Собирать с этого мига: того, что было раньше, не собираем. */
+  startFrom(from: Timestamp, at: Timestamp): Result<void, never> {
+    return this.change(at, (draft) => {
+      draft.upTo = from;
+      return ok();
+    });
+  }
+
+  /** Сборка промежутка началась; уже начатый остаётся как был. */
+  begin(
+    { from, to, hour, timeZone }: SummaryWindow,
+    at: Timestamp,
+  ): Result<void, never> {
+    return this.change(at, (draft) => {
+      draft.upTo = from;
+      draft.started ??= { to, hour, timeZone, at };
+      return ok();
+    });
+  }
+
+  /** Промежуток собран весь: следующий — встык. */
+  finish(at: Timestamp): Result<void, never> {
+    return this.change(at, (draft) => {
+      draft.upTo = draft.started?.to ?? draft.upTo;
+      delete draft.started;
       return ok();
     });
   }

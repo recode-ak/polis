@@ -48,17 +48,14 @@ export class SetSummaryTimeUc extends UseCaseFromDef<
     caller: Caller<Identified>,
   ) {
     const { companyDayRepo } = this.resolve;
-    const said = [{ hour, timeZone }, this.subject(caller).uuid] as const;
-    const day = await companyDayRepo.findById(polisId);
-    if (day) {
-      const set = day.setTime(...said, this.now());
-      if (!set.ok) return set;
-      uow.register(day, companyDayRepo);
-      return ok({});
-    }
-    const first = CompanyDayAr.create(polisId, ...said, this.now());
-    if (!first.ok) return first;
-    uow.register(first.value, companyDayRepo);
+    const now = this.now();
+    const known = await companyDayRepo.findById(polisId);
+    const day = known ? ok(known) : CompanyDayAr.create(polisId, now);
+    if (!day.ok) return day;
+    const by = this.subject(caller).uuid;
+    const set = day.value.setTime({ hour, timeZone }, by, now);
+    if (!set.ok) return set;
+    uow.register(day.value, companyDayRepo);
     return ok({});
   }
 }

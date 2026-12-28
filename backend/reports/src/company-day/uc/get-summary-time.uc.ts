@@ -1,9 +1,8 @@
 import { ListPolisesUcDef, PolisErrors } from '@polis/domain/polis/contract';
 import {
-  type CompanyDayAr,
+  CompanyDayAr,
   DEFAULT_SUMMARY_TIME,
   GetSummaryTimeUcDef,
-  nextBoundary,
   type ReportsModuleDef,
 } from '@polis/domain/reports';
 import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
@@ -16,8 +15,7 @@ type Input = ParsedInputOf<typeof GetSummaryTimeUcDef>;
 type Polis = OutputOf<typeof ListPolisesUcDef>[number];
 type Fetched = {
   readonly company: Polis;
-  /** Нет — компания часа не называла. */
-  readonly named: CompanyDayAr['named'] | undefined;
+  readonly day: CompanyDayAr;
   readonly names: PeopleNames;
 };
 
@@ -58,23 +56,29 @@ export class GetSummaryTimeUc extends UseCaseFromDef<
     const company = companyOf(polises.value, polisId);
     if (!company) return PolisErrors.NOT_FOUND.err({ polisId });
     const { companyDayRepo } = this.resolve;
-    const named = (await companyDayRepo.findById(company.polisId))?.named;
+    const known = await companyDayRepo.findById(company.polisId);
+    const day = known
+      ? ok(known)
+      : CompanyDayAr.create(company.polisId, this.now());
+    if (!day.ok) return day;
+    const { named } = day.value;
     const userIds = named ? [named.by] : [];
     const res = await this.call(GetUsersByIdsUcDef, { userIds }, caller, trace);
     const people = PeopleAnswer.names(res);
     if (!people.ok) return people;
-    return ok({ company, named, names: people.value.names });
+    return ok({ company, day: day.value, names: people.value.names });
   }
 
   protected async execute(
     _input: Input,
-    { company: { polisId, name }, named, names }: Fetched,
+    { company: { polisId, name }, day, names }: Fetched,
   ) {
+    const { named } = day;
     const { hour, timeZone } = named ?? DEFAULT_SUMMARY_TIME;
     return ok({
       ...{ company: { polisId, name }, hour, timeZone },
       ...(named && { named: { by: names.person(named.by), at: named.at } }),
-      next: nextBoundary(this.now(), { hour, timeZone }),
+      next: day.window(this.now()).to,
     });
   }
 }

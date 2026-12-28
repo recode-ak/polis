@@ -19,12 +19,32 @@ export const SummaryTimeFields = {
 export const CompanyDayState = v.strictObject({
   ...BaseEntityFields,
   named: v.pipe(
-    v.strictObject({
-      ...SummaryTimeFields,
-      by: F.uuid('организатора, который назвал час'),
-      at: F.timestamp('когда назвал'),
-    }),
-    v.description('Час и пояс, названные последними; прежних не храним'),
+    v.optional(
+      v.strictObject({
+        ...SummaryTimeFields,
+        by: F.uuid('организатора, который назвал час'),
+        at: F.timestamp('когда назвал'),
+      }),
+    ),
+    v.description(
+      'Час и пояс, названные последними, прежних не храним; нет — не называли',
+    ),
+  ),
+  upTo: v.pipe(
+    v.optional(F.timestamp('докуда собрано')),
+    v.description('Докуда собраны итоги; нет — сборка ни разу не шла'),
+  ),
+  started: v.pipe(
+    v.optional(
+      v.strictObject({
+        to: F.timestamp('конца промежутка'),
+        ...SummaryTimeFields,
+        at: F.timestamp('когда сборку начали'),
+      }),
+    ),
+    v.description(
+      'Промежуток от upTo, который собирают, с часом и поясом на миг начала: смена часа его не касается; нет — ничего не собирают',
+    ),
   ),
 });
 

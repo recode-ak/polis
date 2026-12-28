@@ -6,9 +6,17 @@ import { CompanyDayAr, CompanyDayArDef } from './company-day.ar';
 const [COMPANY, ANNA, BORIS] = ['company', 'anna', 'boris'].map((name) =>
   testUuid(name),
 ) as [string, string, string];
+const HOUR = 3_600_000;
 const T0 = Date.UTC(2027, 0, 11);
 const morning = { hour: 5, timeZone: 'Asia/Oral' };
-const create = () => expectOk(CompanyDayAr.create(COMPANY, morning, ANNA, T0));
+const evening = { ...morning, hour: 19 };
+const at = (moment: string) => Date.parse(`${moment}+05:00`);
+const blank = () => expectOk(CompanyDayAr.create(COMPANY, T0));
+const create = (time = morning) => {
+  const day = blank();
+  expectOk(day.setTime(time, ANNA, T0));
+  return day;
+};
 
 describe('CompanyDayAr', () => {
   it('назван: запись под id компании, кто и когда', () => {
@@ -21,7 +29,7 @@ describe('CompanyDayAr', () => {
   });
 
   it.each([
-    ['час', { ...morning, hour: 19 }],
+    ['час', evening],
     ['пояс', { ...morning, timeZone: 'Asia/Almaty' }],
   ])('сменили %s — новый назвавший, прежнего не осталось', (_, time) => {
     const day = create();
@@ -36,12 +44,104 @@ describe('CompanyDayAr', () => {
       day.setTime({ ...morning }, BORIS, T0 + 1),
       'COMPANY_DAY_TIME_SAME',
     );
-    expect(day.named.by).toBe(ANNA);
+    expect(day.named?.by).toBe(ANNA);
   });
 
   it.each([-1, 24, 5.5])('час %p схема не пустит', (hour) => {
     const row = create().snapshot();
-    const wrong = { ...row, named: { ...row.named, hour } };
+    const wrong = { ...row, named: { ...morning, by: ANNA, at: T0, hour } };
     expect(v.is(CompanyDayArDef.state, wrong)).toBe(false);
+  });
+
+  it('запись первой версии, без upTo и начатого, читается', () => {
+    const { uuid, createdAt, updatedAt, version, named } = create().snapshot();
+    const row = { uuid, createdAt, updatedAt, version, named };
+    expect(CompanyDayAr.restore(row).named?.by).toBe(ANNA);
+  });
+});
+
+describe('промежуток', () => {
+  const now = at('2027-01-11T10:00');
+
+  it('час не назван, а собирать можно: 5:00', () => {
+    const day = blank();
+    expect(day.window(now)).toEqual({
+      ...{ from: at('2027-01-11T05:00'), to: at('2027-01-12T05:00') },
+      ...morning,
+    });
+    expect(day.upTo).toBeUndefined();
+  });
+
+  it('О37: было 5:00, назвали 19:00 — от собранного, 14 часов', () => {
+    const day = create();
+    expectOk(day.startFrom(at('2027-01-11T05:00'), T0));
+    expectOk(day.setTime(evening, ANNA, now));
+    const { from, to } = day.window(now);
+    expect([from, to - from]).toEqual([at('2027-01-11T05:00'), 14 * HOUR]);
+  });
+
+  it('было 19:00, в 10 утра назвали 5:00 — граница уже прошла: её и ждали', () => {
+    const day = create(evening);
+    expectOk(day.startFrom(at('2027-01-10T19:00'), T0));
+    expectOk(day.setTime(morning, ANNA, now));
+    const { from, to } = day.window(now);
+    expect([from, to]).toEqual([
+      at('2027-01-10T19:00'),
+      at('2027-01-11T05:00'),
+    ]);
+  });
+
+  it('О55: начат — смена часа его не касается; новый час — со следующего', () => {
+    const day = create();
+    expectOk(day.startFrom(at('2027-01-10T05:00'), T0));
+    const window = day.window(now);
+    expectOk(day.begin(window, now));
+    expectOk(day.setTime(evening, ANNA, now));
+    expect(day.window(now)).toEqual(window);
+    expectOk(day.finish(now));
+    expect(day.window(now)).toEqual({
+      ...{ from: at('2027-01-11T05:00'), to: at('2027-01-11T19:00') },
+      ...evening,
+    });
+  });
+
+  it('О48: простой в пять дней — три последних, старше пропущены', () => {
+    const day = create();
+    expectOk(day.startFrom(at('2027-01-06T05:00'), T0));
+    const days = [];
+    for (let w = day.window(now); w.to <= now; w = day.window(now)) {
+      expectOk(day.begin(w, now));
+      expectOk(day.finish(now));
+      days.push(w.from);
+    }
+    expect(days).toEqual(
+      ['08', '09', '10'].map((date) => at(`2027-01-${date}T05:00`)),
+    );
+  });
+
+  it('начатый до простоя дособирают, каким бы старым он ни был', () => {
+    const day = create();
+    expectOk(day.startFrom(at('2027-01-04T05:00'), T0));
+    const begun = day.window(at('2027-01-05T05:00'));
+    expectOk(day.begin(begun, T0));
+    expect(day.window(now)).toEqual(begun);
+  });
+
+  it('собрано и помимо записи — берётся позднее', () => {
+    const day = blank();
+    const last = at('2027-01-10T19:00');
+    expect(day.window(now, last).from).toBe(last);
+    expectOk(day.startFrom(at('2027-01-11T05:00'), T0));
+    expect(day.window(now, last).from).toBe(at('2027-01-11T05:00'));
+  });
+
+  it('терпения — на три прогона раз в час, и у каждого промежутка своё', () => {
+    const day = blank();
+    expect(day.isOutOfPatience(now)).toBe(false);
+    expectOk(day.begin(day.window(now), now));
+    expect(day.isOutOfPatience(now + 2 * HOUR)).toBe(false);
+    expect(day.isOutOfPatience(now + 3 * HOUR - 50)).toBe(true);
+    expectOk(day.finish(now));
+    expect(day.isOutOfPatience(now + 9 * HOUR)).toBe(false);
   });
 });

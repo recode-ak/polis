@@ -23,7 +23,8 @@ function momentOf(day: string, { hour, timeZone }: SummaryTime): Timestamp {
 const daysAfter = (day: string, days: number): string =>
   Temporal.PlainDate.from(day).add({ days }).toString();
 
-const dayAt = (at: Timestamp, timeZone: string): string =>
+/** Какой день, ГГГГ-ММ-ДД, в этом поясе. */
+export const dayAt = (at: Timestamp, timeZone: string): string =>
   Temporal.Instant.fromEpochMilliseconds(at)
     .toZonedDateTimeISO(timeZone)
     .toPlainDate()
@@ -41,6 +42,35 @@ export function lastBoundary(at: Timestamp, time: SummaryTime): Timestamp {
   const day = dayAt(at, time.timeZone);
   const today = momentOf(day, time);
   return today <= at ? today : momentOf(daysAfter(day, -1), time);
+}
+
+/** Промежуток итога, `[from, to)`, и час, по которому он кончился. */
+export type SummaryWindow = SummaryTime & {
+  readonly from: Timestamp;
+  readonly to: Timestamp;
+};
+
+/** Сколько дней догоняем после простоя; старше — пропускаем. */
+const CATCH_UP_DAYS = 3;
+
+/**
+ * Промежуток, который собирают следующим: встык с собранным, `upTo`, но не
+ * старше трёх дней. Ещё не собирали — от прошедшей границы: прошлого не
+ * поднимаем.
+ */
+export function windowAfter(
+  upTo: Timestamp | undefined,
+  now: Timestamp,
+  time: SummaryTime,
+): SummaryWindow {
+  const { hour, timeZone } = time;
+  const last = lastBoundary(now, time);
+  let oldest = last;
+  for (let day = 0; day < CATCH_UP_DAYS; day++) {
+    oldest = lastBoundary(oldest - 1, time);
+  }
+  const from = upTo === undefined ? last : Math.max(upTo, oldest);
+  return { from, to: nextBoundary(from, time), hour, timeZone };
 }
 
 /** За какой день итог с концом `to`: час до полудня — вчерашний. */
@@ -62,3 +92,11 @@ export function momentOfReport(
   const end = momentOf(daysAfter(day, 1), { hour: 0, timeZone });
   return Math.min(Math.max(at, start), end - 1);
 }
+
+/** «2027-01-11 14:05»: день нужен, итог переходит через полночь. */
+export const clockAt = (at: Timestamp, timeZone: string): string =>
+  Temporal.Instant.fromEpochMilliseconds(at)
+    .toZonedDateTimeISO(timeZone)
+    .toPlainDateTime()
+    .toString({ smallestUnit: 'minute' })
+    .replace('T', ' ');

@@ -3,11 +3,11 @@
 export { CompanyDayAr, CompanyDayArDef } from './company-day/company-day.ar';
 export {
   DEFAULT_SUMMARY_TIME,
+  dayAt,
   dayOfSummary,
-  lastBoundary,
   momentOfReport,
-  nextBoundary,
   type SummaryTime,
+  type SummaryWindow,
 } from './company-day/summary-time';
 export * from './contract';
 export { PolisPeople } from './report/polis-people';

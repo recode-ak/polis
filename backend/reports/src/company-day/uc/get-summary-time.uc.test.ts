@@ -40,6 +40,16 @@ describe('getSummaryTime', () => {
     expect(time.next - before).toBe(14 * HOUR);
   });
 
+  it('было 19:00, назвали 5:00 — граница прошла в 5 утра: next — она, а не завтра', async () => {
+    expectOk(await stand.set());
+    const day = stand.repo.restoredOrThrow(COMPANY);
+    expectOk(day.startFrom(Date.parse('2027-01-10T19:00+05:00'), T0));
+    await stand.repo.save(day);
+    expectOk(await stand.set({ hour: 5 }));
+    const { next } = expectOk(await stand.get());
+    expect(next).toBe(Date.parse('2027-01-11T05:00+05:00'));
+  });
+
   it('у всего внутри — час компании; у вложенной компании — свой', async () => {
     expectOk(await stand.set());
     for (const polisId of [DEPARTMENT, PROJECT]) {

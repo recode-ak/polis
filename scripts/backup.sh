@@ -32,8 +32,9 @@ fail() {
   exit 1
 }
 
-# rows(путь) — записи файла данных, у базы — только их номера; файла нет —
-# пусто. Не список или база не цела — ошибка.
+# rows(путь) — записи файла данных, у базы — только их номера. Файла или его
+# таблицы нет — пусто: час итога называют и до первого отчёта. Не список или
+# база не цела — ошибка.
 ROWS='import json, os, pathlib, sqlite3, sys
 def rows(path):
     if not os.path.exists(path):
@@ -45,6 +46,8 @@ def rows(path):
     db = sqlite3.connect(pathlib.Path(path).absolute().as_uri() + "?mode=ro", uri=True)
     assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
     table = {"artifacts.db": "session", "labor.db": "work", "reports.db": "report"}[os.path.basename(path)]
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name = ?", (table,)).fetchone():
+        return []
     return [{"uuid": uuid} for (uuid,) in db.execute(f"SELECT uuid FROM {table}")]
 '
 
