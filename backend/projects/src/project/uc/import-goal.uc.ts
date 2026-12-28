@@ -130,7 +130,7 @@ export class ImportGoalUc extends UseCaseFromDef<
       ? (await records.of(lesson.uuid)).length === 0
       : isRepeat && !recorded;
     if (isLost) {
-      // biome-ignore lint/plugin: ERR-01 — записанное уже не довести повтором
+      // biome-ignore lint/plugin: ERR-01 — сбой данных, а не отказ: истории нет, повтор её не вернёт
       throw new Error(`Перенос цели ${projectId}: записана без истории`);
     }
     const all = [day, ...lessons.flatMap(({ from, to }) => [from, to])];
