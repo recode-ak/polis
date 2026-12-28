@@ -185,7 +185,8 @@ export class ReportUcStand {
       );
     });
     this.labor.answer(ListDoneWorkUcDef, (input) => {
-      const { projectIds, personId, from, to } = input;
+      const { projectIds, personId } = input;
+      const { from = 0, to = Number.POSITIVE_INFINITY } = input;
       return ok(
         this.works.filter(
           (work) =>
@@ -199,7 +200,13 @@ export class ReportUcStand {
     });
     this.projects.answer(
       ListDoneTasksUcDef,
-      ({ polisId, goalId, personId, from, to }) => {
+      ({
+        polisId,
+        goalId,
+        personId,
+        from = 0,
+        to = Number.POSITIVE_INFINITY,
+      }) => {
         if (polisId && !POLISES.has(polisId))
           return PolisErrors.NOT_FOUND.err({ polisId });
         if (goalId && goalId !== GOAL)

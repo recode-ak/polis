@@ -23,24 +23,30 @@ export class ListDealsUc extends UseCaseFromDef<
     super(ListDealsUcDef, deps, module);
   }
 
-  protected async load({ polisId, projectIds }: Input) {
+  protected async load({ polisId, polisIds, projectIds }: Input) {
     const { projectRepo } = this.resolve;
     if (projectIds)
       return ok({ deals: await projectRepo.findByIds(projectIds) });
+    const polises = new Set(polisIds ?? (polisId ? [polisId] : []));
     const all = await projectRepo.findAll();
-    return ok({ deals: all.filter((deal) => managing(deal) === polisId) });
+    return ok({ deals: all.filter((deal) => polises.has(managing(deal))) });
   }
 
   protected async execute(_input: Input, { deals }: Loaded) {
     return ok(
       deals.map((deal) => {
-        const { projectId, name, stages, dropped } = deal.details();
+        const { projectId, name, ownPolisId, due, stages, dropped, progress } =
+          deal.details();
+        const { accepted, total } = progress;
         return {
           ...{ projectId, name, polisId: managing(deal) },
           stages: [...stages, ...dropped].map(({ stage, name }) => ({
             stage,
             name,
           })),
+          ...(ownPolisId && { ownPolisId }),
+          ...(due && { due }),
+          ...(total > 0 && { stageCount: { accepted, total } }),
         };
       }),
     );

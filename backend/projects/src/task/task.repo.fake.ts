@@ -36,6 +36,10 @@ export class TaskRepoFake
     this.where((task) => task.authorId === personId).toSorted(byDay);
   findByPolis = async (polisId: string) =>
     this.where((task) => task.polisId === polisId).toSorted(byDay);
+  findByPolises = async (polisIds: ReadonlySet<string>) =>
+    this.where(({ polisId }) => polisIds.has(polisId)).toSorted(byDay);
+  findByIds = async (uuids: ReadonlySet<string>) =>
+    this.where(({ uuid }) => uuids.has(uuid)).toSorted(byDay);
   findByGoals = async (goalIds: ReadonlySet<string>) =>
     this.where(() => true)
       .filter(({ goalId }) => goalId !== undefined && goalIds.has(goalId))

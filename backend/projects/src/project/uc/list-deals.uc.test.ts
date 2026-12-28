@@ -42,9 +42,42 @@ describe('ListDealsUc', () => {
     const deal = {
       ...{ projectId: PROJECT, name: 'open-polis', polisId: POLIS },
       stages: [{ stage: 1, name: 'Замысел' }],
+      stageCount: { accepted: 0, total: 1 },
     };
     expect(expectOk(await ask({ polisId: POLIS }))).toEqual([deal]);
     expect(expectOk(await ask({ projectIds: [PROJECT] }))).toEqual([deal]);
+  });
+
+  it('по нескольким полисам — дела всех; ни одного полиса — пусто', async () => {
+    stand.seed();
+    stand.seedOther({ polisId: NEXT });
+    stand.seedOther({ uuid: testUuid('alien'), polisId: testUuid('third') });
+    const both = await ids({ polisIds: [POLIS, NEXT, NEXT] });
+    expect(both).toEqual([PROJECT, OTHER].toSorted());
+    expect(await ids({ polisIds: [] })).toEqual([]);
+  });
+
+  it('срок и счёт стадий: ушедшая из плана не в счёт; нет их — нет и полей', async () => {
+    const next = { name: 'Показ', result: 'Есть', check: 'Открыть' };
+    stand.seed('accepted');
+    stand.given(
+      (project) => project.addStage(next, VERA, T0),
+      (project) => project.addStage({ ...next, name: 'Лишнее' }, VERA, T0),
+      (project) =>
+        project.removeStage({ stage: 3, reason: 'лишняя' }, VERA, T0),
+      (project) => project.changeDetails({ due: '2027-02-15' }, VERA, T0),
+    );
+    stand.seedOther();
+    const deals = expectOk(await ask({ polisId: POLIS }));
+    const [ours, other] = deals.toSorted((a) =>
+      a.projectId === PROJECT ? -1 : 1,
+    );
+    expect(ours).toMatchObject({
+      ...{ due: '2027-02-15', stageCount: { accepted: 1, total: 2 } },
+    });
+    expect(other).not.toHaveProperty('due');
+    expect(other).not.toHaveProperty('stageCount');
+    expect(other).not.toHaveProperty('ownPolisId');
   });
 
   it('О29: стадию убрали — она последней, с именем', async () => {
@@ -74,7 +107,7 @@ describe('ListDealsUc', () => {
     stand.seed('next', { ownPolisId: TEAM });
     expect(await ids({ polisId: POLIS })).toEqual([]);
     expect(expectOk(await ask({ polisId: TEAM }))).toMatchObject([
-      { projectId: PROJECT, polisId: TEAM },
+      { projectId: PROJECT, polisId: TEAM, ownPolisId: TEAM },
     ]);
     expect(expectOk(await ask({ projectIds: [PROJECT] }))).toMatchObject([
       { polisId: TEAM },
@@ -111,10 +144,12 @@ describe('ListDealsUc', () => {
     expect(await ids({ projectIds })).toEqual([PROJECT]);
   });
 
-  it('названо одно из двух, и не человеком', async () => {
+  it('названо одно из трёх, и не человеком', async () => {
     expectErr(await ask({}), 'INPUT_VALIDATION');
     const both = { polisId: POLIS, projectIds: [PROJECT] };
     expectErr(await ask(both), 'INPUT_VALIDATION');
+    const polises = { polisId: POLIS, polisIds: [POLIS] };
+    expectErr(await ask(polises), 'INPUT_VALIDATION');
     expectErr(await ask({ polisId: POLIS }, as(LEADER)), 'UNAUTHORIZED');
   });
 });

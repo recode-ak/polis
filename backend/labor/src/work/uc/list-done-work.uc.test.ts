@@ -106,10 +106,29 @@ describe('ListDoneWorkUc', () => {
     expect(await ids({ ...mine, personId: testUuid('no one') })).toEqual([]);
   });
 
+  it('по id — когда бы ни кончилась; скрытая есть, бессловесной и незнакомой нет', async () => {
+    repo.seed(
+      workRow('here'),
+      workRow('later', T0 + 500, { projectId: OTHER }),
+      workRow('hidden', T0, { text: undefined, hiddenAt: T0 + 9 }),
+      workRow('silent', T0, { text: undefined }),
+      workRow('unasked'),
+    );
+    const workIds = named('here', 'later', 'hidden', 'silent', 'no');
+    const byId = { projectIds: undefined, workIds };
+    expect(await ids({ ...byId, from: undefined, to: undefined })).toEqual(
+      named('here', 'later', 'hidden'),
+    );
+    expect(await ids(byId)).toEqual(named('here', 'hidden'));
+  });
+
   it.each([
     ['ни дел, ни человека', { projectIds: undefined }],
     ['и дела, и человек', { personId: ANN }],
     ['дел ноль, и человек', { projectIds: [], personId: ANN }],
+    ['и дела, и id', { workIds: [testUuid('a')] }],
+    ['без начала', { from: undefined }],
+    ['без конца', { to: undefined }],
   ])('%s — вход не годится', async (_, input) => {
     expectErr(await ask(input), 'INPUT_VALIDATION');
   });

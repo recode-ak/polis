@@ -151,6 +151,28 @@ describe('ListDoneTasksUc', () => {
     expect(await ids({ personId: VERA })).toEqual([LOOSE]);
   });
 
+  it('по нескольким полисам: закрытые в каждом; незнакомый — без отказа, и полис не спрошен', async () => {
+    stand.seedTask({ uuid: SAID, goal: SITE }, done(T0));
+    stand.seedTask({ uuid: MOVED, polisId: OTHER_POLIS }, done(T1 - 1));
+    stand.seedTask({ uuid: LOOSE, polisId: testUuid('third') }, done(T0));
+    stand.seedTask({ uuid: testUuid('late') }, done(T1));
+    const polisIds = [POLIS, OTHER_POLIS, testUuid('nowhere')];
+    expect(await ids({ polisIds })).toEqual([SAID, MOVED].toSorted());
+    expect(await ids({ polisIds: [] })).toEqual([]);
+    expect(stand.polis.received).toEqual([]);
+  });
+
+  it('по id — когда бы ни закрыли; открытых и незнакомых нет', async () => {
+    stand.seedTask({ uuid: SAID, goal: SITE }, done(T0));
+    stand.seedTask({ uuid: MOVED, polisId: OTHER_POLIS }, done(T1 + 9));
+    stand.seedTask({ uuid: LOOSE }, done(T0));
+    stand.seedTask({ uuid: testUuid('active') });
+    const taskIds = [SAID, MOVED, testUuid('active'), testUuid('no')];
+    const any = { from: undefined, to: undefined, taskIds };
+    expect(await ids(any)).toEqual([SAID, MOVED].toSorted());
+    expect(await ids({ taskIds })).toEqual([SAID]);
+  });
+
   it('незнакомый человек — пусто, без отказа; полис не спрошен', async () => {
     expect(await list({ personId: testUuid('no one') })).toEqual([]);
     expect(stand.polis.received).toEqual([]);
@@ -165,11 +187,15 @@ describe('ListDoneTasksUc', () => {
   });
 
   it.each([
-    ['ни полиса, ни цели, ни человека', {}],
+    ['ничьи', {}],
     ['и полис, и цель', { polisId: POLIS, goalId: PROJECT }],
     ['и полис, и человек', { polisId: POLIS, personId: OLEG }],
     ['и цель, и человек', { goalId: PROJECT, personId: OLEG }],
     ['все трое', { polisId: POLIS, goalId: PROJECT, personId: OLEG }],
+    ['и полис, и полисы', { polisId: POLIS, polisIds: [POLIS] }],
+    ['и полис, и id', { polisId: POLIS, taskIds: [SAID] }],
+    ['без начала', { polisId: POLIS, from: undefined }],
+    ['без конца', { polisId: POLIS, to: undefined }],
   ])('%s — вход не годится', async (_, input) => {
     expectErr(await ask(input), 'INPUT_VALIDATION');
   });
