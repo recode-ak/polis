@@ -122,7 +122,7 @@ export class SessionPart {
     const noted = read.lines.flatMap(({ notes = [] }) =>
       notes.map(({ project }) => project),
     );
-    const lost = noted.filter((name) => dirs.projectNamed(name) === undefined);
+    const lost = noted.filter((name) => !dirs.isKnown(name));
     return [...new Set([...dirs.unknown(), ...lost])];
   }
 

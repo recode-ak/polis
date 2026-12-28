@@ -51,6 +51,16 @@ const ProgressVo = v.object({
   ),
 });
 
+/** Счёт прямых вложенных. */
+const GoalCountVo = v.object({
+  accepted: F.int('Сколько принял человек'),
+  done: F.int('Сколько выполнило приложение, без приёмки'),
+  submitted: F.int('Сколько сдано и ждёт приёмки'),
+  started: F.int('Сколько в работе, и возвращённые'),
+  total: F.int('Сколько всего, без остановленных'),
+  stopped: F.int('Сколько остановлено и отменено: в total их нет'),
+});
+
 /** Что о проекте говорят и список, и он сам. */
 export const ProjectSummaryFields = {
   projectId: ProjectState.entries.uuid,
@@ -101,6 +111,12 @@ export const ProjectSummaryFields = {
   lastAcceptedAt: v.pipe(
     v.optional(F.timestamp('последней приёмки')),
     v.description('Когда последний раз приняли стадию; нет — не принимали'),
+  ),
+  goals: v.pipe(
+    v.optional(GoalCountVo),
+    v.description(
+      'Счёт целей, стоящих прямо внутри; нет — внутри ничего не заводили. Счёт стадий, ближайший срок, последний ход и приёмка — только о стадиях, и у цели с вложенными они пусты: сроки вложенных — в listNestedGoals',
+    ),
   ),
 };
 

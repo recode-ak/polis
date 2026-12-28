@@ -17,6 +17,7 @@ import {
 } from 'dmg-core';
 import { renewal } from '../renewal';
 import type {
+  AcceptGoal,
   AcceptStage,
   AddStage,
   AssignAcceptor,
@@ -25,20 +26,30 @@ import type {
   ChangeStage,
   CorrectWords,
   CreateProject,
+  Deciders,
   Decision,
   GiveOwnPolis,
   MoveStageDue,
+  NestedGoal,
   ProjectDetails,
   ProjectSummary,
   RemoveStage,
+  ReturnGoal,
   ReturnStage,
   SplitStage,
+  SubmitGoal,
   SubmitStage,
   TransferProject,
 } from './project.ar.types';
 import { ProjectErrors } from './project.errors';
 import { ProjectEvents } from './project.events';
-import { ProjectState, type StageState, type StageVo } from './project.state';
+import {
+  type GoalStep,
+  type NestedVo,
+  ProjectState,
+  type StageState,
+  type StageVo,
+} from './project.state';
 import { ProjectNoticeEvents } from './project-notice.events';
 import { moveDue, ProjectPlan } from './project-plan';
 
@@ -65,6 +76,13 @@ type MoveError =
       | typeof ProjectErrors.STAGE_WRONG_STATE
     >;
 
+/** Ход вложенной цели не по порядку, или цель верхняя. */
+type StepError =
+  | ClosedError
+  | ErrorOf<
+      typeof ProjectErrors.NOT_NESTED | typeof ProjectErrors.GOAL_WRONG_STATE
+    >;
+
 /** Действие ничего не меняет. */
 type SameError = ErrorOf<typeof ProjectErrors.NOTHING_CHANGED>;
 
@@ -87,6 +105,16 @@ const isReasonMissing = (
   { firstDue }: { readonly firstDue?: string },
   reason: string | undefined,
 ): boolean => firstDue !== undefined && reason === undefined;
+
+/** Правка не для этой цели: она сдана, вложенная или, наоборот, верхняя. */
+type EditError = StepError | ErrorOf<typeof ProjectErrors.INSIDE_GOAL>;
+
+/** Чем закрыли, если не выполнили. */
+type HaltMark = {
+  readonly cancelled?: true;
+  readonly became?: string;
+  readonly happened?: Happened;
+};
 
 /** Чем кончился — для отказа «закрыт». */
 const endingOf = ({ state, closed }: ProjectState) => ({
@@ -125,9 +153,43 @@ function stageOf(
     : ProjectErrors.STAGE_WRONG_STATE.err({ stage: no, state: found.state });
 }
 
+/** Ход вложенной цели, если она на названном. */
+function nestedOf(
+  project: ProjectState,
+  step: GoalStep,
+): Result<NestedVo, StepError> {
+  const { nested } = project;
+  if (!nested) return ProjectErrors.NOT_NESTED.err();
+  const open = openOf(project);
+  if (!open.ok) return open;
+  return nested.step === step
+    ? ok(nested)
+    : ProjectErrors.GOAL_WRONG_STATE.err({ step: nested.step });
+}
+
+/**
+ * Можно ли так изменить открытую: сданная ждёт приёмки, заказчик — у верхней,
+ * «как проверить» — у вложенной; у верхней это говорят стадии.
+ */
+function checkEdit(
+  { nested }: ProjectState,
+  { customer, check }: ChangeProject,
+): Result<void, EditError> {
+  if (!nested) {
+    return check === undefined ? ok() : ProjectErrors.NOT_NESTED.err();
+  }
+  if (nested.step === 'submitted') {
+    return ProjectErrors.GOAL_WRONG_STATE.err({ step: nested.step });
+  }
+  // `null` — «для себя»: так у неё и есть.
+  return customer === undefined || customer === null
+    ? ok()
+    : ProjectErrors.INSIDE_GOAL.err({ goalId: nested.goalId });
+}
+
 /** Чьё решение: названный говорит сам, заказчик — чужими устами. */
 function decided(
-  { acceptorId, customer }: ProjectState,
+  { acceptorId, customer }: Deciders,
   { basis, saidBy }: Decision,
 ) {
   if (basis !== 'customer') {
@@ -141,21 +203,56 @@ function decided(
 
 /**
  * О каком проекте весть и кому: приложению-хозяину управляющего полиса; его
- * нет — нет и вести.
+ * нет — нет и вести. О вложенной прежних вестей нет: приложение на старом теге
+ * сочло бы её проектом.
  */
 const noticeOf = (
-  { uuid, polisId, ownPolisId }: ProjectState,
+  { uuid, polisId, ownPolisId, nested }: ProjectState,
   app: string | undefined,
 ) =>
-  app === undefined
+  app === undefined || nested
     ? undefined
     : { app, projectId: uuid, polisId: ownPolisId ?? polisId };
+
+/** О какой вложенной весть и кому: хозяину полиса, где она стоит. */
+const nestedNoticeOf = (
+  { uuid, polisId, nested }: ProjectState,
+  app: string | undefined,
+) =>
+  app === undefined || !nested
+    ? undefined
+    : { app, projectId: uuid, polisId, goalId: nested.goalId };
+
+/** Весть о закрытии: у вложенной — своя. Переносят прошлое — сообщать не о чем. */
+function closedNotice(
+  state: ProjectState,
+  app: string | undefined,
+  outcome: string,
+) {
+  if (state.closed?.happened) return undefined;
+  const about = noticeOf(state, app);
+  if (about) return ProjectNoticeEvents.closed.make({ ...about, outcome });
+  const nested = nestedNoticeOf(state, app);
+  return (
+    nested && ProjectNoticeEvents.nestedClosed.make({ ...nested, outcome })
+  );
+}
 
 /** Сказанное без номера записи: он нужен только исправлению. */
 function shown<S extends { readonly record: number }>(said: S | undefined) {
   if (!said) return undefined;
   const { record: _, ...rest } = said;
   return rest;
+}
+
+/**
+ * Приёмка вложенной тем же видом, что у стадии: кто, когда и слова лежат в
+ * `closed`. Закрыта без приёмки — её нет.
+ */
+function acceptanceOf({ nested, closed }: ProjectState) {
+  const { by, at, words } = closed ?? {};
+  if (!nested?.acceptance || !by || !at || !words) return undefined;
+  return { by, at, words, ...nested.acceptance };
 }
 
 export class ProjectAr extends Aggregate<typeof ProjectArDef> {
@@ -168,7 +265,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     by: Author,
     at: Timestamp,
   ): Result<ProjectAr, never> {
-    const { uuid, polisId, ownPolisId, fromTask, ...content } = input;
+    const { uuid, polisId, ownPolisId, fromTask, inside, ...content } = input;
     const state: ProjectState = {
       ...ProjectAr.newState(uuid, at),
       polisId,
@@ -184,11 +281,18 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       stageDueMoves: 0,
       addedAfterStart: 0,
       lastRecord: 0,
+      ...(inside && {
+        nested: {
+          ...{ goalId: inside.goal.projectId, order: inside.order },
+          ...{ check: inside.check, step: 'next' as const },
+        },
+      }),
     };
     const created = {
       ...nextRecord(state, by, at),
       ...content,
-      fromTask,
+      ...{ fromTask, goal: inside?.goal },
+      ...{ check: inside?.check, before: inside?.before },
     };
     return ok(new ProjectAr(state, [ProjectEvents.created.make(created)]));
   }
@@ -213,6 +317,54 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   /** Свой полис проекта; нет — это цель. */
   get ownPolisId(): string | undefined {
     return this.state.ownPolisId;
+  }
+
+  /** Внешняя цель, внутри которой стоит эта; нет — верхняя. */
+  get goalId(): string | undefined {
+    return this.state.nested?.goalId;
+  }
+
+  /** Место среди соседних; у верхней его нет. */
+  get order(): number | undefined {
+    return this.state.nested?.order;
+  }
+
+  /** День заведения в этой записи, а не названный прошлый. */
+  get createdAt(): Timestamp {
+    return this.state.createdAt;
+  }
+
+  /**
+   * Сдана и ждёт приёмки — одна проверка на все правила. Одного `step` мало:
+   * закрытие его не трогает.
+   */
+  get isSubmitted(): boolean {
+    return this.isOpen && this.state.nested?.step === 'submitted';
+  }
+
+  /**
+   * Ход вложенной; у верхней его нет. Закрытая — `accepted`, если приняли люди,
+   * и `done`, если выполнило приложение; остановленная — на чём стояла.
+   */
+  get step(): GoalStep | 'accepted' | 'done' | undefined {
+    const { state, nested } = this.state;
+    if (state !== 'completed') return nested?.step;
+    return nested && (nested.acceptance ? 'accepted' : 'done');
+  }
+
+  /** Сколько стадий в плане; убранные и разделённые не в счёт. */
+  get stageCount(): number {
+    return this.state.stages.length;
+  }
+
+  /** Руководитель; у проекта со своим полисом его нет. */
+  get managerId(): string | undefined {
+    return this.state.managerId;
+  }
+
+  /** Заказчик, названный у самой цели; у вложенной — `GoalTree`. */
+  get customer(): string | undefined {
+    return this.state.customer;
   }
 
   /** Цель в «Текущих»; нет — в «Делах». */
@@ -255,19 +407,22 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   }
 
   /**
-   * Новые имя, результат, заказчик и срок; в событие — только новое. Перенести
-   * или снять срок — с причиной.
+   * Новые имя, результат, заказчик, срок и, у вложенной, как проверить; в
+   * событие — только новое. Перенести или снять срок — с причиной.
    */
   changeDetails(
     { reason, ...said }: ChangeProject,
     by: string,
     at: Timestamp,
-  ): Result<void, ClosedError | SameError | ReasonError> {
+  ): Result<void, EditError | SameError | ReasonError> {
     return this.change(at, (draft, emit) => {
       const open = openOf(draft);
       if (!open.ok) return open;
-      const { name, result, customer = null, due = null } = draft;
-      const news = renewal(said, { name, result, customer, due });
+      const allowed = checkEdit(draft, said);
+      if (!allowed.ok) return allowed;
+      const { name, result, customer = null, due = null, nested } = draft;
+      const check = nested?.check ?? null;
+      const news = renewal(said, { name, result, customer, due, check });
       if (!news) return ProjectErrors.NOTHING_CHANGED.err();
       const { changed, was } = news;
       if (changed.due !== undefined && isReasonMissing(draft, reason)) {
@@ -286,6 +441,9 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       }
       if (changed.due !== undefined) {
         draft.dueMoves += moveDue(draft, changed.due);
+      }
+      if (nested && changed.check !== undefined) {
+        nested.check = changed.check ?? undefined;
       }
       const record = nextRecord(draft, by, at);
       emit(ProjectEvents.changed.make({ ...record, ...changed, reason, was }));
@@ -430,13 +588,18 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     });
   }
 
-  /** Выполнен: приняты все стадии; нет ни одной — словами, что приняли. */
+  /**
+   * Выполнен: приняты все стадии; нет ни одной — словами, что приняли. Слов не
+   * нужно и тому, внутри кого что-то сделано, `hasFinishedInside`: о вложенных
+   * знает `GoalTree`.
+   */
   complete(
     by: Author,
     at: Timestamp,
     words?: string,
     happened?: Happened,
     ownerApp?: string,
+    hasFinishedInside = false,
   ): Result<
     void,
     ClosedError | ErrorOf<typeof ProjectErrors.STAGES_NOT_ACCEPTED>
@@ -445,7 +608,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       const open = openOf(draft);
       if (!open.ok) return open;
       const { accepted, total } = new ProjectPlan(draft).progress();
-      const isUnsaid = total === 0 && words === undefined;
+      const isUnsaid = total === 0 && words === undefined && !hasFinishedInside;
       if (isUnsaid || accepted < total) {
         return ProjectErrors.STAGES_NOT_ACCEPTED.err({ accepted, total });
       }
@@ -457,10 +620,8 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
         ...(happened && { happened }),
       };
       emit(ProjectEvents.completed.make({ ...said, words, happened }));
-      const outcome = 'completed';
-      // Переносят прошлое: сообщать о нём не о чем.
-      const about = happened ? undefined : noticeOf(draft, ownerApp);
-      if (about) emit(ProjectNoticeEvents.closed.make({ ...about, outcome }));
+      const notice = closedNotice(draft, ownerApp, 'completed');
+      if (notice) emit(notice);
       return ok();
     });
   }
@@ -487,6 +648,25 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   ): Result<void, ClosedError> {
     const mark = { cancelled: true, ...(happened && { happened }) } as const;
     return this.halt(reason, by, at, mark, ownerApp);
+  }
+
+  /**
+   * Остановлена вместе с внешней: исход, день, автор и причина — её, на чём
+   * стояла сама — видно. Внешняя уже закрыта; весть — одна, о ней.
+   */
+  stopWith(outer: ProjectAr): Result<void, ClosedError> {
+    const { uuid, closed } = outer.state;
+    const by = closed?.app === undefined ? closed?.by : { app: closed.app };
+    if (!closed?.reason || by === undefined) {
+      // biome-ignore lint/plugin: ERR-01: недостижимо — операция сначала останавливает внешнюю
+      throw new Error('open-polis: внешняя цель ещё не остановлена');
+    }
+    const { at, cancelled, happened, reason } = closed;
+    const mark = {
+      ...(cancelled && { cancelled }),
+      ...(happened && { happened }),
+    };
+    return this.halt(reason.text, by, at, mark, undefined, uuid);
   }
 
   /** Свой полис стал другого вида: он работает дальше, а дело закрыто. */
@@ -726,6 +906,97 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     });
   }
 
+  /** Вложенную цель взяли в работу; внешняя сама от этого не начинается. */
+  startGoal(by: string, at: Timestamp): Result<void, StepError> {
+    return this.change(at, (draft, emit) => {
+      const found = nestedOf(draft, 'next');
+      if (!found.ok) return found;
+      found.value.step = 'started';
+      found.value.started = { by, at };
+      emit(ProjectEvents.goalStarted.make(nextRecord(draft, by, at)));
+      return ok();
+    });
+  }
+
+  /** Вложенная готова, по мнению сдающего. Закрыто ли внутри — в правилах. */
+  submitGoal(
+    { ready, where }: SubmitGoal,
+    by: string,
+    at: Timestamp,
+    ownerApp?: string,
+  ): Result<void, StepError> {
+    return this.change(at, (draft, emit) => {
+      const found = nestedOf(draft, 'started');
+      if (!found.ok) return found;
+      const said = nextRecord(draft, by, at);
+      found.value.step = 'submitted';
+      found.value.submission = {
+        ...{ record: said.no, by, at },
+        ready: { text: ready, at },
+        where: { text: where, at },
+      };
+      emit(ProjectEvents.goalSubmitted.make({ ...said, ready, where }));
+      const about = nestedNoticeOf(draft, ownerApp);
+      if (about) emit(ProjectNoticeEvents.nestedAwaits.make(about));
+      return ok();
+    });
+  }
+
+  /**
+   * Вложенная принята — и этим выполнена насовсем. Чьё решение, говорит дерево
+   * (`deciders`): принимающий и заказчик бывают названы у внешней.
+   */
+  acceptGoal(
+    { words, basis, saidBy }: AcceptGoal,
+    deciders: Deciders,
+    by: string,
+    at: Timestamp,
+    ownerApp?: string,
+  ): Result<void, StepError | DecisionError> {
+    return this.change(at, (draft, emit) => {
+      const found = nestedOf(draft, 'submitted');
+      if (!found.ok) return found;
+      const whose = decided(deciders, { basis, saidBy });
+      if (!whose.ok) return whose;
+      const said = nextRecord(draft, by, at);
+      const acceptance = { basis, ...whose.value };
+      draft.state = 'completed';
+      draft.closed = { record: said.no, at, by, words: { text: words, at } };
+      found.value.acceptance = acceptance;
+      emit(ProjectEvents.completed.make({ ...said, words, acceptance }));
+      const notice = closedNotice(draft, ownerApp, 'completed');
+      if (notice) emit(notice);
+      return ok();
+    });
+  }
+
+  /** Сдача вложенной не годится: она снова в работе, а сдача остаётся видна. */
+  returnGoal(
+    { words, basis, saidBy }: ReturnGoal,
+    deciders: Deciders,
+    by: string,
+    at: Timestamp,
+    ownerApp?: string,
+  ): Result<void, StepError | DecisionError> {
+    return this.change(at, (draft, emit) => {
+      const found = nestedOf(draft, 'submitted');
+      if (!found.ok) return found;
+      const whose = decided(deciders, { basis, saidBy });
+      if (!whose.ok) return whose;
+      const said = nextRecord(draft, by, at);
+      const times = (found.value.returned?.times ?? 0) + 1;
+      found.value.step = 'started';
+      found.value.returned = {
+        ...{ record: said.no, times, by, at },
+        ...{ words: { text: words, at }, basis, ...whose.value },
+      };
+      emit(ProjectEvents.goalReturned.make({ ...said, words, ...whose.value }));
+      const about = nestedNoticeOf(draft, ownerApp);
+      if (about) emit(ProjectNoticeEvents.nestedBack.make(about));
+      return ok();
+    });
+  }
+
   /**
    * Новая редакция слов — своей записью; что в них сейчас, называет вызывающий
    * по событиям. Лежат эти слова и в самом проекте — меняются и там. Что
@@ -786,6 +1057,25 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     };
   }
 
+  /** Вложенная цель сейчас: ход, сдача, возврат, приёмка; у верхней — нет. */
+  nestedDetails(): NestedGoal | undefined {
+    const { nested, result } = this.state;
+    const { step } = this;
+    const { projectId, name, managerId, state, closed, since } = this.heading();
+    // Руководитель у вложенной есть всегда: своего полиса у неё не бывает.
+    if (!nested || !step || !managerId) return undefined;
+    const { due, firstDue, dueMoves } = this.state;
+    const { goalId, check, submission, returned } = nested;
+    return {
+      ...{ projectId, goalId, name, result, check, managerId },
+      ...{ due, firstDue, dueMoves, since, state, step, closed },
+      happened: this.state.happened,
+      submission: shown(submission),
+      returned: shown(returned),
+      acceptance: acceptanceOf(this.state),
+    };
+  }
+
   /** Все, кого называет проект сейчас; повторы возможны. */
   peopleIds(): readonly string[] {
     const { managerId, acceptorId, closed } = this.state;
@@ -800,12 +1090,9 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     reason: string,
     by: Author,
     at: Timestamp,
-    mark: {
-      readonly cancelled?: true;
-      readonly became?: string;
-      readonly happened?: Happened;
-    },
+    mark: HaltMark,
     ownerApp: string | undefined,
+    stoppedWith?: string,
   ): Result<void, ClosedError> {
     return this.change(at, (draft, emit) => {
       const open = openOf(draft);
@@ -815,11 +1102,13 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       draft.state = 'stopped';
       const record = { record: said.no, at, ...authorFields(by) };
       draft.closed = { ...record, ...mark, reason: why };
-      emit(ProjectEvents.stopped.make({ ...said, ...mark, reason }));
-      const { cancelled, became, happened } = mark;
+      emit(
+        ProjectEvents.stopped.make({ ...said, ...mark, reason, stoppedWith }),
+      );
+      const { cancelled, became } = mark;
       const outcome = became ? 'became' : cancelled ? 'cancelled' : 'stopped';
-      const about = happened ? undefined : noticeOf(draft, ownerApp);
-      if (about) emit(ProjectNoticeEvents.closed.make({ ...about, outcome }));
+      const notice = closedNotice(draft, ownerApp, outcome);
+      if (notice) emit(notice);
       return ok();
     });
   }

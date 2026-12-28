@@ -5,6 +5,7 @@ import {
 import {
   type Acceptors,
   Company,
+  GoalTree,
   type ProjectAr,
   ProjectErrors,
   type ProjectsModuleDef,
@@ -37,18 +38,22 @@ type Loaded = {
 };
 
 /**
- * Контекст правил `managerIsMember` и `nameFree`: `company` — новый полис, — и
- * `insideClosed`: дел и полисов внутри цели не бывает.
+ * Контекст правил `managerIsMember` и `nameFree`: `company` — новый полис, —
+ * `noGoalsInside` и `insideClosed`: ему остаются задачи, целей внутри уже нет.
  * `managerId` нет у проекта со своим полисом — его раньше отсеет `noOwnPolis`.
  */
 type Fetched = {
   readonly company: Company;
   readonly managerId?: string;
   readonly name: string;
+  /** Дело верхнее: сверяют с верхними. */
+  readonly outerId: undefined;
   readonly others: readonly ProjectAr[];
   readonly inside: ProjectAccess['inside'];
   readonly within: readonly ProjectAr[];
   readonly tasks: readonly TaskAr[];
+  /** Дела прежнего полиса: заводили ли что внутри цели. */
+  readonly tree: GoalTree;
   /** Кто вправе принимать в новом полисе. */
   readonly acceptors: Acceptors;
 };
@@ -104,15 +109,16 @@ export class TransferProjectUc extends UseCaseFromDef<
     const { name, managerId } = project.details();
     const all = await this.resolve.projectRepo.findByPolis(polisId);
     const others = all.filter(({ uuid }) => uuid !== projectId);
-    // Уже там — задач не показываем: повтор должен услышать «не изменилось».
+    // Уже там — ни задач, ни целей не показываем: повтор должен услышать «не изменилось».
     const { polisId: placedAt } = project;
-    const tasks =
-      placedAt === polisId
-        ? []
-        : await this.resolve.taskRepo.findByPolis(placedAt);
+    const { projectRepo, taskRepo } = this.resolve;
+    const isThere = placedAt === polisId;
+    const tasks = isThere ? [] : await taskRepo.findByPolis(placedAt);
+    const goals = isThere ? [] : await projectRepo.findByPolis(placedAt);
     return ok({
-      ...{ inside: [], within: [], tasks },
+      ...{ inside: [], within: [], tasks, tree: new GoalTree(goals) },
       ...{ company: to, managerId, name, others },
+      outerId: undefined,
       acceptors: acceptors.value,
     });
   }

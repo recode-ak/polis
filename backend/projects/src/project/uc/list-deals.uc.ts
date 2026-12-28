@@ -37,6 +37,7 @@ export class ListDealsUc extends UseCaseFromDef<
         const { projectId, name, stages, dropped } = deal.details();
         return {
           ...{ projectId, name, polisId: managing(deal) },
+          ...(deal.goalId && { goalId: deal.goalId }),
           stages: [...stages, ...dropped].map(({ stage, name }) => ({
             stage,
             name,

@@ -82,14 +82,18 @@ export class ProjectPlan {
 
   /** Все, кого план называет; повторы возможны. */
   peopleIds(): string[] {
-    return [...this.moves(), ...this.state.dropped].map(({ by }) => by);
+    const { dropped, nested } = this.state;
+    const inner = [nested?.started, nested?.submission, nested?.returned];
+    return [...this.moves(), ...dropped, ...defined(inner)].map(({ by }) => by);
   }
 
-  /** Сказанное, что лежит в состоянии: у стадий, у ушедших и при закрытии. */
+  /** Сказанное, что лежит в состоянии: у стадий, у ушедших, при закрытии и в ходе вложенной. */
   said(): Said[] {
-    const { closed, stages, dropped } = this.state;
+    const { closed, stages, dropped, nested } = this.state;
     return defined<Said>([
       closed,
+      nested?.submission,
+      nested?.returned,
       ...stages.flatMap(({ submission, acceptance, returned }) => [
         submission,
         acceptance,

@@ -7,7 +7,7 @@ import {
   CompleteProjectUcDef,
   type ProjectsModuleDef,
 } from '@polis/domain/projects';
-import type { Caller, Identified } from 'dmg-core';
+import { type Caller, type Identified, ok } from 'dmg-core';
 import {
   type ParsedInputOf,
   type Trace,
@@ -21,12 +21,15 @@ import { closeOwnPolis, type Within, withinOf } from '../project-closing';
 
 type Input = ParsedInputOf<typeof CompleteProjectUcDef>;
 
+/** И контекст правила `onlyAccepted`. */
+type Fetched = Within & { readonly byPerson: boolean };
+
 export class CompleteProjectUc extends UseCaseFromDef<
   typeof CompleteProjectUcDef,
   ProjectsDeps,
   AcceptanceAccess,
   Identified,
-  Within
+  Fetched
 > {
   constructor(deps: ProjectsDeps, module: typeof ProjectsModuleDef) {
     super(CompleteProjectUcDef, deps, module);
@@ -62,13 +65,15 @@ export class CompleteProjectUc extends UseCaseFromDef<
   protected override async fetch(
     { happened }: Input,
     access: AcceptanceAccess,
+    caller: Caller<Identified>,
   ) {
-    return withinOf(this.resolve, access, happened);
+    const within = await withinOf(this.resolve, access, happened);
+    return ok({ ...within.value, byPerson: !isAlone(caller) });
   }
 
   protected async execute(
     { words, happened }: Input,
-    { project, sender }: AcceptanceAccess & Within,
+    { project, tree, sender }: AcceptanceAccess & Fetched,
     uow: UnitOfWork,
     caller: Caller<Identified>,
     trace: Trace,
@@ -80,6 +85,7 @@ export class CompleteProjectUc extends UseCaseFromDef<
       words,
       happened,
       sender.ownerApp,
+      tree.hasFinished(project.uuid),
     );
     if (!res.ok) return res;
     uow.register(project, this.resolve.projectRepo);

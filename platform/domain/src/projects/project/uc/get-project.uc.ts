@@ -7,52 +7,22 @@ import {
   PolisErrors,
 } from '../../../polis/contract';
 import { GetUsersByIdsUcDef } from '../../../user/contract';
+import { NestedGoalVo } from '../nested-goal';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import {
-  AcceptanceBasis,
-  DecisionFields,
   ProjectFields,
   ProjectState,
-  ReturnBasis,
   StageFields,
   StagePromise,
   StageState,
 } from '../project.state';
+import { AcceptanceVo, ReturnVo, SubmissionVo } from '../project-said';
 import { ProjectSummaryFields } from '../project-summary';
-
-const SubmissionVo = v.object({
-  by: v.pipe(PersonVo, v.description('Кто сдал')),
-  at: F.timestamp('сдачи'),
-  ready: wordsVo(StageFields.ready, 'Что готово'),
-  where: wordsVo(StageFields.where, 'Где посмотреть'),
-});
-
-const AcceptanceVo = v.object({
-  by: v.pipe(PersonVo, v.description('Кто принял')),
-  at: F.timestamp('приёмки'),
-  words: wordsVo(StageFields.words, 'Слова приёмки'),
-  basis: v.pipe(
-    AcceptanceBasis,
-    v.description(
-      'Со слов заказчика или своими: так сказал принявший, система слов не проверяет',
-    ),
-  ),
-  ...DecisionFields,
-});
 
 const StartVo = v.object({
   by: v.pipe(PersonVo, v.description('Кто начал')),
   at: F.timestamp('начала'),
-});
-
-const ReturnVo = v.object({
-  times: F.int('Сколько раз возвращали'),
-  by: v.pipe(PersonVo, v.description('Кто вернул')),
-  at: F.timestamp('возврата'),
-  words: wordsVo(StageFields.remark, 'Что доделать'),
-  basis: ReturnBasis,
-  ...DecisionFields,
 });
 
 /** Кто начал и что вернули: и у той, что в плане, и у ушедшей. */
@@ -101,7 +71,7 @@ const GET_PROJECT = {
   name: 'getProject',
   label: 'Проект',
   description:
-    'Проект сейчас: результат, кто ведёт, заказчик, срок, открыт или чем закончен, стадии по порядку и сколько из них принято; рядом — сколько стадий добавили после начала, убрали и разделили и сколько раз переносили сроки стадий и самого проекта. Сдана и принята — разное: принимает `acceptor`, а нет его — организатор полиса, который управляет делом: у проекта со своим полисом это `ownPolisId`, у цели — `polis`. Процента готовности нет. Прошёл ли срок, решает клиент: день у каждого свой.',
+    'Проект сейчас: результат, кто ведёт, заказчик, срок, открыт или чем закончен, стадии по порядку и сколько из них принято; рядом — сколько стадий добавили после начала, убрали и разделили и сколько раз переносили сроки стадий и самого проекта. Сдана и принята — разное: принимает `acceptor`, а нет его — организатор полиса, который управляет делом: у проекта со своим полисом это `ownPolisId`, у цели — `polis`. Цель, стоящая внутри другой, — с `nested`: её ход, сдача и кто вправе принять — там. Процента готовности нет. Прошёл ли срок, решает клиент: день у каждого свой.',
   type: 'query',
   aggregate: ProjectArDef,
   callers: ['guest', 'user', 'system'],
@@ -139,6 +109,12 @@ const GET_PROJECT = {
       v.array(DroppedVo),
       v.description(
         'Убранные и разделённые стадии в том порядке, в котором они ушли из плана',
+      ),
+    ),
+    nested: v.pipe(
+      v.optional(NestedGoalVo),
+      v.description(
+        'Есть только у вложенной цели: те же сведения, что строкой в listNestedGoals; нет — верхняя',
       ),
     ),
   }),

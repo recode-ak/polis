@@ -49,7 +49,7 @@ const IMPORT_GOAL = {
   name: 'importGoal',
   label: 'Перенести прошлую цель',
   description:
-    'Временная, для переноса прошлого, будет удалена. Приложение, которое ведёт полис, заводит в его «Делах» прошлую цель одного человека вместе с её уроками: уроки — закрытые задачи приложения вида kind, исполнитель у всех один, personId. У цели, её закрытия, начала и конца каждого урока — свой день, happened, с пометкой imported; at и since — день записи. Названо closed — цель закрыта, и её примет и закрытый полис, а ведущий может уже не быть его членом; не названо — остаётся открытой, полис открыт, ведущий — его член. Любой день — не позже сегодняшнего, по UTC, иначе PROJECT_DAY_AHEAD и не записано ничего; порядок дней не сверяется. Цель с этим id в этом полисе уже есть — imported: false, ничего не записано и не сверено: повторять безопасно, исправить повтором нельзя. SERVER_INTERNAL — повтори тем же составом и в тот же полис: уроки вторыми не лягут; то же и на повтор — цель или уроки остались без истории, повторами не исправить. Событий приложениям нет.',
+    'Временная, для переноса прошлого, будет удалена. Приложение, которое ведёт полис, заводит в его «Делах» прошлую цель одного человека вместе с её уроками: уроки — закрытые задачи приложения вида kind, исполнитель у всех один, personId. У цели, её закрытия, начала и конца каждого урока — свой день, happened, с пометкой imported; at и since — день записи. Названо closed — цель закрыта, и её примет и закрытый полис, а ведущий может уже не быть его членом; не названо — остаётся открытой, полис открыт, ведущий — его член. Любой день — не позже сегодняшнего, по UTC, иначе PROJECT_DAY_AHEAD и не записано ничего; порядок дней не сверяется. Назван goalId — цель встаёт внутрь этой, последней или перед before: закрытая — и в закрытую, открытая — только в открытую; в сданную, в проект со своим полисом и в цель со стадиями не кладут; имя свободно среди соседних, внешняя не меняется, дни с её днями не сверяются. Уроков может не быть: потерянных такой вызов не заметит. Цель с этим id на этом же месте уже есть — imported: false, ничего не записано и не сверено: повторять безопасно, исправить повтором нельзя. Она стоит в другом месте, верхней или в другой цели, — PROJECT_ID_TAKEN. SERVER_INTERNAL — повтори тем же составом и в тот же полис: уроки вторыми не лягут; то же и на повтор — цель или уроки остались без истории, повторами не исправить. Событий приложениям нет.',
   type: 'command',
   aggregate: ProjectArDef,
   callers: ['system'],
@@ -58,6 +58,12 @@ const IMPORT_GOAL = {
   rules: [
     ProjectRules.rules.idFree,
     ImportGoalRules.rules.daysPast,
+    ImportGoalRules.rules.outerHere,
+    ImportGoalRules.rules.outerIsGoal,
+    ImportGoalRules.rules.outerTakes,
+    ImportGoalRules.rules.outerNotWaiting,
+    ImportGoalRules.rules.outerPlan,
+    ImportGoalRules.rules.beforeNeighbour,
     ProjectRules.rules.nameFree,
     ImportGoalRules.rules.placeOpen,
     ProjectRules.rules.managerIsMember,
@@ -68,6 +74,14 @@ const IMPORT_GOAL = {
       v.description('Id цели от приложения: по нему узнаётся повтор'),
     ),
     polisId: ProjectState.entries.polisId,
+    goalId: v.pipe(
+      v.optional(ProjectState.entries.uuid),
+      v.description('Внешняя цель того же полиса; нет — кладут верхнюю'),
+    ),
+    before: v.pipe(
+      v.optional(ProjectState.entries.uuid),
+      v.description('Перед какой соседней поставить; нет — последней'),
+    ),
     name: ProjectInputFields.name,
     result: ProjectInputFields.result,
     managerId: F.uuid('того, кто вёл цель'),
@@ -76,8 +90,9 @@ const IMPORT_GOAL = {
     kind: AppTaskInputFields.kind,
     lessons: v.pipe(
       v.array(lesson),
-      v.minLength(1, 'Нужен хотя бы один урок'),
-      v.description('Прошлые уроки, все закрытые'),
+      v.description(
+        'Прошлые уроки, все закрытые; пусто — своих у цели не было',
+      ),
     ),
     closed: v.pipe(
       v.optional(closed),
@@ -92,6 +107,11 @@ const IMPORT_GOAL = {
     PolisErrors.NOT_FOUND,
     ProjectErrors.ID_TAKEN,
     ProjectErrors.DAY_AHEAD,
+    ProjectErrors.NOT_FOUND,
+    ProjectErrors.HAS_OWN_POLIS,
+    ProjectErrors.CLOSED,
+    ProjectErrors.GOAL_WRONG_STATE,
+    ProjectErrors.PLAN_BUSY,
     ProjectErrors.NAME_TAKEN,
     PolisErrors.CLOSED,
     ProjectErrors.MANAGER_NOT_MEMBER,

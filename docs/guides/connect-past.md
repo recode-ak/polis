@@ -18,7 +18,7 @@
 |---|---|---|
 | `joinPolis`, `leaveParticipation` | можно | нет: за другого не вступить, перенос — `addParticipant` и `endParticipation` |
 | `addParticipant`, `endParticipation` | можно | можно |
-| `foundPolis`, `createProject`, `setOutcome`, `completeProject`, `stopProject`, `cancelProject` | нет | можно |
+| `foundPolis`, `createProject`, `addGoal`, `setOutcome`, `completeProject`, `stopProject`, `cancelProject` | нет | можно |
 
 «Нет» — `INPUT_VALIDATION`; у остальных операций, и у обычных действий с задачами, `happened` нет вовсе.
 
@@ -76,7 +76,7 @@ const steps = [
 
 ## Что увидят
 
-- **Оба дня:** в истории у записи — `at` и `happened`; в ответах `happened` стоит рядом с днём записи — у `getPolis` и его `inside`, у `getProject` и `listProjects`, у их `closed`, у `came`, `gone` и `outcome` в `getParticipants` и `listPersonParticipations`, у перенесённой задачи и её `closed`. Поля нет — случилось в день записи.
+- **Оба дня:** в истории у записи — `at` и `happened`; в ответах `happened` стоит рядом с днём записи — у `getPolis` и его `inside`, у `getProject`, `listProjects` и `listNestedGoals`, у их `closed`, у `came`, `gone` и `outcome` в `getParticipants` и `listPersonParticipations`, у перенесённой задачи и её `closed`. Поля нет — случилось в день записи.
 - **`since`, `at`, `recordedAt` прежние:** всегда день записи. Показываешь человеку день прихода — бери `happened?.day`, а нет его — `at`.
 - **`imported: true` — «перенесено»:** рядом с автором так и покажи, иначе перенёсшего примут за того, кто решал. `approximate: true` — «примерно».
 - **Приложение на прежнем теге** `happened` не видит: покажет день записи.

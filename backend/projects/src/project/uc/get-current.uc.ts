@@ -5,6 +5,7 @@ import {
 import {
   Company,
   GetCurrentUcDef,
+  GoalTree,
   PolisPeople,
   type ProjectAr,
   type ProjectsModuleDef,
@@ -23,6 +24,7 @@ type Input = ParsedInputOf<typeof GetCurrentUcDef>;
 type Loaded = {
   readonly goals: readonly ReturnType<ProjectAr['summary']>[];
   readonly tasks: readonly TaskAr[];
+  readonly tree: GoalTree;
 };
 type Fetched = {
   readonly polisName: string;
@@ -51,6 +53,7 @@ export class GetCurrentUc extends UseCaseFromDef<
         .filter((project) => project.isCurrent && project.isOpen)
         .map((project) => project.summary()),
       tasks: tasks.filter((task) => task.isOpen && task.goalId === undefined),
+      tree: new GoalTree(projects),
     });
   }
 
@@ -85,11 +88,12 @@ export class GetCurrentUc extends UseCaseFromDef<
   }
 
   protected async execute(_input: Input, loaded: Loaded & Fetched) {
-    const { goals, tasks, polisName, closed, managers, people, names } = loaded;
+    const { goals, tasks, tree, polisName, closed, managers, people, names } =
+      loaded;
     // Открытое в закрытом полисе остаётся — но никто им уже не занят.
     if (closed) return ok({ goals: [], tasks: [] });
     return ok({
-      goals: listedProjects(goals, managers, names),
+      goals: listedProjects(goals, managers, names, tree),
       tasks: tasks.map((task) =>
         taskDetails(task, polisName, new Map(), names, people),
       ),

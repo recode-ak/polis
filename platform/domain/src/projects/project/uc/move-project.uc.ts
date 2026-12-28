@@ -13,13 +13,17 @@ const MOVE_PROJECT = {
   name: 'moveProject',
   label: 'Переместить цель',
   description:
-    'Перемещает открытую цель в «Текущие» её полиса или обратно в «Дела». Перемещает любой организатор полиса, где она стоит. Задачи, люди, сроки и стадии прежние, причины не нужно: откуда и куда — в истории. Она уже там — PROJECT_NOTHING_CHANGED. У проекта со своим полисом места нет: он всегда в «Делах». В другой полис цель передают — transferProject, место при этом сохраняется.',
+    'Перемещает открытую цель в «Текущие» её полиса или обратно в «Дела». Перемещает любой организатор полиса, где она стоит. Задачи, люди, сроки и стадии прежние, причины не нужно: откуда и куда — в истории. Она уже там — PROJECT_NOTHING_CHANGED. У проекта со своим полисом места нет: он всегда в «Делах»; нет и у вложенной цели: она там же, где верхняя. В другой полис цель передают — transferProject, место при этом сохраняется.',
   type: 'command',
   aggregate: ProjectArDef,
   callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canOrganize,
-  rules: [ProjectRules.rules.noOwnPolis, ProjectRules.rules.sentByPolisOwner],
+  rules: [
+    ProjectRules.rules.noOwnPolis,
+    ProjectRules.rules.goalTop,
+    ProjectRules.rules.sentByPolisOwner,
+  ],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     current: v.pipe(
@@ -32,6 +36,7 @@ const MOVE_PROJECT = {
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
     ProjectErrors.HAS_OWN_POLIS,
+    ProjectErrors.INSIDE_GOAL,
     PolisErrors.OWNER_APP_OTHER,
     ProjectErrors.CLOSED,
     ProjectErrors.NOTHING_CHANGED,

@@ -2,7 +2,9 @@
 
 export * from './contract';
 export { Acceptors, Company, PolisPeople } from './project/company';
+export { GoalTree } from './project/goal-tree';
 export { ProjectAr, ProjectArDef } from './project/project.ar';
+export type { InsideGoal } from './project/project.ar.types';
 export { ProjectRules } from './project/project.rules';
 export {
   type AppTask,

@@ -10,7 +10,7 @@ import {
   type ProjectsModuleDef,
   type TaskAr,
 } from '@polis/domain/projects';
-import { type Caller, type Identified, ok } from 'dmg-core';
+import { type Caller, type Identified, ok, type ReadonlyAr } from 'dmg-core';
 import {
   type ParsedInputOf,
   type Trace,
@@ -24,14 +24,14 @@ import { ownPolisOf } from '../project-manager';
 type Input = ParsedInputOf<typeof GiveOwnPolisUcDef>;
 
 /**
- * Контекст правил своего полиса и `insideClosed`. Правилу хватит задач цели:
- * дел внутри неё не бывает, а `inside` из `PlaceAccess` — о полисе, где она стоит.
+ * Контекст правил своего полиса и `insideClosed`: у цели это вложенные и
+ * задачи, а `inside` из `PlaceAccess` — о полисе, где она стоит.
  */
 type Fetched = {
   readonly polisId: string;
   readonly ownPolisId: string;
   readonly others: readonly ProjectAr[];
-  readonly within: readonly ProjectAr[];
+  readonly within: readonly ReadonlyAr<ProjectAr>[];
   readonly tasks: readonly TaskAr[];
   /** Кто вправе принимать в своём полисе. */
   readonly acceptors: Acceptors;
@@ -64,7 +64,7 @@ export class GiveOwnPolisUc extends UseCaseFromDef<
 
   protected override async fetch(
     { ownPolisId }: Input,
-    { project, inside }: PlaceAccess,
+    { project, tree, inside }: PlaceAccess,
     caller: Caller<Identified>,
     trace: Trace,
   ) {
@@ -81,7 +81,8 @@ export class GiveOwnPolisUc extends UseCaseFromDef<
     const others = await this.resolve.projectRepo.findByPolis(polisId);
     const tasks = await this.resolve.taskRepo.findByPolis(polisId);
     return ok({
-      ...{ polisId, ownPolisId, others, within: [], tasks },
+      ...{ polisId, ownPolisId, others, tasks },
+      ...{ within: tree.inside(project.uuid) },
       acceptors: acceptors.value,
     });
   }

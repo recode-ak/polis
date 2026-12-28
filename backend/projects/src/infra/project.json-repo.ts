@@ -1,12 +1,11 @@
 import { ProjectAr, ProjectArDef } from '@polis/domain/projects';
-import { JsonFile, type StoredRecord, VersionedRepository } from 'dmg-core/app';
 import * as v from 'valibot';
 import type { ProjectRepo } from '../project/project.repo';
+import { JsonRows, type RowsFile } from './rows.json-repo';
 
 const Rows = v.array(ProjectArDef.state);
 
-/** Где лежат строки: файл или, без сервиса, память. */
-type RowsFile = Pick<JsonFile, 'read' | 'write'>;
+type Row = v.InferOutput<typeof Rows>[number];
 
 /**
  * Проекты в JSON-файле: массив снапшотов, история — рядом, в событиях.
@@ -14,51 +13,41 @@ type RowsFile = Pick<JsonFile, 'read' | 'write'>;
  * действует в одном процессе, поэтому действия по одному пускает корень сборки
  * (D-PL-29).
  */
-export class ProjectJsonRepo
-  extends VersionedRepository<ProjectAr>
-  implements ProjectRepo
-{
+export class ProjectJsonRepo implements ProjectRepo {
   readonly aggregate = ProjectArDef;
-  private readonly file: RowsFile;
+  private readonly rows: JsonRows<Row>;
 
   constructor(file: string | RowsFile) {
-    super();
-    this.file = typeof file === 'string' ? new JsonFile(file) : file;
+    const parse = (raw: unknown) => v.parse(Rows, raw);
+    this.rows = new JsonRows(file, this.aggregate, parse);
   }
 
   async findById(uuid: string): Promise<ProjectAr | undefined> {
-    const row = (await this.rows()).find((r) => r.uuid === uuid);
+    const row = (await this.rows.read()).find((r) => r.uuid === uuid);
     return row && ProjectAr.restore(row);
   }
 
   async findByIds(uuids: readonly string[]): Promise<ProjectAr[]> {
-    return (await this.rows())
+    return (await this.rows.read())
       .filter((r) => uuids.includes(r.uuid))
       .map(ProjectAr.restore);
   }
 
   async findAll(): Promise<ProjectAr[]> {
-    return (await this.rows()).map(ProjectAr.restore);
+    return (await this.rows.read()).map(ProjectAr.restore);
   }
 
   async findByPolis(polisId: string): Promise<ProjectAr[]> {
-    return (await this.rows())
+    return (await this.rows.read())
       .filter((r) => r.polisId === polisId)
       .map(ProjectAr.restore);
   }
 
-  protected async stored(uuid: string): Promise<StoredRecord | undefined> {
-    return (await this.rows()).find((r) => r.uuid === uuid);
+  save(project: ProjectAr): Promise<void> {
+    return this.saveAll([project]);
   }
 
-  protected async write(ar: ProjectAr): Promise<void> {
-    const next = (await this.rows()).filter((r) => r.uuid !== ar.uuid);
-    next.push(ar.snapshot());
-    await this.file.write(next);
-  }
-
-  private async rows() {
-    const raw = await this.file.read();
-    return raw === undefined ? [] : v.parse(Rows, raw);
+  saveAll(projects: readonly ProjectAr[]): Promise<void> {
+    return this.rows.saveAll(projects);
   }
 }
