@@ -15,6 +15,7 @@ import { type Caller, type Identified, ok } from 'dmg-core';
 import { type ParsedInputOf, type Trace, UseCaseFromDef } from 'dmg-core/app';
 import type { ReportsDeps } from '../../reports.module';
 import {
+  around,
   type BareEntry,
   byDay,
   type Deal,
@@ -33,17 +34,6 @@ type Fetched = {
   readonly places: PlaceNames;
   readonly names: PeopleNames;
 };
-
-const DAY = 86_400_000;
-
-/**
- * Миги, среди которых эти дни в любом поясе: от UTC он отстоит меньше чем на
- * сутки. Раньше 1970-го мигов нет.
- */
-const around = (from: string, to: string) => ({
-  from: Math.max(0, Date.parse(from) - DAY),
-  to: Math.max(0, Date.parse(to) + 2 * DAY),
-});
 
 export class ListReportsUc extends UseCaseFromDef<
   typeof ListReportsUcDef,

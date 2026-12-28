@@ -108,6 +108,13 @@ const read = async (app: App, place: object): Promise<Entry[]> => {
   const res = await app.ask('reports', 'listReports', { ...days, ...place });
   return (expectOk(res) as { entries: Entry[] }).entries;
 };
+/** Срез человека за те же дни — тоже гостем. */
+const readPerson = async (app: App, personId: string): Promise<Entry[]> => {
+  const days = { from: '2020-01-01', to: '2099-01-01', timeZone: 'UTC' };
+  const input = { ...days, personId };
+  const res = await app.ask('reports', 'listPersonReports', input);
+  return (expectOk(res) as { entries: Entry[] }).entries;
+};
 const at = expect.any(Number);
 const polis = { polisId: FLOW, name: 'Поток' };
 const goal = { projectId: GOAL, name: 'Диплом' };
@@ -199,6 +206,47 @@ describe.each([
     });
   });
 
+  it('О24, О25, О32: срез человека — его записи из двух полисов, чужого и общего нет', async () => {
+    const { school } = await open();
+    await act(school, 'reports.recordAppReport', about);
+    const { goalId: _, personId: __, ...common } = about;
+    const there = { ...common, polisId: NEXT };
+    const more = [
+      { ...there, reportId: testUuid('next-vera'), personId: VERA },
+      { ...there, reportId: testUuid('next-anna'), personId: ANNA },
+      {
+        ...{ ...there, reportId: testUuid('summary') },
+        people: [{ personId: VERA, text: 'Макет' }],
+      },
+    ];
+    for (const input of more) {
+      await act(school, 'reports.recordAppReport', input);
+    }
+    const task = { taskId: TASK, polisId: FLOW, goalId: GOAL };
+    const given = { ...task, text: 'Собрать макет', assigneeId: VERA };
+    await act(school, 'projects.createTask', given, ANNA);
+    await act(school, 'projects.completeTask', { taskId: TASK }, ANNA);
+
+    const mine = await readPerson(school, VERA);
+    const byId = new Map(mine.map((entry) => [entry.id, entry]));
+    expect(byId.get(REPORT)).toEqual({
+      ...{ kind: 'report', id: REPORT, day, at, person: vera, app: SCHOOL },
+      ...{ polis, goal, words: { text: 'Сдала макет', at } },
+    });
+    expect(byId.get(testUuid('next-vera'))?.polis).toEqual({
+      ...{ polisId: NEXT, name: 'Второй поток' },
+    });
+    expect(byId.get(TASK)).toMatchObject({ person: vera, by: anna, polis });
+    expect(mine).toHaveLength(3);
+    expect(await readPerson(school, ANNA)).toMatchObject([
+      { id: testUuid('next-anna'), person: anna },
+    ]);
+    expect(await readPerson(school, INNA)).toEqual([]);
+    const input = { from: day, to: today, timeZone: 'UTC', personId: 'Вера' };
+    const path = 'reports.listPersonReports';
+    expectErr(await send(school, path, input, ANNA), 'INPUT_VALIDATION');
+  });
+
   it('неверный вход и незнакомая цель — отказ с кодом', async () => {
     const { school } = await open();
     const days = { from: day, to: today, timeZone: 'Asia/Oral' };
@@ -285,6 +333,8 @@ describe('отчётность: работа с агентом', () => {
     });
     expect(found?.work?.recordedAt).toBeGreaterThan(endedAt);
     expect(await read(app, { polisId })).toEqual([found as Entry]);
+    expect(await readPerson(app, VERA)).toEqual([found as Entry]);
+    expect(await readPerson(app, ANNA)).toEqual([]);
 
     const hide = { workId: found?.id as string };
     await service.act(VERA, 'hideWork', hide, 'labor');
@@ -320,5 +370,7 @@ describe('отчётность: работа с агентом', () => {
     };
     expect(await read(app, { goalId: GOAL })).toEqual([known]);
     expect(await read(app, { polisId })).toEqual([known]);
+    expect(await readPerson(app, VERA)).toEqual([known]);
+    expect(await readPerson(app, ANNA)).toEqual([]);
   });
 });

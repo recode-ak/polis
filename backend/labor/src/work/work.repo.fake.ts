@@ -29,6 +29,14 @@ export class WorkRepoFake
     return (await Promise.all(found)).flat();
   };
 
+  findByPerson = async (
+    personId: string,
+    { from = Number.NEGATIVE_INFINITY, to = Number.POSITIVE_INFINITY }: Period,
+  ) =>
+    this.where((row) => row.personId === personId).filter(
+      ({ endedAt }) => endedAt >= from && endedAt < to,
+    );
+
   findTouching = async (projectId: string, period: Period) =>
     (await this.findByProject(projectId, {})).filter((work) =>
       touches(work, period),

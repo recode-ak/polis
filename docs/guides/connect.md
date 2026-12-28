@@ -30,6 +30,7 @@ open-polis хранит компании, которые живут по при�
 | | `listWork` | `{ projectId, from?, to?, topic? }` | записи работы, новые сверху |
 | | `getWork` | `{ workId }` | запись целиком: подробности и время |
 | «Отчётность», `open-polis/reports` | `listReports` | `{ goalId }` или `{ polisId }`; `from, to, timeZone` | [что сделано за дни](./connect-reports.md#прочесть): отчёты, поручения, закрытые выполненными, и работа с агентом одним списком — `entries` |
+| | `listPersonReports` | `{ personId, from, to, timeZone }` | [то же об одном человеке](./connect-reports.md#прочесть-по-человеку), во всех полисах |
 | «История», `open-polis/history` | `getHistory` | `{ objectId, personId?, since? }` | записи компании, проекта или задачи по порядку: что, когда, о ком, кто записал, что было раньше и какими словами |
 | «Приложения», `open-polis/apps` | `listApps` | `{}` | `apps`: какие приложения знает polis — `name` для кода, `label` для людей |
 
@@ -48,7 +49,7 @@ open-polis хранит компании, которые живут по при�
 2. Пакет — по тегу, в `dependencies` каждого своего пакета, который его импортирует: домена, сборки и раннера, если источник собирает он (профиль `single` — одна строка). `open-users` ради чтения ставить не нужно; действиям нужен `uuid` человека — [откуда он](./connect-actions.md#откуда-uuid-человека):
 
 ```json
-"open-polis": "git+ssh://git@github.com/recode-ak/polis.git#v0.17.0"
+"open-polis": "git+ssh://git@github.com/recode-ak/polis.git#v0.18.0"
 ```
 
 3. На каждый нужный модуль — файл договора с одной строкой:

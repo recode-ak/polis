@@ -127,6 +127,35 @@ describe('ListDoneTasksUc', () => {
     expect(both).toHaveLength(2);
   });
 
+  it('по человеку: где он исполнитель, во всех полисах; закрыл за другого — нет', async () => {
+    stand.seedTask({ uuid: SAID, goal: SITE }, done(T0, 'Позвонил', LEADER));
+    stand.seedTask({ uuid: MOVED, polisId: OTHER_POLIS }, done(T1 - 1));
+    stand.seedTask({ uuid: LOOSE, assigneeId: VERA }, done(T0));
+    stand.seedTask({ uuid: testUuid('late') }, done(T1));
+    stand.seedTask({ uuid: testUuid('active') });
+    stand.seedTask({ uuid: testUuid('declined') }, (task) =>
+      task.decline('Некогда', OLEG, T0),
+    );
+    stand.seedTask({ uuid: testUuid('cancelled') }, (task) =>
+      task.cancel('Лишнее', VERA, T0),
+    );
+    stand.seedApp({ uuid: testUuid('app') }, (task) => task.close('done', T0));
+    const mine = await list({ personId: OLEG });
+    expect(new Map(mine.map((task) => [task.taskId, task]))).toMatchObject(
+      new Map([
+        [SAID, { polisId: POLIS, assigneeId: OLEG, closed: { by: LEADER } }],
+        [MOVED, { polisId: OTHER_POLIS, assigneeId: OLEG }],
+      ]),
+    );
+    expect(mine).toHaveLength(2);
+    expect(await ids({ personId: VERA })).toEqual([LOOSE]);
+  });
+
+  it('незнакомый человек — пусто, без отказа; полис не спрошен', async () => {
+    expect(await list({ personId: testUuid('no one') })).toEqual([]);
+    expect(stand.polis.received).toEqual([]);
+  });
+
   it('незнакомые полис и цель — отказ, а не пусто', async () => {
     const polisId = testUuid('nowhere');
     expectErr(await ask({ polisId }), 'POLIS_NOT_FOUND');
@@ -136,8 +165,11 @@ describe('ListDoneTasksUc', () => {
   });
 
   it.each([
-    ['ни полиса, ни цели', {}],
+    ['ни полиса, ни цели, ни человека', {}],
     ['и полис, и цель', { polisId: POLIS, goalId: PROJECT }],
+    ['и полис, и человек', { polisId: POLIS, personId: OLEG }],
+    ['и цель, и человек', { goalId: PROJECT, personId: OLEG }],
+    ['все трое', { polisId: POLIS, goalId: PROJECT, personId: OLEG }],
   ])('%s — вход не годится', async (_, input) => {
     expectErr(await ask(input), 'INPUT_VALIDATION');
   });

@@ -16,6 +16,7 @@ const SCHEMA = `
   ) STRICT;
   CREATE INDEX IF NOT EXISTS report_polis ON report (polis, day);
   CREATE INDEX IF NOT EXISTS report_goal ON report (goal, day);
+  CREATE INDEX IF NOT EXISTS report_person ON report (person, day);
 `;
 
 const DAYS = 'day BETWEEN ? AND ? ORDER BY day, at';
@@ -43,6 +44,14 @@ export class ReportSqliteRepo
     to: string,
   ): Promise<ReportAr[]> {
     return this.found(`WHERE goal = ? AND ${DAYS}`, goalId, from, to);
+  }
+
+  async findByPerson(
+    personId: string,
+    from: string,
+    to: string,
+  ): Promise<ReportAr[]> {
+    return this.found(`WHERE person = ? AND ${DAYS}`, personId, from, to);
   }
 
   protected columns(ar: ReportAr): SqliteColumns {

@@ -23,6 +23,10 @@ export class TaskRepoFake
     this.where(() => true)
       .filter((task) => task.doerIds.includes(personId))
       .toSorted(byDay);
+  findClosedByAssignee = async (personId: string) =>
+    this.where(() => true)
+      .filter((task) => !task.isOpen && task.isAssignedTo(personId))
+      .toSorted(byDay);
   findOpenByApp = async (app: string, kind?: string) =>
     this.where(() => true)
       .filter((task) => task.isOpen && task.app?.name === app)

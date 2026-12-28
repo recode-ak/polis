@@ -21,11 +21,11 @@ export class ListDoneWorkUc extends UseCaseFromDef<
   }
 
   /** У скрытой слов нет, а были ли — уже не узнать: её отдают всегда. */
-  protected async load({ projectIds, ...period }: Input) {
-    const found = await this.resolve.workRepo.findByProjects(
-      projectIds,
-      period,
-    );
+  protected async load({ projectIds = [], personId, ...period }: Input) {
+    const { workRepo } = this.resolve;
+    const found = personId
+      ? await workRepo.findByPerson(personId, period)
+      : await workRepo.findByProjects(projectIds, period);
     const works = found.map((work) => work.details());
     return ok({
       works: works.filter(({ text, hiddenAt }) => text || hiddenAt),

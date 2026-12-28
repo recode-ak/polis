@@ -16,6 +16,7 @@ const SCHEMA = `
   ) STRICT;
   CREATE INDEX IF NOT EXISTS work_project ON work (project, ended_at);
   CREATE INDEX IF NOT EXISTS work_person ON work (person, busy_to);
+  CREATE INDEX IF NOT EXISTS work_person_ended ON work (person, ended_at);
 `;
 
 const TOUCHES = 'busy_to >= ? AND busy_from < ?';
@@ -45,6 +46,11 @@ export class WorkSqliteRepo
     const where =
       'WHERE project IN (SELECT value FROM json_each(?)) AND ended_at >= ? AND ended_at < ?';
     return this.found(where, JSON.stringify(projectIds), ...bounds(period));
+  }
+
+  async findByPerson(personId: string, period: Period): Promise<WorkAr[]> {
+    const where = 'WHERE person = ? AND ended_at >= ? AND ended_at < ?';
+    return this.found(where, personId, ...bounds(period));
   }
 
   async findTouching(projectId: string, period: Period): Promise<WorkAr[]> {

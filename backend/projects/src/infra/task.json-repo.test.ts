@@ -37,8 +37,18 @@ const by = (authorId: string, uuid: string) => {
   return expectOk(TaskAr.create(input, authorId, T0));
 };
 
-const done = (uuid: string) => {
-  const task = create(uuid);
+const done = (
+  uuid: string,
+  at = T0,
+  place: Parameters<typeof create>[3] = {},
+) => {
+  const task = create(uuid, at, OLEG, place);
+  expectOk(task.complete(OLEG, at));
+  return task;
+};
+/** Чужое поручение, закрытое Олегом. */
+const doneFor = (assigneeId: string, uuid: string) => {
+  const task = create(uuid, T0, assigneeId);
   expectOk(task.complete(OLEG, T0));
   return task;
 };
@@ -162,6 +172,23 @@ new RepoContract<TaskAr, StateOf<typeof TaskArDef>, TaskRepo>({
       expect: [U2, U1],
     },
     {
+      name: 'findClosedByAssignee: закрытые, где он исполнитель, во всех полисах, давние первыми',
+      rows: [
+        done(U1, T0 + 2, { polisId: OTHER }),
+        done(U2, T0 + 1, { goal: GOAL }),
+        create(U3),
+        listed(U4, T0, (task) => {
+          expectOk(task.take(OLEG, T0));
+          return task.complete(OLEG, T0);
+        }),
+        listed(testUuid(5), T0, (task) => task.take(VERA, T0)),
+        closed(testUuid(6)),
+        doneFor(VERA, testUuid(7)),
+      ].map((task) => task.snapshot()),
+      ask: (repo) => repo.findClosedByAssignee(OLEG),
+      expect: [U4, U2, U1],
+    },
+    {
       name: 'findByAuthor: поставленные им, и закрытые, во всех полисах; задач приложений нет',
       rows: [
         create(U1, T0 + 2, OLEG, { polisId: OTHER }),
@@ -240,6 +267,7 @@ it('файла нет — задач нет', async () => {
   expect(await repo.findByGoals(new Set([GOAL.projectId]))).toEqual([]);
   expect(await repo.findOpenByApp('open-school', 'joinRequest')).toEqual([]);
   expect(await repo.findByAuthor(VERA)).toEqual([]);
+  expect(await repo.findClosedByAssignee(OLEG)).toEqual([]);
   expect(await repo.findAll()).toEqual([]);
 });
 

@@ -41,6 +41,13 @@ export class TaskJsonRepo implements TaskRepo {
     return open.filter((task) => task.doerIds.includes(personId));
   }
 
+  async findClosedByAssignee(personId: string): Promise<TaskAr[]> {
+    return this.byDay(
+      ({ state, assignee }) =>
+        !isOpenState(state) && assignee?.personId === personId,
+    );
+  }
+
   async findOpenByApp(app: string, kind?: string): Promise<TaskAr[]> {
     return this.byDay(
       (row) =>

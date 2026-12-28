@@ -22,6 +22,9 @@ export class ReportRepoFake
   findByGoal = async (goalId: string, from: string, to: string) =>
     this.within((row) => row.goalId === goalId, from, to);
 
+  findByPerson = async (personId: string, from: string, to: string) =>
+    this.within((row) => row.personId === personId, from, to);
+
   private within(
     own: (row: Row) => boolean,
     from: string,

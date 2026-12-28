@@ -9,5 +9,7 @@ export type ReportRepo = Repository<ReportAr> & {
   findById(uuid: string): Promise<ReportAr | undefined>;
   /** Отчёты полиса, и к нему самому, и к его целям. */
   findByPolis(polisId: string, from: string, to: string): Promise<ReportAr[]>;
+  /** Отчёты, где он назван целиком, во всех полисах; строка в общем — не то. */
+  findByPerson(personId: string, from: string, to: string): Promise<ReportAr[]>;
   findByGoal(goalId: string, from: string, to: string): Promise<ReportAr[]>;
 };
