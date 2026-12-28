@@ -13,8 +13,11 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export PATH="${HOME}/.bun/bin:${PATH}"
 BUN="$PWD/.tools/node_modules/.bin/bun"
 PORT=4530
-# Хеш последней версии, которая поднялась: на неё и возвращаемся.
+# Хеш последней версии, которая поднялась и устояла: на неё и возвращаемся.
 DEPLOYED=".tools/deployed"
+# Сколько смотреть за поднявшимся сервисом, секунд: упавший позже pm2 поднимает
+# сам, и один ответ /health этого не покажет.
+WATCH=60
 
 fail() {
   echo "❌ $*" >&2
@@ -71,11 +74,15 @@ await new SessionSqliteRepo("data/artifacts.db").checkRecords();
 await new WorkSqliteRepo("data/labor.db").checkRecords();'
 }
 
+service_pid() {
+  pm2 pid open-polis | tail -1
+}
+
 # Не «кто-то ответил на порту», а «порт держит наш процесс, и компании — из
 # нашего файла».
 healthy() {
   local pid companies
-  pid="$(pm2 pid open-polis | tail -1)"
+  pid="$(service_pid)"
   ss -ltnpH "sport = :$PORT" | grep -q "pid=${pid:-нет}," || return 1
   companies="$(python3 -c 'import json, os
 path = "data/polis.polis.json"
@@ -115,24 +122,37 @@ give_back() {
   fail "$reason. Выкатка отменена, работает прежняя версия: $previous"
 }
 
+# До десяти попыток: сервису нужно время, а счёт компаний мог смениться между
+# чтением файла и ответом.
+answers() {
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    sleep 1
+    if healthy; then return 0; fi
+  done
+  return 1
+}
+
+broken() {
+  pm2 logs open-polis --lines 10 --nostream >&2 || true
+  give_back "$1" "$2"
+}
+
 install() {
-  local previous="$1"
+  local previous="$1" pid
   # Отдельным процессом: внутри `||` bash не остановился бы на первой ошибке.
   bash scripts/deploy.sh --dependencies || give_back "$previous" "зависимости не встали"
   readable || give_back "$previous" "эта версия не читает данные: она старее их или файл испорчен (docs/guides/restore.md, «Данных не стало»; назван объект events.json — там же, «Испорчен events.json»; номер сессии или записи работы — sessions.md, «Разбор»)"
   mkdir -p data
   pm2 startOrRestart pm2.config.cjs --update-env >/dev/null || give_back "$previous" "pm2 не запустил сервис"
-  for _ in 1 2 3 4 5 6 7 8 9 10; do
-    sleep 1
-    if healthy; then
-      git rev-parse HEAD > "$DEPLOYED"
-      save_processes
-      echo "✅ open-polis: $(git log --oneline -1)"
-      return
-    fi
-  done
-  pm2 logs open-polis --lines 10 --nostream >&2 || true
-  give_back "$previous" "сервис не поднялся или порт $PORT держит не он (ss -ltnp)"
+  answers || broken "$previous" "сервис не поднялся или порт $PORT держит не он (ss -ltnp)"
+  pid="$(service_pid)"
+  echo "Поднялся. Смотрю ещё $WATCH секунд, устоит ли"
+  sleep "$WATCH"
+  answers || broken "$previous" "сервис поднялся, но через $WATCH секунд не ответил"
+  [ "$(service_pid)" = "$pid" ] || broken "$previous" "сервис поднялся и упал: pm2 запустил его заново"
+  git rev-parse HEAD > "$DEPLOYED"
+  save_processes
+  echo "✅ open-polis: $(git log --oneline -1)"
 }
 
 case "${1:-}" in
