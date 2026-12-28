@@ -10,7 +10,7 @@ export type Call = {
   readonly ok: boolean;
 };
 
-/** Срок вызова итога; у разбора сессий свой, 60 секунд. Самый долгий ответ пробы — 42,5. */
+/** Срок вызова итога; у разбора сессий свой, 60 секунд. Самый долгий ответ пробы с `low` — 54,2. */
 const TIMEOUT_MS = 120_000;
 
 type Usage = {
@@ -28,7 +28,16 @@ type Reply = {
  * Тело ответа и ключ в причину отказа не попадают.
  */
 export function liveModel(
-  spec: { readonly url: string; readonly name: string; readonly key: string },
+  spec: {
+    readonly url: string;
+    readonly name: string;
+    readonly key: string;
+    /**
+     * Сколько рассуждать: `none`, `low`, `high`, `max`. Пусто — как решит
+     * сервис; у DeepSeek это `high`, и итог компании не укладывается в срок.
+     */
+    readonly effort: string;
+  },
   onCall: (call: Call) => void,
 ): Ask {
   return async (instructions, text, place) => {
@@ -54,6 +63,7 @@ export function liveModel(
         body: JSON.stringify({
           model: spec.name,
           temperature: 0,
+          ...(spec.effort && { reasoning_effort: spec.effort }),
           response_format: { type: 'json_object' },
           messages: [
             { role: 'system', content: instructions },

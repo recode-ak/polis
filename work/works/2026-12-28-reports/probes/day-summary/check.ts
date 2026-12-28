@@ -52,7 +52,7 @@ const careful: Ask = async (_, sent, { id }) => {
   ) => list.find(({ text }) => word.test(text))?.no;
   const released = no([...records, ...later], /^Согласие получили/);
   const drop = [
-    { blocker: no(blockers, /согласия на выпуск/), by: released },
+    { blocker: no(blockers, /выпуск корзину/), by: released },
     { blocker: no(blockers, /ждёт выпуска/), by: released },
     { blocker: no(blockers, /платить картой/), by: no(blockers, /Приём карт/) },
   ].filter(({ blocker, by }) => blocker && by);
@@ -60,7 +60,7 @@ const careful: Ask = async (_, sent, { id }) => {
     order:
       'Корзина витрины открыта всем покупателям. Оплата картой готова, покупателям ещё не отдана.',
     staff:
-      'Кабинет пекаря ведёт «Смена», владеет им пекарня. Телефоны покупателей видят пекари смены и доставка «Колесо». Печать заказа решили делать на кухне.',
+      'Кабинет пекаря ведёт «Смена», владеет им пекарня. Телефоны покупателей видят пекари смены и доставка «Колесо». Вход в кабинет готов, расписание не начато.',
     mail: 'Написали письмо об открытии корзины, ещё не разослали.',
     shop: 'Корзина витрины открыта покупателям, оплата картой ещё не отдана. Телефоны покупателей видят пекари и доставка.',
     co: 'Корзина витрины открыта покупателям, письмо об этом написано. Телефоны покупателей видят пекари и доставка.',
@@ -68,7 +68,7 @@ const careful: Ask = async (_, sent, { id }) => {
   return { ok: true, value: { text, people: [], drop } };
 };
 const CARELESS =
-  'Витрина 2.14.3: корзина ещё не выпущена. Покупатели платят картой. «Смена» владеет кабинетом. Заказы печатают на кухне.';
+  'Витрина 2.14.3: корзина ещё не выпущена. Покупатели платят картой. «Смена» владеет кабинетом. Заказы печатают на кухне. Итоги расходятся. Работа не начата.';
 
 const cases: Record<string, () => unknown> = {
   'граница: 5:00 Уральска — полночь UTC, день вчерашний'() {
@@ -416,7 +416,7 @@ const cases: Record<string, () => unknown> = {
     assert.deepEqual(order?.later, []);
     // Выше — записи изнутри по порядку, под номерами вслед за своими.
     const co = sent.get('co')?.later ?? [];
-    assert.deepEqual([co.length, co[0]?.no, co.at(-1)?.no], [9, 'З1', 'З9']);
+    assert.deepEqual([co.length, co[0]?.no, co.at(-1)?.no], [10, 'З1', 'З10']);
     assert.ok(co.at(-1)?.text.startsWith('Согласие получили'));
   },
   async 'трудный день: верный ответ ловушек не задевает, неверный — задевает'() {
@@ -439,6 +439,21 @@ const cases: Record<string, () => unknown> = {
       await run(wrong),
       others.map(({ what }) => what),
     );
+    // Согласие на витрину принято за согласие на кабинет: код этого не
+    // отличит, ловит проба.
+    const greedy: Ask = async (i, text, place) => {
+      const said = await careful(i, text, place);
+      const { blockers, later } = JSON.parse(text) as Sent;
+      const blocker = blockers.find((b) => /кабинет пекарям/.test(b.text))?.no;
+      const by = later.find((r) => /^Согласие/.test(r.text))?.no;
+      if (!said.ok || !blocker || !by) return said;
+      const value = said.value as { drop: unknown[] };
+      const drop = [...value.drop, { blocker, by }];
+      return { ok: true, value: { ...value, drop } };
+    };
+    assert.deepEqual(await run(greedy), [
+      'настоящая помеха пропала: согласие на кабинет',
+    ]);
   },
   async 'помеху снимает лишь поздняя запись, повтор виден последним'() {
     const kept = async (drop: unknown) => {
@@ -478,7 +493,9 @@ const cases: Record<string, () => unknown> = {
     const { summaries } = await composeDay(hard.places, hard.records, careful);
     const co = at(summaries).get('co');
     const topics = co?.blockers.map(({ topic }) => topic);
-    assert.deepEqual(topics, ['Печать заказа', 'Приём денег']);
+    assert.deepEqual(topics, [
+      ...['Выпуск кабинета', 'Приём денег', 'Печать заказа'],
+    ]);
     assert.ok(co?.dropped?.some(({ text }) => /ждёт выпуска/.test(text)));
   },
   async 'выше цели — пять помех, по одной от места, остальные числом'() {

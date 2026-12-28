@@ -60,11 +60,12 @@ const onCall = (call: Call) => {
   );
 };
 const { MODEL_URL: url, MODEL_NAME: name, MODEL_KEY: key } = process.env;
+const effort = process.env.MODEL_EFFORT ?? 'low';
 if (said.live && !(url && name && key))
   throw new Error('Для --live нужны MODEL_URL, MODEL_NAME, MODEL_KEY');
 const ask =
   said.live && url && name && key
-    ? liveModel({ url, name, key }, onCall)
+    ? liveModel({ url, name, key, effort }, onCall)
     : fakeModel(onCall);
 
 if (said.data && !said.company) throw new Error('С --data нужна --company');
@@ -101,6 +102,9 @@ function signs(summary: DaySummary, source: string): string[] {
     ...([...text].length > 500 ? ['длиннее 500 знаков'] : []),
     ...(/не (?:выпущен|вышл|отдан)/i.test(all)
       ? ['«не выпущено»: сверить с поздними записями']
+      : []),
+    ...(/расход[яи]т|противореч|разнятся/i.test(all)
+      ? ['пишет о споре итогов']
       : []),
     ...(/\bv?\d+\.\d+\.\d+/.test(all) ? ['номер версии'] : []),
     ...(/…$/m.test([text, ...people.map((p) => p.text ?? '')].join('\n'))
@@ -145,7 +149,7 @@ function cost(filled: number): string {
   const slowest = Math.max(0, ...calls.map(({ ms }) => ms));
   const lines = [
     '## Цена',
-    `Модель: ${said.live ? 'из MODEL_*' : 'поддельная, токены — прикидка'}`,
+    `Модель: ${said.live ? `из MODEL_*, рассуждение: ${effort || 'не названо'}` : 'поддельная, токены — прикидка'}`,
     `Дней с итогом: ${filled}; вызовов ${calls.length}, без ответа ${failed}, самый долгий ${seconds(slowest)}`,
     `Токенов: вход ${input} (из кеша ${sum((c) => c.cached)}), выход ${output}`,
   ];
