@@ -10,7 +10,7 @@ import * as v from 'valibot';
 export const TaskKindSocketDef = SocketDef.define({
   name: 'taskKind',
   label: 'Вид задачи',
-  description: 'Карточка задачи приложения в «Моих задачах».',
+  description: 'Карточка задачи приложения на экране «На мне».',
   given: v.object({
     key: v.pipe(v.string(), v.description('Ключ задачи у приложения')),
     refs: v.pipe(

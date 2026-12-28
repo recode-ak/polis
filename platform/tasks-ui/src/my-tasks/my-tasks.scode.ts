@@ -147,11 +147,15 @@ export class MyTasksScreenCode extends ScreenCode<Screen, Subject> {
     words: TaskWords,
     plugs: PlugsPort,
   ): Promise<Card | undefined> {
-    const { app, text, taskId } = task;
+    const { app, text, taskId, state } = task;
     const waits = words.waits(task);
     if (app === undefined) {
       const facts = words.errand(task);
-      return { kind: 'plain', waits, text, facts, errandId: taskId };
+      return {
+        kind: 'plain',
+        ...{ waits, text, facts, errandId: taskId },
+        ...(state === 'waiting' && { offered: true }),
+      };
     }
     const card = await TaskCard.of(app, plugs, this.own.logger);
     if (card === 'none') return { kind: 'plain', waits, text, facts: [] };
