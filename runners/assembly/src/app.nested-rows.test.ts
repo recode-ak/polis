@@ -135,6 +135,19 @@ const NESTED: readonly {
       ['stopped', { reason: 'Не нужна' }],
     ],
   },
+  {
+    // Остановили внешнюю: запись вложенной называет, вместе с какой.
+    name: 'Остановлена с внешней',
+    state: {
+      nested: { ...plain, order: 5 },
+      state: 'stopped',
+      closed: { record: 2, by: LEADER, at: T0, reason: words('Не нужна') },
+    },
+    records: [
+      made('Остановлена с внешней'),
+      ['stopped', { reason: 'Не нужна', stoppedWith: OUTER }],
+    ],
+  },
 ];
 const idOf = (name: string) => testUuid(`goal-${name}`);
 const [RETURNED, DONE] = [idOf('Возвращена'), idOf('Сделана')];
@@ -204,6 +217,8 @@ describe('App: вложенные цели готовыми строками', (
       { check: 'Глазами', was: { check: null } },
       { check: null, was: { check: 'Глазами' } },
     ]);
+    const stopped = (await history(idOf('Остановлена с внешней'))).at(-1);
+    expect(stopped).toMatchObject({ kind: 'stopped', stoppedWith: OUTER });
     expect(await history(DONE)).toMatchObject([
       { app: APP, happened: past },
       { app: APP, happened: past },
@@ -238,5 +253,13 @@ describe('App: вложенные цели готовыми строками', (
         returned: { words: { text: fix.text, previous: [words('Нет цен')] } },
       },
     });
+    // Файл событий переписан целиком: поле, которого сервис не знает, цело.
+    const events: object[] = await file('events.json').json();
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        objectId: idOf('Остановлена с внешней'),
+        stoppedWith: OUTER,
+      }),
+    );
   });
 });

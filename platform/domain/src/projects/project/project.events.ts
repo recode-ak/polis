@@ -366,6 +366,12 @@ export const ProjectEvents = EventDef.define('projects.project', {
       reason: ProjectFields.reason,
       cancelled: ClosingFields.cancelled,
       became: ClosingFields.became,
+      stoppedWith: v.pipe(
+        v.optional(F.uuid('внешней цели')),
+        v.description(
+          'Внешняя цель, вместе с которой остановлена эта; нет — остановили её саму',
+        ),
+      ),
       happened: HappenedField,
     }),
   },
