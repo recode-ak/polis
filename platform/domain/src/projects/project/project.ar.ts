@@ -215,6 +215,11 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     return this.state.ownPolisId;
   }
 
+  /** Внешняя цель, внутри которой стоит эта; нет — верхняя. */
+  get goalId(): string | undefined {
+    return this.state.nested?.goalId;
+  }
+
   /** Цель в «Текущих»; нет — в «Делах». */
   get isCurrent(): boolean {
     return this.state.current === true;

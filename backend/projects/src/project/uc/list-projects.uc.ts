@@ -33,7 +33,9 @@ export class ListProjectsUc extends UseCaseFromDef<
   }
 
   protected async load({ polisId, personId }: Input) {
-    const all = await this.resolve.projectRepo.findByPolis(polisId);
+    const here = await this.resolve.projectRepo.findByPolis(polisId);
+    // Вложенную называет её внешняя: прежний клиент показал бы её отдельным делом.
+    const all = here.filter(({ goalId }) => goalId === undefined);
     const projects = personId ? await this.goalsOf(personId, all) : all;
     return ok({ projects: projects.map((project) => project.summary()) });
   }

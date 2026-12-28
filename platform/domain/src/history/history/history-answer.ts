@@ -197,6 +197,17 @@ const ProjectRecordVo = v.variant('kind', [
       'Что доделать',
     ),
   }),
+  record('goalStarted', ProjectEvents.goalStarted, {}),
+  record('goalSubmitted', ProjectEvents.goalSubmitted, {
+    ready: wordsVo(ready, 'Что готово'),
+    where: wordsVo(where, 'Где посмотреть'),
+  }),
+  record('goalReturned', ProjectEvents.goalReturned, {
+    words: wordsVo(
+      ProjectEvents.goalReturned.payload.entries.words,
+      'Что доделать',
+    ),
+  }),
   record('completed', ProjectEvents.completed, {
     words: ifSaid(
       wordsVo(

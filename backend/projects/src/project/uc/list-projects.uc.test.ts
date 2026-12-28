@@ -92,6 +92,16 @@ describe('ListProjectsUc', () => {
     ]);
   });
 
+  it('вложенной цели нет: в списке только верхние', async () => {
+    const outer = stand.seed();
+    const inner = stand.seedOther().snapshot();
+    const nested = { goalId: outer.uuid, order: 1, step: 'next' } as const;
+    stand.repo.seed({ ...inner, nested });
+
+    const seen = expectOk(await list());
+    expect(seen.map(({ projectId }) => projectId)).toEqual([PROJECT]);
+  });
+
   it('отменённое, остановленное и закрытое словами различимы и в списке', async () => {
     const names = ['a', 'b', 'c'].map((id) => testUuid(id));
     const [a = '', b = '', c = ''] = names;

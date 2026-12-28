@@ -4,6 +4,7 @@ import * as v from 'valibot';
 import {
   ClosingFields,
   DecisionFields,
+  GoalAcceptanceVo,
   ProjectFields,
   StageFields,
   WordsFields,
@@ -24,6 +25,19 @@ const polis = (label: string) =>
     ),
     v.description(label),
   );
+
+/** Другая цель, какой её звали в день записи. */
+const goal = (label: string) =>
+  v.pipe(
+    v.optional(
+      v.object({ projectId: F.uuid('цели'), name: ProjectFields.name }),
+    ),
+    v.description(label),
+  );
+
+/** «Как проверить» у вложенной цели бывает и не сказано. */
+const newCheck = (label: string) =>
+  v.pipe(v.optional(v.nullable(StageFields.check)), v.description(label));
 
 /** Запись о стадии: о какой. */
 const AboutStageFields = { ...RecordFields, stage: StageFields.stage };
@@ -57,6 +71,16 @@ export const ProjectEvents = EventDef.define('projects.project', {
         ),
         v.description('Задача, которая стала этой целью; нет — завели сразу'),
       ),
+      goal: goal('Цель, внутри которой завели эту; нет — верхняя'),
+      check: v.pipe(
+        v.optional(StageFields.check),
+        v.description(
+          'Как проверить, что готово, — у вложенной; нет — не сказано',
+        ),
+      ),
+      before: goal(
+        'Перед какой соседней поставили вложенную; нет — в конец или это верхняя',
+      ),
       happened: HappenedField,
     }),
   },
@@ -70,6 +94,9 @@ export const ProjectEvents = EventDef.define('projects.project', {
       result: ProjectFields.newResult,
       customer: ProjectFields.newCustomer,
       due: ProjectFields.newDue,
+      check: newCheck(
+        'Как теперь проверить вложенную; null — больше не сказано; нет — по-прежнему',
+      ),
       current: ProjectFields.newCurrent,
       polis: polis('Какому полису передан; нет — не передавали'),
       acceptorId: v.pipe(
@@ -97,6 +124,9 @@ export const ProjectEvents = EventDef.define('projects.project', {
         due: v.pipe(
           ProjectFields.newDue,
           v.description('Прежний срок; null — не был назван; нет — не меняли'),
+        ),
+        check: newCheck(
+          'Как хотели проверить раньше; null — не было сказано; нет — не меняли',
         ),
         current: v.pipe(
           ProjectFields.newCurrent,
@@ -284,6 +314,29 @@ export const ProjectEvents = EventDef.define('projects.project', {
       ...DecisionFields,
     }),
   },
+  goalStarted: {
+    label: 'Вложенная цель начата',
+    description: 'Цель внутри другой взяли в работу.',
+    payload: v.object(RecordFields),
+  },
+  goalSubmitted: {
+    label: 'Вложенная цель сдана',
+    description: 'Цель готова, по мнению сдавшего, и ждёт приёмки.',
+    payload: v.object({
+      ...RecordFields,
+      ready: StageFields.ready,
+      where: StageFields.where,
+    }),
+  },
+  goalReturned: {
+    label: 'Вложенная цель возвращена',
+    description: 'Сдача не годится: цель снова в работе.',
+    payload: v.object({
+      ...RecordFields,
+      words: StageFields.remark,
+      ...DecisionFields,
+    }),
+  },
   completed: {
     label: 'Проект выполнен',
     description:
@@ -293,6 +346,13 @@ export const ProjectEvents = EventDef.define('projects.project', {
       words: v.pipe(
         v.optional(ClosingFields.words),
         v.description('Что приняли; нет — не назвали, позже не добавить'),
+      ),
+      // Не полем `basis`: так «История» зовёт слова с редакциями.
+      acceptance: v.pipe(
+        v.optional(v.object(GoalAcceptanceVo.entries)),
+        v.description(
+          'Как приняли вложенную цель; нет — верхняя или закрыло приложение, без приёмки',
+        ),
       ),
       happened: HappenedField,
     }),
