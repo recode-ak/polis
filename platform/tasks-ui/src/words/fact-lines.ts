@@ -1,8 +1,11 @@
 import type { TextBuilder } from 'dmg-ui/chat-ui';
 import type { FactVo } from './fact';
 
-/** Подпись готовой строки — до первого «: »; «10:30» не делит. */
-const LABELED = /^([^\n]+?): ([\s\S]*)$/;
+/**
+ * Подпись готовой строки — до первого «: »; «10:30» не делит. Длиннее 30
+ * знаков — уже не подпись, а половина фразы.
+ */
+const LABELED = /^([^\n]{1,30}?): ([\s\S]*)$/;
 
 /** Готовая строка карточки вида: подпись от значения `dmg-ui` не отделяет. */
 const appendLine = (text: TextBuilder, line: string) => {
