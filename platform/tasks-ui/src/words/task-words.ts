@@ -4,6 +4,7 @@ import { clip } from './clip';
 import { DayWords } from './day-words';
 import type { TaskFactVo } from './fact';
 import { joinNames } from './names';
+import { placeWords } from './place-words';
 
 /** Задача, как её отдаёт `getTask` и `listAuthoredTasks`. */
 export type Task = OutputOf<typeof ExternalGetTaskUcDef>;
@@ -130,12 +131,7 @@ export class TaskWords {
   }
 
   private place(task: TaskSummary): TaskFactVo[] {
-    const { polis, goal } = task;
-    const inside = goal === undefined ? '' : ` · цель «${goal.name}»`;
-    return [
-      { label: 'Где', text: `${polis.name}${inside}` },
-      ...this.due(task),
-    ];
+    return [{ label: 'Где', text: placeWords(task) }, ...this.due(task)];
   }
 
   private due({ due }: TaskSummary): TaskFactVo[] {

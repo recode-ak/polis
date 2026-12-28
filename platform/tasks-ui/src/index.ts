@@ -1,5 +1,5 @@
 /**
- * Задачи для приложений — вход `open-polis/tasks-ui`: сначала заготовка,
+ * Задачи и сделанное для приложений — вход `open-polis/tasks-ui`: сначала заготовка,
  * готовые экраны, за ней кирпичи, из которых она собрана. Каждое имя — договор.
  */
 export { AuthoredTasksScreenDef } from './authored-tasks/authored-tasks.screen';
@@ -12,6 +12,13 @@ export { TaskOpenedNotificationDef } from './notices/task-opened.notification';
 export { TaskRefusedNotificationDef } from './notices/task-refused.notification';
 export { TaskSettledNotificationDef } from './notices/task-settled.notification';
 export { OwnTasks, type TaskAddress } from './own-tasks';
+export { MyReportsScreenDef } from './reports/my-reports/my-reports.screen';
+export { RecordDoneStoryDef } from './reports/my-reports/record-done.story';
+export { NewReportScreenDef } from './reports/new-report/new-report.screen';
+export { ReportScreenDef } from './reports/report/report.screen';
+export { ReportsUiModuleDef } from './reports/reports.ui-module';
+export { reportsChatViews } from './reports/reports-chat.views';
+export { reportsCodes } from './reports/reports-codes';
 export { stillWaits } from './still-waits';
 export { HandleTaskStoryDef } from './task/handle-task.story';
 export { TaskScreenDef } from './task/task.screen';
