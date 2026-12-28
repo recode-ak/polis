@@ -21,7 +21,7 @@ export { TaskPlaces } from './task-places';
 export { TasksUiModuleDef } from './tasks.ui-module';
 export { tasksChatViews } from './tasks-chat.views';
 export { tasksCodes } from './tasks-codes';
-export { FactsVo, FactVo } from './words/fact';
+export { TaskFactsVo, TaskFactVo } from './words/fact';
 export { appendFacts, factLines } from './words/fact-lines';
 export { TaskRefusals } from './words/task-refusals';
 export { TaskWords } from './words/task-words';

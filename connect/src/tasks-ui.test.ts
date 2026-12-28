@@ -30,13 +30,13 @@ describe('вход open-polis/tasks-ui', () => {
 
     expect(Object.keys(entry).sort()).toEqual([
       'AuthoredTasksScreenDef',
-      'FactVo',
-      'FactsVo',
       'GiveTaskStoryDef',
       'HandleTaskStoryDef',
       'MyTasksScreenDef',
       'NewTaskScreenDef',
       'OwnTasks',
+      'TaskFactVo',
+      'TaskFactsVo',
       'TaskKindSocketDef',
       'TaskOpenedNotificationDef',
       'TaskPlaces',

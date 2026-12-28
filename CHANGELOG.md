@@ -4,7 +4,7 @@
 
 ## Готовится
 
-- **`open-polis/tasks-ui` — [кирпичи для своих экранов](docs/guides/connect-screens.md#свои-экраны-из-кирпичей):** `OwnTasks`, `TaskWords`, `appendFacts`, `factLines`, `FactVo`, `FactsVo`, `taskActions`, `TaskPlaces`, `stillWaits`, `TaskRefusals` и тип `TaskAddress`. Сами ничего не читают; готовые экраны собраны из них же и подключаются, как прежде
+- **`open-polis/tasks-ui` — [кирпичи для своих экранов](docs/guides/connect-screens.md#свои-экраны-из-кирпичей):** `OwnTasks`, `TaskWords`, `appendFacts`, `factLines`, `TaskFactVo`, `TaskFactsVo`, `taskActions`, `TaskPlaces`, `stillWaits`, `TaskRefusals` и тип `TaskAddress`. Сами ничего не читают; готовые экраны собраны из них же и подключаются, как прежде
 - **у карточки вида подписи жирные:** в `lines` и `facts` — всё до первого «: », но не длиннее 30 знаков. Текст тот же; сверяешь разметку «Моих задач» — поправь проверку. Рисуешь этот экран своим видом — ничего не меняется
 
 ## [0.14.0] — 2026-12-28

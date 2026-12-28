@@ -43,8 +43,8 @@ import { ChatViews, ScreenPresenter, TextBuilder } from 'dmg-ui/chat-ui';
 import * as v from 'valibot';
 import {
   appendFacts,
-  FactsVo,
   OwnTasks,
+  TaskFactsVo,
   TaskPlaces,
   TaskRefusals,
   TaskWords,
@@ -74,7 +74,9 @@ export const DeedsScreenDef = ScreenDef.define({
     gone: flag('Задача по ссылке больше не ждёт'),
     ofApp: v.pipe(v.array(text('Дело')), v.description('Свои задачи')),
     errands: v.pipe(
-      v.array(v.object({ taskId, text: text('Что сделать'), facts: FactsVo })),
+      v.array(
+        v.object({ taskId, text: text('Что сделать'), facts: TaskFactsVo }),
+      ),
       v.description('Поручения людей'),
     ),
   }),
@@ -182,7 +184,7 @@ export const ErrandScreenDef = ScreenDef.define({
   data: v.object({
     text: text('Что сделать'),
     state: text('Состояние'),
-    facts: FactsVo,
+    facts: TaskFactsVo,
     can: v.object({
       take: flag('Взять'),
       complete: flag('Выполнить'),
@@ -441,7 +443,7 @@ class GiveScreenCode extends ScreenCode<typeof GiveScreenDef, Subject> {
       polises.push(one.value);
     }
     const rows = places
-      .from(polises)
+      .where(polises)
       .map(({ polisId, name }) => ({ id: polisId, name }));
     return ok({ places: rows, people: [], ready: false });
   }

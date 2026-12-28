@@ -72,11 +72,11 @@ export const PackOrderPlugDef = PlugDef.define({
 | только свои задачи, дольше ждущие первыми | `new OwnTasks(app, polises)`: `waiting(tasks)` — одной очередью, `apart(tasks)` — `ofApp` и `errands` порознь, `has(task)` — своя ли одна |
 | задача по ссылке | `own.find(tasks, { taskId })` или `{ kind, key }`, тип — `TaskAddress`; `undefined` — больше не ждёт, и чужая тоже |
 | слова о задаче | `new TaskWords({ timeZone, personId })`: `errand` — от кого, где, срок; `waits` — с какого дня ждёт; `facts` — всё о поручении; `brief` — для уведомления; `state`, `reason`, `outcome` — состояние, причина, чем кончилась; `person` — имя, себя — «ты» |
-| строка «**Подпись:** значение» | `appendFacts(text, facts)` — в `TextBuilder`; `factLines(facts)` — простым текстом, для уведомления; `FactVo`, `FactsVo` — схемы для `data` экрана |
-| что человек может сделать | `taskActions(task, personId)` по ответу `getTask`: `take`, `complete`, `decline`, `cancel` и `declineCloses` — отказ закроет задачу, предупреди |
-| куда и кому поручить | `new TaskPlaces({ app, personId })`: `toRead` — какие полисы прочитать, `from` — куда можно, `people` — кому |
-| ждёт ли ещё, перед сообщением | `stillWaits(task, personId)` по свежему `getTask` |
-| слова отказов | `TaskRefusals.read`, `.decide`, `.give` — код и текст, прямо в `caught` представления |
+| строка «**Подпись:** значение» | `appendFacts(text, facts)` — в `TextBuilder`; `factLines(facts)` — простым текстом, для уведомления; `TaskFactVo`, `TaskFactsVo` — схемы для `data` экрана |
+| что человек может сделать | `taskActions(task, personId)` по ответу `getTask`: `take`, `complete`, `decline`, `cancel` и `declineCloses` — отказ закроет задачу, предупреди. `cancel` открыт и автору, который вышел из полиса: ему polis откажет |
+| куда и кому поручить | `new TaskPlaces({ app, personId })`: `toRead` — какие полисы прочитать, `where` — куда можно, `people` — кому. Состоит ли человек в полисе и открыт ли тот, проверяет `where`, а не `people`: полис взят из адреса — откажет `createTask` |
+| ждёт ли ещё, перед сообщением | `stillWaits(task, personId)` по свежему `getTask`. `true` и для вышедшего из полиса, и для чужого поручения: своя ли задача, спроси `OwnTasks` |
+| слова отказов | `TaskRefusals.read`, `.decide`, `.give` — код и текст, прямо в `caught` представления; действуют только на ошибки из `catches` экрана |
 
 Свои дела и поручения двумя списками — `load` своего экрана:
 
@@ -87,15 +87,13 @@ const [tasks, polises] = await Promise.all([
 ]);
 if (!tasks.ok) return tasks;
 if (!polises.ok) return polises; // без хозяев список неполный: не показывай
-
 const words = new TaskWords({ timeZone: context.timeZone, personId });
 const { ofApp, errands } = new OwnTasks('shop', polises.value).apart(tasks.value);
 return ok({
   ofApp: ofApp.map((task) => task.text),
   errands: errands.map((task) => ({
-    taskId: task.taskId,
-    text: task.text,
-    facts: [...words.errand(task), words.waits(task)], // в data — FactsVo
+    taskId: task.taskId, text: task.text,
+    facts: [...words.errand(task), words.waits(task)], // в data — TaskFactsVo
   })),
 });
 ```
@@ -106,9 +104,13 @@ return ok({
 const task = found.value;
 if (!new OwnTasks('shop', polises.value).has(task)) return TaskErrors.NOT_FOUND.err(params);
 return ok({ text: task.text, facts: words.facts(task), can: taskActions(task, personId) });
-```
 
-```ts
+// в ErrandScreenDef — все отказы его операций, о которых говорит decide
+catches: [
+  CoreErrors.SERVICE_UNAVAILABLE, CoreErrors.ACCESS_DENIED, PolisErrors.OWNER_APP_OTHER,
+  TaskErrors.NOT_FOUND, TaskErrors.CLOSED, TaskErrors.TAKEN, TaskErrors.ALREADY_DECLINED,
+],
+
 ScreenPresenter.of(ErrandScreenDef, {
   caught: TaskRefusals.decide, // «Задачу уже закрыли.», «Такой задачи нет.»
   render: ({ data }, kit) => {
@@ -125,12 +127,13 @@ ScreenPresenter.of(ErrandScreenDef, {
 ```ts
 const places = new TaskPlaces({ app: 'shop', personId });
 // каждый из places.toRead(listPolises) прочитай: getPolis с nested: true
-const where = places.from(polises); // polisId и name
+const where = places.where(polises); // polisId и name
 // у выбранного — getPolis и getParticipants
-const people = places.people(polis, participants); // undefined — этого места для тебя нет
+const people = places.people(polis, participants); // undefined — хозяин полиса не ты
 ```
 
 - **Имена и типы — договор,** перемена будет в `CHANGELOG.md`. Тексты — нет: их polis может поправить, в своих проверках на них не опирайся.
+- **Слова отказов действуют только на ошибки из `catches` экрана:** у остальных человек увидит текст самой ошибки. Граф и `tsc` об этом не скажут — сверь `catches` с отказами операций экрана.
 - **Нужны свои слова отказа** — дополни: `caught: { ...TaskRefusals.give, [TaskErrors.ID_TAKEN.code]: '…' }`.
 - **Кнопок организатора `taskActions` не даёт:** закрыть, отменить и передать чужое он вправе, [кто что может](./connect-actions.md#кто-что-может).
 

@@ -7,7 +7,7 @@ import { AuthoredTasksScreenDef } from '../authored-tasks/authored-tasks.screen'
 import { NewTaskScreenDef } from '../new-task/new-task.screen';
 import { TaskScreenDef } from '../task/task.screen';
 import { TaskKindSocketDef } from '../task-kind.socket';
-import { FactsVo, FactVo } from '../words/fact';
+import { TaskFactsVo, TaskFactVo } from '../words/fact';
 import { PageNumber } from '../words/page';
 import { SAMPLE_CASE, SAMPLE_FACTS, SAMPLE_IDS } from '../words/sample';
 import { LEAVE, LEFT, NEXT, PREVIOUS } from '../words/texts';
@@ -15,7 +15,7 @@ import { LEAVE, LEFT, NEXT, PREVIOUS } from '../words/texts';
 const count = (about: string) =>
   v.pipe(v.number(), v.integer(), v.minValue(0), v.description(about));
 
-const waits = v.pipe(FactVo, v.description('С какого дня ждёт'));
+const waits = v.pipe(TaskFactVo, v.description('С какого дня ждёт'));
 
 const CaseCard = v.object({
   kind: v.literal('case'),
@@ -30,7 +30,7 @@ const PlainCard = v.object({
   kind: v.literal('plain'),
   waits,
   text: v.pipe(v.string(), v.description('Что сделать')),
-  facts: FactsVo,
+  facts: TaskFactsVo,
   errandId: v.pipe(
     v.optional(F.uuid('поручения')),
     v.description('Поручение, которое можно открыть; нет — задача приложения'),

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'bun:test';
 import { TextBuilder } from 'dmg-ui/chat-ui';
-import type { FactVo } from './fact';
+import type { TaskFactVo } from './fact';
 import { appendFacts, factLines } from './fact-lines';
 
 const DUE = { label: 'Срок', text: '30 дек.' };
 
-const parts = (...facts: (FactVo | string)[]) =>
+const parts = (...facts: (TaskFactVo | string)[]) =>
   appendFacts(new TextBuilder(), facts)
     .build()
     .map(({ text, styles }) => (styles.includes('bold') ? `<${text}>` : text));

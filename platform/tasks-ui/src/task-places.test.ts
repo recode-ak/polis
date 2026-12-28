@@ -44,7 +44,7 @@ describe('Куда и кому поручить', () => {
       polis('Закрытая', { closed }),
     ];
 
-    expect(places.from(all)).toEqual([
+    expect(places.where(all)).toEqual([
       expect.objectContaining({ name: 'Свой внутри чужой' }),
       { polisId: polis('Бюро').polisId, name: 'Бюро' },
     ]);

@@ -30,7 +30,7 @@ export class TaskPlaces {
   }
 
   /** Куда: человек там член, полис открыт, а хозяин — приложение. */
-  from(polises: readonly Polis[]): { polisId: string; name: string }[] {
+  where(polises: readonly Polis[]): { polisId: string; name: string }[] {
     return polises
       .flatMap((polis): Place[] => [polis, ...polis.inside])
       .filter((place) => this.fits(place))
@@ -39,8 +39,9 @@ export class TaskPlaces {
 
   /**
    * Кому: члены и нынешние участники, по имени, сам человек — «Ты». Полис
-   * чужой или ничей — `undefined`, такого места нет: поставленное там
-   * приложение не покажет, а у чужого polis и откажет.
+   * чужой или ничей — `undefined`: поставленное там приложение не покажет, а
+   * у чужого polis и откажет. Состоит ли человек в полисе и открыт ли тот,
+   * здесь не проверено: это `where`, а отказ даст `createTask`.
    */
   people(
     { ownerApp, members }: Polis,

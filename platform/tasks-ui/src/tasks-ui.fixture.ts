@@ -265,7 +265,7 @@ export const WaterPlugDef = PlugDef.define({
   data: v.object({ bed: v.pipe(v.string(), v.description('Грядка')) }),
   texts: {
     title: 'Полей грядку «{bed}»',
-    lines: ['Сухо второй день', 'Дождя не будет'],
+    lines: ['Сухо второй день', 'Прогноз: без дождя'],
     facts: ['Участок: южный', 'Воды: ведро'],
     notice: 'полей «{bed}»',
   },

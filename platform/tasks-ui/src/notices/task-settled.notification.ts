@@ -5,7 +5,7 @@ import {
 import { NotificationDef } from 'dmg-ui';
 import * as v from 'valibot';
 import { TaskScreenDef } from '../task/task.screen';
-import { FactsVo } from '../words/fact';
+import { TaskFactsVo } from '../words/fact';
 import { SAMPLE_IDS, SAMPLE_TEXT } from '../words/sample';
 import { SAMPLE_NOTICE } from './notice-payload.sample';
 
@@ -21,7 +21,7 @@ export const TaskSettledNotificationDef = NotificationDef.define({
   data: v.object({
     head: v.pipe(v.string(), v.description('Чем кончилось')),
     text: v.pipe(v.string(), v.description('Что было поручено')),
-    facts: FactsVo,
+    facts: TaskFactsVo,
   }),
   links: () => [{ screen: TaskScreenDef, label: 'К задаче' }],
   examples: {

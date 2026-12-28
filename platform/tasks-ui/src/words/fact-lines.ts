@@ -1,5 +1,5 @@
 import type { TextBuilder } from 'dmg-ui/chat-ui';
-import type { FactVo } from './fact';
+import type { TaskFactVo } from './fact';
 
 /**
  * Подпись готовой строки — до первого «: »; «10:30» не делит. Длиннее 30
@@ -21,7 +21,7 @@ const appendLine = (text: TextBuilder, line: string) => {
  */
 export const appendFacts = (
   text: TextBuilder,
-  facts: readonly (FactVo | string)[],
+  facts: readonly (TaskFactVo | string)[],
 ) => {
   facts.forEach((fact, i) => {
     if (i > 0) text.line();
@@ -32,5 +32,5 @@ export const appendFacts = (
 };
 
 /** Они же для уведомления: там только простой текст. */
-export const factLines = (facts: readonly FactVo[]): string[] =>
+export const factLines = (facts: readonly TaskFactVo[]): string[] =>
   facts.map(({ label, text }) => `${label}: ${text}`);

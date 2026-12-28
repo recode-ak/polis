@@ -44,7 +44,8 @@ export const actionsOf = ({
 /**
  * Что этот человек может сделать с поручением; имена — как у операций.
  * `task` — ответ `getTask`, своя ли она, скажет `OwnTasks`. Прав организатора
- * здесь не видно: он закрывает и отменяет и чужое.
+ * здесь не видно: он закрывает и отменяет и чужое. Не видно и того, что автор
+ * вышел из полиса: `cancel` у него есть, а polis откажет.
  */
 export const taskActions = (task: Task, personId: string | undefined) =>
   actionsOf(taskRole(task, personId));

@@ -13,7 +13,7 @@ import {
 import { CoreErrors, F } from 'dmg-core';
 import { ScreenDef } from 'dmg-ui';
 import * as v from 'valibot';
-import { FactsVo } from '../words/fact';
+import { TaskFactsVo } from '../words/fact';
 import { SAMPLE_FACTS, SAMPLE_IDS, SAMPLE_TEXT } from '../words/sample';
 import { LATE } from '../words/task-refusals';
 import { LEAVE, LEFT } from '../words/texts';
@@ -39,7 +39,7 @@ export const TaskScreenDef = ScreenDef.define({
   data: v.object({
     text: v.pipe(v.string(), v.description('Что сделать')),
     state: v.pipe(v.string(), v.description('Состояние словами')),
-    facts: FactsVo,
+    facts: TaskFactsVo,
     vacant: flag('Открыта, а делать некому'),
     does: flag('Человек её делает'),
     asked: flag('Человеку предложили, и он не отказался'),

@@ -134,7 +134,7 @@ export class NewTaskScreenCode extends ScreenCode<Screen, Subject> {
       if (!answer.ok) return answer;
       polises.push(answer.value);
     }
-    return ok(places.from(polises));
+    return ok(places.where(polises));
   }
 
   private async whom(

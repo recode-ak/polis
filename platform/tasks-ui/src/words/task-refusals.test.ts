@@ -47,6 +47,23 @@ describe('Слова отказов', () => {
     expect(ofGoal.filter((code) => !/PROJECT|GOAL/.test(code))).toEqual([]);
   });
 
+  it('у решений — у каждого отказа свои', () => {
+    expect(decide).toEqual({
+      [CoreErrors.SERVICE_UNAVAILABLE.code]:
+        'Задачи временно недоступны. Попробуй чуть позже.',
+      [CoreErrors.ACCESS_DENIED.code]:
+        'Тебе её уже не изменить: задачу передали другим или ты там больше не состоишь.',
+      [PolisErrors.NOT_FOUND.code]: 'Такой задачи нет.',
+      [PolisErrors.OWNER_APP_OTHER.code]:
+        'Эту задачу ведут в другом приложении.',
+      [TaskErrors.NOT_FOUND.code]: 'Такой задачи нет.',
+      [TaskErrors.CLOSED.code]: 'Задачу уже закрыли.',
+      [TaskErrors.TAKEN.code]: 'Задачу уже делают.',
+      [TaskErrors.ALREADY_DECLINED.code]: 'От этой задачи уже был отказ.',
+      [TaskErrors.OF_APP.code]: 'Эту задачу закроет само приложение.',
+    });
+  });
+
   it('polis не отвечает — одни слова на всех', () => {
     const { code } = CoreErrors.SERVICE_UNAVAILABLE;
 
