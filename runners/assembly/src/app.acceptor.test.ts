@@ -133,6 +133,7 @@ describe('App: принимающий', () => {
       await join(kind === 'goal' ? company : team, GULNARA);
       await name(projectId, GULNARA);
       expect((await get(projectId)).acceptor).toEqual(gulnara);
+      expect((await get(projectId)).acceptorLeft).toBe(false);
       expect(await list()).toMatchObject([{ projectId, acceptor: gulnara }]);
 
       const remark = { projectId, stage: 1, words: 'Нет цен' };
@@ -202,6 +203,9 @@ describe('App: принимающий', () => {
     await join(company, GULNARA);
     await name(projectId, GULNARA);
     await part(company, GULNARA);
+    expect(await get(projectId)).toMatchObject({
+      ...{ acceptor: gulnara, acceptorLeft: true },
+    });
 
     for (const by of [GULNARA, MARAT]) {
       const text = await denied('acceptStage', { projectId, ...accepting }, by);
@@ -211,6 +215,7 @@ describe('App: принимающий', () => {
 
     now = T0 + 90 * DAY;
     await join(company, GULNARA, testUuid('p2'));
+    expect((await get(projectId)).acceptorLeft).toBe(false);
     await act('projects.acceptStage', { projectId, ...accepting }, GULNARA);
   });
 
@@ -223,7 +228,9 @@ describe('App: принимающий', () => {
 
     const own = { projectId, ...accepting };
     expect(await denied('acceptStage', own, GULNARA)).toContain('больше не');
+    expect((await get(projectId)).acceptorLeft).toBe(true);
     await act('polis.addOrganizer', member);
+    expect((await get(projectId)).acceptorLeft).toBe(false);
     await act('projects.acceptStage', own, GULNARA);
   });
 
@@ -244,6 +251,7 @@ describe('App: принимающий', () => {
 
     const { stages, ...seen } = await get(projectId);
     expect(seen).not.toHaveProperty('acceptor');
+    expect(seen).not.toHaveProperty('acceptorLeft');
     expect(stages).toMatchObject([
       { acceptance: { by: gulnara, byAcceptor: true } },
       { acceptance: { by: marat } },

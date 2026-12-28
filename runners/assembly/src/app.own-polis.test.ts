@@ -233,8 +233,8 @@ describe('App: цель становится проектом', () => {
 
     await act('projects.giveOwnPolis', given);
 
-    const { acceptor, ...same } = before;
-    expect(acceptor).toEqual(leader);
+    const { acceptor, acceptorLeft, ...same } = before;
+    expect([acceptor, acceptorLeft]).toEqual([leader, false]);
     const after = plain(await get(projectId));
     expect(after).toEqual({ ...same, manager: vera, ownPolisId: team });
     const records = await history(projectId);

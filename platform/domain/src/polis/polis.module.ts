@@ -32,6 +32,10 @@ import { JoinPolisUcDef } from './polis/uc/join-polis.uc';
 import { LeaveParticipationUcDef } from './polis/uc/leave-participation.uc';
 import { LeavePolisUcDef } from './polis/uc/leave-polis.uc';
 import {
+  ExternalListPersonParticipationsUcDef,
+  ListPersonParticipationsUcDef,
+} from './polis/uc/list-person-participations.uc';
+import {
   ExternalListPolisesUcDef,
   ListPolisesUcDef,
 } from './polis/uc/list-polises.uc';
@@ -86,6 +90,7 @@ export const PolisModuleDef = ModuleDef.define({
     ListPolisesUcDef,
     GetPolisUcDef,
     GetParticipantsUcDef,
+    ListPersonParticipationsUcDef,
     ClosePolisUcDef,
     SetPolisKindUcDef,
     // gen:defs:useCases
@@ -135,6 +140,7 @@ export const ExternalPolisModuleDef = ModuleDef.define({
     CorrectBasisUcDef,
     ExternalGetPolisUcDef,
     ExternalGetParticipantsUcDef,
+    ExternalListPersonParticipationsUcDef,
     ExternalListPolisesUcDef,
   ],
   reactions: [],

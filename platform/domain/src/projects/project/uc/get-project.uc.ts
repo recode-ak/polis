@@ -1,7 +1,11 @@
 import { actionInput, HappenedField, PersonVo, wordsVo } from '@polis/kernel';
 import { allowAll, F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
-import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
+import {
+  GetParticipantsUcDef,
+  GetPolisUcDef,
+  PolisErrors,
+} from '../../../polis/contract';
 import { GetUsersByIdsUcDef } from '../../../user/contract';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
@@ -105,6 +109,12 @@ const GET_PROJECT = {
   input: actionInput({ projectId: ProjectState.entries.uuid }),
   output: v.object({
     ...ProjectSummaryFields,
+    acceptorLeft: v.pipe(
+      v.optional(F.boolean('Принимающий ушёл')),
+      v.description(
+        'Названный принимающий больше не организатор и не участник управляющего полиса: принять, вернуть и закрыть выполненным не может никто, пока организатор не назовёт другого или не снимет его; нет — принимающий не назван',
+      ),
+    ),
     polis: v.pipe(
       v.object({
         polisId: ProjectState.entries.polisId,
@@ -138,7 +148,7 @@ const GET_PROJECT = {
 
 export const GetProjectUcDef = UseCaseDef.define({
   ...GET_PROJECT,
-  calls: [GetPolisUcDef, GetUsersByIdsUcDef],
+  calls: [GetPolisUcDef, GetParticipantsUcDef, GetUsersByIdsUcDef],
 });
 
 /** Та же операция в договоре для других приложений: соседей он не знает. */

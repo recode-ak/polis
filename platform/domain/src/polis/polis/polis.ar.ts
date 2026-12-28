@@ -66,14 +66,28 @@ function part(draft: Pick<PolisState, 'members'>, personId: string): void {
 type Said = { readonly basis?: string; readonly happened?: Happened };
 
 type Participants = Pick<PolisState, 'participants'>;
-type Period = NonNullable<
-  PolisState['participants']
->[number]['periods'][number];
+type Participant = NonNullable<PolisState['participants']>[number];
+type Period = Participant['periods'][number];
 
 const participantOf = (
   { participants = [] }: Readonly<Participants>,
   personId: string,
 ) => participants.find((participant) => participant.personId === personId);
+
+/** Участник — каким его показывают: без номеров записей. */
+const participationOf = ({
+  personId,
+  periods,
+  outcome,
+}: Participant): PolisParticipant => ({
+  personId,
+  periods: periods.map(({ periodId, came, gone }) => ({
+    periodId,
+    came: shown(came),
+    ...(gone && { gone: shown(gone) }),
+  })),
+  ...(outcome && { outcome }),
+});
 
 /** Период, который ещё идёт; нет — человек сейчас не участник. */
 const openPeriodOf = (state: Readonly<Participants>, personId: string) =>
@@ -894,16 +908,13 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
 
   /** Все участники, и ушедшие, в порядке первого прихода. */
   participants(): PolisParticipant[] {
-    const { participants = [] } = this.state;
-    return participants.map(({ personId, periods, outcome }) => ({
-      personId,
-      periods: periods.map(({ periodId, came, gone }) => ({
-        periodId,
-        came: shown(came),
-        ...(gone && { gone: shown(gone) }),
-      })),
-      ...(outcome && { outcome }),
-    }));
+    return (this.state.participants ?? []).map(participationOf);
+  }
+
+  /** Участие одного человека; нет — он здесь не участвовал. */
+  participation(personId: string): PolisParticipant | undefined {
+    const participant = participantOf(this.state, personId);
+    return participant && participationOf(participant);
   }
 
   /**
