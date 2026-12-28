@@ -269,6 +269,28 @@ describe.each([
     expectErr(await set(company.polisId, ANNA), 'COMPANY_DAY_TIME_SAME');
   });
 
+  it('О84, О87: метку ставят школа без человека и Анна; действует ближайшая, прочёл гость', async () => {
+    const { school, alien } = await open();
+    const set = (app: App, input: object, uuid?: string) =>
+      send(app, 'reports.setReportingMark', input, uuid);
+    const get = async (input: object) =>
+      expectOk(await school.ask('reports', 'getReportingMark', input));
+    expect(await get({ goalId: GOAL })).toEqual({});
+    const flow = { polisId: FLOW, mark: 'auto' };
+    expectErr(await set(alien, flow), 'POLIS_OWNER_APP_OTHER');
+    expectErr(await set(school, flow, VERA), 'ACCESS_DENIED');
+    expect(expectOk(await set(school, flow))).toEqual({});
+    const outer = { active: { mark: 'auto', polis, app: SCHOOL, at } };
+    expect(await get({ goalId: GOAL })).toEqual(outer);
+    const own = { goalId: GOAL, mark: 'sensitive' };
+    expectOk(await set(school, own, ANNA));
+    expect(await get({ goalId: GOAL })).toEqual({
+      active: { mark: 'sensitive', polis, goal, by: anna, at },
+    });
+    expectOk(await set(school, { ...own, mark: null }, ANNA));
+    expect(await get({ goalId: GOAL })).toEqual(outer);
+  });
+
   it('неверный вход и незнакомая цель — отказ с кодом', async () => {
     const { school } = await open();
     const days = { from: day, to: today, timeZone: 'Asia/Oral' };

@@ -41,6 +41,7 @@ import {
 } from 'dmg-core/testing';
 import { CompanyDayRepoFake } from '../../company-day/company-day.repo.fake';
 import { DaySummaryRepoFake } from '../../day-summary/day-summary.repo.fake';
+import { ReportingMarkRepoFake } from '../../reporting-mark/reporting-mark.repo.fake';
 import type { ReportsDeps } from '../../reports.module';
 import { ReportRepoFake } from '../report.repo.fake';
 
@@ -142,6 +143,7 @@ export class ReportUcStand {
     reportRepo: this.repo,
     companyDayRepo: new CompanyDayRepoFake(),
     daySummaryRepo: new DaySummaryRepoFake(),
+    reportingMarkRepo: new ReportingMarkRepoFake(),
     model: NO_MODEL,
   };
 

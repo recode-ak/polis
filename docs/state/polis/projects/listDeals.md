@@ -11,7 +11,7 @@
 ## Связи
 
 - → Работает с агрегатом: [Проект](project.md)
-- ← Вызывает UC: [Собрать итоги дня](../reports/index.md#collectDaySummaries), [Что сделал человек за дни](../reports/listPersonReports.md), [Что сделано за дни](../reports/listReports.md)
+- ← Вызывает UC: [Собрать итоги дня](../reports/index.md#collectDaySummaries), [Метка отчётности](../reports/getReportingMark.md), [Что сделал человек за дни](../reports/listPersonReports.md), [Что сделано за дни](../reports/listReports.md), [Пометить для отчётности](../reports/setReportingMark.md)
 
 ## Свойства
 
@@ -44,3 +44,4 @@
 | `ownPolisId` | string (uuid) | нет | Свой полис: это дело — он сам, а не цель в нём; нет — цель |
 | `due` | string (date) | нет | Срок, день в виде ГГГГ-ММ-ДД; нет — не назван |
 | `stageCount` | object (поля — в Def, отпечаток a59b) | нет | Сколько стадий принято; нет — стадий в плане нет |
+| `closed` | true | нет | Дело закрыто, чем бы ни кончилось; нет — открыто |

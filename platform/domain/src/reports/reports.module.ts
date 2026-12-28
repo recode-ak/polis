@@ -42,13 +42,22 @@ import {
   ExternalWriteReportUcDef,
   WriteReportUcDef,
 } from './report/uc/write-report.uc';
+import { ReportingMarkArDef } from './reporting-mark/reporting-mark.ar';
+import {
+  ExternalGetReportingMarkUcDef,
+  GetReportingMarkUcDef,
+} from './reporting-mark/uc/get-reporting-mark.uc';
+import {
+  ExternalSetReportingMarkUcDef,
+  SetReportingMarkUcDef,
+} from './reporting-mark/uc/set-reporting-mark.uc';
 // gen:defs:imports
 
 export const ReportsModuleDef = ModuleDef.define({
   name: 'reports',
   label: 'Отчётность',
   description:
-    'Что сделано за день, словами: отчёт к полису или к его цели. Пишет приложение, которое ведёт полис, — о ком угодно и общий — или человек о себе; правит и стирает только записавший. Чтения — по месту и по человеку — показывают отчёты вместе со словами закрытых задач и записей работы; сами эти слова остаются в задаче и в «Труде», там же и часы: копий здесь нет. Раз в день собирает и итог: что сделано за день по цели, в полисе и в компании, пересказом модели. Отчёт и итог ничего не принимают и дела не двигают.',
+    'Что сделано за день, словами: отчёт к полису или к его цели. Пишет приложение, которое ведёт полис, — о ком угодно и общий — или человек о себе; правит и стирает только записавший. Чтения — по месту и по человеку — показывают отчёты вместе со словами закрытых задач и записей работы; сами эти слова остаются в задаче и в «Труде», там же и часы: копий здесь нет. Раз в день собирает и итог: что сделано за день по цели, в полисе и в компании, пересказом модели; внутрь помеченного дела за ним не ходит и берёт присланное приложением. Отчёт и итог ничего не принимают и дела не двигают.',
   dependsOn: [
     PolisModuleDef,
     ProjectsModuleDef,
@@ -60,6 +69,7 @@ export const ReportsModuleDef = ModuleDef.define({
     ReportArDef,
     CompanyDayArDef,
     DaySummaryArDef,
+    ReportingMarkArDef,
     // gen:defs:aggregates
   ],
   useCases: [
@@ -71,6 +81,8 @@ export const ReportsModuleDef = ModuleDef.define({
     ListPersonReportsUcDef,
     SetSummaryTimeUcDef,
     GetSummaryTimeUcDef,
+    SetReportingMarkUcDef,
+    GetReportingMarkUcDef,
     // gen:defs:useCases
   ],
   reactions: [
@@ -90,7 +102,7 @@ export const ExternalReportsModuleDef = ModuleDef.define({
     'Что сделано за день, словами: отчёты к полису или к его цели, поручения, закрытые выполненными, и работа с агентами. Отчёт пишет приложение, которое ведёт полис, или человек о себе; правит и стирает только записавший. Читают все: по полису, по цели или по человеку.',
   external: true,
   dependsOn: [ExternalPolisModuleDef, ExternalProjectsModuleDef],
-  aggregates: [ReportArDef, CompanyDayArDef],
+  aggregates: [ReportArDef, CompanyDayArDef, ReportingMarkArDef],
   useCases: [
     ExternalRecordAppReportUcDef,
     ExternalWriteReportUcDef,
@@ -100,6 +112,8 @@ export const ExternalReportsModuleDef = ModuleDef.define({
     ExternalListPersonReportsUcDef,
     ExternalSetSummaryTimeUcDef,
     ExternalGetSummaryTimeUcDef,
+    ExternalSetReportingMarkUcDef,
+    ExternalGetReportingMarkUcDef,
   ],
   reactions: [],
   jobs: [],

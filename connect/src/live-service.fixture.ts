@@ -18,6 +18,7 @@ import {
   CompanyDaySqliteRepo,
   createReportsModule,
   DaySummarySqliteRepo,
+  ReportingMarkSqliteRepo,
   ReportSqliteRepo,
 } from '@polis/be-reports';
 import {
@@ -170,6 +171,7 @@ export class LiveService {
             reportRepo: new ReportSqliteRepo(`${dir}/reports.db`),
             companyDayRepo: new CompanyDaySqliteRepo(`${dir}/reports.db`),
             daySummaryRepo: new DaySummarySqliteRepo(`${dir}/reports.db`),
+            reportingMarkRepo: new ReportingMarkSqliteRepo(`${dir}/reports.db`),
             model: MODEL,
           }),
       },

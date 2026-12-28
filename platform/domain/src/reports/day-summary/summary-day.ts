@@ -1,4 +1,5 @@
 import type { Result } from 'dmg-core';
+import type { NearestMark } from '../reporting-mark/nearest-mark';
 import type { ComposedSummary, PersonLine } from './day-summary.state';
 import { openBlockers, rankedBlockers } from './summary-blockers';
 import { SUMMARY_LIMITS as LIMITS } from './summary-instructions';
@@ -27,6 +28,11 @@ export type Draft =
     };
 
 type Reports = readonly [DayRecord, ...DayRecord[]];
+type Marks = Pick<NearestMark, 'of' | 'isHere'>;
+/** Готовый итог снизу и чей он. */
+type Ready = { readonly name: string; readonly summary: ComposedSummary };
+
+const NO_DATA = 'Данных нет';
 
 /**
  * Итоги одного промежутка, снизу вверх. Сам никого не спрашивает и ничего не
@@ -40,6 +46,7 @@ export class SummaryDay {
   private readonly general: ReadonlyMap<string, readonly DayRecord[]>;
   private readonly done = new Map<string, ComposedSummary>();
   private readonly waiting = new Set<string>();
+  private marks: Marks | undefined;
 
   constructor(
     places: readonly Place[],
@@ -57,6 +64,11 @@ export class SummaryDay {
   /** Уровни снизу вверх: выше берут, что записано ниже. */
   get levels(): Place[][] {
     return this.tree.levels();
+  }
+
+  /** Метки на этот миг: составленного раньше они не меняют. */
+  mark(marks: Marks): void {
+    this.marks = marks;
   }
 
   /** Модели не дождались нигде: собрано всё. */
@@ -89,13 +101,15 @@ export class SummaryDay {
       this.wait(place);
       return undefined;
     }
+    const ready = inside.flatMap(({ name, ...one }) => {
+      const summary = this.done.get(placeIdOf(one));
+      return summary && summary.made !== 'none' ? [{ name, summary }] : [];
+    });
+    if (this.isMarked(place)) return this.sent(place, ready);
+
     const own = this.records.filter(
       (r) => placeIdOf(r) === placeIdOf(place) && !r.app,
     );
-    const ready = inside.flatMap(({ name, ...one }) => {
-      const summary = this.done.get(placeIdOf(one));
-      return summary ? [{ name, summary }] : [];
-    });
     const blockers = rankedBlockers([
       ...openBlockers(own),
       ...ready.flatMap(({ summary }) => summary.blockers),
@@ -106,11 +120,7 @@ export class SummaryDay {
         const people = personId ? [{ personId }] : [];
         return { text, people, entered: [{ kind, id }], record };
       }),
-      ...ready.map(({ name, summary: { text, people, alone, entered } }) => ({
-        ...{ from: name, text, entered },
-        // Строки о людях из отчёта приложения выше не идут и модели не уходят.
-        people: alone ? [] : people,
-      })),
+      ...ready.map(materialOf),
     ];
     const [only, ...more] = materials;
     if (!only) return undefined;
@@ -124,6 +134,30 @@ export class SummaryDay {
     return this.asked(place, materials, blockers);
   }
 
+  /** Помечено, общего отчёта нет: присланное о целях и полисах внутри. */
+  private sent(place: Place, inside: readonly Ready[]): Draft | undefined {
+    // Метку поставили посреди сборки — внизу бывает уже записанное о людях.
+    const said = new Set(this.records.flatMap((r) => (r.app ? [] : [r.id])));
+    const ready = inside.filter(
+      ({ summary }) => !summary.entered.some(({ id }) => said.has(id)),
+    );
+    const [only, ...more] = ready;
+    const bare = { people: [], blockers: [] };
+    if (only && more.length > 0) {
+      return { place, summary: { ...bare, ...listOf(ready.map(materialOf)) } };
+    }
+    if (only) {
+      const { text, made, entered } = only.summary;
+      return { place, summary: { ...bare, text, made, entered } };
+    }
+    return this.marks?.isHere(place) && !place.closed
+      ? {
+          place,
+          summary: { ...bare, text: NO_DATA, made: 'none', entered: [] },
+        }
+      : undefined;
+  }
+
   private asked(
     place: Place,
     materials: readonly Material[],
@@ -134,6 +168,7 @@ export class SummaryDay {
     const later = this.records.filter(
       (r) =>
         !r.app &&
+        !this.isMarked(r) &&
         placeIdOf(r) !== placeIdOf(place) &&
         tree.holds(place, r, false),
     );
@@ -148,7 +183,8 @@ export class SummaryDay {
 
   /**
    * Рассказало приложение: его слова и есть итог места и целей в нём. Вошли
-   * записи этого приложения; помехи людей видны, хотя сами записи не вошли.
+   * записи этого приложения; помехи людей видны, хотя сами записи не вошли, —
+   * кроме помех из помеченного.
    */
   private told(place: Place, reports: Reports): Draft {
     const inside = this.records.filter((r) => this.tree.holds(place, r, true));
@@ -168,12 +204,19 @@ export class SummaryDay {
       summary: {
         ...{ text: cutAt(text, LIMITS.app), made: 'app', alone: true },
         people: peopleAt(place, people).slice(0, LIMITS.people),
-        blockers: rankedBlockers(openBlockers(inside)),
+        blockers: rankedBlockers(
+          openBlockers(inside.filter((r) => !this.isMarked(r))),
+        ),
         entered: inside
           .filter(({ app }) => apps.has(app))
           .map(({ kind, id }) => ({ kind, id })),
       },
     };
+  }
+
+  /** Внутрь за записями людей не идём: своя метка или внешняя. */
+  private isMarked(place: PlaceRef): boolean {
+    return this.marks?.of(place) !== undefined;
   }
 
   /** Записанный итог решает сам: отчёт могли прислать и стереть после него. */
@@ -206,6 +249,12 @@ export class SummaryDay {
 /** У компании сделанное — командой, без людей. */
 const peopleAt = ({ kind }: Place, people: readonly PersonLine[]) =>
   kind === 'company' ? [] : [...people];
+
+/** Строки о людях из отчёта приложения выше не идут и модели не уходят. */
+const materialOf = ({ name, summary }: Ready): Material => {
+  const { text, people, alone, entered } = summary;
+  return { from: name, text, entered, people: alone ? [] : people };
+};
 
 function listOf(materials: readonly Material[]) {
   const shown = materials

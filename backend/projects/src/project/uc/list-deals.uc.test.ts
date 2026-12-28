@@ -130,6 +130,15 @@ describe('ListDealsUc', () => {
     expect(await ids({ polisId: POLIS })).toEqual([OTHER]);
   });
 
+  it('О80: закрытое помечено, у открытого поля нет', async () => {
+    stand.seedOther({}, (p) => p.stop('передумали', LEADER, T0));
+    const [other] = expectOk(await ask({ projectIds: [OTHER] }));
+    expect(other?.closed).toBe(true);
+    stand.seed();
+    const [open] = expectOk(await ask({ projectIds: [PROJECT] }));
+    expect(open).not.toHaveProperty('closed');
+  });
+
   it('goalId в договоре необязательный: у верхней цели его нет', async () => {
     stand.seed();
     const deals = expectOk(await ask({ polisId: POLIS }));

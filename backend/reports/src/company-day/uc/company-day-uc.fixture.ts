@@ -18,6 +18,7 @@ import { StubFacade, testAppContext, testUuid } from 'dmg-core/testing';
 import { DaySummaryRepoFake } from '../../day-summary/day-summary.repo.fake';
 import { ReportRepoFake } from '../../report/report.repo.fake';
 import { as, fromApp, NO_MODEL } from '../../report/uc/report-uc.fixture';
+import { ReportingMarkRepoFake } from '../../reporting-mark/reporting-mark.repo.fake';
 import type { ReportsDeps } from '../../reports.module';
 import { CompanyDayRepoFake } from '../company-day.repo.fake';
 import { GetSummaryTimeUc } from './get-summary-time.uc';
@@ -71,6 +72,7 @@ export class CompanyDayUcStand {
     reportRepo: new ReportRepoFake(),
     companyDayRepo: this.repo,
     daySummaryRepo: new DaySummaryRepoFake(),
+    reportingMarkRepo: new ReportingMarkRepoFake(),
     model: NO_MODEL,
   };
 

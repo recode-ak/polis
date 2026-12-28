@@ -13,6 +13,7 @@ import {
   CompanyDayAr,
   DEFAULT_SUMMARY_TIME,
   ReportAr,
+  ReportingMarkAr,
   ReportsModuleDef,
 } from '@polis/domain/reports';
 import { err, type OutputOf, ok, type Result, Trace } from 'dmg-core';
@@ -25,6 +26,7 @@ import {
 } from 'dmg-core/testing';
 import { CompanyDayRepoFake } from '../../company-day/company-day.repo.fake';
 import { ReportRepoFake } from '../../report/report.repo.fake';
+import { ReportingMarkRepoFake } from '../../reporting-mark/reporting-mark.repo.fake';
 import type { ReportsDeps } from '../../reports.module';
 import { DaySummaryRepoFake } from '../day-summary.repo.fake';
 import { CollectDaySummariesJob } from './collect-day-summaries.job';
@@ -53,6 +55,7 @@ type Polis = {
   readonly name: string;
   kind: string;
   readonly parentId?: string;
+  readonly closed?: { readonly basis: string; readonly at: number };
 };
 
 /** Что ушло модели: место и текст. */
@@ -82,6 +85,7 @@ export class DaySummaryJobStand {
   readonly reportRepo = new ReportRepoFake();
   readonly dayRepo = new CompanyDayRepoFake();
   readonly repo = new DaySummaryRepoFake();
+  readonly markRepo = new ReportingMarkRepoFake();
   readonly polis = new StubFacade(PolisModuleDef);
   readonly projects = new StubFacade(ProjectsModuleDef);
   readonly labor = new StubFacade(LaborModuleDef);
@@ -125,6 +129,7 @@ export class DaySummaryJobStand {
       reportRepo: this.reportRepo,
       companyDayRepo: this.dayRepo,
       daySummaryRepo: this.repo,
+      reportingMarkRepo: this.markRepo,
       model: {
         name: 'поддельная',
         askJson: async (_, text) => {
@@ -158,6 +163,16 @@ export class DaySummaryJobStand {
       recordedAt: endedAt + 1,
       text: { topic: name, phrase: `Сделали ${name}`, blocker },
     });
+  }
+
+  /** Пометить цель или полис; `null` — снять. */
+  async mark(uuid: string, mark: 'auto' | 'sensitive' | null = 'auto') {
+    const app = { app: 'open-school' };
+    const known = this.markRepo.restored(uuid);
+    if (known) expectOk(known.set(mark ?? undefined, app, DAWN));
+    const input = { uuid, mark: mark ?? undefined };
+    const ar = known ?? expectOk(ReportingMarkAr.create(input, app, DAWN));
+    await this.markRepo.save(ar);
   }
 
   /** Поручение Вере в проекте. */

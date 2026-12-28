@@ -11,6 +11,7 @@ import {
   DaySummaryAr,
   type Draft,
   dayAt,
+  NearestMark,
   type Place,
   placeIdOf,
   type ReportsModuleDef,
@@ -23,11 +24,18 @@ import { type DomainError, ok, type Result, type Trace } from 'dmg-core';
 import { JobFromDef, type JobReport, type JobRun } from 'dmg-core/app';
 import {
   type BareEntry,
+  type Deal,
   entriesOfDone,
   entryOfReport,
 } from '../../report/report-entries';
 import type { ReportsDeps } from '../../reports.module';
-import { type Polis, placesOf, polisesOf, recordsOf } from '../day-places';
+import {
+  lineUp,
+  type Polis,
+  placesOf,
+  polisesOf,
+  recordsOf,
+} from '../day-places';
 
 /** Промежуток, который собирают, и чем кончать, если модель молчит. */
 type Collecting = {
@@ -35,6 +43,11 @@ type Collecting = {
   readonly window: SummaryWindow;
   /** Ждать модель больше нельзя: вместо пересказа — перечень. */
   readonly giveUp: boolean;
+};
+/** Компания, первой, со всем внутри — и полисы над ней. */
+type Polises = {
+  readonly inside: readonly Polis[];
+  readonly above: readonly Polis[];
 };
 type Composed = { readonly place: Place; readonly summary: ComposedSummary };
 type Question = Extract<Draft, { readonly question: string }>;
@@ -64,8 +77,9 @@ export class CollectDaySummariesJob extends JobFromDef<
     // Начинаем у всех сразу: срок ждать модель не зависит от места в очереди.
     const reports = [await this.begin(job, companies)];
     for (const company of companies) {
+      const [, ...above] = lineUp(company.polisId, polises);
       const inside = polisesOf(company, polises);
-      reports.push(...(await this.collect(job, inside)));
+      reports.push(...(await this.collect(job, { inside, above })));
     }
     return wrote(reports);
   }
@@ -101,12 +115,9 @@ export class CollectDaySummariesJob extends JobFromDef<
   }
 
   /** Промежуток за промежутком, пока не собраны все или не ждём модель. */
-  private async collect(
-    job: JobRun,
-    polises: readonly Polis[],
-  ): Promise<JobReport[]> {
+  private async collect(job: JobRun, polises: Polises): Promise<JobReport[]> {
     const { companyDayRepo } = this.resolve;
-    const [company] = polises;
+    const [company] = polises.inside;
     const reports: JobReport[] = [];
     for (;;) {
       const day = company && (await companyDayRepo.findById(company.polisId));
@@ -146,9 +157,10 @@ export class CollectDaySummariesJob extends JobFromDef<
   }
 
   /** Итоги одного промежутка снизу вверх; записанное не составляют заново. */
-  private async compose(polises: readonly Polis[], about: Collecting) {
+  private async compose(polises: Polises, about: Collecting) {
     const { window, job } = about;
-    const { places, entries } = await this.entries(polises, window, job.trace);
+    const found = await this.entries(polises, window, job.trace);
+    const { places, entries, deals } = found;
     const records = recordsOf(entries, places, window);
     const day = new SummaryDay(places, records, window.timeZone);
     for (const { place, summary } of await this.stored(places, window)) {
@@ -168,7 +180,11 @@ export class CollectDaySummariesJob extends JobFromDef<
         else day.wait(place);
       }
     };
+    const line = [...polises.inside, ...polises.above];
     for (const level of day.levels) {
+      // Модель отвечает минуты: метку могли поставить, пока её ждали внизу.
+      const marks = await this.resolve.reportingMarkRepo.findAll();
+      day.mark(new NearestMark(line, deals, marks));
       const drafts = level.flatMap((place) => day.draft(place) ?? []);
       await keep(drafts.flatMap((draft) => (isQuestion(draft) ? [] : [draft])));
       const questions = drafts.filter(isQuestion);
@@ -229,18 +245,23 @@ export class CollectDaySummariesJob extends JobFromDef<
     });
   }
 
-  /** Места компании и записи в них; дни отчётов — с запасом до границ. */
+  /**
+   * Места компании и записи в них; дни отчётов — с запасом до границ. Дела —
+   * и тех, кто над компанией: метка бывает там.
+   */
   private async entries(
-    polises: readonly Polis[],
+    { inside, above }: Polises,
     { from, to, timeZone }: SummaryWindow,
     trace: Trace,
-  ): Promise<{ places: Place[]; entries: BareEntry[] }> {
+  ): Promise<{ places: Place[]; entries: BareEntry[]; deals: Deal[] }> {
     const { caller } = this;
-    const polisIds = polises.map(({ polisId }) => polisId);
-    const deals = read(
+    const polisIds = inside.map(({ polisId }) => polisId);
+    const line = [...polisIds, ...above.map(({ polisId }) => polisId)];
+    const all = read(
       'Дела',
-      await this.call(ListDealsUcDef, { polisIds }, caller, trace),
+      await this.call(ListDealsUcDef, { polisIds: line }, caller, trace),
     );
+    const deals = all.filter(({ polisId }) => polisIds.includes(polisId));
     const projectIds = deals.map(({ projectId }) => projectId);
     const tasks = read(
       'Поручения',
@@ -266,7 +287,8 @@ export class CollectDaySummariesJob extends JobFromDef<
       dayAt(to, timeZone),
     );
     return {
-      places: placesOf(polises, deals),
+      deals: all,
+      places: placesOf(inside, deals),
       entries: [
         ...reports.map(entryOfReport),
         ...entriesOfDone({ tasks, works, deals }, timeZone),

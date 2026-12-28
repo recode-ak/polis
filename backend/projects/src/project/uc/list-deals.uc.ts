@@ -36,7 +36,7 @@ export class ListDealsUc extends UseCaseFromDef<
     return ok(
       deals.map((deal) => {
         const { projectId, name, result, ...rest } = deal.details();
-        const { ownPolisId, due, stages, dropped, progress } = rest;
+        const { ownPolisId, due, stages, dropped, progress, closed } = rest;
         const { accepted, total } = progress;
         return {
           ...{ projectId, name, result, polisId: managing(deal) },
@@ -47,6 +47,7 @@ export class ListDealsUc extends UseCaseFromDef<
           ...(ownPolisId && { ownPolisId }),
           ...(due && { due }),
           ...(total > 0 && { stageCount: { accepted, total } }),
+          ...(closed && { closed: true as const }),
         };
       }),
     );

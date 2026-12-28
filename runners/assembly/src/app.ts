@@ -25,6 +25,7 @@ import {
   CompanyDaySqliteRepo,
   createReportsModule,
   DaySummarySqliteRepo,
+  ReportingMarkSqliteRepo,
   ReportSqliteRepo,
 } from '@polis/be-reports';
 import { AppsModuleDef } from '@polis/domain/apps/contract';
@@ -206,6 +207,9 @@ export class App {
               join(env.dataDir, 'reports.db'),
             ),
             daySummaryRepo: new DaySummarySqliteRepo(
+              join(env.dataDir, 'reports.db'),
+            ),
+            reportingMarkRepo: new ReportingMarkSqliteRepo(
               join(env.dataDir, 'reports.db'),
             ),
             model: env.model

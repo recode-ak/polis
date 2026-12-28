@@ -19,6 +19,7 @@ export type Place = PlaceRef & {
   /** Что над ним: полис или цель; у вложенной цели — внешняя. */
   readonly parentId?: string | undefined;
   readonly standing?: DaySummaryState['standing'];
+  readonly closed?: boolean | undefined;
 };
 
 /** Запись дня со словами: отчёт, закрытое поручение или работа с агентом. */

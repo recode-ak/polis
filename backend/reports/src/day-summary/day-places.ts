@@ -18,6 +18,13 @@ export function polisesOf(company: Polis, all: readonly Polis[]): Polis[] {
   return [company, ...inside.flatMap((polis) => polisesOf(polis, all))];
 }
 
+/** Полис и все над ним, ближний первым; такого нет — пусто. */
+export function lineUp(polisId: string, all: readonly Polis[]): Polis[] {
+  const polis = all.find((one) => one.polisId === polisId);
+  if (!polis) return [];
+  return [polis, ...(polis.parentId ? lineUp(polis.parentId, all) : [])];
+}
+
 const kindOf = (kind: string): Place['kind'] =>
   kind === 'company' || kind === 'project' ? kind : 'department';
 
@@ -36,11 +43,12 @@ export function placesOf(
 ): Place[] {
   const byId = new Map(deals.map((deal) => [deal.projectId, deal]));
   const byPolis = new Map(deals.map((deal) => [deal.ownPolisId, deal]));
-  const polisPlace = ({ polisId, name, kind }: Polis): Place => {
+  const polisPlace = ({ polisId, name, kind, closed }: Polis): Place => {
     const deal = byPolis.get(polisId);
     const { result } = deal ?? {};
     const standing = standingOf(deal);
-    return { polisId, kind: kindOf(kind), name, result, standing };
+    const about = { result, standing, closed: closed !== undefined };
+    return { polisId, kind: kindOf(kind), name, ...about };
   };
   return [
     ...(company ? [polisPlace(company)] : []),
@@ -51,13 +59,13 @@ export function placesOf(
     ...deals
       .filter(({ ownPolisId }) => !ownPolisId)
       .map((deal): Place => {
-        const { projectId, name, result, polisId, goalId } = deal;
+        const { projectId, name, result, polisId, goalId, closed } = deal;
         const outer = goalId ? byId.get(goalId) : undefined;
         const parentId = outer?.ownPolisId ?? outer?.projectId ?? polisId;
         const standing = standingOf(deal);
         return {
           ...{ polisId, goalId: projectId, kind: 'goal', name, result },
-          ...{ parentId, standing },
+          ...{ parentId, standing, closed },
         };
       }),
   ];

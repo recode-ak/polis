@@ -4,7 +4,7 @@ import * as v from 'valibot';
 import { ProjectArDef } from '../project.ar';
 import { ProjectFields, ProjectState, StageFields } from '../project.state';
 
-/** Для «Отчётности»: чьё дело сейчас, что оно обещало, как зовут его стадии и сколько их принято. */
+/** Для «Отчётности»: чьё дело сейчас, что оно обещало, как зовут его стадии, сколько их принято и закрыто ли оно. */
 export const ListDealsUcDef = UseCaseDef.define({
   name: 'listDeals',
   label: 'Дела под управлением',
@@ -78,6 +78,10 @@ export const ListDealsUcDef = UseCaseDef.define({
           }),
         ),
         v.description('Сколько стадий принято; нет — стадий в плане нет'),
+      ),
+      closed: v.pipe(
+        v.optional(v.literal(true)),
+        v.description('Дело закрыто, чем бы ни кончилось; нет — открыто'),
       ),
     }),
   ),

@@ -1,4 +1,7 @@
 import { err, ok, type Result } from 'dmg-core';
+import { expectOk, testUuid } from 'dmg-core/testing';
+import { NearestMark } from '../reporting-mark/nearest-mark';
+import { ReportingMarkAr } from '../reporting-mark/reporting-mark.ar';
 import type { ComposedSummary } from './day-summary.state';
 import { SummaryDay } from './summary-day';
 import {
@@ -184,16 +187,57 @@ type Passed = {
   readonly ready?: ReadonlyMap<string, ComposedSummary>;
   readonly giveUp?: boolean;
   readonly timeZone?: string;
+  /** Помеченные места: id цели или полиса. */
+  readonly marked?: readonly string[];
 };
+
+/** Метки на этих местах; дерево — из самих мест, а id меток — настоящие. */
+export function marksOn(places: readonly Place[], marked: readonly string[]) {
+  const real = ({ polisId, goalId }: PlaceRef): PlaceRef => ({
+    polisId: testUuid(polisId),
+    goalId: goalId && testUuid(goalId),
+  });
+  const parent = ({ parentId }: Place) => parentId && testUuid(parentId);
+  const marks = new NearestMark(
+    places
+      .filter(({ goalId }) => !goalId)
+      .map((place) => ({ ...real(place), parentId: parent(place) })),
+    places
+      .filter(({ goalId }) => goalId)
+      .map((place) => ({
+        ...{ projectId: testUuid(placeIdOf(place)), goalId: parent(place) },
+        polisId: testUuid(place.polisId),
+      })),
+    marked.map((id) =>
+      expectOk(
+        ReportingMarkAr.create(
+          { uuid: testUuid(id), mark: 'auto' },
+          testUuid(ANN),
+          0,
+        ),
+      ),
+    ),
+  );
+  return {
+    of: (place: PlaceRef) => marks.of(real(place)),
+    isHere: (place: PlaceRef) => marks.isHere(real(place)),
+  };
+}
 
 /** Собирает день целиком, как задание, только без хранилища. */
 export function compose(
   places: readonly Place[],
   records: readonly DayRecord[],
   ask: Ask = retell,
-  { ready = new Map(), giveUp = false, timeZone = 'Asia/Oral' }: Passed = {},
+  {
+    ready = new Map(),
+    giveUp = false,
+    timeZone = 'Asia/Oral',
+    marked = [],
+  }: Passed = {},
 ) {
   const day = new SummaryDay(places, records, timeZone);
+  day.mark(marksOn(places, marked));
   const summaries = new Map(ready);
   const reasons = new Map<string, string>();
   const sent = new Map<string, Sent>();

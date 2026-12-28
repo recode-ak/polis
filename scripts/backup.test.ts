@@ -50,7 +50,7 @@ it('час назван раньше первого отчёта, таблицы
   expect(code).toBe(0);
 });
 
-it('отчёты считает, а часы и итоги — нет', async () => {
-  reports('companyDay', 'daySummary', 'report');
+it('отчёты считает, а часы, итоги и метки — нет', async () => {
+  reports('companyDay', 'daySummary', 'reportingMark', 'report');
   expect((await backup()).said).toContain('отчётов — 1');
 });

@@ -49,5 +49,15 @@ export {
   ExternalWriteReportUcDef,
   WriteReportUcDef,
 } from './report/uc/write-report.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: узнать, помечено ли дело для отчётности. */
+export {
+  ExternalGetReportingMarkUcDef,
+  GetReportingMarkUcDef,
+} from './reporting-mark/uc/get-reporting-mark.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: пометить дело, внутрь которого за итогом не ходят. */
+export {
+  ExternalSetReportingMarkUcDef,
+  SetReportingMarkUcDef,
+} from './reporting-mark/uc/set-reporting-mark.uc';
 /** Кто: сборка приложения; `External…` — пакет `open-polis`. Зачем: паспорт модуля. */
 export { ExternalReportsModuleDef, ReportsModuleDef } from './reports.module';

@@ -5,6 +5,8 @@ export type { DaySummaryRepo } from './day-summary/day-summary.repo';
 export { CompanyDaySqliteRepo } from './infra/company-day.sqlite-repo';
 export { DaySummarySqliteRepo } from './infra/day-summary.sqlite-repo';
 export { ReportSqliteRepo } from './infra/report.sqlite-repo';
+export { ReportingMarkSqliteRepo } from './infra/reporting-mark.sqlite-repo';
 export type { ReportRepo } from './report/report.repo';
+export type { ReportingMarkRepo } from './reporting-mark/reporting-mark.repo';
 export { createReportsModule, type ReportsDeps } from './reports.module';
 // gen:exports
