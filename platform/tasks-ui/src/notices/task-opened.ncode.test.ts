@@ -26,7 +26,14 @@ import {
   refusal,
   type Task,
 } from '../tasks-ui.fixture';
-import { about, journal, place, silent, stub } from './notices.fixture';
+import {
+  about,
+  journal,
+  place,
+  refusedAnew,
+  silent,
+  stub,
+} from './notices.fixture';
 import { TaskOpenedNotificationCode } from './task-opened.ncode';
 
 inDecember();
@@ -178,13 +185,19 @@ describe('«Новая задача»', () => {
     expect((await say(task, gone)).loaded.ok).toBe(false);
   });
 
-  it('polis не ответил — сказать без слов о задаче, но со ссылкой', async () => {
-    const task = errand('а');
-    const { text, links } = await say(task, stub(silent()));
+  it.each([
+    ['не ответил', silent()],
+    ['отказал незнакомо', refusedAnew()],
+  ])(
+    'polis %s — сказать без слов о задаче, но со ссылкой',
+    async (_, answer) => {
+      const task = errand('а');
+      const { text, links } = await say(task, stub(answer));
 
-    expect(text).toBe('Новая задача.');
-    expect(links).toEqual([TaskScreenDef.at({ taskId: task.taskId })]);
-  });
+      expect(text).toBe('Новая задача.');
+      expect(links).toEqual([TaskScreenDef.at({ taskId: task.taskId })]);
+    },
+  );
 
   it('журнал: ненужное — молча, отказ — предупреждение', async () => {
     const payload = { ...about(errand('а')), personId: IVAN.personId };

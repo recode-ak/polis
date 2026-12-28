@@ -408,7 +408,7 @@ describe('приложение на прежнем теге', () => {
     useCases: [OldRevokeVoiceUcDef],
   });
 
-  it('незнакомый отказ — SERVER_INTERNAL, код — в журнале приложения; у сервиса ничего не изменилось', async () => {
+  it('незнакомый отказ — SERVICE_REFUSED, код — в журнале приложения; у сервиса ничего не изменилось', async () => {
     const about = { polisId, personId: VERA, basis: 'Пример' };
     await service.act(ANNA, 'acceptMember', { ...about, voice: true });
     await service.act(ANNA, 'addOrganizer', about);
@@ -428,7 +428,10 @@ describe('приложение на прежнем теге', () => {
       testTrace(),
     );
 
-    expectErr(res, 'SERVER_INTERNAL');
+    expect(expectErr(res, 'SERVICE_REFUSED').payload).toEqual({
+      service: 'polis',
+      code: 'POLIS_ORGANIZER_NEEDS_VOICE',
+    });
     expect(JSON.stringify(logs)).toContain('POLIS_ORGANIZER_NEEDS_VOICE');
     expect(expectOk(await live().history(polisId))).toEqual(before);
     const now = await school().ask('polis', 'revokeVoice', about, ANNA);

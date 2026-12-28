@@ -18,12 +18,18 @@ import type { TaskOpenedNotificationDef } from './task-opened.notification';
 type Note = typeof TaskOpenedNotificationDef;
 type Loaded = Result<NotificationDataOf<Note> | undefined, DomainError>;
 
+/** Прочесть не вышло, а задача есть: незнакомый отказ этого не отрицает. */
+const UNREAD: ReadonlySet<string> = new Set([
+  CoreErrors.SERVICE_UNAVAILABLE.code,
+  CoreErrors.SERVICE_REFUSED.code,
+]);
+
 export class TaskOpenedNotificationCode extends NotificationCode<Note> {
   constructor(private readonly logger: Logger) {
     super();
   }
 
-  /** polis не ответил — сказать без слов: иначе о задаче человек не узнает. */
+  /** Не прочлась — сказать без слов: иначе о задаче человек не узнает. */
   override async load({
     payload: { taskId, personId },
     place,
@@ -32,7 +38,7 @@ export class TaskOpenedNotificationCode extends NotificationCode<Note> {
   }: NotificationLoadContext<Note>): Promise<Loaded> {
     const found = await read(ExternalGetTaskUcDef, { taskId });
     if (!found.ok) {
-      return found.error.code === CoreErrors.SERVICE_UNAVAILABLE.code
+      return UNREAD.has(found.error.code)
         ? ok({ facts: [], many: false })
         : found;
     }

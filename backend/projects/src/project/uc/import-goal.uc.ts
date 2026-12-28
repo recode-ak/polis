@@ -9,7 +9,6 @@ import {
 import { dayOf, type Happened } from '@polis/kernel';
 import {
   type Caller,
-  CoreErrors,
   type DomainError,
   type Identified,
   ok,
@@ -130,7 +129,10 @@ export class ImportGoalUc extends UseCaseFromDef<
     const isLost = lesson
       ? (await records.of(lesson.uuid)).length === 0
       : isRepeat && !recorded;
-    if (isLost) return CoreErrors.SERVER_INTERNAL.err();
+    if (isLost) {
+      // biome-ignore lint/plugin: ERR-01 — сбой данных, а не отказ: истории нет, повтор её не вернёт
+      throw new Error(`Перенос цели ${projectId}: записана без истории`);
+    }
     const all = [day, ...lessons.flatMap(({ from, to }) => [from, to])];
     return ok({
       ...{ projectId, same, isRepeat, recorded, name },

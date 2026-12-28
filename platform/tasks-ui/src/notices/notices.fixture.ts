@@ -29,6 +29,10 @@ export const place = { locale: 'ru-RU', timeZone: 'Asia/Oral' };
 export const silent = () =>
   CoreErrors.SERVICE_UNAVAILABLE.err({ service: 'projects' });
 
+/** polis отказал причиной, которой приложение не знает. */
+export const refusedAnew = () =>
+  CoreErrors.SERVICE_REFUSED.err({ service: 'projects', code: 'TASK_NEW' });
+
 /** Общее у трёх вестей о задаче. */
 export const about = (task: Task) => ({
   app: APP,
@@ -37,8 +41,9 @@ export const about = (task: Task) => ({
 });
 
 /** Чтения кода уведомления: на `getTask` — этот ответ. */
-export const stub = (answer: Result<Task, never> | ReturnType<typeof silent>) =>
-  new ReadStub().answer(ExternalGetTaskUcDef, answer);
+export const stub = (
+  answer: Result<Task, never> | ReturnType<typeof silent | typeof refusedAnew>,
+) => new ReadStub().answer(ExternalGetTaskUcDef, answer);
 
 /** Чем кончилось для уведомителя; прочие записи — ход чтения. */
 const ENDS: readonly UiRecord['kind'][] = ['notified', 'skipped', 'refused'];

@@ -206,6 +206,16 @@ describe('ImportGoalUc', () => {
     expect(stand.repo.saved).toEqual([]);
   });
 
+  it('истории нет — это сбой: причина в логе, а не только в ответе', async () => {
+    expectOk(await act(done));
+    expectErr(await act(done), 'SERVER_INTERNAL');
+
+    const failures = stand.ctx.logs.filter(({ level }) => level === 'error');
+    expect(JSON.stringify(failures)).toContain(
+      `Перенос цели ${PROJECT}: записана без истории`,
+    );
+  });
+
   it('уроки — одной записью файла; в событии урока — имя цели', async () => {
     const write = spyOn(stand.tasks, 'saveAll');
     expectOk(await act(done));

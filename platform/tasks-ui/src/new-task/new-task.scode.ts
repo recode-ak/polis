@@ -4,7 +4,13 @@ import {
   ExternalListPolisesUcDef,
   PolisErrors,
 } from '@polis/domain/polis/contract';
-import { type DomainError, type OutputOf, ok, type Result } from 'dmg-core';
+import {
+  type DomainError,
+  err,
+  type OutputOf,
+  ok,
+  type Result,
+} from 'dmg-core';
 import {
   type ActionSteps,
   Availability,
@@ -19,6 +25,7 @@ import type { Subject } from '../tasks-ui.types';
 import { pageOf } from '../words/page';
 import { shownIf } from '../words/shown-if';
 import { stillRunning } from '../words/task-refusals';
+import { UnreadErrors, unreadAs } from '../words/unread';
 import { NewTaskScreenDef } from './new-task.screen';
 
 type Screen = typeof NewTaskScreenDef;
@@ -106,6 +113,13 @@ export class NewTaskScreenCode extends ScreenCode<Screen, Subject> {
   };
 
   override async load(context: Context): Promise<Result<Data, DomainError>> {
+    const seen = await this.find(context);
+    return seen.ok
+      ? seen
+      : err(unreadAs(seen.error, UnreadErrors.PLACE_UNREAD));
+  }
+
+  private async find(context: Context): Promise<Result<Data, DomainError>> {
     const { params, read } = context;
     const personId = context.context.subject?.uuid;
     const nothing = { polises: [], people: [], chosen: [], page: 0, last: 0 };

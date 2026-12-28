@@ -192,6 +192,7 @@ export const TaskScreenDef = ScreenDef.define({
         'polis не ответил на действие без полей: прошло ли, неизвестно.',
     },
   },
+  // `SERVICE_REFUSED` здесь нет: форма с написанным остаётся, `words/unread.ts`.
   catches: [
     TaskErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,

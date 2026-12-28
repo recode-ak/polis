@@ -32,6 +32,7 @@ import {
   SCHOOL,
   said,
   type Task,
+  unknown,
   VERA,
 } from '../tasks-ui.fixture';
 
@@ -301,6 +302,22 @@ describe('поручение', () => {
     await act('take');
 
     expect(look().text).toContain('Ответ не пришёл. Попробуй ещё раз.');
+  });
+
+  it.each([
+    ['getTask', ExternalGetTaskUcDef],
+    ['listPolises', ExternalListPolisesUcDef],
+  ])('незнакомый отказ чтения %s — задача не открывается', async (_, uc) => {
+    const garden = new Garden();
+    garden.kit.ucs
+      .answer(ExternalGetTaskUcDef, ok(errand('а')))
+      .answer(uc, unknown());
+    const { look } = await garden.open(TaskScreenDef.at({ taskId: id('а') }));
+
+    expect(look()).toEqual({
+      text: 'Задача сейчас не открывается. Попробуй позже.',
+      labels: ['Повторить', 'В начало'],
+    });
   });
 
   it('каждый отказ действий назван своими словами', () => {
