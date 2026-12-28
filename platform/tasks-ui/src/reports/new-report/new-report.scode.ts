@@ -129,10 +129,8 @@ export class NewReportScreenCode extends ScreenCode<Screen, Subject> {
     pickDay: shownIf(({ place }: Data) => place !== undefined),
     otherDay: shownIf(({ place }: Data) => place !== undefined),
     // Единственное место выбрано само: сменить не на что.
-    otherPlace: ({ params: { polisId, placeId } }) =>
-      polisId === undefined && placeId === undefined
-        ? Availability.hidden()
-        : Availability.yes(),
+    otherPlace: ({ params: { polisId } }) =>
+      polisId === undefined ? Availability.hidden() : Availability.yes(),
     write: ({ data: { place, early } }) =>
       place === undefined
         ? Availability.hidden()

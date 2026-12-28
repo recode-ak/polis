@@ -196,6 +196,34 @@ describe('где', () => {
     expect(look().text).toContain('Где: Бюро\nКогда');
   });
 
+  it('полис выбран, цель ещё нет — полис можно сменить', async () => {
+    const { look } = await withGoal().open(at({ polisId: BURO }));
+
+    expect(look().labels).toEqual([
+      'Без цели',
+      'Ремонт',
+      'Другое место',
+      'В начало',
+    ]);
+  });
+
+  it('полис внутри другого — виден: спрошены и вложенные', async () => {
+    const garden = world([
+      polis('Бюро', {
+        members: [member(VERA)],
+        inside: [inside('Ремонт', { members: [member(IVAN)] })],
+      }),
+    ]);
+    const { look } = await garden.open(at());
+
+    expect(look().text).toContain('Где: Ремонт');
+    expect(
+      garden.kit.ucs.calls
+        .filter(({ uc }) => uc === 'getPolis')
+        .map(({ input }) => input),
+    ).toEqual([{ polisId: BURO, nested: true }]);
+  });
+
   it('негде — сказано', async () => {
     const { look } = await world([polis('Бюро')], {}, PETR).open(at());
 
@@ -347,7 +375,7 @@ describe('когда', () => {
   });
 
   it('в адресе завтра — «Записать» закрыто, день сменить можно', async () => {
-    const { look } = await world([polis('Бюро')]).open(
+    const { shown, look } = await world([polis('Бюро')]).open(
       at({ day: '2026-12-28' }),
     );
 
@@ -358,6 +386,7 @@ describe('когда', () => {
       'В начало',
       '🚫 Записать',
     ]);
+    expect(JSON.stringify(shown.view())).toContain('Этот день ещё не наступил');
   });
 });
 

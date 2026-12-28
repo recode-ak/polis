@@ -14,6 +14,7 @@
 | 2026-12-28 | 21fe84a | b567f99 | 14 | 11 | 2 | 0 | 1 | не разобрано: 1; пропущено: platform/tasks-ui/src/task/task.view.ts — нет связанных тестов: руками, пойман | 22.9 | 0.34.3 |
 | 2026-12-28 | 749ee8c | 7408e15 | 86 | 47 | 26 | 13 | 0 | пропущено: backend/labor/src/labor.module.ts, backend/labor/src/work/work.repo.ts — нет связанных тестов: карта операций и интерфейс | 231.6 | 0.34.3 |
 | 2026-12-28 | 07b772bc | c733357 | 93 | 67 | 13 | 11 | 0 | не разобрано: 2; пропущено: backend/labor/src/work/work.repo.ts, backend/reports/src/report/report.repo.ts, backend/reports/src/reports.module.ts — интерфейсы и карта операций; platform/domain/src/reports/report/report-days.ts — нет связанных тестов: руками, пойман | 142.3 | 0.34.3 |
+| 2026-12-28 | 6bafbb49 | main | 308 | 221 | 62 | 20 |  | пропущено: platform/tasks-ui/src/reports/my-reports/my-reports.view.ts — нет тестов; пропущено: platform/tasks-ui/src/reports/own-reports.ts — нет тестов; пропущено: platform/tasks-ui/src/reports/report-places.ts — нет тестов; пропущено: platform/tasks-ui/src/reports/words/calendar.ts — нет тестов; пропущено: platform/tasks-ui/src/words/place-words.ts — нет тестов; не разобрано: 5 | 572.1 | 0.34.3 |
 
 Ложный — снятый `TextLimits.block` у `TaskInputFields.words`: связанные тесты домена предела не видят, а `input-limits.test.ts` и `complete-task.uc.test.ts` на нём краснеют, проверено руками.
 
