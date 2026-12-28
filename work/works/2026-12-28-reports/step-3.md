@@ -45,8 +45,8 @@
 
 ### Отказы
 
-- Чтения: `POLIS_NOT_FOUND`, `PROJECT_NOT_FOUND`, новый `SUMMARY_NOT_FOUND`.
-- `setSummaryTime`: `POLIS_NOT_FOUND`, `ACCESS_DENIED`, `POLIS_OWNER_APP_OTHER` (И38), `POLIS_CLOSED` и новые `SUMMARY_NOT_COMPANY` — час только у компании, `SUMMARY_TIME_SAME` — такой уже стоит.
+- Чтения: `POLIS_NOT_FOUND`, `PROJECT_NOT_FOUND`, новый `DAY_SUMMARY_NOT_FOUND`.
+- `setSummaryTime`: `POLIS_NOT_FOUND`, `ACCESS_DENIED`, `POLIS_OWNER_APP_OTHER` (И38), `POLIS_CLOSED` и новые `COMPANY_DAY_NOT_COMPANY` — час только у компании, `COMPANY_DAY_TIME_SAME` — такой уже стоит.
 
 ## День
 

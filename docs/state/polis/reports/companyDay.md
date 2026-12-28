@@ -23,7 +23,7 @@
 
 | Узел | Описание | Свойства | Связи |
 |---|---|---|---|
-| <a id="timeOfCompany"></a>Час — у компании `polis/reports/companyDay/timeOfCompany` | У подразделения и проекта своего часа нет: он у их компании. |  | → Отказывает ошибкой: [Полис — не компания](errors.md#companyDay/SUMMARY_NOT_COMPANY)<br>← Проверяет правило: [Назвать час итога дня](setSummaryTime.md) |
+| <a id="timeOfCompany"></a>Час — у компании `polis/reports/companyDay/timeOfCompany` | У подразделения и проекта своего часа нет: он у их компании. |  | → Отказывает ошибкой: [Полис — не компания](errors.md#companyDay/COMPANY_DAY_NOT_COMPANY)<br>← Проверяет правило: [Назвать час итога дня](setSummaryTime.md) |
 
 ## Свойства
 

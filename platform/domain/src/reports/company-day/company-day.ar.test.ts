@@ -30,9 +30,12 @@ describe('CompanyDayAr', () => {
     expect(JSON.stringify(day.snapshot())).not.toContain(ANNA);
   });
 
-  it('О38: такой уже стоит — SUMMARY_TIME_SAME, назвавший прежний', () => {
+  it('О38: такой уже стоит — COMPANY_DAY_TIME_SAME, назвавший прежний', () => {
     const day = create();
-    expectErr(day.setTime({ ...morning }, BORIS, T0 + 1), 'SUMMARY_TIME_SAME');
+    expectErr(
+      day.setTime({ ...morning }, BORIS, T0 + 1),
+      'COMPANY_DAY_TIME_SAME',
+    );
     expect(day.named.by).toBe(ANNA);
   });
 

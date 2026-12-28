@@ -50,8 +50,8 @@ describe('setSummaryTime', () => {
   it.each([
     ['подразделение', DEPARTMENT],
     ['проект', PROJECT],
-  ])('О38: %s — SUMMARY_NOT_COMPANY', async (_, polisId) => {
-    expectErr(await stand.set({ polisId }), 'SUMMARY_NOT_COMPANY');
+  ])('О38: %s — COMPANY_DAY_NOT_COMPANY', async (_, polisId) => {
+    expectErr(await stand.set({ polisId }), 'COMPANY_DAY_NOT_COMPANY');
     expectNothingWritten();
   });
 
@@ -67,9 +67,9 @@ describe('setSummaryTime', () => {
     expectOk(await stand.set({ hour: 7 }, as(LEADER), 'cli'));
   });
 
-  it('О38: такой уже стоит — SUMMARY_TIME_SAME', async () => {
+  it('О38: такой уже стоит — COMPANY_DAY_TIME_SAME', async () => {
     expectOk(await stand.set());
-    expectErr(await stand.set(), 'SUMMARY_TIME_SAME');
+    expectErr(await stand.set(), 'COMPANY_DAY_TIME_SAME');
     expect(stand.repo.saved).toHaveLength(1);
   });
 

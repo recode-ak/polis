@@ -261,12 +261,12 @@ describe.each([
     const set = (polisId: string, uuid: string) =>
       send(school, 'reports.setSummaryTime', { polisId, ...time }, uuid);
     expectErr(await set(company.polisId, VERA), 'ACCESS_DENIED');
-    expectErr(await set(FLOW, ANNA), 'SUMMARY_NOT_COMPANY');
+    expectErr(await set(FLOW, ANNA), 'COMPANY_DAY_NOT_COMPANY');
     expect(expectOk(await set(company.polisId, ANNA))).toEqual({});
     expect(await ask()).toEqual({
       ...{ company, ...time, named: { by: anna, at }, next: at },
     });
-    expectErr(await set(company.polisId, ANNA), 'SUMMARY_TIME_SAME');
+    expectErr(await set(company.polisId, ANNA), 'COMPANY_DAY_TIME_SAME');
   });
 
   it('неверный вход и незнакомая цель — отказ с кодом', async () => {
