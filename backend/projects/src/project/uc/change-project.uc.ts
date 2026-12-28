@@ -51,7 +51,8 @@ export class ChangeProjectUc extends UseCaseFromDef<
   ) {
     const all = await this.resolve.projectRepo.findByPolis(project.polisId);
     const others = all.filter(({ uuid }) => uuid !== projectId);
-    return ok({ name, ownPolisId: project.ownPolisId, others });
+    const { ownPolisId, goalId: outerId } = project;
+    return ok({ name, ownPolisId, outerId, others });
   }
 
   protected async execute(

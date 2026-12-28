@@ -28,6 +28,21 @@ export type CreateProject = {
   readonly fromTask?: { readonly taskId: string; readonly text: string };
   /** Прошлое переносят: когда завели на самом деле. */
   readonly happened?: Happened;
+  /** Место внутри другой цели; нет — верхняя. */
+  readonly inside?: InsideGoal;
+};
+
+/** Другая цель, какой её зовут сейчас: имя остаётся в записи. */
+type NamedGoal = { readonly projectId: string; readonly name: string };
+
+/** Куда встаёт вложенная; место считает `GoalTree`. */
+export type InsideGoal = {
+  readonly goal: NamedGoal;
+  readonly order: number;
+  /** Нет — как проверить, не сказано. */
+  readonly check?: string;
+  /** Соседняя, перед которой встать; нет — в конец. */
+  readonly before?: NamedGoal;
 };
 
 /** Правка проекта: чего нет, то прежнее; `null` — для себя, срок снять. */
@@ -131,6 +146,21 @@ export type AcceptStage = Decision & {
 export type ReturnStage = Decision & {
   readonly stage: number;
   readonly words: string;
+};
+
+/** Сдача вложенной цели: что готово и где посмотреть. */
+export type SubmitGoal = Omit<SubmitStage, 'stage'>;
+
+/** Приёмка вложенной цели: слова и с чьих слов. */
+export type AcceptGoal = Omit<AcceptStage, 'stage'>;
+
+/** Возврат вложенной цели: что доделать и с чьих слов. */
+export type ReturnGoal = Omit<ReturnStage, 'stage'>;
+
+/** Чьё решение по делу: названный принимающий и заказчик; у вложенной их даёт `GoalTree`. */
+export type Deciders = {
+  readonly acceptorId?: string | undefined;
+  readonly customer?: string | undefined;
 };
 
 /** Исправление: какая запись, какие её слова, что в них сейчас и новый текст. */

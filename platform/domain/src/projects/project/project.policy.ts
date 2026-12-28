@@ -1,14 +1,17 @@
 import type { ObjectRecord } from '@polis/kernel';
 import { PolicyDef, type ReadonlyAr, Rule } from 'dmg-core';
 import type { Acceptors, Company } from './company';
+import type { GoalTree } from './goal-tree';
 import type { ProjectAr } from './project.ar';
 
 /** Контекст права организатора: полис, который управляет делом. */
 export type CompanyCtx = { readonly company: Company };
 
-/** Контекст права вести проект: ещё и сам проект. */
+/** Контекст права вести проект: ещё и сам проект, и цели вокруг него. */
 export type ProjectCtx = CompanyCtx & {
   readonly project: ReadonlyAr<ProjectAr>;
+  /** Дела полиса, где он стоит: у вложенной цели ведёт и принимает и тот, кто выше. */
+  readonly tree: GoalTree;
 };
 
 /** Контекст права принимать: ещё и кто им может быть. */
@@ -38,50 +41,67 @@ const canOrganize = Rule.of({
 /** Вышел из полиса — прав нет, хоть проект и числит его руководителем. */
 const isManager = Rule.of({
   name: 'isManager',
-  label: 'Руководитель проекта, пока он член полиса',
+  label:
+    'Руководитель проекта, а у вложенной цели — и любой внешней над ней, пока он член полиса',
   denyMessage: 'Это может только руководитель проекта.',
   check: (
     subject: { readonly uuid: string },
-    { company, project }: ProjectCtx,
-  ) => project.isManagedBy(subject.uuid) && company.hasMember(subject.uuid),
+    { company, project, tree }: ProjectCtx,
+  ) =>
+    tree.isManagedBy(project, subject.uuid) && company.hasMember(subject.uuid),
 });
 
 /** Принимающего не назвали — решает организатор, как всегда. */
 const organizerAccepts = Rule.of({
   ...canOrganize.texts(),
   label: 'Организатор управляющего полиса, пока принимающий не назван',
-  check: (subject: { readonly uuid: string }, ctx: ProjectCtx) =>
-    ctx.project.acceptorId !== undefined ||
-    ctx.company.isOrganizedBy(subject.uuid),
+  check: (
+    subject: { readonly uuid: string },
+    { company, project, tree }: ProjectCtx,
+  ) =>
+    tree.acceptorOf(project) !== undefined ||
+    company.isOrganizedBy(subject.uuid),
 });
 
 /** Названный ушёл из полиса: никто за него не решает, пока не назовут другого. */
 const acceptorHere = Rule.of({
   name: 'acceptorHere',
-  label: 'Названный принимающий — организатор или участник полиса',
+  label:
+    'Принимающий ещё в полисе: названный — организатор или участник, руководитель внешней цели — член',
   denyMessage:
-    'Принимать некому: названный принимающий больше не организатор и не участник полиса, который управляет делом. Организатор этого полиса может назвать другого или снять его, с причиной; кто назван, сказано в деле — поле acceptor.',
+    'Принимать некому: принимающий больше не организатор и не участник полиса, который управляет делом, а руководитель внешней цели, если принимает он, — не член. Организатор этого полиса может назвать другого или снять названного, с причиной; кто назван, сказано в деле — поле acceptor, а у вложенной цели без него — в деле её внешней.',
   check: (
     _: { readonly uuid: string },
-    { project, acceptors }: AcceptanceCtx,
-  ) =>
-    project.acceptorId === undefined || acceptors.includes(project.acceptorId),
+    { company, project, acceptors, tree }: AcceptanceCtx,
+  ) => {
+    const acceptor = tree.acceptorOf(project);
+    if (!acceptor) return true;
+    const { personId, isNamed } = acceptor;
+    // Руководителем бывает и простой член: от названного требуют больше.
+    return isNamed ? acceptors.includes(personId) : company.hasMember(personId);
+  },
 });
 
 const isAcceptor = Rule.of({
   name: 'isAcceptor',
-  label: 'Названный принимающий, если он назван',
+  label:
+    'Принимающий: названный у цели или её внешней, а у вложенной без них — руководитель внешней',
   denyMessage:
-    'Принимает, возвращает и закрывает выполненным только названный принимающий. Кто это, сказано в деле — поле acceptor. Сменить или снять его может организатор полиса, который управляет делом, с причиной.',
-  check: (subject: { readonly uuid: string }, { project }: ProjectCtx) =>
-    project.acceptorId === undefined || project.acceptorId === subject.uuid,
+    'Принимает, возвращает и закрывает выполненным только принимающий. Кто это, сказано в деле — поле acceptor; у вложенной цели без него принимает принимающий её внешней, не назван и там — руководитель внешней. Сменить или снять его может организатор полиса, который управляет делом, с причиной.',
+  check: (
+    subject: { readonly uuid: string },
+    { project, tree }: ProjectCtx,
+  ) => {
+    const acceptor = tree.acceptorOf(project);
+    return acceptor === undefined || acceptor.personId === subject.uuid;
+  },
 });
 
 export const ProjectPolicy = PolicyDef.define({
   name: 'project',
   label: 'Права в проекте',
   description:
-    'Делом управляет один полис: проектом — его собственный, целью — тот, где она стоит. Заводит дело организатор полиса, где оно будет стоять; останавливает, отменяет, ставит цели руководителя и называет принимающего организатор управляющего; он же даёт цели свой полис; принимает, возвращает стадии и закрывает выполненным названный принимающий, а не назван — тот же организатор; правит, меняет план, начинает и сдаёт стадии он же или руководитель; передаёт цель другому полису организатор обоих; вид полиса меняет организатор его и родителя; слова записи исправляет только её автор. Цель заводит, закрывает выполненной и останавливает и само приложение, которое ведёт полис: человека за вызовом нет.',
+    'Делом управляет один полис: проектом — его собственный, целью — тот, где она стоит. Заводит дело организатор полиса, где оно будет стоять; останавливает, отменяет, ставит цели руководителя и называет принимающего организатор управляющего; он же даёт цели свой полис; принимает, возвращает стадии и закрывает выполненным названный принимающий, а не назван — тот же организатор; правит, меняет план, начинает и сдаёт стадии он же или руководитель; передаёт цель другому полису организатор обоих; вид полиса меняет организатор его и родителя; слова записи исправляет только её автор. Вложенную цель заводит, правит, начинает и сдаёт ещё и руководитель любой цели над ней, а принимает и возвращает её принимающий, нет — принимающий прямой внешней, нет — руководитель внешней. Цель заводит, закрывает выполненной и останавливает и само приложение, которое ведёт полис: человека за вызовом нет.',
   rules: {
     canOrganize,
     canManage: Rule.anyOf(

@@ -5,6 +5,7 @@ import type {
 import {
   Acceptors,
   Company,
+  GoalTree,
   type ProjectAr,
   ProjectErrors,
 } from '@polis/domain/projects';
@@ -31,6 +32,8 @@ export const senderOf = (
 /** Контекст прав команды над проектом: `canOrganize` и `canManage`. */
 export type ProjectAccess = {
   readonly project: ProjectAr;
+  /** Дела полиса, где стоит это: права вложенной цели идут и сверху. */
+  readonly tree: GoalTree;
   readonly company: Company;
   /** Кто ведёт управляющий полис и откуда запрос — правилу `sentByPolisOwner`. */
   readonly sender: Sender;
@@ -44,6 +47,9 @@ export type ProjectAccess = {
 export type AcceptanceAccess = ProjectAccess & {
   readonly acceptors: Acceptors;
 };
+
+const treeOf = async (repo: ProjectRepo, { polisId }: ProjectAr) =>
+  new GoalTree(await repo.findByPolis(polisId));
 
 /**
  * Дело и полис, который им управляет, — контекст прав всех команд над ним: у
@@ -65,7 +71,8 @@ export async function projectAccess<E>(
   const { inside } = polis.value;
   const company = new Company(polis.value);
   const sender = senderOf(polis.value, trace);
-  return ok({ project, polisId, inside, company, sender });
+  const tree = await treeOf(repo, project);
+  return ok({ project, tree, polisId, inside, company, sender });
 }
 
 /** Дело и полис, где оно стоит. */
@@ -88,7 +95,9 @@ export async function placeAccess<E>(
   if (!polis.ok) return polis;
   const { inside } = polis.value;
   const sender = senderOf(polis.value, trace);
-  return ok({ project, company: new Company(polis.value), inside, sender });
+  const company = new Company(polis.value);
+  const tree = await treeOf(repo, project);
+  return ok({ project, tree, company, inside, sender });
 }
 
 /**
@@ -118,8 +127,9 @@ export async function acceptanceAccess<E, P>(
 ) {
   const access = await projectAccess(repo, projectId, trace, askPolis);
   if (!access.ok) return access;
-  const { company, polisId, project } = access.value;
-  const { acceptorId } = project;
+  const { company, polisId, project, tree } = access.value;
+  const acceptor = tree.acceptorOf(project);
+  const acceptorId = acceptor?.isNamed ? acceptor.personId : undefined;
   const acceptors = await acceptorsOf(
     company,
     polisId,

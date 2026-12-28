@@ -17,6 +17,7 @@ import {
 } from 'dmg-core';
 import { renewal } from '../renewal';
 import type {
+  AcceptGoal,
   AcceptStage,
   AddStage,
   AssignAcceptor,
@@ -25,20 +26,29 @@ import type {
   ChangeStage,
   CorrectWords,
   CreateProject,
+  Deciders,
   Decision,
   GiveOwnPolis,
   MoveStageDue,
   ProjectDetails,
   ProjectSummary,
   RemoveStage,
+  ReturnGoal,
   ReturnStage,
   SplitStage,
+  SubmitGoal,
   SubmitStage,
   TransferProject,
 } from './project.ar.types';
 import { ProjectErrors } from './project.errors';
 import { ProjectEvents } from './project.events';
-import { ProjectState, type StageState, type StageVo } from './project.state';
+import {
+  type GoalStep,
+  type NestedVo,
+  ProjectState,
+  type StageState,
+  type StageVo,
+} from './project.state';
 import { ProjectNoticeEvents } from './project-notice.events';
 import { moveDue, ProjectPlan } from './project-plan';
 
@@ -63,6 +73,13 @@ type MoveError =
   | ErrorOf<
       | typeof ProjectErrors.STAGE_NOT_FOUND
       | typeof ProjectErrors.STAGE_WRONG_STATE
+    >;
+
+/** Ход вложенной цели не по порядку, или цель верхняя. */
+type StepError =
+  | ClosedError
+  | ErrorOf<
+      typeof ProjectErrors.NOT_NESTED | typeof ProjectErrors.GOAL_WRONG_STATE
     >;
 
 /** Действие ничего не меняет. */
@@ -125,9 +142,23 @@ function stageOf(
     : ProjectErrors.STAGE_WRONG_STATE.err({ stage: no, state: found.state });
 }
 
+/** Ход вложенной цели, если она на названном. */
+function nestedOf(
+  project: ProjectState,
+  step: GoalStep,
+): Result<NestedVo, StepError> {
+  const { nested } = project;
+  if (!nested) return ProjectErrors.NOT_NESTED.err();
+  const open = openOf(project);
+  if (!open.ok) return open;
+  return nested.step === step
+    ? ok(nested)
+    : ProjectErrors.GOAL_WRONG_STATE.err({ step: nested.step });
+}
+
 /** Чьё решение: названный говорит сам, заказчик — чужими устами. */
 function decided(
-  { acceptorId, customer }: ProjectState,
+  { acceptorId, customer }: Deciders,
   { basis, saidBy }: Decision,
 ) {
   if (basis !== 'customer') {
@@ -168,7 +199,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     by: Author,
     at: Timestamp,
   ): Result<ProjectAr, never> {
-    const { uuid, polisId, ownPolisId, fromTask, ...content } = input;
+    const { uuid, polisId, ownPolisId, fromTask, inside, ...content } = input;
     const state: ProjectState = {
       ...ProjectAr.newState(uuid, at),
       polisId,
@@ -184,11 +215,18 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       stageDueMoves: 0,
       addedAfterStart: 0,
       lastRecord: 0,
+      ...(inside && {
+        nested: {
+          ...{ goalId: inside.goal.projectId, order: inside.order },
+          ...{ check: inside.check, step: 'next' as const },
+        },
+      }),
     };
     const created = {
       ...nextRecord(state, by, at),
       ...content,
-      fromTask,
+      ...{ fromTask, goal: inside?.goal },
+      ...{ check: inside?.check, before: inside?.before },
     };
     return ok(new ProjectAr(state, [ProjectEvents.created.make(created)]));
   }
@@ -218,6 +256,39 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   /** Внешняя цель, внутри которой стоит эта; нет — верхняя. */
   get goalId(): string | undefined {
     return this.state.nested?.goalId;
+  }
+
+  /** Место среди соседних; у верхней его нет. */
+  get order(): number | undefined {
+    return this.state.nested?.order;
+  }
+
+  /** День заведения в этой записи, а не названный прошлый. */
+  get createdAt(): Timestamp {
+    return this.state.createdAt;
+  }
+
+  /**
+   * Сдана и ждёт приёмки — одна проверка на все правила. Одного `step` мало:
+   * закрытие его не трогает.
+   */
+  get isSubmitted(): boolean {
+    return this.isOpen && this.state.nested?.step === 'submitted';
+  }
+
+  /** Сколько стадий в плане; убранные и разделённые не в счёт. */
+  get stageCount(): number {
+    return this.state.stages.length;
+  }
+
+  /** Руководитель; у проекта со своим полисом его нет. */
+  get managerId(): string | undefined {
+    return this.state.managerId;
+  }
+
+  /** Заказчик, названный у самой цели; у вложенной — `GoalTree`. */
+  get customer(): string | undefined {
+    return this.state.customer;
   }
 
   /** Цель в «Текущих»; нет — в «Делах». */
@@ -727,6 +798,88 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       emit(ProjectEvents.stageReturned.make(returned));
       const about = noticeOf(draft, ownerApp);
       if (about) emit(ProjectNoticeEvents.stageBack.make({ ...about, stage }));
+      return ok();
+    });
+  }
+
+  /** Вложенную цель взяли в работу; внешняя сама от этого не начинается. */
+  startGoal(by: string, at: Timestamp): Result<void, StepError> {
+    return this.change(at, (draft, emit) => {
+      const found = nestedOf(draft, 'next');
+      if (!found.ok) return found;
+      found.value.step = 'started';
+      found.value.started = { by, at };
+      emit(ProjectEvents.goalStarted.make(nextRecord(draft, by, at)));
+      return ok();
+    });
+  }
+
+  /** Вложенная готова, по мнению сдающего. Закрыто ли внутри — в правилах. */
+  submitGoal(
+    { ready, where }: SubmitGoal,
+    by: string,
+    at: Timestamp,
+  ): Result<void, StepError> {
+    return this.change(at, (draft, emit) => {
+      const found = nestedOf(draft, 'started');
+      if (!found.ok) return found;
+      const said = nextRecord(draft, by, at);
+      found.value.step = 'submitted';
+      found.value.submission = {
+        ...{ record: said.no, by, at },
+        ready: { text: ready, at },
+        where: { text: where, at },
+      };
+      emit(ProjectEvents.goalSubmitted.make({ ...said, ready, where }));
+      return ok();
+    });
+  }
+
+  /**
+   * Вложенная принята — и этим выполнена насовсем. Чьё решение, говорит дерево
+   * (`deciders`): принимающий и заказчик бывают названы у внешней.
+   */
+  acceptGoal(
+    { words, basis, saidBy }: AcceptGoal,
+    deciders: Deciders,
+    by: string,
+    at: Timestamp,
+  ): Result<void, StepError | DecisionError> {
+    return this.change(at, (draft, emit) => {
+      const found = nestedOf(draft, 'submitted');
+      if (!found.ok) return found;
+      const whose = decided(deciders, { basis, saidBy });
+      if (!whose.ok) return whose;
+      const said = nextRecord(draft, by, at);
+      const acceptance = { basis, ...whose.value };
+      draft.state = 'completed';
+      draft.closed = { record: said.no, at, by, words: { text: words, at } };
+      found.value.acceptance = acceptance;
+      emit(ProjectEvents.completed.make({ ...said, words, acceptance }));
+      return ok();
+    });
+  }
+
+  /** Сдача вложенной не годится: она снова в работе, а сдача остаётся видна. */
+  returnGoal(
+    { words, basis, saidBy }: ReturnGoal,
+    deciders: Deciders,
+    by: string,
+    at: Timestamp,
+  ): Result<void, StepError | DecisionError> {
+    return this.change(at, (draft, emit) => {
+      const found = nestedOf(draft, 'submitted');
+      if (!found.ok) return found;
+      const whose = decided(deciders, { basis, saidBy });
+      if (!whose.ok) return whose;
+      const said = nextRecord(draft, by, at);
+      const times = (found.value.returned?.times ?? 0) + 1;
+      found.value.step = 'started';
+      found.value.returned = {
+        ...{ record: said.no, times, by, at },
+        ...{ words: { text: words, at }, basis, ...whose.value },
+      };
+      emit(ProjectEvents.goalReturned.make({ ...said, words, ...whose.value }));
       return ok();
     });
   }
