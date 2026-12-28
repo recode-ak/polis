@@ -1,3 +1,4 @@
+import { ExternalListPolisesUcDef } from '@polis/domain/polis/contract';
 import { ExternalListPersonTasksUcDef } from '@polis/domain/projects/contract';
 import { type DomainError, type OutputOf, ok, type Result } from 'dmg-core';
 import type { Logger } from 'dmg-core/app';
@@ -11,6 +12,7 @@ import {
   ScreenCode,
 } from 'dmg-ui';
 import { AuthoredTasksScreenDef } from '../authored-tasks/authored-tasks.screen';
+import { OwnTasks } from '../own-tasks';
 import { TaskScreenDef } from '../task/task.screen';
 import { TaskCard } from '../task-card';
 import type { Subject } from '../tasks-ui.types';
@@ -79,12 +81,15 @@ export class MyTasksScreenCode extends ScreenCode<Screen, Subject> {
   }: LoadContext<Screen, Subject>): Promise<Result<Data, DomainError>> {
     const personId = context.subject?.uuid;
     if (personId === undefined) return ok(NOTHING);
-    const found = await read(ExternalListPersonTasksUcDef, { personId });
+    const [found, polises] = await Promise.all([
+      read(ExternalListPersonTasksUcDef, { personId }),
+      read(ExternalListPolisesUcDef, {}),
+    ]);
     if (!found.ok) return found;
+    if (!polises.ok) return polises;
 
-    const waiting = found.value.filter(
-      ({ app }) => app === undefined || app.name === this.own.app,
-    );
+    const own = new OwnTasks(this.own.app, polises.value);
+    const waiting = found.value.filter((task) => own.has(task));
     waiting.sort((a, b) => waitsFrom(a) - waitsFrom(b));
     const asked = waiting.findIndex((task) =>
       MyTasksScreenCode.is(task, params),

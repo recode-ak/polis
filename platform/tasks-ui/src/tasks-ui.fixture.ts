@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, setSystemTime } from 'bun:test';
-import { ExternalPolisModuleDef } from '@polis/domain/polis/contract';
+import {
+  ExternalListPolisesUcDef,
+  ExternalPolisModuleDef,
+} from '@polis/domain/polis/contract';
 import {
   ExternalAcceptStageUcDef,
   type ExternalGetTaskUcDef,
@@ -74,6 +77,9 @@ export const IVAN = person('Иван');
 export const PETR = person('Пётр');
 
 export const POLIS = { polisId: testUuid('polis'), name: 'Бюро' };
+/** Полис другого приложения и полис, у которого хозяина нет. */
+export const SCHOOL = { polisId: testUuid('school'), name: 'Школа' };
+export const NOBODYS = { polisId: testUuid('nobodys'), name: 'Ничей' };
 export const id = (name: string) => testUuid(`task-${name}`);
 
 /** Полдень UTC дня декабря 2026. */
@@ -88,6 +94,23 @@ export const inDecember = () => {
     setSystemTime();
   });
 };
+
+type Listed = OutputOf<typeof ExternalListPolisesUcDef>[number];
+
+/** Строка `listPolises`; хозяина нет, пока не назван. */
+export const listed = (
+  polis: Pick<Listed, 'polisId' | 'name'>,
+  over: Partial<Listed> = {},
+): Listed => ({
+  ...polis,
+  kind: 'company',
+  enrollmentOpen: false,
+  since: dec(1),
+  leader: VERA,
+  withVoice: 1,
+  withoutVoice: 0,
+  ...over,
+});
 
 type Summary = OutputOf<typeof ExternalListPersonTasksUcDef>[number];
 export type Task = OutputOf<typeof ExternalGetTaskUcDef>;
@@ -336,6 +359,14 @@ export class Garden {
 
   constructor({ personId }: { personId: string } = IVAN) {
     this.subject = { uuid: personId };
+    this.kit.ucs.answer(
+      ExternalListPolisesUcDef,
+      ok([
+        listed(POLIS, { ownerApp: APP }),
+        listed(SCHOOL, { ownerApp: 'school' }),
+        listed(NOBODYS),
+      ]),
+    );
   }
 
   async open(address: Address) {

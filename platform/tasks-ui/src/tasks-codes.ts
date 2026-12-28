@@ -29,14 +29,14 @@ export const tasksCodes = ({ app, logger }: TasksCodesSpec): CodeLoaders =>
     ),
     CodeLoader.screen(
       TaskScreenDef,
-      async () => new (await import('./task/task.scode')).TaskScreenCode(),
+      async () => new (await import('./task/task.scode')).TaskScreenCode(app),
     ),
     CodeLoader.screen(
       AuthoredTasksScreenDef,
       async () =>
         new (
           await import('./authored-tasks/authored-tasks.scode')
-        ).AuthoredTasksScreenCode(),
+        ).AuthoredTasksScreenCode(app),
     ),
     CodeLoader.screen(
       NewTaskScreenDef,
