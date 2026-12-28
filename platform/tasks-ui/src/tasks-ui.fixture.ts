@@ -353,7 +353,7 @@ export const GardenUiAppDef = UiAppDef.define({
   ],
   entries: {
     start: {
-      label: 'Мои задачи',
+      label: 'На мне',
       description: 'Что ждёт меня.',
       address: MyTasksScreenDef.at({}),
     },

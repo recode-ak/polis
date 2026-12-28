@@ -6,7 +6,7 @@ import { MyTasksScreenDef } from './my-tasks.screen';
 
 export const ViewMyTasksStoryDef = StoryDef.define({
   name: 'viewMyTasks',
-  label: 'Мои задачи',
+  label: 'На мне',
   description: 'Человек разбирает задачи, которые ждут его.',
   callers: ['user'],
   goal: 'чтобы не упустить то, что ждёт меня',

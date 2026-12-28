@@ -12,11 +12,13 @@ import {
   down,
   errand,
   Garden,
+  IVAN,
   id,
   inDecember,
   json,
   NOBODYS,
   offered,
+  PETR,
   SCHOOL,
   type Task,
 } from '../tasks-ui.fixture';
@@ -35,7 +37,7 @@ const open = async (
   return { garden, ...(await garden.open(at(params))) };
 };
 
-describe('«Мои задачи»', () => {
+describe('«На мне»', () => {
   it('поручение: слова, от кого, где, срок, с какого дня ждёт', async () => {
     const { look } = await open([
       errand('Позвонить нотариусу', {
@@ -46,7 +48,7 @@ describe('«Мои задачи»', () => {
 
     expect(look()).toEqual({
       text: [
-        'Мои задачи · 1 из 1',
+        'На мне · 1 из 1',
         '',
         'Позвонить нотариусу',
         'От кого: Вера',
@@ -68,7 +70,7 @@ describe('«Мои задачи»', () => {
 
     expect(look()).toEqual({
       text: [
-        'Мои задачи · 2 из 3',
+        'На мне · 2 из 3',
         '',
         'Полей грядку «укроп»',
         'Сухо второй день',
@@ -97,13 +99,59 @@ describe('«Мои задачи»', () => {
     const { bold } = await open([appTask('укроп')]);
 
     expect(bold()).toEqual([
-      'Мои задачи · 1 из 1',
+      'На мне · 1 из 1',
       'Полей грядку «укроп»',
       'Прогноз:',
       'Участок:',
       'Воды:',
       'Ждёт:',
     ]);
+  });
+
+  it('предложено списку, никто не взял — сказано, что можно взять', async () => {
+    const { look, shown } = await open([offered('Встретить курьера')]);
+
+    expect(look().text).toBe(
+      [
+        'На мне · 1 из 1',
+        '',
+        'Встретить курьера',
+        'От кого: Вера',
+        'Где: Бюро',
+        'Ждёт: с 20 дек.',
+        '',
+        'Её ещё никто не взял — можешь взять ты.',
+      ].join('\n'),
+    );
+    expect(shown.view().data).toMatchObject({ card: { offered: true } });
+  });
+
+  const both = [
+    { person: IVAN, left: false },
+    { person: PETR, left: false },
+  ];
+
+  it.each([
+    ['поручено ему самому', errand('а')],
+    [
+      'взял он сам',
+      offered('а', {
+        state: 'active',
+        assignee: { person: IVAN, how: 'taken', at: dec(25), left: false },
+      }),
+    ],
+    ['карточка приложения, зовёт двоих', { ...appTask('укроп'), people: both }],
+    [
+      'задача приложения без карточки, зовёт двоих',
+      { ...appTask('анкета', { kind: 'garden.form' }), people: both },
+    ],
+  ])('%s — взять нельзя: ни слов, ни поля', async (_, task) => {
+    const { look, shown } = await open([task]);
+
+    expect(look().text).toContain('1 из 1');
+    expect(look().text).not.toContain('взять');
+    const { card } = shown.view().data as { card: object };
+    expect('offered' in card).toBe(false);
   });
 
   it('задачи других приложений не видны и не в счёте', async () => {
@@ -145,7 +193,7 @@ describe('«Мои задачи»', () => {
     const { look } = await open([appTask('анкета', { kind: 'garden.form' })]);
 
     expect(look()).toEqual({
-      text: 'Мои задачи · 1 из 1\n\nанкета\nЖдёт: с 24 дек.',
+      text: 'На мне · 1 из 1\n\nанкета\nЖдёт: с 24 дек.',
       labels: ['Поставить задачу', 'Я поручил', 'В начало'],
     });
   });
@@ -191,16 +239,16 @@ describe('«Мои задачи»', () => {
     const { look, act } = await open(tasks, params);
 
     expect(look()).toEqual({
-      text: 'Мои задачи\n\nЭта задача тебя больше не ждёт.',
-      labels: ['Мои задачи', 'В начало'],
+      text: 'На мне\n\nЭта задача тебя больше не ждёт.',
+      labels: ['На мне', 'В начало'],
     });
     expect(await act('all')).toMatchObject({ address: json(at({})) });
   });
 
-  it('без ссылки кнопки к «Моим задачам» нет', async () => {
+  it('без ссылки кнопки к «На мне» нет', async () => {
     const { look } = await open([errand('а')]);
 
-    expect(look().labels).not.toContain('Мои задачи');
+    expect(look().labels).not.toContain('На мне');
   });
 
   it('карточка упала — прочие целы, эта без кнопок, причина в логе', async () => {
@@ -210,7 +258,7 @@ describe('«Мои задачи»', () => {
     ]);
 
     expect(look()).toEqual({
-      text: 'Мои задачи · 1 из 2\n\nсломано\nЖдёт: с 24 дек.',
+      text: 'На мне · 1 из 2\n\nсломано\nЖдёт: с 24 дек.',
       labels: ['След. »', 'Поставить задачу', 'Я поручил', 'В начало'],
     });
     expect(garden.log.records).toMatchObject([
@@ -312,7 +360,7 @@ describe('«Мои задачи»', () => {
     const { look, act } = await open([]);
 
     expect(look()).toEqual({
-      text: 'Мои задачи\n\nНичего не ждёт. Когда появится задача, она будет здесь.',
+      text: 'На мне\n\nНичего не ждёт. Когда появится задача, она будет здесь.',
       labels: ['Поставить задачу', 'Я поручил', 'В начало'],
     });
     expect(await act('give')).toMatchObject({

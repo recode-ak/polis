@@ -35,14 +35,20 @@ const PlainCard = v.object({
     v.optional(F.uuid('поручения')),
     v.description('Поручение, которое можно открыть; нет — задача приложения'),
   ),
+  offered: v.pipe(
+    v.optional(v.literal(true)),
+    v.description(
+      'Поручение предложено списку, никто ещё не взял — можно взять; нет поля — делает он сам или это задача приложения',
+    ),
+  ),
 });
 
 const WAITS = { label: 'Ждёт', text: 'с 20 дек.' };
 
-/** «Мои задачи»: по одной; карточку вида приносит приложение. */
+/** «На мне»: по одной; карточку вида приносит приложение. */
 export const MyTasksScreenDef = ScreenDef.define({
   name: 'myTasks',
-  label: 'Мои задачи',
+  label: 'На мне',
   description:
     'Что ждёт человека: задачи приложения и поручения в полисах, где оно хозяин.',
   params: v.strictObject({
@@ -86,7 +92,7 @@ export const MyTasksScreenDef = ScreenDef.define({
     previous: { ...PREVIOUS, description: 'Предыдущая задача.' },
     next: { ...NEXT, description: 'Следующая задача.' },
     all: {
-      label: 'Мои задачи',
+      label: 'На мне',
       description: 'Задачи по ссылке нет — к остальным.',
     },
     give: {
@@ -131,6 +137,25 @@ export const MyTasksScreenDef = ScreenDef.define({
           text: 'Позвонить нотариусу',
           facts: SAMPLE_FACTS,
           errandId: SAMPLE_IDS.task,
+        },
+      },
+    },
+    offered: {
+      label: 'Можно взять',
+      description: 'Поручение предложено списку, никто ещё не взял.',
+      params: {},
+      data: {
+        total: 1,
+        page: 0,
+        gone: false,
+        more: false,
+        card: {
+          kind: 'plain',
+          waits: WAITS,
+          text: 'Встретить курьера',
+          facts: SAMPLE_FACTS,
+          errandId: SAMPLE_IDS.task,
+          offered: true,
         },
       },
     },
