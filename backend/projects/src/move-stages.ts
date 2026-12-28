@@ -178,11 +178,9 @@ class Replaying {
     const [by, at] = [authorOf(row), row.at];
     switch (row.event) {
       case events.stageChanged.name: {
-        // `check` правка дела узнаёт в фазе 2; до неё сверка записи откажет.
         const said = v.parse(events.stageChanged.payload, row);
         const { name, result, check, reason } = said;
-        const news = { name, result, check, reason };
-        return goal.changeDetails(news, by, at);
+        return goal.changeDetails({ name, result, check, reason }, by, at);
       }
       case events.stageDueMoved.name: {
         const { due, reason } = v.parse(events.stageDueMoved.payload, row);

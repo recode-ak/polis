@@ -1,3 +1,4 @@
+import { Database } from 'bun:sqlite';
 import { beforeEach, describe, expect, it } from 'bun:test';
 import {
   cpSync,
@@ -11,7 +12,6 @@ import { basename, dirname, join } from 'node:path';
 import { EventFile } from '@polis/be-app';
 import { checkRecords } from '@polis/be-history';
 import { ProjectJsonRepo } from '@polis/be-projects';
-import { ChangeProjectUcDef } from '@polis/domain/projects/contract';
 import { ok, Trace, UserCaller } from 'dmg-core';
 import {
   AwaitingBus,
@@ -98,6 +98,14 @@ const bytes = () =>
   );
 const asides = () =>
   readdirSync(root).filter((name) => name.startsWith('data.stages-'));
+/** Отложенное законченными переносами, последнее — в конце. */
+const finished = () =>
+  asides()
+    .filter((name) => /-\d+T\d+Z$/.test(name) && !name.includes('undone'))
+    .sort();
+/** Отменяет последний законченный перенос. */
+const undoLast = (options: object = {}) =>
+  takeBack(data, { aside: finished().at(-1) ?? 'нет', ...options });
 
 const createProject = async (name: string, extra: object = {}) => {
   const made = { polisId: company, name, result: 'Есть', managerId: VERA };
@@ -351,6 +359,15 @@ describe('перенос', () => {
   });
 });
 
+it('правка «как проверить» повторена', async () => {
+  const site = await createProject('Сайт');
+  await addStage(site, 'Замысел');
+  const said = { projectId: site, stage: 1, name: 'Идея', check: 'Нажать' };
+  await act('projects.changeStage', said);
+  await moveStages(data);
+  expect(one(goalIdOf(site, 1)).nested?.check).toBe('Нажать');
+});
+
 describe('--dry и список проектов', () => {
   it('печатает таблицу и кто принимает — без имён людей; не пишет', async () => {
     const site = await rich();
@@ -483,23 +500,64 @@ describe('чего не умеет — отказ до первой записи
     await refuses(/уже есть/);
   });
 
-  // Поле `check` правке дела даёт фаза 2; до неё повторить такую запись нечем.
-  const canChangeCheck = 'check' in ChangeProjectUcDef.input.entries;
-  const withNewCheck = async () => {
+  it('вложенные у проекта уже есть', async () => {
     const site = await createProject('Сайт');
     await addStage(site, 'Замысел');
-    const said = { projectId: site, stage: 1, name: 'Идея', check: 'Нажать' };
-    await act('projects.changeStage', said);
-    return site;
-  };
-  it.if(!canChangeCheck)('правка «как проверить» — до фазы 2', async () => {
-    await withNewCheck();
-    await refuses(/stageChanged.*check/);
+    const other = await createProject('Другой');
+    await addStage(other, 'Макет');
+    await moveStages(data, { projectIds: [other] });
+    const first = asides();
+    edit('projects.project.json', (rows) => {
+      const at = rows.findIndex(({ uuid }) => uuid === goalIdOf(other, 1));
+      const inner = rows[at] as Row;
+      const nested = { ...(inner.nested as object), goalId: site };
+      rows[at] = { ...inner, nested };
+    });
+    const was = bytes();
+    await expect(moveStages(data)).rejects.toThrow(/вложенные .* уже есть/);
+    expect(bytes()).toEqual(was);
+    expect(asides()).toEqual(first);
   });
-  it.if(canChangeCheck)('правка «как проверить» повторена', async () => {
-    const site = await withNewCheck();
+
+  it('стадию завёл не человек; у записи поле, которое не повторить', async () => {
+    const site = await createProject('Сайт');
+    await addStage(site, 'Замысел');
+    const text = readFileSync(join(data, 'events.json'), 'utf8');
+    edit('events.json', (rows) => {
+      const { by: _, ...last } = rows.pop() as Row;
+      rows.push(last);
+    });
+    await refuses(/не человек/);
+    writeFileSync(join(data, 'events.json'), text);
+    edit('events.json', (rows) => {
+      rows.push({ ...(rows.pop() as Row), colour: 'красный' });
+    });
+    await refuses(/colour не повторилось/);
+  });
+
+  it('сервис на этих данных работает — отказ; --dry и копии он не мешает', async () => {
+    await rich();
+    cpSync(data, join(root, 'copy'), { recursive: true });
+    const service = Bun.spawn(
+      [
+        ...['bun', '-e', 'console.log(1); await Bun.sleep(60_000)'],
+        'runners/service/src/main.ts',
+      ],
+      {
+        ...{ cwd: root, env: { ...process.env, APP_DATA_DIR: 'data' } },
+        ...{ stdin: 'ignore', stdout: 'pipe' },
+      },
+    );
+    try {
+      await service.stdout.getReader().read();
+      await refuses(new RegExp(`сервис работает.*${service.pid}`));
+      await moveStages(data, { dry: true });
+      await moveStages(join(root, 'copy'));
+    } finally {
+      service.kill();
+      await service.exited;
+    }
     await moveStages(data);
-    expect(one(goalIdOf(site, 1)).nested?.check).toBe('Нажать');
   });
 
   it('данные держит другой', async () => {
@@ -545,6 +603,15 @@ describe('обрыв, повтор и возврат', () => {
 
       await killedAfter(step);
       const broken = bytes();
+      // Прежние отложены целиком раньше первой подмены, события — раньше дел.
+      const names = ['projects.project.json', 'events.json'];
+      const aside = names.map((name) =>
+        readFileSync(join(root, 'data.stages-started', name), 'utf8'),
+      );
+      expect(aside).toEqual(was);
+      expect(broken.map((text, at) => text !== was[at])).toEqual([
+        ...[step === 'projects', step !== 'aside'],
+      ]);
       await expect(moveStages(data)).rejects.toThrow(/уже начинали.*--back/s);
       expect(bytes()).toEqual(broken);
 
@@ -571,27 +638,33 @@ describe('обрыв, повтор и возврат', () => {
     expect(bytes()).toEqual(was);
   });
 
-  it('оборвался сам возврат — повторить его', async () => {
-    await rich();
-    const was = bytes();
-    const names = ['projects.project.json', 'events.json'];
-    for (const count of [1, 2]) {
+  for (const step of ['events', 'projects', 'snapshots'] as const) {
+    it(`возврат оборван после «${step}» — повтор доводит до конца`, async () => {
+      await rich();
+      const was = bytes();
       await moveStages(data);
-      // События возврат ставит первыми, дела — вторыми.
-      for (const at of [1, 0].slice(0, count)) {
-        writeFileSync(join(data, names[at] as string), was[at] as string);
-      }
-      await takeBack(data);
+      const moved = bytes();
+      const snapshot = join(root, 'db-backups', '2027-01-02', 'data');
+      cpSync(data, snapshot, { recursive: true });
+      const onStep = (done: Step) => {
+        if (done === step) throw new Error('убит');
+      };
+      await expect(undoLast({ onStep })).rejects.toThrow('убит');
+      // Дела — последними: по ним повтор находит, что ещё убрать.
+      expect(bytes()[1]).toBe(was[1] as string);
+      expect(bytes()[0]).toBe((step === 'events' ? moved : was)[0] as string);
+      await undoLast();
       expect(bytes()).toEqual(was);
-    }
-  });
+      expect(readdirSync(join(root, 'db-backups'))).toEqual([]);
+    });
+  }
 
   it('после удачного переноса возврат — байт в байт; второй раз возвращать нечего', async () => {
     await rich();
     const was = bytes();
     await moveStages(data);
     const moved = bytes();
-    await takeBack(data);
+    await undoLast();
     expect(bytes()).toEqual(was);
     // Ничего не удалено: перенесённое лежит рядом.
     const undone = asides().find((name) => name.includes('undone')) ?? '';
@@ -601,16 +674,73 @@ describe('обрыв, повтор и возврат', () => {
     await expect(takeBack(data)).rejects.toThrow(/возвращать нечего/);
   });
 
-  it('возврат по одному заходу, последний — первым', async () => {
-    const [a, b] = [await rich('Сайт'), await rich('Бот')];
+  it('два захода: второй оборван до отложенных — возврат первого не трогает', async () => {
+    const [own, other] = [await rich('Бот'), await rich('Сайт')];
+    await moveStages(data, { projectIds: [own] });
+    const [first] = finished();
     const was = bytes();
-    await moveStages(data, { projectIds: [a] });
-    const first = bytes();
-    await moveStages(data, { projectIds: [b] });
-    await takeBack(data);
-    expect(bytes()).toEqual(first);
-    await takeBack(data);
+    await killedAfter('drafted');
+
+    const refusal = takeBack(data);
+    await expect(refusal).rejects.toThrow(first as string);
+    await expect(refusal).rejects.toThrow(own);
     expect(bytes()).toEqual(was);
+
+    await moveStages(data);
+    expect(one(other).stages).toEqual([]);
+    expect(finished()).toHaveLength(2);
+  });
+
+  it('два захода: возврат второго повторён — первый цел', async () => {
+    const [own, other] = [await rich('Бот'), await rich('Сайт')];
+    await moveStages(data, { projectIds: [own] });
+    const was = bytes();
+    for (const step of ['aside', 'events', 'projects'] as const) {
+      await killedAfter(step);
+      await takeBack(data);
+      expect(bytes()).toEqual(was);
+      await expect(takeBack(data)).rejects.toThrow(/незаконченного .* нет/);
+      expect(bytes()).toEqual(was);
+    }
+    await moveStages(data);
+    const aside = finished().at(-1) as string;
+    await takeBack(data, { aside });
+    await expect(takeBack(data, { aside })).rejects.toThrow(/такого .* нет/);
+    expect(bytes()).toEqual(was);
+    expect(one(own).stages).toEqual([]);
+    expect(one(other).stages).toHaveLength(6);
+  });
+
+  it('первый заход отменяют при втором: второй цел; при незаконченном — отказ', async () => {
+    const [own, other] = [await rich('Бот'), await rich('Сайт')];
+    const plan = one(own);
+    await moveStages(data, { projectIds: [own] });
+    const aside = finished()[0] as string;
+    await killedAfter('events');
+    await expect(takeBack(data, { aside })).rejects.toThrow(/не кончен/);
+    await takeBack(data);
+    await moveStages(data);
+    const kept = one(goalIdOf(other, 1));
+
+    await takeBack(data, { aside: join(root, aside) });
+
+    expect(one(own)).toEqual(plan);
+    expect(one(other).stages).toEqual([]);
+    expect(one(goalIdOf(other, 1))).toEqual(kept);
+  });
+
+  it('проекта, который не переносили, возврат не касается', async () => {
+    const site = await rich('Сайт');
+    const other = await createProject('Другой');
+    await addStage(other, 'Замысел');
+    await moveStages(data, { projectIds: [site] });
+    await act('projects.removeStage', { projectId: other, stage: 1, reason });
+    const was = one(other);
+
+    const said = (await undoLast()).join('\n');
+
+    expect(one(other)).toEqual(was);
+    expect(said).toContain('Вложенных уйдёт — 6,');
   });
 
   it('записанное после переноса: чужое цело, пропадает только внутри вложенных', async () => {
@@ -633,14 +763,14 @@ describe('обрыв, повтор и возврат', () => {
     );
     const later = await createProject('Новый');
 
-    const seen = (await takeBack(data, { dry: true })).join('\n');
+    const seen = (await undoLast({ dry: true })).join('\n');
     expect(seen).toContain('goalStarted');
     expect(seen).toContain(part);
     expect(seen).toContain(`задача без цели: ${orphan}`);
     expect(seen).not.toContain(taskId);
     expect(one(site).stages).toEqual([]);
 
-    await takeBack(data);
+    await undoLast();
 
     expect(one(site)).toMatchObject({ name: 'Портал' });
     expect(one(site).stages).toHaveLength(6);
@@ -649,6 +779,33 @@ describe('обрыв, повтор и возврат', () => {
     expect(ids).toContain(later);
     await checkRecords(new EventFile(join(data, 'events.json')), ids);
     await start(site, 6);
+  });
+
+  it('--back --dry: труд и отчёты на вложенных, закрытый после переноса', async () => {
+    const site = await rich();
+    await moveStages(data);
+    const inner = goalIdOf(site, 6);
+    await act('projects.stopProject', { projectId: site, reason });
+    const rows = (name: string, table: string, column: string) => {
+      const db = new Database(join(data, name));
+      db.run(`CREATE TABLE IF NOT EXISTS ${table} (uuid TEXT, ${column} TEXT)`);
+      const put = db.query(
+        `INSERT INTO ${table} (uuid, ${column}) VALUES (?, ?)`,
+      );
+      for (const [at, id] of [inner, inner, site].entries())
+        put.run(`${at}`, id);
+      db.close();
+    };
+    rows('labor.db', 'work', 'project');
+    rows('reports.db', 'report', 'goal');
+
+    const said = (await undoLast({ dry: true })).join('\n');
+
+    expect(said).toContain(`${inner}: записей работы — 2, отчётов — 2`);
+    expect(said).not.toContain(`${site}: записей`);
+    expect(said).toContain(
+      `закрыт после переноса и останется закрытым: ${site}`,
+    );
   });
 
   it('снимки, снятые после переноса, отодвинуты; прежние на месте', async () => {
@@ -660,7 +817,14 @@ describe('обрыв, повтор и возврат', () => {
     snapshot('2027-01-02');
     snapshot('2027-01-03');
 
-    await takeBack(data);
+    // Снят между двумя подменами: вложенные только в делах.
+    snapshot('2027-01-04');
+    writeFileSync(
+      join(root, 'db-backups', '2027-01-04', 'data', 'events.json'),
+      readFileSync(join(root, 'db-backups', '2027-01-01', 'data/events.json')),
+    );
+
+    await undoLast();
 
     expect(readdirSync(join(root, 'db-backups'))).toEqual(['2027-01-01']);
     const away = readdirSync(root).filter((name) =>
@@ -668,7 +832,7 @@ describe('обрыв, повтор и возврат', () => {
     );
     expect(away).toHaveLength(1);
     expect(readdirSync(join(root, away[0] as string)).sort()).toEqual([
-      ...['2027-01-02', '2027-01-03'],
+      ...['2027-01-02', '2027-01-03', '2027-01-04'],
     ]);
   });
 });
@@ -693,7 +857,14 @@ describe('команда', () => {
     expect(bytes()).toEqual(was);
     expect(await run(data, '--project', site)).toMatchObject({ code: 0 });
     expect(one(site).stages).toEqual([]);
-    expect(await run(data, '--back')).toMatchObject({ code: 0 });
+    const unnamed = await run(data, '--back');
+    expect(unnamed.code).toBe(1);
+    const aside = finished()[0] as string;
+    expect(unnamed.err).toContain(aside);
+    const seen = await run(data, '--back', aside, '--dry');
+    expect(seen).toMatchObject({ code: 0, err: '' });
+    expect(one(site).stages).toEqual([]);
+    expect(await run(data, '--back', aside)).toMatchObject({ code: 0 });
     expect(bytes()).toEqual(was);
     const nothing = await run(data, '--back');
     expect(nothing.code).toBe(1);

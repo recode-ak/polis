@@ -115,7 +115,7 @@ try {
   const { work } = before;
   console.log('до переноса, клиент v0.18.0');
   check('у работы есть стадия', JSON.stringify(work).includes('"Макет"'));
-  await moveStages(dir);
+  const aside = (await moveStages(dir)).at(-1)?.split('--back ')[1] ?? '';
 
   const after = await ask(tag, now, polisId, projectId);
   console.log('после переноса, клиент v0.18.0, сервис нынешний');
@@ -141,7 +141,7 @@ try {
   check('история вложенной читается', inner.history.records.length === 6);
 
   console.log('после --back, клиент v0.18.0');
-  await takeBack(dir);
+  await takeBack(dir, { aside });
   const again = await ask(tag, now, polisId, projectId);
   check('ответы прежние', Bun.deepEquals(again, before));
 } finally {
