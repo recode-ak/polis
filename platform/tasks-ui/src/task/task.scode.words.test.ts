@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { ExternalListPolisesUcDef } from '@polis/domain/polis/contract';
 import {
   ExternalCompleteTaskUcDef,
   ExternalEraseTaskWordsUcDef,
@@ -33,6 +34,7 @@ const ASK = 'Введи: Что сделано и как проверить';
 const YOURS = 'Это твой отчёт, его увидят все';
 const SURE = 'Задача выполнена?';
 const DOWN = 'Задачи временно недоступны. Попробуй чуть позже.';
+const LOST = 'Ответ не пришёл. Проверь, прошло ли, и попробуй ещё раз.';
 const LONG = 'Символов должно быть не больше 1000';
 
 type Closed = NonNullable<Task['closed']>;
@@ -156,7 +158,8 @@ describe('связь оборвалась: карточка и что случи
     await chat.say('Договорились');
     await chat.press('Да');
 
-    expect(chat.text()).toContain(DOWN);
+    expect(chat.text()).toContain(LOST);
+    expect(chat.text()).not.toContain(DOWN);
     expect(chat.text()).toContain('а\nВ работе');
     expect(buttons()).toEqual(['Выполнено', 'Отказаться']);
   });
@@ -167,7 +170,8 @@ describe('связь оборвалась: карточка и что случи
     await chat.press('Добавить отчёт');
     await chat.say('Договорились');
 
-    expect(chat.text()).toContain(DOWN);
+    expect(chat.text()).toContain(LOST);
+    expect(chat.text()).not.toContain(DOWN);
     expect(buttons()).toEqual(['Добавить отчёт']);
   });
 
@@ -177,7 +181,8 @@ describe('связь оборвалась: карточка и что случи
     await chat.press('Стереть отчёт');
     await chat.press('Да');
 
-    expect(chat.text()).toContain(DOWN);
+    expect(chat.text()).toContain(LOST);
+    expect(chat.text()).not.toContain(DOWN);
     expect(chat.text()).toContain('Сделано: Звонил');
     expect(buttons()).toEqual(['Исправить отчёт', 'Стереть отчёт']);
   });
@@ -187,8 +192,41 @@ describe('связь оборвалась: карточка и что случи
     chat.ucs.answer(ExternalTakeTaskUcDef, down());
     await chat.press('Беру');
 
-    expect(chat.text()).toContain(DOWN);
+    expect(chat.text()).toContain(LOST);
+    expect(chat.text()).not.toContain(DOWN);
     expect(chat.text()).toContain('Ждёт, кто возьмёт');
+  });
+
+  it('прошло, а ответ потерян — заметка над выполненной', async () => {
+    const { chat, now, buttons } = await start(errand('а'));
+    chat.ucs.answer(ExternalCompleteTaskUcDef, () => {
+      now(done({ words: said('Договорились', 27) }));
+      return down();
+    });
+    await chat.press('Выполнено');
+    await chat.say('Договорились');
+    await chat.press('Да');
+
+    expect(chat.text()).toMatch(
+      new RegExp(`^${LOST}\\n+а\\nВыполнена\\n[^]*Сделано: Договорились$`),
+    );
+    expect(chat.text()).not.toContain(DOWN);
+    expect(buttons()).toEqual(['Исправить отчёт', 'Стереть отчёт']);
+  });
+
+  it('polis лежит целиком — каждая фраза один раз', async () => {
+    const { chat } = await start(errand('а'));
+    chat.ucs
+      .answer(ExternalCompleteTaskUcDef, down())
+      .answer(ExternalGetTaskUcDef, down())
+      .answer(ExternalListPolisesUcDef, down());
+    await chat.press('Выполнено');
+    await chat.say('Договорились');
+    await chat.press('Да');
+
+    const times = (phrase: string) => chat.text().split(phrase).length - 1;
+    expect([times(LOST), times(DOWN)]).toEqual([1, 1]);
+    expect(times('недоступны')).toBe(1);
   });
 });
 
@@ -319,7 +357,7 @@ describe('слова потом', () => {
     await chat.press('Исправить отчёт');
     expect(chat.text()).toContain(ASK);
     expect(chat.text()).toContain(
-      'Прежний текст сохранится. Попало личное — сотри отчёт',
+      'Пришли отчёт целиком: он заменит прежний. Прежний сохранится; попало личное — сотри отчёт',
     );
     expect(chat.text()).not.toContain(YOURS);
 

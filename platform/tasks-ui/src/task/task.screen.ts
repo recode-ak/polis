@@ -124,7 +124,7 @@ export const TaskScreenDef = ScreenDef.define({
         {
           name: 'text',
           meaning: report(
-            'Прежний текст сохранится. Попало личное — сотри отчёт',
+            'Пришли отчёт целиком: он заменит прежний. Прежний сохранится; попало личное — сотри отчёт',
           ),
           schema: WordsField,
         },
@@ -172,9 +172,10 @@ export const TaskScreenDef = ScreenDef.define({
       label: LATE.notDone,
       description: 'Выполненной её закрыл не человек, или она не выполнена.',
     },
-    unavailable: {
-      label: LATE.unavailable,
-      description: 'polis не ответил на действие, у которого нет причины.',
+    lost: {
+      label: LATE.lost,
+      description:
+        'polis не ответил на действие без причины: прошло ли, неизвестно.',
     },
   },
   catches: [
