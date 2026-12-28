@@ -30,6 +30,7 @@ import type {
   Decision,
   GiveOwnPolis,
   MoveStageDue,
+  NestedGoal,
   ProjectDetails,
   ProjectSummary,
   RemoveStage,
@@ -213,11 +214,45 @@ const noticeOf = (
     ? undefined
     : { app, projectId: uuid, polisId: ownPolisId ?? polisId };
 
+/** О какой вложенной весть и кому: хозяину полиса, где она стоит. */
+const nestedNoticeOf = (
+  { uuid, polisId, nested }: ProjectState,
+  app: string | undefined,
+) =>
+  app === undefined || !nested
+    ? undefined
+    : { app, projectId: uuid, polisId, goalId: nested.goalId };
+
+/** Весть о закрытии: у вложенной — своя. Переносят прошлое — сообщать не о чем. */
+function closedNotice(
+  state: ProjectState,
+  app: string | undefined,
+  outcome: string,
+) {
+  if (state.closed?.happened) return undefined;
+  const about = noticeOf(state, app);
+  if (about) return ProjectNoticeEvents.closed.make({ ...about, outcome });
+  const nested = nestedNoticeOf(state, app);
+  return (
+    nested && ProjectNoticeEvents.nestedClosed.make({ ...nested, outcome })
+  );
+}
+
 /** Сказанное без номера записи: он нужен только исправлению. */
 function shown<S extends { readonly record: number }>(said: S | undefined) {
   if (!said) return undefined;
   const { record: _, ...rest } = said;
   return rest;
+}
+
+/**
+ * Приёмка вложенной тем же видом, что у стадии: кто, когда и слова лежат в
+ * `closed`. Закрыта без приёмки — её нет.
+ */
+function acceptanceOf({ nested, closed }: ProjectState) {
+  const { by, at, words } = closed ?? {};
+  if (!nested?.acceptance || !by || !at || !words) return undefined;
+  return { by, at, words, ...nested.acceptance };
 }
 
 export class ProjectAr extends Aggregate<typeof ProjectArDef> {
@@ -585,10 +620,8 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
         ...(happened && { happened }),
       };
       emit(ProjectEvents.completed.make({ ...said, words, happened }));
-      const outcome = 'completed';
-      // Переносят прошлое: сообщать о нём не о чем.
-      const about = happened ? undefined : noticeOf(draft, ownerApp);
-      if (about) emit(ProjectNoticeEvents.closed.make({ ...about, outcome }));
+      const notice = closedNotice(draft, ownerApp, 'completed');
+      if (notice) emit(notice);
       return ok();
     });
   }
@@ -890,6 +923,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     { ready, where }: SubmitGoal,
     by: string,
     at: Timestamp,
+    ownerApp?: string,
   ): Result<void, StepError> {
     return this.change(at, (draft, emit) => {
       const found = nestedOf(draft, 'started');
@@ -902,6 +936,8 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
         where: { text: where, at },
       };
       emit(ProjectEvents.goalSubmitted.make({ ...said, ready, where }));
+      const about = nestedNoticeOf(draft, ownerApp);
+      if (about) emit(ProjectNoticeEvents.nestedAwaits.make(about));
       return ok();
     });
   }
@@ -915,6 +951,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     deciders: Deciders,
     by: string,
     at: Timestamp,
+    ownerApp?: string,
   ): Result<void, StepError | DecisionError> {
     return this.change(at, (draft, emit) => {
       const found = nestedOf(draft, 'submitted');
@@ -927,6 +964,8 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       draft.closed = { record: said.no, at, by, words: { text: words, at } };
       found.value.acceptance = acceptance;
       emit(ProjectEvents.completed.make({ ...said, words, acceptance }));
+      const notice = closedNotice(draft, ownerApp, 'completed');
+      if (notice) emit(notice);
       return ok();
     });
   }
@@ -937,6 +976,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     deciders: Deciders,
     by: string,
     at: Timestamp,
+    ownerApp?: string,
   ): Result<void, StepError | DecisionError> {
     return this.change(at, (draft, emit) => {
       const found = nestedOf(draft, 'submitted');
@@ -951,6 +991,8 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
         ...{ words: { text: words, at }, basis, ...whose.value },
       };
       emit(ProjectEvents.goalReturned.make({ ...said, words, ...whose.value }));
+      const about = nestedNoticeOf(draft, ownerApp);
+      if (about) emit(ProjectNoticeEvents.nestedBack.make(about));
       return ok();
     });
   }
@@ -1015,6 +1057,25 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     };
   }
 
+  /** Вложенная цель сейчас: ход, сдача, возврат, приёмка; у верхней — нет. */
+  nestedDetails(): NestedGoal | undefined {
+    const { nested, result } = this.state;
+    const { step } = this;
+    const { projectId, name, managerId, state, closed, since } = this.heading();
+    // Руководитель у вложенной есть всегда: своего полиса у неё не бывает.
+    if (!nested || !step || !managerId) return undefined;
+    const { due, firstDue, dueMoves } = this.state;
+    const { goalId, check, submission, returned } = nested;
+    return {
+      ...{ projectId, goalId, name, result, check, managerId },
+      ...{ due, firstDue, dueMoves, since, state, step, closed },
+      happened: this.state.happened,
+      submission: shown(submission),
+      returned: shown(returned),
+      acceptance: acceptanceOf(this.state),
+    };
+  }
+
   /** Все, кого называет проект сейчас; повторы возможны. */
   peopleIds(): readonly string[] {
     const { managerId, acceptorId, closed } = this.state;
@@ -1044,10 +1105,10 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       emit(
         ProjectEvents.stopped.make({ ...said, ...mark, reason, stoppedWith }),
       );
-      const { cancelled, became, happened } = mark;
+      const { cancelled, became } = mark;
       const outcome = became ? 'became' : cancelled ? 'cancelled' : 'stopped';
-      const about = happened ? undefined : noticeOf(draft, ownerApp);
-      if (about) emit(ProjectNoticeEvents.closed.make({ ...about, outcome }));
+      const notice = closedNotice(draft, ownerApp, outcome);
+      if (notice) emit(notice);
       return ok();
     });
   }

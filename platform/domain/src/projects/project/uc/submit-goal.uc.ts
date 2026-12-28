@@ -8,6 +8,7 @@ import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
 import { ProjectRules } from '../project.rules';
 import { ProjectState, StageInputFields } from '../project.state';
+import { ProjectNoticeEvents } from '../project-notice.events';
 
 const SUBMIT_GOAL = {
   name: 'submitGoal',
@@ -39,7 +40,7 @@ const SUBMIT_GOAL = {
     ProjectErrors.CLOSED,
     ProjectErrors.GOAL_WRONG_STATE,
   ],
-  emits: [ProjectEvents.goalSubmitted],
+  emits: [ProjectEvents.goalSubmitted, ProjectNoticeEvents.nestedAwaits],
 } as const;
 
 export const SubmitGoalUcDef = UseCaseDef.define({

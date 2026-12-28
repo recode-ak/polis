@@ -29,6 +29,8 @@ export {
   ExternalImportGoalUcDef as ImportGoalUcDef,
   ExternalListAppTasksUcDef as ListAppTasksUcDef,
   ExternalListAuthoredTasksUcDef as ListAuthoredTasksUcDef,
+  ExternalListAwaitingGoalsUcDef as ListAwaitingGoalsUcDef,
+  ExternalListNestedGoalsUcDef as ListNestedGoalsUcDef,
   ExternalListPersonTasksUcDef as ListPersonTasksUcDef,
   ExternalListProjectsUcDef as ListProjectsUcDef,
   ExternalListTasksUcDef as ListTasksUcDef,

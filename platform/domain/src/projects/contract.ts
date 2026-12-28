@@ -89,8 +89,18 @@ export {
   ExternalImportGoalUcDef,
   ImportGoalUcDef,
 } from './project/uc/import-goal.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: вложенные цели полиса, что ждут приёмки или доделки. */
+export {
+  ExternalListAwaitingGoalsUcDef,
+  ListAwaitingGoalsUcDef,
+} from './project/uc/list-awaiting-goals.uc';
 /** Кто: «Отчётность». Зачем: какими делами управляет полис и как зовут их стадии. */
 export { ListDealsUcDef } from './project/uc/list-deals.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: вложенные цели внутри цели или полиса. */
+export {
+  ExternalListNestedGoalsUcDef,
+  ListNestedGoalsUcDef,
+} from './project/uc/list-nested-goals.uc';
 export { ListOpenProjectsUcDef } from './project/uc/list-open-projects.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: проекты компании. */
 export {

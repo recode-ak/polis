@@ -106,7 +106,7 @@ type Row = {
   readonly state: string;
   readonly nested?: { readonly goalId: string; readonly order: number };
 };
-/** Строки дел на диске: чтения вложенных — следующая фаза. */
+/** Строки дел на диске: порядок и место, как они записаны. */
 const rows = async (): Promise<readonly Row[]> =>
   Bun.file(dir().file('projects.project.json')).json();
 const rowOf = async (projectId: string) =>
@@ -390,5 +390,104 @@ describe('остановка дерева на диске', () => {
     expect(await diskOf('events.json')).toBe(before);
     // Дела читаются и дальше: у внешней чужих следов нет.
     await act('projects.getProject', { projectId: site });
+  });
+});
+
+type Seen = {
+  readonly projectId: string;
+  readonly name: string;
+  readonly step: string;
+  readonly acceptors: readonly { readonly personId: string }[];
+  readonly [field: string]: unknown;
+};
+const nested = (input: object = { polisId: company }) =>
+  act<readonly Seen[]>('projects.listNestedGoals', input, OLEG);
+const awaiting = () =>
+  act<readonly Seen[]>(
+    'projects.listAwaitingGoals',
+    { polisId: company },
+    OLEG,
+  );
+const cardOf = (projectId: string) =>
+  act<{ readonly nested?: Seen; readonly goals?: object }>(
+    'projects.getProject',
+    { projectId },
+    OLEG,
+  );
+
+describe('чтения вложенных: приложение целиком', () => {
+  it('В9, В15: сдана на третьем уровне, возвращена — видна в ждущих и по id', async () => {
+    const { search, deep } = await seedTree();
+    expect(await awaiting()).toEqual([]);
+    await start(deep);
+    await submit(deep);
+    const within = [
+      { projectId: site, name: 'Сайт' },
+      { projectId: search, name: 'Поиск' },
+    ];
+    expect(await awaiting()).toMatchObject([
+      { projectId: deep, step: 'submitted', within, customer: 'Клиника' },
+    ]);
+    const back = { projectId: deep, words: 'Нет цен', basis: 'own' };
+    await act('projects.returnGoal', back, VERA);
+    const [seen] = await awaiting();
+    const vera = { personId: VERA, name: 'Вера' };
+    expect(seen).toMatchObject({
+      ...{ step: 'started', within, acceptors: [vera] },
+      submission: { by: vera, at: T0 },
+      returned: { by: vera, at: T0, words: { text: 'Нет цен' }, times: 1 },
+    });
+    expect((await cardOf(deep)).nested).toEqual(seen as Seen);
+    expectOk(await stop(deep));
+    expect(await awaiting()).toEqual([]);
+  });
+
+  it('В26: по полису — все; у внешней — счёт, у верхней без вложенных его нет', async () => {
+    const { menu, cart, search, deep } = await seedTree();
+    const shop = await create('Магазин');
+    await add(shop, 'Меню');
+    const all = await nested();
+    expect(all).toHaveLength(5);
+    expect(all.map(({ projectId }) => projectId)).toEqual(
+      expect.arrayContaining([menu, cart, search, deep]),
+    );
+    expect((await nested({ goalId: site })).map(({ name }) => name)).toEqual([
+      ...['Меню', 'Каталог', 'Поиск'],
+    ]);
+    expect((await cardOf(site)).goals).toEqual({
+      ...{ accepted: 1, done: 0, submitted: 0, started: 1 },
+      ...{ total: 3, stopped: 0 },
+    });
+    expect((await cardOf(deep)).goals).toBeUndefined();
+  });
+
+  it('В18: сменили у внешней — acceptors внутри новые', async () => {
+    const menu = await add(site, 'Меню');
+    const who = async () => {
+      const [row] = await nested({ goalId: site });
+      return row?.acceptors.map(({ personId }) => personId);
+    };
+    expect(await who()).toEqual([VERA]);
+    const manager = { projectId: site, managerId: OLEG, reason };
+    await act('projects.assignManager', manager);
+    expect(await who()).toEqual([OLEG]);
+    const acceptor = { projectId: site, acceptorId: MARAT, reason };
+    await act('projects.assignAcceptor', acceptor);
+    expect(await who()).toEqual([MARAT]);
+    const own = { projectId: menu, acceptorId: LEADER, reason };
+    await act('projects.assignAcceptor', own);
+    expect(await who()).toEqual([LEADER]);
+  });
+
+  it('открытая вложенная — своей строкой в listOpenProjects', async () => {
+    await seedTree();
+    const open = await act<readonly { readonly address: string }[]>(
+      'projects.listOpenProjects',
+      {},
+    );
+    expect(open.map(({ address }) => address).toSorted()).toEqual([
+      ...['u7-dev/Сайт', 'u7-dev/Сайт/Меню'],
+      ...['u7-dev/Сайт/Поиск', 'u7-dev/Сайт/Поиск/Фильтры'],
+    ]);
   });
 });

@@ -1,5 +1,6 @@
 import { GetPolisUcDef } from '@polis/domain/polis/contract';
 import {
+  GoalTree,
   ListProjectsUcDef,
   type ProjectAr,
   type ProjectsModuleDef,
@@ -15,6 +16,7 @@ import { listedProjects, peopleOf } from '../project-view';
 type Input = ParsedInputOf<typeof ListProjectsUcDef>;
 type Loaded = {
   readonly projects: readonly ReturnType<ProjectAr['summary']>[];
+  readonly tree: GoalTree;
 };
 type Fetched = {
   readonly managers: ProjectManagers;
@@ -36,17 +38,30 @@ export class ListProjectsUc extends UseCaseFromDef<
     const here = await this.resolve.projectRepo.findByPolis(polisId);
     // Вложенную называет её внешняя: прежний клиент показал бы её отдельным делом.
     const all = here.filter(({ goalId }) => goalId === undefined);
-    const projects = personId ? await this.goalsOf(personId, all) : all;
-    return ok({ projects: projects.map((project) => project.summary()) });
+    const tree = new GoalTree(here);
+    const projects = personId ? await this.goalsOf(personId, all, tree) : all;
+    return ok({ projects: projects.map((project) => project.summary()), tree });
   }
 
-  /** Те из них, где есть работа этого человека, и закрытая. */
-  private async goalsOf(personId: string, all: readonly ProjectAr[]) {
-    const goalIds = new Set(all.map(({ uuid }) => uuid));
+  /** Те из них, где есть работа этого человека, и закрытая: в самой или глубже. */
+  private async goalsOf(
+    personId: string,
+    all: readonly ProjectAr[],
+    tree: GoalTree,
+  ) {
+    const inside = new Map(
+      all.map(({ uuid }) => {
+        const below = tree.below(uuid).map((goal) => goal.uuid);
+        return [uuid, [uuid, ...below]] as const;
+      }),
+    );
+    const goalIds = new Set([...inside.values()].flat());
     const tasks = await this.resolve.taskRepo.findByGoals(goalIds);
     const work = tasks.filter((task) => task.isWorkOf(personId));
     const own = new Set(work.map(({ goalId }) => goalId));
-    return all.filter(({ uuid }) => own.has(uuid));
+    return all.filter(({ uuid }) =>
+      inside.get(uuid)?.some((goalId) => own.has(goalId)),
+    );
   }
 
   protected override async fetch(
@@ -70,8 +85,8 @@ export class ListProjectsUc extends UseCaseFromDef<
 
   protected async execute(
     _input: Input,
-    { projects, managers, names }: Loaded & Fetched,
+    { projects, tree, managers, names }: Loaded & Fetched,
   ) {
-    return ok(listedProjects(projects, managers, names));
+    return ok(listedProjects(projects, managers, names, tree));
   }
 }

@@ -56,6 +56,25 @@ describe('GoalTree: что берут у внешних', () => {
     expect(new GoalTree([own, middle]).acceptorOf(middle)).toBeUndefined();
   });
 
+  it('у какой цели назван: у самой, нет — у прямой внешней; выше — не её', () => {
+    const { top, middle, deep, tree } = three();
+    name(top, LEADER);
+    expect(tree.namedOf(deep)).toBeUndefined();
+    name(middle, MARAT);
+    const above = { personId: MARAT, projectId: middle.uuid };
+    expect(tree.namedOf(deep)).toEqual(above);
+    name(deep, VERA);
+    const own = { personId: VERA, projectId: deep.uuid };
+    expect(tree.namedOf(deep)).toEqual(own);
+  });
+
+  it('внешние — сверху вниз; у верхней их нет', () => {
+    const { top, middle, deep, tree } = three();
+    expect(names(tree.outside(deep))).toEqual(['Сайт', 'Каталог']);
+    expect(names(tree.outside(middle))).toEqual(['Сайт']);
+    expect(tree.outside(top)).toEqual([]);
+  });
+
   it('заказчик — верхней цели; у неё нет — нет ни у кого', () => {
     const { top, deep, tree } = threeLevels();
     expect(tree.customerOf(deep)).toBe('Клиника');

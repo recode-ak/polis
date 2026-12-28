@@ -44,12 +44,12 @@ export class SubmitGoalUc extends UseCaseFromDef<
 
   protected async execute(
     { projectId: _, ...said }: Input,
-    { project }: ProjectAccess,
+    { project, sender }: ProjectAccess,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
     const by = this.subject(caller).uuid;
-    const res = project.submitGoal(said, by, this.now());
+    const res = project.submitGoal(said, by, this.now(), sender.ownerApp);
     if (!res.ok) return res;
     uow.register(project, this.resolve.projectRepo);
     return ok({});

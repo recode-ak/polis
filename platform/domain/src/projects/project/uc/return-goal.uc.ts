@@ -18,6 +18,7 @@ import {
   SAID_BY_ALONE,
   StageInputFields,
 } from '../project.state';
+import { ProjectNoticeEvents } from '../project-notice.events';
 
 const RETURN_GOAL = {
   name: 'returnGoal',
@@ -50,7 +51,7 @@ const RETURN_GOAL = {
     ProjectErrors.ACCEPTOR_DECIDES,
     ProjectErrors.CUSTOMER_ABSENT,
   ],
-  emits: [ProjectEvents.goalReturned],
+  emits: [ProjectEvents.goalReturned, ProjectNoticeEvents.nestedBack],
 } as const;
 
 export const ReturnGoalUcDef = UseCaseDef.define({

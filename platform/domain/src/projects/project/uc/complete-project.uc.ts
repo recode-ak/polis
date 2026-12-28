@@ -53,7 +53,11 @@ const COMPLETE_PROJECT = {
     ProjectErrors.CLOSED,
     ProjectErrors.STAGES_NOT_ACCEPTED,
   ],
-  emits: [ProjectEvents.completed, ProjectNoticeEvents.closed],
+  emits: [
+    ProjectEvents.completed,
+    ProjectNoticeEvents.closed,
+    ProjectNoticeEvents.nestedClosed,
+  ],
 } as const;
 
 export const CompleteProjectUcDef = UseCaseDef.define({

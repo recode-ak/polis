@@ -10,6 +10,12 @@ export type GoalAcceptor = {
   readonly isNamed: boolean;
 };
 
+/** Кто назван принимающим и у какой цели. */
+export type NamedAcceptor = {
+  readonly personId: string;
+  readonly projectId: string;
+};
+
 /** Сколько прямых вложенных на каком ходу; `total` — без остановленных. */
 export type GoalCount = {
   readonly accepted: number;
@@ -40,14 +46,22 @@ export class GoalTree {
   /**
    * Кто принимает: названный у самой цели, нет — у прямой внешней, нет — её
    * руководитель; выше не смотрят. Нет и его — любой организатор. Решение 280,
-   * порядок задан только здесь.
+   * порядок задан только здесь и в `namedOf`.
    */
   acceptorOf(goal: Goal): GoalAcceptor | undefined {
-    const outer = this.outerOf(goal);
-    const named = goal.acceptorId ?? outer?.acceptorId;
-    if (named !== undefined) return { personId: named, isNamed: true };
-    const personId = outer?.managerId;
+    const named = this.namedOf(goal);
+    if (named) return { personId: named.personId, isNamed: true };
+    const personId = this.outerOf(goal)?.managerId;
     return personId === undefined ? undefined : { personId, isNamed: false };
+  }
+
+  /** Кого назвали принимать эту цель: у неё самой или у прямой внешней. */
+  namedOf(goal: Goal): NamedAcceptor | undefined {
+    for (const one of [goal, this.outerOf(goal)]) {
+      if (!one?.acceptorId) continue;
+      return { personId: one.acceptorId, projectId: one.uuid };
+    }
+    return undefined;
   }
 
   /**
@@ -55,14 +69,18 @@ export class GoalTree {
    * когда не назван никто. Руководитель внешней не назван, ему можно.
    */
   decidersOf(goal: Goal): Deciders {
-    const acceptor = this.acceptorOf(goal);
-    const acceptorId = acceptor?.isNamed ? acceptor.personId : undefined;
+    const acceptorId = this.namedOf(goal)?.personId;
     return { acceptorId, customer: this.customerOf(goal) };
   }
 
   /** Заказчик один на всё дерево — у верхней цели. */
   customerOf(goal: Goal): string | undefined {
     return this.upFrom(goal).at(-1)?.customer;
+  }
+
+  /** Внешние над целью, сверху вниз; у верхней их нет. */
+  outside(goal: Goal): readonly Goal[] {
+    return this.upFrom(goal).slice(1).toReversed();
   }
 
   /** Прямые вложенные по порядку, и закрытые. */

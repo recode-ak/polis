@@ -54,7 +54,7 @@ export type AcceptanceAccess = ProjectAccess & {
  * Дело и все дела вокруг — одним чтением: меняют те же экземпляры, что видит
  * дерево, и `saveAll` не получит одно дело дважды.
  */
-async function placedAround(repo: ProjectRepo, projectId: string) {
+export async function placedAround(repo: ProjectRepo, projectId: string) {
   const found = await repo.findById(projectId);
   if (!found) return ProjectErrors.NOT_FOUND.err({ projectId });
   const placed = await repo.findByPolis(found.polisId);

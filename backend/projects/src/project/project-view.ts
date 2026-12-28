@@ -1,4 +1,4 @@
-import type { ProjectAr } from '@polis/domain/projects';
+import type { GoalTree, ProjectAr } from '@polis/domain/projects';
 import type { PeopleNames } from '@polis/kernel';
 import type { ProjectManagers } from './project-manager';
 
@@ -14,6 +14,18 @@ export const peopleOf = (rows: readonly Row[]): string[] =>
     ])
     .filter((id) => id !== undefined);
 
+/** По дню заведения: в хранилище записанное уходит в конец. */
+export const byAge = (
+  a: Pick<ProjectAr, 'createdAt'>,
+  b: Pick<ProjectAr, 'createdAt'>,
+): number => a.createdAt - b.createdAt;
+
+/** Сдача, возврат, приёмка: автор — по имени. */
+export const signed = <T extends { readonly by: string }>(
+  record: T | undefined,
+  names: PeopleNames,
+) => record && { ...record, by: names.person(record.by) };
+
 /** Чем кончилось дело; закрыло приложение — человека нет. */
 export const shownClosing = (closed: Row['closed'], names: PeopleNames) =>
   closed && {
@@ -26,6 +38,7 @@ export const listedProjects = (
   rows: readonly Row[],
   managers: ProjectManagers,
   names: PeopleNames,
+  tree: GoalTree,
 ) =>
   rows
     .toSorted((a, b) => a.since - b.since)
@@ -34,4 +47,5 @@ export const listedProjects = (
       ...managers.of({ managerId, ownPolisId: summary.ownPolisId }),
       acceptor: acceptorId ? names.person(acceptorId) : undefined,
       closed: shownClosing(closed, names),
+      goals: tree.count(summary.projectId),
     }));

@@ -24,6 +24,13 @@ export class Company {
     );
   }
 
+  /** Все, кто ведёт компанию. */
+  organizerIds(): readonly string[] {
+    return this.people.members
+      .filter(({ organizerSince }) => organizerSince !== undefined)
+      .map(({ person }) => person.personId);
+  }
+
   hasMember(personId: string): boolean {
     return this.people.members.some(
       ({ person }) => person.personId === personId,
@@ -60,6 +67,23 @@ export class Acceptors {
       this.company.isOrganizedBy(personId) ||
       isParticipant(this.participants, personId)
     );
+  }
+
+  /**
+   * Кто вправе принять сейчас; решающий ушёл — никто. Названный — организатор
+   * или участник, руководителю внешней цели хватает и членства. Не решает никто
+   * отдельный — любой организатор.
+   */
+  deciding(acceptor?: {
+    readonly personId: string;
+    readonly isNamed: boolean;
+  }): readonly string[] {
+    if (!acceptor) return this.company.organizerIds();
+    const { personId, isNamed } = acceptor;
+    const isHere = isNamed
+      ? this.includes(personId)
+      : this.company.hasMember(personId);
+    return isHere ? [personId] : [];
   }
 }
 

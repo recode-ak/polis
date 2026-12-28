@@ -10,14 +10,14 @@
 
 ## Связи
 
-- ← Работает с агрегатом: [Принять вложенную цель](acceptGoal.md), [Принять стадию](acceptStage.md), [Завести цель внутри цели](addGoal.md), [Добавить стадию](addStage.md), [Назвать, сменить или снять принимающего](assignAcceptor.md), [Сменить руководителя цели](assignManager.md), [Отменить проект](cancelProject.md), [Сменить вид полиса](changePolisKind.md), [Изменить проект](changeProject.md), [Изменить стадию](changeStage.md), [Закрыть проект выполненным](completeProject.md), [Исправить свои слова](correctWords.md), [Завести проект](createProject.md), [«Текущие» полиса](getCurrent.md), [Проект](getProject.md), [Дать цели свой полис](giveOwnPolis.md), [Перенести прошлую цель](importGoal.md), [Дела под управлением](listDeals.md), [Открытые проекты](listOpenProjects.md), [Проекты компании](listProjects.md), [Переместить цель](moveProject.md), [Перенести срок стадии](moveStageDue.md), [Убрать стадию](removeStage.md), [Вернуть вложенную цель](returnGoal.md), [Вернуть стадию](returnStage.md), [Разделить стадию](splitStage.md), [Начать вложенную цель](startGoal.md), [Начать стадию](startStage.md), [Остановить проект](stopProject.md), [Сдать вложенную цель](submitGoal.md), [Сдать стадию](submitStage.md), [Передать цель](transferProject.md)
+- ← Работает с агрегатом: [Принять вложенную цель](acceptGoal.md), [Принять стадию](acceptStage.md), [Завести цель внутри цели](addGoal.md), [Добавить стадию](addStage.md), [Назвать, сменить или снять принимающего](assignAcceptor.md), [Сменить руководителя цели](assignManager.md), [Отменить проект](cancelProject.md), [Сменить вид полиса](changePolisKind.md), [Изменить проект](changeProject.md), [Изменить стадию](changeStage.md), [Закрыть проект выполненным](completeProject.md), [Исправить свои слова](correctWords.md), [Завести проект](createProject.md), [«Текущие» полиса](getCurrent.md), [Проект](getProject.md), [Дать цели свой полис](giveOwnPolis.md), [Перенести прошлую цель](importGoal.md), [Вложенные цели, что ждут людей](listAwaitingGoals.md), [Дела под управлением](listDeals.md), [Вложенные цели](listNestedGoals.md), [Открытые проекты](listOpenProjects.md), [Проекты компании](listProjects.md), [Переместить цель](moveProject.md), [Перенести срок стадии](moveStageDue.md), [Убрать стадию](removeStage.md), [Вернуть вложенную цель](returnGoal.md), [Вернуть стадию](returnStage.md), [Разделить стадию](splitStage.md), [Начать вложенную цель](startGoal.md), [Начать стадию](startStage.md), [Остановить проект](stopProject.md), [Сдать вложенную цель](submitGoal.md), [Сдать стадию](submitStage.md), [Передать цель](transferProject.md)
 
 ## Состав
 
 | Вид | Узлов |
 |---|---|
 | Доменное правило | 28 |
-| [Событие](events.md) | 25 |
+| [Событие](events.md) | 28 |
 | [Ошибка](errors.md) | 26 |
 
 ## Доменное правило

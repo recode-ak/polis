@@ -12,7 +12,7 @@
 
 - → Вызывает UC: [Полис](../polis/getPolis.md)
 - → Проверяет правило: [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner), [Цель вложенная](project.md#goalNested), [Внутри дела всё закрыто](project.md#insideClosed)
-- → Публикует: [Вложенная цель сдана](events.md#project/goalSubmitted)
+- → Публикует: [Вложенная цель сдана](events.md#project/goalSubmitted), [Вложенная цель ждёт приёмки](events.md#project/nestedAwaits)
 - → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [Вложенная цель не в том состоянии](errors.md#project/PROJECT_GOAL_WRONG_STATE), [Внутри дела ещё открыто](errors.md#project/PROJECT_INSIDE_OPEN), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Цель верхняя](errors.md#project/PROJECT_NOT_NESTED)
 - → Работает с агрегатом: [Проект](project.md)
 

@@ -44,7 +44,11 @@ const STOP_PROJECT = {
     ProjectErrors.INSIDE_OPEN,
     ProjectErrors.CLOSED,
   ],
-  emits: [ProjectEvents.stopped, ProjectNoticeEvents.closed],
+  emits: [
+    ProjectEvents.stopped,
+    ProjectNoticeEvents.closed,
+    ProjectNoticeEvents.nestedClosed,
+  ],
 } as const;
 
 export const StopProjectUcDef = UseCaseDef.define({

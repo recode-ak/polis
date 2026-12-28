@@ -12,7 +12,7 @@
 
 - → Вызывает UC: [Закрыть полис вслед за проектом](../polis/closePolis.md), [Участники полиса](../polis/getParticipants.md), [Полис](../polis/getPolis.md)
 - → Проверяет правило: [День события называет хозяин](../polis/polis.md#polisOwnerNamed), [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner), [Внутри дела всё закрыто](project.md#insideClosed), [Вложенную люди принимают](project.md#onlyAccepted)
-- → Публикует: [Проект закрыт](events.md#project/closed), [Проект выполнен](events.md#project/completed)
+- → Публикует: [Проект закрыт](events.md#project/closed), [Проект выполнен](events.md#project/completed), [Вложенная цель закрыта](events.md#project/nestedClosed)
 - → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Хозяин полиса не назван](../polis/errors.md#polis/POLIS_OWNER_APP_ABSENT), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [Цель вложенная](errors.md#project/PROJECT_INSIDE_GOAL), [Внутри дела ещё открыто](errors.md#project/PROJECT_INSIDE_OPEN), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Выполненным не закрыть: принято не всё или не сказано, что приняли](errors.md#project/PROJECT_STAGES_NOT_ACCEPTED)
 - → Работает с агрегатом: [Проект](project.md)
 

@@ -64,7 +64,15 @@ import {
   ExternalImportGoalUcDef,
   ImportGoalUcDef,
 } from './project/uc/import-goal.uc';
+import {
+  ExternalListAwaitingGoalsUcDef,
+  ListAwaitingGoalsUcDef,
+} from './project/uc/list-awaiting-goals.uc';
 import { ListDealsUcDef } from './project/uc/list-deals.uc';
+import {
+  ExternalListNestedGoalsUcDef,
+  ListNestedGoalsUcDef,
+} from './project/uc/list-nested-goals.uc';
 import { ListOpenProjectsUcDef } from './project/uc/list-open-projects.uc';
 import {
   ExternalListProjectsUcDef,
@@ -254,6 +262,8 @@ export const ProjectsModuleDef = ModuleDef.define({
     SubmitGoalUcDef,
     AcceptGoalUcDef,
     ReturnGoalUcDef,
+    ListNestedGoalsUcDef,
+    ListAwaitingGoalsUcDef,
     // gen:defs:useCases
   ],
   reactions: [
@@ -325,6 +335,8 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
     ExternalSubmitGoalUcDef,
     ExternalAcceptGoalUcDef,
     ExternalReturnGoalUcDef,
+    ExternalListNestedGoalsUcDef,
+    ExternalListAwaitingGoalsUcDef,
   ],
   reactions: [],
   jobs: [],

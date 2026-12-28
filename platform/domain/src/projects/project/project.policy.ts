@@ -72,13 +72,10 @@ const acceptorHere = Rule.of({
     'Принимать некому: принимающий больше не организатор и не участник полиса, который управляет делом, а руководитель внешней цели, если принимает он, — не член. Организатор этого полиса может назвать другого или снять названного, с причиной; кто назван, сказано в деле — поле acceptor, а у вложенной цели без него — в деле её внешней.',
   check: (
     _: { readonly uuid: string },
-    { company, project, acceptors, tree }: AcceptanceCtx,
+    { project, acceptors, tree }: AcceptanceCtx,
   ) => {
     const acceptor = tree.acceptorOf(project);
-    if (!acceptor) return true;
-    const { personId, isNamed } = acceptor;
-    // Руководителем бывает и простой член: от названного требуют больше.
-    return isNamed ? acceptors.includes(personId) : company.hasMember(personId);
+    return !acceptor || acceptors.deciding(acceptor).length > 0;
   },
 });
 

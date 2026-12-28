@@ -3,7 +3,7 @@ import { ComparedName } from '@polis/kernel';
 /** Каталог на машине человека и проект, который ему назвали. */
 type NamedDir = { readonly dir: string; readonly project: string };
 
-/** Открытый проект и как его называют: «компания/проект». */
+/** Открытый проект и как его называют: «компания/проект», вложенную цель — «компания/проект/цель». */
 type OpenProject = { readonly projectId: string; readonly address: string };
 
 /** Место всей чужой работы: где она шла, polis не знает и не хранит. */
@@ -47,15 +47,32 @@ export class ProjectDirs {
     return this.open.find(({ projectId }) => projectId === place)?.projectId;
   }
 
-  /** Открытый проект с этим именем. */
+  /**
+   * Открытый проект с этим именем. Вложенной цели с таким нет — закрыли или
+   * ошиблись — её внешняя: работа и слова не пропадают.
+   */
   projectNamed(name: string): string | undefined {
-    const wanted = new ComparedName(name);
-    return this.open.find(({ address }) => wanted.isSame(address))?.projectId;
+    const found = this.exactly(name);
+    if (found) return found;
+    const parts = name.split('/');
+    return parts.length > 2
+      ? this.projectNamed(parts.slice(0, -1).join('/'))
+      : undefined;
   }
 
-  /** Имена каталогов, которых среди открытых проектов нет. */
+  /** Имена каталогов, которых среди открытых проектов нет: их пора поправить. */
   unknown(): readonly string[] {
     const names = new Set(this.dirs.map(({ project }) => project));
-    return [...names].filter((name) => this.projectNamed(name) === undefined);
+    return [...names].filter((name) => !this.isKnown(name));
+  }
+
+  /** Есть ли открытый проект ровно с этим именем. */
+  isKnown(name: string): boolean {
+    return this.exactly(name) !== undefined;
+  }
+
+  private exactly(name: string): string | undefined {
+    const wanted = new ComparedName(name);
+    return this.open.find(({ address }) => wanted.isSame(address))?.projectId;
   }
 }

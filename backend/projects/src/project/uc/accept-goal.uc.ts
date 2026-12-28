@@ -52,7 +52,7 @@ export class AcceptGoalUc extends UseCaseFromDef<
 
   protected async execute(
     { projectId: _, ...said }: Input,
-    { project, tree }: AcceptanceAccess,
+    { project, tree, sender }: AcceptanceAccess,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
@@ -62,6 +62,7 @@ export class AcceptGoalUc extends UseCaseFromDef<
       tree.decidersOf(project),
       by,
       this.now(),
+      sender.ownerApp,
     );
     if (!res.ok) return res;
     uow.register(project, this.resolve.projectRepo);

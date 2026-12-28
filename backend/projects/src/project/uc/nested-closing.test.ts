@@ -295,7 +295,12 @@ describe('В16: приложение-хозяин без человека', () =
       { kind: 'completed', app: APP },
       { kind: 'stopped', app: APP },
     ]);
-    expect(stand.told()).toEqual([]);
+    const closed = { kind: 'nestedClosed', app: APP, goalId: OUTER };
+    expect(stand.told()).toMatchObject([
+      { ...closed, projectId: GOALS.next, outcome: 'completed' },
+      { ...closed, projectId: GOALS.submitted, outcome: 'completed' },
+      { ...closed, projectId: GOALS.started, outcome: 'stopped' },
+    ]);
   });
 
   it('начать, сдать, принять, вернуть, отменить — ACCESS_DENIED; чужому — всё', async () => {

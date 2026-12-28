@@ -18,6 +18,7 @@ import {
   SAID_BY_ALONE,
   StageInputFields,
 } from '../project.state';
+import { ProjectNoticeEvents } from '../project-notice.events';
 
 const ACCEPT_GOAL = {
   name: 'acceptGoal',
@@ -55,7 +56,7 @@ const ACCEPT_GOAL = {
     ProjectErrors.ACCEPTOR_DECIDES,
     ProjectErrors.CUSTOMER_ABSENT,
   ],
-  emits: [ProjectEvents.completed],
+  emits: [ProjectEvents.completed, ProjectNoticeEvents.nestedClosed],
 } as const;
 
 export const AcceptGoalUcDef = UseCaseDef.define({

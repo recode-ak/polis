@@ -81,14 +81,15 @@ describe('Цель с вложенными: выполнена', () => {
     expect(top.snapshot().closed).not.toHaveProperty('words');
   });
 
-  it('вложенную выполнило приложение — прямо из next; прежней вести нет', () => {
+  it('вложенную выполнило приложение — прямо из next, без приёмки', () => {
     const { middle } = threeLevels();
     said(middle);
     expectOk(middle.complete(APP, T1, 'Проект сдан', undefined, 'open-school'));
     expect(middle.step).toBe('done');
     expect(middle.snapshot().nested).not.toHaveProperty('acceptance');
-    const records = said(middle);
-    expect(records).toMatchObject([{ kind: 'completed', app: 'open-school' }]);
+    expect(said(middle)[0]).toMatchObject({
+      ...{ kind: 'completed', app: 'open-school' },
+    });
   });
 
   it('вестей прежнего вида о вложенной нет: ни закрытия, ни принимающего', () => {
@@ -98,7 +99,7 @@ describe('Цель с вложенными: выполнена', () => {
     expectOk(middle.assignAcceptor(named, LEADER, T1, 'u7-dev'));
     expectOk(middle.stop('так', LEADER, T2, undefined, 'u7-dev'));
     const kinds = said(middle).map(({ kind }) => kind);
-    expect(kinds).toEqual(['acceptorAssigned', 'stopped']);
+    expect(kinds).toEqual(['acceptorAssigned', 'stopped', 'nestedClosed']);
   });
 });
 

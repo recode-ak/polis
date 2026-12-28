@@ -7,6 +7,16 @@ const about = {
   projectId: F.uuid('проекта'),
   polisId: F.uuid('полиса, который управляет проектом'),
 };
+const aboutNested = {
+  ...about,
+  goalId: F.uuid('внешней цели, внутри которой стоит эта'),
+};
+const outcome = v.pipe(
+  v.string(),
+  v.description(
+    'Чем кончился: completed — выполнен, stopped — остановлен, cancelled — отменён, became — его полис сменил вид и работает дальше; могут появиться новые',
+  ),
+);
 const aboutStage = v.object({ ...about, stage: StageFields.stage });
 
 /** Кому весть и о чём её переспросить: одно у всех вестей о проекте. */
@@ -38,21 +48,13 @@ export const ProjectNoticeEvents = EventDef.define('projects.project', {
   },
   closed: {
     label: 'Проект закрыт',
-    description: `Проект или цель закрыты любым исходом. Закрыли с днём, когда это случилось на деле, — вести нет: переносят прошлое. ${HOME}`,
+    description: `Проект или верхняя цель закрыты любым исходом; о вложенной — nestedClosed. Закрыли с днём, когда это случилось на деле, — вести нет: переносят прошлое. ${HOME}`,
     exposed: true,
-    payload: v.object({
-      ...about,
-      outcome: v.pipe(
-        v.string(),
-        v.description(
-          'Чем кончился: completed — выполнен, stopped — остановлен, cancelled — отменён, became — его полис сменил вид и работает дальше; могут появиться новые',
-        ),
-      ),
-    }),
+    payload: v.object({ ...about, outcome }),
   },
   acceptorChanged: {
     label: 'Сменился принимающий',
-    description: `Принимающего назвали, сменили или сняли, в том числе попутно: проект передали или цель получила свой полис, а в нём такого нет. ${HOME}`,
+    description: `Принимающего назвали, сменили или сняли, в том числе попутно: проект передали или цель получила свой полис, а в нём такого нет. О вложенной цели такой вести нет, а о верхней — повод перечитать, кто вправе принять внутри: acceptors в listNestedGoals. ${HOME}`,
     exposed: true,
     payload: v.object({
       ...about,
@@ -61,5 +63,23 @@ export const ProjectNoticeEvents = EventDef.define('projects.project', {
         v.description('Кто принимает теперь; нет — любой организатор'),
       ),
     }),
+  },
+  nestedAwaits: {
+    label: 'Вложенная цель ждёт приёмки',
+    description: `Вложенную цель сдали. ${HOME}`,
+    exposed: true,
+    payload: v.object(aboutNested),
+  },
+  nestedBack: {
+    label: 'Вложенную цель вернули',
+    description: `Сдачу не приняли, вложенная снова в работе. ${HOME}`,
+    exposed: true,
+    payload: v.object(aboutNested),
+  },
+  nestedClosed: {
+    label: 'Вложенная цель закрыта',
+    description: `Вложенная закрыта любым исходом; приняли её люди или выполнило приложение, говорит step. Остановили вместе с внешней или закрыли с днём, когда это случилось на деле, — вести нет. ${HOME}`,
+    exposed: true,
+    payload: v.object({ ...aboutNested, outcome }),
   },
 });
