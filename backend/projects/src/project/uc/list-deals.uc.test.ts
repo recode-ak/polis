@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
+import { ListDealsUcDef } from '@polis/domain/projects';
 import { type Caller, type Identified, SystemCaller } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
+import * as v from 'valibot';
 import { ListDealsUc } from './list-deals.uc';
 import {
   as,
@@ -92,6 +94,14 @@ describe('ListDealsUc', () => {
     stand.seedOther({}, (p) => p.stop('передумали', LEADER, T0));
     stand.seedOther({ uuid: testUuid('alien'), polisId: NEXT });
     expect(await ids({ polisId: POLIS })).toEqual([OTHER]);
+  });
+
+  it('goalId в договоре необязательный: у верхней цели его нет', async () => {
+    stand.seed();
+    const deals = expectOk(await ask({ polisId: POLIS }));
+    expect(deals[0]).not.toHaveProperty('goalId');
+    const nested = deals.map((deal) => ({ ...deal, goalId: OTHER }));
+    expect(v.parse(ListDealsUcDef.output, nested)).toEqual(nested);
   });
 
   it('незнакомых просто нет', async () => {
