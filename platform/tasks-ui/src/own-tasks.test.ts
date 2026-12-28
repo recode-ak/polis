@@ -4,7 +4,7 @@ import { APP, dec, errand, listed, POLIS, SCHOOL } from './tasks-ui.fixture';
 
 describe('Свои задачи приложения', () => {
   it.each([
-    ['закрытого', { closed: { at: dec(2) } }],
+    ['закрытого', { closed: { at: dec(2), basis: 'решили' } }],
     ['вложенного', { parentId: SCHOOL.polisId }],
   ])('поручения своего %s полиса видны', (_, over) => {
     const own = new OwnTasks(APP, [listed(POLIS, { ownerApp: APP, ...over })]);
