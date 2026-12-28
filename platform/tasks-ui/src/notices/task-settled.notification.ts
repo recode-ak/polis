@@ -6,7 +6,7 @@ import { NotificationDef } from 'dmg-ui';
 import * as v from 'valibot';
 import { TaskScreenDef } from '../task/task.screen';
 import { TaskFactsVo } from '../words/fact';
-import { SAMPLE_IDS, SAMPLE_TEXT } from '../words/sample';
+import { SAMPLE_IDS, SAMPLE_TEXT, SAMPLE_WORDS } from '../words/sample';
 import { SAMPLE_NOTICE } from './notice-payload.sample';
 
 /** Поручение выполнено или от него отказались — автору. */
@@ -36,7 +36,10 @@ export const TaskSettledNotificationDef = NotificationDef.define({
       data: {
         head: 'Выполнено',
         text: SAMPLE_TEXT,
-        facts: [{ label: 'Кто', text: 'Иван' }],
+        facts: [
+          { label: 'Кто', text: 'Иван' },
+          { label: 'Сделано', text: SAMPLE_WORDS },
+        ],
       },
     },
   },

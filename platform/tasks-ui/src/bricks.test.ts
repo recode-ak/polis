@@ -37,6 +37,7 @@ import {
   polis,
   refusal,
   SCHOOL,
+  said,
   type Task,
   VERA,
 } from './tasks-ui.fixture';
@@ -155,6 +156,18 @@ describe('Свои экраны из кирпичей', () => {
     await chat.press('Готово');
     expect(chat.text()).toContain('а\nВыполнена');
     expect(chat.labels()).toEqual([]);
+  });
+
+  it('выполненное поручение: что сделано — среди сведений', async () => {
+    const { look } = await opened(
+      errand('а', {
+        state: 'done',
+        closed: { at: dec(27), by: IVAN, words: said('Полито') },
+      }),
+      VERA,
+    );
+
+    expect(look().text).toEndWith('Закрыта: 27 дек., Иван\nСделано: Полито');
   });
 
   it.each(FOREIGN.slice(0, 2))('чужое поручение — такой нет', async (task) => {

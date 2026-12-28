@@ -6,16 +6,24 @@ import {
   ExternalCancelTaskUcDef,
   ExternalCompleteTaskUcDef,
   ExternalDeclineTaskUcDef,
+  ExternalEraseTaskWordsUcDef,
   ExternalGetTaskUcDef,
+  ExternalSayTaskWordsUcDef,
   ExternalTakeTaskUcDef,
   TaskErrors,
 } from '@polis/domain/projects/contract';
 import { CoreErrors, F } from 'dmg-core';
-import { ScreenDef } from 'dmg-ui';
+import { fieldSkip, ScreenDef } from 'dmg-ui';
 import * as v from 'valibot';
 import { TaskFactsVo } from '../words/fact';
-import { SAMPLE_FACTS, SAMPLE_IDS, SAMPLE_TEXT } from '../words/sample';
+import {
+  SAMPLE_FACTS,
+  SAMPLE_IDS,
+  SAMPLE_TEXT,
+  SAMPLE_WORDS,
+} from '../words/sample';
 import { LATE } from '../words/task-refusals';
+import { MAX_REASON } from '../words/task-words';
 import { LEAVE, LEFT } from '../words/texts';
 
 const flag = (about: string) => v.pipe(v.boolean(), v.description(about));
@@ -29,6 +37,15 @@ const reason = (label: string, hint = SEEN) =>
     meaning: { label, hint },
   }) as const;
 
+/** Операция берёт и длиннее; здесь — сколько карточка покажет целиком. */
+const WordsField = v.pipe(
+  ExternalSayTaskWordsUcDef.input.entries.text,
+  v.maxLength(MAX_REASON),
+);
+
+const report = (hint = 'Это твой отчёт, его увидят все') =>
+  ({ label: 'Что сделано и как проверить', hint }) as const;
+
 /** Одно поручение: что с ним и что с ним может сделать этот человек. */
 export const TaskScreenDef = ScreenDef.define({
   name: 'task',
@@ -41,10 +58,13 @@ export const TaskScreenDef = ScreenDef.define({
     state: v.pipe(v.string(), v.description('Состояние словами')),
     facts: TaskFactsVo,
     vacant: flag('Открыта, а делать некому'),
+    erased: flag('Слова о сделанном стёрты, новых нет'),
     does: flag('Человек её делает'),
     asked: flag('Человеку предложили, и он не отказался'),
     gave: flag('Человек её поставил, и она открыта'),
     last: flag('Откажется — задача закроется: больше она никому не предложена'),
+    closer: flag('Человек закрыл её выполненной'),
+    said: flag('Слова о сделанном есть'),
   }),
   actions: {
     take: {
@@ -54,8 +74,17 @@ export const TaskScreenDef = ScreenDef.define({
     },
     complete: {
       label: 'Выполнено',
-      description: 'Исполнитель закрывает задачу сделанной.',
+      description:
+        'Исполнитель закрывает задачу сделанной и, если хочет, говорит, что сделал.',
       uc: ExternalCompleteTaskUcDef,
+      fields: [
+        {
+          name: 'words',
+          meaning: report(),
+          schema: v.optional(WordsField),
+          show: [fieldSkip('Без отчёта')],
+        },
+      ],
       confirm: {
         label: 'Задача выполнена?',
         description: 'Она закроется, открыть её снова нельзя.',
@@ -80,6 +109,36 @@ export const TaskScreenDef = ScreenDef.define({
       description: 'Автор отменяет задачу и говорит почему.',
       uc: ExternalCancelTaskUcDef,
       fields: [reason('Причина отмены')],
+    },
+    sayWords: {
+      label: 'Добавить отчёт',
+      description: 'Закрывший говорит, что сделал: не сказал сразу или стёр.',
+      uc: ExternalSayTaskWordsUcDef,
+      fields: [{ name: 'text', meaning: report(), schema: WordsField }],
+    },
+    reviseWords: {
+      label: 'Исправить отчёт',
+      description: 'Закрывший говорит иначе, прежние слова остаются в polis.',
+      uc: ExternalSayTaskWordsUcDef,
+      fields: [
+        {
+          name: 'text',
+          meaning: report(
+            'Прежний текст сохранится. Попало личное — сотри отчёт',
+          ),
+          schema: WordsField,
+        },
+      ],
+    },
+    eraseWords: {
+      label: 'Стереть отчёт',
+      description: 'Закрывший убирает свои слова, и прежние тоже.',
+      uc: ExternalEraseTaskWordsUcDef,
+      confirm: {
+        label: 'Стереть отчёт?',
+        description:
+          'Текст не вернуть, останется день. Кому сообщение уже пришло, у того текст останется',
+      },
     },
     leave: LEAVE,
   },
@@ -109,6 +168,14 @@ export const TaskScreenDef = ScreenDef.define({
       label: LATE.notYours,
       description: 'Права на действие у человека больше нет.',
     },
+    notDone: {
+      label: LATE.notDone,
+      description: 'Выполненной её закрыл не человек, или она не выполнена.',
+    },
+    unavailable: {
+      label: LATE.unavailable,
+      description: 'polis не ответил на действие, у которого нет причины.',
+    },
   },
   catches: [
     TaskErrors.NOT_FOUND,
@@ -119,7 +186,10 @@ export const TaskScreenDef = ScreenDef.define({
     TaskErrors.ALREADY_DECLINED,
     PolisErrors.OWNER_APP_OTHER,
     CoreErrors.ACCESS_DENIED,
-    // С полем человек остаётся на форме, а без него ушёл бы на экран.
+    TaskErrors.NOT_DONE,
+    { error: TaskErrors.NOTHING_CHANGED, field: 'text' },
+    // С полем человек остаётся на форме. Поле у кода одно на весь экран:
+    // действия без причины возвращают на карточку, с заметкой.
     { error: CoreErrors.SERVICE_UNAVAILABLE, field: 'reason' },
   ],
   examples: {
@@ -132,10 +202,13 @@ export const TaskScreenDef = ScreenDef.define({
         state: 'В работе',
         facts: SAMPLE_FACTS,
         vacant: false,
+        erased: false,
         does: true,
         asked: false,
         gave: false,
         last: true,
+        closer: false,
+        said: false,
       },
     },
     vacant: {
@@ -147,10 +220,35 @@ export const TaskScreenDef = ScreenDef.define({
         state: 'Ждёт, кто возьмёт',
         facts: SAMPLE_FACTS,
         vacant: true,
+        erased: false,
         does: false,
         asked: false,
         gave: true,
         last: false,
+        closer: false,
+        said: false,
+      },
+    },
+    done: {
+      label: 'Выполнена',
+      description: 'Смотрит тот, кто закрыл её с отчётом.',
+      params: { taskId: SAMPLE_IDS.task },
+      data: {
+        text: SAMPLE_TEXT,
+        state: 'Выполнена',
+        facts: [
+          ...SAMPLE_FACTS,
+          { label: 'Закрыта', text: '27 дек., ты' },
+          { label: 'Сделано', text: SAMPLE_WORDS },
+        ],
+        vacant: false,
+        erased: false,
+        does: false,
+        asked: false,
+        gave: false,
+        last: true,
+        closer: true,
+        said: true,
       },
     },
   },
