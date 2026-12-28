@@ -126,7 +126,7 @@ describe('«Я поручил»', () => {
       .answer(ExternalListPolisesUcDef, down());
     const { look } = await garden.open(AuthoredTasksScreenDef.at({}));
 
-    expect(look().text).toContain('временно недоступны');
+    expect(look().text).toContain('Ответ не пришёл. Попробуй ещё раз.');
   });
 
   it('длинные слова обрезаны: восемь строк влезают в сообщение', async () => {
@@ -161,6 +161,6 @@ describe('«Я поручил»', () => {
       text: 'Я поручил\n\nПоручений пока нет.',
       labels: ['Поставить задачу', 'В начало'],
     });
-    expect(silent.look().text).toContain('временно недоступны');
+    expect(silent.look().text).toContain('Ответ не пришёл. Попробуй ещё раз.');
   });
 });

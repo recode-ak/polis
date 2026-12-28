@@ -9,7 +9,6 @@ import {
 } from 'dmg-ui';
 import { TaskScreenDef } from '../task/task.screen';
 import { TaskWords } from '../words/task-words';
-import { NoticeErrors } from './notice.errors';
 import type { TaskRefusedNotificationDef } from './task-refused.notification';
 
 type Note = typeof TaskRefusedNotificationDef;
@@ -20,7 +19,7 @@ export class TaskRefusedNotificationCode extends NotificationCode<Note> {
     place,
     read,
   }: NotificationLoadContext<Note>): Promise<
-    Result<NotificationDataOf<Note>, DomainError>
+    Result<NotificationDataOf<Note> | undefined, DomainError>
   > {
     const found = await read(ExternalGetTaskUcDef, { taskId });
     if (!found.ok) return found;
@@ -31,7 +30,7 @@ export class TaskRefusedNotificationCode extends NotificationCode<Note> {
         person.personId === personId && declinedAt !== undefined,
     );
     if (!waits || refused === undefined || personId === authorId) {
-      return NoticeErrors.OUTDATED.err();
+      return ok(undefined);
     }
     const words = new TaskWords({ ...place, personId: authorId });
     return ok({ text, who: words.person(refused.person) });

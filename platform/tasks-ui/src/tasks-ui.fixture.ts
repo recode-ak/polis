@@ -12,6 +12,7 @@ import {
   ExternalProjectsModuleDef,
 } from '@polis/domain/projects/contract';
 import {
+  type AnyUseCaseDef,
   AppDef,
   CoreErrors,
   type DomainError,
@@ -61,6 +62,9 @@ import {
   HandleTaskStoryDef,
   MyTasksScreenDef,
   TaskKindSocketDef,
+  TaskOpenedNotificationDef,
+  TaskRefusedNotificationDef,
+  TaskSettledNotificationDef,
   TasksUiModuleDef,
   tasksChatViews,
   tasksCodes,
@@ -351,6 +355,11 @@ export const GardenUiAppDef = UiAppDef.define({
     GiveTaskStoryDef,
     ViewBedStoryDef,
   ],
+  notifications: [
+    TaskOpenedNotificationDef,
+    TaskSettledNotificationDef,
+    TaskRefusedNotificationDef,
+  ],
   entries: {
     start: {
       label: 'На мне',
@@ -360,7 +369,7 @@ export const GardenUiAppDef = UiAppDef.define({
   },
 });
 
-const codeModules = (logger: MemoryLogger) => [
+export const codeModules = (logger: MemoryLogger) => [
   tasksCodes({ app: APP, logger }),
   CodeLoaders.of(GardenUiModuleDef, [
     CodeLoader.plug(WaterPlugDef, async () => new WaterPlugCode()),
@@ -404,6 +413,16 @@ export const refusal = (error: DomainError) => err(ErrorDef.serialize(error));
 /** Отказ «polis не ответил», как его отдаёт транспорт. */
 export const down = () =>
   refusal(CoreErrors.SERVICE_UNAVAILABLE.make({ service: 'projects' }));
+
+/** Ключ отправки занят: другим входом или первой попыткой, она ещё идёт. */
+export const taken = (reason: 'input' | 'in_progress') =>
+  refusal(CoreErrors.REQUEST_CONFLICT.make({ requestId: 'r-1', reason }));
+
+/** На «Итоге» вернуться к последнему полю и написать иначе. */
+export const rewrite = async (chat: GardenChat, text: string) => {
+  await chat.press('◀️ Пред.');
+  await chat.say(text);
+};
 
 /** Слова с днём, как их отдаёт polis. */
 export const said = (text: string, day = 28) => ({ text, at: dec(day) });
@@ -505,12 +524,12 @@ export class GardenChat {
       server: new UiServer({
         set: ui.set,
         dispatch: {
-          dispatch: ({ module, uc, input }) =>
+          dispatch: ({ module, uc, input, trace }) =>
             this.ucs.call({
               module: module.name,
               uc: uc.name,
               input,
-              requestId: crypto.randomUUID(),
+              requestId: trace.clientRequestId ?? crypto.randomUUID(),
             }),
         },
         context: { bus: new InProcEventBus(logger), logger },
@@ -551,6 +570,26 @@ export class GardenChat {
 
   labels(): string[] {
     return this.last().options.map(({ label }) => label);
+  }
+
+  /**
+   * polis исполнил, а ответ потерялся; повтор с тем же ключом он узнаёт и
+   * отвечает прежним «готово», а на другой вход — что ключ уже занят. Новый
+   * ключ — ответ теряется снова.
+   */
+  loseAnswer(uc: AnyUseCaseDef, run: () => void, answer: object = {}) {
+    const known = new Map<string, string>();
+    this.ucs.answer(uc, (call) => {
+      if (!('requestId' in call)) throw new Error('вызов без ключа');
+      const { requestId } = call;
+      const input = JSON.stringify(call.input);
+      const first = known.get(requestId);
+      if (first === input) return ok(answer);
+      if (first !== undefined) return taken('input');
+      known.set(requestId, input);
+      run();
+      return down();
+    });
   }
 
   private last() {

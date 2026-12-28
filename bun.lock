@@ -23,13 +23,13 @@
         "@types/bun": "latest",
         "@valibot/to-json-schema": "^1.8.0",
         "dmg-core": "git+ssh://git@github.com/recode-ak/dmg-core.git#v0.34.0",
-        "dmg-ui": "git+ssh://git@github.com/recode-ak/dmg-ui.git#v0.63.0",
+        "dmg-ui": "git+ssh://git@github.com/recode-ak/dmg-ui.git#v0.64.0",
         "typescript": "^7.0.2",
         "valibot": "^1.5.0",
       },
       "peerDependencies": {
         "dmg-core": ">=0.34.0",
-        "dmg-ui": ">=0.63.0",
+        "dmg-ui": ">=0.64.0",
         "valibot": "^1.5.0",
       },
       "optionalPeers": [
@@ -154,7 +154,7 @@
         "valibot": "^1.5.0",
       },
       "peerDependencies": {
-        "dmg-ui": ">=0.63.0",
+        "dmg-ui": ">=0.64.0",
       },
       "optionalPeers": [
         "dmg-ui",
@@ -317,7 +317,7 @@
 
     "dmg-core": ["dmg-core@git+ssh://git@github.com/recode-ak/dmg-core.git#8b331885a3d7a32051fb8156cb8c374cd6fff2ba", { "dependencies": { "@dagrejs/dagre": "3.1.5" }, "peerDependencies": { "@valibot/to-json-schema": "^1.8.0", "valibot": "^1.5.0" }, "hasInstallScript": true, "bin": { "dmg-core": "src/cli/main.ts" } }, "8b331885a3d7a32051fb8156cb8c374cd6fff2ba"],
 
-    "dmg-ui": ["dmg-ui@git+ssh://git@github.com/recode-ak/dmg-ui.git#3e437b8f9b4c8412bd4c6eaa63bf59f2f6e783e6", { "peerDependencies": { "dmg-core": ">=0.34.0 <0.35.0", "valibot": "^1.5.0" }, "hasInstallScript": true }, "3e437b8f9b4c8412bd4c6eaa63bf59f2f6e783e6"],
+    "dmg-ui": ["dmg-ui@git+ssh://git@github.com/recode-ak/dmg-ui.git#e78e982e180c8b0e0de1358b2d317f678769274c", { "peerDependencies": { "dmg-core": ">=0.34.0 <0.35.0", "valibot": "^1.5.0" }, "hasInstallScript": true }, "e78e982e180c8b0e0de1358b2d317f678769274c"],
 
     "open-users": ["open-users@git+ssh://git@github.com/recode-ak/open-users.git#1a998f36c4474f9f40aa87b5b0f59dba1be72724", { "peerDependencies": { "dmg-core": ">=0.30.0", "valibot": "^1.5.0" } }, "1a998f36c4474f9f40aa87b5b0f59dba1be72724"],
 

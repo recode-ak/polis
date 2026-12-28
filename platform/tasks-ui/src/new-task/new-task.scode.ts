@@ -18,6 +18,7 @@ import { TaskPlaces } from '../task-places';
 import type { Subject } from '../tasks-ui.types';
 import { pageOf } from '../words/page';
 import { shownIf } from '../words/shown-if';
+import { stillRunning } from '../words/task-refusals';
 import { NewTaskScreenDef } from './new-task.screen';
 
 type Screen = typeof NewTaskScreenDef;
@@ -82,6 +83,13 @@ export class NewTaskScreenCode extends ScreenCode<Screen, Subject> {
         to: TaskScreenDef.at({ taskId }),
         note: NewTaskScreenDef.notes.given.with(),
       }),
+      caught: ({ params }, error) => {
+        const { recorded, running } = NewTaskScreenDef.notes;
+        const { taskId } = params;
+        return taskId === undefined || stillRunning(error)
+          ? { to: NewTaskScreenDef.at(params), note: running.with() }
+          : { to: TaskScreenDef.at({ taskId }), note: recorded.with() };
+      },
     },
     leave: { done: () => NewTaskScreenDef.exits.left.with() },
   };

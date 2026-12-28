@@ -13,11 +13,10 @@ import { stillWaits } from '../still-waits';
 import { TaskScreenDef } from '../task/task.screen';
 import { TaskCard } from '../task-card';
 import { TaskWords } from '../words/task-words';
-import { NoticeErrors } from './notice.errors';
 import type { TaskOpenedNotificationDef } from './task-opened.notification';
 
 type Note = typeof TaskOpenedNotificationDef;
-type Loaded = Result<NotificationDataOf<Note>, DomainError>;
+type Loaded = Result<NotificationDataOf<Note> | undefined, DomainError>;
 
 export class TaskOpenedNotificationCode extends NotificationCode<Note> {
   constructor(private readonly logger: Logger) {
@@ -38,7 +37,7 @@ export class TaskOpenedNotificationCode extends NotificationCode<Note> {
         : found;
     }
     const task = found.value;
-    if (!stillWaits(task, personId)) return NoticeErrors.OUTDATED.err();
+    if (!stillWaits(task, personId)) return ok(undefined);
     const { app, text, assignee, people = [] } = task;
     if (app === undefined) {
       const words = new TaskWords({ timeZone: place.timeZone, personId });
@@ -46,7 +45,7 @@ export class TaskOpenedNotificationCode extends NotificationCode<Note> {
       return ok({ line: text, facts: words.brief(task), many });
     }
     const card = await TaskCard.of(app, plugs, this.logger);
-    if (card === undefined) return NoticeErrors.OUTDATED.err();
+    if (card === undefined) return ok(undefined);
     const bare = { facts: [], many: false };
     if (card === 'none') return ok({ line: text, ...bare });
     const { notice, title } = card.texts;

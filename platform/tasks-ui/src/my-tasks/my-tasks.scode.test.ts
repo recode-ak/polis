@@ -373,9 +373,7 @@ describe('«На мне»', () => {
     garden.kit.ucs.answer(ExternalListPersonTasksUcDef, down());
     const { look } = await garden.open(at({}));
 
-    expect(look().text).toContain(
-      'Задачи временно недоступны. Попробуй чуть позже.',
-    );
+    expect(look().text).toContain('Ответ не пришёл. Попробуй ещё раз.');
     expect(look().labels).toEqual(['Повторить', 'В начало']);
   });
 
@@ -386,7 +384,7 @@ describe('«На мне»', () => {
       .answer(ExternalListPolisesUcDef, down());
     const { look } = await garden.open(at({}));
 
-    expect(look().text).toContain('временно недоступны');
+    expect(look().text).toContain('Ответ не пришёл. Попробуй ещё раз.');
     expect(look().labels).toEqual(['Повторить', 'В начало']);
   });
 
@@ -400,7 +398,7 @@ describe('«На мне»', () => {
 
     expect(outcome.kind).toBe('stayed');
     expect(garden.kit.ucs.names()).toContain('acceptStage');
-    expect(look().text).toContain('временно недоступны');
+    expect(look().text).toContain('Ответ не пришёл. Попробуй ещё раз.');
   });
 
   it('кнопки ведут на соседние задачи и на поручение', async () => {

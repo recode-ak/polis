@@ -7,15 +7,19 @@ import {
 } from '@polis/domain/polis/contract';
 import {
   ExternalCreateTaskUcDef,
+  ExternalGetTaskUcDef,
   TaskErrors,
 } from '@polis/domain/projects/contract';
 import { CoreErrors, ok } from 'dmg-core';
 import { testUuid } from 'dmg-core/testing';
 import { NewTaskScreenDef, TaskScreenDef } from '../index';
 import {
+  APP,
   dec,
   down,
+  errand,
   Garden,
+  GardenChat,
   IVAN,
   id,
   inside,
@@ -24,10 +28,13 @@ import {
   listed,
   member,
   PETR,
+  POLIS,
   person,
   polis,
   quit,
   refusal,
+  rewrite,
+  taken,
   VERA,
 } from '../tasks-ui.fixture';
 import { NewTaskView } from './new-task.view';
@@ -313,6 +320,94 @@ describe('«Поставить задачу»', () => {
     expect(shown.view().address).toEqual(json(chosen(IVAN)));
   });
 
+  /** Id задач, которые пробовали поставить. */
+  const given = (chat: GardenChat) =>
+    chat.ucs.calls
+      .filter(({ uc }) => uc === 'createTask')
+      .map(({ input }) => (input as { taskId: string }).taskId);
+
+  /** В беседе: «Позвонить» отправлено, а ответ потерян. */
+  const lost = async () => {
+    const chat = new GardenChat(VERA);
+    const task = errand('новая', { text: 'Позвонить' });
+    chat.ucs
+      .answer(
+        ExternalListPolisesUcDef,
+        ok([polis('Бюро'), POLIS].map((one) => listed(one, { ownerApp: APP }))),
+      )
+      .answer(ExternalGetPolisUcDef, ok(polis('Бюро')))
+      .answer(ExternalGetParticipantsUcDef, ok({ participants: [] }))
+      .answer(ExternalGetTaskUcDef, ok(task));
+    chat.loseAnswer(ExternalCreateTaskUcDef, () => {}, { taskId: task.taskId });
+    await chat.open(chosen(IVAN));
+    await chat.press('Поставить');
+    await chat.say('Позвонить');
+    await chat.press('След. ▶️');
+    await chat.press('✅ Отправить');
+    return { chat, task };
+  };
+
+  it('в беседе: ответ потерян — написанное цело, «Отправить» ведёт к той же задаче', async () => {
+    const { chat, task } = await lost();
+
+    expect(chat.text()).toContain('Ответ не пришёл. Попробуй ещё раз.');
+    expect(chat.text()).toContain('Что сделать: Позвонить');
+
+    await chat.press('✅ Отправить');
+
+    expect(chat.text()).toStartWith('Задача поставлена.');
+    expect(given(chat)).toEqual([task.taskId, task.taskId]);
+  });
+
+  it('в беседе: ответ потерян, текст изменён — открыта задача, какой она записана', async () => {
+    const { chat } = await lost();
+    await chat.press('◀️ Пред.');
+    await rewrite(chat, 'Написать');
+    await chat.press('След. ▶️');
+    await chat.press('✅ Отправить');
+
+    expect(chat.text()).toStartWith(
+      'Прошлая отправка уже записана.\n\nПозвонить\n',
+    );
+  });
+
+  it('в беседе: первая постановка ещё идёт — те же люди и та же задача', async () => {
+    const { chat, task } = await lost();
+    chat.ucs.answer(ExternalCreateTaskUcDef, taken('in_progress'));
+    await chat.press('✅ Отправить');
+
+    expect(chat.text()).toStartWith('Прошлая отправка ещё идёт.');
+    expect(chat.text()).toContain('Делает: Иван');
+
+    chat.ucs.answer(
+      ExternalCreateTaskUcDef,
+      refusal(TaskErrors.ID_TAKEN.make({ taskId: task.taskId })),
+    );
+    await chat.press('Поставить');
+    await chat.say('Позвонить');
+    await chat.press('След. ▶️');
+    await chat.press('✅ Отправить');
+
+    expect(chat.text()).toContain('Эта задача уже поставлена');
+    expect(new Set(given(chat))).toEqual(new Set([task.taskId]));
+    expect(chat.text()).toContain('Что сделать: Позвонить');
+  });
+
+  it.each([
+    PolisErrors.CLOSED.make(),
+    CoreErrors.ACCESS_DENIED.make({
+      rule: 'polisMember',
+      denyMessage: 'Ставит член полиса: кто в нём, скажет getPolis.',
+    }),
+  ])('в беседе: отказ $code — написанное цело', async (error) => {
+    const { chat } = await lost();
+    chat.ucs.answer(ExternalCreateTaskUcDef, refusal(error));
+    await chat.press('✅ Отправить');
+
+    expect(chat.text()).toContain('Что сделать: Позвонить');
+    expect(chat.labels()).toContain('✅ Отправить');
+  });
+
   it('длинный список людей — по восемь; отмеченные за страницей названы', async () => {
     const crowd = Array.from({ length: 20 }, (_, i) =>
       person(`Сосед ${String(i).padStart(2, '0')}`),
@@ -361,7 +456,7 @@ describe('«Поставить задачу»', () => {
     garden.kit.ucs.answer(ExternalListPolisesUcDef, down());
 
     expect((await garden.open(NewTaskScreenDef.at({}))).look().text).toContain(
-      'временно недоступны',
+      'Ответ не пришёл. Попробуй ещё раз.',
     );
   });
 });

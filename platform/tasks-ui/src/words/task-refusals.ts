@@ -1,14 +1,17 @@
 import { PolisErrors } from '@polis/domain/polis/contract';
 import { TaskErrors } from '@polis/domain/projects/contract';
-import { CoreErrors } from 'dmg-core';
+import { CoreErrors, type DomainError } from 'dmg-core';
 
 const GONE = 'Такой задачи нет.';
 
 /** Решение не прошло: экран поручения говорит это над свежей задачей. */
 export const LATE = {
-  unavailable: 'Задачи временно недоступны. Попробуй чуть позже.',
-  /** Не «недоступны»: операция могла пройти, и карточка это покажет. */
-  lost: 'Ответ не пришёл. Проверь, прошло ли, и попробуй ещё раз.',
+  /** И чтению, и отправке: прошла ли она, неизвестно, повтор безвреден. */
+  unavailable: 'Ответ не пришёл. Попробуй ещё раз.',
+  /** Над карточкой; не перечиталась и она — рядом встанет `unavailable`. */
+  lost: 'Прошло ли действие, неизвестно. Проверь, прежде чем повторить.',
+  recorded: 'Прошлая отправка уже записана.',
+  running: 'Прошлая отправка ещё идёт. Проверь чуть позже, записалась ли.',
   closed: 'Задачу уже закрыли.',
   taken: 'Задачу уже делают.',
   declined: 'От этой задачи уже был отказ.',
@@ -17,12 +20,22 @@ export const LATE = {
   notYours:
     'Тебе её уже не изменить: задачу передали другим или ты там больше не состоишь.',
   notDone: 'У этой задачи отчёта нет.',
+  same: 'Отчёт уже такой.',
 } as const;
 
 /** polis не ответил: платформа сама добавит «Повторить» и «В начало». */
 const UNAVAILABLE = {
   [CoreErrors.SERVICE_UNAVAILABLE.code]: LATE.unavailable,
 };
+
+/**
+ * Ключ отправки занят первой попыткой, и она ещё идёт. Иначе она записана, а
+ * человек с тех пор изменил текст.
+ */
+export const stillRunning = ({ code, payload }: DomainError): boolean =>
+  code === CoreErrors.REQUEST_CONFLICT.code &&
+  CoreErrors.REQUEST_CONFLICT.restore(payload)?.payload.reason ===
+    'in_progress';
 
 /**
  * Что сказать человеку на отказ polis: код — слова. Один и тот же отказ в
@@ -46,7 +59,7 @@ export const TaskRefusals = {
     [TaskErrors.OF_APP.code]: LATE.ofApp,
     [CoreErrors.ACCESS_DENIED.code]: LATE.notYours,
     [TaskErrors.NOT_DONE.code]: LATE.notDone,
-    [TaskErrors.NOTHING_CHANGED.code]: 'Отчёт уже такой.',
+    [TaskErrors.NOTHING_CHANGED.code]: LATE.same,
   },
   /** Ставишь новую. */
   give: {

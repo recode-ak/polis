@@ -28,6 +28,7 @@ import {
   PETR,
   person,
   refusal,
+  rewrite,
   SCHOOL,
   said,
   type Task,
@@ -291,7 +292,7 @@ describe('поручение', () => {
     expect(after.slice(after.indexOf('takeTask'))).toContain('getTask');
   });
 
-  it('polis молчит и на действии — «временно недоступны»', async () => {
+  it('polis молчит и на действии — «ответ не пришёл»', async () => {
     const { garden, act, look } = await open(offered('б'));
     garden.kit.ucs
       .answer(ExternalTakeTaskUcDef, down())
@@ -299,7 +300,7 @@ describe('поручение', () => {
 
     await act('take');
 
-    expect(look().text).toContain('временно недоступны');
+    expect(look().text).toContain('Ответ не пришёл. Попробуй ещё раз.');
   });
 
   it('каждый отказ действий назван своими словами', () => {
@@ -354,14 +355,14 @@ describe('поручение', () => {
     });
   });
 
-  it('полисы не прочитались — «временно недоступны», а не «нет»', async () => {
+  it('полисы не прочитались — «ответ не пришёл», а не «нет»', async () => {
     const garden = new Garden();
     garden.kit.ucs
       .answer(ExternalGetTaskUcDef, ok(errand('а')))
       .answer(ExternalListPolisesUcDef, down());
     const { look } = await garden.open(TaskScreenDef.at({ taskId: id('а') }));
 
-    expect(look().text).toContain('временно недоступны');
+    expect(look().text).toContain('Ответ не пришёл. Попробуй ещё раз.');
   });
 
   it('задачу приложения люди не закрывают: кнопок нет', async () => {
@@ -398,33 +399,79 @@ describe('поручение в беседе', () => {
     return chat;
   };
 
-  it.each([
-    ['Отказаться', ExternalDeclineTaskUcDef, IVAN],
-    ['Отменить', ExternalCancelTaskUcDef, VERA],
-  ])(
-    '«%s», связь оборвалась: вопрос на месте, повтор проходит',
-    async (label, uc, me) => {
+  describe.each([
+    ['Отказаться', ExternalDeclineTaskUcDef, IVAN, 'declined'],
+    ['Отменить', ExternalCancelTaskUcDef, VERA, 'cancelled'],
+  ])('«%s», связь оборвалась', (label, uc, me, state) => {
+    const REASON = 'уехал до пятницы';
+    const refuse = async (chat: GardenChat) => {
+      await chat.press(label);
+      await chat.say(REASON);
+    };
+    const closed = errand('а', { state, closed: { at: dec(27), by: me } });
+
+    it('причина цела, «Отправить» посылает её же', async () => {
       const chat = await start(errand('а'), me);
       chat.ucs.answer(uc, down());
-      await chat.press(label);
-      await chat.say('уехал до пятницы');
+      await refuse(chat);
 
-      // Форма осталась: сказано, что случилось, и причину ждут снова.
-      expect(chat.text()).toContain('Задачи временно недоступны.');
-      expect(chat.text()).toContain('Введи: Причина');
+      expect(chat.text()).toContain('Ответ не пришёл. Попробуй ещё раз.');
+      expect(chat.text()).toContain(REASON);
+      expect(chat.text()).not.toContain('Введи');
 
       chat.ucs.answer(uc, ok({}));
-      await chat.say('уехал до пятницы');
+      await chat.press('✅ Отправить');
 
-      const sent = { taskId: errand('а').taskId, reason: 'уехал до пятницы' };
+      const sent = { taskId: errand('а').taskId, reason: REASON };
       expect(
         chat.ucs.calls
           .filter((call) => call.uc === uc.name)
           .map(({ input }) => input),
       ).toEqual([sent, sent]);
-      expect(chat.text()).not.toContain('Введи');
-    },
-  );
+      expect(chat.text()).not.toContain(REASON);
+    });
+
+    it('прошло, а ответ потерян — «Отправить» приводит к закрытой', async () => {
+      const chat = await start(errand('а'), me);
+      chat.loseAnswer(uc, () => {
+        chat.ucs.answer(ExternalGetTaskUcDef, ok(closed));
+      });
+      await refuse(chat);
+      await chat.press('✅ Отправить');
+
+      expect(chat.text()).toMatch(/^а\n(Отказались|Отменена)\n/);
+    });
+
+    it('ответ потерян, причина изменена — видна записанная', async () => {
+      const chat = await start(errand('а'), me);
+      chat.loseAnswer(uc, () => {
+        const reason = said(REASON, 27);
+        const words = { ...closed, closed: { at: dec(27), by: me, reason } };
+        chat.ucs.answer(ExternalGetTaskUcDef, ok(words));
+      });
+      await refuse(chat);
+      await rewrite(chat, 'заболел');
+
+      expect(chat.text()).toMatch(
+        /^Прошлая отправка уже записана\.\n+а\n(Отказались|Отменена)\n/,
+      );
+      expect(chat.text()).toContain(`Причина: ${REASON}`);
+    });
+
+    it('повтора polis не узнал — сказано, что уже закрыта', async () => {
+      const chat = await start(errand('а'), me);
+      chat.ucs.answer(uc, down());
+      await refuse(chat);
+      chat.ucs
+        .answer(ExternalGetTaskUcDef, ok(closed))
+        .answer(uc, refusal(TaskErrors.CLOSED.make({ state })));
+      await chat.press('✅ Отправить');
+
+      expect(chat.text()).toMatch(
+        /^Задачу уже закрыли\.\n+а\n(Отказались|Отменена)\n/,
+      );
+    });
+  });
 
   const asks = async (task: Task) => {
     const chat = await start(task);

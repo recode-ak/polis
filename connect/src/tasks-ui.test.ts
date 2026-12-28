@@ -73,7 +73,7 @@ describe('вход open-polis/tasks-ui', () => {
         read(path);
 
       expect(dependencies['dmg-ui']).toBeUndefined();
-      expect(peerDependencies['dmg-ui']).toBe('>=0.63.0');
+      expect(peerDependencies['dmg-ui']).toBe('>=0.64.0');
       expect(peerDependenciesMeta['dmg-ui']).toEqual({ optional: true });
     },
   );
