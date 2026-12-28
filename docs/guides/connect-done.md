@@ -43,6 +43,7 @@ export const ShopBotDef = UiAppDef.define({
   channel: 'telegram',
   stories: [RecordDoneStoryDef],
   entries: {
+    // рядом со своим `start`: без него `Conversations` не соберётся
     done: {
       label: 'Сделано мной',
       description: 'Мои записи и новая.',
