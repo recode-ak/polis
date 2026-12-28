@@ -215,6 +215,8 @@ describe('TaskAr.close', () => {
       expect(task.isOpen).toBe(false);
       expect(task.doerIds).toEqual([]);
       expect(task.peopleIds()).toEqual([VERA, OLEG]);
+      const all = [VERA, OLEG, ANNA];
+      expect(all.filter((id) => task.isWorkOf(id))).toEqual([VERA, OLEG]);
       expect(recorded(task)).toEqual([
         {
           name: 'projects.task.appClosed',
@@ -227,6 +229,48 @@ describe('TaskAr.close', () => {
       expect(task.version).toBe(1);
     },
   );
+});
+
+describe('задача приложения из прошлого', () => {
+  const [day, end] = ['2026-05-04', '2026-05-11'];
+  const began = { day, imported: true };
+  const ended = { day: end, imported: true };
+
+  it('день начала и конца — рядом с днём записи: в задаче, событиях и ответе', () => {
+    const task = open({ happened: began });
+    expectOk(task.close('done', T1, ended));
+
+    expect(task.snapshot()).toMatchObject({
+      ...{ createdAt: T0, happened: began, state: 'done' },
+      closed: { record: 2, at: T1, happened: ended },
+    });
+    expect(task.details()).toMatchObject({
+      ...{ since: T0, happened: began },
+      closed: { at: T1, happened: ended },
+    });
+    expect(recorded(task)).toMatchObject([
+      { payload: { no: 1, at: T0, app: SCHOOL, happened: began } },
+      { payload: { no: 2, at: T1, app: SCHOOL, happened: ended } },
+    ]);
+  });
+
+  it('вестей о прошлом нет: ни «досталась», ни «закрыта»', () => {
+    const task = open({ happened: began });
+    expectOk(task.close('cancelled', T1, ended));
+    const events = task.pullEvents();
+    expect(events.map(({ name }) => String(name))).toEqual([
+      'projects.task.appOpened',
+      'projects.task.appClosed',
+    ]);
+  });
+
+  it('у живой задачи этих полей нет', () => {
+    const task = open();
+    expectOk(task.close('done', T1));
+    expect(JSON.stringify(task.snapshot())).not.toContain('happened');
+    expect(JSON.stringify(task.details())).not.toContain('happened');
+    expect(JSON.stringify(recorded(task))).not.toContain('happened');
+  });
 });
 
 describe('схема задачи: автор — человек или приложение', () => {

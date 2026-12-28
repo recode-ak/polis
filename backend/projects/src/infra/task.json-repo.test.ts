@@ -118,6 +118,17 @@ new RepoContract<TaskAr, StateOf<typeof TaskArDef>, TaskRepo>({
       expect: [U2, U1, U4],
     },
     {
+      name: 'findByGoals: задачи этих целей, и закрытые, в любом полисе, давние первыми',
+      rows: [
+        create(U1, T0 + 1, OLEG, { goal: GOAL }),
+        create(U2, T0, OLEG, { goal: GOAL, polisId: OTHER }),
+        create(U3, T0, OLEG, { goal: { ...GOAL, projectId: OTHER } }),
+        create(U4),
+      ].map((task) => task.snapshot()),
+      ask: (repo) => repo.findByGoals(new Set([GOAL.projectId])),
+      expect: [U2, U1],
+    },
+    {
       name: 'findOpenByPerson: и задачи приложений, где он назван',
       rows: [ofApp(U1, T0 + 1), create(U2), closed(U3)].map((task) =>
         task.snapshot(),
@@ -226,6 +237,7 @@ it('файла нет — задач нет', async () => {
   expect(await repo.findById(U1)).toBeUndefined();
   expect(await repo.findOpenByPerson(OLEG)).toEqual([]);
   expect(await repo.findByPolis(POLIS)).toEqual([]);
+  expect(await repo.findByGoals(new Set([GOAL.projectId]))).toEqual([]);
   expect(await repo.findOpenByApp('open-school', 'joinRequest')).toEqual([]);
   expect(await repo.findByAuthor(VERA)).toEqual([]);
   expect(await repo.findAll()).toEqual([]);

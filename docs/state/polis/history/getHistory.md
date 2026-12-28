@@ -51,4 +51,4 @@
 | Поле | Тип | Обязательное | Описание |
 |---|---|---|---|
 | `object` | "task" | да | История задачи |
-| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток 7c75) | да | Записи по порядку; номера — из полной истории |
+| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток fc3f) | да | Записи по порядку; номера — из полной истории |

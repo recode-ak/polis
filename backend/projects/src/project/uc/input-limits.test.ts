@@ -71,6 +71,11 @@ const TEXTS: Readonly<Record<string, number>> = {
   'syncAppTasks.kind': LINE,
   'syncAppTasks.items.key': LINE,
   'syncAppTasks.items.text': LINE,
+  'importGoal.name': LINE,
+  'importGoal.result': BLOCK,
+  'importGoal.kind': LINE,
+  'importGoal.lessons.key': LINE,
+  'importGoal.lessons.text': LINE,
 };
 
 type Fields = Readonly<Record<string, v.GenericSchema>>;

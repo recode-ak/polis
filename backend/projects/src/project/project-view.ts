@@ -14,6 +14,13 @@ export const peopleOf = (rows: readonly Row[]): string[] =>
     ])
     .filter((id) => id !== undefined);
 
+/** Чем кончилось дело; закрыло приложение — человека нет. */
+export const shownClosing = (closed: Row['closed'], names: PeopleNames) =>
+  closed && {
+    ...closed,
+    by: closed.by === undefined ? undefined : names.person(closed.by),
+  };
+
 /** Дела для списка. В хранилище записанное уходит в конец: порядок — по заведению. */
 export const listedProjects = (
   rows: readonly Row[],
@@ -26,5 +33,5 @@ export const listedProjects = (
       ...summary,
       ...managers.of({ managerId, ownPolisId: summary.ownPolisId }),
       acceptor: acceptorId ? names.person(acceptorId) : undefined,
-      closed: closed && { ...closed, by: names.person(closed.by) },
+      closed: shownClosing(closed, names),
     }));

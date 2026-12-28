@@ -662,6 +662,10 @@ describe('TaskAr: ждущая — открытая', () => {
 describe('TaskAr: кто назван и кому её делать', () => {
   const ALL = [ANNA, VERA, OLEG, GULNARA];
   const cancel: Act = (task) => task.cancel(reason, ANNA, T1);
+  const done =
+    (by: string): Act =>
+    (task) =>
+      task.complete(by, T1);
   it.each([
     ['ждёт', after(PAIR), [VERA, OLEG], [VERA, OLEG], []],
     ['один отказался', after(PAIR, refuse(VERA)), [VERA, OLEG], [OLEG], []],
@@ -675,6 +679,18 @@ describe('TaskAr: кто назван и кому её делать', () => {
     expect(ALL.filter((id) => task.isNamed(id))).toEqual([...named]);
     expect(task.doerIds).toEqual([...doers]);
     expect(ALL.filter((id) => task.isAssignedTo(id))).toEqual([...assignee]);
+  });
+
+  it.each([
+    ['ждёт — предложили, а не участвует', after(PAIR), []],
+    ['взята', after(PAIR, take(OLEG)), [OLEG]],
+    ['взята и выполнена', after(PAIR, take(OLEG), done(OLEG)), [OLEG]],
+    ['взята и отменена', after(PAIR, take(OLEG), cancel), [OLEG]],
+    ['выполнена не беря', after(PAIR, done(ANNA)), []],
+    ['назначена', after({ assigneeId: VERA }), [VERA]],
+    ['назначенный отказался', after({ assigneeId: VERA }, refuse(VERA)), []],
+  ] as const)('чья работа: %s', (_, task, workers) => {
+    expect(ALL.filter((id) => task.isWorkOf(id))).toEqual([...workers]);
   });
 
   it('люди задачи — и весь список, с отказавшимися', () => {

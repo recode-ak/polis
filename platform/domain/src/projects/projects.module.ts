@@ -55,6 +55,10 @@ import {
   ExternalGiveOwnPolisUcDef,
   GiveOwnPolisUcDef,
 } from './project/uc/give-own-polis.uc';
+import {
+  ExternalImportGoalUcDef,
+  ImportGoalUcDef,
+} from './project/uc/import-goal.uc';
 import { ListOpenProjectsUcDef } from './project/uc/list-open-projects.uc';
 import {
   ExternalListProjectsUcDef,
@@ -213,6 +217,7 @@ export const ProjectsModuleDef = ModuleDef.define({
     MoveProjectUcDef,
     GetCurrentUcDef,
     TurnIntoGoalUcDef,
+    ImportGoalUcDef,
     // gen:defs:useCases
   ],
   reactions: [
@@ -276,6 +281,7 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
     ExternalMoveProjectUcDef,
     ExternalGetCurrentUcDef,
     ExternalTurnIntoGoalUcDef,
+    ExternalImportGoalUcDef,
   ],
   reactions: [],
   jobs: [],

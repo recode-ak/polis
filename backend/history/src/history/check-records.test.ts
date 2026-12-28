@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { LoggedRecord } from '@polis/be-app';
+import { EventFile, type LoggedRecord } from '@polis/be-app';
 import { testUuid } from 'dmg-core/testing';
 import { checkRecords } from './check-records';
 
@@ -15,7 +15,10 @@ const check = (project: object | undefined) => {
     [PROJECT, project ? [{ object: 'project', ...project }] : []],
   ]);
   const of = async (id: string) => (rows.get(id) ?? []) as LoggedRecord[];
-  return checkRecords({ of }, [POLIS, PROJECT] as string[]);
+  return checkRecords({ all: async () => ({ of }) }, [
+    POLIS,
+    PROJECT,
+  ] as string[]);
 };
 
 describe('checkRecords', () => {
@@ -29,6 +32,30 @@ describe('checkRecords', () => {
         `events.json, объект ${PROJECT}: `,
       );
     }
+  });
+
+  it('файл читает один раз, сколько бы объектов ни было', async () => {
+    const rows = [POLIS, PROJECT].map((objectId) => ({
+      ...{ uuid: testUuid(`${objectId}-1`), objectId },
+      ...{ event: 'polis.polis.registered', ...registered },
+    }));
+    let reads = 0;
+    const file = new EventFile({
+      read: async () => {
+        reads += 1;
+        return rows;
+      },
+      write: async () => {},
+    });
+
+    await checkRecords(file, [POLIS, PROJECT] as string[]);
+
+    expect(reads).toBe(1);
+  });
+
+  it('файл не разобрать — исключение называет файл', async () => {
+    const all = async () => JSON.parse('[{');
+    await expect(checkRecords({ all }, [])).rejects.toThrow('events.json: ');
   });
 
   it('у объекта ни одной записи: события не вернули вместе с данными — исключение', async () => {

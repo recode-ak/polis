@@ -431,6 +431,8 @@ describe('GetHistoryUc', () => {
     ['project', 'created', PROJECT.created],
     ['project', 'completed', PROJECT.completed],
     ['project', 'stopped', PROJECT.stopped],
+    ['task', 'appOpened', TASK.appOpened],
+    ['task', 'appClosed', TASK.appClosed],
   ] as const;
 
   it.each(DATED)(

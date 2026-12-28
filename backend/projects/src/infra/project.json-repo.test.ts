@@ -53,6 +53,14 @@ new RepoContract<ProjectAr, ProjectRow, ProjectRepo>({
       ask: (repo) => repo.findByPolis(POLIS),
       expect: [U1, U3],
     },
+    {
+      name: 'findByIds: названные, из любых полисов; незнакомого id нет',
+      rows: [create(U1), create(U2, OTHER), create(U3)].map((project) =>
+        project.snapshot(),
+      ),
+      ask: (repo) => repo.findByIds([U2, U1, testUuid('нет')]),
+      expect: [U1, U2],
+    },
   ],
 }).describe();
 

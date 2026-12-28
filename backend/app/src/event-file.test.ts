@@ -95,6 +95,33 @@ describe('EventFile', () => {
     await expect(events.of('a')).rejects.toThrow('Expected');
   });
 
+  it('все записи разом — те же, что по одному объекту; опечатка закрывает только свой', async () => {
+    const events = new EventMemory();
+    const payload = { no: 1, at: 0, by: VERA };
+    await events.put([
+      { ...event('a', 1), payload },
+      { ...event('b', 1), payload: { ...payload, no: 'один' } },
+      { ...event('a', 2), payload: { ...payload, no: 2 } },
+    ]);
+
+    const all = await events.all();
+
+    expect(await all.of('a')).toHaveLength(2);
+    expect(await all.of('a')).toEqual(await events.of('a'));
+    await expect(all.of('b')).rejects.toThrow('Expected');
+    expect(await all.of('c')).toEqual([]);
+  });
+
+  it('строка без объекта ничьих записей не закрывает', async () => {
+    const own = { ...row('a', 1), at: 0, by: VERA };
+    const rows = [null, 5, { no: 1 }, { ...own, objectId: 7 }, own];
+    const events = new EventFile({
+      read: async () => rows,
+      write: async () => {},
+    });
+    expect(await events.of('a')).toHaveLength(1);
+  });
+
   it('id незнаком или файла ещё нет — записей нет', async () => {
     const path = dir().file('events.json');
     expect(await new EventFile(path).of('a')).toEqual([]);

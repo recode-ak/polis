@@ -1,4 +1,4 @@
-import { PersonVo, wordsVo } from '@polis/kernel';
+import { HappenedField, PersonVo, wordsVo } from '@polis/kernel';
 import { F } from 'dmg-core';
 import * as v from 'valibot';
 import {
@@ -38,6 +38,7 @@ export const TaskSummaryFields = {
       'День постановки; взяли её или поручили другому позже — он прежний',
     ),
   ),
+  happened: HappenedField,
   app: v.pipe(
     v.optional(
       v.object({
@@ -110,6 +111,7 @@ const ClosedVo = v.object({
     ),
   ),
   projectId: TaskFields.becameId,
+  happened: HappenedField,
 });
 
 /** Задача целиком: ещё и кто делает и чем кончилась. */
