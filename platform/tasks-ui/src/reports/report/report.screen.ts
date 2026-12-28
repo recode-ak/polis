@@ -68,6 +68,9 @@ export const ReportScreenDef = ScreenDef.define({
       label: 'К записям',
       description: 'Все свои записи.',
       to: (): readonly AnyScreenDef[] => [MyReportsScreenDef],
+      // «Назад» после «Записано.» вело бы в форму с тем же id: вторую запись
+      // из неё не сделать.
+      back: true,
     },
     leave: LEAVE,
   },
@@ -95,7 +98,7 @@ export const ReportScreenDef = ScreenDef.define({
       description: 'Первая попытка с тем же текстом ещё не закончилась.',
     },
     lost: {
-      label: LATE.lost,
+      label: REPORT_LATE.lost,
       description: 'polis не ответил на стирание: прошло ли, неизвестно.',
     },
   },

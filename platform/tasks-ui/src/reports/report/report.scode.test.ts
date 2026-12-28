@@ -38,7 +38,7 @@ inDecember();
 
 const ID = reportId('а');
 const DOWN = 'Ответ не пришёл. Попробуй ещё раз.';
-const LOST = 'Прошло ли действие, неизвестно. Проверь, прежде чем повторить.';
+const LOST = 'Ответ на «Стереть» не пришёл. Если запись ещё на месте, повтори.';
 const GONE = {
   text: 'Такой записи нет.',
   labels: ['Повторить', 'В начало'],
@@ -292,6 +292,14 @@ describe('стереть', () => {
 
     expect(sent('eraseReport')).toEqual([{ reportId: ID }]);
     expect(chat.text()).toBe(TRACE);
+  });
+
+  it('ответ потерялся, а запись стёрта — слова с экраном не спорят', async () => {
+    const { chat, now } = await asked();
+    chat.loseAnswer(ExternalEraseReportUcDef, () => now(erased('а')));
+    await chat.press('Да');
+
+    expect(chat.text()).toBe(`${LOST}\n\n${TRACE}`);
   });
 
   it('связь оборвалась — запись и что исход неизвестен', async () => {

@@ -134,6 +134,16 @@ describe('«Сделано мной»', () => {
     expect(look().text.length).toBeLessThan(4096);
   });
 
+  it('перенос строки в записи строку списка не рвёт', async () => {
+    const { look } = await open([
+      report('а', 27, {
+        words: { text: 'Починил кран\n\n  и  дверь', at: dec(27) },
+      }),
+    ]);
+
+    expect(look().text).toEndWith('\n1. 27 дек. · Бюро — Починил кран и дверь');
+  });
+
   it('открыть — сама запись, с её днём', async () => {
     const { act } = await open([report('а', 20)]);
 

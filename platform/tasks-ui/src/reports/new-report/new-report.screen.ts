@@ -85,6 +85,7 @@ export const NewReportScreenDef = ScreenDef.define({
     ),
     when: text('За какой день, словами'),
     early: flag('Этот день у человека ещё не наступил'),
+    unlisted: flag('День давний: в «Сделано мной» записи не будет'),
     days: v.pipe(
       v.array(
         v.object({
@@ -196,6 +197,7 @@ export const NewReportScreenDef = ScreenDef.define({
         ],
         when: 'сегодня, 27 дек.',
         early: false,
+        unlisted: false,
         days: [],
         page: 0,
         last: 0,
@@ -216,6 +218,7 @@ export const NewReportScreenDef = ScreenDef.define({
         places: [],
         when: 'сегодня, 27 дек.',
         early: false,
+        unlisted: false,
         days: [
           { day: '2026-12-27', label: 'Сегодня, 27 дек.', chosen: true },
           { day: '2026-12-26', label: 'Вчера, 26 дек.', chosen: false },
@@ -232,6 +235,7 @@ export const NewReportScreenDef = ScreenDef.define({
         places: [],
         when: 'сегодня, 27 дек.',
         early: false,
+        unlisted: false,
         days: [],
         page: 0,
         last: 0,

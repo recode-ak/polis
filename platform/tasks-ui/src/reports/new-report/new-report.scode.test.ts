@@ -367,6 +367,25 @@ describe('когда', () => {
     expect(went(await act('otherDay', { day: DAY }))).toEqual(json(at()));
   });
 
+  it('дня нет среди последних 30 — сказано, записать можно', async () => {
+    const garden = world([polis('Бюро')]);
+    const old = await garden.open(at({ day: '2026-11-27' }));
+
+    expect(old.look().text).toBe(
+      [
+        'Записать сделанное',
+        'Где: Бюро',
+        'Когда: 27 нояб.',
+        '',
+        'В «Сделано мной» этой записи не будет: там последние 30 дней. Коллеги её увидят.',
+      ].join('\n'),
+    );
+    expect(old.look().labels).toContain('Записать');
+
+    const first = await garden.open(at({ day: '2026-11-28' }));
+    expect(first.look().text).toEndWith('Когда: 28 нояб.');
+  });
+
   it('в адресе завтра — «Записать» закрыто, день сменить можно', async () => {
     const { shown, look } = await world([polis('Бюро')]).open(
       at({ day: '2026-12-28' }),
@@ -438,6 +457,35 @@ describe('что', () => {
         'Сделано: Починил кран',
       ].join('\n'),
     );
+  });
+
+  it('записано — в форму не вернуться: второе дело начинают из списка, с новым id', async () => {
+    const { chat, put } = await start();
+    chat.ucs.answer(ExternalWriteReportUcDef, ({ input }) => {
+      put((input as { text: string }).text);
+      return ok({ recorded: true });
+    });
+    await chat.say('Починил кран');
+
+    expect(chat.labels()).toEqual([
+      'Исправить текст',
+      'Стереть',
+      'К записям',
+      'В начало',
+    ]);
+
+    await chat.back();
+    expect(chat.text()).toStartWith('Сделано мной');
+
+    await chat.press('Записать сделанное');
+    await chat.press('Записать');
+    await chat.say('Покрасил дверь');
+
+    const ids = sent(chat.ucs).map(
+      (input) => (input as { reportId: string }).reportId,
+    );
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).not.toBe(NEW);
   });
 
   it('к цели — с ней, за выбранный день', async () => {

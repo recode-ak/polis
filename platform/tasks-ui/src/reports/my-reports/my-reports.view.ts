@@ -1,5 +1,6 @@
 import { ScreenPresenter, TextBuilder, ViewRows } from 'dmg-ui/chat-ui';
 import { TaskRefusals } from '../../words/task-refusals';
+import { LISTED_DAYS } from '../words/calendar';
 import { MyReportsScreenDef } from './my-reports.screen';
 
 const EMPTY =
@@ -14,7 +15,7 @@ export const MyReportsView = ScreenPresenter.of(MyReportsScreenDef, {
     const text = new TextBuilder()
       .bold(MyReportsScreenDef.label)
       .line()
-      .text('За последние 30 дней');
+      .text(`За последние ${LISTED_DAYS} дней`);
     if (data.reports.length === 0) text.paragraph().text(EMPTY);
     const { options } = ViewRows.of(kit.options).join('pages', [
       'previous',

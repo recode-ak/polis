@@ -23,9 +23,6 @@ import { MyReportsScreenDef } from './my-reports.screen';
 type Screen = typeof MyReportsScreenDef;
 type Data = DataOf<Screen>;
 
-/** За сколько дней список, вместе с сегодняшним. */
-const DAYS = 30;
-
 /** Знаков записи в строке списка. */
 const MAX_LABEL = 80;
 
@@ -80,7 +77,7 @@ export class MyReportsScreenCode extends ScreenCode<Screen, Subject> {
     const [found, polises] = await Promise.all([
       read(ExternalListPersonReportsUcDef, {
         personId,
-        from: calendar.ago(DAYS - 1),
+        from: calendar.since,
         to: calendar.today,
         timeZone,
       }),
@@ -100,7 +97,9 @@ export class MyReportsScreenCode extends ScreenCode<Screen, Subject> {
       last,
       reports: rows.map(({ id, day, words, ...where }) => {
         const label =
-          words === undefined ? 'запись стёрта' : clip(words.text, MAX_LABEL);
+          words === undefined
+            ? 'запись стёрта'
+            : clip(words.text.replace(/\s+/g, ' '), MAX_LABEL);
         const line = `${days.day(day)} · ${placeWords(where)} — ${label}`;
         return { reportId: id, day, label, line };
       }),

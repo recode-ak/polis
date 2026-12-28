@@ -152,6 +152,7 @@ export class NewReportScreenCode extends ScreenCode<Screen, Subject> {
       ...where.value,
       when: calendar.words(day),
       early: day > today,
+      unlisted: day < calendar.since,
       days: where.value.place === undefined ? [] : near,
     });
   }
