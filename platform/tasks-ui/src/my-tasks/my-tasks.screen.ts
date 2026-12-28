@@ -4,6 +4,7 @@ import { CoreErrors, F } from 'dmg-core';
 import { type AnyScreenDef, PlugShow, ScreenDef } from 'dmg-ui';
 import * as v from 'valibot';
 import { AuthoredTasksScreenDef } from '../authored-tasks/authored-tasks.screen';
+import { NewTaskScreenDef } from '../new-task/new-task.screen';
 import { TaskScreenDef } from '../task/task.screen';
 import { TaskKindSocketDef } from '../task-kind.socket';
 import { FactsVo, FactVo } from '../words/fact';
@@ -87,6 +88,11 @@ export const MyTasksScreenDef = ScreenDef.define({
     all: {
       label: 'Мои задачи',
       description: 'Задачи по ссылке нет — к остальным.',
+    },
+    give: {
+      label: 'Поставить задачу',
+      description: 'Поручить новое дело.',
+      to: (): readonly AnyScreenDef[] => [NewTaskScreenDef],
     },
     authored: {
       label: 'Я поручил',

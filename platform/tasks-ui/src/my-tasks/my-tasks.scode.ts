@@ -12,6 +12,7 @@ import {
   ScreenCode,
 } from 'dmg-ui';
 import { AuthoredTasksScreenDef } from '../authored-tasks/authored-tasks.screen';
+import { NewTaskScreenDef } from '../new-task/new-task.screen';
 import { OwnTasks } from '../own-tasks';
 import { TaskScreenDef } from '../task/task.screen';
 import { TaskCard } from '../task-card';
@@ -59,6 +60,7 @@ export class MyTasksScreenCode extends ScreenCode<Screen, Subject> {
     },
     next: { done: ({ data }) => MyTasksScreenDef.at({ page: data.page + 1 }) },
     all: { done: () => MyTasksScreenDef.at({}) },
+    give: { done: () => NewTaskScreenDef.at({}) },
     authored: { done: () => AuthoredTasksScreenDef.at({}) },
     leave: { done: () => MyTasksScreenDef.exits.left.with() },
   };
@@ -68,6 +70,7 @@ export class MyTasksScreenCode extends ScreenCode<Screen, Subject> {
       ({ card }: Data) => card?.kind === 'plain' && card.errandId !== undefined,
     ),
     all: shownIf(({ gone }: Data) => gone),
+    give: shownIf(({ gone }: Data) => !gone),
     authored: shownIf(({ gone }: Data) => !gone),
     previous: shownIf(({ page }: Data) => page > 0),
     next: shownIf(({ page, total }: Data) => page < total - 1),

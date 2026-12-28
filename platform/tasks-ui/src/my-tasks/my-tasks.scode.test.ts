@@ -5,7 +5,7 @@ import {
   ExternalListPersonTasksUcDef,
 } from '@polis/domain/projects/contract';
 import { ok } from 'dmg-core';
-import { MyTasksScreenDef, TaskScreenDef } from '../index';
+import { MyTasksScreenDef, NewTaskScreenDef, TaskScreenDef } from '../index';
 import {
   appTask,
   dec,
@@ -54,7 +54,7 @@ describe('«Мои задачи»', () => {
         'Срок: 30 дек.',
         'Ждёт: с 20 дек.',
       ].join('\n'),
-      labels: ['Открыть', 'Я поручил', 'В начало'],
+      labels: ['Открыть', 'Поставить задачу', 'Я поручил', 'В начало'],
     });
   });
 
@@ -86,6 +86,7 @@ describe('«Мои задачи»', () => {
         'Грядка',
         '« Пред.',
         'След. »',
+        'Поставить задачу',
         'Я поручил',
         'В начало',
       ],
@@ -132,7 +133,7 @@ describe('«Мои задачи»', () => {
 
     expect(look()).toEqual({
       text: 'Мои задачи · 1 из 1\n\nанкета\nЖдёт: с 24 дек.',
-      labels: ['Я поручил', 'В начало'],
+      labels: ['Поставить задачу', 'Я поручил', 'В начало'],
     });
   });
 
@@ -197,7 +198,7 @@ describe('«Мои задачи»', () => {
 
     expect(look()).toEqual({
       text: 'Мои задачи · 1 из 2\n\nсломано\nЖдёт: с 24 дек.',
-      labels: ['След. »', 'Я поручил', 'В начало'],
+      labels: ['След. »', 'Поставить задачу', 'Я поручил', 'В начало'],
     });
     expect(garden.log.records).toMatchObject([
       { level: 'error', source: 'polisTasks', meta: { kind: 'garden.water' } },
@@ -294,12 +295,15 @@ describe('«Мои задачи»', () => {
     expect((await open(tasks)).look().text).not.toContain('Это первые');
   });
 
-  it('пусто', async () => {
-    const { look } = await open([]);
+  it('пусто — поставить задачу можно и отсюда', async () => {
+    const { look, act } = await open([]);
 
     expect(look()).toEqual({
       text: 'Мои задачи\n\nНичего не ждёт. Когда появится задача, она будет здесь.',
-      labels: ['Я поручил', 'В начало'],
+      labels: ['Поставить задачу', 'Я поручил', 'В начало'],
+    });
+    expect(await act('give')).toMatchObject({
+      address: json(NewTaskScreenDef.at({})),
     });
   });
 
