@@ -6,7 +6,7 @@ import {
   type Result,
   type Timestamp,
 } from 'dmg-core';
-import { SummaryErrors } from './company-day.errors';
+import { CompanyDayErrors } from './company-day.errors';
 import { CompanyDayState } from './company-day.state';
 import type { SummaryTime } from './summary-time';
 
@@ -17,7 +17,7 @@ export const CompanyDayArDef = AggregateDef.define({
     'Час, в который у компании кончается один итог дня и начинается следующий: один на всё, что внутри неё, кроме вложенных компаний. Называет организатор; записи нет — действует 5:00 по Asia/Oral. Id записи — polisId компании. Событий нет: нынешнего назвавшего отдаёт getSummaryTime.',
   state: CompanyDayState,
   events: {},
-  errors: SummaryErrors,
+  errors: CompanyDayErrors,
 });
 
 export class CompanyDayAr extends Aggregate<typeof CompanyDayArDef> {
@@ -54,11 +54,11 @@ export class CompanyDayAr extends Aggregate<typeof CompanyDayArDef> {
     { hour, timeZone }: SummaryTime,
     by: string,
     at: Timestamp,
-  ): Result<void, ErrorOf<typeof SummaryErrors.TIME_SAME>> {
+  ): Result<void, ErrorOf<typeof CompanyDayErrors.TIME_SAME>> {
     return this.change(at, (draft) => {
       const { named } = draft;
       if (named.hour === hour && named.timeZone === timeZone) {
-        return SummaryErrors.TIME_SAME.err();
+        return CompanyDayErrors.TIME_SAME.err();
       }
       draft.named = { hour, timeZone, by, at };
       return ok();

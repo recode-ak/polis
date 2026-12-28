@@ -6,12 +6,21 @@ import {
 } from '@polis/domain/polis/contract';
 import { ReportsModuleDef } from '@polis/domain/reports';
 import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
-import { CoreErrors, ok } from 'dmg-core';
+import {
+  type Caller,
+  CoreErrors,
+  GuestCaller,
+  type Identified,
+  ok,
+} from 'dmg-core';
 import { ModuleFacades } from 'dmg-core/app';
 import { StubFacade, testAppContext, testUuid } from 'dmg-core/testing';
 import { ReportRepoFake } from '../../report/report.repo.fake';
+import { as, fromApp } from '../../report/uc/report-uc.fixture';
 import type { ReportsDeps } from '../../reports.module';
 import { CompanyDayRepoFake } from '../company-day.repo.fake';
+import { GetSummaryTimeUc } from './get-summary-time.uc';
+import { SetSummaryTimeUc } from './set-summary-time.uc';
 
 /** Организатор всех полисов. */
 export const LEADER = testUuid('leader');
@@ -26,6 +35,7 @@ export const NESTED = testUuid('nested');
 export const NESTED_PROJECT = testUuid('nested-project');
 /** 11 января 2027, 14:00 по Asia/Oral. */
 export const T0 = Date.UTC(2027, 0, 11, 9);
+export const EVENING = { hour: 19, timeZone: 'Asia/Oral' };
 
 type Polis = {
   readonly polisId: string;
@@ -83,6 +93,28 @@ export class CompanyDayUcStand {
       const users = userIds.map((uuid) => ({ uuid, ...user }));
       return ok({ users, unavailable: [] }) as never;
     });
+  }
+
+  /** Назвать 19:00 компании — организатором, если не сказано иначе. */
+  set(
+    input: object = {},
+    caller: Caller<Identified> = as(LEADER),
+    app?: string,
+  ) {
+    return new SetSummaryTimeUc(this.deps, this.module).handle(
+      { polisId: COMPANY, ...EVENING, ...input } as never,
+      caller,
+      fromApp(app),
+    );
+  }
+
+  /** Читает гость. */
+  get(polisId = COMPANY) {
+    return new GetSummaryTimeUc(this.deps, this.module).handle(
+      { polisId } as never,
+      new GuestCaller(),
+      fromApp(),
+    );
   }
 
   /** Сервис людей не отвечает. */

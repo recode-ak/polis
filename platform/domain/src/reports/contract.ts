@@ -4,7 +4,7 @@
  */
 
 /** Кто: транспорт. Зачем: ветвление по коду отказа. */
-export { SummaryErrors } from './company-day/company-day.errors';
+export { CompanyDayErrors } from './company-day/company-day.errors';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: показать час итога и когда ждать следующий. */
 export {
   ExternalGetSummaryTimeUcDef,

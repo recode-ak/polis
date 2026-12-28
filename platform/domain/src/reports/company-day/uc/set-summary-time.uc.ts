@@ -3,7 +3,7 @@ import { F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
 import { CompanyDayArDef } from '../company-day.ar';
-import { SummaryErrors } from '../company-day.errors';
+import { CompanyDayErrors } from '../company-day.errors';
 import { CompanyDayPolicy } from '../company-day.policy';
 import { CompanyDayRules } from '../company-day.rules';
 import { SummaryTimeFields } from '../company-day.state';
@@ -28,9 +28,9 @@ const SET_SUMMARY_TIME = {
   errors: [
     PolisErrors.NOT_FOUND,
     PolisErrors.OWNER_APP_OTHER,
-    SummaryErrors.NOT_COMPANY,
+    CompanyDayErrors.NOT_COMPANY,
     PolisErrors.CLOSED,
-    SummaryErrors.TIME_SAME,
+    CompanyDayErrors.TIME_SAME,
   ],
   emits: [],
 } as const;

@@ -1,7 +1,7 @@
 import { isLedFrom } from '@polis/kernel';
 import { DomainRuleDef, ok, RulesDef } from 'dmg-core';
 import { PolisErrors } from '../../polis/contract';
-import { SummaryErrors } from './company-day.errors';
+import { CompanyDayErrors } from './company-day.errors';
 
 /** Полис, у которого называют час, и откуда. */
 export type SummaryPolisCtx = {
@@ -30,9 +30,9 @@ const timeOfCompany = DomainRuleDef.define({
   name: 'timeOfCompany',
   label: 'Час — у компании',
   description: 'У подразделения и проекта своего часа нет: он у их компании.',
-  error: SummaryErrors.NOT_COMPANY,
+  error: CompanyDayErrors.NOT_COMPANY,
   check: ({ polis: { kind } }: SummaryPolisCtx) =>
-    kind === 'company' ? ok() : SummaryErrors.NOT_COMPANY.err(),
+    kind === 'company' ? ok() : CompanyDayErrors.NOT_COMPANY.err(),
 });
 
 const timeOfOpen = DomainRuleDef.define({

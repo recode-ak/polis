@@ -1,6 +1,6 @@
 import { ErrorDef } from 'dmg-core';
 
-export const SummaryErrors = ErrorDef.define('SUMMARY', {
+export const CompanyDayErrors = ErrorDef.define('SUMMARY', {
   NOT_COMPANY: {
     kind: 'conflict',
     label: 'Полис — не компания',
