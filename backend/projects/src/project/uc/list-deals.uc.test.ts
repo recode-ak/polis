@@ -60,6 +60,14 @@ describe('ListDealsUc', () => {
     ]);
   });
 
+  it('О29: стадию переименовали — номер прежний, имя нынешнее', async () => {
+    const news = { stage: 1, name: 'Рамка' };
+    stand.seed('started');
+    stand.given((project) => project.changeStage(news, VERA, T0));
+    const [deal] = expectOk(await ask({ projectIds: [PROJECT] }));
+    expect(deal?.stages).toEqual([news]);
+  });
+
   it('О23: у дела свой полис — оно его, а у того, где стоит, нет', async () => {
     stand.seed('next', { ownPolisId: TEAM });
     expect(await ids({ polisId: POLIS })).toEqual([]);

@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { readdirSync, readFileSync } from 'node:fs';
 import type { ListReportsUcDef } from '@polis/domain/reports/contract';
 import { type OutputOf, UserCaller } from 'dmg-core';
 import {
@@ -113,14 +112,6 @@ const seen = async (place: object) => {
   ]);
 };
 
-/** Записи журнала об этих операциях, как лежат на диске. */
-const operations = (names: readonly string[]) =>
-  readdirSync(dir().file('oplog'))
-    .flatMap((day) =>
-      readFileSync(dir().file(`oplog/${day}`), 'utf8').split('\n'),
-    )
-    .filter((line) => line && names.includes(JSON.parse(line).op));
-
 /**
  * Запись, какой её ждёт приложение на теге `v0.17.0`: копия схемы ответа,
  * `platform/domain/src/reports/report/report-entry.ts` того тега.
@@ -178,10 +169,6 @@ describe('App: работа идёт за делом', () => {
     expect(await seen({ polisId: was })).toEqual([told]);
     expect(await seen({ polisId: next })).toEqual([after]);
     expect(await seen({ goalId })).toEqual([after, told]);
-
-    const logged = operations(['listReports', 'listDeals', 'listDoneWork']);
-    expect(logged.length).toBeGreaterThan(0);
-    expect(logged.filter((line) => /Вход|Войти/.test(line))).toEqual([]);
   });
 
   it('О23: цели дали свой полис — в нём работа до и после, у родителя нет', async () => {

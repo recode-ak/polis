@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { LaborModuleDef } from '@polis/domain/labor';
+import { LaborModuleDef, ListDoneWorkUcDef } from '@polis/domain/labor';
 import {
   type Caller,
   type Identified,
+  SensitiveMask,
   SystemCaller,
   UserCaller,
 } from 'dmg-core';
@@ -86,6 +87,19 @@ describe('ListDoneWorkUc', () => {
       named('first', 'last'),
     );
     expect(await ids({ projectIds: [] })).toEqual([]);
+  });
+
+  it('в журнал операций слова не попадают, остальное — как есть', async () => {
+    repo.seed(
+      workRow('a', T0, {
+        text: { topic: 'Меню', phrase: 'Короче', blocker: 'Нет' },
+      }),
+    );
+    const works = expectOk(await ask());
+    expect(works).toHaveLength(1);
+    expect(new SensitiveMask().apply(ListDoneWorkUcDef.output, works)).toEqual(
+      works.map((work) => ({ ...work, text: '[redacted]' })),
+    );
   });
 
   it('человеку не отвечает', async () => {
