@@ -44,6 +44,8 @@ import {
 } from '@polis/domain/projects/contract';
 import {
   CollectDaySummariesJobDef,
+  CompanyDayNoticeEvents,
+  ExternalReportsModuleDef,
   ReportsModuleDef,
 } from '@polis/domain/reports/contract';
 import { type AppUser, POLIS_APP } from '@polis/kernel';
@@ -104,6 +106,7 @@ const SUMMARY_MODEL = { effort: 'low', timeoutMs: 120_000 } as const;
 const NOTICES = [
   ...Object.values(ProjectNoticeEvents),
   ...Object.values(TaskNoticeEvents),
+  ...Object.values(CompanyDayNoticeEvents),
 ];
 
 /**
@@ -391,10 +394,10 @@ export class App {
     if (!env.feedUrl) return undefined;
     return new SqliteStore({
       path: join(env.dataDir, 'outgoing.db'),
-      modules: [ProjectsModuleDef],
+      modules: [ProjectsModuleDef, ReportsModuleDef],
       clock,
       outgoing: {
-        modules: [ExternalProjectsModuleDef],
+        modules: [ExternalProjectsModuleDef, ExternalReportsModuleDef],
         routes: NOTICES.map((event) =>
           route(event, ({ payload: { app } }) => ({ app })),
         ),

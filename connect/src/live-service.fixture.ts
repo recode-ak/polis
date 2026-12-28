@@ -49,6 +49,8 @@ import {
   TaskNoticeEvents,
 } from '@polis/domain/projects/contract';
 import {
+  CollectDaySummariesJobDef,
+  CompanyDayNoticeEvents,
   ExternalReportsModuleDef,
   ReportsModuleDef,
 } from '@polis/domain/reports/contract';
@@ -82,11 +84,11 @@ const MODEL = { name: 'm-1', askJson: async () => ok(TOLD) };
 const noticeStore = (dir: string) =>
   new SqliteStore({
     path: `${dir}/outgoing.db`,
-    modules: [ProjectsModuleDef],
+    modules: [ProjectsModuleDef, ReportsModuleDef],
     clock: Date.now,
     outgoing: {
-      modules: [ExternalProjectsModuleDef],
-      routes: [TaskNoticeEvents, ProjectNoticeEvents]
+      modules: [ExternalProjectsModuleDef, ExternalReportsModuleDef],
+      routes: [TaskNoticeEvents, ProjectNoticeEvents, CompanyDayNoticeEvents]
         .flatMap((group) => Object.values(group))
         .map((event) => route(event, ({ payload: { app } }) => ({ app }))),
     },
@@ -111,7 +113,7 @@ export class LiveService {
     const events = new EventFile(`${dir}/events.json`);
     const outgoing = feed && noticeStore(dir);
     const outbox = new SplitOutbox({
-      modules: [ProjectsModuleDef],
+      modules: [ProjectsModuleDef, ReportsModuleDef],
       records: events,
       notices:
         outgoing &&
@@ -236,6 +238,12 @@ export class LiveService {
     const record = RecordWorkJobDef;
     await this.api.runJob(ArtifactsModuleDef, parse, Trace.forJob(parse));
     await this.api.runJob(LaborModuleDef, record, Trace.forJob(record));
+  }
+
+  /** Собрать итоги дня, что уже пора: сервис делает это раз в десять минут. */
+  async collectDays(): Promise<void> {
+    const def = CollectDaySummariesJobDef;
+    expectOk(await this.api.runJob(ReportsModuleDef, def, Trace.forJob(def)));
   }
 
   async down(): Promise<void> {

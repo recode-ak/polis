@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, jest } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DaySummarySqliteRepo } from '@polis/be-reports';
-import { UserCaller } from 'dmg-core';
+import { Trace, UserCaller } from 'dmg-core';
+import { FeedEndpoint, MemoryFeed } from 'dmg-core/app';
 import {
   AwaitingBus,
   expectOk,
   MemoryLogger,
-  testTrace,
   testUuid,
   useTempDir,
 } from 'dmg-core/testing';
@@ -48,10 +48,20 @@ afterEach(async () => {
   await model.stop(true);
 });
 
+/** Приложение-хозяин компании; ему и весть. */
+const OWNER = 'u7-dev';
+type Notice = { readonly name: string; readonly payload: object };
+/** Шина приложений; не названа — вестей нет. */
+let feedUrl: string | undefined;
+afterEach(() => {
+  feedUrl = undefined;
+});
+
 const app = () =>
   new App(
     {
       ...{ mode: 'test', dataDir: dir().path, users },
+      ...(feedUrl && { feedUrl }),
       model: { url: `http://127.0.0.1:${model.port}`, name: 'm', key: 'k' },
     },
     { bus: new AwaitingBus(), logger: new MemoryLogger(), clock: () => now },
@@ -59,7 +69,10 @@ const app = () =>
 const act = async <T = object>(path: string, input: object) => {
   const [module = '', uc = ''] = path.split('.');
   const by = new UserCaller({ uuid: LEADER });
-  const res = app().dispatchByName(module, { uc, input }, by, testTrace());
+  const channel = { name: OWNER };
+  const requestId = crypto.randomUUID();
+  const trace = Trace.fromRequest({ requestId, channel });
+  const res = app().dispatchByName(module, { uc, input }, by, trace);
   return expectOk(await res) as T;
 };
 const jobs = async () => {
@@ -81,7 +94,8 @@ const logs = () =>
 let company: string;
 /** Компания с целью; проход, с которого собирают; два отчёта за день. */
 beforeEach(async () => {
-  const input = { name: 'Мастерская', leaderId: LEADER, basis: 'Решили' };
+  const about = { leaderId: LEADER, basis: 'Решили', ownerApp: OWNER };
+  const input = { name: 'Мастерская', ...about };
   const made = await act<{ polisId: string }>('polis.registerPolis', input);
   company = made.polisId;
   const { projectId: goalId } = await act<{ projectId: string }>(
@@ -113,6 +127,64 @@ describe('App: итог дня', () => {
     }
     expect(await jobs()).toEqual({ processed: 0, failed: 0 });
     expect(bodies).toHaveLength(1);
+  });
+
+  it('О65: читают итог — слов нет и в журнале чтений', async () => {
+    await jobs();
+    const days = { from: '2027-01-11', to: '2027-01-11' };
+    const read = { polisId: company, ...days };
+    const { summaries } = await act<{
+      summaries: { id: string; words: { text: string } }[];
+    }>('reports.listDaySummaries', read);
+    expect(summaries.map(({ words }) => words.text)).toEqual([RETOLD, RETOLD]);
+    const summaryId = summaries[0]?.id;
+    const { entered } = await act<{ entered: { words: { text: string } }[] }>(
+      'reports.listSummaryEntries',
+      { summaryId },
+    );
+    expect(entered.map(({ words }) => words.text).toSorted()).toEqual(
+      [DONE, NEXT].toSorted(),
+    );
+    for (const words of [DONE, NEXT, RETOLD]) {
+      expect(logs()).not.toContain(words);
+    }
+  });
+
+  it('О72: весть хозяину компании — через шину, без слов; в журнал событий не идёт', async () => {
+    const feed = new MemoryFeed({ clock: Date.now });
+    const { handle } = new FeedEndpoint({ feed, logger: new MemoryLogger() });
+    const bus = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: handle });
+    feedUrl = `http://127.0.0.1:${bus.port}`;
+    const heardBy = async (name: string) => {
+      const page = await feed.from('polis').read(name, null);
+      if (page.kind === 'lost') throw new Error('журнал потерян');
+      return page.events.map(({ envelope }) => envelope as Notice);
+    };
+    await jobs();
+    const stop = app().startSending();
+    try {
+      for (let tries = 0; tries < 200; tries += 1) {
+        if ((await heardBy(OWNER).catch(() => [])).length > 0) break;
+        await Bun.sleep(50);
+      }
+      const summary = await last(company);
+      const about = { app: OWNER, polisId: company, day: '2027-01-11' };
+      expect(await heardBy(OWNER)).toMatchObject([
+        {
+          name: 'reports.companyDay.summaryReady',
+          payload: {
+            ...{ ...about, summaryId: summary?.uuid },
+            ...{ from: DAWN, to: DAWN + DAY },
+          },
+        },
+      ]);
+      expect(await heardBy('open-school')).toEqual([]);
+      const events = readFileSync(dir().file('events.json')).toString();
+      expect(events).not.toContain('summaryReady');
+    } finally {
+      await stop?.();
+      await bus.stop(true);
+    }
   });
 
   it('О75: модели сказано думать недолго', async () => {

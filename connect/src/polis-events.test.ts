@@ -25,6 +25,7 @@ import { consumer } from './consumer.fixture';
 import { polis, polisEvents, projects } from './index';
 import { LiveService } from './live-service.fixture';
 import { ProjectNoticeEvents, TaskNoticeEvents } from './projects';
+import { CompanyDayNoticeEvents } from './reports';
 
 // Готовый издатель: с чужим именем или без модуля приложение не получило бы ни
 // одной вести, и молча.
@@ -104,7 +105,11 @@ it('каждая весть сервиса — из модуля издател�
   // Модули соседей — не наши вести.
   const own = PolisAppDef.modules.filter(({ external }) => !external);
   expect(given).toEqual(noticesOf(own));
-  const groups = [TaskNoticeEvents, ProjectNoticeEvents];
+  const groups = [
+    TaskNoticeEvents,
+    ProjectNoticeEvents,
+    CompanyDayNoticeEvents,
+  ];
   const named = groups.flatMap((group) => Object.values(group));
   expect(given).toEqual(
     expect.arrayContaining(named.map(({ name }) => name as string)),

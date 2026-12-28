@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { type Identified, ok } from 'dmg-core';
+import { type AnyModuleDef, type Identified, ok } from 'dmg-core';
 import {
   ApiApp,
   EventSubscriber,
@@ -24,6 +24,7 @@ import {
   ProjectsModuleDef,
   TaskNoticeEvents,
 } from './projects';
+import { CompanyDayNoticeEvents, ReportsModuleDef } from './reports';
 
 // Вести соседям глазами приложения: что в договоре, что сервис в памяти о них
 // молчит и как их кладёт тест самого приложения.
@@ -45,16 +46,21 @@ const NAMES = [
 const TASK_NAMES = ['opened', 'settled', 'refused'].map(
   (name) => `projects.task.${name}`,
 );
+const DAY_NAME = 'reports.companyDay.summaryReady';
 
 it('в договоре открыты ровно вести, и слов людей в них нет', () => {
-  const exposed = ProjectsModuleDef.aggregates
+  const modules: AnyModuleDef[] = [ProjectsModuleDef, ReportsModuleDef];
+  const exposed = modules
+    .flatMap(({ aggregates }) => aggregates)
     .flatMap(({ events }) => Object.values(events))
     .filter((event) => event.exposed);
   const names = exposed.map(({ name }) => name).sort();
-  expect(names).toEqual([...NAMES, ...TASK_NAMES].sort());
-  const shared = [ProjectNoticeEvents, TaskNoticeEvents].flatMap((group) =>
-    Object.values(group),
-  );
+  expect(names).toEqual([...NAMES, ...TASK_NAMES, DAY_NAME].sort());
+  const shared = [
+    ...Object.values(ProjectNoticeEvents),
+    ...Object.values(TaskNoticeEvents),
+    ...Object.values(CompanyDayNoticeEvents),
+  ];
   expect(shared.map(({ name }) => name as string).sort()).toEqual(names);
   for (const { payload } of shared) {
     const fields = Object.keys(payload.entries);

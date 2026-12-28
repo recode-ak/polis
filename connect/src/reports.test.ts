@@ -11,7 +11,11 @@ import { person } from 'open-users/connect';
 import { consumer } from './consumer.fixture';
 import { project } from './index';
 import { LiveService, TOLD } from './live-service.fixture';
-import type { GetSummaryTimeUcDef, ListReportsUcDef } from './reports';
+import type {
+  GetSummaryTimeUcDef,
+  ListDaySummariesUcDef,
+  ListReportsUcDef,
+} from './reports';
 
 // Отчётность глазами приложений: по сети и в памяти — одно и то же. Правила
 // записи, день и порядок держат тесты `backend/reports`.
@@ -416,5 +420,51 @@ describe('отчётность: работа с агентом', () => {
     expect(await read(app, { polisId })).toEqual([known]);
     expect(await readPerson(app, VERA)).toEqual([known]);
     expect(await readPerson(app, ANNA)).toEqual([]);
+  });
+});
+
+describe('итог дня', () => {
+  const HOUR = 3_600_000;
+  /** Полдень 11 января по Asia/Oral; граница — в 5:00. */
+  const NOON = Date.UTC(2027, 0, 11, 7);
+  const days = { from: '2027-01-11', to: '2027-01-11' };
+  const list = async (app: App, place: object) =>
+    expectOk(
+      await send(app, 'reports.listDaySummaries', { ...days, ...place }),
+    ) as OutputOf<typeof ListDaySummariesUcDef>;
+
+  it('живой сервис: школа прислала — итог потока и компании, записи по id', async () => {
+    const { school } = await onService();
+    if (!service) throw new Error('сервиса нет');
+    service.setNow(NOON);
+    await service.collectDays();
+    const text = 'Группа разобрала макеты';
+    const told = { reportId: REPORT, polisId: FLOW, day: days.from, text };
+    await act(school, 'reports.recordAppReport', told);
+    service.setNow(NOON + 24 * HOUR);
+    await service.collectDays();
+
+    const { summaries, upTo } = await list(school, { polisId: FLOW });
+    expect(upTo).toBe(NOON + 17 * HOUR);
+    expect(summaries).toMatchObject([
+      { polis, day: days.from, words: { text }, made: 'app', missed: 0 },
+    ]);
+    const about = { summaryId: summaries[0]?.id };
+    const said = await act(school, 'reports.listSummaryEntries', about);
+    expect(said).toMatchObject({
+      entered: [{ kind: 'report', id: REPORT, words: { text } }],
+      missed: [],
+    });
+  });
+
+  it('в памяти: итогов не собирают — ответ пустой; отказы те же', async () => {
+    const { school } = await inMemory();
+    expect(await list(school, { goalId: GOAL })).toEqual({ summaries: [] });
+    const path = 'reports.listDaySummaries';
+    const alien = { ...days, polisId: testUuid('нет') };
+    expectErr(await send(school, path, alien), 'POLIS_NOT_FOUND');
+    const nothing = { summaryId: testUuid('нет') };
+    const res = await send(school, 'reports.listSummaryEntries', nothing);
+    expectErr(res, 'DAY_SUMMARY_NOT_FOUND');
   });
 });
