@@ -227,6 +227,15 @@ it('В6: передать цель, внутри которой заводили
   stand.expectNothingWritten();
 });
 
+it('PROJECT_HAS_GOALS раньше «не член» и «имя занято»: вводить человека в тот полис незачем', async () => {
+  stand.seedGoals();
+  // Веры, руководителя внешней, в новом полисе нет.
+  stand.team(MARAT, 'project', POLIS, { organizers: [LEADER, MARAT] });
+  const give = () => act('transferProject', { polisId: TEAM, reason });
+  expectErr(await give(), 'PROJECT_HAS_GOALS');
+  stand.expectNothingWritten();
+});
+
 describe('действия только верхней — PROJECT_INSIDE_GOAL', () => {
   const stage = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
   it.each([
