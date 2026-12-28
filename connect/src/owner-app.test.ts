@@ -300,6 +300,48 @@ describe.each([
     expect(records[0]).toMatchObject({ people: [{ personId: VERA }] });
   });
 
+  // Временно, 270.
+  it('перенос прошлой цели: дни видны у цели и урока, повтор и отказы', async () => {
+    const { polisId, named } = await open();
+    const [shop, school] = [named('shop'), named(OWNER)];
+    const day = '2025-05-04';
+    const past = { day, imported: true };
+    const lesson = { key: 'e1:l1', text: 'Урок 1', from: day, to: day };
+    const projectId = testUuid('past');
+    const goal = {
+      ...{ projectId, polisId, name: 'Сайт — Вера', result: 'Есть', day },
+      ...{ managerId: BORIS, personId: VERA, kind: 'study.lesson' },
+      lessons: [{ ...lesson, outcome: 'done' }],
+      closed: { outcome: 'completed', day, words: 'Сдан' },
+    };
+    const say = async (input: object, app = school) =>
+      (await app.alone('projects', 'importGoal', input)) as Answer;
+
+    expectErr(await say(goal, shop), 'ACCESS_DENIED');
+    const later = { ...goal, day: '2999-01-01' };
+    expect(expectErr(await say(later), 'PROJECT_DAY_AHEAD')).toMatchObject({
+      payload: { day: '2999-01-01' },
+    });
+    expect(expectOk(await say(goal))).toEqual({ projectId, imported: true });
+    expect(expectOk(await say(goal))).toEqual({ projectId, imported: false });
+
+    const read = async (uc: string, input: object) =>
+      expectOk((await school.ask('projects', uc, input)) as Answer);
+    expect(await read('getProject', { projectId })).toMatchObject({
+      ...{ state: 'completed', happened: past },
+      closed: { app: OWNER, happened: past },
+    });
+    const [task] = (await read('listTasks', { polisId })) as {
+      taskId: string;
+    }[];
+    expect(task).toMatchObject({ happened: past, closed: { happened: past } });
+    const { records } = expectOk(await school.history(task?.taskId ?? ''));
+    expect(records).toMatchObject([
+      { kind: 'appOpened', app: OWNER, happened: past },
+      { kind: 'appClosed', app: OWNER, happened: past },
+    ]);
+  });
+
   it('чтения задач: «мои» по приложению, «Я поручил», все открытые приложения', async () => {
     const { polisId, named } = await open();
     const school = named(OWNER);

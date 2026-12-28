@@ -1,4 +1,4 @@
-import { TextFields, TextLimits } from '@polis/kernel';
+import { HappenedVo, TextFields, TextLimits } from '@polis/kernel';
 import { BaseEntityFields, F } from 'dmg-core';
 import * as v from 'valibot';
 
@@ -151,6 +151,8 @@ const TaskStanding = F.picklist(
 /** Схема строгая: незнакомое поле останавливает чтение, а не стирается. */
 const TaskRow = v.strictObject({
   ...BaseEntityFields,
+  /** Когда началась, если прошлое перенесли; день записи — `createdAt`. */
+  happened: v.optional(HappenedVo),
   polisId: TaskFields.polisId,
   goalId: v.pipe(
     v.optional(TaskFields.goalId),
@@ -212,6 +214,7 @@ const TaskRow = v.strictObject({
           ),
         ),
         projectId: TaskFields.becameId,
+        happened: v.optional(HappenedVo),
       }),
     ),
     v.description('Чем закончена; нет — открыта'),

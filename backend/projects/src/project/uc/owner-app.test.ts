@@ -104,7 +104,7 @@ describe('управляющий полис ведёт названное при
       [
         ...['correctWords', 'changePolisKind', ...Object.keys(LED)],
         // Их зовёт само приложение, человеку они закрыты: `task/uc`.
-        ...['openAppTask', 'closeAppTask', 'syncAppTasks'],
+        ...['openAppTask', 'closeAppTask', 'syncAppTasks', 'importGoal'],
       ].sort(),
     );
   });

@@ -34,6 +34,13 @@ describe('ответы о задаче: прежний клиент прочтё
     expect(v.parse(GetTaskUcDef.output, task)).toEqual(task);
   });
 
+  it('getTask: перенесённая — дни начала и конца', () => {
+    const happened = { day: '2026-05-04', imported: true };
+    const closed = { at: 0, happened: { ...happened, day: '2026-05-11' } };
+    const task = { ...summary, happened, vacant: false, closed };
+    expect(v.parse(GetTaskUcDef.output, task)).toEqual(task);
+  });
+
   it.each([ListTasksUcDef, ListAuthoredTasksUcDef, ListAppTasksUcDef])(
     '$name: то же, что у getTask',
     ({ output }) => {

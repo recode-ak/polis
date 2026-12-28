@@ -137,6 +137,14 @@ export const ProjectErrors = ErrorDef.define('PROJECT', {
       'Человек, который должен вести проект, сейчас не член этого полиса; при передаче — того, куда передают.',
     payload: v.object({ managerId: ProjectFields.managerId }),
   },
+  /** Временно, 270: уйдёт вместе с `importGoal`. */
+  DAY_AHEAD: {
+    kind: 'conflict',
+    label: 'День ещё не наступил',
+    description:
+      'Переносят прошлое, а названный день позже сегодняшнего; сегодня — по UTC. Ничего не записано.',
+    payload: v.object({ day: F.day('Какой день') }),
+  },
   ACCEPTOR_NOT_IN_POLIS: {
     kind: 'conflict',
     label: 'Принимающий не из этого полиса',

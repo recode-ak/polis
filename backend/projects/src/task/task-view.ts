@@ -24,13 +24,15 @@ export function taskSummary(
   goals: TaskGoals,
   names: PeopleNames,
 ) {
-  const { taskId, polisId, goalId, text, due, authorId, state, since, app } =
+  const { taskId, polisId, goalId, text, due, authorId, ...said } =
     task.details();
+  const { state, since, happened, app } = said;
   return {
     taskId,
     polis: { polisId, name: polisName },
     goal: goalId === undefined ? undefined : goals.get(goalId),
     ...{ text, due, state, since },
+    ...(happened && { happened }),
     ...(app && { app }),
     ...(authorId && { author: names.person(authorId) }),
   };
