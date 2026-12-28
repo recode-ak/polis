@@ -34,16 +34,19 @@ const LIST_PERSON_PARTICIPATIONS = {
   }),
   output: v.array(
     v.object({
-      polis: v.object({
-        polisId: PolisState.entries.uuid,
-        name: PolisFields.name,
-        kind: PolisKindText,
-        parentId: v.pipe(
-          v.optional(F.uuid('полиса, внутри которого стоит')),
-          v.description('Внутри кого стоит; нет — стоит сам'),
-        ),
-        closed: PolisClosed,
-      }),
+      polis: v.pipe(
+        v.object({
+          polisId: PolisState.entries.uuid,
+          name: PolisFields.name,
+          kind: PolisKindText,
+          parentId: v.pipe(
+            v.optional(F.uuid('полиса, внутри которого стоит')),
+            v.description('Внутри кого стоит; нет — стоит сам'),
+          ),
+          closed: PolisClosed,
+        }),
+        v.description('Полис, где он участник или был им'),
+      ),
       ...ParticipationFields,
     }),
   ),
