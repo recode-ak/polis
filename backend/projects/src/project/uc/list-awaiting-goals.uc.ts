@@ -20,11 +20,10 @@ import {
 } from '../nested-view';
 import { byAge } from '../project-view';
 
-/** Сдана или возвращена и не сдана снова; возврат остаётся и после сдачи. */
+/** Сдана или возвращена: возвращённая и сданная снова ждёт приёмки. */
 const isAwaiting = (goal: ProjectAr): boolean =>
   goal.isOpen &&
-  (goal.step === 'submitted' ||
-    (goal.step === 'started' && !!goal.nestedDetails()?.returned));
+  (goal.step === 'submitted' || !!goal.nestedDetails()?.returned);
 
 type Input = ParsedInputOf<typeof ListAwaitingGoalsUcDef>;
 type Fetched = { readonly view: NestedView };
