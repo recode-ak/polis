@@ -61,6 +61,18 @@ const goalOpen = DomainRuleDef.define({
     goal && !goal.isOpen ? ProjectErrors.CLOSED.err(goal.ending()) : ok(),
 });
 
+const goalNotSubmitted = DomainRuleDef.define({
+  name: 'goalNotSubmitted',
+  label: 'Цель не ждёт приёмки',
+  description:
+    'В сданную вложенную цель задач не кладут: приёмка встала бы на готовой работе. Сначала её возвращают.',
+  error: ProjectErrors.GOAL_WRONG_STATE,
+  check: ({ goal }: GoalCtx) =>
+    goal?.isSubmitted
+      ? ProjectErrors.GOAL_WRONG_STATE.err({ step: 'submitted' })
+      : ok(),
+});
+
 /** Кому поручают и кто сейчас в полисе. */
 export type AssigneeCtx = {
   /** Исполнитель или весь список; пусто — людей не называют, правило молчит. */
@@ -105,7 +117,7 @@ const notInGoal = DomainRuleDef.define({
   name: 'notInGoal',
   label: 'Задача в «Текущих»',
   description:
-    'Из задачи, лежащей в цели, цель не делают: вложенных целей нет.',
+    'Из задачи, лежащей в цели, цель не делают: вложенную заводят отдельно, addGoal.',
   error: TaskErrors.INSIDE_GOAL,
   check: ({ task: { goalId } }: Pick<GrowCtx, 'task'>) =>
     goalId === undefined ? ok() : TaskErrors.INSIDE_GOAL.err({ goalId }),
@@ -117,7 +129,8 @@ export const TaskRules = RulesDef.define({
   description:
     'Кому поручают, куда кладут, какой id можно дать и из какой задачи делают цель.',
   rules: {
-    ...{ idFree, goalNotProject, goalIsHere, goalOpen, assigneeIsHere },
+    ...{ idFree, goalNotProject, goalIsHere, goalOpen },
+    ...{ goalNotSubmitted, assigneeIsHere },
     ...{ canGrow, notInGoal },
   },
 });

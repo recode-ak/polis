@@ -38,6 +38,9 @@ const project = (name: string) =>
     ),
   );
 
+/** Имя берёт верхнее дело. */
+const outerId = undefined;
+
 describe('ProjectRules.nameFree', () => {
   const portal = project('Портал');
   const stage = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
@@ -45,10 +48,10 @@ describe('ProjectRules.nameFree', () => {
   const others = [project('open-polis'), portal];
 
   it('имени нет ни у кого; имя чужой стадии — не занято', () => {
-    expectOk(nameFree.check({ name: 'open-school', others }));
-    expectOk(nameFree.check({ name: 'Замысел', others }));
-    expectOk(nameFree.check({ name: 'Портал', others: [] }));
-    expectOk(nameFree.check({ name: undefined, others }));
+    expectOk(nameFree.check({ outerId, name: 'open-school', others }));
+    expectOk(nameFree.check({ outerId, name: 'Замысел', others }));
+    expectOk(nameFree.check({ outerId, name: 'Портал', others: [] }));
+    expectOk(nameFree.check({ outerId, name: undefined, others }));
   });
 
   it('прежнее имя и имя закрытого — заняты', () => {
@@ -57,13 +60,13 @@ describe('ProjectRules.nameFree', () => {
     expectOk(renamed.changeDetails(change, VERA, 1));
     expectOk(renamed.stop('так', VERA, 2));
     for (const name of ['Витрина', 'Касса']) {
-      const res = nameFree.check({ name, others: [renamed] });
+      const res = nameFree.check({ outerId, name, others: [renamed] });
       expectErr(res, 'PROJECT_NAME_TAKEN');
     }
   });
 
   it('имя стоит у другого, хоть в другом регистре, — PROJECT_NAME_TAKEN', () => {
-    const res = nameFree.check({ name: 'пОРТАЛ', others });
+    const res = nameFree.check({ outerId, name: 'пОРТАЛ', others });
 
     expect(expectErr(res, 'PROJECT_NAME_TAKEN').payload).toEqual({
       name: 'пОРТАЛ',
@@ -188,13 +191,18 @@ describe('ProjectRules: полис сменил вид и снова проек�
   it('прежнее дело не держит ни полиса, ни имён — и прошлых', () => {
     expectOk(ownPolisFree.check({ ownPolisId: TEAM, others }));
     for (const name of ['Школа', 'Набор']) {
-      expectOk(nameFree.check({ name, ownPolisId: TEAM, others }));
+      expectOk(nameFree.check({ outerId, name, ownPolisId: TEAM, others }));
     }
   });
 
   it('остальным его имена заняты: цели и проекту другого полиса', () => {
     for (const ownPolisId of [undefined, testUuid('shop')]) {
-      const res = nameFree.check({ name: 'Набор', ownPolisId, others });
+      const res = nameFree.check({
+        outerId,
+        name: 'Набор',
+        ownPolisId,
+        others,
+      });
       expectErr(res, 'PROJECT_NAME_TAKEN');
     }
   });
@@ -210,7 +218,7 @@ describe('ProjectRules: полис сменил вид и снова проек�
     const ctx = { ownPolisId: TEAM, others: [past, own] };
     const busy = expectErr(ownPolisFree.check(ctx), 'PROJECT_OWN_POLIS_BUSY');
     expect(busy.payload).toEqual({ projectId: own.uuid });
-    const res = nameFree.check({ ...ctx, name: 'Заказ' });
+    const res = nameFree.check({ ...ctx, outerId, name: 'Заказ' });
     expectErr(res, 'PROJECT_NAME_TAKEN');
   });
 });

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'bun:test';
 import { allowed } from 'dmg-core';
 import { expectOk, testUuid } from 'dmg-core/testing';
 import { Acceptors, Company } from './company';
+import { GoalTree } from './goal-tree';
+import { goalOf } from './goal-tree.fixture';
 import { ProjectAr } from './project.ar';
 import { ProjectPolicy } from './project.policy';
 
@@ -40,6 +42,8 @@ const project = expectOk(
   ),
 );
 
+const tree = new GoalTree([project]);
+
 const { canAccept, canChangeKind, canManage, canOrganize, canTransfer } =
   ProjectPolicy.rules;
 
@@ -64,7 +68,7 @@ describe('ProjectPolicy.canOrganize', () => {
 
 describe('ProjectPolicy.canManage', () => {
   it('организатор и руководитель проекта, член компании, — можно', () => {
-    const ctx = { company: company(VERA), project };
+    const ctx = { company: company(VERA), project, tree };
     for (const uuid of [LEADER, MARAT, VERA]) {
       expect(canManage.evaluate({ uuid }, ctx)).toEqual(allowed);
     }
@@ -75,12 +79,12 @@ describe('ProjectPolicy.canManage', () => {
     ['член компании, который проект не ведёт', OLEG, company(VERA, OLEG)],
   ])('%s — отказ правилом canManage', (_, uuid, of) => {
     expect(
-      canManage.evaluate({ uuid }, { company: of, project }),
+      canManage.evaluate({ uuid }, { company: of, project, tree }),
     ).toMatchObject({
       allowed: false,
       rule: 'canManage',
       denyMessage:
-        'Это может только организатор полиса, который управляет делом, или руководитель проекта. У проекта со своим полисом это его полис: нужно решать — стань организатором полиса проекта.',
+        'Это может только организатор полиса, который управляет делом, или руководитель проекта, а у вложенной цели — и любой цели над ней. У проекта со своим полисом это его полис: нужно решать — стань организатором полиса проекта.',
     });
   });
 });
@@ -191,7 +195,8 @@ describe('права после смены руководителя проект
       false,
     ],
   ])('%s', (_, uuid, of, organize, manage) => {
-    const ctx = { company: of, project: handed };
+    const own = new GoalTree([handed]);
+    const ctx = { company: of, project: handed, tree: own };
     expect(canOrganize.evaluate({ uuid }, ctx).allowed).toBe(organize);
     expect(canManage.evaluate({ uuid }, ctx).allowed).toBe(manage);
   });
@@ -229,7 +234,8 @@ describe('ProjectPolicy.canAccept', () => {
   /** Право при названном принимающем; нет — не назван. */
   const decide = (uuid: string, acceptorId?: string) => {
     const of = ProjectAr.restore({ ...project.snapshot(), acceptorId });
-    const ctx = { company: people, project: of, acceptors };
+    const own = new GoalTree([of]);
+    const ctx = { company: people, project: of, acceptors, tree: own };
     return canAccept.evaluate({ uuid }, ctx);
   };
 
@@ -257,7 +263,7 @@ describe('ProjectPolicy.canAccept', () => {
         expect(decide(uuid, named)).toMatchObject({
           ...{ allowed: false, rule: 'isAcceptor' },
           denyMessage:
-            'Принимает, возвращает и закрывает выполненным только названный принимающий. Кто это, сказано в деле — поле acceptor. Сменить или снять его может организатор полиса, который управляет делом, с причиной.',
+            'Принимает, возвращает и закрывает выполненным только принимающий, названный в деле, — поле acceptor; у вложенной цели без него — принимающий её внешней, не назван и там — руководитель внешней. Сменить или снять его может организатор полиса, который управляет делом, с причиной.',
         });
       }
     },
@@ -274,9 +280,71 @@ describe('ProjectPolicy.canAccept', () => {
         expect(decide(uuid, named)).toMatchObject({
           ...{ allowed: false, rule: 'acceptorHere' },
           denyMessage:
-            'Принимать некому: названный принимающий больше не организатор и не участник полиса, который управляет делом. Организатор этого полиса может назвать другого или снять его, с причиной; кто назван, сказано в деле — поле acceptor.',
+            'Принимать некому: принимающий больше не организатор и не участник полиса, который управляет делом, а руководитель внешней цели, если принимает он, — не член. Организатор этого полиса может назвать другого или снять названного, с причиной; кто назван, сказано в деле — поле acceptor, а у вложенной цели без него — в деле её внешней.',
         });
       }
     },
   );
+});
+
+describe('права во вложенной цели', () => {
+  const DANA = testUuid('dana');
+  const GULNARA = testUuid('gulnara');
+  /** Верхнюю ведёт Вера, часть — Олег, часть части — Дана. */
+  const three = () => {
+    const top = goalOf('Сайт', undefined, { managerId: VERA });
+    const middle = goalOf('Каталог', top, { managerId: OLEG });
+    const deep = goalOf('Поиск', middle, { managerId: DANA });
+    return { top, middle, deep, tree: new GoalTree([top, middle, deep]) };
+  };
+  const EVERYONE = [LEADER, MARAT, VERA, OLEG, DANA, GULNARA];
+
+  it('ведут руководители её и целей над ней, пока они члены полиса', () => {
+    const goals = three();
+    const may = (project: ProjectAr, of: Company) => {
+      const ctx = { company: of, project, tree: goals.tree };
+      return EVERYONE.filter(
+        (uuid) => canManage.evaluate({ uuid }, ctx).allowed,
+      );
+    };
+    const all = company(VERA, OLEG, DANA);
+    const organizers = [LEADER, MARAT];
+    expect(may(goals.deep, all)).toEqual([...organizers, VERA, OLEG, DANA]);
+    expect(may(goals.middle, all)).toEqual([...organizers, VERA, OLEG]);
+    expect(may(goals.top, all)).toEqual([...organizers, VERA]);
+    expect(may(goals.deep, company(DANA))).toEqual([...organizers, DANA]);
+  });
+
+  type Named = { readonly [goal in 'top' | 'middle' | 'deep']?: string };
+
+  /** Кто вправе принять часть части при названных принимающих. */
+  const accepts = (named: Named, people = company(VERA, OLEG, DANA)) => {
+    const goals = three();
+    for (const goal of ['top', 'middle', 'deep'] as const) {
+      const acceptorId = named[goal];
+      const said = { acceptorId, reason: 'так' };
+      if (!acceptorId) continue;
+      expectOk(goals[goal].assignAcceptor({ ...said, acceptorId }, LEADER, 1));
+    }
+    const here = [{ person: { personId: GULNARA }, periods: [{}] }];
+    const ctx = {
+      ...{ company: people, project: goals.deep, tree: goals.tree },
+      acceptors: new Acceptors(people, here),
+    };
+    return EVERYONE.filter((uuid) => canAccept.evaluate({ uuid }, ctx).allowed);
+  };
+
+  it.each<readonly [string, Named, string]>([
+    ['свой', { deep: MARAT, middle: GULNARA }, MARAT],
+    ['своего нет — прямой внешней', { middle: GULNARA, top: MARAT }, GULNARA],
+    ['нет и там — руководитель внешней, простой член', {}, OLEG],
+    ['назван только выше прямой внешней — не в счёт', { top: MARAT }, OLEG],
+  ])('принимает один: %s', (_, named, who) => {
+    expect(accepts(named)).toEqual([who]);
+  });
+
+  it('принимающий ушёл — никто: ни названный, ни руководитель внешней', () => {
+    expect(accepts({ middle: testUuid('gone') })).toEqual([]);
+    expect(accepts({}, company(VERA, DANA))).toEqual([]);
+  });
 });

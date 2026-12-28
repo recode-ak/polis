@@ -15,9 +15,9 @@ import {
   type UnitOfWork,
   UseCaseFromDef,
 } from 'dmg-core/app';
+import { inOneWrite } from '../../one-write';
 import type { ProjectsDeps } from '../../projects.module';
 import { checkNamed, checkOwner, sayAppTask } from '../app-task';
-import { inOneWrite } from '../task.repo';
 import { goalsOf, type TaskGoals } from '../task-view';
 
 type Input = ParsedInputOf<typeof SyncAppTasksUcDef>;

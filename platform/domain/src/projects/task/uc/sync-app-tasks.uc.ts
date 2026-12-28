@@ -46,7 +46,7 @@ const SYNC_APP_TASKS = {
           code: v.pipe(
             v.string(),
             v.description(
-              'Код отказа: ACCESS_DENIED — полис ведёт другое приложение или хозяин у него не назван; POLIS_NOT_FOUND, POLIS_CLOSED, PROJECT_NOT_FOUND, PROJECT_HAS_OWN_POLIS, TASK_GOAL_ELSEWHERE, PROJECT_CLOSED — как у openAppTask; могут появиться новые',
+              'Код отказа: ACCESS_DENIED — полис ведёт другое приложение или хозяин у него не назван; POLIS_NOT_FOUND, POLIS_CLOSED, PROJECT_NOT_FOUND, PROJECT_HAS_OWN_POLIS, TASK_GOAL_ELSEWHERE, PROJECT_CLOSED, PROJECT_GOAL_WRONG_STATE — как у openAppTask; могут появиться новые',
             ),
           ),
         }),

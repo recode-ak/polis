@@ -6,7 +6,9 @@ import * as v from 'valibot';
 import { ListDealsUc } from './list-deals.uc';
 import {
   as,
+  GOALS,
   LEADER,
+  OUTER,
   POLIS,
   PROJECT,
   ProjectUcStand,
@@ -81,6 +83,16 @@ describe('ListDealsUc', () => {
     expect(other).not.toHaveProperty('ownPolisId');
   });
 
+  it('вложенная — с прямой внешней, верхняя — без неё', async () => {
+    stand.seedGoals();
+    const [outer, nested] = expectOk(
+      await ask({ projectIds: [OUTER, GOALS.next] }),
+    );
+    expect(outer?.goalId).toBeUndefined();
+    expect(nested).toMatchObject({ projectId: GOALS.next, goalId: OUTER });
+    expect(await ids({ polisId: POLIS })).toHaveLength(4);
+  });
+
   it('О29: стадию убрали — она последней, с именем', async () => {
     stand.seed();
     const next = { name: 'Показ', result: 'Есть', check: 'Открыть' };
@@ -128,6 +140,30 @@ describe('ListDealsUc', () => {
     stand.seedOther({}, (p) => p.stop('передумали', LEADER, T0));
     stand.seedOther({ uuid: testUuid('alien'), polisId: NEXT });
     expect(await ids({ polisId: POLIS })).toEqual([OTHER]);
+  });
+
+  it('счёт вложенных — прямых и у каждой свой; дело названо по id — тот же; стадий нет', async () => {
+    stand.seedGoals();
+    const leaf = testUuid('leaf');
+    const goal = { projectId: GOALS.started, name: 'Каталог' };
+    const inside = { goal, order: 1 };
+    stand.seedOther({ uuid: leaf, name: 'Фильтр', inside }, (p) =>
+      p.stop('передумали', LEADER, T0),
+    );
+    const none = { accepted: 0, done: 0, submitted: 0, started: 0 };
+    const outer = { ...none, submitted: 1, started: 1, total: 3, stopped: 0 };
+    const deals = expectOk(await ask({ polisId: POLIS }));
+    const counts = new Map(deals.map((d) => [d.projectId, d.goals]));
+    expect(counts.get(OUTER)).toEqual(outer);
+    expect(counts.get(GOALS.started)).toEqual({
+      ...none,
+      total: 0,
+      stopped: 1,
+    });
+    const [named, last] = expectOk(await ask({ projectIds: [OUTER, leaf] }));
+    expect(named?.goals).toEqual(outer);
+    expect(named).not.toHaveProperty('stageCount');
+    expect(last).not.toHaveProperty('goals');
   });
 
   it('О80: закрытое помечено, у открытого поля нет', async () => {

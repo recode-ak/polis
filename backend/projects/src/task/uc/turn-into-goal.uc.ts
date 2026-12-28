@@ -21,6 +21,8 @@ type Fetched = {
   readonly grown: ProjectAr | undefined;
   readonly managerId: string;
   readonly name: string;
+  /** Дело верхнее: сверяют с верхними. */
+  readonly outerId: undefined;
   readonly others: readonly ProjectAr[];
 };
 
@@ -58,7 +60,10 @@ export class TurnIntoGoalUc extends UseCaseFromDef<
     // По id, а не среди дел полиса: цель могли передать другому.
     const grown = becameId ? await projectRepo.findById(becameId) : undefined;
     const others = await projectRepo.findByPolis(polisId);
-    return ok({ grown, managerId, name: name ?? task.text, others });
+    return ok({
+      ...{ grown, managerId, name: name ?? task.text },
+      ...{ outerId: undefined, others },
+    });
   }
 
   /**

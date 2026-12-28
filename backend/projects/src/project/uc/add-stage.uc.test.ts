@@ -8,6 +8,7 @@ import {
   LEADER,
   noText,
   OLEG,
+  OUTER,
   oneLine,
   POLIS,
   PROJECT,
@@ -89,6 +90,14 @@ describe('AddStageUc', () => {
     stand.seed();
     const res = await add(VERA, { before: 7 });
     expectErr(res, 'PROJECT_STAGE_NOT_FOUND');
+    stand.expectNothingWritten();
+  });
+
+  it('внутри вложенные цели — PROJECT_PLAN_BUSY, сколько их', async () => {
+    stand.seedGoals();
+    const res = await add(VERA, { projectId: OUTER, before: undefined });
+    const { payload } = expectErr(res, 'PROJECT_PLAN_BUSY');
+    expect(payload).toEqual({ stages: 0, goals: 3 });
     stand.expectNothingWritten();
   });
 

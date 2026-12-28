@@ -67,4 +67,24 @@ describe('ProjectDirs', () => {
     expect(dirs.projectNamed('studio/завод')).toBeUndefined();
     expect(dirs.unknown()).toEqual(['studio/завод']);
   });
+
+  it('вложенная цель — по полному имени; закрыли или ошиблись — работа её внешней', () => {
+    const [site, menu] = [testUuid('site'), testUuid('menu')];
+    const nested = new ProjectDirs(
+      [{ dir: '/w/menu', project: 'studio/Сайт/Меню/Цены' }],
+      [
+        { projectId: site, address: 'studio/Сайт' },
+        { projectId: menu, address: 'studio/Сайт/Меню' },
+      ],
+    );
+    expect(nested.projectNamed('studio/сайт/меню')).toBe(menu);
+    expect(nested.projectNamed('studio/Сайт/Меню/Цены')).toBe(menu);
+    expect(nested.projectNamed('studio/Сайт/Каталог/Цены')).toBe(site);
+    // Короче «компании/проекта» не ищут: чужой проект полисом не подменяют.
+    expect(nested.projectNamed('studio/Завод/Меню')).toBeUndefined();
+    expect(nested.projectNamed('studio')).toBeUndefined();
+    expect(nested.projectOf(nested.placeOf('/w/menu/a.ts'))).toBe(menu);
+    // Имя в настройке пора поправить, хотя работа и не пропала.
+    expect(nested.unknown()).toEqual(['studio/Сайт/Меню/Цены']);
+  });
 });

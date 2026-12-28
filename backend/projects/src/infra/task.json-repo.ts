@@ -1,14 +1,11 @@
 import { isOpenState, TaskAr, TaskArDef } from '@polis/domain/projects';
-import { JsonFile, Lock, VersionConflict } from 'dmg-core/app';
 import * as v from 'valibot';
 import type { TaskRepo } from '../task/task.repo';
+import { JsonRows, type RowsFile } from './rows.json-repo';
 
 const Rows = v.array(TaskArDef.state);
 
 type Row = v.InferOutput<typeof Rows>[number];
-
-/** Где лежат строки: файл или, без сервиса, память. */
-type RowsFile = Pick<JsonFile, 'read' | 'write'>;
 
 /**
  * Задачи в JSON-файле: массив снапшотов, история — рядом, в событиях.
@@ -18,22 +15,21 @@ type RowsFile = Pick<JsonFile, 'read' | 'write'>;
  */
 export class TaskJsonRepo implements TaskRepo {
   readonly aggregate = TaskArDef;
-  /** Прочесть, сверить версии и записать — без чужой записи посередине. */
-  private readonly lock = new Lock();
-  private readonly file: RowsFile;
+  private readonly rows: JsonRows<Row>;
 
   constructor(file: string | RowsFile) {
-    this.file = typeof file === 'string' ? new JsonFile(file) : file;
+    const parse = (raw: unknown) => v.parse(Rows, raw);
+    this.rows = new JsonRows(file, this.aggregate, parse);
   }
 
   async findById(uuid: string): Promise<TaskAr | undefined> {
-    const row = (await this.rows()).find((r) => r.uuid === uuid);
+    const row = (await this.rows.read()).find((r) => r.uuid === uuid);
     return row && TaskAr.restore(row);
   }
 
   /** Все, и закрытые: так выкатка сверяет, читается ли история каждой. */
   async findAll(): Promise<TaskAr[]> {
-    return (await this.rows()).map(TaskAr.restore);
+    return (await this.rows.read()).map(TaskAr.restore);
   }
 
   async findOpenByPerson(personId: string): Promise<TaskAr[]> {
@@ -85,7 +81,7 @@ export class TaskJsonRepo implements TaskRepo {
    * задач тысячи.
    */
   private async byDay(isWanted: (row: Row) => boolean): Promise<TaskAr[]> {
-    return (await this.rows())
+    return (await this.rows.read())
       .filter(isWanted)
       .map(TaskAr.restore)
       .toSorted((a, b) => a.waitsSince - b.waitsSince);
@@ -95,26 +91,7 @@ export class TaskJsonRepo implements TaskRepo {
     return this.saveAll([task]);
   }
 
-  /** Сверяет все версии до записи; файл читает и пишет один раз. */
   saveAll(tasks: readonly TaskAr[]): Promise<void> {
-    return this.lock.run(async () => {
-      const rows = new Map((await this.rows()).map((r) => [r.uuid, r]));
-      for (const task of tasks) {
-        const { uuid, storedVersion } = task;
-        // У новой нет ни строки, ни версии.
-        if (rows.get(uuid)?.version !== storedVersion) {
-          throw new VersionConflict(this.aggregate, uuid);
-        }
-        // Изменённая встаёт последней.
-        rows.delete(uuid);
-        rows.set(uuid, task.snapshot());
-      }
-      await this.file.write([...rows.values()]);
-    });
-  }
-
-  private async rows() {
-    const raw = await this.file.read();
-    return raw === undefined ? [] : v.parse(Rows, raw);
+    return this.rows.saveAll(tasks);
   }
 }

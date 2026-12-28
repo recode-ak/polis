@@ -4,6 +4,8 @@ import type { Acceptors } from './company';
 import type {
   AcceptanceBasis,
   DroppedStageVo,
+  GoalStep,
+  NestedVo,
   ProjectState,
   StageVo,
   WordsField,
@@ -28,6 +30,21 @@ export type CreateProject = {
   readonly fromTask?: { readonly taskId: string; readonly text: string };
   /** Прошлое переносят: когда завели на самом деле. */
   readonly happened?: Happened;
+  /** Место внутри другой цели; нет — верхняя. */
+  readonly inside?: InsideGoal;
+};
+
+/** Другая цель, какой её зовут сейчас: имя остаётся в записи. */
+type NamedGoal = { readonly projectId: string; readonly name: string };
+
+/** Куда встаёт вложенная; место считает `GoalTree`. */
+export type InsideGoal = {
+  readonly goal: NamedGoal;
+  readonly order: number;
+  /** Нет — как проверить, не сказано. */
+  readonly check?: string;
+  /** Соседняя, перед которой встать; нет — в конец. */
+  readonly before?: NamedGoal;
 };
 
 /** Правка проекта: чего нет, то прежнее; `null` — для себя, срок снять. */
@@ -36,6 +53,8 @@ export type ChangeProject = {
   readonly result?: string;
   readonly customer?: string | null;
   readonly due?: string | null;
+  /** Как проверить вложенную; у верхней этого нет. */
+  readonly check?: string | null;
   /** Без неё срок не перенести и не снять. */
   readonly reason?: string;
 };
@@ -133,6 +152,21 @@ export type ReturnStage = Decision & {
   readonly words: string;
 };
 
+/** Сдача вложенной цели: что готово и где посмотреть. */
+export type SubmitGoal = Omit<SubmitStage, 'stage'>;
+
+/** Приёмка вложенной цели: слова и с чьих слов. */
+export type AcceptGoal = Omit<AcceptStage, 'stage'>;
+
+/** Возврат вложенной цели: что доделать и с чьих слов. */
+export type ReturnGoal = Omit<ReturnStage, 'stage'>;
+
+/** Чьё решение по делу: названный принимающий и заказчик; у вложенной их даёт `GoalTree`. */
+export type Deciders = {
+  readonly acceptorId?: string | undefined;
+  readonly customer?: string | undefined;
+};
+
 /** Исправление: какая запись, какие её слова, что в них сейчас и новый текст. */
 export type CorrectWords = {
   readonly record: number;
@@ -200,6 +234,21 @@ type ProjectHeading = Pick<
   readonly lastMoveAt: Timestamp | undefined;
   readonly lastAcceptedAt: Timestamp | undefined;
 };
+
+/** Вложенная цель сейчас, какой её знает она сама; внешние — дело `GoalTree`. */
+export type NestedGoal = Pick<
+  ProjectHeading,
+  'projectId' | 'name' | 'due' | 'firstDue' | 'dueMoves' | 'since' | 'closed'
+> &
+  Pick<ProjectState, 'result' | 'state' | 'happened'> &
+  Pick<NestedVo, 'goalId' | 'check'> & {
+    readonly managerId: string;
+    readonly step: GoalStep | 'accepted' | 'done';
+    readonly submission?: Shown<NestedVo['submission']>;
+    readonly returned?: Shown<NestedVo['returned']>;
+    readonly acceptance?: NonNullable<NestedVo['acceptance']> &
+      Pick<Shown<StageVo['acceptance']>, 'by' | 'at' | 'words'>;
+  };
 
 /** Проект строкой списка. */
 export type ProjectSummary = ProjectHeading & {

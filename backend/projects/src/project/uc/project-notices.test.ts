@@ -5,10 +5,12 @@ import { createProjectsModule } from '../../projects.module';
 import {
   as,
   fromApp,
+  GOALS,
   GULNARA,
   LEADER,
   MARAT,
   OLEG,
+  OUTER,
   POLIS,
   PROJECT,
   ProjectUcStand,
@@ -134,6 +136,63 @@ describe('вести о деле', () => {
         ...{ polisId: TEAM, outcome: 'became' },
       },
     ]);
+  });
+});
+
+describe('вести о вложенной', () => {
+  const own = { words, basis: 'own' };
+  const send = (uc: string, input: object, by = VERA) =>
+    createProjectsModule(stand.deps).dispatch(
+      { uc, input } as never,
+      as(by),
+      fromApp(HOME),
+    );
+
+  it.each([
+    ['submitGoal', GOALS.started, submission, { kind: 'nestedAwaits' }],
+    ['returnGoal', GOALS.submitted, own, { kind: 'nestedBack' }],
+    [
+      ...(['acceptGoal', GOALS.submitted, own] as const),
+      { kind: 'nestedClosed', outcome: 'completed' },
+    ],
+    [
+      ...(['stopProject', GOALS.next, { reason }] as const),
+      { kind: 'nestedClosed', outcome: 'stopped' },
+    ],
+    [
+      ...(['cancelProject', GOALS.next, { reason }] as const),
+      { kind: 'nestedClosed', outcome: 'cancelled' },
+    ],
+  ])(
+    '%s — хозяину полиса, где она стоит, с внешней',
+    async (uc, id, input, more) => {
+      stand.members(LEADER, VERA, OLEG, MARAT);
+      stand.seedGoals();
+      const { stage: _, ...said } = { stage: 1, ...input };
+      // Останавливает организатор, остальное — руководитель внешней.
+      const by =
+        more.kind === 'nestedClosed' && 'reason' in said ? MARAT : VERA;
+      expectOk(await send(uc, { projectId: id, ...said }, by));
+      expect(stand.told()).toEqual([
+        { app: HOME, projectId: id, polisId: POLIS, goalId: OUTER, ...more },
+      ]);
+    },
+  );
+
+  it('В18: принимающего сменили у внешней — весть о ней; у вложенной — ни одной', async () => {
+    stand.seedGoals();
+    const named = { acceptorId: GULNARA, reason };
+    stand.team();
+    stand.participants({ [POLIS]: [GULNARA] });
+    expectOk(
+      await send('assignAcceptor', { projectId: OUTER, ...named }, MARAT),
+    );
+    expect(stand.told()).toMatchObject([
+      { kind: 'acceptorChanged', projectId: OUTER },
+    ]);
+    const input = { projectId: GOALS.next, ...named };
+    expectOk(await send('assignAcceptor', input, MARAT));
+    expect(stand.told()).toEqual([]);
   });
 });
 

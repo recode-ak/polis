@@ -85,6 +85,19 @@ $P call projects.listProjects --input '{"polisId":"<polisId>"}'
 $P call history.getHistory --input '{"objectId":"<projectId>"}'
 ```
 
+Цель раскладывают на вложенные: у каждой свой срок, руководитель и приёмка, внутри — такие же. `goalId` — внешняя, в ней не должно быть стадий; `managerId` не назван — ведёт руководитель внешней. Принимает и возвращает названный принимающий её или прямой внешней, нет — руководитель внешней: кто именно — `acceptors` в `listNestedGoals`, там же id. Возвращённую сдают снова тем же `submitGoal`; руководителя, срок и «как проверить» правят прежние `assignManager` и `changeProject`:
+
+```bash
+$P call projects.addGoal --user $U --input '{"goalId":"<id внешней>","name":"Меню","result":"Блюда с ценами на сайте","check":"Открыть с телефона","due":"2027-03-01"}'   # ответ — projectId вложенной; перед соседней — "before":"<её id>"
+$P call projects.listNestedGoals --input '{"goalId":"<id внешней>"}'   # по порядку; все вложенные полиса — "polisId"
+$P call projects.startGoal --user $U --input '{"projectId":"<id вложенной>"}'
+$P call projects.submitGoal --user $U --input '{"projectId":"<id вложенной>","ready":"Меню на сайте","where":"example.org/menu"}'
+$P call projects.listAwaitingGoals --input '{"polisId":"<polisId>"}'   # ждут приёмки или доделки
+$P call projects.returnGoal --user $U --input '{"projectId":"<id вложенной>","words":"Нет цен на напитки"}'
+$P call projects.acceptGoal --user $U --input '{"projectId":"<id вложенной>","basis":"customer","saidBy":"Гульнара","words":"цены верные"}'   # заказчик — у верхней; своими словами — "basis":"own"
+$P call projects.stopProject --user $U --input '{"projectId":"<id вложенной>","reason":"Меню не нужно"}'   # вместе с тем, что внутри неё
+```
+
 Действия идут по одному на каталог данных: команда, пришедшая второй, ждёт первую и видит её запись. Ждёт дольше 10 секунд — отвечает `DATA_BUSY`: действие не исполнялось, повтори; в логе — какое и сколько ждало. Чтения не ждут. Держит очередь файл `.lock` в каталоге данных: удалять его не нужно, упавшая команда его отпускает.
 
 **Задачу приложения командой не открыть, не сверить и не закрыть:** `openAppTask`, `closeAppTask` и `syncAppTasks` ответят `UNAUTHORIZED`, их зовёт только само приложение ([гайд](./connect-app-tasks.md#кому-можно)). Читать можно.

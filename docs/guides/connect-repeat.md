@@ -18,7 +18,7 @@
 
 Исключение — `acceptMember` и `addParticipant` с `service: 'user'` в отказе: не ответил сервис людей, ничего не записано.
 
-**Id придумай и сохрани до первого вызова:** `polisId` у `foundPolis`, `projectId` у `createProject`, `taskId` у `createTask`, `periodId` у участников, `reportId` у отчётов. Без своего id повтор заведения ответит «имя занято», и чьё оно, не понять, а запоздавший уход закроет новый период того, кто вернулся.
+**Id придумай и сохрани до первого вызова:** `polisId` у `foundPolis`, `projectId` у `createProject` и `addGoal`, `taskId` у `createTask`, `periodId` у участников, `reportId` у отчётов. Без своего id повтор заведения ответит «имя занято», и чьё оно, не понять, а запоздавший уход закроет новый период того, кто вернулся.
 
 ## Таблица
 
@@ -43,6 +43,9 @@
 | `leavePolis` | кто выходит | `ACCESS_DENIED` — как и всякому, кто не член: проверь `members` в `getPolis` |
 | `correctBasis`, `correctWords` | автор записи | `POLIS_BASIS_SAME`, `PROJECT_NOTHING_CHANGED` |
 | `createProject` | организатор полиса, где дело встанет, или никто: цель | `PROJECT_ID_TAKEN` |
+| `addGoal` | организатор, руководитель внешней или никто | `PROJECT_ID_TAKEN`, даже если внешнюю уже сдали или закрыли |
+| `startGoal`, `submitGoal` | организатор или руководитель вложенной | `PROJECT_GOAL_WRONG_STATE` со `step` — `started`, `submitted` |
+| `acceptGoal` | кто в `acceptors` | `PROJECT_CLOSED` со `state: 'completed'` |
 | `giveOwnPolis` | организатор полиса, где стоит цель | `PROJECT_HAS_OWN_POLIS`, если `ownPolisId` в отказе — твой |
 | `changePolisKind` | организатор полиса и родителя | `POLIS_KIND_SAME`; `projectId` нового дела — в `listProjects` |
 | `assignManager`, `assignAcceptor` | организатор | `PROJECT_NOTHING_CHANGED` |

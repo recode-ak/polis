@@ -3,8 +3,9 @@ import { allowAll, F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { ProjectArDef } from '../project.ar';
 import { ProjectFields, ProjectState, StageFields } from '../project.state';
+import { GoalCountVo } from '../project-summary';
 
-/** Для «Отчётности»: чьё дело сейчас, что оно обещало, как зовут его стадии, сколько их принято и закрыто ли оно. */
+/** Для «Отчётности»: чьё дело сейчас, что оно обещало, как зовут его стадии, сколько их и вложенных целей принято и закрыто ли оно. */
 export const ListDealsUcDef = UseCaseDef.define({
   name: 'listDeals',
   label: 'Дела под управлением',
@@ -55,9 +56,7 @@ export const ListDealsUcDef = UseCaseDef.define({
       ),
       goalId: v.pipe(
         v.optional(F.uuid('внешней цели')),
-        v.description(
-          'Цель, внутри которой стоит эта; нет — верхняя. Вложенных пока не заводят: сейчас поля нет ни у кого',
-        ),
+        v.description('Цель, внутри которой прямо стоит эта; нет — верхняя'),
       ),
       stages: v.pipe(
         v.array(v.object({ stage: StageFields.stage, name: StageFields.name })),
@@ -78,6 +77,10 @@ export const ListDealsUcDef = UseCaseDef.define({
           }),
         ),
         v.description('Сколько стадий принято; нет — стадий в плане нет'),
+      ),
+      goals: v.pipe(
+        v.optional(GoalCountVo),
+        v.description('Счёт прямых вложенных; нет — внутри их не заводили'),
       ),
       closed: v.pipe(
         v.optional(v.literal(true)),

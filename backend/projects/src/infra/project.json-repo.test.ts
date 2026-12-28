@@ -1,6 +1,7 @@
 import { expect, it } from 'bun:test';
 import { ProjectAr, type ProjectArDef } from '@polis/domain/projects';
 import type { StateOf } from 'dmg-core';
+import { VersionConflict } from 'dmg-core/app';
 import { expectOk, RepoContract, testUuid, useTempDir } from 'dmg-core/testing';
 import type { ProjectRepo } from '../project/project.repo';
 import { ProjectRepoFake } from '../project/project.repo.fake';
@@ -109,6 +110,26 @@ const spoiled = (value: unknown): unknown[] => {
   );
   return Array.isArray(value) ? inside : [{ ...value, percent: 90 }, ...inside];
 };
+
+it('пачка пишется целиком: одна версия разошлась — в файле всё прежнее', async () => {
+  const path = dir().file('projects.project.json');
+  const repo = new ProjectJsonRepo(path);
+  await repo.saveAll([create(U1), create(U2)]);
+  expect((await repo.findAll()).map(({ uuid }) => uuid)).toEqual([U1, U2]);
+
+  const before = await Bun.file(path).text();
+  await expect(repo.saveAll([create(U3), create(U2)])).rejects.toThrow(
+    VersionConflict,
+  );
+  expect(await Bun.file(path).text()).toBe(before);
+});
+
+it('пачка и одиночная запись разом — целы обе', async () => {
+  const repo = new ProjectJsonRepo(dir().file('projects.project.json'));
+  const all = [repo.saveAll([create(U1), create(U2)]), repo.save(create(U3))];
+  await Promise.all(all);
+  expect(await repo.findAll()).toHaveLength(3);
+});
 
 it('проект возвращается тем же; лишнее поле на любой глубине — отказ, а не потеря', async () => {
   const path = dir().file('projects.project.json');

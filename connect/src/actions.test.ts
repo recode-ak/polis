@@ -193,6 +193,22 @@ const course = (projectId: string): Step[] => {
   ];
 };
 
+/** Цель внутри цели: ведёт и принимает Вера — внешняя её. */
+const MENU = testUuid('goal-menu');
+const nesting = (goalId: string): Step[] => {
+  const goal = { projectId: MENU };
+  const made = { goalId, ...goal, name: 'Меню', ...plan };
+  const sent = { ...goal, ready: 'Текст', where: 'example.org' };
+  return [
+    [VERA, 'projects.addGoal', made],
+    [VERA, 'projects.startGoal', goal],
+    [VERA, 'projects.submitGoal', sent],
+    [VERA, 'projects.returnGoal', { ...goal, words: 'Нет цен' }],
+    [VERA, 'projects.submitGoal', sent],
+    [VERA, 'projects.acceptGoal', { ...goal, words: 'Да', basis: 'own' }],
+  ];
+};
+
 /** Три задачи Борису, пока он член: выполнил, отказался, отменила Анна. */
 const DONE = testUuid('task-done');
 const DECLINED = testUuid('task-declined');
@@ -290,6 +306,8 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
         { projectId: talk, record: 2, field: 'words', text: 'Ответили 12' },
       ],
     ]);
+    const shop = await create('Магазин');
+    await go(nesting(shop));
     const shed = await create('Цех');
     await go(errands(polisId, shed));
     const current = async () =>
@@ -407,6 +425,18 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
     expect(expectOk(await app.history(GROWN)).records.at(-1)).toMatchObject({
       ...{ kind: 'became', projectId: depot, by: { name: 'Анна' } },
     });
+    const menu = expectOk(await app.history(MENU)).records;
+    expect(authors(menu)).toEqual([
+      'created — Вера',
+      'goalStarted — Вера',
+      'goalSubmitted — Вера',
+      'goalReturned — Вера',
+      'goalSubmitted — Вера',
+      'completed — Вера',
+    ]);
+    expect(menu[0]).toMatchObject({
+      goal: { projectId: shop, name: 'Магазин' },
+    });
     const { object, records } = expectOk(await app.history(site));
     expect(object).toBe('project');
     expect(authors(records)).toEqual([
@@ -461,11 +491,11 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
     expect(expectOk(await app.history(CANCELLED)).records[1]).toMatchObject({
       reason: { text: reason },
     });
-    const shop = { projectId: shed, name: 'Цех' };
+    const outer = { projectId: shed, name: 'Цех' };
     expect(expectOk(await app.history(MOVED)).records).toMatchObject([
-      { kind: 'created', goal: shop },
-      { kind: 'moved', goal: null, was: { goal: shop } },
-      { kind: 'moved', goal: shop, was: { goal: null } },
+      { kind: 'created', goal: outer },
+      { kind: 'moved', goal: null, was: { goal: outer } },
+      { kind: 'moved', goal: outer, was: { goal: null } },
       { kind: 'completed' },
     ]);
     const all = await app.ask('projects', 'listTasks', { polisId }, ANNA);
@@ -481,7 +511,7 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
         closed: { wordsErasedAt: expect.any(Number) },
       },
       { taskId: GROWN, state: 'became', closed: { projectId: depot } },
-      { taskId: MOVED, goal: shop, assignee: { left: false } },
+      { taskId: MOVED, goal: outer, assignee: { left: false } },
     ]);
     const boris = { personId: BORIS, name: 'Борис' };
     const both = [boris, { personId: VERA, name: 'Вера' }];
@@ -513,6 +543,7 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
         ...{ projectId: talk, state: 'completed' },
         closed: { words: { text: 'Ответили 12' } },
       },
+      { projectId: shop, state: 'open' },
       { projectId: depot, current: true, state: 'open' },
       { projectId: shed, ownPolisId: testUuid('team'), state: 'open' },
       {
@@ -574,7 +605,7 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
     );
     expect(payload).toMatchObject({
       denyMessage:
-        'Это может только организатор полиса, который управляет делом, или руководитель проекта. У проекта со своим полисом это его полис: нужно решать — стань организатором полиса проекта.',
+        'Это может только организатор полиса, который управляет делом, или руководитель проекта, а у вложенной цели — и любой цели над ней. У проекта со своим полисом это его полис: нужно решать — стань организатором полиса проекта.',
     });
     expect(expectOk(await app.project(alien)).due).toBeUndefined();
   });

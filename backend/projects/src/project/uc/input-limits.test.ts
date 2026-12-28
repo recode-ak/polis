@@ -28,6 +28,7 @@ const TEXTS: Readonly<Record<string, number>> = {
   'changeProject.name': LINE,
   'changeProject.result': BLOCK,
   'changeProject.customer': LINE,
+  'changeProject.check': BLOCK,
   'changeProject.reason': BLOCK,
   'assignManager.reason': BLOCK,
   'assignAcceptor.reason': BLOCK,
@@ -78,6 +79,15 @@ const TEXTS: Readonly<Record<string, number>> = {
   'importGoal.kind': LINE,
   'importGoal.lessons.key': LINE,
   'importGoal.lessons.text': LINE,
+  'addGoal.name': LINE,
+  'addGoal.result': BLOCK,
+  'addGoal.check': BLOCK,
+  'submitGoal.ready': BLOCK,
+  'submitGoal.where': BLOCK,
+  'acceptGoal.words': BLOCK,
+  'acceptGoal.saidBy': LINE,
+  'returnGoal.words': BLOCK,
+  'returnGoal.saidBy': LINE,
 };
 
 /** Скрыты в журнале операций: своего текста отказа у них нет, говорит ядро. */

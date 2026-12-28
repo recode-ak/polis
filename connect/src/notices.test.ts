@@ -42,6 +42,7 @@ afterEach(async () => {
 
 const NAMES = [
   ...['stageAwaits', 'stageBack', 'stagePassed', 'closed', 'acceptorChanged'],
+  ...['nestedAwaits', 'nestedBack', 'nestedClosed'],
 ].map((name) => `projects.project.${name}`);
 const TASK_NAMES = ['opened', 'settled', 'refused'].map(
   (name) => `projects.task.${name}`,
