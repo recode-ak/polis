@@ -5,10 +5,11 @@ import {
   composeDay,
   type DayRecord,
   type DaySummary,
-  LIMITS,
   missedAt,
+  shownBlockers,
 } from './compose';
 import { companyDays } from './data';
+import { hard, traps } from './hard';
 import { type Call, fakeModel, liveModel } from './model';
 import { sample } from './sample';
 import {
@@ -25,6 +26,7 @@ const { values: said } = parseArgs({
   options: {
     data: { type: 'string' },
     company: { type: 'string' },
+    hard: { type: 'boolean', default: false },
     from: { type: 'string', default: '2027-01-11' },
     to: { type: 'string' },
     hour: { type: 'string', default: String(DEFAULT_TIME.hour) },
@@ -70,7 +72,9 @@ const reading = performance.now();
 const { company, places, records, names } =
   said.data && said.company
     ? await companyDays(said.data, said.company, start, end, time)
-    : sample;
+    : said.hard
+      ? hard
+      : sample;
 console.error(
   `прочитано за ${seconds(performance.now() - reading)}: мест ${places.length}, записей ${records.length}`,
 );
@@ -95,28 +99,40 @@ function signs(summary: DaySummary, source: string): string[] {
       ? ['слова разработки']
       : []),
     ...([...text].length > 500 ? ['длиннее 500 знаков'] : []),
+    ...(/не (?:выпущен|вышл|отдан)/i.test(all)
+      ? ['«не выпущено»: сверить с поздними записями']
+      : []),
+    ...(/\bv?\d+\.\d+\.\d+/.test(all) ? ['номер версии'] : []),
+    ...(/…$/m.test([text, ...people.map((p) => p.text ?? '')].join('\n'))
+      ? ['обрывается']
+      : []),
   ];
 }
 
 /** Итог страницей: слова, люди, помехи, приписка, сомнения. */
 function pageOf(summary: DaySummary, now: readonly DayRecord[]): string {
-  const { place, text, people, blockers, made } = summary;
+  const { place, text, people, dropped = [], made } = summary;
   const entered = new Set(summary.entered);
   const source = now
     .filter(({ id }) => entered.has(id))
     .map((r) => `${r.text} ${r.topic ?? ''}`)
     .join(' ');
   const missed = missedAt(summary, places, now).length;
-  const shown = blockers.slice(0, LIMITS.blockers);
-  const rest = blockers.length - shown.length;
+  const { shown, more } = shownBlockers(summary);
+  const caught = said.hard ? traps.filter((t) => t.isCaught(summary)) : [];
   return [
     `### ${place.name} (${place.kind}, ${made})`,
     text,
     ...people.map((p, i) => `- человек ${i + 1}: ${p.text ?? 'весь итог'}`),
-    ...shown.map((b) => `- мешает (${placeNames.get(b.placeId)}): ${b.text}`),
-    ...(rest > 0 ? [`- и ещё помех: ${rest}`] : []),
+    ...shown.map(({ placeId, topic, text }) => {
+      const where = [placeNames.get(placeId), topic].filter(Boolean);
+      return `- мешает (${where.join(' · ')}): ${text}`;
+    }),
+    ...(more > 0 ? [`- и ещё помех: ${more}`] : []),
+    ...dropped.map(({ text, by }) => `- убрана помеха: ${text} ← ${by}`),
     ...(missed ? [`- не вошли: ${missed}`] : []),
     ...signs(summary, source).map((d) => `- СМОТРЕТЬ: ${d}`),
+    ...caught.map(({ what }) => `- ЛОВУШКА: ${what}`),
   ].join('\n');
 }
 
@@ -160,6 +176,7 @@ for (let from = start; from < end; from = nextBoundary(from, time)) {
   const [before, started] = [calls.length, performance.now()];
   const soFar: string[] = [];
   const day = await composeDay(places, now, ask, {
+    timeZone: time.timeZone,
     onReady: (summary) => {
       soFar.push(pageOf(summary, now));
       save([`## ${date}: не закончен`, ...soFar, cost(filled)]);

@@ -10,6 +10,9 @@ export type Call = {
   readonly ok: boolean;
 };
 
+/** Срок вызова итога; у разбора сессий свой, 60 секунд. Самый долгий ответ пробы — 42,5. */
+const TIMEOUT_MS = 120_000;
+
 type Usage = {
   readonly prompt_tokens?: number;
   readonly completion_tokens?: number;
@@ -57,7 +60,7 @@ export function liveModel(
             { role: 'user', content: text },
           ],
         }),
-        signal: AbortSignal.timeout(60_000),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (!response.ok) {
         done(false);
@@ -90,8 +93,8 @@ type Sent = {
 };
 
 /**
- * Поддельная: склеивает начала записей. Проверяет ход, а не качество. Счёт
- * токенов — прикидка, 3 знака на токен.
+ * Поддельная: склеивает начала записей, помех не снимает. Проверяет ход, а не
+ * качество. Счёт токенов — прикидка, 3 знака на токен.
  */
 export const fakeModel =
   (onCall: (call: Call) => void): Ask =>
@@ -107,6 +110,7 @@ export const fakeModel =
       people: place.peopleLimit
         ? [...new Set(who)].map((who) => ({ who, text: 'Работал над делом' }))
         : [],
+      drop: [],
     };
     const tokens = (signs: number) => Math.ceil(signs / 3);
     onCall({

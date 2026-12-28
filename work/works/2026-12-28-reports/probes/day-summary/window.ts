@@ -24,6 +24,13 @@ export function momentOf(day: string, hour: number, zone: string): number {
 export const dayAt = (at: number, zone: string, shift = 0): string =>
   zoned(at, zone).toPlainDate().add({ days: shift }).toString();
 
+/** «2027-01-11 14:05»: день нужен, итог переходит через полночь. */
+export const clockAt = (at: number, zone: string): string =>
+  zoned(at, zone)
+    .toPlainDateTime()
+    .toString({ smallestUnit: 'minute' })
+    .replace('T', ' ');
+
 /** Первая граница строго после `at`. */
 export function nextBoundary(at: number, time: SummaryTime): number {
   const { hour, timeZone } = time;

@@ -7,7 +7,9 @@ import {
   missedAt,
   type Place,
   sentTo,
+  shownBlockers,
 } from './compose';
+import { hard, traps } from './hard';
 import { type Call, fakeModel } from './model';
 import { sample } from './sample';
 import {
@@ -21,13 +23,52 @@ import {
 // Проверка устройства на выдуманных записях: `bun check.ts`.
 
 const HOUR = 3_600_000;
-const BANK = { placeId: 'pay', text: 'Банк не прислал боевые ключи' };
+const BANK = {
+  ...{ placeId: 'pay', topic: 'Оплата картой', at: Date.UTC(2027, 0, 11, 6) },
+  text: 'Банк не прислал боевые ключи',
+};
 const iso = (at: number) => new Date(at).toISOString().slice(0, 16);
 const { places, records } = sample;
 const calls: Call[] = [];
 const ask = fakeModel((call) => calls.push(call));
 const at = (summaries: Awaited<ReturnType<typeof composeDay>>['summaries']) =>
   new Map(summaries.map((s) => [s.place.id, s]));
+
+type Sent = {
+  readonly place: { readonly within: readonly string[] };
+  readonly records: readonly { readonly no: string; readonly at: string }[];
+  readonly blockers: readonly { readonly no: string; readonly text: string }[];
+  readonly later: readonly { readonly no: string; readonly text: string }[];
+};
+
+/** Ответы, каких ждём от модели на трудный день; номера ищет по словам. */
+const careful: Ask = async (_, sent, { id }) => {
+  const { blockers, records, later } = JSON.parse(sent) as Sent & {
+    readonly records: readonly { readonly text: string }[];
+  };
+  const no = (
+    list: readonly { readonly no?: string; readonly text: string }[],
+    word: RegExp,
+  ) => list.find(({ text }) => word.test(text))?.no;
+  const released = no([...records, ...later], /^Согласие получили/);
+  const drop = [
+    { blocker: no(blockers, /согласия на выпуск/), by: released },
+    { blocker: no(blockers, /ждёт выпуска/), by: released },
+    { blocker: no(blockers, /платить картой/), by: no(blockers, /Приём карт/) },
+  ].filter(({ blocker, by }) => blocker && by);
+  const text = {
+    order:
+      'Корзина витрины открыта всем покупателям. Оплата картой готова, покупателям ещё не отдана.',
+    staff:
+      'Кабинет пекаря ведёт «Смена», владеет им пекарня. Телефоны покупателей видят пекари смены и доставка «Колесо». Печать заказа решили делать на кухне.',
+    mail: 'Написали письмо об открытии корзины, ещё не разослали.',
+    shop: 'Корзина витрины открыта покупателям, оплата картой ещё не отдана. Телефоны покупателей видят пекари и доставка.',
+    co: 'Корзина витрины открыта покупателям, письмо об этом написано. Телефоны покупателей видят пекари и доставка.',
+  }[id];
+  return { ok: true, value: { text, people: [], drop } };
+};
+const CARELESS =
+  'Витрина 2.14.3: корзина ещё не выпущена. Покупатели платят картой. «Смена» владеет кабинетом. Заказы печатают на кухне.';
 
 const cases: Record<string, () => unknown> = {
   'граница: 5:00 Уральска — полночь UTC, день вчерашний'() {
@@ -85,7 +126,7 @@ const cases: Record<string, () => unknown> = {
     const { summaries } = await composeDay(places, records, ask);
     assert.deepEqual(at(summaries).get('co')?.blockers, [BANK]);
   },
-  async 'две помехи одной цели доходят до компании, модели не уходят'() {
+  async 'две помехи одной цели доходят до компании, модели — отдельным полем'() {
     const sent: string[] = [];
     const second: DayRecord = {
       ...{
@@ -104,8 +145,12 @@ const cases: Record<string, () => unknown> = {
     const told = at(summaries)
       .get('co')
       ?.blockers.map(({ text }) => text);
-    assert.deepEqual(told, [BANK.text, 'Нет подписи']);
-    assert.ok(!sent.some((text) => /Банк не прислал|Нет подписи/.test(text)));
+    assert.deepEqual(told, ['Нет подписи', BANK.text]);
+    for (const text of sent) {
+      const { blockers, ...rest } = JSON.parse(text);
+      assert.ok(!/Банк не прислал|Нет подписи/.test(JSON.stringify(rest)));
+      assert.ok(Array.isArray(blockers));
+    }
   },
   async 'приложение рассказало само — модель в потоке не зовут'() {
     const asked: string[] = [];
@@ -351,6 +396,139 @@ const cases: Record<string, () => unknown> = {
     const moment = momentOfReport('2026-12-29', said, zone);
     const to = momentOf('2026-12-30', 5, zone);
     assert.ok(moment < to && moment >= momentOf('2026-12-29', 5, zone));
+  },
+  async 'модели — время по поясу компании, порядок и что над местом'() {
+    const sent = new Map<string, Sent>();
+    const spy: Ask = (i, text, place) => {
+      sent.set(place.id, JSON.parse(text));
+      return ask(i, text, place);
+    };
+    const mixed = hard.records.toReversed();
+    await composeDay(hard.places, mixed, spy, { timeZone: 'Asia/Tokyo' });
+    const order = sent.get('order');
+    assert.deepEqual(order?.place.within, ['Витрина', 'Пекарня']);
+    assert.deepEqual(
+      order?.records.map(({ no, at }) => `${no} ${at}`),
+      ['З1 14', 'З2 16', 'З3 18', 'З4 22'].map((s) =>
+        s.replace(' ', ' 2027-01-11 ').concat(':00'),
+      ),
+    );
+    assert.deepEqual(order?.later, []);
+    // Выше — записи изнутри по порядку, под номерами вслед за своими.
+    const co = sent.get('co')?.later ?? [];
+    assert.deepEqual([co.length, co[0]?.no, co.at(-1)?.no], [9, 'З1', 'З9']);
+    assert.ok(co.at(-1)?.text.startsWith('Согласие получили'));
+  },
+  async 'трудный день: верный ответ ловушек не задевает, неверный — задевает'() {
+    const run = async (answer: Ask) => {
+      const { summaries, waiting } = await composeDay(
+        ...([hard.places, hard.records, answer] as const),
+      );
+      assert.deepEqual([summaries.length, waiting.length], [5, 0]);
+      return traps.filter((t) => summaries.some(t.isCaught)).map((t) => t.what);
+    };
+    assert.deepEqual(await run(careful), []);
+    // Все, кроме «принтера»: его помеху и небрежный не потерял.
+    const wrong: Ask = async (i, text, place) => {
+      const said = await careful(i, text, place);
+      return { ...said, value: { text: CARELESS, people: [], drop: [] } };
+    };
+    const lost = /^настоящая помеха пропала/;
+    const others = traps.filter(({ what }) => !lost.test(what));
+    assert.deepEqual(
+      await run(wrong),
+      others.map(({ what }) => what),
+    );
+  },
+  async 'помеху снимает лишь поздняя запись, повтор виден последним'() {
+    const kept = async (drop: unknown) => {
+      const answer: Ask = async () => ({
+        ok: true,
+        value: { text: 'Сделали', people: [], drop },
+      });
+      const day = hard.records.filter(({ placeId }) => placeId === 'order');
+      const { summaries } = await composeDay(hard.places, day, answer);
+      const order = at(summaries).get('order');
+      return order?.blockers.map(({ topic }) => topic).join(', ');
+    };
+    // П1 — «Приём денег», 9 ч; П2 — «Оплата», 7 ч; П3 — «Корзина», 5 ч.
+    const all = 'Приём денег, Оплата, Корзина';
+    const drop = (blocker: unknown, by: unknown) => ({ blocker, by });
+    assert.equal(await kept([drop('П3', 'З4')]), 'Приём денег, Оплата');
+    assert.equal(await kept([drop('П1', 'З2')]), all);
+    assert.equal(await kept([drop('П3', 'З1')]), all);
+    const wrong = [
+      ...[undefined, 'П3', [null], [drop('П9', 'З4')], [drop('П3', 'З9')]],
+      ...[[drop('П3', 'П3')], [drop(3, 4)], [drop('З4', 'П3')]],
+    ];
+    for (const said of wrong) assert.equal(await kept(said), all);
+    // Повтор: как ни назови, остаётся последняя; кольцо не убирает обе.
+    const same = 'Приём денег, Корзина';
+    assert.equal(await kept([drop('П2', 'П1')]), same);
+    assert.equal(await kept([drop('П1', 'П2')]), same);
+    assert.equal(await kept([drop('П1', 'П2'), drop('П2', 'П1')]), same);
+    // Сняли одну из повторов — снята и другая, если запись позже обеих.
+    assert.equal(await kept([drop('П2', 'П1'), drop('П2', 'З4')]), 'Корзина');
+    assert.equal(
+      await kept([drop('П3', 'П1'), drop('П3', 'З2')]),
+      'Приём денег, Оплата',
+    );
+  },
+  async 'снятая внизу помеха выше не возвращается'() {
+    const { summaries } = await composeDay(hard.places, hard.records, careful);
+    const co = at(summaries).get('co');
+    const topics = co?.blockers.map(({ topic }) => topic);
+    assert.deepEqual(topics, ['Печать заказа', 'Приём денег']);
+    assert.ok(co?.dropped?.some(({ text }) => /ждёт выпуска/.test(text)));
+  },
+  async 'выше цели — пять помех, по одной от места, остальные числом'() {
+    const tree: Place[] = [
+      { id: 'co', kind: 'company', name: 'Большая' },
+      { id: 'loud', kind: 'goal', name: 'Шумное', parentId: 'co' },
+      { id: 'calm', kind: 'goal', name: 'Тихое', parentId: 'co' },
+    ];
+    const day = Array.from({ length: 8 }, (_, i) => ({
+      ...{ id: `b${i}`, kind: 'work', at: i, text: `Дело ${i}` },
+      placeId: i === 0 ? 'calm' : 'loud',
+      ...{ topic: `Тема ${i}`, blocker: `Помеха ${i}` },
+    }));
+    const { summaries } = await composeDay(tree, day, ask);
+    const got = at(summaries);
+    const [co, loud] = [got.get('co'), got.get('loud')];
+    assert.ok(co && loud);
+    const { shown, more } = shownBlockers(co);
+    const order = shown.map(({ at }) => at);
+    assert.deepEqual([order, more], [[7, 0, 6, 5, 4], 3]);
+    assert.equal(shownBlockers(loud).shown.length, 7);
+  },
+  async 'длинный ответ режется по предложению, на крайний случай — по слову'() {
+    const say = async (text: string, line: string) => {
+      const answer: Ask = async () => ({
+        ok: true,
+        value: { text, people: [{ who: 'Ч1', text: line }] },
+      });
+      const day = records.filter(({ placeId }) => placeId === 'pay');
+      const { summaries } = await composeDay(places, day, answer);
+      const pay = at(summaries).get('pay');
+      return [pay?.text, pay?.people[0]?.text];
+    };
+    const phrase = 'Проверили выпуск 2.1 и отдали его людям. ';
+    const [text, line] = await say(phrase.repeat(20), phrase.repeat(9));
+    assert.equal(text, phrase.repeat(14).trim());
+    assert.equal(line, phrase.repeat(4).trim());
+    const [, word] = await say('Да', `Собрали ${'длинное '.repeat(40)}`);
+    assert.ok(word?.endsWith(' длинное…') && word.length <= 200);
+  },
+  'много помех и записей изнутри — посылка в пределе'() {
+    const place: Place = { id: 'co', kind: 'company', name: 'Большая' };
+    const many = Array.from({ length: 500 }, (_, i) => ({
+      ...{ id: `r${i}`, kind: 'work', placeId: `p${i}`, at: i },
+      text: 'слово '.repeat(100),
+    }));
+    const one = [{ text: 'Сделали', people: [], entered: ['a'] }];
+    const sent = sentTo(place, one, { blockers: many, later: many });
+    assert.ok(sent.text.length < 2 * LIMITS.checks + 1000);
+    assert.equal(sent.proofs.at(-1)?.at, 499);
   },
 };
 
