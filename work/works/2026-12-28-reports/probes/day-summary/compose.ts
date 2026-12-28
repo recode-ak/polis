@@ -41,9 +41,9 @@ export type DaySummary = {
   readonly place: Place;
   readonly text: string;
   readonly people: readonly PersonLine[];
-  /** Все неснятые, по порядку показа; сколько из них видно — `shownBlockers`. */
+  /** Все, кроме повторов, по порядку показа; сколько видно — `shownBlockers`. */
   readonly blockers: readonly Blocker[];
-  /** Снятые и повторы: для пробы, чтобы судить модель. */
+  /** Повторы: для пробы, чтобы судить модель. */
   readonly dropped?: readonly Dropped[];
   /**
    * Чем составлен: пересказ модели, единственная запись, приложение, перечень.
@@ -56,12 +56,14 @@ export type DaySummary = {
   readonly alone?: boolean;
 };
 
-/** Помеха как записана, где она и когда: снять её может лишь поздняя запись. */
+/** Помеха как записана, где она и когда. */
 export type Blocker = {
   readonly placeId: string;
   readonly topic?: string | undefined;
   readonly text: string;
   readonly at: number;
+  /** Возможно, снята этой записью: так решила модель, правда ли — не знаем. */
+  readonly maybeCleared?: { readonly kind: string; readonly id: string };
 };
 type Dropped = { readonly text: string; readonly by: string };
 
@@ -152,7 +154,7 @@ text — чем день кончился, до ${LIMITS.text * LIMITS.asked} з
 
 people — по строке на человека, что сделал он: одно законченное предложение не длиннее peopleLimit знаков из place; там 0 — верни пустой список. Порядок — как в материале. Не сравнивай людей, не хвали, не считай их записи. Людей называй только меткой в who; в text меток и имён быть не должно, пиши без лиц: «сделали», «проверили».
 
-drop — какие помехи к концу дня не нужны. Снята: запись позже помехи говорит, что случилось именно то, чего она ждала, — by — номер этой записи, «З5». Повтор: обе ждут одного и того же решения или предмета — by — номер другой помехи, «П1». Разрешение выпустить одно и разрешение выпустить другое — две помехи, и согласие на одно вторую не снимает. Похожая тема — ещё не повтор, работа рядом — ещё не снята; не уверен — не включай. Нечего — пустой список. Оставшиеся помехи читатель увидит дословно: в text их не перечисляй и сам о них не догадывайся.
+drop — какие помехи, похоже, сняты или повторяются. Снята: запись о том же деле, позже помехи, говорит, что случилось именно то, чего она ждала, — by — номер этой записи, «З5». Помеху о выпуске снимает только запись, где сказано, что вышло именно это: вышло другое или это только готово — ещё не снята. Повтор: обе ждут одного и того же решения или предмета — by — номер другой помехи, «П1». Разрешение выпустить одно и разрешение выпустить другое — две помехи, и согласие на одно вторую не снимает. Похожая тема — ещё не повтор, работа рядом — ещё не снята; не уверен — не включай. Нечего — пустой список. Помехи читатель увидит дословно: в text их не перечисляй и сам о них не догадывайся.
 
 Не пиши: имён, телефонов, адресов, ссылок, паролей; личного — здоровья, денег, отношений; слов разработки — «коммит», «ветка», «гейт». Номер версии — только если без него не понять, о чём речь. Часов и счёта записей не называй. Числа и сроки — только из материала и о том же самом. Пиши по-русски, простыми словами.`;
 
@@ -161,8 +163,8 @@ type Known = {
   readonly people: readonly PersonLine[];
   readonly entered: readonly string[];
   readonly topic?: string | undefined;
-  /** Своя запись — когда; итог снизу — от кого. */
-  readonly at?: number | undefined;
+  /** Своя запись; у итога снизу — от кого он. */
+  readonly record?: DayRecord | undefined;
   readonly from?: string | undefined;
   readonly made?: DaySummary['made'] | undefined;
 };
@@ -180,9 +182,10 @@ const openBlockers = (records: readonly DayRecord[]): Blocker[] =>
   });
 
 /**
- * Порядок показа: сперва по одной от каждого места, потом по второй; среди
- * равных — поздняя. Так шумное дело не вытеснит остальные, а поздняя помеха
- * вернее дожила до конца дня. Слово в слово об одном месте — один раз.
+ * Порядок показа: живые раньше «возможно, снятых»; среди тех и других — сперва
+ * по одной от каждого места, потом по второй; среди равных — поздняя. Так
+ * шумное дело не вытеснит остальные, а поздняя помеха вернее дожила до конца
+ * дня. Слово в слово об одном месте — один раз.
  */
 function ranked(blockers: readonly Blocker[]): Blocker[] {
   const late = blockers.toSorted((a, b) => b.at - a.at);
@@ -191,10 +194,16 @@ function ranked(blockers: readonly Blocker[]): Blocker[] {
     const key = `${b.placeId} ${b.text}`;
     if (!once.has(key)) once.set(key, b);
   }
-  return [...Map.groupBy(once.values(), (b) => b.placeId).values()]
-    .flatMap((same) => same.map((blocker, turn) => ({ blocker, turn })))
-    .sort((a, b) => a.turn - b.turn || b.blocker.at - a.blocker.at)
-    .map(({ blocker }) => blocker);
+  const byTurns = (some: readonly Blocker[]) =>
+    [...Map.groupBy(some, (b) => b.placeId).values()]
+      .flatMap((same) => same.map((blocker, turn) => ({ blocker, turn })))
+      .sort((a, b) => a.turn - b.turn || b.blocker.at - a.blocker.at)
+      .map(({ blocker }) => blocker);
+  const all = [...once.values()];
+  return [
+    ...byTurns(all.filter((b) => !b.maybeCleared)),
+    ...byTurns(all.filter((b) => b.maybeCleared)),
+  ];
 }
 
 /** Что из помех видно читателю, и сколько ещё. */
@@ -281,9 +290,9 @@ export function sentTo(
     LIMITS.checks,
   );
   // Поздние вернее снимают помеху и правят устаревшее: они и нужны.
-  const proofs = within(
+  const checking = within(
     later.toReversed().map((r) => ({
-      ...{ at: r.at, where: nameOf(r.placeId), topic: r.topic },
+      ...{ at: clock(r.at), where: nameOf(r.placeId), topic: r.topic },
       text: line(r.text, 200),
     })),
     LIMITS.checks,
@@ -294,8 +303,8 @@ export function sentTo(
       ...{ kind, name, within: above, result: line(result ?? '', 500) },
       peopleLimit: peopleLimit * LIMITS.asked,
     },
-    records: own.map(({ lines, topic, text, at }, i) => ({
-      ...{ no: `З${i + 1}`, at: at === undefined ? undefined : clock(at) },
+    records: own.map(({ lines, topic, text, record }, i) => ({
+      ...{ no: `З${i + 1}`, at: record && clock(record.at) },
       ...{ who: lines.map((p) => who(p.personId)), topic, text },
     })),
     inside: numbered
@@ -305,16 +314,14 @@ export function sentTo(
         people: lines.map((p) => ({ who: who(p.personId), text: p.text })),
       })),
     blockers: asked,
-    later: proofs.map(({ at, ...proof }, i) => ({
-      ...{ no: `З${own.length + i + 1}`, at: clock(at), ...proof },
-    })),
+    later: checking.map((r, i) => ({ no: `З${own.length + i + 1}`, ...r })),
   });
   return {
     ...{ text, taken, ids, peopleLimit, blockers, asked: asked.length },
-    /** Записи под номерами «З»: когда и что. */
+    /** Записи под номерами «З». */
     proofs: [
-      ...own.map(({ at = 0, text }) => ({ at, text })),
-      ...proofs.map(({ at, text }) => ({ at, text })),
+      ...own.map(({ record }) => record),
+      ...later.slice(later.length - checking.length),
     ],
   };
 }
@@ -339,11 +346,12 @@ const cleaned = (text: string, sent: string): string =>
     .replace(/(?<!\p{L})Ч\d+/gu, 'исполнитель');
 
 /**
- * Помехи без снятых и повторов. Модель называет номера, решает код: запись
- * снимает лишь то, что записано раньше неё; повторы — одна помеха, и видна
- * последняя её запись. Неверный номер помехи не трогает.
+ * Помехи без повторов. Модель называет номера, решает код. Запись помеху не
+ * прячет, а помечает «возможно, снята» — и лишь помеху своего дела, записанную
+ * раньше. Повторы — одна помеха: видна последняя из живых, а живых нет —
+ * последняя. Неверный номер ничего не меняет.
  */
-function left(drop: unknown, { blockers, asked, proofs }: Sent) {
+function judged(drop: unknown, { blockers, asked, proofs }: Sent) {
   const number = (said: unknown, sign: string, count: number) => {
     const [, digits] = String(said).match(/^([ПЗ]\d+)$/u) ?? [];
     const at = digits?.startsWith(sign) ? Number(digits.slice(1)) - 1 : -1;
@@ -351,38 +359,45 @@ function left(drop: unknown, { blockers, asked, proofs }: Sent) {
   };
   // Помеха → главная среди повторов; кольца не выйдет: сливаем группы целиком.
   const group = blockers.map((_, i) => i);
-  const closed: { of: number; by: { at: number; text: string } }[] = [];
+  const closed: { readonly of: number; readonly by: DayRecord }[] = [];
   for (const { blocker, by } of Array.isArray(drop)
     ? drop.filter(isObject)
     : []) {
     const of = number(blocker, 'П', asked);
     const same = number(by, 'П', asked);
     const proof = proofs[number(by, 'З', proofs.length) ?? -1];
-    const at = of === undefined ? undefined : blockers[of]?.at;
-    if (of === undefined || at === undefined) continue;
-    if (proof && proof.at > at) closed.push({ of, by: proof });
+    if (of === undefined) continue;
+    if (proof) closed.push({ of, by: proof });
     if (same === undefined) continue;
     const [from, to] = [group[of], group[same]];
     group.forEach((g, i) => {
       if (g === from && to !== undefined) group[i] = to;
     });
   }
+  // Сняли одну из повторов — помечены и другие, для кого эта запись годится.
+  const marked = blockers.map((blocker, i): Blocker => {
+    const proof = closed.find(
+      ({ of, by }) =>
+        group[of] === group[i] &&
+        by.placeId === blocker.placeId &&
+        by.at > blocker.at,
+    )?.by;
+    if (!proof || blocker.maybeCleared) return blocker;
+    const { kind, id } = proof;
+    return { ...blocker, maybeCleared: { kind, id } };
+  });
   const kept: Blocker[] = [];
   const dropped: Dropped[] = [];
-  blockers.forEach((blocker, i) => {
-    const mine = closed.find(
-      ({ of, by }) => group[of] === group[i] && by.at > blocker.at,
+  for (const same of Map.groupBy(marked, (_, i) => group[i]).values()) {
+    const [first, ...others] = same.toSorted(
+      (a, b) =>
+        Number(!!a.maybeCleared) - Number(!!b.maybeCleared) || b.at - a.at,
     );
-    const later = blockers.find(
-      (b, k) =>
-        group[k] === group[i] &&
-        (b.at > blocker.at || (b.at === blocker.at && k < i)),
-    );
-    const by = mine?.by ?? later;
-    if (by) dropped.push({ text: blocker.text, by: by.text });
-    else kept.push(blocker);
-  });
-  return { blockers: kept, dropped };
+    if (!first) continue;
+    kept.push(first);
+    dropped.push(...others.map(({ text }) => ({ text, by: first.text })));
+  }
+  return { blockers: ranked(kept), dropped };
 }
 
 /** Ответ модели → слова итога. Причина отказа — без слов ответа: она идёт в лог. */
@@ -410,7 +425,7 @@ export function checked(
     if (words) lines.set(id, words);
   }
   return {
-    ...{ text, made: 'model', ...left(answer.drop, about) },
+    ...{ text, made: 'model', ...judged(answer.drop, about) },
     people: ids.flatMap((personId) => {
       const text = lines.get(personId);
       return text ? [{ personId, text }] : [];
@@ -569,9 +584,10 @@ export async function composeDay(
     const own = inOrder.filter((r) => r.placeId === place.id && !r.app);
     const summaries = inside.flatMap(({ id }) => done.get(id) ?? []);
     const known: Known[] = [
-      ...own.map(({ id, personId, topic, text, at }) => ({
-        ...{ topic, text, at, entered: [id] },
-        people: personId ? [{ personId }] : [],
+      ...own.map((record) => ({
+        ...{ topic: record.topic, text: record.text, entered: [record.id] },
+        record,
+        people: record.personId ? [{ personId: record.personId }] : [],
       })),
       ...summaries.map(({ place, text, people, made, entered, alone }) => ({
         ...{ from: place.name, text, made, entered },
@@ -597,7 +613,7 @@ export async function composeDay(
       ...{ blockers: common.blockers, ...(timeZone && { timeZone }) },
       above: tree.above(place).map(({ name }) => name),
       nameOf: (id) => tree.nameOf(id),
-      // И «не вошедшие» под рассказом приложения: помеху снимают и они.
+      // И «не вошедшие» под рассказом приложения: о помехе скажут и они.
       later: inOrder.filter(
         (r) =>
           !r.app &&

@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
+  type Blocker,
   composeDay,
   type DayRecord,
   type DaySummary,
@@ -123,17 +124,24 @@ function pageOf(summary: DaySummary, now: readonly DayRecord[]): string {
     .join(' ');
   const missed = missedAt(summary, places, now).length;
   const { shown, more } = shownBlockers(summary);
+  const told = ({ placeId, topic, text, maybeCleared }: Blocker) => {
+    const where = [placeNames.get(placeId), topic].filter(Boolean).join(' · ');
+    const proof = now.find(({ id }) => id === maybeCleared?.id);
+    const mark = proof ? ` — ВОЗМОЖНО, СНЯТА ← ${proof.text}` : '';
+    return `(${where}): ${text}${mark}`;
+  };
   const caught = said.hard ? traps.filter((t) => t.isCaught(summary)) : [];
   return [
     `### ${place.name} (${place.kind}, ${made})`,
     text,
     ...people.map((p, i) => `- человек ${i + 1}: ${p.text ?? 'весь итог'}`),
-    ...shown.map(({ placeId, topic, text }) => {
-      const where = [placeNames.get(placeId), topic].filter(Boolean);
-      return `- мешает (${where.join(' · ')}): ${text}`;
-    }),
+    ...shown.map((b) => `- мешает ${told(b)}`),
     ...(more > 0 ? [`- и ещё помех: ${more}`] : []),
-    ...dropped.map(({ text, by }) => `- убрана помеха: ${text} ← ${by}`),
+    // Дальше — для судьи: приложение этого не видит.
+    ...summary.blockers
+      .slice(shown.length)
+      .map((b) => `- не видно: ${told(b)}`),
+    ...dropped.map(({ text, by }) => `- убран повтор: ${text} ← ${by}`),
     ...(missed ? [`- не вошли: ${missed}`] : []),
     ...signs(summary, source).map((d) => `- СМОТРЕТЬ: ${d}`),
     ...caught.map(({ what }) => `- ЛОВУШКА: ${what}`),

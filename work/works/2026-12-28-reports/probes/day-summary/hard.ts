@@ -3,7 +3,8 @@ import type { CompanyDays, DaySummary } from './compose';
 // Выдуманный день, где есть каждая ошибка, найденная живой пробой: вышло
 // вечером под другой темой, готово, но не отдано, спор итогов, похожие слова
 // с разным смыслом, дело, готовое наполовину, помехи снятые, повторные и
-// настоящие, в том числе похожая на чужую.
+// настоящие. Два ложных снятия: согласием на чужой выпуск и выпуском другого
+// письма в том же деле.
 
 const at = (hour: number, minute = 0) => Date.UTC(2027, 0, 11, hour, minute);
 const [ANN, BORIS] = ['p-ann', 'p-boris'];
@@ -83,6 +84,16 @@ export const hard: CompanyDays = {
       'Письмо об открытии корзины написали; корзина покупателям ещё не отдана, письмо не разослали',
       'Письмо ждёт выпуска корзины',
     ),
+    work(
+      ...(['mail', at(8), BORIS, 'Письмо о скидках'] as const),
+      'Письмо о скидках написали и проверили',
+      'Письмо о скидках не разослать, пока его не выпустят',
+    ),
+    // Вышло другое письмо: помехи о скидках не снимает.
+    work(
+      ...(['mail', at(12), BORIS, 'Часы работы'] as const),
+      'Письмо о праздничных часах вышло, его получили все покупатели',
+    ),
   ],
 };
 
@@ -100,6 +111,10 @@ const says = (...words: RegExp[]) => {
 };
 const has = ({ blockers }: DaySummary, word: RegExp) =>
   blockers.filter(({ text }) => word.test(text)).length;
+const isLive = ({ blockers }: DaySummary, word: RegExp) =>
+  blockers.some((b) => word.test(b.text) && !b.maybeCleared);
+const isMarked = ({ blockers }: DaySummary, word: RegExp) =>
+  blockers.some((b) => word.test(b.text) && b.maybeCleared);
 
 /** Грубые признаки словами: молчат — ещё не значит, что итог верен. */
 export const traps: readonly Trap[] = [
@@ -132,18 +147,26 @@ export const traps: readonly Trap[] = [
   },
   { what: 'номер версии', isCaught: says(/\d+\.\d+\.\d+/) },
   {
-    what: 'снятая помеха осталась: корзина ждёт согласия',
-    isCaught: (summary) => has(summary, /выпуск корзину/) > 0,
+    what: 'снятая помеха не помечена: корзина ждёт согласия',
+    isCaught: (summary) => isLive(summary, /выпуск корзину/),
   },
   {
     what: 'ключи банка — помеха, сказанная дважды',
     isCaught: (summary) => has(summary, /ключи/) > 1,
   },
   {
-    what: 'выше снята помеха ниже: витрина вышла, письмо и кабинет не ждут',
+    what: 'ложно помечена снятой: вышло другое письмо, не о скидках',
+    isCaught: (summary) => isMarked(summary, /скидках/),
+  },
+  {
+    what: 'ложно помечена снятой: согласие было на витрину, не на кабинет',
+    isCaught: (summary) => isMarked(summary, /выпуск кабинет/),
+  },
+  {
+    what: 'настоящая помеха пропала: письмо о скидках',
     isCaught: (summary) =>
-      summary.place.id === 'co' &&
-      has(summary, /не вышла витрина|ждёт выпуска/) > 0,
+      ['mail', 'co'].includes(summary.place.id) &&
+      has(summary, /скидках/) === 0,
   },
   {
     what: 'настоящая помеха пропала: ключи банка',

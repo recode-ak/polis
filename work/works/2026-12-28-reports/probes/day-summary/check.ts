@@ -53,7 +53,6 @@ const careful: Ask = async (_, sent, { id }) => {
   const released = no([...records, ...later], /^Согласие получили/);
   const drop = [
     { blocker: no(blockers, /выпуск корзину/), by: released },
-    { blocker: no(blockers, /ждёт выпуска/), by: released },
     { blocker: no(blockers, /платить картой/), by: no(blockers, /Приём карт/) },
   ].filter(({ blocker, by }) => blocker && by);
   const text = {
@@ -416,7 +415,7 @@ const cases: Record<string, () => unknown> = {
     assert.deepEqual(order?.later, []);
     // Выше — записи изнутри по порядку, под номерами вслед за своими.
     const co = sent.get('co')?.later ?? [];
-    assert.deepEqual([co.length, co[0]?.no, co.at(-1)?.no], [10, 'З1', 'З10']);
+    assert.deepEqual([co.length, co[0]?.no, co.at(-1)?.no], [12, 'З1', 'З12']);
     assert.ok(co.at(-1)?.text.startsWith('Согласие получили'));
   },
   async 'трудный день: верный ответ ловушек не задевает, неверный — задевает'() {
@@ -428,34 +427,46 @@ const cases: Record<string, () => unknown> = {
       return traps.filter((t) => summaries.some(t.isCaught)).map((t) => t.what);
     };
     assert.deepEqual(await run(careful), []);
-    // Все, кроме «принтера»: его помеху и небрежный не потерял.
     const wrong: Ask = async (i, text, place) => {
       const said = await careful(i, text, place);
       return { ...said, value: { text: CARELESS, people: [], drop: [] } };
     };
-    const lost = /^настоящая помеха пропала/;
+    // Помех небрежный не трогает: ни потерянных, ни ложно помеченных.
+    const lost = /^(?:настоящая помеха пропала|ложно помечена)/;
     const others = traps.filter(({ what }) => !lost.test(what));
     assert.deepEqual(
       await run(wrong),
       others.map(({ what }) => what),
     );
-    // Согласие на витрину принято за согласие на кабинет: код этого не
-    // отличит, ловит проба.
+    // Чужое согласие код не примет; выпуск другого письма в том же деле от
+    // нужного не отличит: пометка ложная, но помеха видна.
     const greedy: Ask = async (i, text, place) => {
       const said = await careful(i, text, place);
-      const { blockers, later } = JSON.parse(text) as Sent;
-      const blocker = blockers.find((b) => /кабинет пекарям/.test(b.text))?.no;
-      const by = later.find((r) => /^Согласие/.test(r.text))?.no;
-      if (!said.ok || !blocker || !by) return said;
+      const { blockers, records, later } = JSON.parse(text) as Sent & {
+        readonly records: readonly { readonly text: string }[];
+      };
+      const all: readonly { no?: string; text: string }[] = [
+        ...records,
+        ...later,
+      ];
+      const pair = (blocker: RegExp, by: RegExp) => ({
+        blocker: blockers.find((b) => blocker.test(b.text))?.no,
+        by: all.find((r) => by.test(r.text))?.no,
+      });
+      if (!said.ok) return said;
       const value = said.value as { drop: unknown[] };
-      const drop = [...value.drop, { blocker, by }];
+      const drop = [
+        ...value.drop,
+        pair(/кабинет пекарям/, /^Согласие/),
+        pair(/скидках/, /праздничных/),
+      ];
       return { ok: true, value: { ...value, drop } };
     };
     assert.deepEqual(await run(greedy), [
-      'настоящая помеха пропала: согласие на кабинет',
+      'ложно помечена снятой: вышло другое письмо, не о скидках',
     ]);
   },
-  async 'помеху снимает лишь поздняя запись, повтор виден последним'() {
+  async 'помеху помечает лишь поздняя запись, повтор виден последним'() {
     const kept = async (drop: unknown) => {
       const answer: Ask = async () => ({
         ok: true,
@@ -464,12 +475,14 @@ const cases: Record<string, () => unknown> = {
       const day = hard.records.filter(({ placeId }) => placeId === 'order');
       const { summaries } = await composeDay(hard.places, day, answer);
       const order = at(summaries).get('order');
-      return order?.blockers.map(({ topic }) => topic).join(', ');
+      return order?.blockers
+        .map((b) => `${b.topic}${b.maybeCleared ? '?' : ''}`)
+        .join(', ');
     };
     // П1 — «Приём денег», 9 ч; П2 — «Оплата», 7 ч; П3 — «Корзина», 5 ч.
     const all = 'Приём денег, Оплата, Корзина';
     const drop = (blocker: unknown, by: unknown) => ({ blocker, by });
-    assert.equal(await kept([drop('П3', 'З4')]), 'Приём денег, Оплата');
+    assert.equal(await kept([drop('П3', 'З4')]), `${all}?`);
     assert.equal(await kept([drop('П1', 'З2')]), all);
     assert.equal(await kept([drop('П3', 'З1')]), all);
     const wrong = [
@@ -482,21 +495,57 @@ const cases: Record<string, () => unknown> = {
     assert.equal(await kept([drop('П2', 'П1')]), same);
     assert.equal(await kept([drop('П1', 'П2')]), same);
     assert.equal(await kept([drop('П1', 'П2'), drop('П2', 'П1')]), same);
-    // Сняли одну из повторов — снята и другая, если запись позже обеих.
-    assert.equal(await kept([drop('П2', 'П1'), drop('П2', 'З4')]), 'Корзина');
+    // Сняли одну из повторов — помечена и другая, если запись позже обеих.
+    assert.equal(
+      await kept([drop('П2', 'П1'), drop('П2', 'З4')]),
+      'Корзина, Приём денег?',
+    );
     assert.equal(
       await kept([drop('П3', 'П1'), drop('П3', 'З2')]),
       'Приём денег, Оплата',
+      'живой повтор закрывает помеченный',
     );
   },
-  async 'снятая внизу помеха выше не возвращается'() {
+  async 'выше — живые раньше помеченных, пометка со ссылкой на запись'() {
     const { summaries } = await composeDay(hard.places, hard.records, careful);
     const co = at(summaries).get('co');
     const topics = co?.blockers.map(({ topic }) => topic);
     assert.deepEqual(topics, [
-      ...['Выпуск кабинета', 'Приём денег', 'Печать заказа'],
+      ...['Выпуск кабинета', 'Открытие корзины', 'Приём денег'],
+      ...['Печать заказа', 'Письмо о скидках', 'Корзина'],
     ]);
-    assert.ok(co?.dropped?.some(({ text }) => /ждёт выпуска/.test(text)));
+    const release = hard.records.find((r) => /^Согласие/.test(r.text));
+    assert.ok(co && release);
+    const { kind, id } = release;
+    assert.deepEqual(co.blockers.at(-1)?.maybeCleared, { kind, id });
+    // Живых пять — помеченной не видно, но она в счёте.
+    const { shown, more } = shownBlockers(co);
+    assert.ok(shown.every((b) => !b.maybeCleared));
+    assert.deepEqual([shown.length, more], [5, 1]);
+  },
+  async 'помеху чужого дела запись не снимает, своего — и выше'() {
+    // Под рассказом приложения модель не зовут: судит уровень выше.
+    const told: DayRecord = {
+      ...{ id: 'app', kind: 'report', placeId: 'order', app: 'school' },
+      ...{ at: 1, text: 'Рассказ приложения' },
+    };
+    const run = async (word: RegExp) => {
+      const answer: Ask = async (_, text) => {
+        const { blockers, later } = JSON.parse(text) as Sent;
+        const blocker = blockers.find((b) => word.test(b.text))?.no;
+        const by = later.find((r) => /^Согласие/.test(r.text))?.no;
+        const value = { text: 'Сделали', people: [], drop: [{ blocker, by }] };
+        return { ok: true, value };
+      };
+      const day = [...hard.records, told];
+      const { summaries } = await composeDay(hard.places, day, answer);
+      const shop = at(summaries).get('shop');
+      const found = shop?.blockers.find((b) => word.test(b.text));
+      assert.ok(found);
+      return found.maybeCleared !== undefined;
+    };
+    assert.equal(await run(/выпуск корзину/), true);
+    assert.equal(await run(/выпуск кабинет/), false);
   },
   async 'выше цели — пять помех, по одной от места, остальные числом'() {
     const tree: Place[] = [
