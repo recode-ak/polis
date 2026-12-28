@@ -1,9 +1,10 @@
 import {
   ExternalGetParticipantsUcDef,
   ExternalGetPolisUcDef,
+  ExternalListPolisesUcDef,
   PolisErrors,
 } from '@polis/domain/polis/contract';
-import { type DomainError, ok, type Result } from 'dmg-core';
+import { type DomainError, type OutputOf, ok, type Result } from 'dmg-core';
 import {
   type ActionSteps,
   Availability,
@@ -13,16 +14,15 @@ import {
   ScreenCode,
 } from 'dmg-ui';
 import { TaskScreenDef } from '../task/task.screen';
+import { TaskPlaces } from '../task-places';
 import type { Subject } from '../tasks-ui.types';
 import { pageOf } from '../words/page';
 import { shownIf } from '../words/shown-if';
 import { NewTaskScreenDef } from './new-task.screen';
-import { OwnPolises } from './own-polises';
 
 type Screen = typeof NewTaskScreenDef;
 type Data = DataOf<Screen>;
 type Context = LoadContext<Screen, Subject>;
-type Row = Data['people'][number];
 
 /** Что уже выбрано; отмеченный, который успел уйти, — уже не выбран. */
 const picked = ({ polis, chosen }: Data) => {
@@ -102,24 +102,45 @@ export class NewTaskScreenCode extends ScreenCode<Screen, Subject> {
     const personId = context.context.subject?.uuid;
     const nothing = { polises: [], people: [], chosen: [], page: 0, last: 0 };
     if (personId === undefined) return ok(nothing);
+    const places = new TaskPlaces({ app: this.app, personId });
     if (params.polisId !== undefined) {
-      return this.whom(context, params.polisId, personId);
+      return this.whom(context, params.polisId, places);
     }
-    const own = await new OwnPolises(read, this.app).of(personId);
+    const own = await this.where(read, places);
     if (!own.ok) return own;
     const [only, second] = own.value;
     if (only !== undefined && second === undefined) {
-      return this.whom(context, only.polisId, personId);
+      return this.whom(context, only.polisId, places);
     }
     const { rows, page, last } = pageOf(own.value, params.page);
     return ok({ ...nothing, polises: [...rows], page, last });
   }
 
-  /** Члены и нынешние участники — те, кому polis даёт поручать. */
+  private async where(
+    read: Context['read'],
+    places: TaskPlaces,
+  ): Promise<Result<Data['polises'], DomainError>> {
+    const listed = await read(ExternalListPolisesUcDef, {});
+    if (!listed.ok) return listed;
+    const answers = await Promise.all(
+      places
+        .toRead(listed.value)
+        .map((polisId) =>
+          read(ExternalGetPolisUcDef, { polisId, nested: true }),
+        ),
+    );
+    const polises: OutputOf<typeof ExternalGetPolisUcDef>[] = [];
+    for (const answer of answers) {
+      if (!answer.ok) return answer;
+      polises.push(answer.value);
+    }
+    return ok(places.where(polises));
+  }
+
   private async whom(
     { read, params }: Context,
     polisId: string,
-    personId: string,
+    places: TaskPlaces,
   ): Promise<Result<Data, DomainError>> {
     const [polis, joined] = await Promise.all([
       read(ExternalGetPolisUcDef, { polisId }),
@@ -127,29 +148,13 @@ export class NewTaskScreenCode extends ScreenCode<Screen, Subject> {
     ]);
     if (!polis.ok) return polis;
     if (!joined.ok) return joined;
-    // Поставленное там эти экраны не покажут, а у чужого polis и откажет.
-    if (polis.value.ownerApp !== this.app) {
-      return PolisErrors.NOT_FOUND.err({ polisId });
-    }
-    const here = [
-      ...polis.value.members,
-      ...joined.value.participants.filter(
-        ({ periods }) => periods.at(-1)?.gone === undefined,
-      ),
-    ];
+    const here = places.people(polis.value, joined.value);
+    if (here === undefined) return PolisErrors.NOT_FOUND.err({ polisId });
     const chosen = new Set(params.people);
-    const people = here
-      .map(
-        ({ person }): Row => ({
-          personId: person.personId,
-          name:
-            person.personId === personId
-              ? 'Ты'
-              : (person.name ?? 'Имя неизвестно'),
-          chosen: chosen.has(person.personId),
-        }),
-      )
-      .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+    const people = here.map((one) => ({
+      ...one,
+      chosen: chosen.has(one.personId),
+    }));
     const { rows, page, last } = pageOf(people, params.page);
     return ok({
       polis: { polisId, name: polis.value.name },

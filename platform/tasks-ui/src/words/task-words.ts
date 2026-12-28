@@ -2,7 +2,8 @@ import type { ExternalGetTaskUcDef } from '@polis/domain/projects/contract';
 import type { OutputOf } from 'dmg-core';
 import { clip } from './clip';
 import { DayWords } from './day-words';
-import type { FactVo } from './fact';
+import type { TaskFactVo } from './fact';
+import { joinNames } from './names';
 
 /** Задача, как её отдаёт `getTask` и `listAuthoredTasks`. */
 export type Task = OutputOf<typeof ExternalGetTaskUcDef>;
@@ -21,8 +22,6 @@ export type Reader = {
 
 /** Знаков причины на экране поручения и в уведомлении. */
 const MAX_REASON = 1000;
-/** Имён в одной строке; остальные — числом. */
-const MAX_NAMES = 20;
 
 /** Слова закрытой задачи: сама по себе и строкой списка. */
 const CLOSED: Readonly<Record<string, string>> = {
@@ -41,30 +40,25 @@ export class TaskWords {
     this.days = new DayWords(reader);
   }
 
+  /** Имя; сам читатель — «ты». */
   person({ personId, name }: Person): string {
     if (personId === this.reader.personId) return 'ты';
     return name ?? 'имя неизвестно';
   }
 
-  names(people: readonly string[]): string {
-    const more = people.length - MAX_NAMES;
-    const shown = people.slice(0, MAX_NAMES).join(', ');
-    return more > 0 ? `${shown} и ещё ${more}` : shown;
-  }
-
-  /** От кого, где, к какому дню — в «Моих задачах». */
-  errand(task: TaskSummary): FactVo[] {
+  /** От кого, где, к какому дню — для списка. */
+  errand(task: TaskSummary): TaskFactVo[] {
     return [...this.from(task), ...this.place(task)];
   }
 
   /** «Ждёт: с 24 дек.»: у задачи приложения — с дня, который назвало оно. */
-  waits({ app, since }: TaskSummary): FactVo {
+  waits({ app, since }: TaskSummary): TaskFactVo {
     const at = this.days.moment(app?.since ?? since);
     return { label: 'Ждёт', text: `с ${at}` };
   }
 
   /** Всё о поручении: люди, место, срок, чем кончилось. */
-  facts(task: Task): FactVo[] {
+  facts(task: Task): TaskFactVo[] {
     const { assignee, closed } = task;
     return [
       ...this.from(task),
@@ -82,24 +76,26 @@ export class TaskWords {
   }
 
   /** От кого и к какому дню — в уведомлении. */
-  brief(task: TaskSummary): FactVo[] {
+  brief(task: TaskSummary): TaskFactVo[] {
     return [...this.from(task), ...this.due(task)];
   }
 
-  reason({ closed }: Pick<Task, 'closed'>): FactVo[] {
+  /** Почему закрыли, если причину назвали. */
+  reason({ closed }: Pick<Task, 'closed'>): TaskFactVo[] {
     const said = closed?.reason;
     return said === undefined
       ? []
       : [{ label: 'Причина', text: clip(said.text, MAX_REASON) }];
   }
 
+  /** Состояние одним-двумя словами: «В работе», «Выполнена». */
   state({ state, closed, assignee, app }: Task): string {
     if (closed !== undefined) return CLOSED[state] ?? 'Закрыта';
     if (app !== undefined) return 'Открыта';
     return assignee === undefined ? 'Ждёт, кто возьмёт' : 'В работе';
   }
 
-  /** Хвост строки «Я поручил»: кто делает и к какому дню или чем кончилось. */
+  /** Хвост строки в списке своих поручений: кто делает и к какому дню или чем кончилось. */
   outcome(task: Task): string {
     const { closed, vacant, assignee, due } = task;
     if (closed !== undefined) {
@@ -116,13 +112,13 @@ export class TaskWords {
       : `делает ${this.person(assignee.person)}${till}`;
   }
 
-  private from({ author }: TaskSummary): FactVo[] {
+  private from({ author }: TaskSummary): TaskFactVo[] {
     return author === undefined
       ? []
       : [{ label: 'От кого', text: this.person(author) }];
   }
 
-  private place(task: TaskSummary): FactVo[] {
+  private place(task: TaskSummary): TaskFactVo[] {
     const { polis, goal } = task;
     const inside = goal === undefined ? '' : ` · цель «${goal.name}»`;
     return [
@@ -131,22 +127,22 @@ export class TaskWords {
     ];
   }
 
-  private due({ due }: TaskSummary): FactVo[] {
+  private due({ due }: TaskSummary): TaskFactVo[] {
     return due === undefined
       ? []
       : [{ label: 'Срок', text: this.days.day(due) }];
   }
 
-  private offered({ people = [] }: Task): FactVo[] {
+  private offered({ people = [] }: Task): TaskFactVo[] {
     if (people.length === 0) return [];
     const names = people.map(
       ({ person, declinedAt }) =>
         `${this.person(person)}${declinedAt === undefined ? '' : ' (не берётся)'}`,
     );
-    return [{ label: 'Предложено', text: this.names(names) }];
+    return [{ label: 'Предложено', text: joinNames(names) }];
   }
 
-  private closing(closed: NonNullable<Task['closed']>): FactVo[] {
+  private closing(closed: NonNullable<Task['closed']>): TaskFactVo[] {
     const by = closed.by === undefined ? '' : `, ${this.person(closed.by)}`;
     const day = this.days.moment(closed.at);
     return [

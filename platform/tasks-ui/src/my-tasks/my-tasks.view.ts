@@ -6,7 +6,7 @@ import {
   ViewRows,
 } from 'dmg-ui/chat-ui';
 import { appendFacts } from '../words/fact-lines';
-import { UNAVAILABLE } from '../words/texts';
+import { TaskRefusals } from '../words/task-refusals';
 import { MyTasksScreenDef } from './my-tasks.screen';
 
 type Data = DataOf<typeof MyTasksScreenDef>;
@@ -24,10 +24,8 @@ const appendCard = (text: TextBuilder, card: Card) => {
   }
   const { title = '', lines = [], facts = [] } = card.case.texts;
   text.bold(title);
-  if (lines.length > 0) text.line().text(lines.join('\n'));
-  text.paragraph();
-  if (facts.length > 0) text.text(facts.join('\n')).line();
-  appendFacts(text, [card.waits]);
+  if (lines.length > 0) appendFacts(text.line(), lines);
+  appendFacts(text.paragraph(), [...facts, card.waits]);
   const choices = PlugLines.variants(card.case);
   if (choices.length > 0) text.paragraph().text(choices.join('\n'));
   return text;
@@ -35,7 +33,7 @@ const appendCard = (text: TextBuilder, card: Card) => {
 
 /** Решения карточки — первым рядом: ради них экран и открыт. */
 export const MyTasksView = ScreenPresenter.of(MyTasksScreenDef, {
-  caught: UNAVAILABLE,
+  caught: TaskRefusals.read,
   render: ({ data }, kit) => {
     if (data === undefined) return kit.message(MyTasksScreenDef.label);
     const { card, page, total, more, gone } = data;

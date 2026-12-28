@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, setSystemTime } from 'bun:test';
 import {
+  type ExternalGetParticipantsUcDef,
+  type ExternalGetPolisUcDef,
   ExternalListPolisesUcDef,
   ExternalPolisModuleDef,
 } from '@polis/domain/polis/contract';
@@ -112,6 +114,61 @@ export const listed = (
   ...over,
 });
 
+type Polis = OutputOf<typeof ExternalGetPolisUcDef>;
+type Inside = Polis['inside'][number];
+type Participant = OutputOf<
+  typeof ExternalGetParticipantsUcDef
+>['participants'][number];
+
+export const member = (
+  who: Participant['person'],
+): Polis['members'][number] => ({ person: who, since: dec(1), voice: false });
+
+/** Полис внутри «Бюро», как его несёт ответ `getPolis`; Вера в нём состоит. */
+export const inside = (name: string, over: Partial<Inside> = {}): Inside => ({
+  polisId: testUuid(name),
+  name,
+  kind: 'project',
+  parentId: testUuid('Бюро'),
+  members: [member(VERA)],
+  ownerApp: APP,
+  ...over,
+});
+
+/** Ответ `getPolis`: Вера и Иван — члены. */
+export const polis = (name: string, over: Partial<Polis> = {}): Polis => ({
+  polisId: testUuid(name),
+  name,
+  kind: 'company',
+  enrollmentOpen: false,
+  since: dec(1),
+  leader: VERA,
+  members: [member(VERA), member(IVAN)],
+  inside: [],
+  ownerApp: APP,
+  ...over,
+});
+
+const came = { at: dec(2), how: 'joined' } as const;
+
+/** Нынешний участник. */
+export const joined = (who: Participant['person']): Participant => ({
+  person: who,
+  periods: [{ periodId: testUuid('нынешний'), came }],
+});
+
+/** Бывший участник. */
+export const quit = (who: Participant['person']): Participant => ({
+  person: who,
+  periods: [
+    {
+      periodId: testUuid('прошлый'),
+      came,
+      gone: { at: dec(3), how: 'left' },
+    },
+  ],
+});
+
 type Summary = OutputOf<typeof ExternalListPersonTasksUcDef>[number];
 export type Task = OutputOf<typeof ExternalGetTaskUcDef>;
 
@@ -208,7 +265,7 @@ export const WaterPlugDef = PlugDef.define({
   data: v.object({ bed: v.pipe(v.string(), v.description('Грядка')) }),
   texts: {
     title: 'Полей грядку «{bed}»',
-    lines: ['Сухо второй день', 'Дождя не будет'],
+    lines: ['Сухо второй день', 'Прогноз: без дождя'],
     facts: ['Участок: южный', 'Воды: ведро'],
     notice: 'полей «{bed}»',
   },
@@ -320,6 +377,14 @@ const viewModules = () => [
   ]),
 ];
 
+/** Чьи экраны видит человек; нет — экраны пакета и карточка огорода. */
+const GARDEN = {
+  app: GardenUiAppDef,
+  set: GardenUiSetDef,
+  codes: codeModules,
+  views: viewModules,
+};
+
 export const gardenCodes = (logger = new MemoryLogger()) =>
   AppCodeLoaders.ofSet(GardenUiSetDef, codeModules(logger));
 
@@ -350,14 +415,25 @@ export const json = (address: Address) => codec.encode(address);
 
 type Address = Parameters<RuntimeKit['runtime']['open']>[0];
 
+type Ui = {
+  readonly app: ConstructorParameters<typeof Conversations>[0]['app'];
+  readonly set: Parameters<typeof AppCodeLoaders.ofSet>[0];
+  readonly codes: (logger: MemoryLogger) => readonly CodeLoaders[];
+  readonly views: () => readonly ChatViews[];
+};
+
 /** Человек перед экраном: видит текст с кнопками и нажимает. */
 export class Garden {
   readonly log = new MemoryLogger();
-  readonly kit = new RuntimeKit(gardenCodes(this.log));
+  readonly kit: RuntimeKit;
 
   private readonly subject: { readonly uuid: string };
 
-  constructor({ personId }: { personId: string } = IVAN) {
+  constructor(
+    { personId }: { personId: string } = IVAN,
+    private readonly ui: Ui = GARDEN,
+  ) {
+    this.kit = new RuntimeKit(AppCodeLoaders.ofSet(ui.set, ui.codes(this.log)));
     this.subject = { uuid: personId };
     this.kit.ucs.answer(
       ExternalListPolisesUcDef,
@@ -376,7 +452,7 @@ export class Garden {
       RuntimeKit.options({ ...CONTEXT, subject: this.subject }),
     );
     const composer = new ScreenComposer(
-      gardenViews(),
+      AppChatViews.ofSet(this.ui.set, this.ui.views()),
       MemoryMessenger.editing().capabilities,
     );
     const look = () => {
@@ -386,6 +462,13 @@ export class Garden {
         labels: messages.at(-1)?.options.map(({ label }) => label) ?? [],
       };
     };
+    /** Жирные куски текста, по порядку. */
+    const bold = () =>
+      composer
+        .compose(shown.view(), false)
+        .messages.flatMap(({ text }) => text)
+        .filter(({ styles }) => styles.includes('bold'))
+        .map(({ text }) => text);
     const act = (action: string, input: unknown = {}, confirmed = true) =>
       shown.act({
         action,
@@ -394,7 +477,7 @@ export class Garden {
         revision: shown.view().revision,
         trace: requestTrace(`r-${action}`),
       });
-    return { shown, look, act };
+    return { shown, look, bold, act };
   }
 }
 
@@ -404,21 +487,23 @@ const PEER = 'chat';
 export class GardenChat {
   readonly ucs = new Garden().kit.ucs;
 
+  private readonly address: AddressCodec;
   private readonly messenger = MemoryMessenger.editing();
   private readonly conversations: Conversations<{ readonly uuid: string }>;
   private signals = 0;
 
-  constructor({ personId }: { personId: string } = IVAN) {
+  constructor({ personId }: { personId: string } = IVAN, ui: Ui = GARDEN) {
+    this.address = new AddressCodec(ui.set);
     const logger = new MemoryLogger();
     const callers = {
       resolve: async (uuid: string) => ok(new UserCaller({ uuid })),
     };
     this.conversations = new Conversations({
-      app: GardenUiAppDef,
-      codes: AppCodeLoaders.of(GardenUiAppDef, codeModules(logger)),
-      views: AppChatViews.of(GardenUiAppDef, viewModules()),
+      app: ui.app,
+      codes: AppCodeLoaders.of(ui.app, ui.codes(logger)),
+      views: AppChatViews.of(ui.app, ui.views()),
       server: new UiServer({
-        set: GardenUiSetDef,
+        set: ui.set,
         dispatch: {
           dispatch: ({ module, uc, input }) =>
             this.ucs.call({
@@ -442,7 +527,10 @@ export class GardenChat {
   }
 
   open(address: Address) {
-    return this.signal({ kind: 'open', address: json(address) });
+    return this.signal({
+      kind: 'open',
+      address: this.address.encode(address),
+    });
   }
 
   say(text: string) {

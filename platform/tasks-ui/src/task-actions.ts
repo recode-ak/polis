@@ -1,4 +1,4 @@
-import type { Task } from './task-words';
+import type { Task } from './words/task-words';
 
 /**
  * Кто человек в задаче прямо сейчас; у закрытой и у задачи приложения — никто,
@@ -25,3 +25,27 @@ export const taskRole = (
     last: inForce.every(({ person }) => mine(person)),
   };
 };
+
+/** Что из этого следует: правило одно и для кирпича, и для экрана. */
+export const actionsOf = ({
+  does,
+  asked,
+  gave,
+  last,
+}: ReturnType<typeof taskRole>) => ({
+  take: asked,
+  complete: does,
+  decline: does || asked,
+  /** Отказ закроет задачу: предупреди до нажатия. */
+  declineCloses: (does || asked) && last,
+  cancel: gave,
+});
+
+/**
+ * Что этот человек может сделать с поручением; имена — как у операций.
+ * `task` — ответ `getTask`, своя ли она, скажет `OwnTasks`. Прав организатора
+ * здесь не видно: он закрывает и отменяет и чужое. Не видно и того, что автор
+ * вышел из полиса: `cancel` у него есть, а polis откажет.
+ */
+export const taskActions = (task: Task, personId: string | undefined) =>
+  actionsOf(taskRole(task, personId));
