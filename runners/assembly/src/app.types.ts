@@ -1,4 +1,4 @@
-import type { OpenAiModelSpec } from '@polis/be-artifacts';
+import type { OpenAiModelSpec } from '@polis/be-app';
 import type { AppUser } from '@polis/kernel';
 import type { PersonCaller, Result } from 'dmg-core';
 import type {

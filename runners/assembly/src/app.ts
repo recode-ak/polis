@@ -1,12 +1,15 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { EventFile, SplitOutbox } from '@polis/be-app';
+import {
+  EventFile,
+  type LanguageModel,
+  OpenAiModel,
+  SplitOutbox,
+} from '@polis/be-app';
 import { createAppsModule } from '@polis/be-apps';
 import {
   createArtifactsModule,
-  type LanguageModel,
   MemoryOpenTurns,
-  OpenAiModel,
   SessionSqliteRepo,
   sessionReaders,
 } from '@polis/be-artifacts';

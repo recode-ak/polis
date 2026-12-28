@@ -1,11 +1,11 @@
 import { err, ok, type Result } from 'dmg-core';
 import * as v from 'valibot';
-import type { LanguageModel } from '../session/language-model';
+import type { LanguageModel } from './language-model';
 
 /** Срок одного вызова вместе с чтением ответа. */
 const TIMEOUT_MS = 60_000;
 
-/** Чем разбирать: из настроек запуска. */
+/** Какая модель: из настроек запуска. */
 export type OpenAiModelSpec = {
   /** Адрес API, к нему добавится `/chat/completions`. */
   readonly url: string;
@@ -23,8 +23,8 @@ const NOT_JSON = 'ответ не JSON';
 
 /**
  * Модель за OpenAI-совместимым API, в JSON-режиме. Тело ответа, текст
- * исключения и адрес в причину отказа не попадают: в них бывают слова сессии
- * и ключ.
+ * исключения и адрес в причину отказа не попадают: в них бывают слова
+ * людей и ключ.
  */
 export class OpenAiModel implements LanguageModel {
   readonly name: string;
