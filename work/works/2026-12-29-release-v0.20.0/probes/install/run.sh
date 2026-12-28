@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Запуск из корня репо: bash work/works/2026-12-29-release-v0.20.0/probes/install/run.sh <новый каталог> <репо приложения с экранами> < /dev/null
+# Запуск из корня репо: bash work/works/2026-12-29-release-v0.20.0/probes/install/run.sh <новый каталог> <репо приложения с экранами> [ветка] < /dev/null
 # Проба установки: выпуск из HEAD с тегом v0.20.0 в своей копии; чистые single и monorepo, single на наименьшей dmg-core 0.34.2 — у каждого своя операция с чтениями и своя с действиями; копия приложения с экранами.
 set -euo pipefail
 root=$PWD; here=$root/work/works/2026-12-29-release-v0.20.0/probes/install; out=$1; screens=$2
@@ -28,8 +28,8 @@ for app in "single 0.34.4 single" "mono 0.34.4 monorepo" "low 0.34.2 single"; do
   code=0; bunx tsc --noEmit || code=$?; echo "$name, dmg-core $core: tsc $code"
   code=0; bun run check > check.log 2>&1 || code=$?; echo "  check $code"; copies
 done
-git clone -q --no-hardlinks "$screens" "$out/screens"; cd "$out/screens"
+git clone -q --no-hardlinks ${3:+--branch "$3"} "$screens" "$out/screens"; cd "$out/screens"
 sed -i "s|git+ssh://git@github.com/recode-ak/polis.git#v[0-9.]*|$pkg|" $(git ls-files '*package.json')
 { bun install; bun run docs:gen; } > setup.log 2>&1
-code=0; bunx tsc --noEmit || code=$?; echo "с экранами, $(grep -o 'dmg-core.git#v[0-9.]*' package.json | head -1): tsc $code"
+code=0; bunx tsc --noEmit || code=$?; echo "с экранами $(git rev-parse --short HEAD), $(grep -o 'dmg-core.git#v[0-9.]*' package.json | head -1): tsc $code"
 code=0; bun run check > check.log 2>&1 || code=$?; echo "  check $code"; copies

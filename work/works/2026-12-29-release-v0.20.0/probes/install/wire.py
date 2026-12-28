@@ -25,7 +25,7 @@ sub(f, 'import type { AppUser }', "import type { OpenPolisSource } from 'open-po
 sub(f, '  readonly dataDir: string;\n', '  readonly dataDir: string;\n  readonly openPolis: OpenPolisSource;\n')
 
 # Свои операции: чтения и пример «Цели внутри цели» из connect-projects.md.
-head = "import { allowAll, UseCaseDef } from 'dmg-core';\nimport * as v from 'valibot';\n"
+head = "import { allowAll, F, UseCaseDef } from 'dmg-core';\nimport * as v from 'valibot';\n"
 tail = "import { OrderArDef } from '../order.ar';\n"
 common = "  aggregate: OrderArDef,\n  callers: ['user'],\n  policy: allowAll,\n"
 write(f'{domain}/shop/order/uc/show-work.uc.ts', head + '''import { ListAppsUcDef } from '../../../apps/contract';
@@ -36,7 +36,7 @@ import { GetProjectUcDef, ListNestedGoalsUcDef, ProjectErrors } from '../../../p
 export const ShowWorkUcDef = UseCaseDef.define({
   name: 'showWork', label: 'Показать дело', description: 'Дело, его полис, вложенные и сделанное', type: 'query',
 ''' + common + '''  input: v.object({ projectId: GetProjectUcDef.input.entries.projectId }),
-  output: v.object({ polis: v.string(), project: v.string(), steps: v.array(v.string()), topics: v.number(), apps: v.number() }),
+  output: v.object({ polis: F.string('Полис'), project: F.string('Дело'), steps: v.pipe(v.array(v.string()), v.description('Ход вложенных')), topics: F.int('Тем'), apps: F.int('Приложений') }),
   errors: [ProjectErrors.NOT_FOUND, PolisErrors.NOT_FOUND],
   emits: [],
   calls: [GetProjectUcDef, GetPolisUcDef, GetProjectWorkUcDef, ListAppsUcDef, ListNestedGoalsUcDef],
@@ -47,7 +47,7 @@ import { AcceptGoalUcDef, AddGoalUcDef, ProjectErrors, StartGoalUcDef, SubmitGoa
 ''' + tail + '''
 export const SplitGoalUcDef = UseCaseDef.define({
   name: 'splitGoal', label: 'Сделать меню', description: 'Вложенная цель от заведения до приёмки', type: 'command',
-''' + common + '''  input: v.object({ goalId: v.pipe(v.string(), v.uuid()), menu: v.pipe(v.string(), v.uuid()) }),
+''' + common + '''  input: v.object({ goalId: F.uuid('внешней'), menu: F.uuid('новой вложенной') }),
   output: v.object({}),
   errors: [
     ProjectErrors.NOT_FOUND, PolisErrors.NOT_FOUND, ProjectErrors.ID_TAKEN, PolisErrors.OWNER_APP_OTHER, PolisErrors.OWNER_APP_ABSENT,
@@ -59,6 +59,7 @@ export const SplitGoalUcDef = UseCaseDef.define({
   calls: [AddGoalUcDef, StartGoalUcDef, SubmitGoalUcDef, AcceptGoalUcDef],
 });
 ''')
+with open(f'{domain}/shop/contract.ts', 'a') as c: c.write("export { ShowWorkUcDef } from './order/uc/show-work.uc';\nexport { SplitGoalUcDef } from './order/uc/split-goal.uc';\n")
 f = f'{domain}/shop/shop.module.ts'
 sub(f, '// gen:defs:imports', ''.join(f"import {{ {D[m]} }} from '../{m}/contract';\n" for m in ['polis', 'projects', 'labor', 'apps']) + '// gen:defs:imports')
 sub(f, '// gen:defs:dependsOn', 'PolisModuleDef, ProjectsModuleDef, LaborModuleDef, AppsModuleDef,\n    // gen:defs:dependsOn')
@@ -110,7 +111,7 @@ impl('split-goal', 'SplitGoalUc', {'projects': ['AcceptGoalUcDef', 'AddGoalUcDef
     const accepted = await this.call(AcceptGoalUcDef, { projectId: menu, words: 'Всё верно', basis: 'own' }, caller, trace);
     return accepted.ok ? ok({ shown: {} }) : accepted;
 ''')
-defs = f'@{name}/domain/shop' if mono else '../../platform/domain/shop'
+defs = f'@{name}/domain/shop/contract' if mono else '../../platform/domain/shop/contract'
 write(f'{assembly}/open-polis.test.ts', '''import { expect, it } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
