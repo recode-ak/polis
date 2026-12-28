@@ -65,7 +65,7 @@ describe.each([
     expect(await repo.findLast(testUuid('нет'))).toBeUndefined();
   });
 
-  it('findByProjects: названные дела, начало входит, конец — нет; ни одного — пусто', async () => {
+  it('findByProjects: названные дела, начало входит, конец — нет; назвали дважды — запись одна; ни одного — пусто', async () => {
     const repo: WorkRepo = make();
     const [other, alien] = [testUuid('other'), testUuid('alien')];
     await repo.save(create('a', T0));
@@ -79,6 +79,7 @@ describe.each([
     expect(new Set(await ask([PROJECT, other]))).toEqual(
       new Set([testUuid('a'), testUuid('b')]),
     );
+    expect(await ask([PROJECT, PROJECT])).toEqual([testUuid('a')]);
     expect(await ask([])).toEqual([]);
   });
 

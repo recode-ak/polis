@@ -270,6 +270,21 @@ describe('ListReportsUc: порядок и место', () => {
     expect(asked).toEqual(['listDoneTasks', 'listDeals', 'listDeals']);
   });
 
+  it('записей много — полис спрошен один раз, ушедшее дело названо один раз', async () => {
+    stand.goal = { polisId: NEXT_POLIS };
+    for (const uuid of [REPORT, testUuid('two')]) {
+      stand.seed({ uuid, goalId: GOAL });
+    }
+    expect(await read()).toMatchObject([
+      { goal, polis },
+      { goal, polis },
+    ]);
+    expect(stand.polis.received).toHaveLength(1);
+    expect(stand.projects.received.at(-1)?.input).toEqual({
+      projectIds: [GOAL],
+    });
+  });
+
   it('дело со своим полисом прежние записи отдаёт', async () => {
     stand.goal = { ownPolisId: testUuid('own') };
     stand.seed({ goalId: GOAL });
