@@ -365,6 +365,16 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
   }
 
   /**
+   * Его ли это работа, сейчас или в прошлом: исполнитель, а в задаче приложения
+   * — любой, кого оно назвало. Предложили, но не взял, или отказался — нет.
+   */
+  isWorkOf(personId: string): boolean {
+    const { app, state } = this.state;
+    if (app) return this.isNamed(personId);
+    return state !== 'declined' && this.isAssignedTo(personId);
+  }
+
+  /**
    * Кому её делать: исполнитель, а пока ждёт — все, кто не отказался; у закрытой
    * — никто. У задачи приложения — все, кого оно назвало. В полисе ли они ещё,
    * задача не знает.

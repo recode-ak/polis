@@ -8,7 +8,8 @@
 
 - **`listPersonParticipations`** — `personId`, `parentId?`: полисы, где человек участник или был им, и закрытые ([гайд](docs/guides/connect-answers.md)). На каждый — `polis`: `polisId`, `name`, `kind`, `parentId?`, `closed?` — и `periods` с `outcome?`, те же, что в `getParticipants`. С `parentId` — только полисы прямо внутри него. Для всех, и гостя; человек за вызовом не нужен. Порядок — по дню записи первого прихода, давние первыми, в один миг — по `polisId`. Членов и руководителей здесь нет. Нигде не участвовал или человек неизвестен — пустой список, нет полиса `parentId` — `POLIS_NOT_FOUND`
 - **`getProject` — необязательный `acceptorLeft`:** `true` — названный принимающий больше не организатор и не участник управляющего полиса, принять, вернуть и закрыть выполненным некому, пока не назовут другого; `false` — на месте; поля нет — не назван. Есть и у закрытого дела. В `listProjects` и `getCurrent` поля нет. В точном сравнении ответа `getProject` из памяти оно появится
-- **новый тег на прежнем сервисе:** `listPersonParticipations` — `OPERATION_NOT_FOUND`, `acceptorLeft` нет и при названном `acceptor`
+- **`listProjects` — необязательный `personId`:** только цели, где есть задача этого человека, открытая или закрытая, и закрытые цели ([гайд](docs/guides/connect-answers.md#цели-человека)). Без него — прежний ответ
+- **новый тег на прежнем сервисе:** `listProjects` с `personId` — `INPUT_VALIDATION`, `listPersonParticipations` — `OPERATION_NOT_FOUND`, `acceptorLeft` нет и при названном `acceptor`
 - **откат сервиса на `v0.12.0` свободный:** в данных ничего нового
 
 ## [0.12.0] — 2026-12-28

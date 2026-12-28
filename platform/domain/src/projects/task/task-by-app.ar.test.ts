@@ -215,6 +215,8 @@ describe('TaskAr.close', () => {
       expect(task.isOpen).toBe(false);
       expect(task.doerIds).toEqual([]);
       expect(task.peopleIds()).toEqual([VERA, OLEG]);
+      const all = [VERA, OLEG, ANNA];
+      expect(all.filter((id) => task.isWorkOf(id))).toEqual([VERA, OLEG]);
       expect(recorded(task)).toEqual([
         {
           name: 'projects.task.appClosed',

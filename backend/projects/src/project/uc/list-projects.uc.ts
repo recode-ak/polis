@@ -32,9 +32,18 @@ export class ListProjectsUc extends UseCaseFromDef<
     super(ListProjectsUcDef, deps, module);
   }
 
-  protected async load({ polisId }: Input) {
-    const projects = await this.resolve.projectRepo.findByPolis(polisId);
+  protected async load({ polisId, personId }: Input) {
+    const all = await this.resolve.projectRepo.findByPolis(polisId);
+    const own = personId && (await this.goalIdsOf(polisId, personId));
+    const projects = own ? all.filter(({ uuid }) => own.has(uuid)) : all;
     return ok({ projects: projects.map((project) => project.summary()) });
+  }
+
+  /** В каких целях полиса есть работа этого человека, и закрытая. */
+  private async goalIdsOf(polisId: string, personId: string) {
+    const tasks = await this.resolve.taskRepo.findByPolis(polisId);
+    const own = tasks.filter((task) => task.isWorkOf(personId));
+    return new Set(own.flatMap(({ goalId }) => goalId ?? []));
   }
 
   protected override async fetch(
