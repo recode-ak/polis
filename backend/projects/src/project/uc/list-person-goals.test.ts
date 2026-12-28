@@ -3,8 +3,9 @@ import { ListProjectsUcDef } from '@polis/domain/projects';
 import { GuestCaller, ok } from 'dmg-core';
 import { expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { AppTaskUcStand } from '../../task/uc/app-task-uc.fixture';
+import { OTHER_POLIS } from '../../task/uc/task-uc.fixture';
 import { ListProjectsUc } from './list-projects.uc';
-import { OLEG, POLIS, T0, T1, VERA } from './project-uc.fixture';
+import { MARAT, OLEG, POLIS, T0, T1, VERA } from './project-uc.fixture';
 
 // Цели человека: `listProjects` с `personId` — по его задачам внутри цели.
 
@@ -65,6 +66,23 @@ describe('ListProjectsUc: цели человека', () => {
     expect(await goalsOfVera()).toEqual(['Сайт']);
   });
 
+  it('цель передали в другой полис: закрытые уроки остались за прежним, а видна она в новом', async () => {
+    const moved = { polisId: OTHER_POLIS, goal: goal('Сайт') };
+    stand.seedApp({ uuid: testUuid(1), ...moved }, (t) => t.close('done', T1));
+    // И наоборот: цель ушла отсюда, а её задача — нет.
+    const gone = { projectId: testUuid('ушла'), name: 'Ушла' };
+    stand.seedApp({ uuid: testUuid(2), goal: gone });
+    expect(await goalsOfVera()).toEqual(['Сайт']);
+  });
+
+  it('поручили другому — прежний исполнитель в цели не участвует', async () => {
+    const task = { uuid: testUuid(1), goal: goal('Сайт'), assigneeId: VERA };
+    const other = { assigneeId: OLEG, reason: 'Вера занята' };
+    stand.seedTask(task, (t) => t.assign(other, MARAT, T1));
+    expect(await goalsOfVera()).toEqual([]);
+    expect(await goalsOfVera({ personId: OLEG })).toEqual(['Сайт']);
+  });
+
   it('ведёт цель, но задач в ней нет — это не её цель; никого — пусто', async () => {
     stand.seed();
     expect(await goalsOfVera()).toEqual([]);
@@ -74,7 +92,7 @@ describe('ListProjectsUc: цели человека', () => {
   it('человека не назвали — все дела, а задачи не читаются', async () => {
     goal('Сайт');
     goal('Касса', true);
-    stand.tasks.findByPolis = () => {
+    stand.tasks.findByGoals = () => {
       throw new Error('задачи прочли');
     };
     expect(await goalsOfVera({ personId: undefined })).toEqual([

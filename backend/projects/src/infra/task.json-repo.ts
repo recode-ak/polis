@@ -58,6 +58,12 @@ export class TaskJsonRepo implements TaskRepo {
     return this.byDay((row) => row.polisId === polisId);
   }
 
+  async findByGoals(goalIds: ReadonlySet<string>): Promise<TaskAr[]> {
+    return this.byDay(
+      ({ goalId }) => goalId !== undefined && goalIds.has(goalId),
+    );
+  }
+
   /**
    * Изменённую строку запись ставит последней, поэтому порядок — по дню, с
    * которого ждёт. Отбирают строки до сборки: она ещё раз сверяет схему, а
