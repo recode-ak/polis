@@ -111,7 +111,7 @@ subscriber.on(ProjectNoticeEvents.stageAwaits, async () => void (await sync()));
 | `TaskNoticeEvents.settled` | задача закрыта, чем — `outcome` | у поручения есть `authorId` — сообщить ему |
 | `TaskNoticeEvents.refused` | от поручения отказался один, остальных ждут | сообщить `authorId` |
 | `ProjectNoticeEvents.stageAwaits`, `stageBack`, `stagePassed` | стадию сдали, вернули, приняли | открываешь задачи о стадиях — запустить сверку |
-| `ProjectNoticeEvents.closed`, `acceptorChanged` | дело закрыто; принимающий другой. О вложенной цели — ни того, ни другого | то же |
+| `ProjectNoticeEvents.closed`, `acceptorChanged` | дело закрыто; принимающий другой. О вложенной цели — ни того, ни другого, о новом руководителе — ни о какой: [чем заметить](./connect-projects.md#цели-внутри-цели) | то же |
 | `ProjectNoticeEvents.nestedAwaits`, `nestedBack`, `nestedClosed` | [вложенную цель](./connect-projects.md#цели-внутри-цели) сдали, вернули, закрыли; внешняя — `goalId` | открываешь задачи о вложенных — то же |
 
 - **Кому:** о задаче приложения — открывшему её, об остальном — хозяину полиса, `ownerApp`. Не назван — никому.

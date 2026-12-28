@@ -118,7 +118,7 @@ bun scripts/move-stages.ts <каталог данных> --back <имя> [--dry]
 | `projects.acceptStage`, `returnStage` | `projects.acceptGoal`, `returnGoal`, поля те же |
 | `projects.changeStage`, `moveStageDue` | `projects.changeProject` вложенной |
 | `projects.removeStage` | `projects.stopProject` или `cancelProject` вложенной |
-| `projects.splitStage` | замены нет: остановить и завести части, или завести части внутри неё |
+| `projects.splitStage` | `projects.addGoal` рядом и `projects.changeProject` прежней: одного действия нет; или завести части внутри неё |
 | узнать номер — `getProject` | узнать id — `listNestedGoals` с `goalId` проекта |
 
 **Запись агента, `polis work`.** Вместо `--stage 3` — полное имя цели: `--project "компания/проект/цель"`, как его печатает `polis projects`. Клиент на машинах менять не нужно: имена он берёт у сервиса. Три отличия:
