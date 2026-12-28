@@ -23,6 +23,7 @@
 **Ломает сборку при подъёме:**
 
 - твоя операция зовёт действие и перечисляет отказы в `errors` — добавь из `ProjectErrors`: `INSIDE_GOAL` — у `addStage`, `changeProject`, `completeProject`, `giveOwnPolis`, `moveProject`; `GOAL_WRONG_STATE` — у `changeProject`, `createTask`, `moveTask`, `openAppTask`; `PLAN_BUSY` — у `addStage`; `NOT_NESTED` — у `changeProject`
+- зовёшь временную `importGoal` — добавь пять: `PROJECT_NOT_FOUND`, `PROJECT_HAS_OWN_POLIS`, `PROJECT_CLOSED`, `PROJECT_GOAL_WRONG_STATE`, `PROJECT_PLAN_BUSY`; в `ProjectErrors` они те же, без `PROJECT_`
 - разбираешь виды записей `getHistory` до последнего — добавь `goalStarted`, `goalSubmitted`, `goalReturned`; принятая вложенная — прежний `completed`
 
 **Новый тег на прежнем сервисе:** новые операции — `OPERATION_NOT_FOUND`, прочее работает.
