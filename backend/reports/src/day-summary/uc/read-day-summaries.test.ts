@@ -172,6 +172,10 @@ describe('listDaySummaries', () => {
     change(PAY, { polisId: own, ownPolisId: own });
     stand.work('б', PAY, END + HOUR);
     stand.work('поздняя', PAY, DAWN + 2 * HOUR);
+    // Цель внутри нового проекта: её итог — не о нём.
+    const inner = { projectId: testUuid('inner'), name: 'Касса' };
+    stand.deals.push({ ...inner, polisId: own, stages: [] });
+    stand.work('касса', inner.projectId, END + HOUR);
     await collect(END + DAY);
     const { summaries } = await list({ goalId: PAY });
     expect(summaries.map(({ day, polis, goal }) => [day, polis, goal])).toEqual(
@@ -186,6 +190,27 @@ describe('listDaySummaries', () => {
     );
     // Место прежней цели занял её полис: опоздавшее видно и там.
     expect(summaries.map(({ missed }) => missed)).toEqual([1, 0]);
+  });
+
+  it('первым в ответе итог цели, ушедшей во вложенный полис, — опоздавшее в нём полис видит', async () => {
+    await stand.mark(PAY);
+    await collect();
+    const team = testUuid('team');
+    const polis = { polisId: team, name: 'Команда', kind: 'department' };
+    stand.polises.push({ ...polis, parentId: SITE });
+    change(PAY, { polisId: team });
+    change(REFUND, { goalId: undefined });
+    stand.work('возврат', REFUND, END + HOUR);
+    await collect(END + DAY);
+    stand.work('поздняя', PAY, END + 2 * HOUR);
+    const { summaries } = await list({ polisId: SITE });
+    expect(summaries.map(({ goal, missed }) => [goal?.name, missed])).toEqual([
+      ...[
+        ['Оплата', 0],
+        [undefined, 1],
+      ],
+      ['Возврат', 0],
+    ]);
   });
 
   it('О64: школа исправила отчёт — итог прежний, не вошедших не прибавилось', async () => {
@@ -270,6 +295,21 @@ describe('listSummaryEntries', () => {
       polis: { polisId: SHOP, name: 'Витрина' },
       goal: { projectId: PAY, name: 'Оплата' },
     });
+  });
+
+  it('по порядку дня, а не по видам записей', async () => {
+    stand.report('вечером', TODAY, DAWN + 9 * HOUR);
+    stand.work('утром', PAY, DAWN + HOUR);
+    await collect();
+    // У «Сайта» есть рассказ: работа человека в него не вошла.
+    expect(await entries(COMPANY)).toEqual([
+      [testUuid('вечером')],
+      [testUuid('утром')],
+    ]);
+    stand.report('ночью', TODAY, DAWN + 12 * HOUR);
+    stand.task('днём', DAWN + 5 * HOUR);
+    const [, late] = await entries(SITE);
+    expect(late).toEqual(['утром', 'днём', 'ночью'].map(testUuid));
   });
 
   it('поручение, закрытое молча, — среди вошедших; скрытой работы нет', async () => {
