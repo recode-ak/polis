@@ -8,6 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | 2026-12-28 | 38dbfd0 | a5fc5f5 | 81 | 68 | 7 | 6 | 1 |  | 142.8 | 0.34.0 |
 | 2026-12-28 | 8b964fd | 96afb21 | 339 | 248 | 68 | 15 | 17 | пропущено: platform/domain/src/reports/report/uc/erase-report.uc.ts — нет тестов; пропущено: platform/domain/src/reports/report/uc/record-app-report.uc.ts — нет тестов; пропущено: platform/domain/src/reports/report/uc/revise-report.uc.ts — нет тестов; пропущено: platform/domain/src/reports/report/uc/write-report.uc.ts — нет тестов; не разобрано: 8 | 270.8 | 0.34.0 |
+| 2026-12-28 | 96afb21 | 96afb21 | 56 | 38 | 17 | 1 | 0 | пропущено: platform/tasks-ui/src/task/task.view.ts — нет тестов: руками, пойман; пропущено: platform/tasks-ui/src/words/sample.ts — нет тестов: текст примера | 108.5 | 0.34.0 |
 
 Ложный — снятый `TextLimits.block` у `TaskInputFields.words`: связанные тесты домена предела не видят, а `input-limits.test.ts` и `complete-task.uc.test.ts` на нём краснеют, проверено руками.
 

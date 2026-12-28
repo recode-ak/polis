@@ -43,6 +43,7 @@ export class TaskSettledNotificationCode extends NotificationCode<Note> {
       facts: [
         { label: 'Кто', text: words.person(by) },
         ...words.reason(found.value),
+        ...words.done(found.value),
       ],
     });
   }

@@ -17,6 +17,8 @@ export const SAMPLE_FACTS = [
 
 export const SAMPLE_TEXT: Task['text'] = 'Позвонить нотариусу';
 
+export const SAMPLE_WORDS = 'Записал на вторник, адрес — в карточке цели.';
+
 /** Карточка вида, как её отдаёт приложение. */
 export const SAMPLE_CASE = {
   plug: 'sampleTask',

@@ -11,7 +11,7 @@ import {
   ExternalTakeTaskUcDef,
   TaskErrors,
 } from '@polis/domain/projects/contract';
-import { CoreErrors, ok } from 'dmg-core';
+import { type AnyErrorDef, CoreErrors, ok } from 'dmg-core';
 import { TaskScreenDef } from '../index';
 import {
   appTask,
@@ -306,7 +306,7 @@ describe('поручение', () => {
     const { catches, actions } = TaskScreenDef;
     const own = new Set(catches.map(({ code }) => code));
     const possible = Object.values(actions).flatMap(
-      ({ uc }) => uc?.errors ?? [],
+      ({ uc }): readonly AnyErrorDef[] => uc?.errors ?? [],
     );
 
     expect(possible.length).toBeGreaterThan(0);

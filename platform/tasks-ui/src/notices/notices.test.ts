@@ -231,6 +231,26 @@ describe('автору: задача закрыта', () => {
     });
   });
 
+  it('выполнено со словами: ещё и что сделано', async () => {
+    const heard = await say(closed('done', { words: said('Ждут во вторник') }));
+
+    expect(heard?.text).toBe(
+      'Выполнено: Позвонить\nКто: Иван\nСделано: Ждут во вторник',
+    );
+  });
+
+  it('длинные слова обрезаны, как причина', async () => {
+    const heard = await say(closed('done', { words: said('ю'.repeat(4000)) }));
+
+    expect(heard?.text).toEndWith(`\nСделано: ${'ю'.repeat(999)}…`);
+  });
+
+  it('слова стёрли, пока весть шла, — о них ни слова', async () => {
+    const heard = await say(closed('done', { wordsErasedAt: dec(26) }));
+
+    expect(heard?.text).toBe('Выполнено: Позвонить\nКто: Иван');
+  });
+
   it('отказались: что, кто и почему', async () => {
     const heard = await say(closed('declined', { reason: said('нет машины') }));
 

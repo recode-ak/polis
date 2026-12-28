@@ -1,11 +1,12 @@
 import type { Task } from './words/task-words';
 
 /**
- * Кто человек в задаче прямо сейчас; у закрытой и у задачи приложения — никто,
- * вышедший из полиса исполнитель или названный — тоже.
+ * Кто человек в задаче прямо сейчас; у задачи приложения — никто, вышедший из
+ * полиса исполнитель или названный — тоже. У закрытой есть только тот, кто
+ * закрыл её выполненной: отчёт — его, и после выхода из полиса.
  */
 export const taskRole = (
-  { closed, app, assignee, people, author }: Task,
+  { state, closed, app, assignee, people, author }: Task,
   personId: string | undefined,
 ) => {
   const alive = closed === undefined && app === undefined;
@@ -23,6 +24,8 @@ export const taskRole = (
     gave: alive && mine(author),
     /** Откажется — и задача закроется: больше она никому не предложена. */
     last: inForce.every(({ person }) => mine(person)),
+    closer: state === 'done' && app === undefined && mine(closed?.by),
+    said: closed?.words !== undefined,
   };
 };
 
@@ -32,6 +35,8 @@ export const actionsOf = ({
   asked,
   gave,
   last,
+  closer,
+  said,
 }: ReturnType<typeof taskRole>) => ({
   take: asked,
   complete: does,
@@ -39,10 +44,17 @@ export const actionsOf = ({
   /** Отказ закроет задачу: предупреди до нажатия. */
   declineCloses: (does || asked) && last,
   cancel: gave,
+  /** Сказать впервые или заново после стирания. */
+  sayWords: closer && !said,
+  /** Операция та же, `sayTaskWords`, а прежний текст останется виден. */
+  reviseWords: closer && said,
+  eraseWords: closer && said,
 });
 
 /**
- * Что этот человек может сделать с поручением; имена — как у операций.
+ * Что этот человек может сделать с поручением; имена — как у операций, кроме
+ * отчёта: `sayWords` и `reviseWords` — `sayTaskWords`, `eraseWords` —
+ * `eraseTaskWords`.
  * `task` — ответ `getTask`, своя ли она, скажет `OwnTasks`. Прав организатора
  * здесь не видно: он закрывает и отменяет и чужое. Не видно и того, что автор
  * вышел из полиса: `cancel` у него есть, а polis откажет.

@@ -14,6 +14,7 @@ export const TaskView = ScreenPresenter.of(TaskScreenDef, {
       .paragraph();
     appendFacts(text, data.facts);
     if (data.vacant) text.paragraph().text('Делать некому.');
+    if (data.erased) text.paragraph().text('Отчёт стёрт');
     return kit.message(text.build(), kit.options);
   },
 });

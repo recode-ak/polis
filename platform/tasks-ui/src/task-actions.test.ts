@@ -7,6 +7,7 @@ import {
   IVAN,
   offered,
   PETR,
+  said,
   type Task,
   VERA,
 } from './tasks-ui.fixture';
@@ -17,6 +18,9 @@ const NOTHING = {
   decline: false,
   declineCloses: false,
   cancel: false,
+  sayWords: false,
+  reviseWords: false,
+  eraseWords: false,
 };
 
 const can = (task: Task, { personId } = IVAN) => taskActions(task, personId);
@@ -72,6 +76,53 @@ describe('Что можно сделать с поручением', () => {
     ],
   ])('%s — ничего', (_, task) => {
     expect(can(task)).toEqual(NOTHING);
+  });
+
+  describe('отчёт — за тем, кто закрыл выполненной', () => {
+    const done = (closed: Partial<NonNullable<Task['closed']>> = {}) =>
+      errand('а', {
+        state: 'done',
+        closed: { at: dec(27), by: IVAN, ...closed },
+      });
+    const words = said('Звонил');
+
+    it('слов нет или стёрты — сказать', () => {
+      const say = { ...NOTHING, sayWords: true };
+
+      expect(can(done())).toEqual(say);
+      expect(can(done({ wordsErasedAt: dec(27) }))).toEqual(say);
+    });
+
+    it('слова есть — исправить и стереть', () => {
+      expect(can(done({ words }))).toEqual({
+        ...NOTHING,
+        reviseWords: true,
+        eraseWords: true,
+      });
+    });
+
+    it('закрыл другой — ни исполнителю, ни автору', () => {
+      const task = done({ by: PETR, words });
+
+      expect(can(task)).toEqual(NOTHING);
+      expect(can(task, VERA)).toEqual(NOTHING);
+      expect(can(task, PETR).reviseWords).toBe(true);
+    });
+
+    it.each([
+      ['отменил сам', { ...done(), state: 'cancelled' }],
+      ['открыло приложение', { ...appTask('а'), ...done({ words }) }],
+    ])('%s — ничего', (_, task) => {
+      const { author: __, ...rest } = task;
+
+      expect(can(rest)).toEqual(NOTHING);
+    });
+
+    it('кто закрыл и кто смотрит, неизвестно — ничего', () => {
+      const task = errand('а', { state: 'done', closed: { at: dec(27) } });
+
+      expect(taskActions(task, undefined)).toEqual(NOTHING);
+    });
   });
 
   it('кто смотрит, неизвестно — ничего', () => {

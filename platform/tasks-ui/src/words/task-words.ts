@@ -20,8 +20,11 @@ export type Reader = {
   readonly personId?: string | undefined;
 };
 
-/** Знаков причины на экране поручения и в уведомлении. */
-const MAX_REASON = 1000;
+/**
+ * Знаков причины и слов о сделанном на экране поручения и в уведомлении;
+ * столько же экран даёт написать.
+ */
+export const MAX_REASON = 1000;
 
 /** Слова закрытой задачи: сама по себе и строкой списка. */
 const CLOSED: Readonly<Record<string, string>> = {
@@ -88,6 +91,14 @@ export class TaskWords {
       : [{ label: 'Причина', text: clip(said.text, MAX_REASON) }];
   }
 
+  /** Что сделано, если закрывший сказал; прежних слов не показываем. */
+  done({ closed }: Pick<Task, 'closed'>): TaskFactVo[] {
+    const said = closed?.words;
+    return said === undefined
+      ? []
+      : [{ label: 'Сделано', text: clip(said.text, MAX_REASON) }];
+  }
+
   /** Состояние одним-двумя словами: «В работе», «Выполнена». */
   state({ state, closed, assignee, app }: Task): string {
     if (closed !== undefined) return CLOSED[state] ?? 'Закрыта';
@@ -148,6 +159,7 @@ export class TaskWords {
     return [
       { label: 'Закрыта', text: `${day}${by}` },
       ...this.reason({ closed }),
+      ...this.done({ closed }),
     ];
   }
 }
