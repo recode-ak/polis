@@ -5,7 +5,7 @@ import { type ReportPlace, ReportRules } from './report.rules';
 
 const { reportGoalNotProject, goalIsHere, dayNotLate } = ReportRules.rules;
 /** Сейчас: 20 января, поздний вечер по UTC. */
-const NOW = Date.UTC(2027, 0, 20, 23, 30);
+const NOW = Date.UTC(2027, 0, 20, 23, 59);
 const on = (day: number, hour = 0) => Date.UTC(2027, 0, day, hour);
 const place: ReportPlace = { polisId: POLIS, day: '2027-01-20', now: NOW };
 const goal = { polis: { polisId: POLIS } };
