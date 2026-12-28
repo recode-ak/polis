@@ -43,8 +43,9 @@ const WordsField = v.pipe(
   v.maxLength(MAX_REASON),
 );
 
-const report = (hint = 'Это твой отчёт, его увидят все') =>
-  ({ label: 'Что сделано и как проверить', hint }) as const;
+const report = (
+  hint = 'Напиши итог и, если нужно, как проверить. Отчёт увидит любой, не только команда',
+) => ({ label: 'Что сделано', hint }) as const;
 
 /** Одно поручение: что с ним и что с ним может сделать этот человек. */
 export const TaskScreenDef = ScreenDef.define({
@@ -124,7 +125,7 @@ export const TaskScreenDef = ScreenDef.define({
         {
           name: 'text',
           meaning: report(
-            'Пришли отчёт целиком: он заменит прежний. Прежний сохранится; попало личное — сотри отчёт',
+            'Пришли отчёт целиком: он заменит прежний, но и прежний можно будет прочесть. Попало личное — сотри отчёт',
           ),
           schema: WordsField,
         },
@@ -137,7 +138,7 @@ export const TaskScreenDef = ScreenDef.define({
       confirm: {
         label: 'Стереть отчёт?',
         description:
-          'Текст не вернуть, останется день. Кому сообщение уже пришло, у того текст останется',
+          'Текст не вернуть, останется пометка «Отчёт стёрт». Кому сообщение уже пришло, у того текст останется',
       },
     },
     leave: LEAVE,
