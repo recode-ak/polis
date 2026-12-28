@@ -79,7 +79,7 @@ const NESTED: readonly {
     name: 'Возвращена',
     state: {
       nested: {
-        ...{ ...plain, order: 1.5, check: 'Глазами', step: 'started' },
+        ...{ ...plain, order: 1.5, step: 'started' },
         ...{ started, submission: sent, returned },
       },
     },
@@ -89,6 +89,7 @@ const NESTED: readonly {
       ['goalSubmitted', { ready: 'Макет', where: 'figma' }],
       ['goalReturned', { words: 'Нет цен', customer: 'Клиника' }],
       ['changed', { check: 'Глазами', was: { check: null } }],
+      ['changed', { check: null, was: { check: 'Глазами' } }],
     ],
   },
   {
@@ -201,6 +202,7 @@ describe('App: вложенные цели готовыми строками', (
       { ready: words('Макет'), where: words('figma') },
       { words: words('Нет цен'), customer: 'Клиника' },
       { check: 'Глазами', was: { check: null } },
+      { check: null, was: { check: 'Глазами' } },
     ]);
     expect(await history(DONE)).toMatchObject([
       { app: APP, happened: past },
