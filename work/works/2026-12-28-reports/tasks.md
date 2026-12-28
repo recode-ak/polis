@@ -41,11 +41,11 @@
 - **Листы:** новый `docs/guides/connect-reports.md`; `connect.md`, `connect-actions.md` («Открыто девять операций»), `connect-repeat.md`, `docs/index.md`, `docs/glossary.md`, `docs/polis-and-delo.md`, `docs/roadmap/product-roadmap.md`, `CHANGELOG.md`; в `docs/invariants/README.md` — строка «Чего сегодня нет».
 
 - [x] Бриф (служебная)
-- [ ] Красные тесты чтений (О6, О10–О12, О14)
-- [ ] `listDoneTasks`, `listReports` (О1, О6, О8, О10–О12, О14)
-- [ ] Вход `open-polis/reports`, по сети и в памяти (О1, О2)
-- [ ] Гайд для приложений, словарь, журнал выпусков (служебная)
-- [ ] Сдача: `docs:gen`, `check`, раздел «Сдача» брифа
+- [x] Красные тесты чтений (О6, О10–О12, О14)
+- [x] `listDoneTasks`, `listReports` (О1, О6, О8, О10–О12, О14)
+- [x] Вход `open-polis/reports`, по сети и в памяти (О1, О2)
+- [x] Гайд для приложений, словарь, журнал выпусков (служебная)
+- [x] Сдача: `docs:gen`, `check`, раздел «Сдача» брифа
 - [ ] Ревью другой комнатой
 - [ ] spec, план и листы приведены к сдаче
 
