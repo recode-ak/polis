@@ -11,6 +11,7 @@ import {
   PAY,
   REFUND,
   SITE,
+  SITE_DEAL,
 } from './day-summary-job.fixture';
 
 const END = DAWN + DAY;
@@ -73,6 +74,50 @@ describe('CollectDaySummariesJob — помеченное', () => {
     await collect();
     // Открытой осталась одна вложенная цель.
     expect(stand.repo.saved.map(({ goalId }) => goalId)).toEqual([REFUND]);
+  });
+
+  it('О80: закрыт полис, а дела у него нет — «Данных нет» ему не пишем', async () => {
+    const closed = { basis: 'Распустили', at: DAWN };
+    for (const [name, about] of [
+      ['Набор', { closed }],
+      ['Поддержка', {}],
+    ] as const) {
+      const polisId = testUuid(name);
+      const kind = 'department';
+      stand.polises.push({
+        ...{ polisId, name, kind, parentId: COMPANY },
+        ...about,
+      });
+      await stand.mark(polisId);
+    }
+    await collect();
+    expect(stand.repo.saved.map(({ polisId }) => polisId)).toEqual([
+      testUuid('Поддержка'),
+    ]);
+  });
+
+  it.each([
+    ['на компании тремя полисами выше', COMPANY],
+    ['на деле, чей полис прямо над ней,', SITE_DEAL],
+  ])('О84: метка %s действует и во вложенной', async (_, marked) => {
+    // Компания → отдел → проект → вложенная компания → поток.
+    const [dep, site] = [testUuid('dep'), stand.polises[1]];
+    if (!site) throw new Error('проекта нет');
+    const about = { polisId: dep, name: 'Отдел', kind: 'department' };
+    stand.polises.push({ ...about, parentId: COMPANY });
+    stand.polises.splice(1, 1, { ...site, parentId: dep });
+    const at = stand.polises.findIndex(({ polisId }) => polisId === NESTED);
+    const nested = { polisId: NESTED, name: 'Школа', kind: 'company' };
+    const flow = { polisId: FLOW, name: 'Поток', kind: 'project' };
+    stand.polises.splice(at, 1, { ...nested, parentId: SITE });
+    stand.polises.push({ ...flow, parentId: NESTED });
+    const lesson = testUuid('lesson');
+    const deal = { projectId: lesson, name: 'Урок', polisId: FLOW };
+    stand.deals.push({ ...deal, stages: [] });
+    stand.work('чек', lesson, DAWN + HOUR);
+    await stand.mark(marked);
+    await collect();
+    expect([made(lesson), made(FLOW), made(NESTED)]).toEqual([[], [], []]);
   });
 
   it('О84: метка над вложенной компанией действует и в ней; «Данных нет» — не у неё', async () => {

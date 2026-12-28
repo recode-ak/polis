@@ -76,6 +76,7 @@ describe('judgedBlockers', () => {
 
   it('модели показали не все — о прочих не слушаем', () => {
     expect(kept([drop('П3', 'З4')], 2)).toBe(all);
+    expect(kept([drop('П1', 'П3')], 2)).toBe(all);
   });
 
   it('О68: повтор, как ни назови, — видна последняя', () => {
@@ -93,6 +94,20 @@ describe('judgedBlockers', () => {
     expect(kept([drop('П3', 'П1'), drop('П3', 'З2')])).toBe(
       'Приём денег, Оплата',
     );
+  });
+
+  it('О68: последняя из повторов помечена, а прежняя жива — видна живая', () => {
+    const day = [
+      work('a', STAFF, 5, { topic: 'Вход', text: 'А', blocker: 'Нет ключа' }),
+      work('b', ORDER, 7, { topic: 'Касса', text: 'Б', blocker: 'Ждём ключ' }),
+      work('c', ORDER, 9, { topic: 'Ключ', text: 'Ключ пришёл' }),
+    ];
+    // П1 — «Касса», поздняя; П2 — «Вход», другого дела: её запись не снимает.
+    const said = [drop('П1', 'П2'), drop('П1', 'З3')];
+    const blockers = rankedBlockers(openBlockers(day));
+    expect(topics(blockers)).toBe('Касса, Вход');
+    const about = { blockers, asked: 2, proofs: day };
+    expect(topics(judgedBlockers(said, about))).toBe('Вход');
   });
 
   it('пометка снизу выше не меняется', () => {

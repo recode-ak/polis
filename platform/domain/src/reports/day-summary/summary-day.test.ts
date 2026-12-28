@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'bun:test';
+import { ok } from 'dmg-core';
+import { SummaryDay } from './summary-day';
 import {
   ANN,
   always,
@@ -104,6 +106,30 @@ describe('SummaryDay — снизу вверх', () => {
   });
 });
 
+describe('SummaryDay — черновики уровня', () => {
+  it('строит, пока не набралось вопросов; готовые по пути — вместе с ними', () => {
+    const places = Array.from({ length: 6 }, (_, i) =>
+      goal(`g${i}`, `Цель ${i}`, 'site'),
+    );
+    const day = new SummaryDay(
+      places,
+      places.flatMap((place, i) =>
+        // О второй цели одна запись: модель не нужна.
+        [1, 2]
+          .slice(0, i === 1 ? 1 : 2)
+          .map((at) => work(`${i}-${at}`, place, at, { text: 'Сделали' })),
+      ),
+      'Asia/Oral',
+    );
+    const names = (atOnce: number) =>
+      day.drafts(places, atOnce).map(({ place }) => place.name);
+    expect(names(2)).toEqual(['Цель 0', 'Цель 1', 'Цель 2']);
+    day.wait(places[0] ?? REFUND);
+    expect(names(2)).toEqual(['Цель 1', 'Цель 2', 'Цель 3']);
+    expect(names(9)).toHaveLength(5);
+  });
+});
+
 describe('SummaryDay — рассказало приложение', () => {
   it('О43: его текст и строки о людях — итог; модель о потоке не спрашивали', () => {
     const { summaries, raw } = compose(PLACES, RECORDS);
@@ -120,6 +146,21 @@ describe('SummaryDay — рассказало приложение', () => {
     expect(raw.some((text) => text.includes('Прошли урок 3'))).toBe(true);
     expect(raw.some((text) => text.includes('Сдал работу'))).toBe(false);
     expect(ids(summaries.get('co')?.entered)).not.toContain('w4');
+  });
+
+  it('О43: строк о людях из рассказа нет и в посылке об отделе, где люди видны', () => {
+    const dep = polis('dep', 'department', 'Набор', 'co');
+    const flow = { ...FLOW, parentId: 'dep' };
+    const told = {
+      ...work('s1', flow, clock(9), { app: 'school', text: 'Прошли урок 3' }),
+      people: [{ personId: BORIS, text: 'Сдал работу' }],
+    };
+    const near = work('d1', dep, clock(8), { personId: ANN, text: 'Набрали' });
+    const { sent } = compose([dep, flow], [told, near]);
+    expect(sent.get('dep')?.records.map(({ who }) => who)).toEqual([['Ч1']]);
+    expect(sent.get('dep')?.inside).toEqual([
+      { name: 'Поток 7', text: 'Прошли урок 3', people: [] },
+    ]);
   });
 
   it('О44: общего отчёта нет — отчёты о людях не вошли и модели не ушли', () => {
@@ -332,6 +373,23 @@ describe('SummaryDay — что уходит модели', () => {
     const later = sent.get('co')?.later ?? [];
     expect(later.length).toBeLessThan(200);
     expect(later.at(-1)?.text).toStartWith('199 ');
+  });
+
+  it('поздние поместились не все — номер ведёт к той записи, что показана', () => {
+    const many = Array.from({ length: 200 }, (_, i) =>
+      work(`w${i}`, REFUND, i, {
+        text: `${i} ${'слово '.repeat(40)}`,
+        blocker: i === 0 ? 'Нет ключей' : undefined,
+      }),
+    );
+    const own = [1, 2].map((i) => work(`p${i}`, FLOW, i, { text: 'Своё' }));
+    const { summaries } = compose(PLACES, [...many, ...own], (sent) => {
+      const by = sent.later.at(-1)?.no;
+      const drop = sent.place.name === 'Мастерская' && [{ blocker: 'П1', by }];
+      return ok({ text: 'Сделали', people: [], drop: drop || [] });
+    });
+    const [blocker] = summaries.get('co')?.blockers ?? [];
+    expect(blocker?.maybeCleared).toEqual({ kind: 'work', id: 'w199' });
   });
 });
 

@@ -86,6 +86,14 @@ describe('CollectDaySummariesJob — день', () => {
     expect(ids(stand.of(PAY)[0])).toEqual(uuids('а'));
   });
 
+  it('записанное ровно в миг конца — уже следующего дня', async () => {
+    stand.report('в пять утра', '2027-01-12', END, { goalId: PAY });
+    await collect();
+    expect(stand.repo.saved).toEqual([]);
+    await collect(END + DAY);
+    expect(stand.of(PAY).map(ids)).toEqual([uuids('в пять утра')]);
+  });
+
   it('О59: закрытое молча и со стёртыми словами — записи; скрытая работа — нет', async () => {
     stand.task('Описать возврат', DAWN + 1);
     stand.task('Позвонить', DAWN + 2, { wordsErasedAt: DAWN + 3 });
