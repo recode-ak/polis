@@ -5,6 +5,7 @@ import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
 import { ListOpenProjectsUc } from './list-open-projects.uc';
 import {
   as,
+  GOALS,
   LEADER,
   OLEG,
   POLIS,
@@ -62,6 +63,22 @@ describe('ListOpenProjectsUc', () => {
 
     expect(expectOk(await list())).toEqual([
       { projectId: PROJECT, address: 'u7-dev/open-polis', stages: [] },
+    ]);
+  });
+
+  it('вложенная — своей строкой: «компания/внешняя/вложенная», на любой глубине', async () => {
+    stand.seedGoals();
+    const goal = { projectId: GOALS.started, name: 'Каталог' };
+    const inside = { goal, order: 1 };
+    stand.seedOther({ name: 'Цены', at: T0 + 1, inside });
+    stand.givenGoal(GOALS.next, (g) => g.stop('так', LEADER, T0));
+
+    const seen = expectOk(await list());
+    expect(seen.map(({ address }) => address).toSorted()).toEqual([
+      'u7-dev/Портал',
+      'u7-dev/Портал/Каталог',
+      'u7-dev/Портал/Каталог/Цены',
+      'u7-dev/Портал/Поиск',
     ]);
   });
 

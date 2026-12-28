@@ -40,6 +40,10 @@ export const ListDealsUcDef = UseCaseDef.define({
           'Кто управляет делом сейчас: свой полис дела, а нет его — тот, где цель стоит',
         ),
       ),
+      goalId: v.pipe(
+        v.optional(F.uuid('внешней цели')),
+        v.description('Цель, внутри которой прямо стоит эта; нет — верхняя'),
+      ),
       stages: v.pipe(
         v.array(v.object({ stage: StageFields.stage, name: StageFields.name })),
         v.description('Стадии плана по порядку, затем ушедшие из него'),

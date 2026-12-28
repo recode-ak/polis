@@ -39,6 +39,8 @@ type Loaded = {
   /** Полис и имя нового дела — правилам; дела не заводят — сверять нечего. */
   readonly ownPolisId?: string;
   readonly name?: string;
+  /** Дело верхнее: сверяют с верхними. */
+  readonly outerId: undefined;
   readonly others: readonly ProjectAr[];
 };
 
@@ -80,6 +82,7 @@ export class ChangePolisKindUc extends UseCaseFromDef<
       parent: new Company(parent.value),
       sender: senderOf(polis.value, trace),
       project,
+      outerId: undefined,
       others,
       ...(starts && { ...own, fresh: { ...above, ...own, managerId } }),
     });

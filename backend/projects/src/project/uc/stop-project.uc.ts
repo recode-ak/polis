@@ -3,7 +3,7 @@ import {
   type ProjectsModuleDef,
   StopProjectUcDef,
 } from '@polis/domain/projects';
-import type { Caller, Identified } from 'dmg-core';
+import { type Caller, type Identified, ok } from 'dmg-core';
 import {
   type ParsedInputOf,
   type Trace,
@@ -13,7 +13,12 @@ import {
 import type { ProjectsDeps } from '../../projects.module';
 import { authorAlone, checkGoalAlone, isAlone } from '../goal-alone';
 import { type ProjectAccess, projectAccess } from '../project-access';
-import { closeOwnPolis, type Within, withinOf } from '../project-closing';
+import {
+  closeOwnPolis,
+  type StopsWithin,
+  stopWithin,
+  withinOf,
+} from '../project-closing';
 
 type Input = ParsedInputOf<typeof StopProjectUcDef>;
 
@@ -22,7 +27,7 @@ export class StopProjectUc extends UseCaseFromDef<
   ProjectsDeps,
   ProjectAccess,
   Identified,
-  Within
+  StopsWithin
 > {
   constructor(deps: ProjectsDeps, module: typeof ProjectsModuleDef) {
     super(StopProjectUcDef, deps, module);
@@ -51,12 +56,13 @@ export class StopProjectUc extends UseCaseFromDef<
   }
 
   protected override async fetch({ happened }: Input, access: ProjectAccess) {
-    return withinOf(this.resolve, access, happened);
+    const within = await withinOf(this.resolve, access, happened);
+    return ok({ ...within.value, stopsInner: true as const });
   }
 
   protected async execute(
     { reason, happened }: Input,
-    { project, sender }: ProjectAccess & Within,
+    { project, sender, within }: ProjectAccess & StopsWithin,
     uow: UnitOfWork,
     caller: Caller<Identified>,
     trace: Trace,
@@ -64,7 +70,9 @@ export class StopProjectUc extends UseCaseFromDef<
     const by = authorAlone({ sender }, caller) ?? this.subject(caller).uuid;
     const res = project.stop(reason, by, this.now(), happened, sender.ownerApp);
     if (!res.ok) return res;
-    uow.register(project, this.resolve.projectRepo);
+    const { projectRepo } = this.resolve;
+    const stopped = stopWithin(project, within, projectRepo, uow);
+    if (!stopped.ok) return stopped;
     return closeOwnPolis(project, (input) =>
       this.call(ClosePolisUcDef, input, caller, trace),
     );

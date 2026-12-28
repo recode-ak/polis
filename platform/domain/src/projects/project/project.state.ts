@@ -283,18 +283,18 @@ const path = {
   ),
 };
 
+const SubmissionVo = v.strictObject({
+  ...said,
+  ready: words(StageFields.ready, 'Что готово'),
+  where: words(StageFields.where, 'Где посмотреть'),
+});
+
 const StageVo = v.strictObject({
   ...StagePromise,
   ...path,
   state: StageState,
   submission: v.pipe(
-    v.optional(
-      v.strictObject({
-        ...said,
-        ready: words(StageFields.ready, 'Что готово'),
-        where: words(StageFields.where, 'Где посмотреть'),
-      }),
-    ),
+    v.optional(SubmissionVo),
     v.description('Сдача; нет — не сдана или возвращена'),
   ),
   acceptance: v.pipe(
@@ -321,6 +321,56 @@ const DroppedStageVo = v.strictObject({
 });
 
 export type DroppedStageVo = v.InferOutput<typeof DroppedStageVo>;
+
+/** На чём стоит вложенная цель; «принята» и «сделана» — это уже закрытая. */
+export const GoalStep = F.picklist(
+  ['next', 'started', 'submitted'],
+  'Ход вложенной цели: впереди, в работе, сдана',
+);
+
+export type GoalStep = v.InferOutput<typeof GoalStep>;
+
+/**
+ * Приёмка вложенной цели. Кто, когда и слова — в `closed`, как у любого
+ * выполненного дела: второй копии нет.
+ */
+export const GoalAcceptanceVo = v.strictObject({
+  basis: AcceptanceBasis,
+  ...DecisionFields,
+});
+
+/**
+ * Чем вложенная цель больше обычной. Одним полем: половины вложенной цели не
+ * бывает. Закрытие его не трогает — видно, на чём она стояла.
+ */
+const NestedVo = v.strictObject({
+  goalId: F.uuid('внешней цели: в ней эта стоит насовсем'),
+  /** Дробное встаёт между соседними, не трогая их. */
+  order: v.pipe(
+    v.number(),
+    v.description('Место среди соседних; равные — по дню заведения'),
+  ),
+  check: v.pipe(
+    v.optional(StageFields.check),
+    v.description('Как проверить, что готово; нет — не сказано'),
+  ),
+  step: GoalStep,
+  ...path,
+  submission: v.pipe(
+    v.optional(SubmissionVo),
+    v.description(
+      'Последняя сдача: остаётся и после возврата, ждёт ли приёмки — говорит step; нет — не сдавали',
+    ),
+  ),
+  acceptance: v.pipe(
+    v.optional(GoalAcceptanceVo),
+    v.description(
+      'Приёмка; нет у выполненной — её закрыло приложение, без приёмки',
+    ),
+  ),
+});
+
+export type NestedVo = v.InferOutput<typeof NestedVo>;
 
 /** В «Текущих» стоит только цель — и в состоянии, и на входе `createProject`. */
 export const onlyGoalIsCurrent = ({
@@ -423,6 +473,10 @@ export const ProjectState = v.pipe(
       'Сколько стадий добавили после начала первой; части разделённых не в счёт',
     ),
     lastRecord: F.int('Номер последней записи в истории'),
+    nested: v.pipe(
+      v.optional(NestedVo),
+      v.description('Место внутри другой цели и ход; нет — верхняя'),
+    ),
   }),
   v.check(
     ({ managerId, ownPolisId }) => !managerId !== !ownPolisId,
@@ -432,6 +486,16 @@ export const ProjectState = v.pipe(
   v.check(
     ({ closed }) => !closed || !closed.by !== !closed.app,
     'Закрыл либо человек, либо приложение',
+  ),
+  v.check(
+    ({ nested, ownPolisId, current, customer, stages, dropped }) =>
+      !nested ||
+      (!ownPolisId && !current && !customer && !stages[0] && !dropped[0]),
+    'У вложенной цели нет своего полиса, места в «Текущих», заказчика и стадий',
+  ),
+  v.check(
+    ({ nested, state }) => !nested?.acceptance || state === 'completed',
+    'Приёмка — только у выполненной вложенной цели',
   ),
 );
 

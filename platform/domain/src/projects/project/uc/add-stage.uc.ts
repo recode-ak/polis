@@ -13,13 +13,17 @@ const ADD_STAGE = {
   name: 'addStage',
   label: 'Добавить стадию',
   description:
-    'Добавляет стадию в конец плана или перед названной: что будет готово и как это проверить — порознь. Срока нет — не назван. Номер стадии не меняется, по нему её называют остальные действия. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать. День последнего хода от правки плана не меняется.',
+    'Добавляет стадию в конец плана или перед названной: что будет готово и как это проверить — порознь. Внутри вложенные цели — стадию не добавить; самой вложенной — тоже: её делят на цели внутри неё. Срока нет — не назван. Номер стадии не меняется, по нему её называют остальные действия. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать. День последнего хода от правки плана не меняется.',
   type: 'command',
   aggregate: ProjectArDef,
   callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canManage,
-  rules: [ProjectRules.rules.sentByPolisOwner],
+  rules: [
+    ProjectRules.rules.sentByPolisOwner,
+    ProjectRules.rules.goalTop,
+    ProjectRules.rules.onePlan,
+  ],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     name: StageInputFields.name,
@@ -33,6 +37,8 @@ const ADD_STAGE = {
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
     PolisErrors.OWNER_APP_OTHER,
+    ProjectErrors.INSIDE_GOAL,
+    ProjectErrors.PLAN_BUSY,
     ProjectErrors.CLOSED,
     ProjectErrors.STAGE_NOT_FOUND,
   ],

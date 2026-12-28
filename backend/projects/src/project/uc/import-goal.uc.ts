@@ -1,6 +1,7 @@
 import { GetPolisUcDef } from '@polis/domain/polis/contract';
 import {
   Company,
+  GoalTree,
   ImportGoalUcDef,
   ProjectAr,
   type ProjectsModuleDef,
@@ -21,8 +22,8 @@ import {
   type UnitOfWork,
   UseCaseFromDef,
 } from 'dmg-core/app';
+import { inOneWrite } from '../../one-write';
 import type { ProjectsDeps } from '../../projects.module';
-import { inOneWrite } from '../../task/task.repo';
 import { checkGoalAlone } from '../goal-alone';
 import { type ProjectAccess, senderOf } from '../project-access';
 
@@ -42,6 +43,12 @@ type Fetched = {
   readonly today: string;
   readonly name: string;
   readonly others: readonly ProjectAr[];
+  /** Внешняя: куда кладут; нет — цель верхняя. */
+  readonly outer: ProjectAr | undefined;
+  readonly outerId: string | undefined;
+  readonly goalId?: string;
+  readonly before?: string;
+  readonly tree: GoalTree;
   readonly isOver: boolean;
   /** Нет — цель закрыта: в полисе ли тот, кто вёл, не важно. */
   readonly managerId?: string;
@@ -70,13 +77,26 @@ function lessonsOf(input: Input, app: string, at: Timestamp): TaskAr[] {
 }
 
 /** Прошлая цель: заведена и, если сказано чем, закрыта. */
-function goalOf(input: Input, app: string, at: Timestamp): ProjectAr {
+function goalOf(
+  input: Input,
+  { outer, tree }: Pick<Fetched, 'outer' | 'tree'>,
+  app: string,
+  at: Timestamp,
+): ProjectAr {
   const { projectId: uuid, polisId, name, result, managerId } = input;
-  const { day, closed } = input;
+  const { day, closed, before } = input;
+  const next = outer
+    ? tree.inside(outer.uuid).find((goal) => goal.uuid === before)
+    : undefined;
+  const inside = outer && {
+    goal: { projectId: outer.uuid, name: outer.name },
+    order: tree.placeFor(outer.uuid, before),
+    before: next && { projectId: next.uuid, name: next.name },
+  };
   const about = { uuid, polisId, name, result, managerId };
   const by = { app };
   const goal = must(
-    ProjectAr.create({ ...about, happened: past(day) }, by, at),
+    ProjectAr.create({ ...about, inside, happened: past(day) }, by, at),
   );
   if (closed?.outcome === 'completed') {
     must(goal.complete(by, at, closed.words, past(closed.day)));
@@ -116,10 +136,11 @@ export class ImportGoalUc extends UseCaseFromDef<
   }
 
   protected override async fetch(input: Input) {
-    const { projectId, polisId, name, day, lessons, closed } = input;
+    const { projectId, polisId, goalId, before, name } = input;
+    const { day, lessons, closed } = input;
     const { projectRepo, taskRepo, records } = this.resolve;
     const same = await projectRepo.findById(projectId);
-    const isRepeat = same?.polisId === polisId;
+    const isRepeat = same?.polisId === polisId && same.goalId === goalId;
     const recorded = (await records.of(projectId)).length > 0;
     const tasks = same ? [] : await taskRepo.findByPolis(polisId);
     const lesson = tasks.find(({ goalId }) => goalId === projectId);
@@ -134,12 +155,14 @@ export class ImportGoalUc extends UseCaseFromDef<
       throw new Error(`Перенос цели ${projectId}: записана без истории`);
     }
     const all = [day, ...lessons.flatMap(({ from, to }) => [from, to])];
+    const others = await projectRepo.findByPolis(polisId);
     return ok({
-      ...{ projectId, same, isRepeat, recorded, name },
+      ...{ projectId, same, isRepeat, recorded, name, others },
+      ...{ goalId, outerId: goalId, before, tree: new GoalTree(others) },
+      outer: others.find(({ uuid }) => uuid === goalId),
       hasLessons: lesson !== undefined,
       days: closed ? [...all, closed.day] : all,
       today: dayOf({ at: this.now() }),
-      others: await projectRepo.findByPolis(polisId),
       isOver: closed !== undefined,
       ...(!closed && { managerId: input.managerId }),
     });
@@ -156,7 +179,7 @@ export class ImportGoalUc extends UseCaseFromDef<
    */
   protected async execute(
     input: Input,
-    { sender: { app = '' }, isRepeat, hasLessons }: Loaded & Fetched,
+    { sender: { app = '' }, isRepeat, hasLessons, ...place }: Loaded & Fetched,
     uow: UnitOfWork,
   ) {
     const { projectId } = input;
@@ -166,7 +189,7 @@ export class ImportGoalUc extends UseCaseFromDef<
     const { taskRepo, projectRepo } = this.resolve;
     const repo = inOneWrite(taskRepo, lessons);
     for (const lesson of lessons) uow.register(lesson, repo);
-    uow.register(goalOf(input, app, now), projectRepo);
+    uow.register(goalOf(input, place, app, now), projectRepo);
     return ok({ projectId, imported: true });
   }
 }

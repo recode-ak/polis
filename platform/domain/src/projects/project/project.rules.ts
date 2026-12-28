@@ -3,6 +3,7 @@ import { DomainRuleDef, ok, type ReadonlyAr, RulesDef } from 'dmg-core';
 import { PolisErrors } from '../../polis/contract';
 import type { TaskAr } from '../task/task.ar';
 import type { Acceptors } from './company';
+import type { GoalTree } from './goal-tree';
 import type { ProjectAr } from './project.ar';
 import { ProjectErrors } from './project.errors';
 import type { CompanyCtx } from './project.policy';
@@ -98,6 +99,115 @@ const noOwnPolis = DomainRuleDef.define({
       : ok(),
 });
 
+/** Цель, над которой действие, и её соседи. */
+type TreeCtx = {
+  readonly project: ReadonlyAr<ProjectAr>;
+  readonly tree: GoalTree;
+};
+
+const goalNested = DomainRuleDef.define({
+  name: 'goalNested',
+  label: 'Цель вложенная',
+  description:
+    'Начинают, сдают, принимают и возвращают только цель, что стоит внутри другой; верхнюю, и закрытую, — нет.',
+  error: ProjectErrors.NOT_NESTED,
+  check: ({ project }: Pick<TreeCtx, 'project'>) =>
+    project.goalId === undefined ? ProjectErrors.NOT_NESTED.err() : ok(),
+});
+
+const goalTop = DomainRuleDef.define({
+  name: 'goalTop',
+  label: 'Цель верхняя',
+  description:
+    'Стадии, свой полис, место в «Текущих» и другой полис — только у верхней цели; у вложенной всё это берётся у неё.',
+  error: ProjectErrors.INSIDE_GOAL,
+  check: ({ project: { goalId } }: Pick<TreeCtx, 'project'>) =>
+    goalId === undefined ? ok() : ProjectErrors.INSIDE_GOAL.err({ goalId }),
+});
+
+const onlyAccepted = DomainRuleDef.define({
+  name: 'onlyAccepted',
+  label: 'Вложенную люди принимают',
+  description:
+    'Выполненной вложенную закрывает приёмка; без приёмки — только приложение, которое ведёт полис. Закрытая ответит сама: повтор слышит её исход.',
+  error: ProjectErrors.INSIDE_GOAL,
+  check: ({
+    project: { goalId, isOpen },
+    byPerson,
+  }: Pick<TreeCtx, 'project'> & { readonly byPerson: boolean }) =>
+    goalId !== undefined && isOpen && byPerson
+      ? ProjectErrors.INSIDE_GOAL.err({ goalId })
+      : ok(),
+});
+
+const noGoalsInside = DomainRuleDef.define({
+  name: 'noGoalsInside',
+  label: 'Внутри целей не заводили',
+  description:
+    'Цель с вложенными, и закрытыми, другому полису не передают. Закрытая ответит сама.',
+  error: ProjectErrors.HAS_GOALS,
+  check: ({ project: { uuid, isOpen }, tree }: TreeCtx) => {
+    const goals = tree.inside(uuid).length;
+    return isOpen && goals > 0 ? ProjectErrors.HAS_GOALS.err({ goals }) : ok();
+  },
+});
+
+const outerOpen = DomainRuleDef.define({
+  name: 'outerOpen',
+  label: 'Внешняя цель открыта',
+  description: 'В закрытую цель новых не кладут.',
+  error: ProjectErrors.CLOSED,
+  check: ({ project }: Pick<TreeCtx, 'project'>) =>
+    project.isOpen ? ok() : ProjectErrors.CLOSED.err(project.ending()),
+});
+
+const outerNotSubmitted = DomainRuleDef.define({
+  name: 'outerNotSubmitted',
+  label: 'Внешняя цель не ждёт приёмки',
+  description:
+    'В сданную вложенную цель ничего не кладут: приёмка встала бы на готовой работе. Сначала её возвращают.',
+  error: ProjectErrors.GOAL_WRONG_STATE,
+  check: ({ project }: Pick<TreeCtx, 'project'>) =>
+    project.isSubmitted
+      ? ProjectErrors.GOAL_WRONG_STATE.err({ step: 'submitted' })
+      : ok(),
+});
+
+/** Что добавляют в план цели. */
+export type PlanCtx = TreeCtx & { readonly adds: 'stage' | 'goal' };
+
+/** Развилка Нурболата: другой ответ — убрать это правило. */
+const onePlan = DomainRuleDef.define({
+  name: 'onePlan',
+  label: 'В цели либо стадии, либо вложенные',
+  description:
+    'Считают то, что в плане сейчас: убранные и разделённые стадии и остановленные цели не мешают. У проекта со своим полисом вложенные — уже прошлое.',
+  error: ProjectErrors.PLAN_BUSY,
+  check: ({ project, tree, adds }: PlanCtx) => {
+    const { uuid, stageCount: stages, ownPolisId } = project;
+    const goals = ownPolisId ? 0 : tree.planned(uuid);
+    const other = adds === 'stage' ? goals : stages;
+    return other > 0 ? ProjectErrors.PLAN_BUSY.err({ stages, goals }) : ok();
+  },
+});
+
+const neighbourHere = DomainRuleDef.define({
+  name: 'neighbourHere',
+  label: 'Соседняя стоит в той же цели',
+  description:
+    'Встать можно только перед вложенной той же внешней цели; перед закрытой — тоже.',
+  error: ProjectErrors.NOT_FOUND,
+  check: ({
+    project,
+    tree,
+    before,
+  }: TreeCtx & { readonly before?: string }) => {
+    if (before === undefined) return ok();
+    const isHere = tree.inside(project.uuid).some((one) => one.uuid === before);
+    return isHere ? ok() : ProjectErrors.NOT_FOUND.err({ projectId: before });
+  },
+});
+
 const polisOpen = DomainRuleDef.define({
   name: 'polisOpen',
   label: 'Полис открыт',
@@ -117,37 +227,56 @@ export type InsideCtx = {
     readonly parentId: string;
     readonly closed?: unknown;
   }[];
-  /** Дела, что стоят в полисе. */
+  /** Дела, что стоят в полисе проекта, и вложенные; у цели — вложенные в неё. */
   readonly within: readonly ReadonlyAr<ProjectAr>[];
+  /** Вложенные закроются вместе с ней: держат её только задачи, и их тоже. */
+  readonly stopsInner?: boolean;
   /** Задачи полиса, который управляет делом, и чужих целей тоже. */
   readonly tasks: readonly ReadonlyAr<TaskAr>[];
 };
+
+/**
+ * Какие открытые дела держат это. Цель — прямые вложенные. Проект — верхние его
+ * полиса и вложенные, чья внешняя закрыта: остальные закроются со своей внешней.
+ */
+function holding({ project, within, stopsInner = false }: InsideCtx) {
+  const { uuid, ownPolisId } = project;
+  const open = within.filter(({ isOpen }) => isOpen);
+  if (ownPolisId === undefined) {
+    return stopsInner ? [] : open.filter(({ goalId }) => goalId === uuid);
+  }
+  return open.filter(({ goalId }) => !open.some((one) => one.uuid === goalId));
+}
 
 const insideClosed = DomainRuleDef.define({
   name: 'insideClosed',
   label: 'Внутри дела всё закрыто',
   description:
-    'У цели закрыты её задачи; у проекта — дела, полисы и задачи прямо внутри своего полиса. Закрытое дело внутреннего уже не держит.',
+    'У цели закрыты её задачи и вложенные цели; когда её останавливают, вложенные закроются с ней, а задачи закрыты на любой глубине. У проекта — дела, полисы и задачи прямо внутри своего полиса. Закрытое дело внутреннего уже не держит.',
   error: ProjectErrors.INSIDE_OPEN,
-  check: ({ project, inside, within, tasks }: InsideCtx) => {
+  check: (ctx: InsideCtx) => {
+    const { project, inside, within, tasks, stopsInner } = ctx;
     const { uuid: projectId, ownPolisId, isOpen } = project;
     // Закрытому откажет оно само: полис его мог сменить вид и работать дальше.
     if (!isOpen) return ok();
     const isGoal = ownPolisId === undefined;
-    const open = isGoal ? [] : within.filter(({ isOpen }) => isOpen);
+    const open = holding(ctx);
     const projects = open.map(({ uuid, name }) => ({ projectId: uuid, name }));
     // Полис с открытым делом закроется вместе с ним: дело уже названо.
     const polises = inside
       .filter(({ parentId, closed }) => parentId === ownPolisId && !closed)
       .filter(({ polisId }) => !open.some((one) => one.ownPolisId === polisId))
       .map(({ polisId, name }) => ({ polisId, name }));
-    // Так и задача открытой цели: внутри неё, а цель уже названа.
+    // Так и задача открытой цели: внутри неё, а цель или её внешняя уже названа.
+    const goals = within.filter(({ isOpen }) => isOpen || isGoal);
+    const isInside = (goalId: string | undefined) =>
+      goals.some(({ uuid }) => uuid === goalId);
     const named = tasks
       .filter(({ isOpen }) => isOpen)
       .filter(({ goalId }) =>
         isGoal
-          ? goalId === projectId
-          : !open.some(({ uuid }) => uuid === goalId),
+          ? goalId === projectId || (stopsInner && isInside(goalId))
+          : !isInside(goalId),
       )
       .map(({ uuid, text, app, doerIds }) => ({
         // Кого звать и куда, говорит сам отказ: спрашивать ещё раз не надо.
@@ -166,6 +295,8 @@ const insideClosed = DomainRuleDef.define({
 export type ProjectNameCtx = OwnPolis & {
   /** Нет — имя не меняют. */
   readonly name?: string;
+  /** Внешняя того, кто берёт имя; нет — он верхний. Забыть её не даст тип. */
+  readonly outerId: string | undefined;
   readonly others: readonly ReadonlyAr<ProjectAr>[];
 };
 
@@ -173,13 +304,15 @@ const nameFree = DomainRuleDef.define({
   name: 'nameFree',
   label: 'Имя свободно в полисе',
   description:
-    'Имени нет и не было ни у одного другого проекта этого полиса, и у закрытого; регистр и лишние пробелы не в счёт. Своё прежнее дело, закрытое сменой вида того же полиса, не в счёт. У проектов других полисов имя может быть таким же.',
+    'Имени нет и не было ни у одного другого проекта этого полиса, и у закрытого; регистр и лишние пробелы не в счёт. Своё прежнее дело, закрытое сменой вида того же полиса, не в счёт. У проектов других полисов имя может быть таким же. Сверяют соседних: верхнего — с верхними, вложенную цель — с вложенными той же внешней.',
   error: ProjectErrors.NAME_TAKEN,
-  check: ({ name, ownPolisId, others }: ProjectNameCtx) =>
+  check: ({ name, outerId, ownPolisId, others }: ProjectNameCtx) =>
     name !== undefined &&
-    others.some(
-      (project) => project.hasHeldName(name) && !project.isPastOf(ownPolisId),
-    )
+    others
+      .filter(({ goalId }) => goalId === outerId)
+      .some(
+        (project) => project.hasHeldName(name) && !project.isPastOf(ownPolisId),
+      )
       ? ProjectErrors.NAME_TAKEN.err({ name })
       : ok(),
 });
@@ -269,6 +402,14 @@ export const ProjectRules = RulesDef.define({
     ownPolisFree,
     noOwnPolis,
     polisOpen,
+    goalNested,
+    goalTop,
+    onlyAccepted,
+    noGoalsInside,
+    outerOpen,
+    outerNotSubmitted,
+    onePlan,
+    neighbourHere,
     insideClosed,
     managerIsMember,
     acceptorIsHere,

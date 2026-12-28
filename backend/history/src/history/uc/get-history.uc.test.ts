@@ -222,6 +222,15 @@ const PROJECT: Record<keyof typeof ProjectEvents, Case> = {
     stored: { stage, words: 'Нет цен' },
     shown: { stage, words: said('Нет цен') },
   },
+  goalStarted: { stored: {} },
+  goalSubmitted: {
+    stored: { ready: 'Макет', where: 'figma' },
+    shown: { ready: said('Макет'), where: said('figma') },
+  },
+  goalReturned: {
+    stored: { words: 'Нет цен', customer: 'Клиника', saidBy: 'Анна' },
+    shown: { words: said('Нет цен'), customer: 'Клиника', saidBy: 'Анна' },
+  },
   completed: {
     stored: { words: 'Сайт открыт' },
     shown: { words: said('Сайт открыт') },
@@ -342,6 +351,27 @@ describe('GetHistoryUc', () => {
       });
     },
   );
+
+  it.each([
+    [
+      'created',
+      { ...text, result: 'Есть', check: 'Глазами', goal, before: goal },
+    ],
+    ['changed', { check: null, was: { check: 'Глазами' } }],
+    [
+      'completed',
+      { acceptance: { basis: 'customer', customer: 'Клиника', saidBy: 'А' } },
+    ],
+  ] as const)('вложенная цель, %s: её поля читаются', async (kind, stored) => {
+    const by = kind === 'created' ? { managerId: VERA } : {};
+    const shown = kind === 'created' ? { manager: vera } : {};
+    const head = { kind, no: 7, at: T1 };
+    records = [{ object: 'project', ...head, by: LEADER, ...by, ...stored }];
+    expect(await answer()).toStrictEqual({
+      object: 'project',
+      records: [{ ...head, by: leader, ...shown, ...stored }],
+    });
+  });
 
   it.each([
     [

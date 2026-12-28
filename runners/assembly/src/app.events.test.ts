@@ -357,6 +357,29 @@ describe('App: файл событий', () => {
       'projects.project.created',
     ]);
 
+    const inside = { projectId: testUuid('inside') };
+    const verdict = { ...inside, words: 'Да', basis: 'own' };
+    const handed = { ...inside, ready: 'Макет', where: 'figma' };
+    const nested = [
+      ['addGoal', { ...inside, goalId, name: 'Меню', result: 'Есть' }],
+      ['startGoal', inside],
+      ['submitGoal', handed],
+      ['returnGoal', verdict],
+      ['submitGoal', handed],
+      ['acceptGoal', verdict],
+    ] as const;
+    const steps = await added(async () => {
+      for (const [uc, input] of nested) {
+        expectOk(await run(ProjectsModuleDef, uc, input));
+      }
+    });
+    expect(steps).toEqual(
+      [
+        ...['created', 'goalStarted', 'goalSubmitted'],
+        ...['goalReturned', 'goalSubmitted', 'completed'],
+      ].map((name) => `projects.project.${name}`),
+    );
+
     // Задачи приложений: зовёт их оно само, а событие ложится в тот же файл.
     const owned = await register({ name: 'Поток', ownerApp: 'open-school' });
     const about = { refs: {}, text: 'Заявка', personIds: [VERA] };
@@ -404,6 +427,7 @@ describe('App: файл событий', () => {
     const apart = [
       ...['createProject', ...moves, ...ends, ...tasks],
       ...byApp.map(([uc]) => uc),
+      ...nested.map(([uc]) => uc),
     ];
     const tried = new Set([...apart, ...PROJECT_STEPS.map(([uc]) => uc)]);
     expect(tried).toEqual(new Set(actionsOf(ProjectsModuleDef)));

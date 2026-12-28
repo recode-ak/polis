@@ -10,11 +10,18 @@ export { ProjectErrors } from './project/project.errors';
 export { ProjectEvents } from './project/project.events';
 /** Кто: сборка; другие приложения. Зачем: вести о проекте соседям и их маршрут. */
 export { ProjectNoticeEvents } from './project/project-notice.events';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: принять вложенную цель. */
+export {
+  AcceptGoalUcDef,
+  ExternalAcceptGoalUcDef,
+} from './project/uc/accept-goal.uc';
 /** Кто: транспорт, процесс `stage-acceptance`; `External…` — другие приложения. Зачем: принять стадию. */
 export {
   AcceptStageUcDef,
   ExternalAcceptStageUcDef,
 } from './project/uc/accept-stage.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: завести цель внутри цели. */
+export { AddGoalUcDef, ExternalAddGoalUcDef } from './project/uc/add-goal.uc';
 /** Кто: транспорт, процесс `stage-acceptance`; `External…` — другие приложения. Зачем: добавить стадию. */
 export {
   AddStageUcDef,
@@ -82,8 +89,18 @@ export {
   ExternalImportGoalUcDef,
   ImportGoalUcDef,
 } from './project/uc/import-goal.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: вложенные цели полиса, что ждут приёмки или доделки. */
+export {
+  ExternalListAwaitingGoalsUcDef,
+  ListAwaitingGoalsUcDef,
+} from './project/uc/list-awaiting-goals.uc';
 /** Кто: «Отчётность». Зачем: какими делами управляет полис и как зовут их стадии. */
 export { ListDealsUcDef } from './project/uc/list-deals.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: вложенные цели внутри цели или полиса. */
+export {
+  ExternalListNestedGoalsUcDef,
+  ListNestedGoalsUcDef,
+} from './project/uc/list-nested-goals.uc';
 export { ListOpenProjectsUcDef } from './project/uc/list-open-projects.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: проекты компании. */
 export {
@@ -105,6 +122,11 @@ export {
   ExternalRemoveStageUcDef,
   RemoveStageUcDef,
 } from './project/uc/remove-stage.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: вернуть вложенную цель. */
+export {
+  ExternalReturnGoalUcDef,
+  ReturnGoalUcDef,
+} from './project/uc/return-goal.uc';
 /** Кто: транспорт, процесс `stage-acceptance`; `External…` — другие приложения. Зачем: вернуть сданную стадию. */
 export {
   ExternalReturnStageUcDef,
@@ -115,6 +137,11 @@ export {
   ExternalSplitStageUcDef,
   SplitStageUcDef,
 } from './project/uc/split-stage.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: начать вложенную цель. */
+export {
+  ExternalStartGoalUcDef,
+  StartGoalUcDef,
+} from './project/uc/start-goal.uc';
 /** Кто: транспорт, процесс `stage-acceptance`; `External…` — другие приложения. Зачем: начать стадию. */
 export {
   ExternalStartStageUcDef,
@@ -125,6 +152,11 @@ export {
   ExternalStopProjectUcDef,
   StopProjectUcDef,
 } from './project/uc/stop-project.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: сдать вложенную цель. */
+export {
+  ExternalSubmitGoalUcDef,
+  SubmitGoalUcDef,
+} from './project/uc/submit-goal.uc';
 /** Кто: транспорт, процесс `stage-acceptance`; `External…` — другие приложения. Зачем: сдать стадию. */
 export {
   ExternalSubmitStageUcDef,

@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
+import { ListDealsUcDef } from '@polis/domain/projects';
 import { type Caller, type Identified, SystemCaller } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
+import * as v from 'valibot';
 import { ListDealsUc } from './list-deals.uc';
 import {
   as,
+  GOALS,
   LEADER,
+  OUTER,
   POLIS,
   PROJECT,
   ProjectUcStand,
@@ -43,6 +47,16 @@ describe('ListDealsUc', () => {
     };
     expect(expectOk(await ask({ polisId: POLIS }))).toEqual([deal]);
     expect(expectOk(await ask({ projectIds: [PROJECT] }))).toEqual([deal]);
+  });
+
+  it('вложенная — с прямой внешней, верхняя — без неё', async () => {
+    stand.seedGoals();
+    const [outer, nested] = expectOk(
+      await ask({ projectIds: [OUTER, GOALS.next] }),
+    );
+    expect(outer?.goalId).toBeUndefined();
+    expect(nested).toMatchObject({ projectId: GOALS.next, goalId: OUTER });
+    expect(await ids({ polisId: POLIS })).toHaveLength(4);
   });
 
   it('О29: стадию убрали — она последней, с именем', async () => {
@@ -92,6 +106,14 @@ describe('ListDealsUc', () => {
     stand.seedOther({}, (p) => p.stop('передумали', LEADER, T0));
     stand.seedOther({ uuid: testUuid('alien'), polisId: NEXT });
     expect(await ids({ polisId: POLIS })).toEqual([OTHER]);
+  });
+
+  it('goalId в договоре необязательный: у верхней цели его нет', async () => {
+    stand.seed();
+    const deals = expectOk(await ask({ polisId: POLIS }));
+    expect(deals[0]).not.toHaveProperty('goalId');
+    const nested = deals.map((deal) => ({ ...deal, goalId: OTHER }));
+    expect(v.parse(ListDealsUcDef.output, nested)).toEqual(nested);
   });
 
   it('незнакомых просто нет', async () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import type { DomainError, Result } from 'dmg-core';
 import { expectErr, expectOk } from 'dmg-core/testing';
 import { Acceptors, Company } from './company';
+import { goalOf, submit } from './goal-tree.fixture';
 import type { ProjectAr } from './project.ar';
 import {
   allAccepted,
@@ -23,6 +24,7 @@ const reason = 'Уезжаю';
 const KINDS = [
   ...['stageAwaits', 'stageBack', 'stagePassed'],
   ...['closed', 'acceptorChanged'],
+  ...['nestedAwaits', 'nestedBack', 'nestedClosed'],
 ];
 /** Вести с прошлого вопроса: какая и что в ней. */
 const told = (project: ProjectAr): readonly object[] =>
@@ -147,6 +149,84 @@ describe('ProjectAr: вести', () => {
       expect(project.isOpen).toBe(false);
       expect(told(project)).toEqual([]);
     }
+  });
+});
+
+describe('ProjectAr: вести о вложенной', () => {
+  const top = goalOf('Сайт');
+  const nested = () => goalOf('Каталог', top);
+  const started = () => {
+    const goal = nested();
+    expectOk(goal.startGoal(VERA, T2));
+    return goal;
+  };
+  const sent = { ready: 'Макет', where: 'figma' };
+  const said = { words: 'да', basis: 'own' } as const;
+  const steps: readonly Case[] = [
+    [
+      'nestedAwaits',
+      started,
+      (one, owner) => one.submitGoal(sent, VERA, T2, owner),
+      {},
+    ],
+    [
+      'nestedBack',
+      () => submit(nested()),
+      (one, owner) => one.returnGoal(said, {}, LEADER, T3, owner),
+      {},
+    ],
+    [
+      'nestedClosed',
+      () => submit(nested()),
+      (one, owner) => one.acceptGoal(said, {}, LEADER, T3, owner),
+      { outcome: 'completed' },
+    ],
+    [
+      'nestedClosed',
+      nested,
+      (one, owner) => one.complete({ app: DEV }, T3, 'да', undefined, owner),
+      { outcome: 'completed' },
+    ],
+    [
+      'nestedClosed',
+      nested,
+      (one, owner) => one.stop(reason, LEADER, T3, undefined, owner),
+      { outcome: 'stopped' },
+    ],
+    [
+      'nestedClosed',
+      nested,
+      (one, owner) => one.cancel(reason, LEADER, T3, undefined, owner),
+      { outcome: 'cancelled' },
+    ],
+  ];
+
+  it.each(steps)(
+    '%s — одна, с внешней; прежнего вида нет; хозяина нет, отказ — ни одной',
+    (kind, before, act, more) => {
+      const goal = quiet(before());
+      expectOk(act(goal, DEV));
+      const payload = { ...about(goal), goalId: top.uuid, ...more };
+      expect(told(goal)).toEqual([{ kind, payload }]);
+      expect(act(goal, DEV).ok).toBe(false);
+      expect(told(goal)).toEqual([]);
+
+      const silent = quiet(before());
+      expectOk(act(silent));
+      expect(told(silent)).toEqual([]);
+    },
+  );
+
+  it('перенос прошлого — вести нет; начали, сменили принимающего — тоже', () => {
+    const happened = { day: '2025-05-14', imported: true } as const;
+    const past = quiet(nested());
+    expectOk(past.complete({ app: DEV }, T3, 'сдали', happened, DEV));
+    expect(told(past)).toEqual([]);
+    const goal = quiet(started());
+    expect(told(goal)).toEqual([]);
+    const named = { acceptorId: OLEG, reason };
+    expectOk(goal.assignAcceptor(named, LEADER, T3, DEV));
+    expect(told(goal)).toEqual([]);
   });
 });
 
