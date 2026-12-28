@@ -67,6 +67,8 @@ const act = (
 const IMPORTED = { projectId: PROJECT, imported: true };
 const REPEATED = { projectId: PROJECT, imported: false };
 const lessons = () => stand.tasks.saved;
+/** История дошла до файла: стенд сам её туда не кладёт. */
+const recorded = () => stand.events.put(stand.ctx.published);
 const nothing = () => {
   stand.expectNothingWritten();
   expect(lessons()).toEqual([]);
@@ -156,6 +158,7 @@ describe('ImportGoalUc', () => {
 
   it('повтор ничего не меняет, что бы в нём ни было и что бы ни стало с полисом', async () => {
     expectOk(await act());
+    await recorded();
     const [project, tasks] = [stand.repo.saved.length, lessons().length];
     const events = stand.ctx.published.length;
     stand.shut.add(POLIS);
@@ -178,12 +181,39 @@ describe('ImportGoalUc', () => {
     expect(lessons()).toHaveLength(14);
     // История записанных уроков уже ушла: повтор её не удвоит.
     expect(stand.past).toHaveLength(28);
+    await recorded();
 
     expect(expectOk(await act(done))).toEqual(IMPORTED);
     expect(lessons()).toHaveLength(14);
     expect(stand.past).toHaveLength(30);
     expect(stand.repo.restoredOrThrow(PROJECT).isOpen).toBe(false);
+  });
+
+  it('цель и уроки есть, а истории нет — повтор говорит о сбое, а не «уже есть»', async () => {
+    expectOk(await act(done));
+    const [project, tasks] = [stand.repo.saved.length, lessons().length];
+    expectErr(await act(done), 'SERVER_INTERNAL');
+    expect(stand.repo.saved).toHaveLength(project);
+    expect(lessons()).toHaveLength(tasks);
+    await recorded();
     expect(expectOk(await act(done))).toEqual(REPEATED);
+  });
+
+  it('уроки есть, а ни цели, ни их истории — повтор цель не заводит', async () => {
+    spyOn(stand.repo, 'save').mockRejectedValueOnce(new Error('сбой'));
+    expectErr(await act(done), 'SERVER_INTERNAL');
+    expectErr(await act(done), 'SERVER_INTERNAL');
+    expect(stand.repo.saved).toEqual([]);
+  });
+
+  it('уроки — одной записью файла; в событии урока — имя цели', async () => {
+    const write = spyOn(stand.tasks, 'saveAll');
+    expectOk(await act(done));
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(write.mock.calls[0]?.[0]).toHaveLength(14);
+    expect(stand.past[0]?.payload).toMatchObject({
+      goal: { projectId: PROJECT, name: goal.name },
+    });
   });
 
   it('id занят целью другого полиса, задачей или полисом — PROJECT_ID_TAKEN', async () => {

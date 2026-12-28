@@ -173,4 +173,28 @@ describe('App: перенос прошлой цели', () => {
     });
     expect(await rows('projects.project.json')).toHaveLength(1);
   });
+
+  it('история не записалась — ошибка сейчас и на каждый повтор', async () => {
+    const put = spyOn(EventFile.prototype, 'put');
+    put.mockRejectedValueOnce(new Error('сбой'));
+    expectErr(await importGoal({ closed }), 'SERVER_INTERNAL');
+    put.mockRestore();
+    expect(await rows('projects.project.json')).toHaveLength(1);
+    const lessons = await rows('projects.task.json');
+    expectErr(await importGoal({ closed }), 'SERVER_INTERNAL');
+    expect(await rows('projects.task.json')).toEqual(lessons);
+  });
+
+  it('законченных уроков нет: цель с прошлым днём, потом обычный урок', async () => {
+    const { projectId, name, result, managerId } = goal();
+    const about = { projectId, polisId, name, result, managerId };
+    const happened = past('2026-05-04');
+    await act('projects.createProject', { ...about, happened });
+    await act('projects.openAppTask', {
+      ...{ kind: 'study.lesson', key: 'e1:l0', text: 'Урок 1', refs: {} },
+      ...{ personIds: [STUDENT], polisId, goalId: GOAL },
+    });
+    const project = await read('projects.getProject', { projectId: GOAL });
+    expect(project).toMatchObject({ state: 'open', happened });
+  });
 });

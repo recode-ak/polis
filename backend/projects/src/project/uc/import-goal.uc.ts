@@ -9,6 +9,7 @@ import {
 import { dayOf, type Happened } from '@polis/kernel';
 import {
   type Caller,
+  CoreErrors,
   type DomainError,
   type Identified,
   ok,
@@ -122,10 +123,18 @@ export class ImportGoalUc extends UseCaseFromDef<
     const isRepeat = same?.polisId === polisId;
     const recorded = (await records.of(projectId)).length > 0;
     const tasks = same ? [] : await taskRepo.findByPolis(polisId);
+    const lesson = tasks.find(({ goalId }) => goalId === projectId);
+    // Прошлый вызов записал цель или уроки, а их историю — нет: повтор её не
+    // восстановит, и это сбой, а не «уже есть». Историю уроков пишут разом —
+    // хватит первого.
+    const isLost = lesson
+      ? (await records.of(lesson.uuid)).length === 0
+      : isRepeat && !recorded;
+    if (isLost) return CoreErrors.SERVER_INTERNAL.err();
     const all = [day, ...lessons.flatMap(({ from, to }) => [from, to])];
     return ok({
       ...{ projectId, same, isRepeat, recorded, name },
-      hasLessons: tasks.some(({ goalId }) => goalId === projectId),
+      hasLessons: lesson !== undefined,
       days: closed ? [...all, closed.day] : all,
       today: dayOf({ at: this.now() }),
       others: await projectRepo.findByPolis(polisId),
