@@ -1,6 +1,8 @@
 # Экраны задач в приложении
 
-**Назначение:** как боту приложения на `dmg-ui` показать «Мои задачи», «Я поручил» и уведомления о задачах готовыми экранами и принести карточку своего вида. Свои экраны поверх операций — [задачи и «Текущие»](./connect-tasks.md).
+**Назначение:** как боту приложения на `dmg-ui` показать «Мои задачи», «Я поручил» и уведомления о задачах готовыми экранами, принести карточку своего вида или собрать свои экраны из тех же частей. Операции под ними — [задачи и «Текущие»](./connect-tasks.md).
+
+**Обязательных частей нет.** Готовые экраны — заготовка: подходит — [подключи](#подключить). Экраны свои — возьми [кирпичи](#свои-экраны-из-кирпичей), любые, модуль для этого не нужен.
 
 ---
 
@@ -34,7 +36,7 @@ export const PackOrderPlugDef = PlugDef.define({
   key: 'orders.pack', // он же `kind` в openAppTask
   reads: [GetOrderUcDef],
   data: v.object({ orderId: F.uuid('заказа'), name: v.pipe(v.string(), v.description('Название')) }),
-  texts: { title: 'Собери заказ «{name}»', facts: ['Склад: южный'] },
+  texts: { title: 'Собери заказ «{name}»', facts: ['Склад: южный'] }, // «Склад:» будет жирным
   variants: {
     pack: {
       label: 'Собран',
@@ -52,6 +54,7 @@ export const PackOrderPlugDef = PlugDef.define({
 
 - **На входе** — `key`, `refs`, `since` и `expiresAt`, если назван. `refs` — строки, которые положило само приложение: разбери их схемой.
 - **Тексты:** `title` — обязателен, `lines` — сведения, `facts` — факты, `notice` — строка для «Новая задача: …», нет её — `title`.
+- **Подпись в `lines` и `facts` — жирная:** всё до первого «: » в строке. Двоеточие без пробела не делит, «Встреча в 10:30» останется как есть.
 - **`effect`** — что будет после нажатия, стоит строкой над кнопками.
 - **`load` вернул `undefined` — решать нечего:** задача не показана и уведомления нет. Так отвечай, когда дело решено или решает другой.
 - **Кнопка со ссылкой, `to`,** ведёт только на первый экран истории своего модуля: иначе граф красный, UI-03.
@@ -59,6 +62,77 @@ export const PackOrderPlugDef = PlugDef.define({
 - **Задачу закрывает операция приложения,** `closeAppTask`. Кнопка этого за неё не сделает.
 - **`confirm` — постоянный текст, подстановок в нём нет:** `{name}` человек увидит буквально, и проверки промолчат. А вопрос в беседе встаёт на место карточки. Поэтому в `confirm.label` — вид дела, «Заказ собран?», а не «Уверен?»; в `description` — чего не вернуть. Какой именно — говорят `title` и `effect` до нажатия и `done` после: в них подстановки есть. Имя нужно в самом вопросе — кнопка с `to` на свой экран: его текст рисуешь ты.
 - **Карточки нет или она упала** — человек видит `text` задачи без кнопок, остальные задачи целы. Почему упала — в логе приложения, источник `polisTasks`.
+
+## Свои экраны из кирпичей
+
+Кирпич — правило, в котором легко ошибиться. Сам он ничего не читает и не пишет: операции зовёшь ты, ему отдаёшь ответ. Готовые экраны стоят на них же. Вход тот же, `open-polis/tasks-ui`.
+
+| Что нужно | Кирпич |
+|---|---|
+| только свои задачи, дольше ждущие первыми | `new OwnTasks(app, polises)`: `waiting(tasks)` — одной очередью, `apart(tasks)` — `ofApp` и `errands` порознь, `has(task)` — своя ли одна |
+| задача по ссылке | `own.find(tasks, { taskId })` или `{ kind, key }`, тип — `TaskAddress`; `undefined` — больше не ждёт, и чужая тоже |
+| слова о задаче | `new TaskWords({ timeZone, personId })`: `errand` — от кого, где, срок; `waits` — с какого дня ждёт; `facts` — всё о поручении; `brief` — для уведомления; `state`, `reason`, `outcome` — состояние, причина, чем кончилась; `person` — имя, себя — «ты» |
+| строка «**Подпись:** значение» | `appendFacts(text, facts)` — в `TextBuilder`; `factLines(facts)` — простым текстом, для уведомления; `FactVo`, `FactsVo` — схемы для `data` экрана |
+| что человек может сделать | `taskActions(task, personId)` по ответу `getTask`: `take`, `complete`, `decline`, `cancel` и `declineCloses` — отказ закроет задачу, предупреди |
+| куда и кому поручить | `new TaskPlaces({ app, personId })`: `toRead` — какие полисы прочитать, `from` — куда можно, `people` — кому |
+| ждёт ли ещё, перед сообщением | `stillWaits(task, personId)` по свежему `getTask` |
+| слова отказов | `TaskRefusals.read`, `.decide`, `.give` — код и текст, прямо в `caught` представления |
+
+Свои дела и поручения двумя списками — `load` своего экрана:
+
+```ts
+const [tasks, polises] = await Promise.all([
+  read(ListPersonTasksUcDef, { personId }),
+  read(ListPolisesUcDef, {}),
+]);
+if (!tasks.ok) return tasks;
+if (!polises.ok) return polises; // без хозяев список неполный: не показывай
+
+const words = new TaskWords({ timeZone: context.timeZone, personId });
+const { ofApp, errands } = new OwnTasks('shop', polises.value).apart(tasks.value);
+return ok({
+  ofApp: ofApp.map((task) => task.text),
+  errands: errands.map((task) => ({
+    taskId: task.taskId,
+    text: task.text,
+    facts: [...words.errand(task), words.waits(task)], // в data — FactsVo
+  })),
+});
+```
+
+Поручение с решениями — экран читает `getTask` и `listPolises`, кнопки открывает по `can`:
+
+```ts
+const task = found.value;
+if (!new OwnTasks('shop', polises.value).has(task)) return TaskErrors.NOT_FOUND.err(params);
+return ok({ text: task.text, facts: words.facts(task), can: taskActions(task, personId) });
+```
+
+```ts
+ScreenPresenter.of(ErrandScreenDef, {
+  caught: TaskRefusals.decide, // «Задачу уже закрыли.», «Такой задачи нет.»
+  render: ({ data }, kit) => {
+    if (data === undefined) return kit.message(ErrandScreenDef.label);
+    const said = appendFacts(new TextBuilder().bold(data.text).paragraph(), data.facts);
+    if (data.can.declineCloses) said.paragraph().text('Откажешься — задача закроется.');
+    return kit.message(said.build(), kit.options);
+  },
+});
+```
+
+Поставить: где и кому.
+
+```ts
+const places = new TaskPlaces({ app: 'shop', personId });
+// каждый из places.toRead(listPolises) прочитай: getPolis с nested: true
+const where = places.from(polises); // polisId и name
+// у выбранного — getPolis и getParticipants
+const people = places.people(polis, participants); // undefined — этого места для тебя нет
+```
+
+- **Имена и типы — договор,** перемена будет в `CHANGELOG.md`. Тексты — нет: их polis может поправить, в своих проверках на них не опирайся.
+- **Нужны свои слова отказа** — дополни: `caught: { ...TaskRefusals.give, [TaskErrors.ID_TAKEN.code]: '…' }`.
+- **Кнопок организатора `taskActions` не даёт:** закрыть, отменить и передать чужое он вправе, [кто что может](./connect-actions.md#кто-что-может).
 
 ## Чего ждать
 

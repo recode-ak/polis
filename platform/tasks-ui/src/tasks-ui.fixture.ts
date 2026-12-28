@@ -377,6 +377,14 @@ const viewModules = () => [
   ]),
 ];
 
+/** Чьи экраны видит человек; нет — экраны пакета и карточка огорода. */
+const GARDEN = {
+  app: GardenUiAppDef,
+  set: GardenUiSetDef,
+  codes: codeModules,
+  views: viewModules,
+};
+
 export const gardenCodes = (logger = new MemoryLogger()) =>
   AppCodeLoaders.ofSet(GardenUiSetDef, codeModules(logger));
 
@@ -407,6 +415,13 @@ export const json = (address: Address) => codec.encode(address);
 
 type Address = Parameters<RuntimeKit['runtime']['open']>[0];
 
+type Ui = {
+  readonly app: ConstructorParameters<typeof Conversations>[0]['app'];
+  readonly set: Parameters<typeof AppCodeLoaders.ofSet>[0];
+  readonly codes: (logger: MemoryLogger) => readonly CodeLoaders[];
+  readonly views: () => readonly ChatViews[];
+};
+
 /** Человек перед экраном: видит текст с кнопками и нажимает. */
 export class Garden {
   readonly log = new MemoryLogger();
@@ -414,12 +429,11 @@ export class Garden {
 
   private readonly subject: { readonly uuid: string };
 
-  /** `ui` — чьи экраны он видит; нет — экраны пакета. */
   constructor(
     { personId }: { personId: string } = IVAN,
-    private readonly ui = { codes: gardenCodes, views: gardenViews },
+    private readonly ui: Ui = GARDEN,
   ) {
-    this.kit = new RuntimeKit(ui.codes(this.log));
+    this.kit = new RuntimeKit(AppCodeLoaders.ofSet(ui.set, ui.codes(this.log)));
     this.subject = { uuid: personId };
     this.kit.ucs.answer(
       ExternalListPolisesUcDef,
@@ -438,7 +452,7 @@ export class Garden {
       RuntimeKit.options({ ...CONTEXT, subject: this.subject }),
     );
     const composer = new ScreenComposer(
-      this.ui.views(),
+      AppChatViews.ofSet(this.ui.set, this.ui.views()),
       MemoryMessenger.editing().capabilities,
     );
     const look = () => {
@@ -473,21 +487,23 @@ const PEER = 'chat';
 export class GardenChat {
   readonly ucs = new Garden().kit.ucs;
 
+  private readonly address: AddressCodec;
   private readonly messenger = MemoryMessenger.editing();
   private readonly conversations: Conversations<{ readonly uuid: string }>;
   private signals = 0;
 
-  constructor({ personId }: { personId: string } = IVAN) {
+  constructor({ personId }: { personId: string } = IVAN, ui: Ui = GARDEN) {
+    this.address = new AddressCodec(ui.set);
     const logger = new MemoryLogger();
     const callers = {
       resolve: async (uuid: string) => ok(new UserCaller({ uuid })),
     };
     this.conversations = new Conversations({
-      app: GardenUiAppDef,
-      codes: AppCodeLoaders.of(GardenUiAppDef, codeModules(logger)),
-      views: AppChatViews.of(GardenUiAppDef, viewModules()),
+      app: ui.app,
+      codes: AppCodeLoaders.of(ui.app, ui.codes(logger)),
+      views: AppChatViews.of(ui.app, ui.views()),
       server: new UiServer({
-        set: GardenUiSetDef,
+        set: ui.set,
         dispatch: {
           dispatch: ({ module, uc, input }) =>
             this.ucs.call({
@@ -511,7 +527,10 @@ export class GardenChat {
   }
 
   open(address: Address) {
-    return this.signal({ kind: 'open', address: json(address) });
+    return this.signal({
+      kind: 'open',
+      address: this.address.encode(address),
+    });
   }
 
   say(text: string) {
