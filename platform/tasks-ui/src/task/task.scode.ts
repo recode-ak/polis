@@ -16,9 +16,9 @@ import {
   type ScreenNote,
 } from 'dmg-ui';
 import { OwnTasks } from '../own-tasks';
+import { actionsOf, taskRole } from '../task-actions';
 import type { Subject } from '../tasks-ui.types';
 import { shownIf } from '../words/shown-if';
-import { taskRole } from '../words/task-role';
 import { TaskWords } from '../words/task-words';
 import { TaskScreenDef } from './task.screen';
 
@@ -75,13 +75,14 @@ export class TaskScreenCode extends ScreenCode<Screen, Subject> {
   };
 
   override readonly availability: Partial<AvailabilityFns<Screen, Subject>> = {
-    take: shownIf(({ asked }: Data) => asked),
-    complete: shownIf(({ does }: Data) => does),
-    decline: shownIf(({ does, asked, last }: Data) => (does || asked) && last),
-    declineListed: shownIf(
-      ({ does, asked, last }: Data) => (does || asked) && !last,
-    ),
-    cancel: shownIf(({ gave }: Data) => gave),
+    take: shownIf((data: Data) => actionsOf(data).take),
+    complete: shownIf((data: Data) => actionsOf(data).complete),
+    decline: shownIf((data: Data) => actionsOf(data).declineCloses),
+    declineListed: shownIf((data: Data) => {
+      const { decline, declineCloses } = actionsOf(data);
+      return decline && !declineCloses;
+    }),
+    cancel: shownIf((data: Data) => actionsOf(data).cancel),
   };
 
   override async load({

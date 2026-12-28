@@ -9,59 +9,30 @@ import {
   ExternalCreateTaskUcDef,
   TaskErrors,
 } from '@polis/domain/projects/contract';
-import { CoreErrors, type OutputOf, ok } from 'dmg-core';
+import { CoreErrors, ok } from 'dmg-core';
 import { testUuid } from 'dmg-core/testing';
 import { NewTaskScreenDef, TaskScreenDef } from '../index';
 import {
-  APP,
   dec,
   down,
   Garden,
   IVAN,
   id,
+  inside,
+  joined,
   json,
   listed,
+  member,
   PETR,
   person,
+  polis,
+  quit,
   refusal,
   VERA,
 } from '../tasks-ui.fixture';
 import { NewTaskView } from './new-task.view';
 
-type Polis = OutputOf<typeof ExternalGetPolisUcDef>;
-type Inside = Polis['inside'][number];
-type Who = { personId: string; name: string };
-
-const member = (who: Who): Polis['members'][number] => ({
-  person: who,
-  since: dec(1),
-  voice: false,
-});
-
-const inside = (name: string, over: Partial<Inside> = {}): Inside => ({
-  polisId: testUuid(name),
-  name,
-  kind: 'project',
-  parentId: testUuid('Бюро'),
-  members: [member(VERA)],
-  ownerApp: APP,
-  ...over,
-});
-
-const polis = (name: string, over: Partial<Polis> = {}): Polis => ({
-  polisId: testUuid(name),
-  name,
-  kind: 'company',
-  enrollmentOpen: false,
-  since: dec(1),
-  leader: VERA,
-  members: [member(VERA), member(IVAN)],
-  inside: [],
-  ownerApp: APP,
-  ...over,
-});
-
-const world = (polises: readonly Polis[], me = VERA) => {
+const world = (polises: readonly ReturnType<typeof polis>[], me = VERA) => {
   const garden = new Garden(me);
   garden.kit.ucs
     .answer(
@@ -86,24 +57,7 @@ const world = (polises: readonly Polis[], me = VERA) => {
     .answer(
       ExternalGetParticipantsUcDef,
       ok({
-        participants: [
-          {
-            person: PETR,
-            periods: [
-              { periodId: id('п'), came: { at: dec(2), how: 'joined' } },
-            ],
-          },
-          {
-            person: person('Ушедший'),
-            periods: [
-              {
-                periodId: id('у'),
-                came: { at: dec(2), how: 'joined' },
-                gone: { at: dec(3), how: 'left' },
-              },
-            ],
-          },
-        ],
+        participants: [joined(PETR), quit(person('Ушедший'))],
       }),
     );
   return garden;
@@ -221,7 +175,7 @@ describe('«Поставить задачу»', () => {
     expect(JSON.stringify(cleared)).not.toContain(taskId);
   });
 
-  const chosen = (...people: readonly Who[]) =>
+  const chosen = (...people: readonly { personId: string }[]) =>
     NewTaskScreenDef.at({
       polisId: BURO,
       people: people.map(({ personId }) => personId),

@@ -1,11 +1,29 @@
 import type { TextBuilder } from 'dmg-ui/chat-ui';
 import type { FactVo } from './fact';
 
-/** Дописать строки «**Подпись:** значение»; каждая — с новой строки. */
-export const appendFacts = (text: TextBuilder, facts: readonly FactVo[]) => {
+/** Подпись готовой строки — до первого «: »; «10:30» не делит. */
+const LABELED = /^([^\n]+?): ([\s\S]*)$/;
+
+/** Готовая строка карточки вида: подпись от значения `dmg-ui` не отделяет. */
+const appendLine = (text: TextBuilder, line: string) => {
+  const [, label, value] = LABELED.exec(line) ?? [];
+  return label === undefined
+    ? text.text(line)
+    : text.bold(`${label}:`).text(` ${value}`);
+};
+
+/**
+ * Дописать строки «**Подпись:** значение»; каждая — с новой строки. Готовая
+ * строка делится сама, без подписи — остаётся как есть.
+ */
+export const appendFacts = (
+  text: TextBuilder,
+  facts: readonly (FactVo | string)[],
+) => {
   facts.forEach((fact, i) => {
     if (i > 0) text.line();
-    text.bold(`${fact.label}:`).text(` ${fact.text}`);
+    if (typeof fact === 'string') appendLine(text, fact);
+    else text.bold(`${fact.label}:`).text(` ${fact.text}`);
   });
   return text;
 };

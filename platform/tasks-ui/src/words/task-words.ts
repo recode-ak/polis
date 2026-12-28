@@ -3,6 +3,7 @@ import type { OutputOf } from 'dmg-core';
 import { clip } from './clip';
 import { DayWords } from './day-words';
 import type { FactVo } from './fact';
+import { joinNames } from './names';
 
 /** Задача, как её отдаёт `getTask` и `listAuthoredTasks`. */
 export type Task = OutputOf<typeof ExternalGetTaskUcDef>;
@@ -21,8 +22,6 @@ export type Reader = {
 
 /** Знаков причины на экране поручения и в уведомлении. */
 const MAX_REASON = 1000;
-/** Имён в одной строке; остальные — числом. */
-const MAX_NAMES = 20;
 
 /** Слова закрытой задачи: сама по себе и строкой списка. */
 const CLOSED: Readonly<Record<string, string>> = {
@@ -41,18 +40,13 @@ export class TaskWords {
     this.days = new DayWords(reader);
   }
 
+  /** Имя; сам читатель — «ты». */
   person({ personId, name }: Person): string {
     if (personId === this.reader.personId) return 'ты';
     return name ?? 'имя неизвестно';
   }
 
-  names(people: readonly string[]): string {
-    const more = people.length - MAX_NAMES;
-    const shown = people.slice(0, MAX_NAMES).join(', ');
-    return more > 0 ? `${shown} и ещё ${more}` : shown;
-  }
-
-  /** От кого, где, к какому дню — в «Моих задачах». */
+  /** От кого, где, к какому дню — для списка. */
   errand(task: TaskSummary): FactVo[] {
     return [...this.from(task), ...this.place(task)];
   }
@@ -86,6 +80,7 @@ export class TaskWords {
     return [...this.from(task), ...this.due(task)];
   }
 
+  /** Почему закрыли, если причину назвали. */
   reason({ closed }: Pick<Task, 'closed'>): FactVo[] {
     const said = closed?.reason;
     return said === undefined
@@ -93,13 +88,14 @@ export class TaskWords {
       : [{ label: 'Причина', text: clip(said.text, MAX_REASON) }];
   }
 
+  /** Состояние одним-двумя словами: «В работе», «Выполнена». */
   state({ state, closed, assignee, app }: Task): string {
     if (closed !== undefined) return CLOSED[state] ?? 'Закрыта';
     if (app !== undefined) return 'Открыта';
     return assignee === undefined ? 'Ждёт, кто возьмёт' : 'В работе';
   }
 
-  /** Хвост строки «Я поручил»: кто делает и к какому дню или чем кончилось. */
+  /** Хвост строки в списке своих поручений: кто делает и к какому дню или чем кончилось. */
   outcome(task: Task): string {
     const { closed, vacant, assignee, due } = task;
     if (closed !== undefined) {
@@ -143,7 +139,7 @@ export class TaskWords {
       ({ person, declinedAt }) =>
         `${this.person(person)}${declinedAt === undefined ? '' : ' (не берётся)'}`,
     );
-    return [{ label: 'Предложено', text: this.names(names) }];
+    return [{ label: 'Предложено', text: joinNames(names) }];
   }
 
   private closing(closed: NonNullable<Task['closed']>): FactVo[] {

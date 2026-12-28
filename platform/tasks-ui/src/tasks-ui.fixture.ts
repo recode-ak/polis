@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, setSystemTime } from 'bun:test';
 import {
+  type ExternalGetParticipantsUcDef,
+  type ExternalGetPolisUcDef,
   ExternalListPolisesUcDef,
   ExternalPolisModuleDef,
 } from '@polis/domain/polis/contract';
@@ -110,6 +112,61 @@ export const listed = (
   withVoice: 1,
   withoutVoice: 0,
   ...over,
+});
+
+type Polis = OutputOf<typeof ExternalGetPolisUcDef>;
+type Inside = Polis['inside'][number];
+type Participant = OutputOf<
+  typeof ExternalGetParticipantsUcDef
+>['participants'][number];
+
+export const member = (
+  who: Participant['person'],
+): Polis['members'][number] => ({ person: who, since: dec(1), voice: false });
+
+/** Полис внутри «Бюро», как его несёт ответ `getPolis`; Вера в нём состоит. */
+export const inside = (name: string, over: Partial<Inside> = {}): Inside => ({
+  polisId: testUuid(name),
+  name,
+  kind: 'project',
+  parentId: testUuid('Бюро'),
+  members: [member(VERA)],
+  ownerApp: APP,
+  ...over,
+});
+
+/** Ответ `getPolis`: Вера и Иван — члены. */
+export const polis = (name: string, over: Partial<Polis> = {}): Polis => ({
+  polisId: testUuid(name),
+  name,
+  kind: 'company',
+  enrollmentOpen: false,
+  since: dec(1),
+  leader: VERA,
+  members: [member(VERA), member(IVAN)],
+  inside: [],
+  ownerApp: APP,
+  ...over,
+});
+
+const came = { at: dec(2), how: 'joined' } as const;
+
+/** Нынешний участник. */
+export const joined = (who: Participant['person']): Participant => ({
+  person: who,
+  periods: [{ periodId: testUuid('нынешний'), came }],
+});
+
+/** Бывший участник. */
+export const quit = (who: Participant['person']): Participant => ({
+  person: who,
+  periods: [
+    {
+      periodId: testUuid('прошлый'),
+      came,
+      gone: { at: dec(3), how: 'left' },
+    },
+  ],
 });
 
 type Summary = OutputOf<typeof ExternalListPersonTasksUcDef>[number];
@@ -353,11 +410,16 @@ type Address = Parameters<RuntimeKit['runtime']['open']>[0];
 /** Человек перед экраном: видит текст с кнопками и нажимает. */
 export class Garden {
   readonly log = new MemoryLogger();
-  readonly kit = new RuntimeKit(gardenCodes(this.log));
+  readonly kit: RuntimeKit;
 
   private readonly subject: { readonly uuid: string };
 
-  constructor({ personId }: { personId: string } = IVAN) {
+  /** `ui` — чьи экраны он видит; нет — экраны пакета. */
+  constructor(
+    { personId }: { personId: string } = IVAN,
+    private readonly ui = { codes: gardenCodes, views: gardenViews },
+  ) {
+    this.kit = new RuntimeKit(ui.codes(this.log));
     this.subject = { uuid: personId };
     this.kit.ucs.answer(
       ExternalListPolisesUcDef,
@@ -376,7 +438,7 @@ export class Garden {
       RuntimeKit.options({ ...CONTEXT, subject: this.subject }),
     );
     const composer = new ScreenComposer(
-      gardenViews(),
+      this.ui.views(),
       MemoryMessenger.editing().capabilities,
     );
     const look = () => {
@@ -386,6 +448,13 @@ export class Garden {
         labels: messages.at(-1)?.options.map(({ label }) => label) ?? [],
       };
     };
+    /** Жирные куски текста, по порядку. */
+    const bold = () =>
+      composer
+        .compose(shown.view(), false)
+        .messages.flatMap(({ text }) => text)
+        .filter(({ styles }) => styles.includes('bold'))
+        .map(({ text }) => text);
     const act = (action: string, input: unknown = {}, confirmed = true) =>
       shown.act({
         action,
@@ -394,7 +463,7 @@ export class Garden {
         revision: shown.view().revision,
         trace: requestTrace(`r-${action}`),
       });
-    return { shown, look, act };
+    return { shown, look, bold, act };
   }
 }
 

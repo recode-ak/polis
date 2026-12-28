@@ -25,23 +25,33 @@ const built = async (entry: string) => {
 };
 
 describe('вход open-polis/tasks-ui', () => {
-  it('отдаёт модуль, экраны, уведомления, место вида, код и представления', async () => {
+  it('отдаёт заготовку — модуль, экраны, уведомления, место вида, код и представления — и кирпичи', async () => {
     const entry = await import('./tasks-ui');
 
     expect(Object.keys(entry).sort()).toEqual([
       'AuthoredTasksScreenDef',
+      'FactVo',
+      'FactsVo',
       'GiveTaskStoryDef',
       'HandleTaskStoryDef',
       'MyTasksScreenDef',
       'NewTaskScreenDef',
+      'OwnTasks',
       'TaskKindSocketDef',
       'TaskOpenedNotificationDef',
+      'TaskPlaces',
+      'TaskRefusals',
       'TaskRefusedNotificationDef',
       'TaskScreenDef',
       'TaskSettledNotificationDef',
+      'TaskWords',
       'TasksUiModuleDef',
       'ViewAuthoredTasksStoryDef',
       'ViewMyTasksStoryDef',
+      'appendFacts',
+      'factLines',
+      'stillWaits',
+      'taskActions',
       'tasksChatViews',
       'tasksCodes',
     ]);

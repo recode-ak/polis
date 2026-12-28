@@ -1,11 +1,3 @@
-import { CoreErrors } from 'dmg-core';
-
-/** polis не ответил: платформа сама добавит «Повторить» и «В начало». */
-export const UNAVAILABLE = {
-  [CoreErrors.SERVICE_UNAVAILABLE.code]:
-    'Задачи временно недоступны. Попробуй чуть позже.',
-};
-
 /** Действия, одинаковые на всех экранах. */
 export const PREVIOUS = {
   label: '« Пред.',
