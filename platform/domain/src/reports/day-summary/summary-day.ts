@@ -27,7 +27,6 @@ export type Draft =
       readonly listed: ComposedSummary;
     };
 
-type Reports = readonly [DayRecord, ...DayRecord[]];
 type Marks = Pick<NearestMark, 'of' | 'isHere'>;
 /** Готовый итог снизу и чей он. */
 type Ready = { readonly name: string; readonly summary: ComposedSummary };
@@ -66,9 +65,15 @@ export class SummaryDay {
     return this.tree.levels();
   }
 
-  /** Метки на этот миг: составленного раньше они не меняют. */
+  /** Метки на этот миг: записанного раньше они не меняют. */
   mark(marks: Marks): void {
     this.marks = marks;
+  }
+
+  /** Что помечено в месте и под ним: иначе — и посылка о нём была бы иной. */
+  markedIn(place: Place): string {
+    const marked = this.tree.within(place).filter((p) => this.isMarked(p));
+    return marked.map(placeIdOf).join();
   }
 
   /** Модели не дождались нигде: собрано всё. */
@@ -87,13 +92,14 @@ export class SummaryDay {
   }
 
   /**
-   * Чем составить итог места; нет — уже записан, ждёт нижних или сказать
-   * нечего. Звать ли модель, решается только здесь.
+   * Чем составить итог места; нет — уже записан, ждёт модель или нижних либо
+   * сказать нечего. Звать ли модель, решается только здесь.
    */
   draft(place: Place): Draft | undefined {
-    if (this.done.has(placeIdOf(place))) return undefined;
-    const [first, ...others] = this.general.get(placeIdOf(place)) ?? [];
-    if (first) return this.told(place, [first, ...others]);
+    const id = placeIdOf(place);
+    if (this.done.has(id) || this.waiting.has(id)) return undefined;
+    const told = this.told(place);
+    if (told) return { place, summary: told };
     if (this.isCovered(place)) return undefined;
 
     const inside = this.below(place);
@@ -101,11 +107,11 @@ export class SummaryDay {
       this.wait(place);
       return undefined;
     }
-    const ready = inside.flatMap(({ name, ...one }) => {
-      const summary = this.done.get(placeIdOf(one));
-      return summary && summary.made !== 'none' ? [{ name, summary }] : [];
-    });
-    if (this.isMarked(place)) return this.sent(place, ready);
+    if (this.isMarked(place)) {
+      const summary = this.sent(place) ?? this.noData(place);
+      return summary && { place, summary };
+    }
+    const ready = this.readyIn(inside);
 
     const own = this.records.filter(
       (r) => placeIdOf(r) === placeIdOf(place) && !r.app,
@@ -134,28 +140,46 @@ export class SummaryDay {
     return this.asked(place, materials, blockers);
   }
 
+  /** Итоги этих мест, какими их берёт уровень выше. */
+  private readyIn(places: readonly Place[]): Ready[] {
+    return places.flatMap((place) => {
+      const summary = this.upward(place);
+      return summary ? [{ name: place.name, summary }] : [];
+    });
+  }
+
+  /**
+   * Итог места для тех, кто над ним. Помечено сейчас — только присланное
+   * приложением, даже если записанный итог собран раньше метки, из записей.
+   */
+  private upward(place: Place): ComposedSummary | undefined {
+    const summary = this.done.get(placeIdOf(place));
+    if (!summary || summary.made === 'none') return undefined;
+    if (!this.isMarked(place)) return summary;
+    return summary.made === 'app'
+      ? { ...summary, blockers: [] }
+      : (this.told(place) ?? this.sent(place));
+  }
+
   /** Помечено, общего отчёта нет: присланное о целях и полисах внутри. */
-  private sent(place: Place, inside: readonly Ready[]): Draft | undefined {
-    // Метку поставили посреди сборки — внизу бывает уже записанное о людях.
-    const said = new Set(this.records.flatMap((r) => (r.app ? [] : [r.id])));
-    const ready = inside.filter(
-      ({ summary }) => !summary.entered.some(({ id }) => said.has(id)),
-    );
+  private sent(place: Place): ComposedSummary | undefined {
+    const ready = this.readyIn(this.below(place));
     const [only, ...more] = ready;
-    const bare = { people: [], blockers: [] };
-    if (only && more.length > 0) {
-      return { place, summary: { ...bare, ...listOf(ready.map(materialOf)) } };
-    }
-    if (only) {
-      const { text, made, entered } = only.summary;
-      return { place, summary: { ...bare, text, made, entered } };
-    }
-    return this.marks?.isHere(place) && !place.closed
-      ? {
-          place,
-          summary: { ...bare, text: NO_DATA, made: 'none', entered: [] },
-        }
-      : undefined;
+    if (!only) return undefined;
+    const { text, made, entered } = only.summary;
+    return {
+      ...(more.length > 0
+        ? listOf(ready.map(materialOf))
+        : { text, made, entered }),
+      ...{ people: [], blockers: [] },
+    };
+  }
+
+  /** Не прислали ничего: говорит об этом место, где стоит сама метка. */
+  private noData(place: Place): ComposedSummary | undefined {
+    if (!this.marks?.isHere(place) || place.closed) return undefined;
+    const bare = { people: [], blockers: [], entered: [] };
+    return { ...bare, text: NO_DATA, made: 'none' };
   }
 
   private asked(
@@ -186,7 +210,9 @@ export class SummaryDay {
    * записи этого приложения; помехи людей видны, хотя сами записи не вошли, —
    * кроме помех из помеченного.
    */
-  private told(place: Place, reports: Reports): Draft {
+  private told(place: Place): ComposedSummary | undefined {
+    const reports = this.general.get(placeIdOf(place));
+    if (!reports) return undefined;
     const inside = this.records.filter((r) => this.tree.holds(place, r, true));
     const apps = new Set(reports.map(({ app }) => app));
     const lines = new Map<string, string>();
@@ -200,17 +226,14 @@ export class SummaryDay {
     const people = [...lines].map(([personId, text]) => ({ personId, text }));
     const text = reports.map(({ text }) => text).join('\n\n');
     return {
-      place,
-      summary: {
-        ...{ text: cutAt(text, LIMITS.app), made: 'app', alone: true },
-        people: peopleAt(place, people).slice(0, LIMITS.people),
-        blockers: rankedBlockers(
-          openBlockers(inside.filter((r) => !this.isMarked(r))),
-        ),
-        entered: inside
-          .filter(({ app }) => apps.has(app))
-          .map(({ kind, id }) => ({ kind, id })),
-      },
+      ...{ text: cutAt(text, LIMITS.app), made: 'app', alone: true },
+      people: peopleAt(place, people).slice(0, LIMITS.people),
+      blockers: rankedBlockers(
+        openBlockers(inside.filter((r) => !this.isMarked(r))),
+      ),
+      entered: inside
+        .filter(({ app }) => apps.has(app))
+        .map(({ kind, id }) => ({ kind, id })),
     };
   }
 

@@ -76,6 +76,11 @@ export class PlaceTree {
     return line.some((one) => placeIdOf(one) === placeIdOf(place));
   }
 
+  /** Само место и всё под ним. */
+  within(place: Place): Place[] {
+    return [place, ...this.children(place).flatMap((p) => this.within(p))];
+  }
+
   /** Уровни снизу вверх: места одного уровня друг от друга не зависят. */
   levels(): Place[][] {
     const byDepth = Map.groupBy(this.places, (p) => this.above(p).length);

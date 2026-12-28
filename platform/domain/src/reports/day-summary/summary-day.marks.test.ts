@@ -158,6 +158,70 @@ describe('SummaryDay — помеченное', () => {
     expect(after.isComplete).toBe(true);
   });
 
+  /** Собрали без метки, пометили поток, а компанию собирают после. */
+  const markedLater = (records: readonly DayRecord[], giveUp = false) => {
+    const site = polis('site', 'project', 'Сайт', 'co');
+    const own = work('w1', site, clock(8), { personId: ANN, text: 'Вёрстка' });
+    const all = [...records, own];
+    const places = [...SCHOOL, site];
+    const ask = giveUp ? silent : undefined;
+    const { summaries } = compose(places, all, ask, { giveUp });
+    const ready = new Map(summaries);
+    ready.delete('co');
+    const passed = { ...flow, ready };
+    const { raw, ...after } = compose(places, all, undefined, passed);
+    expect(after.summaries.get('flow')).toEqual(summaries.get('flow'));
+    return { flow: ready.get('flow'), co: after.summaries.get('co'), raw };
+  };
+
+  it('О89: пометили собранное — выше идёт присланное приложением, прежний итог и помехи — нет', () => {
+    const more = work('h2', TWO, clock(10), { personId: ANN, text: 'Лично' });
+    const told = sent('s1', ONE, 'Прошли урок');
+    const { flow, co, raw } = markedLater([human, more, told]);
+    expect([flow?.made, flow?.blockers.length]).toEqual(['model', 1]);
+    expect(raw).toHaveLength(1);
+    expect(raw[0]).toContain('Прошли урок');
+    expect(raw[0]).not.toMatch(/лично|чека/i);
+    expect(co?.blockers).toEqual([]);
+    expect(ids(co?.entered)).toEqual(['s1', 'w1']);
+  });
+
+  it('О89: ничего не прислали — выше о помеченном ни слова, и из перечня', () => {
+    const more = work('h2', TWO, clock(10), { personId: ANN, text: 'Лично' });
+    for (const giveUp of [false, true]) {
+      const { flow, co, raw } = markedLater([human, more], giveUp);
+      expect(flow?.made).toBe(giveUp ? 'list' : 'model');
+      expect(raw).toEqual([]);
+      expect(co).toMatchObject({ text: 'Вёрстка', made: 'record' });
+      expect([co?.blockers, ids(co?.entered)]).toEqual([[], ['w1']]);
+    }
+  });
+
+  it('О89: рассказало приложение — его слова идут, помехи людей под ними — нет', () => {
+    const { flow, co, raw } = markedLater([human, sent('s1', FLOW, 'Урок')]);
+    expect([flow?.made, flow?.blockers.length]).toEqual(['app', 1]);
+    expect(raw[0]).toContain('Урок');
+    expect(raw[0]).not.toContain('чека');
+    expect([co?.blockers, ids(co?.entered)]).toEqual([[], ['s1', 'w1']]);
+  });
+
+  it('О89: общий отчёт пришёл уже после итога — выше идёт он', () => {
+    const more = work('h2', ONE, clock(10), { personId: ANN, text: LONG });
+    const { summaries } = compose([FLOW, ONE], [human, more]);
+    const late = [human, more, sent('s1', FLOW, 'Прошли урок')];
+    const passed = { ...flow, ready: summaries };
+    const co = compose(SCHOOL, late, undefined, passed).summaries.get('co');
+    expect(co).toMatchObject({ text: 'Прошли урок', made: 'app' });
+    expect(ids(co?.entered)).toEqual(['s1']);
+  });
+
+  it('О89: модель пересказала присланное — выше оно само, а не пересказ', () => {
+    const two = [sent('s1', ONE, 'Первый'), sent('s2', TWO, 'Второй')];
+    const { flow, raw } = markedLater(two);
+    expect(flow?.made).toBe('model');
+    expect(raw[0]).toContain('Урок 1: Первый');
+  });
+
   it('обычный день: метка на потоке остального не меняет', () => {
     const [plain, marked] = [[], ['flow']].map(
       (marked) => compose(PLACES, RECORDS, undefined, { marked }).summaries,

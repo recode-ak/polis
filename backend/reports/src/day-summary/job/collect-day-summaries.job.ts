@@ -181,21 +181,31 @@ export class CollectDaySummariesJob extends JobFromDef<
       }
     };
     const line = [...polises.inside, ...polises.above];
-    for (const level of day.levels) {
-      // Модель отвечает минуты: метку могли поставить, пока её ждали внизу.
+    /** Прочесть метки заново: пока модель отвечает, их ставят. */
+    const remark = async () => {
       const marks = await this.resolve.reportingMarkRepo.findAll();
       day.mark(new NearestMark(line, deals, marks));
-      const drafts = level.flatMap((place) => day.draft(place) ?? []);
-      await keep(drafts.flatMap((draft) => (isQuestion(draft) ? [] : [draft])));
-      const questions = drafts.filter(isQuestion);
-      const { atOnce } = SUMMARY_LIMITS;
-      for (let i = 0; i < questions.length; i += atOnce) {
-        const four = questions.slice(i, i + atOnce);
+    };
+    for (const level of day.levels) {
+      for (;;) {
+        await remark();
+        const drafts = level.flatMap((place) => day.draft(place) ?? []);
+        if (drafts.length === 0) break;
+        const ready = drafts.flatMap((one) => (isQuestion(one) ? [] : [one]));
+        if (ready.length > 0) {
+          await keep(ready);
+          continue;
+        }
+        const four = drafts.filter(isQuestion).slice(0, SUMMARY_LIMITS.atOnce);
+        const before = four.map(({ place }) => day.markedIn(place));
         const said = await Promise.all(four.map((one) => this.ask(one, about)));
-        four.forEach(({ place }, at) => {
-          if (!said[at]) day.wait(place);
-        });
-        await keep(said.flatMap((composed) => composed ?? []));
+        await remark();
+        // Пометили, пока отвечали, — ответ не нужен: место соберут заново.
+        const same = four.flatMap(({ place }, i) =>
+          day.markedIn(place) === before[i] ? [{ place, said: said[i] }] : [],
+        );
+        for (const { place, said } of same) if (!said) day.wait(place);
+        await keep(same.flatMap(({ said }) => said ?? []));
       }
     }
     return { isComplete: day.isComplete, report: wrote(reports) };
