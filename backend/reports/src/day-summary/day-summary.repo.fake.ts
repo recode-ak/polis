@@ -12,8 +12,20 @@ export class DaySummaryRepoFake
     super(DaySummaryArDef, DaySummaryAr.restore);
   }
 
+  findById = async (uuid: string) => this.restored(uuid);
+
   findByIds = async (uuids: readonly string[]) =>
     this.where(({ uuid }) => uuids.includes(uuid));
+
+  findByPolis = async (polisId: string, from: string, to: string) =>
+    this.where(
+      (row) => row.polisId === polisId && row.day >= from && row.day <= to,
+    );
+
+  findByGoal = async (goalId: string, from: string, to: string) =>
+    this.where(
+      (row) => row.goalId === goalId && row.day >= from && row.day <= to,
+    );
 
   findLastOfPolis = async (polisId: string) =>
     this.where((row) => row.polisId === polisId && !row.goalId)

@@ -17,6 +17,14 @@ import {
 } from './company-day/uc/set-summary-time.uc';
 import { DaySummaryArDef } from './day-summary/day-summary.ar';
 import { CollectDaySummariesJobDef } from './day-summary/job/collect-day-summaries.job';
+import {
+  ExternalListDaySummariesUcDef,
+  ListDaySummariesUcDef,
+} from './day-summary/uc/list-day-summaries.uc';
+import {
+  ExternalListSummaryEntriesUcDef,
+  ListSummaryEntriesUcDef,
+} from './day-summary/uc/list-summary-entries.uc';
 import { ReportArDef } from './report/report.ar';
 import {
   EraseReportUcDef,
@@ -81,6 +89,8 @@ export const ReportsModuleDef = ModuleDef.define({
     ListPersonReportsUcDef,
     SetSummaryTimeUcDef,
     GetSummaryTimeUcDef,
+    ListDaySummariesUcDef,
+    ListSummaryEntriesUcDef,
     SetReportingMarkUcDef,
     GetReportingMarkUcDef,
     // gen:defs:useCases
@@ -99,10 +109,15 @@ export const ExternalReportsModuleDef = ModuleDef.define({
   name: ReportsModuleDef.name,
   label: 'Отчётность (open-polis)',
   description:
-    'Что сделано за день, словами: отчёты к полису или к его цели, поручения, закрытые выполненными, и работа с агентами. Отчёт пишет приложение, которое ведёт полис, или человек о себе; правит и стирает только записавший. Читают все: по полису, по цели или по человеку.',
+    'Что сделано за день, словами: отчёты к полису или к его цели, поручения, закрытые выполненными, и работа с агентами. Отчёт пишет приложение, которое ведёт полис, или человек о себе; правит и стирает только записавший. Раз в день polis собирает итог: что сделано по цели, в полисе и в компании. Читают все: по полису, по цели или по человеку.',
   external: true,
   dependsOn: [ExternalPolisModuleDef, ExternalProjectsModuleDef],
-  aggregates: [ReportArDef, CompanyDayArDef, ReportingMarkArDef],
+  aggregates: [
+    ReportArDef,
+    CompanyDayArDef,
+    DaySummaryArDef,
+    ReportingMarkArDef,
+  ],
   useCases: [
     ExternalRecordAppReportUcDef,
     ExternalWriteReportUcDef,
@@ -112,6 +127,8 @@ export const ExternalReportsModuleDef = ModuleDef.define({
     ExternalListPersonReportsUcDef,
     ExternalSetSummaryTimeUcDef,
     ExternalGetSummaryTimeUcDef,
+    ExternalListDaySummariesUcDef,
+    ExternalListSummaryEntriesUcDef,
     ExternalSetReportingMarkUcDef,
     ExternalGetReportingMarkUcDef,
   ],

@@ -7,6 +7,8 @@ import type { Repository } from 'dmg-core/app';
  */
 export type ReportRepo = Repository<ReportAr> & {
   findById(uuid: string): Promise<ReportAr | undefined>;
+  /** Каких нет, тех нет и в ответе; порядок не обещан. */
+  findByIds(uuids: readonly string[]): Promise<ReportAr[]>;
   /** Отчёты полиса, и к нему самому, и к его целям. */
   findByPolis(polisId: string, from: string, to: string): Promise<ReportAr[]>;
   /** То же — нескольких полисов сразу. */

@@ -3,10 +3,10 @@ import {
   type DayRecord,
   momentOfReport,
   type Place,
-  type SummaryWindow,
 } from '@polis/domain/reports';
 import type { OutputOf } from 'dmg-core';
 import type { BareEntry, Deal } from '../report/report-entries';
+import type { Period } from './day-entries';
 
 export type Polis = OutputOf<typeof ListPolisesUcDef>[number];
 
@@ -75,7 +75,7 @@ export function placesOf(
 export function recordsOf(
   entries: readonly BareEntry[],
   places: readonly Place[],
-  { from, to, timeZone }: SummaryWindow,
+  { from, to, timeZone }: Period,
 ): DayRecord[] {
   const polisOfGoal = new Map(places.map((p) => [p.goalId, p.polisId]));
   return entries.flatMap((entry) => {

@@ -17,6 +17,8 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS daySummary_goal ON daySummary (goal, day);
 `;
 
+const DAYS = 'day BETWEEN ? AND ?';
+
 /** Итоги дня — `reports.db`, рядом с отчётами. */
 export class DaySummarySqliteRepo
   extends SqliteRepo<typeof DaySummaryArDef, DaySummaryAr>
@@ -29,6 +31,22 @@ export class DaySummarySqliteRepo
   async findByIds(uuids: readonly string[]): Promise<DaySummaryAr[]> {
     const among = 'uuid IN (SELECT value FROM json_each(?))';
     return this.found(`WHERE ${among}`, JSON.stringify(uuids));
+  }
+
+  async findByPolis(
+    polisId: string,
+    from: string,
+    to: string,
+  ): Promise<DaySummaryAr[]> {
+    return this.found(`WHERE polis = ? AND ${DAYS}`, polisId, from, to);
+  }
+
+  async findByGoal(
+    goalId: string,
+    from: string,
+    to: string,
+  ): Promise<DaySummaryAr[]> {
+    return this.found(`WHERE goal = ? AND ${DAYS}`, goalId, from, to);
   }
 
   async findLastOfPolis(polisId: string): Promise<DaySummaryAr | undefined> {

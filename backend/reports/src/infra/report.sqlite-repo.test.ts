@@ -189,6 +189,9 @@ describe.each([
     expect(await repo.findByPolises([], '2027-01-01', '2027-01-31')).toEqual(
       [],
     );
+    const byIds = await repo.findByIds([testUuid('б'), testUuid('нет')]);
+    expect(byIds.map(({ uuid }) => uuid)).toEqual([testUuid('б')]);
+    expect(await repo.findByIds([])).toEqual([]);
   });
 
   it('по человеку: где он назван целиком, во всех полисах; строка в общем — нет', async () => {

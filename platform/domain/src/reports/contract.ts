@@ -5,6 +5,8 @@
 
 /** Кто: транспорт. Зачем: ветвление по коду отказа. */
 export { CompanyDayErrors } from './company-day/company-day.errors';
+/** Кто: сборка и пакет `open-polis`. Зачем: весть, что итог дня готов. */
+export { CompanyDayNoticeEvents } from './company-day/company-day-notice.events';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: показать час итога и когда ждать следующий. */
 export {
   ExternalGetSummaryTimeUcDef,
@@ -15,8 +17,20 @@ export {
   ExternalSetSummaryTimeUcDef,
   SetSummaryTimeUcDef,
 } from './company-day/uc/set-summary-time.uc';
+/** Кто: транспорт. Зачем: ветвление по коду отказа. */
+export { DaySummaryErrors } from './day-summary/day-summary.errors';
 /** Кто: сборка приложения. Зачем: собрать итоги дня по команде. */
 export { CollectDaySummariesJobDef } from './day-summary/job/collect-day-summaries.job';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: показать итоги дней. */
+export {
+  ExternalListDaySummariesUcDef,
+  ListDaySummariesUcDef,
+} from './day-summary/uc/list-day-summaries.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: от итога — к записям, что в него вошли и не вошли. */
+export {
+  ExternalListSummaryEntriesUcDef,
+  ListSummaryEntriesUcDef,
+} from './day-summary/uc/list-summary-entries.uc';
 /** Кто: транспорт. Зачем: ветвление по коду отказа. */
 export { ReportErrors } from './report/report.errors';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: стереть свой отчёт. */

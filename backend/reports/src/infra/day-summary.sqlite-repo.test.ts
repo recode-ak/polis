@@ -84,5 +84,21 @@ describe('DaySummarySqliteRepo', () => {
       asked.slice(0, 2).toSorted(),
     );
     expect(await repo.findByIds([])).toEqual([]);
+
+    expect((await repo.findById(testUuid('цель')))?.place.goalId).toBe(GOAL);
+    expect(await repo.findById(testUuid('нет'))).toBeUndefined();
+    const named = (rows: readonly DaySummaryAr[]) =>
+      rows.map(({ uuid }) => uuid).toSorted();
+    const uuids = (...names: string[]) => names.map(testUuid).toSorted();
+    // День итога — тот, в котором его промежуток начался.
+    const [from, to] = ['2027-01-10', '2027-01-12'];
+    expect(named(await repo.findByPolis(POLIS, from, to))).toEqual(
+      uuids('ранний', 'поздний', 'цель'),
+    );
+    expect(named(await repo.findByPolis(POLIS, from, from))).toEqual(
+      uuids('ранний'),
+    );
+    expect(named(await repo.findByGoal(GOAL, from, to))).toEqual(uuids('цель'));
+    expect(await repo.findByGoal(GOAL, from, from)).toEqual([]);
   });
 });

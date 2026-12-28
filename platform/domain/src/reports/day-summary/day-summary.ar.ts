@@ -6,8 +6,9 @@ import {
   type Timestamp,
 } from 'dmg-core';
 import { dayOfSummary, type SummaryWindow } from '../company-day/summary-time';
+import { DaySummaryErrors } from './day-summary.errors';
 import { type ComposedSummary, DaySummaryState } from './day-summary.state';
-import type { Place, PlaceRef } from './summary-place';
+import type { DayRecord, Place, PlaceRef, PlaceTree } from './summary-place';
 
 export const DaySummaryArDef = AggregateDef.define({
   name: 'daySummary',
@@ -16,8 +17,11 @@ export const DaySummaryArDef = AggregateDef.define({
     'Что сделано за день по цели или в полисе: пересказ модели, а запись одна — она сама, прислало приложение — его слова. Один на место и промежуток, собирается раз и не меняется. Помнит, какие записи в него вошли; рядом — что мешает, срок и сколько принято, их считает код. Итог ничего не принимает. Событий нет: в журнал полиса он не идёт.',
   state: DaySummaryState,
   events: {},
-  errors: {},
+  errors: DaySummaryErrors,
 });
+
+/** Сколько помех видно; остальные — числом, а хранятся все. */
+const SHOWN = { goal: 20, above: 5 };
 
 type CreateDaySummary = {
   /** Выводится из места и конца промежутка: второй раз тот же не запишется. */
@@ -67,9 +71,46 @@ export class DaySummaryAr extends Aggregate<typeof DaySummaryArDef> {
     return this.state.day;
   }
 
+  /** Промежуток и пояс, по которому считали его дни. */
+  get period(): Pick<DaySummaryState, 'from' | 'to' | 'timeZone'> {
+    const { from, to, timeZone } = this.state;
+    return { from, to, timeZone };
+  }
+
   /** До какого мига он собран. */
   get to(): Timestamp {
     return this.state.to;
+  }
+
+  /** Для показа: помех — сколько видно и сколько осталось. */
+  details() {
+    const { uuid, polisId, goalId, day, from, to, timeZone } = this.view();
+    const { words, standing, made, entered } = this.view();
+    const { text, people, blockers } = words;
+    const shown = blockers.slice(0, goalId ? SHOWN.goal : SHOWN.above);
+    const more = blockers.length - shown.length;
+    return {
+      ...{ summaryId: uuid, polisId, goalId, day, from, to, timeZone },
+      ...{ text, people, blockers: shown, standing, made, entered },
+      moreBlockers: more > 0 ? more : undefined,
+    };
+  }
+
+  /**
+   * Чего в нём нет, хотя стоит сейчас там же или внутри; `place` — где это
+   * место теперь, `records` — записи его промежутка. Рассказало приложение —
+   * без записей вложенных полисов: у них свои итоги.
+   */
+  missed(
+    records: readonly DayRecord[],
+    tree: PlaceTree,
+    place: PlaceRef,
+  ): DayRecord[] {
+    const entered = new Set(this.state.entered.map(({ id }) => id));
+    const alone = this.state.alone === true;
+    return records.filter(
+      (record) => !entered.has(record.id) && tree.holds(place, record, alone),
+    );
   }
 
   /** Для итога уровнем выше. */

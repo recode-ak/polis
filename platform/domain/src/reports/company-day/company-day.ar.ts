@@ -8,6 +8,7 @@ import {
 } from 'dmg-core';
 import { CompanyDayErrors } from './company-day.errors';
 import { CompanyDayState } from './company-day.state';
+import { CompanyDayNoticeEvents } from './company-day-notice.events';
 import {
   DEFAULT_SUMMARY_TIME,
   type SummaryTime,
@@ -22,11 +23,20 @@ export const CompanyDayArDef = AggregateDef.define({
   name: 'companyDay',
   label: 'День компании',
   description:
-    'Час, в который у компании кончается один итог дня и начинается следующий: один на всё, что внутри неё, кроме вложенных компаний. Называет организатор; не назван — действует 5:00 по Asia/Oral. Здесь же — докуда итоги собраны и какой промежуток собирают сейчас. Id записи — polisId компании. Событий нет: нынешнего назвавшего отдаёт getSummaryTime.',
+    'Час, в который у компании кончается один итог дня и начинается следующий: один на всё, что внутри неё, кроме вложенных компаний. Называет организатор; не назван — действует 5:00 по Asia/Oral. Здесь же — докуда итоги собраны и какой промежуток собирают сейчас. Id записи — polisId компании. Записей в «Историю» нет: нынешнего назвавшего отдаёт getSummaryTime; наружу — весть, что итог готов.',
   state: CompanyDayState,
-  events: {},
+  events: CompanyDayNoticeEvents,
   errors: CompanyDayErrors,
 });
+
+/** Итог самой компании: о чём и за какой промежуток. */
+type CompanySummary = {
+  readonly summaryId: string;
+  readonly day: string;
+  readonly from: Timestamp;
+  readonly to: Timestamp;
+  readonly made: string;
+};
 
 export class CompanyDayAr extends Aggregate<typeof CompanyDayArDef> {
   private constructor(state: CompanyDayState) {
@@ -114,11 +124,23 @@ export class CompanyDayAr extends Aggregate<typeof CompanyDayArDef> {
     });
   }
 
-  /** Промежуток собран весь: следующий — встык. */
-  finish(at: Timestamp): Result<void, never> {
-    return this.change(at, (draft) => {
+  /**
+   * Промежуток собран весь: следующий — встык. Весть — приложению-хозяину
+   * компании, `app`, и только когда ему есть что показать.
+   */
+  finish(
+    at: Timestamp,
+    app?: string,
+    summary?: CompanySummary,
+  ): Result<void, never> {
+    return this.change(at, (draft, emit) => {
       draft.upTo = draft.started?.to ?? draft.upTo;
       delete draft.started;
+      if (app && summary && summary.made !== 'none') {
+        const { summaryId, day, from, to } = summary;
+        const about = { app, polisId: this.uuid, summaryId, day, from, to };
+        emit(CompanyDayNoticeEvents.summaryReady.make(about));
+      }
       return ok();
     });
   }

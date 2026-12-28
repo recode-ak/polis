@@ -24,6 +24,7 @@ export {
   type DayRecord,
   type Place,
   type PlaceRef,
+  PlaceTree,
   placeIdOf,
 } from './day-summary/summary-place';
 export { PolisPeople } from './report/polis-people';

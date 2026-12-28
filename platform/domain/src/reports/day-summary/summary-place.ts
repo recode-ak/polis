@@ -69,7 +69,7 @@ export class PlaceTree {
   }
 
   /** Внутри ли места запись; `alone` — без вложенных полисов. */
-  holds(place: Place, ref: PlaceRef, alone: boolean): boolean {
+  holds(place: PlaceRef, ref: PlaceRef, alone: boolean): boolean {
     const at = this.byId.get(placeIdOf(ref));
     if (!at) return false;
     const line = alone ? this.upToPolis(at) : [at, ...this.above(at)];

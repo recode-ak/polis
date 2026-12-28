@@ -11,12 +11,23 @@ import {
 import {
   CollectDaySummariesJobDef,
   CompanyDayAr,
+  CompanyDayNoticeEvents,
   DEFAULT_SUMMARY_TIME,
+  type ListDaySummariesUcDef,
   ReportAr,
   ReportingMarkAr,
   ReportsModuleDef,
 } from '@polis/domain/reports';
-import { err, type OutputOf, ok, type Result, Trace } from 'dmg-core';
+import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
+import {
+  err,
+  GuestCaller,
+  type InputOf,
+  type OutputOf,
+  ok,
+  type Result,
+  Trace,
+} from 'dmg-core';
 import { ModuleFacades } from 'dmg-core/app';
 import {
   expectOk,
@@ -29,6 +40,8 @@ import { ReportRepoFake } from '../../report/report.repo.fake';
 import { ReportingMarkRepoFake } from '../../reporting-mark/reporting-mark.repo.fake';
 import type { ReportsDeps } from '../../reports.module';
 import { DaySummaryRepoFake } from '../day-summary.repo.fake';
+import { ListDaySummariesUc } from '../uc/list-day-summaries.uc';
+import { ListSummaryEntriesUc } from '../uc/list-summary-entries.uc';
 import { CollectDaySummariesJob } from './collect-day-summaries.job';
 
 type Deal = OutputOf<typeof ListDealsUcDef>[number];
@@ -55,6 +68,7 @@ type Polis = {
   readonly name: string;
   kind: string;
   readonly parentId?: string;
+  readonly ownerApp?: string;
   readonly closed?: { readonly basis: string; readonly at: number };
 };
 
@@ -64,7 +78,12 @@ type Asked = { readonly name: string; readonly text: string };
 /** Компания с проектом, двумя целями и вложенной компанией. */
 export class DaySummaryJobStand {
   readonly polises: Polis[] = [
-    { polisId: COMPANY, name: 'Мастерская', kind: 'company' },
+    {
+      polisId: COMPANY,
+      name: 'Мастерская',
+      kind: 'company',
+      ownerApp: 'bakery',
+    },
     { polisId: SITE, name: 'Сайт', kind: 'project', parentId: COMPANY },
     { polisId: NESTED, name: 'Школа', kind: 'company', parentId: COMPANY },
   ];
@@ -89,6 +108,7 @@ export class DaySummaryJobStand {
   readonly polis = new StubFacade(PolisModuleDef);
   readonly projects = new StubFacade(ProjectsModuleDef);
   readonly labor = new StubFacade(LaborModuleDef);
+  readonly users = new StubFacade(UserModuleDef);
   readonly ctx = testAppContext({ at: DAWN + HOUR });
   readonly asked: Asked[] = [];
   /** Что отвечает модель о месте с таким именем. */
@@ -97,35 +117,76 @@ export class DaySummaryJobStand {
 
   constructor() {
     this.polis.answer(ListPolisesUcDef, () => ok([...this.polises]) as never);
-    this.projects.answer(ListDealsUcDef, ({ polisIds = [] }) =>
-      ok(this.deals.filter(({ polisId }) => polisIds.includes(polisId))),
+    this.projects.answer(ListDealsUcDef, ({ polisIds = [], projectIds }) =>
+      ok(
+        this.deals.filter(({ polisId, projectId }) =>
+          projectIds
+            ? projectIds.includes(projectId)
+            : polisIds.includes(polisId),
+        ),
+      ),
     );
     this.projects.answer(
       ListDoneTasksUcDef,
-      ({ polisIds = [], from = 0, to = 0 }) =>
+      ({ polisIds = [], taskIds, from = 0, to = 0 }) =>
         ok(
-          this.tasks.filter(
-            ({ polisId, closed: { at } }) =>
-              polisIds.includes(polisId) && at >= from && at < to,
+          this.tasks.filter(({ taskId, polisId, closed: { at } }) =>
+            taskIds
+              ? taskIds.includes(taskId)
+              : polisIds.includes(polisId) && at >= from && at < to,
           ),
         ),
     );
     this.labor.answer(
       ListDoneWorkUcDef,
-      ({ projectIds = [], from = 0, to = 0 }) =>
+      ({ projectIds = [], workIds, from = 0, to = 0 }) =>
         ok(
-          this.works.filter(
-            ({ projectId, endedAt: at }) =>
-              projectIds.includes(projectId) && at >= from && at < to,
+          this.works.filter(({ workId, projectId, endedAt: at }) =>
+            workIds
+              ? workIds.includes(workId)
+              : projectIds.includes(projectId) && at >= from && at < to,
           ),
         ),
+    );
+    this.users.answer(
+      GetUsersByIdsUcDef,
+      ({ userIds }) =>
+        ok({
+          users: userIds
+            .filter((uuid) => uuid === VERA)
+            .map((uuid) => ({ uuid, name: 'Вера', telegramId: 1 })),
+          unavailable: [],
+        }) as never,
+    );
+  }
+
+  /** Итоги, как их читает гость. */
+  list(input: InputOf<typeof ListDaySummariesUcDef>) {
+    return new ListDaySummariesUc(this.deps, ReportsModuleDef).handle(
+      input,
+      new GuestCaller(),
+      Trace.fromRequest({ requestId: crypto.randomUUID() }),
+    );
+  }
+
+  /** Записи итога: вошедшие и нет. */
+  entries(summaryId: string) {
+    return new ListSummaryEntriesUc(this.deps, ReportsModuleDef).handle(
+      { summaryId },
+      new GuestCaller(),
+      Trace.fromRequest({ requestId: crypto.randomUUID() }),
     );
   }
 
   private get deps(): ReportsDeps {
     return {
       app: this.ctx.app,
-      facades: new ModuleFacades([this.polis, this.projects, this.labor]),
+      facades: new ModuleFacades([
+        this.polis,
+        this.projects,
+        this.labor,
+        this.users,
+      ]),
       reportRepo: this.reportRepo,
       companyDayRepo: this.dayRepo,
       daySummaryRepo: this.repo,
@@ -206,6 +267,14 @@ export class DaySummaryJobStand {
 
   upTo(companyId = COMPANY) {
     return this.dayRepo.restored(companyId)?.upTo;
+  }
+
+  /** Вести приложениям, по порядку. */
+  notices() {
+    const { name } = CompanyDayNoticeEvents.summaryReady;
+    return this.ctx.published
+      .filter((event) => event.name === name)
+      .map(({ payload }) => payload as { readonly summaryId: string });
   }
 
   /** Организатор сменил час. */

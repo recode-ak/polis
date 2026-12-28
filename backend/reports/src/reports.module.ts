@@ -7,6 +7,8 @@ import { GetSummaryTimeUc } from './company-day/uc/get-summary-time.uc';
 import { SetSummaryTimeUc } from './company-day/uc/set-summary-time.uc';
 import type { DaySummaryRepo } from './day-summary/day-summary.repo';
 import { CollectDaySummariesJob } from './day-summary/job/collect-day-summaries.job';
+import { ListDaySummariesUc } from './day-summary/uc/list-day-summaries.uc';
+import { ListSummaryEntriesUc } from './day-summary/uc/list-summary-entries.uc';
 import type { ReportRepo } from './report/report.repo';
 import { EraseReportUc } from './report/uc/erase-report.uc';
 import { ListPersonReportsUc } from './report/uc/list-person-reports.uc';
@@ -41,6 +43,8 @@ export const reportsMap = {
     listPersonReports: ListPersonReportsUc,
     setSummaryTime: SetSummaryTimeUc,
     getSummaryTime: GetSummaryTimeUc,
+    listDaySummaries: ListDaySummariesUc,
+    listSummaryEntries: ListSummaryEntriesUc,
     setReportingMark: SetReportingMarkUc,
     getReportingMark: GetReportingMarkUc,
     // gen:defs:useCases

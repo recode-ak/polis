@@ -30,6 +30,11 @@ export class ReportSqliteRepo
     super(ReportArDef, filePath, SCHEMA, ReportAr.restore);
   }
 
+  async findByIds(uuids: readonly string[]): Promise<ReportAr[]> {
+    const among = 'uuid IN (SELECT value FROM json_each(?))';
+    return this.found(`WHERE ${among}`, JSON.stringify(uuids));
+  }
+
   async findByPolis(
     polisId: string,
     from: string,

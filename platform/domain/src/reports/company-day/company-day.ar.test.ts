@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
 import * as v from 'valibot';
 import { CompanyDayAr, CompanyDayArDef } from './company-day.ar';
+import { CompanyDayNoticeEvents } from './company-day-notice.events';
 
 const [COMPANY, ANNA, BORIS] = ['company', 'anna', 'boris'].map((name) =>
   testUuid(name),
@@ -143,5 +144,44 @@ describe('промежуток', () => {
     expect(day.isOutOfPatience(now + 3 * HOUR - 50)).toBe(true);
     expectOk(day.finish(now));
     expect(day.isOutOfPatience(now + 9 * HOUR)).toBe(false);
+  });
+});
+
+describe('весть «итог готов»', () => {
+  const now = at('2027-01-12T05:00');
+  const { from, to } = blank().window(at('2027-01-11T10:00'));
+  const summary = {
+    ...{ summaryId: testUuid('summary'), day: '2027-01-11', from, to },
+    made: 'model',
+  };
+  const finished = (...ready: Parameters<CompanyDayAr['finish']> | []) => {
+    const day = blank();
+    const [, app, about] = ready;
+    expectOk(day.begin({ ...morning, from, to }, now));
+    expectOk(day.finish(now, app, about));
+    return [
+      day.upTo,
+      day.pullEvents().map(({ name, payload }) => ({ name, payload })),
+    ];
+  };
+
+  it('О72: хозяину компании — какой итог, день и границы', () => {
+    const { made: _, ...about } = summary;
+    expect(finished(now, 'open-school', summary)).toEqual([
+      to,
+      [
+        {
+          name: CompanyDayNoticeEvents.summaryReady.name,
+          payload: { app: 'open-school', polisId: COMPANY, ...about },
+        },
+      ],
+    ]);
+  });
+
+  it('О72, О73: пустой день, «Данных нет» и нет хозяина — вести нет, а собрано', () => {
+    expect(finished(now, 'open-school', undefined)).toEqual([to, []]);
+    const none = { ...summary, made: 'none' };
+    expect(finished(now, 'open-school', none)).toEqual([to, []]);
+    expect(finished(now, undefined, summary)).toEqual([to, []]);
   });
 });
