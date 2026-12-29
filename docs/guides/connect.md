@@ -35,7 +35,7 @@ open-polis хранит компании, которые живут по при�
 | | `listPersonReports` | `{ personId, from, to, timeZone }` | [то же об одном человеке](./connect-reports.md#прочесть-по-человеку), во всех полисах |
 | | `listDaySummaries` | `{ polisId }` или `{ goalId }`; `from, to` | [итоги дней](./connect-day-summary.md): что сделано одним текстом, кем, что мешает, срок |
 | | `listSummaryEntries` | `{ summaryId }` | из каких записей итог и какие в него не вошли |
-| | `getSummaryTime`, `getReportingMark` | `{ polisId }`; у метки и `{ goalId }` | в котором часу итог; собирает ли его polis сам |
+| | `getSummaryTime`, `getWeekTime`, `getReportingMark` | `{ polisId }`; у метки и `{ goalId }` | в котором часу итог; какие дни в неделе; собирает ли итог polis сам |
 | «История», `open-polis/history` | `getHistory` | `{ objectId, personId?, since? }` | записи компании, проекта или задачи по порядку: что, когда, о ком, кто записал, что было раньше и какими словами |
 | «Приложения», `open-polis/apps` | `listApps` | `{}` | `apps`: какие приложения знает polis — `name` для кода, `label` для людей |
 

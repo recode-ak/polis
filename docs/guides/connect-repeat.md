@@ -71,6 +71,7 @@
 | `reviseReport` | кто записал | `REPORT_NOTHING_CHANGED` |
 | `eraseReport` | кто записал | не отказ: слова уже стёрты |
 | [`setSummaryTime`](./connect-day-summary.md#час) | организатор компании | `COMPANY_DAY_TIME_SAME` |
+| [`setWeekTime`](./connect-day-summary.md#неделя) | организатор компании | `COMPANY_WEEK_TIME_SAME` |
 | `setReportingMark` | организатор или никто | не отказ: метка та же |
 
 **Вслепую не повторяй** `returnGoal`: сначала `getProject`. Повтор вернёт и новую сдачу.

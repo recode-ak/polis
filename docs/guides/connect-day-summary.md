@@ -92,6 +92,10 @@ subscriber.on(CompanyDayNoticeEvents.summaryReady, async ({ payload }) => {
 
 `setSummaryTime({ polisId, hour, timeZone })` — организатор компании, из приложения-хозяина; `getSummaryTime({ polisId })` — любой полис: `{ company, hour, timeZone, named?, next }` — чей час действует, кто и когда его назвал и миг следующего итога. Не назван — 5:00 по `Asia/Oral`. Час до полудня закрывает вчерашний день, с полудня — сегодняшний. У подразделения и проекта своего часа нет, `COMPANY_DAY_NOT_COMPANY`; тот же час — `COMPANY_DAY_TIME_SAME`, это «уже так».
 
+## Неделя
+
+`setWeekTime({ polisId, time })` — в какой день недели и час у компании складывают отчёт за неделю: `time` — `{ weekday, hour }`, понедельник — 1, или `null` — вернуть обычные. Называет организатор компании, из приложения-хозяина; пояс — у часа дня. В ответе `week` — какие дни вышли и когда их соберут, `gatherAt`: в неделю входят дни, чей итог к этому часу закрыт, а первая после смены короче. `getWeekTime({ polisId })` — любой полис: `{ company, weekday, hour, timeZone, named?, week }`. Не названо — понедельник, 9:00. Отказы: `COMPANY_WEEK_NOT_COMPANY`; `COMPANY_WEEK_TIME_SAME` — «уже так». **Самих отчётов за неделю сервис ещё не складывает.**
+
 ## Метки
 
 `setReportingMark({ goalId, mark })` или `{ polisId, mark }` говорит polis: внутрь за итогом не ходи. `auto` — итог составляешь сам, `sensitive` — сырого в polis не кладёшь; действуют одинаково, на всё внутри, и на вложенные цели. `null` — снять. Какая действует и откуда — `getReportingMark`: `active` — `{ mark, polis, goal?, by или app, at }`, нет метки — нет поля.
