@@ -18,13 +18,15 @@ import {
 import { person } from 'open-users/connect';
 import { App } from './app';
 
-// Перенесённая цель и её урок — готовыми строками файлов: читаются и тогда,
+// Перенесённые цель, её урок и вложенная — готовыми строками файлов: читаются и тогда,
 // когда операции, которая их записала, уже нет.
 
 const dir = useTempDir('app-past-goal-');
 const T0 = Date.UTC(2027, 0, 10);
 const APP = 'open-school';
 const [GOAL, LESSON] = [testUuid('goal'), testUuid('lesson')];
+/** Внутри неё — начата и остановлена приложением. */
+const NESTED = testUuid('nested');
 const [LEADER, STUDENT] = [testUuid('nurbolat'), testUuid('ermek')];
 const people = [
   person({ uuid: LEADER, name: 'Нурболат', telegramId: 1001 }),
@@ -50,6 +52,16 @@ const project = (polisId: string) => ({
     words: { text: 'Сдан', at: T0 },
   },
 });
+const nested = (polisId: string) => ({
+  ...project(polisId),
+  ...{ uuid: NESTED, name: 'Бот', state: 'stopped', lastRecord: 3 },
+  closed: {
+    ...{ record: 3, app: APP, at: T0, happened: ended },
+    reason: { text: 'Ушёл', at: T0 },
+  },
+  // Кто начал, в состоянии нет: начало приложение, оно и день — в записи.
+  nested: { goalId: GOAL, order: 1, step: 'started' },
+});
 const task = (polisId: string) => ({
   ...{ ...entity, uuid: LESSON, polisId, goalId: GOAL, text },
   ...{ app: { name: APP, ...lesson }, people: [{ personId: STUDENT }] },
@@ -58,10 +70,17 @@ const task = (polisId: string) => ({
 });
 const events = (polisId: string) => {
   const goal = { projectId: GOAL, name: about.name };
+  const inside = { ...about, name: 'Бот', goal, happened: began };
   const opened = { ...{ taskKind, ...own, text }, polisId, goal };
   const rows = [
     ['projects.project.created', GOAL, 1, { ...about, happened: began }],
     ['projects.project.completed', GOAL, 2, { words: 'Сдан', happened: ended }],
+    ['projects.project.created', NESTED, 1, inside],
+    ['projects.project.goalStarted', NESTED, 2, { happened: began }],
+    [
+      ...(['projects.project.stopped', NESTED, 3] as const),
+      { reason: 'Ушёл', happened: ended },
+    ],
     [
       ...(['projects.task.appOpened', LESSON, 1] as const),
       { ...opened, personIds: [STUDENT], happened: from },
@@ -90,11 +109,13 @@ const run = async (
   return JSON.parse(JSON.stringify(expectOk(res)));
 };
 
-it('перенесённая цель и её урок читаются из готовых строк, с днями и историей', async () => {
+it('перенесённые цель, урок и вложенная читаются из готовых строк, с днями и историей', async () => {
   const made = { name: 'Поток 8', leaderId: LEADER, basis: 'учим' };
   const leader = new UserCaller({ uuid: LEADER });
   const { polisId } = await run('polis.registerPolis', made, leader);
-  await write('projects.project.json', [project(polisId)]);
+  await write('projects.project.json', [
+    ...[project(polisId), nested(polisId)],
+  ]);
   await write('projects.task.json', [task(polisId)]);
   const before = await file('events.json').json();
   await write('events.json', [...before, ...events(polisId)]);
@@ -115,15 +136,32 @@ it('перенесённая цель и её урок читаются из г�
   const one = await run('projects.getTask', { taskId: LESSON });
   expect(one).toMatchObject(shown);
 
+  const inside = { projectId: NESTED, state: 'stopped', step: 'started' };
+  const nestedGoals = await run('projects.listNestedGoals', { goalId: GOAL });
+  expect(nestedGoals).toMatchObject([inside]);
+  const stopped = await run('projects.getProject', { projectId: NESTED });
+  expect(stopped).toMatchObject({
+    ...{ projectId: NESTED, state: 'stopped', happened: began },
+    nested: { step: 'started', within: [{ projectId: GOAL }] },
+    closed: { app: APP, happened: ended, reason: { text: 'Ушёл' } },
+  });
+  expect(stopped.nested).not.toHaveProperty('started');
+
   const history = async (objectId: string) =>
     (await run('history.getHistory', { objectId })).records;
   expect(await history(GOAL)).toMatchObject([
     { kind: 'created', app: APP, happened: began },
     { kind: 'completed', app: APP, happened: ended },
   ]);
+  expect(await history(NESTED)).toMatchObject([
+    { kind: 'created', app: APP, happened: began, goal: { projectId: GOAL } },
+    { kind: 'goalStarted', no: 2, app: APP, happened: began },
+    { kind: 'stopped', app: APP, happened: ended },
+  ]);
   expect(await history(LESSON)).toMatchObject([
     { kind: 'appOpened', app: APP, happened: from },
     { kind: 'appClosed', app: APP, happened: to },
   ]);
-  await checkRecords(new EventFile(dir().file('events.json')), [GOAL, LESSON]);
+  const ids = [GOAL, NESTED, LESSON];
+  await checkRecords(new EventFile(dir().file('events.json')), ids);
 });
