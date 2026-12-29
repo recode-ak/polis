@@ -17,6 +17,8 @@ const IDLE_MS = 20 * 60_000;
 const TIMEOUT_MS = 60_000;
 /** Агент ждать не должен: запись дойдёт и без ответа. */
 const ASK_MS = 5000;
+/** Подсказку не просили: каждую упавшую команду она держит не дольше. */
+const HINT_MS = 1500;
 /** Отказ этой части: другие файлы он не держит. */
 const SKIPPED = new Set([400, 413, 422, 500]);
 const EXIT_CONFIG = 3;
@@ -554,7 +556,11 @@ class TrapDesk {
       if (/\bpolis\s+trap\b/.test(String(tool_input?.command))) return 0;
       const text = errorLines(error).join('\n');
       if (!text) return 0;
-      const heard = await this.ask<Found[]>('find', { text, sure: true });
+      const heard = await this.ask<Found[]>(
+        'find',
+        { text, sure: true },
+        HINT_MS,
+      );
       if ('why' in heard) return 0;
       const fresh = await this.unseen(String(session_id), heard.value);
       if (fresh.length === 0) return 0;
@@ -585,7 +591,11 @@ class TrapDesk {
     return fresh;
   }
 
-  private async ask<T>(action: string, input: object): Promise<Heard<T>> {
+  private async ask<T>(
+    action: string,
+    input: object,
+    ms = ASK_MS,
+  ): Promise<Heard<T>> {
     const { url, key } = this.spec.config;
     let status: number;
     let said: string;
@@ -598,7 +608,7 @@ class TrapDesk {
         },
         body: Bun.gzipSync(JSON.stringify(input)),
         redirect: 'manual',
-        signal: AbortSignal.timeout(ASK_MS),
+        signal: AbortSignal.timeout(ms),
       });
       status = response.status;
       said = await response.text();
@@ -662,6 +672,10 @@ function whole(trap: Trap): string {
   return lines.join('\n');
 }
 
+/** Причину негодного слова polis скрывает: в нём бывает секрет. */
+const LIMITS =
+  'пределы, знаков: симптом и заголовок — 500, причина и решение — 4000, поиск — 20 000';
+
 /** Отказ polis словами; незнакомый — кодом. */
 function whyOf(status: number, { code, payload }: TrapError): string {
   if (code === 'TRAP_NOT_FOUND') return 'нет ловушки с таким номером';
@@ -671,7 +685,8 @@ function whyOf(status: number, { code, payload }: TrapError): string {
   const issues = (payload?.issues ?? []).map(({ path, message }) =>
     path ? `${path} — ${message}` : message,
   );
-  return issues.join('; ') || `polis ответил ${status} ${code}`;
+  if (issues.length > 0) return `${issues.join('; ')} (${LIMITS})`;
+  return `polis ответил ${status} ${code}`;
 }
 
 /** Признаки ошибки в строке вывода. */

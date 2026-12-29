@@ -100,3 +100,25 @@ it('команда после слова «токен» цела только в
     'Узнай, где токен: [вырезано: пароль]',
   );
 });
+
+it('команда с чтением токена цела только в просмотренной записи', async () => {
+  const fix =
+    'TOKEN=$(jq -r .a x.json)\ncurl -H "Authorization: Bearer $TOKEN" x';
+  const path = chronicle([
+    {
+      row: ['R-pi-antigravity-verify-account-403', 'trap', null, 'Просмотрена'],
+      fix,
+    },
+    { row: ['K-20261113-zzzz', 'trap', null, 'Другая'], fix },
+  ]);
+
+  await moveTraps(path, dir().path, NUR);
+
+  const fixOf = async (no: string) => (await repo().findByNo(no))?.whole.fix;
+  expect(await fixOf('R-pi-antigravity-verify-account-403')).toBe(
+    'AUTH=$(jq -r .a x.json)\ncurl -H "Authorization: Bearer $AUTH" x',
+  );
+  expect(await fixOf('K-20261113-zzzz')).toBe(
+    'TOKEN=[вырезано: пароль]\ncurl -H "Authorization: Bearer $TOKEN" x',
+  );
+});

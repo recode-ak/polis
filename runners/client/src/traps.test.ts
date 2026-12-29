@@ -197,7 +197,7 @@ ${NO}  ssh: bun не найден
       refusal(422, 'INPUT_VALIDATION', {
         issues: [{ path: 'fix', message: 'Слишком длинно' }],
       }),
-      'fix — Слишком длинно',
+      'fix — Слишком длинно (пределы, знаков: симптом и заголовок — 500, причина и решение — 4000, поиск — 20 000)',
     ],
     [refusal(409, 'DATA_BUSY'), 'polis ответил 409 DATA_BUSY'],
   ])('отказ polis — словами, код 1', async (respond, why) => {
@@ -344,7 +344,7 @@ describe('подсказка упавшей команде', () => {
     expect(await hint()).toEqual(SILENT);
     answer = () => new Response('<html>', { status: 404 });
     expect(await hint()).toEqual(SILENT);
-    expect(await timeouts(hint)).toEqual([5000]);
+    expect(await timeouts(hint)).toEqual([1500]);
     await server.stop(true);
     expect(await hint()).toEqual(SILENT);
     await Bun.file(home().file('.config/polis-client/config.json')).delete();

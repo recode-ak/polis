@@ -46,14 +46,20 @@ type Moved = {
   cut: string[];
 };
 
+/** «токен…: `команда`» — двоеточие на точку. */
+const dotted = (fix: string) => fix.replace(/(токен[^\n:`]*):(?= `)/i, '$1.');
 /**
- * В этих двух решениях очистка приняла бы за пароль команду: «токен…: `команда`».
- * Просмотрены глазами, секрета нет; двоеточие меняется на точку. Только по
- * номерам: в другой записи так может стоять и настоящий токен.
+ * В этих решениях очистка приняла бы за пароль команду. Просмотрены глазами,
+ * секрета нет. Только по номерам: в другой записи так может стоять и настоящий.
  */
-const REWORDED: readonly string[] = ['K-20261113-80be', 'K-20261207-n8dx'];
-const reworded = ({ id, fix }: Row) =>
-  REWORDED.includes(id) ? fix.replace(/(токен[^\n:`]*):(?= `)/i, '$1.') : fix;
+const REWORDED: Readonly<Record<string, (fix: string) => string>> = {
+  'K-20261113-80be': dotted,
+  'K-20261207-n8dx': dotted,
+  // Переменная `TOKEN=$(…)` зовётся иначе.
+  'R-pi-antigravity-verify-account-403': (fix) =>
+    fix.replace(/\bTOKEN\b/g, 'AUTH'),
+};
+const reworded = ({ id, fix }: Row) => REWORDED[id]?.(fix) ?? fix;
 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
 
