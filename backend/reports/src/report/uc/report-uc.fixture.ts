@@ -40,6 +40,7 @@ import {
   testUuid,
 } from 'dmg-core/testing';
 import { CompanyDayRepoFake } from '../../company-day/company-day.repo.fake';
+import { CompanyWeekRepoFake } from '../../company-week/company-week.repo.fake';
 import { DaySummaryRepoFake } from '../../day-summary/day-summary.repo.fake';
 import { ReportingMarkRepoFake } from '../../reporting-mark/reporting-mark.repo.fake';
 import type { ReportsDeps } from '../../reports.module';
@@ -141,6 +142,7 @@ export class ReportUcStand {
     ]),
     reportRepo: this.repo,
     companyDayRepo: new CompanyDayRepoFake(),
+    companyWeekRepo: new CompanyWeekRepoFake(),
     daySummaryRepo: new DaySummaryRepoFake(),
     reportingMarkRepo: new ReportingMarkRepoFake(),
     model: NO_MODEL,

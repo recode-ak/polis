@@ -64,7 +64,7 @@ import { checkRecords } from "./backend/history/src/index.ts";
 import { WorkSqliteRepo } from "./backend/labor/src/index.ts";
 import { PolisJsonRepo } from "./backend/polis/src/index.ts";
 import { ProjectJsonRepo, TaskJsonRepo } from "./backend/projects/src/index.ts";
-import { CompanyDaySqliteRepo, DaySummarySqliteRepo, ReportingMarkSqliteRepo, ReportSqliteRepo } from "./backend/reports/src/index.ts";
+import { CompanyDaySqliteRepo, CompanyWeekSqliteRepo, DaySummarySqliteRepo, ReportingMarkSqliteRepo, ReportSqliteRepo } from "./backend/reports/src/index.ts";
 import { TrapSqliteRepo } from "./backend/traps/src/index.ts";
 const objects = [
   ...(await new PolisJsonRepo("data/polis.polis.json").findAll()),
@@ -76,6 +76,7 @@ await new SessionSqliteRepo("data/artifacts.db").checkRecords();
 await new WorkSqliteRepo("data/labor.db").checkRecords();
 await new ReportSqliteRepo("data/reports.db").checkRecords();
 await new CompanyDaySqliteRepo("data/reports.db").checkRecords();
+await new CompanyWeekSqliteRepo("data/reports.db").checkRecords();
 await new DaySummarySqliteRepo("data/reports.db").checkRecords();
 await new ReportingMarkSqliteRepo("data/reports.db").checkRecords();
 await new TrapSqliteRepo("data/traps.db").checkRecords();'

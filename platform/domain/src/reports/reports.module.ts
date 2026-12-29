@@ -15,6 +15,15 @@ import {
   ExternalSetSummaryTimeUcDef,
   SetSummaryTimeUcDef,
 } from './company-day/uc/set-summary-time.uc';
+import { CompanyWeekArDef } from './company-week/company-week.ar';
+import {
+  ExternalGetWeekTimeUcDef,
+  GetWeekTimeUcDef,
+} from './company-week/uc/get-week-time.uc';
+import {
+  ExternalSetWeekTimeUcDef,
+  SetWeekTimeUcDef,
+} from './company-week/uc/set-week-time.uc';
 import { DaySummaryArDef } from './day-summary/day-summary.ar';
 import { CollectDaySummariesJobDef } from './day-summary/job/collect-day-summaries.job';
 import {
@@ -78,6 +87,7 @@ export const ReportsModuleDef = ModuleDef.define({
     CompanyDayArDef,
     DaySummaryArDef,
     ReportingMarkArDef,
+    CompanyWeekArDef,
     // gen:defs:aggregates
   ],
   useCases: [
@@ -93,6 +103,8 @@ export const ReportsModuleDef = ModuleDef.define({
     ListSummaryEntriesUcDef,
     SetReportingMarkUcDef,
     GetReportingMarkUcDef,
+    SetWeekTimeUcDef,
+    GetWeekTimeUcDef,
     // gen:defs:useCases
   ],
   reactions: [
@@ -117,6 +129,7 @@ export const ExternalReportsModuleDef = ModuleDef.define({
     CompanyDayArDef,
     DaySummaryArDef,
     ReportingMarkArDef,
+    CompanyWeekArDef,
   ],
   useCases: [
     ExternalRecordAppReportUcDef,
@@ -131,6 +144,8 @@ export const ExternalReportsModuleDef = ModuleDef.define({
     ExternalListSummaryEntriesUcDef,
     ExternalSetReportingMarkUcDef,
     ExternalGetReportingMarkUcDef,
+    ExternalSetWeekTimeUcDef,
+    ExternalGetWeekTimeUcDef,
   ],
   reactions: [],
   jobs: [],

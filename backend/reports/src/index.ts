@@ -1,8 +1,10 @@
 // Вход пакета реализации reports для корня сборки (ARC-07, D-52): фабрика
 // модуля и хранилища. UC снаружи не видны.
 export type { CompanyDayRepo } from './company-day/company-day.repo';
+export type { CompanyWeekRepo } from './company-week/company-week.repo';
 export type { DaySummaryRepo } from './day-summary/day-summary.repo';
 export { CompanyDaySqliteRepo } from './infra/company-day.sqlite-repo';
+export { CompanyWeekSqliteRepo } from './infra/company-week.sqlite-repo';
 export { DaySummarySqliteRepo } from './infra/day-summary.sqlite-repo';
 export { ReportSqliteRepo } from './infra/report.sqlite-repo';
 export { ReportingMarkSqliteRepo } from './infra/reporting-mark.sqlite-repo';

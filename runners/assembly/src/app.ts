@@ -23,6 +23,7 @@ import {
 } from '@polis/be-projects';
 import {
   CompanyDaySqliteRepo,
+  CompanyWeekSqliteRepo,
   createReportsModule,
   DaySummarySqliteRepo,
   ReportingMarkSqliteRepo,
@@ -209,6 +210,9 @@ export class App {
             ...deps,
             reportRepo: new ReportSqliteRepo(join(env.dataDir, 'reports.db')),
             companyDayRepo: new CompanyDaySqliteRepo(
+              join(env.dataDir, 'reports.db'),
+            ),
+            companyWeekRepo: new CompanyWeekSqliteRepo(
               join(env.dataDir, 'reports.db'),
             ),
             daySummaryRepo: new DaySummarySqliteRepo(

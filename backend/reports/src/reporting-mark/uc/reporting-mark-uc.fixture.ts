@@ -16,6 +16,7 @@ import { type Caller, GuestCaller, type Identified, ok } from 'dmg-core';
 import { ModuleFacades } from 'dmg-core/app';
 import { StubFacade, testAppContext, testUuid } from 'dmg-core/testing';
 import { CompanyDayRepoFake } from '../../company-day/company-day.repo.fake';
+import { CompanyWeekRepoFake } from '../../company-week/company-week.repo.fake';
 import { DaySummaryRepoFake } from '../../day-summary/day-summary.repo.fake';
 import { ReportRepoFake } from '../../report/report.repo.fake';
 import { as, fromApp, NO_MODEL } from '../../report/uc/report-uc.fixture';
@@ -75,6 +76,7 @@ export class ReportingMarkUcStand {
     facades: new ModuleFacades([this.polis, this.projects, this.users]),
     reportRepo: new ReportRepoFake(),
     companyDayRepo: new CompanyDayRepoFake(),
+    companyWeekRepo: new CompanyWeekRepoFake(),
     daySummaryRepo: new DaySummaryRepoFake(),
     reportingMarkRepo: this.repo,
     model: NO_MODEL,

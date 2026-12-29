@@ -13,14 +13,17 @@ export const DEFAULT_SUMMARY_TIME: SummaryTime = {
  * Миг, когда в этот день, ГГГГ-ММ-ДД, пробил час. Часы перевели, и часа нет —
  * первый миг после него; он дважды — первый.
  */
-function momentOf(day: string, { hour, timeZone }: SummaryTime): Timestamp {
+export function momentOf(
+  day: string,
+  { hour, timeZone }: SummaryTime,
+): Timestamp {
   return Temporal.PlainDate.from(day)
     .toPlainDateTime({ hour })
     .toZonedDateTime(timeZone, { disambiguation: 'compatible' })
     .epochMilliseconds;
 }
 
-const daysAfter = (day: string, days: number): string =>
+export const daysAfter = (day: string, days: number): string =>
   Temporal.PlainDate.from(day).add({ days }).toString();
 
 /** Какой день, ГГГГ-ММ-ДД, в этом поясе. */
@@ -73,10 +76,17 @@ export function windowAfter(
   return { from, to: nextBoundary(from, time), hour, timeZone };
 }
 
-/** За какой день итог с концом `to`: час до полудня — вчерашний. */
+/** Час до полудня закрывает вчерашний день, а не свой. */
+export const closesYesterday = (hour: number): boolean => hour < 12;
+
+/** Когда закрывается итог за этот день, ГГГГ-ММ-ДД. */
+export const endOfSummary = (day: string, time: SummaryTime): Timestamp =>
+  momentOf(closesYesterday(time.hour) ? daysAfter(day, 1) : day, time);
+
+/** За какой день итог с концом `to`. */
 export function dayOfSummary(to: Timestamp, time: SummaryTime): string {
   const { hour, timeZone } = time;
-  if (hour < 12) return daysAfter(dayAt(to, timeZone), -1);
+  if (closesYesterday(hour)) return daysAfter(dayAt(to, timeZone), -1);
   // Последний миг, а не граница: 23 часов весной в Гренландии нет, и граница
   // встаёт на полночь — уже в следующем дне.
   return dayAt(to - 1, timeZone);

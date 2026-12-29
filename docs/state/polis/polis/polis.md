@@ -16,7 +16,7 @@
 
 | Вид | Узлов |
 |---|---|
-| Доменное правило | 14 |
+| Доменное правило | 16 |
 | [Событие](events.md) | 25 |
 | [Ошибка](errors.md) | 39 |
 
@@ -38,6 +38,8 @@
 | <a id="sentByPolisOwner"></a>Меняет приложение-хозяин `polis/polis/polis/sentByPolisOwner` | Дело меняют только из приложения, которое ведёт управляющий им полис, и командой `polis`; заводят, передают и дают цели свой полис — где оно стоит; вид меняют из хозяина самого полиса. Хозяин не назван — из любого. |  | → Отказывает ошибкой: [Полис ведёт другое приложение](errors.md#polis/POLIS_OWNER_APP_OTHER)<br>← Проверяет правило: [Принять вложенную цель](../projects/acceptGoal.md), [Завести цель внутри цели](../projects/addGoal.md), [Назвать, сменить или снять принимающего](../projects/assignAcceptor.md), [Сменить руководителя цели](../projects/assignManager.md), [Поручить задачу другим](../projects/assignTask.md), [Отменить проект](../projects/cancelProject.md), [Отменить задачу](../projects/cancelTask.md), [Сменить вид полиса](../projects/changePolisKind.md), [Изменить проект](../projects/changeProject.md), [Исправить задачу](../projects/changeTask.md), [Закрыть проект выполненным](../projects/completeProject.md), [Выполнить задачу](../projects/completeTask.md), [Завести проект](../projects/createProject.md), [Поставить задачу](../projects/createTask.md), [Отказаться от задачи](../projects/declineTask.md), [Дать цели свой полис](../projects/giveOwnPolis.md), [Переместить цель](../projects/moveProject.md), [Переместить задачу](../projects/moveTask.md), [Вернуть вложенную цель](../projects/returnGoal.md), [Начать вложенную цель](../projects/startGoal.md), [Остановить проект](../projects/stopProject.md), [Сдать вложенную цель](../projects/submitGoal.md), [Взять задачу](../projects/takeTask.md), [Передать цель](../projects/transferProject.md), [Сделать задачу целью](../projects/turnIntoGoal.md) |
 | <a id="timeOfOpen"></a>Компания открыта `polis/polis/polis/timeOfOpen` | У закрытой компании час не меняют. |  | → Отказывает ошибкой: [Полис закрыт](errors.md#polis/POLIS_CLOSED)<br>← Проверяет правило: [Назвать час итога дня](../reports/setSummaryTime.md) |
 | <a id="timeSentByOwner"></a>Называет приложение-хозяин `polis/polis/polis/timeSentByOwner` | У полиса назван хозяин — час называют только из этого приложения и командой `polis`; не назван — из любого. |  | → Отказывает ошибкой: [Полис ведёт другое приложение](errors.md#polis/POLIS_OWNER_APP_OTHER)<br>← Проверяет правило: [Назвать час итога дня](../reports/setSummaryTime.md) |
+| <a id="weekOfOpen"></a>Компания открыта `polis/polis/polis/weekOfOpen` | У закрытой компании расписание недели не меняют. |  | → Отказывает ошибкой: [Полис закрыт](errors.md#polis/POLIS_CLOSED)<br>← Проверяет правило: [Назвать расписание недели](../reports/setWeekTime.md) |
+| <a id="weekSentByOwner"></a>Называет приложение-хозяин `polis/polis/polis/weekSentByOwner` | У компании назван хозяин — день и час недели называют только из этого приложения и командой `polis`; не назван — из любого. |  | → Отказывает ошибкой: [Полис ведёт другое приложение](errors.md#polis/POLIS_OWNER_APP_OTHER)<br>← Проверяет правило: [Назвать расписание недели](../reports/setWeekTime.md) |
 
 ## Свойства
 

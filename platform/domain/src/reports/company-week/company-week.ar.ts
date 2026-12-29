@@ -1,0 +1,173 @@
+import {
+  Aggregate,
+  AggregateDef,
+  type ErrorOf,
+  ok,
+  type Result,
+  type Timestamp,
+} from 'dmg-core';
+import {
+  dayAt,
+  daysAfter,
+  type SummaryTime,
+} from '../company-day/summary-time';
+import { CompanyWeekErrors } from './company-week.errors';
+import { CompanyWeekState } from './company-week.state';
+import {
+  DEFAULT_WEEK_TIME,
+  gatherAt,
+  lastDayBy,
+  lastDayOf,
+  type WeekDays,
+  type WeekTime,
+  weekOf,
+} from './week-days';
+
+export const CompanyWeekArDef = AggregateDef.define({
+  name: 'companyWeek',
+  label: 'Неделя компании',
+  description:
+    'Как у компании дни делятся на недели и когда складывают отчёт за неделю: одно на всё, что внутри неё, кроме вложенных компаний. День и час называет организатор; не названы — понедельник, 9:00. Здесь же — по какой день недели обработаны и какую собирают сейчас. Самих недель не хранит: неделю считают из дня и правил. Id записи — polisId компании. Записей в «Историю» нет: нынешнего назвавшего отдаёт getWeekTime.',
+  state: CompanyWeekState,
+  events: {},
+  errors: CompanyWeekErrors,
+});
+
+type Draft = Pick<CompanyWeekState, 'rules' | 'named' | 'upTo' | 'started'>;
+/** Неделя и миг, когда её собирают. */
+export type GatheredWeek = WeekDays & { readonly gatherAt: Timestamp };
+
+/** По какой день недели определены: смена расписания их не касается. */
+const settledTo = ({ started, upTo }: Draft): string => started?.to ?? upTo;
+
+function gathered(week: WeekDays, { named }: Draft, day: SummaryTime) {
+  const at = gatherAt(week.to, named ?? DEFAULT_WEEK_TIME, day);
+  return { ...week, gatherAt: at };
+}
+
+/**
+ * Начатая, а нет её — последняя из тех, чей час прошёл; ни один не прошёл —
+ * первая необработанная.
+ */
+function nextOf(state: Draft, now: Timestamp, day: SummaryTime): GatheredWeek {
+  const { rules, started, upTo } = state;
+  if (started) {
+    const { from, to, gatherAt } = started;
+    return { from, to, gatherAt };
+  }
+  const after = (to: string) =>
+    gathered(weekOf(daysAfter(to, 1), rules), state, day);
+  let week = after(upTo);
+  for (;;) {
+    const next = after(week.to);
+    if (next.gatherAt > now) return week;
+    week = next;
+  }
+}
+
+/** Час недели прошёл — она начата; те, что старше неё, пропущены. */
+function start(draft: Draft, at: Timestamp, day: SummaryTime): void {
+  const week = nextOf(draft, at, day);
+  if (draft.started || week.gatherAt > at) return;
+  draft.upTo = daysAfter(week.from, -1);
+  draft.started = { ...week, at };
+}
+
+export class CompanyWeekAr extends Aggregate<typeof CompanyWeekArDef> {
+  private constructor(state: CompanyWeekState) {
+    super(CompanyWeekArDef, state);
+  }
+
+  /**
+   * Расписание обычное, а недели, чей час уже прошёл, обработаны: прошлого не
+   * поднимаем.
+   */
+  static create(
+    companyId: string,
+    at: Timestamp,
+    day: SummaryTime,
+  ): Result<CompanyWeekAr, never> {
+    let { to } = weekOf(dayAt(at, day.timeZone), []);
+    while (gatherAt(to, DEFAULT_WEEK_TIME, day) > at) to = daysAfter(to, -7);
+    const state = { ...CompanyWeekAr.newState(companyId, at), upTo: to };
+    return ok(new CompanyWeekAr({ ...state, rules: [] }));
+  }
+
+  static restore(snapshot: CompanyWeekState): CompanyWeekAr {
+    return new CompanyWeekAr(snapshot);
+  }
+
+  /** Кто и когда назвал день и час; нет — действуют обычные. */
+  get named(): CompanyWeekState['named'] {
+    return this.state.named;
+  }
+
+  /** По какой день, ГГГГ-ММ-ДД, недели обработаны. */
+  get upTo(): string {
+    return this.state.upTo;
+  }
+
+  /** Неделю уже собирают. */
+  get isStarted(): boolean {
+    return this.state.started !== undefined;
+  }
+
+  /** В какой неделе этот день. */
+  weekOf(day: string): WeekDays {
+    return weekOf(day, this.state.rules);
+  }
+
+  /** Ближайшая необработанная; `day` — час и пояс итога дня. */
+  next(now: Timestamp, day: SummaryTime): GatheredWeek {
+    return nextOf(this.state, now, day);
+  }
+
+  /**
+   * Назвать день и час; без `time` — вернуть обычные. Прошедшие недели на
+   * месте: неделю, чей час настал, начинаем здесь же, по прежнему расписанию,
+   * а новое действует со следующего дня. Правило, по которому ещё ничего не
+   * начато, уходит, будто его не называли.
+   */
+  setTime(
+    time: WeekTime | undefined,
+    by: string,
+    at: Timestamp,
+    day: SummaryTime,
+  ): Result<void, ErrorOf<typeof CompanyWeekErrors.TIME_SAME>> {
+    return this.change(at, (draft) => {
+      const { named } = draft;
+      if (named?.weekday === time?.weekday && named?.hour === time?.hour) {
+        return CompanyWeekErrors.TIME_SAME.err();
+      }
+      const worked = draft.rules.filter(
+        ({ since }) => since <= settledTo(draft),
+      );
+      if (worked.length === draft.rules.length) start(draft, at, day);
+      const last = lastDayOf(time, day.hour);
+      const since = daysAfter(settledTo(draft), 1);
+      const isSame = last === lastDayBy(worked);
+      draft.rules = isSame ? worked : [...worked, { since, last }];
+      if (time) {
+        draft.named = { weekday: time.weekday, hour: time.hour, by, at };
+      } else delete draft.named;
+      return ok();
+    });
+  }
+
+  /** Час недели настал — начать её; рано или уже начата — остаётся как было. */
+  begin(at: Timestamp, day: SummaryTime): Result<void, never> {
+    return this.change(at, (draft) => {
+      start(draft, at, day);
+      return ok();
+    });
+  }
+
+  /** Начатая неделя обработана: собраны все места или собирать нечего. */
+  finish(at: Timestamp): Result<void, never> {
+    return this.change(at, (draft) => {
+      draft.upTo = settledTo(draft);
+      delete draft.started;
+      return ok();
+    });
+  }
+}

@@ -5,6 +5,9 @@ import { type ModuleDeps, ModuleFromDef, type ModuleMap } from 'dmg-core/app';
 import type { CompanyDayRepo } from './company-day/company-day.repo';
 import { GetSummaryTimeUc } from './company-day/uc/get-summary-time.uc';
 import { SetSummaryTimeUc } from './company-day/uc/set-summary-time.uc';
+import type { CompanyWeekRepo } from './company-week/company-week.repo';
+import { GetWeekTimeUc } from './company-week/uc/get-week-time.uc';
+import { SetWeekTimeUc } from './company-week/uc/set-week-time.uc';
 import type { DaySummaryRepo } from './day-summary/day-summary.repo';
 import { CollectDaySummariesJob } from './day-summary/job/collect-day-summaries.job';
 import { ListDaySummariesUc } from './day-summary/uc/list-day-summaries.uc';
@@ -27,6 +30,7 @@ export type ReportsDeps = ModuleDeps & {
   readonly companyDayRepo: CompanyDayRepo;
   readonly daySummaryRepo: DaySummaryRepo;
   readonly reportingMarkRepo: ReportingMarkRepo;
+  readonly companyWeekRepo: CompanyWeekRepo;
   /** Чем пересказывать день. */
   readonly model: LanguageModel;
   // gen:deps
@@ -47,6 +51,8 @@ export const reportsMap = {
     listSummaryEntries: ListSummaryEntriesUc,
     setReportingMark: SetReportingMarkUc,
     getReportingMark: GetReportingMarkUc,
+    setWeekTime: SetWeekTimeUc,
+    getWeekTime: GetWeekTimeUc,
     // gen:defs:useCases
   },
   reactions: {

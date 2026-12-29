@@ -37,6 +37,7 @@ import {
   testUuid,
 } from 'dmg-core/testing';
 import { CompanyDayRepoFake } from '../../company-day/company-day.repo.fake';
+import { CompanyWeekRepoFake } from '../../company-week/company-week.repo.fake';
 import { ReportRepoFake } from '../../report/report.repo.fake';
 import { ReportingMarkRepoFake } from '../../reporting-mark/reporting-mark.repo.fake';
 import type { ReportsDeps } from '../../reports.module';
@@ -193,6 +194,7 @@ export class DaySummaryJobStand {
       ]),
       reportRepo: this.reportRepo,
       companyDayRepo: this.dayRepo,
+      companyWeekRepo: new CompanyWeekRepoFake(),
       daySummaryRepo: this.repo,
       reportingMarkRepo: this.markRepo,
       model: {

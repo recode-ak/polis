@@ -9,6 +9,12 @@ export {
   type SummaryTime,
   type SummaryWindow,
 } from './company-day/summary-time';
+export {
+  CompanyWeekAr,
+  CompanyWeekArDef,
+  type GatheredWeek,
+} from './company-week/company-week.ar';
+export { DEFAULT_WEEK_TIME } from './company-week/week-days';
 export * from './contract';
 export {
   DaySummaryAr,

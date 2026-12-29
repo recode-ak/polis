@@ -4,10 +4,12 @@ export { ProjectErrors } from '@polis/domain/projects/contract';
 export {
   CompanyDayErrors,
   CompanyDayNoticeEvents,
+  CompanyWeekErrors,
   DaySummaryErrors,
   ExternalEraseReportUcDef as EraseReportUcDef,
   ExternalGetReportingMarkUcDef as GetReportingMarkUcDef,
   ExternalGetSummaryTimeUcDef as GetSummaryTimeUcDef,
+  ExternalGetWeekTimeUcDef as GetWeekTimeUcDef,
   ExternalListDaySummariesUcDef as ListDaySummariesUcDef,
   ExternalListPersonReportsUcDef as ListPersonReportsUcDef,
   ExternalListReportsUcDef as ListReportsUcDef,
@@ -17,6 +19,7 @@ export {
   ExternalReviseReportUcDef as ReviseReportUcDef,
   ExternalSetReportingMarkUcDef as SetReportingMarkUcDef,
   ExternalSetSummaryTimeUcDef as SetSummaryTimeUcDef,
+  ExternalSetWeekTimeUcDef as SetWeekTimeUcDef,
   ExternalWriteReportUcDef as WriteReportUcDef,
   ReportErrors,
 } from '@polis/domain/reports/contract';
