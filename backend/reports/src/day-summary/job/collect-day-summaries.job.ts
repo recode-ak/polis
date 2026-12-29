@@ -162,7 +162,7 @@ export class CollectDaySummariesJob extends JobFromDef<
     const { window, job } = about;
     const found = await this.entries(polises, window, job.trace);
     const { places, entries, deals } = found;
-    const records = recordsOf(entries, places, window);
+    const records = recordsOf(entries, { places, deals }, window);
     const day = new SummaryDay(places, records, window.timeZone);
     for (const { place, summary } of await this.stored(places, window)) {
       day.keep(place, summary);

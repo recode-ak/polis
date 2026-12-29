@@ -146,10 +146,10 @@ export class ListDaySummariesUc extends UseCaseFromDef<
       summaries: summaries.map((summary) => {
         const { summaryId, polisId, goalId, ...rest } = summary.details();
         const { text, people, blockers, moreBlockers, ...about } = rest;
-        const { day, from, to, timeZone, standing, made } = about;
+        const { day, from, to, timeZone, standing, minutes, made } = about;
         return {
           ...{ id: summaryId, ...placeOf(polisId, goalId) },
-          ...{ day, from, to, timeZone, standing, made },
+          ...{ day, from, to, timeZone, standing, minutes, made },
           words: {
             text,
             ...(people.length > 0 && {

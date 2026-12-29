@@ -80,6 +80,7 @@ export async function standingNow(
       Number(inside.has(b.parentId ?? '')),
   );
   const places = placesOf(topFirst, deals.value);
+  const standing = { places, deals: deals.value };
   const about = { polisIds, deals: deals.value };
   const entries = await entriesIn(sources, about, [first, ...others]);
   if (!entries.ok) return entries;
@@ -89,7 +90,7 @@ export async function standingNow(
   const recordsIn = (period: Period) => {
     const key = `${period.from} ${period.to} ${period.timeZone}`;
     const known = byPeriod.get(key);
-    const records = known ?? recordsOf(entries.value, places, period);
+    const records = known ?? recordsOf(entries.value, standing, period);
     byPeriod.set(key, records);
     return records;
   };

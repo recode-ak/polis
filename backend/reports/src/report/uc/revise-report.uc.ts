@@ -40,11 +40,11 @@ export class ReviseReportUc extends UseCaseFromDef<
   }
 
   protected async execute(
-    { text, people }: Input,
+    { text, people, minutes }: Input,
     { report }: Amending,
     uow: UnitOfWork,
   ) {
-    const res = report.revise({ text, people }, this.now());
+    const res = report.revise({ text, people, minutes }, this.now());
     if (!res.ok) return res;
     uow.register(report, this.resolve.reportRepo);
     return ok({});
