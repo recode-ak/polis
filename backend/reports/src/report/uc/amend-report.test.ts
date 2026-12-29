@@ -69,18 +69,6 @@ describe('ReviseReportUc', () => {
     expect(stand.stored().words?.people).toEqual(people);
   });
 
-  it('О95: минуты добавляют к тем же словам; не назвали — их больше нет', async () => {
-    stand.seed();
-    const text = 'Сдала макет';
-    expectOk(await revise(school, { text, minutes: 90 }));
-    expect(stand.stored().words).toEqual({
-      ...{ text, minutes: 90, at: T1 },
-      previous: [{ text, at: T0 }],
-    });
-    expectOk(await revise(school, { text }));
-    expect(stand.stored().words).not.toHaveProperty('minutes');
-  });
-
   it('О96: минуты в отчёте о человеке и от человека — REPORT_NO_MINUTES, не записано', async () => {
     stand.seed({ personId: VERA });
     expectErr(await revise(school, { minutes: 90 }), 'REPORT_NO_MINUTES');

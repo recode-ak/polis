@@ -2,8 +2,10 @@ import type { ListPolisesUcDef } from '@polis/domain/polis/contract';
 import {
   type DayRecord,
   dayAt,
+  isGeneral,
   momentOfReport,
   type Place,
+  placeIdOf,
 } from '@polis/domain/reports';
 import type { OutputOf } from 'dmg-core';
 import type { BareEntry, Deal } from '../report/report-entries';
@@ -78,16 +80,23 @@ export function placesOf(
   ];
 }
 
+/** Места и дела, из которых они вышли. */
+type Standing = {
+  readonly places: readonly Place[];
+  readonly deals: readonly Deal[];
+};
+
 /** Записи промежутка со словами, каждая — у своего места. */
 export function recordsOf(
   entries: readonly BareEntry[],
-  places: readonly Place[],
+  { places, deals }: Standing,
   { from, to, timeZone }: Period,
 ): DayRecord[] {
+  const byId = new Map(deals.map((deal) => [deal.projectId, deal]));
   const polisOfGoal = new Map(places.map((p) => [p.goalId, p.polisId]));
   // Сперва дни строкой: на месяц отчётов считать миги каждого — секунды.
   const [first = '', last = ''] = [from, to].map((at) => dayAt(at, timeZone));
-  return entries.flatMap((entry) => {
+  const found = entries.flatMap((entry) => {
     const { kind, id, polisId, goalId, day, personId, app } = entry;
     if (kind === 'report' && (day < first || day > last)) return [];
     const { task, work, words } = entry;
@@ -100,13 +109,29 @@ export function recordsOf(
     if (!text || at < from || at >= to) return [];
     // Своё дело полиса и цель, что уже не здесь, — записи самого полиса.
     const isHere = goalId !== undefined && polisOfGoal.get(goalId) === polisId;
-    return [
-      {
-        ...{ kind, id, polisId, goalId: isHere ? goalId : undefined, at },
-        ...{ personId, app, text },
-        ...{ people: words?.people, minutes: words?.minutes },
-        ...{ topic: work?.topic, blocker: work?.blocker },
-      },
-    ];
+    const own = byId.get(goalId ?? '')?.ownPolisId === polisId;
+    const isGone = goalId && !isHere && !own && app && !personId;
+    const record: DayRecord = {
+      ...{ kind, id, polisId, goalId: isHere ? goalId : undefined, at },
+      ...{ personId, app, text },
+      ...{ people: words?.people, minutes: words?.minutes },
+      ...{ topic: work?.topic, blocker: work?.blocker },
+    };
+    return [{ record, goneId: isGone ? goalId : undefined }];
+  });
+  // Рассказали о самом полисе — сказано и об ушедшей: второй раз не считаем.
+  const told = new Set(
+    found
+      .filter(({ record, goneId }) => !goneId && isGeneral(record))
+      .map(({ record }) => placeIdOf(record)),
+  );
+  const polisIds = new Set(places.map(({ polisId }) => polisId));
+  return found.map(({ record, goneId }) => {
+    if (!goneId) return record;
+    const { name = 'Ушедшая цель', ownPolisId = '' } = byId.get(goneId) ?? {};
+    // Цель стала проектом: отчёт о ней — рассказ о нём.
+    return polisIds.has(ownPolisId) && !told.has(record.polisId)
+      ? { ...record, polisId: ownPolisId }
+      : { ...record, gone: name };
   });
 }

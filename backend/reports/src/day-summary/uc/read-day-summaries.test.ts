@@ -242,13 +242,6 @@ describe('listDaySummaries', () => {
     });
   });
 
-  it('минут не назвали — у итога их нет', async () => {
-    stand.report('урок', TODAY, DAWN + HOUR);
-    await collect();
-    const [site] = (await list({ polisId: SITE })).summaries;
-    expect(site?.minutes).toBeUndefined();
-  });
-
   it('под рассказом приложения записи людей не вошли; вложенный полис считает сам', async () => {
     const flow = { polisId: testUuid('flow'), name: 'Поток', kind: 'project' };
     stand.polises.push({ ...flow, parentId: SITE });

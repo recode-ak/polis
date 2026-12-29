@@ -22,6 +22,7 @@ export {
 } from './day-summary/summary-instructions';
 export {
   type DayRecord,
+  isGeneral,
   type Place,
   type PlaceRef,
   PlaceTree,

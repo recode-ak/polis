@@ -5,6 +5,7 @@ import { openBlockers, rankedBlockers } from './summary-blockers';
 import { SUMMARY_LIMITS as LIMITS } from './summary-instructions';
 import {
   type DayRecord,
+  isGeneral,
   type Place,
   type PlaceRef,
   PlaceTree,
@@ -58,7 +59,6 @@ export class SummaryDay {
       (a, b) => a.at - b.at || Number(a.id > b.id) - Number(a.id < b.id),
     );
     this.recordsAt = Map.groupBy(this.records, placeIdOf);
-    const isGeneral = ({ app, personId }: DayRecord) => app && !personId;
     this.general = Map.groupBy(this.records.filter(isGeneral), placeIdOf);
   }
 
@@ -130,7 +130,7 @@ export class SummaryDay {
       const summary = this.sent(place) ?? this.noData(place);
       return summary && { place, summary };
     }
-    const ready = this.readyIn(inside);
+    const ready = [...this.goneFrom(place), ...this.readyIn(inside)];
     const minutes = minutesOf(ready.map(({ summary }) => summary));
 
     const own = (this.recordsAt.get(id) ?? []).filter(({ app }) => !app);
@@ -156,6 +156,18 @@ export class SummaryDay {
       return { place, summary: { ...said, blockers, minutes } };
     }
     return this.asked(place, materials, { blockers, minutes });
+  }
+
+  /** Рассказы приложений о целях, которых здесь больше нет. */
+  private goneFrom(place: Place): Ready[] {
+    const records = this.recordsAt.get(placeIdOf(place)) ?? [];
+    return records.flatMap(({ gone, kind, id, text, minutes }) => {
+      if (gone === undefined) return [];
+      const said = { text, made: 'app' as const, alone: true as const };
+      const entered = [{ kind, id }];
+      const summary = { ...said, people: [], blockers: [], entered, minutes };
+      return [{ name: gone, summary }];
+    });
   }
 
   /** Итоги этих мест, какими их берёт уровень выше. */
@@ -185,7 +197,8 @@ export class SummaryDay {
 
   /** Помечено, общего отчёта нет: присланное о целях и полисах внутри. */
   private sent(place: Place): ComposedSummary | undefined {
-    const ready = this.readyIn(this.below(place));
+    const below = this.readyIn(this.below(place));
+    const ready = [...this.goneFrom(place), ...below];
     const [only, ...more] = ready;
     if (!only) return undefined;
     const { text, made, entered } = only.summary;

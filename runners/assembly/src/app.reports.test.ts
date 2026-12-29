@@ -88,20 +88,25 @@ beforeEach(async () => {
 });
 
 describe('App: отчёты', () => {
-  it('записали, исправили, стёрли — слов нет ни в одном файле, и в oplog/', async () => {
+  it('записали, исправили, стёрли — слов и минут нет ни в одном файле, и в oplog/', async () => {
     const words = ['Начали', 'Макет', 'Приняли', 'Вёрстка', 'Лишнее', 'Своё'];
     const [first, line, second, other, denied, own] = words as [
       ...[string, string, string, string, string, string],
     ];
+    // Приметные: в метках времени, id и версиях таких чисел не встретится.
+    const [timed, retimed, tooMany] = [918_273, 827_364, 7_364_518_209];
+    const secrets = [...words, ...[timed, retimed, tooMany].map(String)];
     const [reportId, mineId] = [testUuid('report'), testUuid('mine')];
     const at = { polisId, day: '2027-01-11' };
     const about = (text: string) => [{ personId: VERA, text }];
     expect(existsSync(dir().file('reports.db'))).toBe(false);
 
-    const summary = { reportId, ...at, text: first, people: about(line) };
+    const told = { text: first, people: about(line), minutes: timed };
+    const summary = { reportId, ...at, ...told };
     const recorded = await act('reports.recordAppReport', summary);
     expect(recorded).toEqual({ recorded: true });
-    const revised = { reportId, text: second, people: about(other) };
+    const fixed = { text: second, people: about(other), minutes: retimed };
+    const revised = { reportId, ...fixed };
     await act('reports.reviseReport', revised);
     const mine = { reportId: mineId, ...at, text: own };
     await act('reports.writeReport', mine, vera);
@@ -109,24 +114,24 @@ describe('App: отчёты', () => {
     const alien = { reportId, text: denied, people: about(denied) };
     const refused = await send('reports.reviseReport', alien, leader);
     expectErr(refused, 'ACCESS_DENIED');
-    const long = { ...alien, text: denied.repeat(1000) };
+    const text = denied.repeat(1000);
+    const long = { ...alien, text, minutes: tooMany };
     const res = await send('reports.reviseReport', long, school);
     expectErr(res, 'INPUT_VALIDATION');
 
     // Пока не стёрты — лежат в базе отчётов, сжатыми.
     const before = unpacked();
-    const said = [first, line, second, other, own];
-    expect(said.filter((text) => !before.includes(text))).toEqual([]);
-    expect(before).not.toContain(denied);
-    expect(words.flatMap(keeping)).toEqual([]);
+    const missing = secrets.filter((text) => !before.includes(text));
+    expect(missing).toEqual([denied, String(tooMany)]);
+    expect(secrets.flatMap(keeping)).toEqual([]);
     // Журнал операций пишется: иначе искать в нём было бы нечего.
     expect(keeping('reviseReport')).toEqual(['oplog/2027-01-11.jsonl']);
 
     await act('reports.eraseReport', { reportId });
     await act('reports.eraseReport', { reportId: mineId }, vera);
     const after = unpacked();
-    expect(words.filter((text) => after.includes(text))).toEqual([]);
-    expect(words.flatMap(keeping)).toEqual([]);
+    expect(secrets.filter((text) => after.includes(text))).toEqual([]);
+    expect(secrets.flatMap(keeping)).toEqual([]);
     expect(after.match(/"erasedAt":/g)).toHaveLength(2);
     // В истории отчёта нет: событий он не оставляет.
     expect(keeping(reportId).toSorted()).toEqual([
