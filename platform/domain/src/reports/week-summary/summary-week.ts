@@ -5,13 +5,13 @@ import {
   PlaceTree,
   placeIdOf,
 } from '../day-summary/summary-place';
-import { lineOf } from '../day-summary/summary-text';
+import { wholeOf } from '../day-summary/summary-text';
 import {
   type SummaryOfDay,
   type WeekRecord,
   weekBlockers,
 } from './week-blockers';
-import { WEEK_LIMITS as LIMITS } from './week-instructions';
+import { IS_WEEK_RETOLD, WEEK_LIMITS as LIMITS } from './week-instructions';
 import { type InsideWeek, WeekQuestion } from './week-question';
 import type { WeekBlocker } from './week-summary.state';
 
@@ -58,6 +58,9 @@ type Gathered = {
   readonly records?: readonly WeekRecord[];
   /** Цели, ставшие проектами: id цели → её полис. Прежние дни — тоже его. */
   readonly projects?: ReadonlyMap<string, string>;
+  /** Последний день недели. */
+  readonly until: string;
+  readonly isRetold?: boolean;
 };
 /** Действует ли на место метка: своя или чужая снаружи. */
 type IsMarked = (place: PlaceRef) => boolean;
@@ -72,6 +75,8 @@ export class SummaryWeek {
   /** Общие недели, со словами: о людях модели не уходит ничего (И58). */
   private readonly sentAt: ReadonlyMap<string, readonly InsideWeek[]>;
   private readonly records: readonly WeekRecord[];
+  private readonly until: string;
+  private readonly isRetold: boolean;
   private isMarked: IsMarked = () => false;
 
   constructor({
@@ -80,7 +85,11 @@ export class SummaryWeek {
     sent = [],
     records = [],
     projects = new Map(),
+    until,
+    isRetold = IS_WEEK_RETOLD,
   }: Gathered) {
+    this.until = until;
+    this.isRetold = isRetold;
     const now = <T extends PlaceRef>(ref: T): T => {
       const own = projects.get(ref.goalId ?? '');
       return own ? { ...ref, polisId: own, goalId: undefined } : ref;
@@ -133,7 +142,15 @@ export class SummaryWeek {
       const { text } = only;
       return { place, report: { made: 'day', text, blockers, ...entered } };
     }
-    const about = { days, inside, blockers };
+    const listed = (): ComposedWeek => ({
+      ...{ ...entered, made: 'list', blockers: this.unmarked(blockers) },
+      text: days
+        .toReversed()
+        .map(({ text }) => wholeOf(text, LIMITS.line))
+        .join('\n'),
+    });
+    if (!this.isRetold) return { place, report: listed() };
+    const about = { days, inside, blockers, until: this.until };
     const question = new WeekQuestion(place, about, this.tree);
     return {
       ...{ place, question: question.text },
@@ -144,13 +161,7 @@ export class SummaryWeek {
         const left = this.unmarked(res.value.blockers);
         return ok({ ...entered, made: 'model', text, blockers: left, weeks });
       },
-      listed: () => ({
-        ...{ ...entered, made: 'list', blockers: this.unmarked(blockers) },
-        text: days
-          .toReversed()
-          .map(({ text }) => lineOf(text, LIMITS.line))
-          .join('\n'),
-      }),
+      listed,
     };
   }
 

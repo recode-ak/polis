@@ -42,7 +42,7 @@ describe('SummaryWeek — что за отчёт у места', () => {
         { no: 'Д1', day: '2027-01-11', text: 'Оплата: начали.' },
         { no: 'Д2', day: '2027-01-13', text: 'Оплата: закончили.' },
       ],
-      ...{ inside: [], blockers: [] },
+      ...{ until: '2027-01-17', inside: [], blockers: [] },
     });
     expect(reports.get('pay')).toEqual({
       ...{ made: 'model', text: 'Оплата: начали. Оплата: закончили.' },
@@ -328,6 +328,25 @@ describe('SummaryWeek — модель и перечень', () => {
     });
   });
 
+  it('перечень — целыми предложениями, пока влезают', () => {
+    const two = `${'Вышла касса. '.repeat(10)}${'Чек '.repeat(40)}готов.`;
+    const days = [dayOf(PAY, 1, 'Начали.'), dayOf(PAY, 2, two)];
+    const { reports } = gather({ days, ask: silent });
+    const [line] = reports.get('pay')?.text.split('\n') ?? [];
+    expect(line).toBe('Вышла касса. '.repeat(10).trim());
+  });
+
+  it('пересказ выключен — у нескольких дней перечень, модель не спрашивают', () => {
+    const days = [...twoDays(SITE), dayOf(PAY, 2, 'Чек.')];
+    const { reports, raw } = gather({ days, isRetold: false });
+    expect(raw).toEqual([]);
+    expect(reports.get('site')).toMatchObject({
+      ...{ made: 'list', days: ['site/1', 'site/3'], weeks: [] },
+      text: `${SITE.name}: закончили.\n${SITE.name}: начали.`,
+    });
+    expect(reports.get('pay')).toMatchObject({ made: 'day', text: 'Чек.' });
+  });
+
   it('ответ не по схеме — причина без его слов', () => {
     for (const value of [null, {}, { text: ' ' }, { text: 5 }, 'секрет']) {
       const { reports } = gather({ days: twoDays(PAY), ask: () => ok(value) });
@@ -340,17 +359,17 @@ describe('SummaryWeek — модель и перечень', () => {
     expect(reports.get('pay')?.made).toBe('list');
   });
 
-  it('длинный ответ — целыми предложениями до 1000 знаков; чужой ссылки нет, своя цела', () => {
+  it('длинный ответ — целыми предложениями до 1500 знаков; чужой ссылки нет, своя цела', () => {
     const own = 'https://a.kz/x';
     const days = [dayOf(PAY, 1, `Адрес ${own}.`), dayOf(PAY, 2, 'Чек.')];
-    const text = `Адрес ${own}, чужой https://b.kz. ${'Сделали ещё одно дело. '.repeat(60)}`;
+    const text = `Адрес ${own}, чужой https://b.kz. ${'Сделали ещё одно дело. '.repeat(90)}`;
     const { reports } = gather({ days, ask: () => ok({ text }) });
     const said = reports.get('pay')?.text ?? '';
     expect(said).toContain(own);
     expect(said).not.toContain('b.kz');
     expect(said).toEndWith('дело.');
     expect(said.length).toBeLessThanOrEqual(WEEK_LIMITS.text);
-    expect(said.length).toBeGreaterThan(900);
+    expect(said.length).toBeGreaterThan(1400);
   });
 
   it('семь самых длинных дней — целиком, присланное режем поровну; не влезло — не вошло', () => {

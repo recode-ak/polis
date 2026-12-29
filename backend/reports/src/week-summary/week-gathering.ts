@@ -268,6 +268,7 @@ export class WeekGathering {
         const { uuid: id, polisId, goalId, personId, words } = one.view();
         return { id, polisId, goalId, personId, text: words?.text };
       }),
+      until: to,
       records: recordsOf(entries, { places, deals }, period),
       projects: new Map(
         here.flatMap(({ projectId, ownPolisId }) =>

@@ -18,14 +18,14 @@ import {
   DaySummarySqliteRepo,
   WeekSummarySqliteRepo,
 } from '@polis/be-reports';
-import { ListPolisesUcDef } from '@polis/domain/polis/contract';
+import { GetPolisUcDef, ListPolisesUcDef } from '@polis/domain/polis/contract';
 import { ListDealsUcDef } from '@polis/domain/projects/contract';
-import { CompanyWeekAr, daysAfter } from '@polis/domain/reports';
 import {
   CollectDaySummariesJobDef,
   GetSummaryTimeUcDef,
   ListWeeksUcDef,
   ReportsModuleDef,
+  SetWeekTimeUcDef,
 } from '@polis/domain/reports/contract';
 import type { AppUser } from '@polis/kernel';
 import {
@@ -123,10 +123,15 @@ async function read<D extends AnyUseCaseDef>(
   module: string,
   { name }: D,
   input: InputOf<D>,
+  caller = system,
+  from?: string,
 ): Promise<OutputOf<D>> {
-  const trace = Trace.fromRequest({ requestId: crypto.randomUUID() });
+  const channel = from === undefined ? {} : { channel: { name: from } };
+  const trace = Trace.fromRequest({
+    ...{ requestId: crypto.randomUUID(), ...channel },
+  });
   const command = { uc: name, input };
-  const res = await app.dispatchByName<D>(module, command, system, trace);
+  const res = await app.dispatchByName<D>(module, command, caller, trace);
   if (!res.ok)
     throw new Error(`${module}.${name}: ${JSON.stringify(res.error)}`);
   return res.value;
@@ -141,6 +146,8 @@ const collect = async () => {
   if (!res.ok) throw new Error(`Задание не прошло: ${res.error.code}`);
 };
 
+const daysAfter = (day: string, count: number) =>
+  Temporal.PlainDate.from(day).add({ days: count }).toString();
 const from = daysAfter(to, -6);
 const weekdayOf = (day: string) => Temporal.PlainDate.from(day).dayOfWeek;
 const weeks = new CompanyWeekSqliteRepo(reportsDb);
@@ -151,21 +158,23 @@ const started = performance.now();
 for (const { polisId, kind } of polises) {
   if (kind !== 'company') continue;
   const time = await read('reports', GetSummaryTimeUcDef, { polisId });
-  now = momentOf(daysAfter(to, 1), 9, time.timeZone) + 60_000;
-  if (await weeks.findById(polisId)) continue;
-  // Неделя кончается днём, до которого дошла копия.
-  const made = CompanyWeekAr.create(polisId, now, time);
-  if (!made.ok) throw new Error('Недели нет');
-  await weeks.save(made.value);
-  const [last, weekday] = [to, daysAfter(to, 1)].map(weekdayOf);
-  await weeks.save(
-    CompanyWeekAr.restore({
-      ...made.value.snapshot(),
-      upTo: daysAfter(from, -1),
-      rules: [{ since: from, last: last ?? 0 }],
-      named: { weekday: weekday ?? 0, hour: 9, by: polisId, at: now },
-    }),
-  );
+  const gatherAt = momentOf(daysAfter(to, 1), 9, time.timeZone) + 60_000;
+  if (!(await weeks.findById(polisId))) {
+    // Расписание названо в первый день недели: она кончится днём, до которого
+    // дошла копия.
+    now = momentOf(from, 10, time.timeZone);
+    const weekday = weekdayOf(daysAfter(to, 1));
+    const named = { polisId, time: { weekday, hour: 9 } };
+    // Называет организатор, из приложения-хозяина: иначе откажут.
+    const about = await read('polis', GetPolisUcDef, { polisId });
+    const { members, ownerApp } = about;
+    const chief = members.find((one) => one.organizerSince !== undefined);
+    if (!chief) throw new Error('У компании нет организатора');
+    const user = { uuid: chief.person.personId };
+    const organizer = Caller.fromJSON({ kind: 'user', user });
+    await read('reports', SetWeekTimeUcDef, named, organizer, ownerApp);
+  }
+  now = gatherAt;
 }
 // Как в сервисе: раз в час, на четвёртом прогоне — перечень.
 for (let run = 0; run <= 3; run++, now += HOUR) await collect();

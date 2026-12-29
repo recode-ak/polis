@@ -74,6 +74,8 @@ export type SentWeekQuestion = {
     readonly day: string;
     readonly text: string;
   }[];
+  /** Последний день недели. */
+  readonly until: string;
   readonly inside: readonly { readonly name: string; readonly text: string }[];
   readonly blockers: readonly {
     readonly no: string;
@@ -109,6 +111,7 @@ type Told = {
   /** Пометили, пока модель отвечала. */
   readonly markedLater?: readonly string[];
   readonly ask?: Ask;
+  readonly isRetold?: boolean;
 };
 
 /** Собирает неделю всех мест, как задание, только без хранилища. */
@@ -117,9 +120,13 @@ export function gather({
   marked = [],
   markedLater = marked,
   ask = retell,
+  isRetold = true,
   ...about
 }: Told) {
-  const week = new SummaryWeek({ places, ...about });
+  const week = new SummaryWeek({
+    ...{ places, isRetold, until: DAYS[6] ?? '' },
+    ...about,
+  });
   const mark = (ids: readonly string[]) => {
     const marks = marksOn(places, ids);
     week.mark((place) => marks.of(place) !== undefined);

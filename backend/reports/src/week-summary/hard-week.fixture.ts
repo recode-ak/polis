@@ -184,7 +184,10 @@ export type Gathered = {
 
 /** Собирает трудную неделю кодом polis; места друг от друга не зависят. */
 export async function gatherHard(ask: Ask): Promise<Gathered[]> {
-  const week = new SummaryWeek({ places, days, sent, records });
+  const week = new SummaryWeek({
+    ...{ places, days, sent, records },
+    until: days.reduce((last, { day }) => (day > last ? day : last), ''),
+  });
   week.mark(({ goalId = '' }) => marked.includes(goalId));
   const gathered = places.map(async (place): Promise<Gathered[]> => {
     const draft = week.draft(place);

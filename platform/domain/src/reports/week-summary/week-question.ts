@@ -18,6 +18,8 @@ export type InsideWeek = {
   readonly text: string;
 };
 type Material = {
+  /** Последний день недели: по нему видно, давно ли о деле молчат. */
+  readonly until: string;
   readonly days: readonly SummaryOfDay[];
   readonly inside: readonly InsideWeek[];
   readonly blockers: readonly WeekBlocker[];
@@ -67,6 +69,7 @@ export class WeekQuestion {
     this.text = JSON.stringify({
       place: { kind, name, within, result: lineOf(result, 500) },
       days,
+      until: material.until,
       inside: taken.map(({ name, text }) => ({
         ...{ name, text: lineOf(text, max) },
       })),
