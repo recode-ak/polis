@@ -302,10 +302,10 @@ function ownWeeks({ input, week }: About, { told, inside }: Fetched) {
 }
 
 /** Само ли это место; проект, который был целью, — он же. */
-function ownIn({ goal, own, polis }: Inside) {
+function ownIn({ own, polis }: Inside) {
   const goalIds = new Set(own.map(({ projectId }) => projectId));
   return ({ polisId, goalId }: PlaceRef): boolean =>
-    goalId ? goalIds.has(goalId) : !goal && polisId === polis.polisId;
+    goalId ? goalIds.has(goalId) : polisId === polis.polisId;
 }
 
 /** Неделя отчёта — та, где его последний день. */

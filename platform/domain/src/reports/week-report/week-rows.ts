@@ -113,10 +113,13 @@ export function weekRows<W extends RowWeek>(
         compare(placeIdOf(a.row.place), placeIdOf(b.row.place)),
     )
     .map(({ row }) => row);
+  // Не по отчётам: цель с отчётом внутри строки могла уйти, и там её не видно.
+  const shown = new Set(rows.map(({ place }) => placeIdOf(place)));
   return {
     rows: rows.slice(0, MAX_ROWS),
     more: Math.max(0, rows.length - MAX_ROWS),
-    isUnder: (line: Line | undefined): boolean => line?.some(isTold) ?? false,
+    isUnder: (line: Line | undefined): boolean =>
+      line?.some((place) => shown.has(placeIdOf(place))) ?? false,
   };
 }
 
