@@ -53,6 +53,18 @@ export type SummaryWindow = SummaryTime & {
   readonly to: Timestamp;
 };
 
+const HOUR_MS = 3_600_000;
+/** Сколько ждём модель; минута — разброс между прогонами: они раз в час. */
+const PATIENCE_MS = 3 * HOUR_MS - 60_000;
+/** Через сколько после своего часа собрано наверняка: терпение и запас. */
+export const GATHERED_WITHIN_MS = 3.5 * HOUR_MS;
+
+/** Сборку начали в `startedAt`, и ждать модель дальше нельзя. */
+export const isPatienceOver = (
+  startedAt: Timestamp | undefined,
+  now: Timestamp,
+): boolean => startedAt !== undefined && now - startedAt >= PATIENCE_MS;
+
 /** Сколько дней догоняем после простоя; старше — пропускаем. */
 const CATCH_UP_DAYS = 3;
 

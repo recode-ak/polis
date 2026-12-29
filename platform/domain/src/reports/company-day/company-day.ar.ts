@@ -11,13 +11,11 @@ import { CompanyDayState } from './company-day.state';
 import { CompanyDayNoticeEvents } from './company-day-notice.events';
 import {
   DEFAULT_SUMMARY_TIME,
+  isPatienceOver,
   type SummaryTime,
   type SummaryWindow,
   windowAfter,
 } from './summary-time';
-
-/** Сколько ждём модель; минута — разброс между прогонами: они раз в час. */
-const PATIENCE_MS = 3 * 3_600_000 - 60_000;
 
 export const CompanyDayArDef = AggregateDef.define({
   name: 'companyDay',
@@ -69,8 +67,7 @@ export class CompanyDayAr extends Aggregate<typeof CompanyDayArDef> {
 
   /** Ждать модель дальше нельзя: вместо пересказа — перечень. */
   isOutOfPatience(now: Timestamp): boolean {
-    const { started } = this.state;
-    return started !== undefined && now - started.at >= PATIENCE_MS;
+    return isPatienceOver(this.state.started?.at, now);
   }
 
   /**

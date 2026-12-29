@@ -9,6 +9,8 @@ import {
 import {
   dayAt,
   daysAfter,
+  GATHERED_WITHIN_MS,
+  isPatienceOver,
   type SummaryTime,
 } from '../company-day/summary-time';
 import { CompanyWeekErrors } from './company-week.errors';
@@ -37,6 +39,12 @@ export const CompanyWeekArDef = AggregateDef.define({
 type Draft = Pick<CompanyWeekState, 'rules' | 'named' | 'upTo' | 'started'>;
 /** Неделя и миг, когда её собирают. */
 export type GatheredWeek = WeekDays & { readonly gatherAt: Timestamp };
+/** Неделя дня; мигов нет — polis в неё больше ничего не положит. */
+export type AwaitedWeek = WeekDays & {
+  readonly gatherAt?: Timestamp;
+  /** К этому мигу собрана наверняка, если сервис не стоял. */
+  readonly waitUntil?: Timestamp;
+};
 
 /** По какой день недели определены: смена расписания их не касается. */
 const settledTo = ({ started, upTo }: Draft): string => started?.to ?? upTo;
@@ -112,6 +120,11 @@ export class CompanyWeekAr extends Aggregate<typeof CompanyWeekArDef> {
     return this.state.started !== undefined;
   }
 
+  /** Ждать модель дальше нельзя: вместо пересказа — перечень. */
+  isOutOfPatience(now: Timestamp): boolean {
+    return isPatienceOver(this.state.started?.at, now);
+  }
+
   /** В какой неделе этот день. */
   weekOf(day: string): WeekDays {
     return weekOf(day, this.state.rules);
@@ -120,6 +133,25 @@ export class CompanyWeekAr extends Aggregate<typeof CompanyWeekArDef> {
   /** Ближайшая необработанная; `day` — час и пояс итога дня. */
   next(now: Timestamp, day: SummaryTime): GatheredWeek {
     return nextOf(this.state, now, day);
+  }
+
+  /**
+   * Неделя дня и когда её соберут. Простой пропускает недели: их не ждут, хотя
+   * они ещё не обработаны; `day` — час и пояс итога дня.
+   */
+  gatheringOf(date: string, now: Timestamp, day: SummaryTime): AwaitedWeek {
+    const { started } = this.state;
+    const awaited = ({ from, to, gatherAt }: GatheredWeek): AwaitedWeek => {
+      return { from, to, gatherAt, waitUntil: gatherAt + GATHERED_WITHIN_MS };
+    };
+    if (started && started.from <= date && date <= started.to) {
+      return awaited(started);
+    }
+    const week = this.weekOf(date);
+    const after = { ...this.state, upTo: settledTo(this.state) };
+    const next = nextOf({ ...after, started: undefined }, now, day);
+    const isAwaited = week.from >= next.from;
+    return isAwaited ? awaited(gathered(week, this.state, day)) : week;
   }
 
   /**
