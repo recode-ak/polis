@@ -1,10 +1,5 @@
 import { GetPolisUcDef } from '@polis/domain/polis/contract';
-import {
-  CompanyWeekAr,
-  DEFAULT_SUMMARY_TIME,
-  type ReportsModuleDef,
-  SetWeekTimeUcDef,
-} from '@polis/domain/reports';
+import { type ReportsModuleDef, SetWeekTimeUcDef } from '@polis/domain/reports';
 import { type Caller, type Identified, type OutputOf, ok } from 'dmg-core';
 import {
   type ParsedInputOf,
@@ -14,6 +9,7 @@ import {
 } from 'dmg-core/app';
 import { appOf } from '../../report/report-writing';
 import type { ReportsDeps } from '../../reports.module';
+import { knownWeek } from '../known-week';
 
 type Input = ParsedInputOf<typeof SetWeekTimeUcDef>;
 type Loaded = {
@@ -48,17 +44,14 @@ export class SetWeekTimeUc extends UseCaseFromDef<
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
-    const { companyDayRepo, companyWeekRepo } = this.resolve;
     const now = this.now();
-    const day =
-      (await companyDayRepo.findById(polisId))?.named ?? DEFAULT_SUMMARY_TIME;
-    const known = await companyWeekRepo.findById(polisId);
-    const week = known ? ok(known) : CompanyWeekAr.create(polisId, now, day);
-    if (!week.ok) return week;
+    const known = await knownWeek(this.resolve, polisId, now);
+    if (!known.ok) return known;
+    const { week, day } = known.value;
     const by = this.subject(caller).uuid;
-    const set = week.value.setTime(time ?? undefined, by, now, day);
+    const set = week.setTime(time ?? undefined, by, now, day);
     if (!set.ok) return set;
-    uow.register(week.value, companyWeekRepo);
-    return ok({ week: week.value.next(now, day) });
+    uow.register(week, this.resolve.companyWeekRepo);
+    return ok({ week: week.next(now, day) });
   }
 }

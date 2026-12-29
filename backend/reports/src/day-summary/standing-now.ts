@@ -23,27 +23,28 @@ export async function dealsById(ask: Ask, ids: Iterable<string>) {
   return ask(ListDealsUcDef, { projectIds });
 }
 
+/** Все полисы и все дела: что где стоит сейчас. */
+export type World = {
+  readonly polises: readonly Polis[];
+  readonly deals: readonly Deal[];
+};
+
+/** Все дела. «Проекты» и ради одного читают их все. */
+export const dealsOf = (ask: Ask, polises: readonly Polis[]) =>
+  ask(ListDealsUcDef, { polisIds: polises.map(({ polisId }) => polisId) });
+
 /**
  * Места итогов, как всё стоит теперь: цель могли передать, а внутрь — внести
- * новое. Один раз на все итоги ответа, сколько бы дней их ни было.
+ * новое. Записи нужны этих полисов, `polisIds`, и работа по этим делам.
  */
-export async function standingNow(
-  sources: Sources,
-  polises: readonly Polis[],
+export function standingAround(
+  { polises, deals }: World,
   summaries: readonly DaySummaryAr[],
 ) {
-  const [first, ...others] = summaries.map(({ period }) => period);
-  if (!first) {
-    return ok<StandingNow>({ deals: [], entries: [], missed: () => [] });
-  }
-  const { ask } = sources;
-  const goalIds = summaries.flatMap(({ place }) => place.goalId ?? []);
-  const goals = await dealsById(ask, goalIds);
-  if (!goals.ok) return goals;
-  const goalNow = new Map(goals.value.map((deal) => [deal.projectId, deal]));
+  const goals = new Map(deals.map((deal) => [deal.projectId, deal]));
   /** Цель с тех пор стала проектом — её место занял его полис. */
   const placeNow = ({ polisId, goalId }: PlaceRef): PlaceRef => {
-    const deal = goalNow.get(goalId ?? '');
+    const deal = goals.get(goalId ?? '');
     if (!deal) return { polisId, goalId };
     const { ownPolisId } = deal;
     return { polisId: deal.polisId, goalId: ownPolisId ? undefined : goalId };
@@ -58,46 +59,65 @@ export async function standingNow(
       inside.set(one.polisId, one);
     }
   }
-  let deals = await ask(ListDealsUcDef, { polisIds: [...inside.keys()] });
-  if (!deals.ok) return deals;
   // Цель стала проектом, а вложенные в неё остались в полисе над ним.
-  const left = deals.value
-    .filter(({ goals }) => goals)
-    .flatMap(({ ownPolisId }) => inside.get(ownPolisId ?? '')?.parentId ?? []);
-  const above = polises.filter(
-    ({ polisId }) => left.includes(polisId) && !inside.has(polisId),
+  const left = new Set(
+    deals
+      .filter(({ goals, ownPolisId }) => goals && inside.has(ownPolisId ?? ''))
+      .map(({ ownPolisId }) => inside.get(ownPolisId ?? '')?.parentId),
   );
-  if (above.length > 0) {
-    for (const polis of above) inside.set(polis.polisId, polis);
-    deals = await ask(ListDealsUcDef, { polisIds: [...inside.keys()] });
-    if (!deals.ok) return deals;
+  for (const polis of polises) {
+    if (left.has(polis.polisId)) inside.set(polis.polisId, polis);
   }
-  const polisIds = [...inside.keys()];
   // Первым — тот, над кем здесь никого: остальные места знают, что над ними.
   const topFirst = [...inside.values()].toSorted(
     (a, b) =>
       Number(inside.has(a.parentId ?? '')) -
       Number(inside.has(b.parentId ?? '')),
   );
-  const places = placesOf(topFirst, deals.value);
-  const standing = { places, deals: deals.value };
-  const about = { polisIds, deals: deals.value };
-  const entries = await entriesIn(sources, about, [first, ...others]);
-  if (!entries.ok) return entries;
-
-  const tree = new PlaceTree(places);
-  const byPeriod = new Map<string, DayRecord[]>();
-  const recordsIn = (period: Period) => {
-    const key = `${period.from} ${period.to} ${period.timeZone}`;
-    const known = byPeriod.get(key);
-    const records = known ?? recordsOf(entries.value, standing, period);
-    byPeriod.set(key, records);
-    return records;
+  const here = deals.filter(({ polisId }) => inside.has(polisId));
+  const standing = { places: placesOf(topFirst, here), deals: here };
+  const tree = new PlaceTree(standing.places);
+  return {
+    ...{ polisIds: [...inside.keys()], deals: here },
+    /** Чего в итоге нет из этих записей; промежуток разбираем один раз. */
+    missedFrom(entries: readonly BareEntry[]): StandingNow['missed'] {
+      const own = entries.filter(({ polisId }) => inside.has(polisId));
+      const byPeriod = new Map<string, DayRecord[]>();
+      const recordsIn = (period: Period) => {
+        const key = `${period.from} ${period.to} ${period.timeZone}`;
+        const known = byPeriod.get(key);
+        const records = known ?? recordsOf(own, standing, period);
+        byPeriod.set(key, records);
+        return records;
+      };
+      return (summary) =>
+        summary.missed(
+          recordsIn(summary.period),
+          tree,
+          placeNow(summary.place),
+        );
+    },
   };
+}
+
+/** То же вместе с записями; один раз на все итоги ответа, сколько бы их ни было. */
+export async function standingNow(
+  sources: Sources,
+  polises: readonly Polis[],
+  summaries: readonly DaySummaryAr[],
+) {
+  const [first, ...others] = summaries.map(({ period }) => period);
+  if (!first) {
+    return ok<StandingNow>({ deals: [], entries: [], missed: () => [] });
+  }
+  const deals = await dealsOf(sources.ask, polises);
+  if (!deals.ok) return deals;
+  const around = standingAround({ polises, deals: deals.value }, summaries);
+  const entries = await entriesIn(sources, around, [first, ...others]);
+  if (!entries.ok) return entries;
   return ok<StandingNow>({
-    ...{ deals: deals.value, entries: entries.value },
-    missed: (summary) =>
-      summary.missed(recordsIn(summary.period), tree, placeNow(summary.place)),
+    ...{ deals: around.deals, entries: entries.value },
+    missed: around.missedFrom(entries.value),
   });
 }
 

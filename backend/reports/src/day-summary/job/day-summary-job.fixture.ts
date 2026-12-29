@@ -13,11 +13,15 @@ import {
   CompanyDayAr,
   CompanyDayNoticeEvents,
   type CreateReport,
+  type CreateWeekReport,
   DEFAULT_SUMMARY_TIME,
   type ListDaySummariesUcDef,
+  type ListReportsUcDef,
+  type ListWeeksUcDef,
   ReportAr,
   ReportingMarkAr,
   ReportsModuleDef,
+  WeekReportAr,
 } from '@polis/domain/reports';
 import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
 import {
@@ -39,8 +43,10 @@ import {
 import { CompanyDayRepoFake } from '../../company-day/company-day.repo.fake';
 import { CompanyWeekRepoFake } from '../../company-week/company-week.repo.fake';
 import { ReportRepoFake } from '../../report/report.repo.fake';
+import { ListReportsUc } from '../../report/uc/list-reports.uc';
 import { ReportingMarkRepoFake } from '../../reporting-mark/reporting-mark.repo.fake';
 import type { ReportsDeps } from '../../reports.module';
+import { ListWeeksUc } from '../../week-report/uc/list-weeks.uc';
 import { WeekReportRepoFake } from '../../week-report/week-report.repo.fake';
 import { DaySummaryRepoFake } from '../day-summary.repo.fake';
 import { ListDaySummariesUc } from '../uc/list-day-summaries.uc';
@@ -72,6 +78,7 @@ type Polis = {
   kind: string;
   readonly parentId?: string;
   readonly ownerApp?: string;
+  readonly since?: number;
   readonly closed?: { readonly basis: string; readonly at: number };
 };
 
@@ -111,6 +118,8 @@ export class DaySummaryJobStand {
   readonly dayRepo = new CompanyDayRepoFake();
   readonly repo = new DaySummaryRepoFake();
   readonly markRepo = new ReportingMarkRepoFake();
+  readonly companyWeekRepo = new CompanyWeekRepoFake();
+  readonly sentRepo = new WeekReportRepoFake();
   readonly polis = new StubFacade(PolisModuleDef);
   readonly projects = new StubFacade(ProjectsModuleDef);
   readonly labor = new StubFacade(LaborModuleDef);
@@ -122,7 +131,10 @@ export class DaySummaryJobStand {
     ok({ text: `Пересказ: ${name}`, people: [], drop: [] });
 
   constructor() {
-    this.polis.answer(ListPolisesUcDef, () => ok([...this.polises]) as never);
+    this.polis.answer(
+      ListPolisesUcDef,
+      () => ok(this.polises.map((one) => ({ since: DAWN, ...one }))) as never,
+    );
     this.projects.answer(ListDealsUcDef, ({ polisIds = [], projectIds }) =>
       ok(
         this.deals.filter(({ polisId, projectId }) =>
@@ -134,12 +146,15 @@ export class DaySummaryJobStand {
     );
     this.projects.answer(
       ListDoneTasksUcDef,
-      ({ polisIds = [], taskIds, from = 0, to = 0 }) =>
+      ({ polisIds = [], goalIds = [], taskIds, from = 0, to = 0 }) =>
         ok(
-          this.tasks.filter(({ taskId, polisId, closed: { at } }) =>
+          this.tasks.filter(({ taskId, polisId, goal, closed: { at } }) =>
             taskIds
               ? taskIds.includes(taskId)
-              : polisIds.includes(polisId) && at >= from && at < to,
+              : (polisIds.includes(polisId) ||
+                  goalIds.includes(goal?.projectId ?? '')) &&
+                at >= from &&
+                at < to,
           ),
         ),
     );
@@ -175,6 +190,41 @@ export class DaySummaryJobStand {
     );
   }
 
+  /** Недели, как их читает гость. */
+  weeks(input: InputOf<typeof ListWeeksUcDef>) {
+    return new ListWeeksUc(this.deps, ReportsModuleDef).handle(
+      input,
+      new GuestCaller(),
+      Trace.fromRequest({ requestId: crypto.randomUUID() }),
+    );
+  }
+
+  /** Записи места, как их читает гость. */
+  reports(input: InputOf<typeof ListReportsUcDef>) {
+    return new ListReportsUc(this.deps, ReportsModuleDef).handle(
+      input,
+      new GuestCaller(),
+      Trace.fromRequest({ requestId: crypto.randomUUID() }),
+    );
+  }
+
+  /** Неделя 4–10 января от школы: о цели, а не названа — о проекте. */
+  week(
+    name: string,
+    more: Partial<Omit<CreateWeekReport, 'uuid'>> = {},
+    at = DAWN,
+  ): WeekReportAr {
+    const input = {
+      ...{ uuid: testUuid(name), polisId: SITE, text: name },
+      ...{ from: '2027-01-04', to: '2027-01-10', ...more },
+    };
+    const week = expectOk(
+      WeekReportAr.create(input, { app: 'open-school' }, at),
+    );
+    this.sentRepo.seed(week.snapshot());
+    return week;
+  }
+
   /** Записи итога: вошедшие и нет. */
   entries(summaryId: string) {
     return new ListSummaryEntriesUc(this.deps, ReportsModuleDef).handle(
@@ -195,10 +245,10 @@ export class DaySummaryJobStand {
       ]),
       reportRepo: this.reportRepo,
       companyDayRepo: this.dayRepo,
-      companyWeekRepo: new CompanyWeekRepoFake(),
+      companyWeekRepo: this.companyWeekRepo,
       daySummaryRepo: this.repo,
       reportingMarkRepo: this.markRepo,
-      weekReportRepo: new WeekReportRepoFake(),
+      weekReportRepo: this.sentRepo,
       model: {
         name: 'поддельная',
         askJson: async (_, text) => {

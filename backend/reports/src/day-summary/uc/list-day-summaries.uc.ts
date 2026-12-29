@@ -19,6 +19,7 @@ import {
   type StandingNow,
   standingNow,
 } from '../standing-now';
+import { byDay, peopleOf, summaryView } from '../summary-view';
 
 type Input = ParsedInputOf<typeof ListDaySummariesUcDef>;
 /** Чьи итоги: полис, и названо ли дело; своё у него — полис дела. */
@@ -34,13 +35,6 @@ type Fetched = {
   readonly names: PeopleNames;
   readonly upTo: Timestamp | undefined;
 };
-
-/** День, конец, полис раньше своих целей, id: ответ одинаков всегда. */
-const byDay = (a: DaySummaryAr, b: DaySummaryAr): number =>
-  Number(a.day > b.day) - Number(a.day < b.day) ||
-  a.to - b.to ||
-  Number(!!a.place.goalId) - Number(!!b.place.goalId) ||
-  Number(a.uuid > b.uuid) - Number(a.uuid < b.uuid);
 
 export class ListDaySummariesUc extends UseCaseFromDef<
   typeof ListDaySummariesUcDef,
@@ -95,10 +89,7 @@ export class ListDaySummariesUc extends UseCaseFromDef<
       goalIds.filter((id) => id !== undefined),
     );
     if (!places.ok) return places;
-    const people = await peopleNames(
-      ask,
-      shown.flatMap(({ people }) => people.map(({ personId }) => personId)),
-    );
+    const people = await peopleNames(ask, summaries.flatMap(peopleOf));
     if (!people.ok) return people;
     return ok({
       ...{ summaries, missed, places: places.value, upTo: day?.upTo },
@@ -135,41 +126,10 @@ export class ListDaySummariesUc extends UseCaseFromDef<
     _input: Input,
     { summaries, missed, places, names, upTo }: Fetched,
   ) {
-    const placeOf = (polisId: string, goalId: string | undefined) => {
-      const nameOf = (id: string) => places.get(id) ?? id;
-      return {
-        polis: { polisId, name: nameOf(polisId) },
-        ...(goalId && { goal: { projectId: goalId, name: nameOf(goalId) } }),
-      };
-    };
     return ok({
-      summaries: summaries.map((summary) => {
-        const { summaryId, polisId, goalId, ...rest } = summary.details();
-        const { text, people, blockers, moreBlockers, ...about } = rest;
-        const { day, from, to, timeZone, standing, minutes, made } = about;
-        return {
-          ...{ id: summaryId, ...placeOf(polisId, goalId) },
-          ...{ day, from, to, timeZone, standing, minutes, made },
-          words: {
-            text,
-            ...(people.length > 0 && {
-              people: people.map(({ personId, text }) => ({
-                ...{ person: names.person(personId), text },
-              })),
-            }),
-            ...(blockers.length > 0 && {
-              blockers: blockers.map(
-                ({ text, topic, polisId, goalId, maybeCleared }) => ({
-                  ...{ text, topic, ...placeOf(polisId, goalId) },
-                  maybeCleared,
-                }),
-              ),
-            }),
-            moreBlockers,
-          },
-          missed: missed(summary).length,
-        };
-      }),
+      summaries: summaries.map((summary) =>
+        summaryView(summary, { places, names }, missed(summary).length),
+      ),
       upTo,
     });
   }

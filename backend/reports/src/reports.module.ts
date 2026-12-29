@@ -22,6 +22,7 @@ import { WriteReportUc } from './report/uc/write-report.uc';
 import type { ReportingMarkRepo } from './reporting-mark/reporting-mark.repo';
 import { GetReportingMarkUc } from './reporting-mark/uc/get-reporting-mark.uc';
 import { SetReportingMarkUc } from './reporting-mark/uc/set-reporting-mark.uc';
+import { ListWeeksUc } from './week-report/uc/list-weeks.uc';
 import { RecordAppWeekUc } from './week-report/uc/record-app-week.uc';
 import type { WeekReportRepo } from './week-report/week-report.repo';
 // gen:defs:imports
@@ -57,6 +58,7 @@ export const reportsMap = {
     setWeekTime: SetWeekTimeUc,
     getWeekTime: GetWeekTimeUc,
     recordAppWeek: RecordAppWeekUc,
+    listWeeks: ListWeeksUc,
     // gen:defs:useCases
   },
   reactions: {
