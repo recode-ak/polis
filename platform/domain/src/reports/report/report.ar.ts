@@ -8,7 +8,7 @@ import {
   type Timestamp,
 } from 'dmg-core';
 import { ReportErrors } from './report.errors';
-import { ReportState } from './report.state';
+import { DAY_MINUTES, ReportState } from './report.state';
 
 export const ReportArDef = AggregateDef.define({
   name: 'report',
@@ -31,7 +31,7 @@ export type ReportText = {
   readonly minutes?: number | undefined;
 };
 
-/** Новый отчёт; строки людей и минуты вместе с `personId` не пускает вход операции. */
+/** Новый отчёт; строки людей и минуты сверх суток вместе с `personId` не пускает вход операции. */
 export type CreateReport = ReportText & {
   readonly uuid: string;
   readonly polisId: string;
@@ -139,14 +139,17 @@ export class ReportAr extends Aggregate<typeof ReportArDef> {
     | ErrorOf<typeof ReportErrors.ERASED>
     | ErrorOf<typeof ReportErrors.NOT_SUMMARY>
     | ErrorOf<typeof ReportErrors.NO_MINUTES>
+    | ErrorOf<typeof ReportErrors.OVER_DAY>
     | ErrorOf<typeof ReportErrors.NOTHING_CHANGED>
   > {
     return this.change(at, (draft) => {
       const { words, personId, by } = draft;
       if (!words) return ReportErrors.ERASED.err();
       if (personId && said.people) return ReportErrors.NOT_SUMMARY.err();
-      if ((personId || by) && said.minutes !== undefined) {
-        return ReportErrors.NO_MINUTES.err();
+      const { minutes } = said;
+      if (by && minutes !== undefined) return ReportErrors.NO_MINUTES.err();
+      if (personId && minutes !== undefined && minutes > DAY_MINUTES) {
+        return ReportErrors.OVER_DAY.err();
       }
       if (isSameText(words, said)) return ReportErrors.NOTHING_CHANGED.err();
       const { previous = [], ...was } = words;

@@ -2,6 +2,9 @@ import { actionInput, TextFields, TextLimits } from '@polis/kernel';
 import { BaseEntityFields, F } from 'dmg-core';
 import * as v from 'valibot';
 
+/** Больше минут за день у одного человека не бывает. */
+export const DAY_MINUTES = 1440;
+
 /** Поля отчёта — для хранения, операций и ответов. */
 export const ReportFields = {
   polisId: F.uuid('полиса, к которому отчёт'),
@@ -80,7 +83,7 @@ const ReportRow = v.strictObject({
   ),
 });
 
-/** Записал кто-то один; строки людей — у общего, минуты — у общего от приложения; слова либо есть, либо стёрты. */
+/** Записал кто-то один; строки людей — у общего, минуты — от приложения; слова либо есть, либо стёрты. */
 export const ReportState = v.pipe(
   ReportRow,
   v.check(
@@ -95,11 +98,11 @@ export const ReportState = v.pipe(
     'Строки о людях бывают только у общего отчёта',
   ),
   v.check(
-    ({ personId, app, words }) =>
-      (app !== undefined && personId === undefined) ||
+    ({ app, words }) =>
+      app !== undefined ||
       (words?.minutes === undefined &&
         !words?.previous?.some(({ minutes }) => minutes !== undefined)),
-    'Минуты бывают только у общего отчёта приложения',
+    'Минуты бывают только у отчёта приложения',
   ),
   v.check(
     ({ words, erasedAt }) => (words === undefined) !== (erasedAt === undefined),
@@ -146,7 +149,7 @@ export const ReportInputFields = {
       ),
     ),
     v.description(
-      'Время людей в минутах, от 1 до 1 000 000, — в общем отчёте приложения; разных людей складывается: двое по часу — 120. Это слова приложения, их никто не проверяет; нет — времени не знаешь',
+      'Время людей в минутах, только в отчёте приложения. В общем — от 1 до 1 000 000, время разных людей складывается: двое по часу — 120. В отчёте о человеке, personId, — его время, до 1440. Это слова приложения, их никто не проверяет; нет — времени не знаешь',
     ),
   ),
 };
@@ -178,7 +181,8 @@ export const AppReportInput = v.pipe(
     'Одно из двух: personId — отчёт об одном человеке; people — строки общего отчёта',
   ),
   v.check(
-    ({ personId, minutes }) => personId === undefined || minutes === undefined,
-    'Одно из двух: personId — отчёт об одном человеке; minutes — время в общем отчёте',
+    ({ personId, minutes = 0 }) =>
+      personId === undefined || minutes <= DAY_MINUTES,
+    'О человеке — не больше 1440 минут: больше в сутках нет',
   ),
 );

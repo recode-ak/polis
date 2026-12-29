@@ -242,6 +242,24 @@ describe('listDaySummaries', () => {
     });
   });
 
+  it('О112: минуты о людях в сумму не идут и у имён в итоге не стоят; в самой записи видны', async () => {
+    const vera = testUuid('vera');
+    const about = { goalId: PAY, personId: vera, minutes: 45 };
+    stand.report('о Вере', TODAY, DAWN + HOUR, about);
+    stand.report('урок', TODAY, DAWN + HOUR, { minutes: 90 });
+    await collect();
+    for (const polisId of [SITE, COMPANY]) {
+      const { summaries } = await list({ polisId });
+      expect(summaries.map(({ minutes }) => minutes)).toEqual([90]);
+      const { words } = summaries[0] ?? {};
+      expect(JSON.stringify(words)).not.toContain('minutes');
+    }
+    const { entered } = expectOk(await stand.entries(summaryId(SITE)));
+    const said = new Map(entered.map(({ id, words }) => [id, words?.minutes]));
+    expect(said.get(testUuid('о Вере'))).toBe(45);
+    expect(said.get(testUuid('урок'))).toBe(90);
+  });
+
   it('под рассказом приложения записи людей не вошли; вложенный полис считает сам', async () => {
     const flow = { polisId: testUuid('flow'), name: 'Поток', kind: 'project' };
     stand.polises.push({ ...flow, parentId: SITE });

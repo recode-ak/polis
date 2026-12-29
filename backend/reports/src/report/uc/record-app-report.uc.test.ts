@@ -189,10 +189,23 @@ describe('RecordAppReportUc: вход', () => {
     expectErr(await record({ people: [line] }), 'INPUT_VALIDATION');
   });
 
-  it('О93: и человек, и минуты — INPUT_VALIDATION', async () => {
-    expectErr(await record({ minutes: 90 }), 'INPUT_VALIDATION');
+  it('О109: о человеке 1441 минута — INPUT_VALIDATION, не записано', async () => {
+    expectErr(await record({ minutes: 1441 }), 'INPUT_VALIDATION');
+    expectErr(await record({ minutes: 0 }), 'INPUT_VALIDATION');
     stand.expectNothingWritten();
   });
+
+  it.each([1, 1440])(
+    'О109: о человеке %d — записаны; повтор — recorded: false, без них — REPORT_ID_TAKEN',
+    async (minutes) => {
+      expectOk(await record({ minutes }));
+      expect(stand.stored()).toMatchObject({
+        ...{ personId: ALIEN, words: { minutes } },
+      });
+      expect(expectOk(await record({ minutes }))).toEqual({ recorded: false });
+      expectErr(await record(), 'REPORT_ID_TAKEN');
+    },
+  );
 
   it.each([1, 1_000_000])(
     'предел включён: минут %d — можно',
