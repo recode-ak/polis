@@ -174,6 +174,8 @@ export class CompanyWeekAr extends Aggregate<typeof CompanyWeekArDef> {
       }
       const isWorked = ({ since }: WeekRule) => since <= settledTo(draft);
       const due = nextOf(draft, at, day);
+      // Стояли: недели до неё уже пропущены, и новое расписание их не вернёт.
+      const isIdle = due.from > daysAfter(settledTo(draft), 1);
       if (draft.rules.every(isWorked) || (named && due.gatherAt > named.at)) {
         start(draft, at, due);
       }
@@ -185,10 +187,11 @@ export class CompanyWeekAr extends Aggregate<typeof CompanyWeekArDef> {
       if (time) {
         draft.named = { weekday: time.weekday, hour: time.hour, by, at };
       } else delete draft.named;
-      // Час прошёл сразу у нескольких новых недель — простоя не было, начинаем
-      // с первой: задание взяло бы последнюю, и дни первой пропали бы.
+      // Не стояли, а час прошёл сразу у нескольких новых недель — начинаем с
+      // первой: задание взяло бы последнюю, и дни первой пропали бы.
       const first = gathered(weekOf(since, draft.rules), draft, day);
-      if (nextOf(draft, at, day).from > first.from) start(draft, at, first);
+      const isSkipped = nextOf(draft, at, day).from > first.from;
+      if (isSkipped && !isIdle) start(draft, at, first);
       return ok();
     });
   }

@@ -104,7 +104,7 @@ const reportId = Bun.randomUUIDv5(`${goalId}:${week.to}`, WEEKS); // WEEKS — �
 await this.call(RecordAppWeekUcDef, { reportId, ...week }, caller, trace); // { recorded }
 ```
 
-- **О ком:** без `goalId` — о полисе; с `goalId` можно назвать `personId` — о его труде в этой цели. Человек без цели — `INPUT_VALIDATION`.
+- **О ком:** без `goalId` — о полисе; с `goalId` можно назвать `personId` — о его труде в этой цели; назови его и в id, `${personId}:${goalId}:${week.to}`, иначе у двоих он совпадёт. Человек без цели — `INPUT_VALIDATION`.
 - **Дни — твои,** включительно; к неделе компании отчёт отнесут по `to`. Главное — первой фразой, до 4000 знаков всего; строк о людях и минут нет.
 - **Id общий с отчётами за день:** занят — `REPORT_ID_TAKEN`, то же самое второй раз — `recorded: false`. Исправить и стереть — те же `reviseReport` и `eraseReport`.
 - **Дело закрыли посреди недели** — отчёт о ней примут, о следующей — `REPORT_DAY_LATE`.

@@ -45,6 +45,11 @@ describe('WeekReportRules.weekNotLate', () => {
     expect(late({ ...part, ...days })).toEqual({ latest: '2027-01-14' });
   });
 
+  it('дело закрыли, а поздний — последний день: граница — завтра', () => {
+    const part = { goal: { ...goal, closed }, to: '2027-01-19' };
+    expect(late(part)).toEqual({ latest: '2027-01-18' });
+  });
+
   it('повтор записанной — правило молчит', () => {
     expectOk(weekNotLate.check({ place: undefined }));
   });
