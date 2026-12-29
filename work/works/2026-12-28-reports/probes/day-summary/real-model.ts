@@ -113,11 +113,18 @@ export function watchModel({ live, tell, onCall }: Options): void {
   );
 }
 
-/** Вопрос итога узнаём по виду: место и записи есть только у него. */
+/**
+ * Вопрос итога узнаём по виду: место и записи есть только у него; у недели
+ * вместо записей — дни.
+ */
 function questionIn(text: string): Question | undefined {
   try {
-    const asked = JSON.parse(text) as Partial<Question> | null;
-    return asked?.place && asked.records ? (asked as Question) : undefined;
+    type Week = { readonly days: readonly { no: string; text: string }[] };
+    const asked = JSON.parse(text) as Partial<Question & Week> | null;
+    if (!asked?.place) return undefined;
+    if (asked.records) return asked as Question;
+    const records = asked.days?.map((day) => ({ ...day, at: '', who: [] }));
+    return records && ({ ...asked, records, later: [] } as unknown as Question);
   } catch {
     return undefined;
   }
