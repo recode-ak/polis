@@ -1,17 +1,9 @@
-import { ComparedName } from '@polis/kernel';
-import type {
-  ComposedSummary,
-  EntryRef,
-} from '../day-summary/day-summary.state';
+import type { ComposedSummary } from '../day-summary/day-summary.state';
 import {
   rankedBlockers,
   withoutRepeats,
 } from '../day-summary/summary-blockers';
-import {
-  type DayRecord,
-  type PlaceRef,
-  placeIdOf,
-} from '../day-summary/summary-place';
+import type { PlaceRef } from '../day-summary/summary-place';
 import type { WeekBlocker } from './week-summary.state';
 
 /** Собранный итог дня: место, за какой день и чем кончился. */
@@ -23,52 +15,19 @@ export type SummaryOfDay = PlaceRef &
     readonly to: number;
   };
 
-/** Запись недели: над чем работали и мешало ли что-то. */
-export type WeekRecord = EntryRef &
-  PlaceRef &
-  Pick<DayRecord, 'at' | 'topic' | 'blocker'>;
-
 /**
  * Помехи из итогов дней, дословно, в порядке показа. Сказанное слово в слово о
- * том же — одно, с последним днём. По той же теме в день позже записали без
- * помехи — «возможно, снята». Записи — только вошедшие в эти дни: прочих в
- * неделе нет.
+ * том же — одно, с последним днём. «Возможно, снята» — только та, что помечена
+ * уже в итоге дня: записали в той же теме позже без неё — ещё не сняли.
  */
-export function weekBlockers(
-  days: readonly SummaryOfDay[],
-  records: readonly WeekRecord[],
-): WeekBlocker[] {
-  const said = days.flatMap(({ day, blockers }) =>
-    blockers.map(({ maybeCleared: entry, ...blocker }): WeekBlocker => {
-      return { ...blocker, day, maybeCleared: entry && { day, entry } };
-    }),
+export const weekBlockers = (days: readonly SummaryOfDay[]): WeekBlocker[] =>
+  rankedBlockers(
+    days.flatMap(({ day, blockers }) =>
+      blockers.map(({ maybeCleared: entry, ...blocker }): WeekBlocker => {
+        return { ...blocker, day, maybeCleared: entry && { day, entry } };
+      }),
+    ),
   );
-  const dayOf = new Map(
-    days.flatMap(({ day, entered }) => entered.map(({ id }) => [id, day])),
-  );
-  const quiet = records
-    .flatMap(({ blocker, topic, ...record }) => {
-      const day = dayOf.get(record.id);
-      return blocker || !topic || !day ? [] : [{ ...record, topic, day }];
-    })
-    .sort((a, b) => b.at - a.at);
-  return rankedBlockers(
-    said.map((blocker) => {
-      const { topic, day, maybeCleared } = blocker;
-      if (maybeCleared || topic === undefined) return blocker;
-      const name = new ComparedName(topic);
-      const by = quiet.find(
-        (r) =>
-          r.day > day &&
-          placeIdOf(r) === placeIdOf(blocker) &&
-          name.isSame(r.topic),
-      );
-      if (!by) return blocker;
-      const entry = { kind: by.kind, id: by.id };
-      return { ...blocker, maybeCleared: { day: by.day, entry } };
-    }),
-  );
-}
 
 /**
  * Что модель сказала о помехах. Доказательство — день «Д1», «Д2»…, и только

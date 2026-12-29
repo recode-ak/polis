@@ -84,7 +84,8 @@ export class WeekQuestion {
       typeof said === 'string'
         ? wholeOf(cleanOf(said, this.text), LIMITS.text)
         : '';
-    if (!text) return err('не по схеме: text');
+    // Осталась от ответа одна точка после вырезанной ссылки — это не отчёт.
+    if (!/\p{L}/u.test(text)) return err('не по схеме: text');
     const { blockers, days } = this.material;
     const about = { blockers, asked: this.asked, proofs: days };
     return ok({ text, blockers: judgedWeek(drop, about), weeks: this.weeks });

@@ -66,7 +66,6 @@ export {
 } from './week-summary/summary-week';
 export {
   type SummaryOfDay,
-  type WeekRecord,
   weekBlockers,
 } from './week-summary/week-blockers';
 export {

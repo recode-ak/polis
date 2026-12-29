@@ -139,6 +139,9 @@ export class DaySummaryJobStand {
   answer = async (name: string): Promise<Result<unknown, string>> =>
     ok({ text: `Пересказ: ${name}`, people: [], drop: [] });
 
+  /** Пересказывает ли модель неделю; нет — как решено в домене. */
+  isWeekRetold?: boolean;
+
   /** И о его неделе. */
   answerWeek = async (name: string): Promise<Result<unknown, string>> =>
     ok({ text: `Неделя: ${name}`, drop: [] });
@@ -263,6 +266,7 @@ export class DaySummaryJobStand {
       reportingMarkRepo: this.markRepo,
       weekReportRepo: this.sentRepo,
       weekSummaryRepo: this.weekRepo,
+      isWeekRetold: this.isWeekRetold,
       model: {
         name: 'поддельная',
         askJson: async (_, text) => {

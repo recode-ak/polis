@@ -14,6 +14,7 @@ import {
   SITE,
   SITE_DEAL,
 } from '../day-summary/job/day-summary-job.fixture';
+import { causeOf } from './week-gathering';
 import { weekIdOf } from './week-id';
 
 /** Понедельник 18 января: в 5:00 кончился последний день недели… */
@@ -27,6 +28,8 @@ const DEPT = testUuid('dept');
 let stand: DaySummaryJobStand;
 beforeEach(() => {
   stand = new DaySummaryJobStand();
+  // Пересказ выключен, но устройство его живёт: проверяем с ним.
+  stand.isWeekRetold = true;
   for (const id of [COMPANY, NESTED]) stand.collectedUpTo(DAWN, id);
 });
 const run = async (at: number) => expectOk(await stand.run(at));
@@ -121,22 +124,45 @@ describe('неделя — чем собирается', () => {
     expect(JSON.stringify(stand.askedWeeks)).not.toContain('старался');
   });
 
-  it('О142: записали потом в той же теме без помехи — «возможно, снята», с записью', async () => {
+  it('О142: записали потом в той же теме без помехи — она живая', async () => {
     stand.work('чек', PAY, DAWN + HOUR, 'Нет ключей');
     stand.work('ключи', PAY, DAWN + DAY + HOUR);
     const [, second] = stand.works;
     Object.assign(second?.text ?? {}, { topic: 'чек' });
     await gather();
-    const [pay] = stand.weeksOf(PAY);
-    expect(pay?.words.blockers).toMatchObject([
+    const [blocker] = stand.weeksOf(PAY)[0]?.words.blockers ?? [];
+    expect(blocker).toMatchObject({ text: 'Нет ключей', day: MONDAY });
+    expect(blocker?.maybeCleared).toBeUndefined();
+  });
+
+  it('О142: сняли тем же днём — «возможно, снята», с днём и записью итога', async () => {
+    stand.work('чек', PAY, DAWN + HOUR, 'Нет ключей');
+    stand.work('ключи', PAY, DAWN + 2 * HOUR);
+    const [, second] = stand.works;
+    Object.assign(second?.text ?? {}, { topic: 'чек' });
+    stand.work('назавтра', PAY, DAWN + DAY + HOUR);
+    await gather();
+    expect(stand.weeksOf(PAY)[0]?.words.blockers).toMatchObject([
       {
         ...{ text: 'Нет ключей', day: MONDAY },
         maybeCleared: {
-          ...{ day: '2027-01-12' },
-          entry: { kind: 'work', id: testUuid('ключи') },
+          ...{ day: MONDAY, entry: { kind: 'work', id: testUuid('ключи') } },
         },
       },
     ]);
+  });
+
+  it('пересказ не включали — перечень по дням, модель о неделе не звали', async () => {
+    delete stand.isWeekRetold;
+    twoDays(PAY);
+    await gather();
+    expect(stand.askedWeeks).toEqual([]);
+    const [pay] = stand.weeksOf(PAY);
+    expect(pay?.words.text).toBe(
+      [`12 января: Сделали ${PAY}-1`, `11 января: Сделали ${PAY}-0`].join('\n'),
+    );
+    expect([pay?.made, pay?.model]).toEqual(['list', undefined]);
+    expect([pay?.days.length, stand.weeksUpTo()]).toEqual([2, SUNDAY]);
   });
 });
 
@@ -518,6 +544,41 @@ describe('неделя и сбои', () => {
     await run(GATHER + HOUR);
     expect(stand.askedWeeks).toHaveLength(2);
     expect(stand.weekRepo.saved).toHaveLength(6);
+  });
+
+  it('пока отвечала модель, другой прогон закрыл неделю и начал следующую — её не закрываем', async () => {
+    twoDays(PAY);
+    await days();
+    const { answerWeek } = stand;
+    stand.answerWeek = async () => err('нет ответа');
+    await run(GATHER);
+    // Дальше стоял до следующего часа недели. О ней модель молчит: начата, но
+    // не собрана.
+    const NEXT = '2027-01-24';
+    stand.work('под конец', PAY, DAWN + 13 * DAY + HOUR);
+    stand.week('вернули', { goalId: REFUND, from: '2027-01-18', to: NEXT });
+    const oneSilent = async (name: string) =>
+      stand.askedWeeks.at(-1)?.text.includes(`"until":"${NEXT}"`)
+        ? err('нет ответа')
+        : answerWeek(name);
+    stand.answerWeek = async (name) => {
+      stand.answerWeek = oneSilent;
+      await run(GATHER + 7 * DAY);
+      return answerWeek(name);
+    };
+    await run(GATHER + 7 * DAY);
+    expect(stand.weeksOf(PAY).map(({ to }) => to)).toEqual([SUNDAY]);
+    expect(stand.weeksUpTo()).toBe(SUNDAY);
+    stand.answerWeek = answerWeek;
+    await run(GATHER + 7 * DAY + HOUR);
+    expect(stand.weeksOf(PAY).map(({ to }) => to)).toEqual([SUNDAY, NEXT]);
+  });
+
+  it('в журнал — где упало, а не строка из сообщения, похожая на место', () => {
+    const said = causeOf(new TypeError('плохо\n  at слова человека'));
+    expect(said).toMatch(/^TypeError at /);
+    expect(said).not.toContain('слова');
+    expect(causeOf('слова')).toBe('не ошибка');
   });
 
   it('отчёт не записался — неделя ждёт', async () => {

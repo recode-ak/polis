@@ -6,7 +6,6 @@ import {
   type SummaryOfDay,
   SummaryWeek,
   WEEK_INSTRUCTIONS,
-  type WeekRecord,
 } from '@polis/domain/reports';
 import { ok, type Result } from 'dmg-core';
 
@@ -156,14 +155,6 @@ const sent: readonly SentWeek[] = [
     ...{ personId: 'p-ann', text: 'Неделю болел, выпечку не сдал' },
   },
 ];
-/** По теме «Печать заказа» в пятницу записали уже без помехи. */
-const records: readonly WeekRecord[] = [
-  {
-    ...{ kind: 'work', id: 'staff-5', at: noon(5), topic: 'Печать заказа' },
-    ...{ polisId: staff.polisId, goalId: staff.goalId },
-  },
-];
-
 export type Ask = (
   text: string,
   id: string,
@@ -185,7 +176,7 @@ export type Gathered = {
 /** Собирает трудную неделю кодом polis; места друг от друга не зависят. */
 export async function gatherHard(ask: Ask): Promise<Gathered[]> {
   const week = new SummaryWeek({
-    ...{ places, days, sent, records },
+    ...{ places, days, sent, isRetold: true },
     until: days.reduce((last, { day }) => (day > last ? day : last), ''),
   });
   week.mark(({ goalId = '' }) => marked.includes(goalId));

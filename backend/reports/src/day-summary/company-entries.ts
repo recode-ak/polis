@@ -21,29 +21,41 @@ export type Polises = {
   readonly above: readonly Polis[];
 };
 
-/** Места компании и записи в них; дела — и тех, кто над ней: метка бывает там. */
-export type CompanyEntries = {
+/** Места компании; дела — и тех, кто над ней: метка бывает там. */
+type CompanyPlaces = {
   readonly places: readonly Place[];
-  readonly entries: readonly BareEntry[];
   readonly deals: readonly Deal[];
 };
 
+export async function companyPlaces(
+  ask: Ask<Neighbours>,
+  { inside, above }: Polises,
+): Promise<CompanyPlaces> {
+  const polisIds = [...inside, ...above].map(({ polisId }) => polisId);
+  const deals = read('Дела', await ask(ListDealsUcDef, { polisIds }));
+  return { deals, places: placesOf(inside, dealsIn(inside, deals)) };
+}
+
+/** Они же и записи в них. */
 export async function companyEntries(
   { ask, reportRepo }: Sources<Ask<Neighbours>>,
-  { inside, above }: Polises,
+  polises: Polises,
   period: Period,
-): Promise<CompanyEntries> {
-  const polisIds = inside.map(({ polisId }) => polisId);
-  const line = [...polisIds, ...above.map(({ polisId }) => polisId)];
-  const all = read('Дела', await ask(ListDealsUcDef, { polisIds: line }));
-  const deals = all.filter(({ polisId }) => polisIds.includes(polisId));
-  const about = { polisIds, deals };
-  const entries = await entriesIn({ ask, reportRepo }, about, [period]);
-  return {
-    ...{ deals: all, places: placesOf(inside, deals) },
-    entries: read('Записи', entries),
+): Promise<CompanyPlaces & { readonly entries: readonly BareEntry[] }> {
+  const { inside } = polises;
+  const found = await companyPlaces(ask, polises);
+  const about = {
+    polisIds: inside.map(({ polisId }) => polisId),
+    deals: dealsIn(inside, found.deals),
   };
+  const entries = await entriesIn({ ask, reportRepo }, about, [period]);
+  return { ...found, entries: read('Записи', entries) };
 }
+
+const dealsIn = (inside: readonly Polis[], deals: readonly Deal[]) => {
+  const polisIds = new Set(inside.map(({ polisId }) => polisId));
+  return deals.filter(({ polisId }) => polisIds.has(polisId));
+};
 
 /** Сосед отказал — прогону дальше идти не с чем. */
 export function read<T>(what: string, res: Result<T, DomainError>): T {

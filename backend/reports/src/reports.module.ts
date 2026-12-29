@@ -39,6 +39,8 @@ export type ReportsDeps = ModuleDeps & {
   readonly weekSummaryRepo: WeekSummaryRepo;
   /** Чем пересказывать день и неделю. */
   readonly model: LanguageModel;
+  /** Пересказывать ли неделю; не сказано — как решено в домене. */
+  readonly isWeekRetold?: boolean | undefined;
   // gen:deps
 };
 

@@ -3,7 +3,6 @@ import {
   type InsidePlaces,
   type PlaceRef,
   type SummaryOfDay,
-  type WeekRecord,
   type WeekStory,
   weekBlockers,
   weekRows,
@@ -53,20 +52,6 @@ const firstBlockers = (
   };
 };
 
-/** Работа: над чем и что мешало. Своё дело полиса — это сам полис. */
-const recordsOf = (
-  entries: readonly BareEntry[],
-  inside: InsidePlaces,
-): WeekRecord[] =>
-  entries.flatMap((entry) => {
-    const { kind, id, at, work } = entry;
-    if (!work) return [];
-    const [place = { polisId: entry.polisId }] = inside.lineNow(entry) ?? [];
-    return [
-      { kind, id, ...place, at, topic: work.topic, blocker: work.blocker },
-    ];
-  });
-
 type Told = PlaceWeek & Required<Pick<PlaceWeek, 'words'>>;
 /** Годится ли в строку: общий и со словами. */
 export const isTold = (week: PlaceWeek): week is Told =>
@@ -98,7 +83,7 @@ export function rowsStory(
     (at) => names.places.get(at.goalId ?? at.polisId) ?? '',
   );
   const other = entries.filter((entry) => !isUnder(inside.lineNow(entry)));
-  const aside = weekBlockers(days, recordsOf(entries, inside)).filter(
+  const aside = weekBlockers(days).filter(
     (blocker) => !isUnder(inside.lineNow(blocker)),
   );
   const shown = rows.length > 0 ? rows.map(({ week }) => week) : other;
