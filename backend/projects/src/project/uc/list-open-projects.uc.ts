@@ -59,6 +59,10 @@ export class ListOpenProjectsUc extends UseCaseFromDef<
             address: [polis, ...tree.outside(project), project]
               .map(({ name }) => name)
               .join('/'),
+            ...(project.goalId && { goalId: project.goalId }),
+            ...(project.runningSince !== undefined && {
+              runningSince: project.runningSince,
+            }),
             stages: NO_STAGES.stages,
           })),
       ),

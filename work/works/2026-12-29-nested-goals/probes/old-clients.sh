@@ -22,4 +22,6 @@ lay() {
   done
 }
 for tag in "${tags[@]}"; do lay "$tag"; done
-bun "$root/work/works/2026-12-29-nested-goals/probes/old-clients.ts" "$out" "${tags[@]}" < /dev/null
+for probe in old-clients old-agents; do
+  bun "$root/work/works/2026-12-29-nested-goals/probes/$probe.ts" "$out" "${tags[@]}" < /dev/null
+done

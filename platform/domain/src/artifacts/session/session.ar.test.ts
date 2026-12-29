@@ -3,6 +3,7 @@ import { expectErr, expectOk } from 'dmg-core/testing';
 import type { SessionAr } from './session.ar';
 import {
   FILE,
+  GOAL,
   MINUTE,
   newSession,
   POLIS,
@@ -353,6 +354,67 @@ describe('SessionAr.accept: докуда принят файл', () => {
     }
     take(session, long.part(kept / STEP), LATER);
     expect(turns(session)).toEqual(turns(whole(long).session));
+  });
+});
+
+describe('SessionAr.accept: внутри идёт вложенная', () => {
+  const owners = (session: SessionAr) =>
+    turns(session).map(({ line, projectId, touched }) => [
+      ...[line, projectId, touched],
+    ]);
+
+  it('ходы до её начала — внешней, после — её, как ни режь файл', () => {
+    const file = new SampleFile([
+      said(0),
+      work(1, 'polis'),
+      said(3),
+      work(4),
+      said(6),
+      work(7, 'polis'),
+      said(9),
+      work(10),
+    ]).withGoal(2);
+    const sliced = newSession();
+    let kept = 0;
+    for (let to = 1; to <= 8; to++) {
+      ({ kept } = take(sliced, file.part(kept / STEP, to)));
+    }
+    take(sliced, file.part(kept / STEP), LATER);
+    // Ход без файлов — где прошлый, а не заново по каталогу.
+    const expected = [
+      ['l0', POLIS, true],
+      ['l2', POLIS, false],
+      ['l4', GOAL, true],
+      ['l6', GOAL, false],
+    ];
+    expect(owners(whole(file).session)).toEqual(expected);
+    expect(owners(sliced)).toEqual(expected);
+  });
+
+  it('первый ход без файлов — её; и когда каталог запуска приняли до него', () => {
+    const talk = new SampleFile([said(3), work(4)]).withGoal(2);
+    expect(owners(whole(talk).session)).toEqual([['l0', GOAL, false]]);
+
+    const opened = new SampleFile(['broken', said(3), work(4)]).withGoal(2);
+    const session = newSession();
+    take(session, opened.part(0, 1));
+    take(session, opened.part(0, 1), LATER);
+    take(session, opened.part(1), LATER);
+    take(session, opened.part(1), LATER + 15 * MINUTE);
+    expect(owners(session)).toEqual([['l1', GOAL, false]]);
+  });
+
+  it('её закрыли — ход без файлов не пропал: он там, где запустили', () => {
+    const rows = [said(3), work(4, 'polis'), said(6), work(7)];
+    const file = new SampleFile(rows);
+    const session = newSession();
+    take(session, file.withGoal(2).part(0, 3));
+    take(session, file.part(2));
+    take(session, file.part(2), LATER);
+    expect(owners(session)).toEqual([
+      ['l0', GOAL, true],
+      ['l2', POLIS, false],
+    ]);
   });
 });
 

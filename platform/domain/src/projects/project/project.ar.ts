@@ -793,6 +793,16 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     });
   }
 
+  /**
+   * Вложенная в работе — с какого мига; начало приложение — с мига заведения:
+   * его начало лежит только в записи.
+   */
+  get runningSince(): Timestamp | undefined {
+    const { nested, createdAt } = this.state;
+    if (this.step !== 'started' || !this.isOpen) return undefined;
+    return nested?.started?.at ?? createdAt;
+  }
+
   /** Проект строкой списка. */
   summary(): ProjectSummary {
     return this.heading();

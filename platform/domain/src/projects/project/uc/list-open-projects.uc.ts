@@ -23,6 +23,16 @@ export const ListOpenProjectsUcDef = UseCaseDef.define({
       address: F.string(
         'Как назвать проект: «компания/проект», вложенную цель — с именами всех внешних: «компания/проект/цель»',
       ),
+      goalId: v.pipe(
+        v.optional(ProjectState.entries.uuid),
+        v.description('Прямая внешняя цель вложенной; нет — цель верхняя'),
+      ),
+      runningSince: v.pipe(
+        v.optional(F.timestamp('начала')),
+        v.description(
+          'Вложенная в работе, и с какого мига; начало приложение — с мига заведения: своего оно не хранит. Нет — не в работе или верхняя',
+        ),
+      ),
       stages: PastStages.stages,
     }),
   ),

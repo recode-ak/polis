@@ -8,10 +8,12 @@ import {
   GOALS,
   LEADER,
   OLEG,
+  OUTER,
   POLIS,
   PROJECT,
   ProjectUcStand,
   T0,
+  T1,
 } from './project-uc.fixture';
 
 const OTHER_POLIS = testUuid('other-polis');
@@ -80,6 +82,26 @@ describe('ListOpenProjectsUc', () => {
       'u7-dev/Портал/Каталог/Цены',
       'u7-dev/Портал/Поиск',
     ]);
+  });
+
+  it('вложенная — с прямой внешней; в работе — с мигом начала, начало приложение — с мигом заведения', async () => {
+    stand.seedGoals();
+    stand.givenGoal(GOALS.next, (goal) =>
+      goal.startGoal({ app: 'open-school' }, T1),
+    );
+    const placed = stand.repo.restoredOrThrow(GOALS.next).summary().since;
+    const seen = expectOk(await list()).map(({ address: _, ...rest }) => rest);
+    const inside = { goalId: OUTER, stages: [] };
+    expect(
+      seen.toSorted((a, b) => (a.projectId < b.projectId ? -1 : 1)),
+    ).toEqual(
+      [
+        { projectId: OUTER, stages: [] },
+        { projectId: GOALS.next, runningSince: placed, ...inside },
+        { projectId: GOALS.started, runningSince: T0, ...inside },
+        { projectId: GOALS.submitted, ...inside },
+      ].toSorted((a, b) => (a.projectId < b.projectId ? -1 : 1)),
+    );
   });
 
   it('гостю не отвечает', async () => {
