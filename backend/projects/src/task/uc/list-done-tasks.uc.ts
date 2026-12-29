@@ -23,22 +23,34 @@ export class ListDoneTasksUc extends UseCaseFromDef<
     super(ListDoneTasksUcDef, deps, module);
   }
 
-  /** Цель ищут по ней самой: закрытые задачи остались за прежним полисом. */
-  protected async load({ polisId, goalId, personId, from, to }: Input) {
-    const { taskRepo, projectRepo } = this.resolve;
+  protected async load(input: Input) {
+    const { projectRepo } = this.resolve;
+    const { goalId } = input;
+    const { from = Number.NEGATIVE_INFINITY, to = Number.POSITIVE_INFINITY } =
+      input;
     if (goalId && !(await projectRepo.findById(goalId))) {
       return ProjectErrors.NOT_FOUND.err({ projectId: goalId });
     }
-    const all = personId
-      ? await taskRepo.findClosedByAssignee(personId)
-      : polisId
-        ? await taskRepo.findByPolis(polisId)
-        : await taskRepo.findByGoals(new Set(goalId ? [goalId] : []));
-    const tasks = all.filter((task) => {
+    const tasks = (await this.named(input)).filter((task) => {
       const at = task.details().closed?.at ?? 0;
       return task.ensureDone().ok && at >= from && at < to;
     });
     return ok({ tasks, goals: await goalsOf(projectRepo, tasks) });
+  }
+
+  /**
+   * Чьи спросили, со всеми не выполненными. Цель ищут по ней самой: закрытые
+   * задачи остались за прежним полисом.
+   */
+  private named(input: Input): Promise<TaskAr[]> {
+    const { taskRepo } = this.resolve;
+    const { polisId, polisIds, goalId, personId, taskIds } = input;
+    if (taskIds) return taskRepo.findByIds(new Set(taskIds));
+    if (personId) return taskRepo.findClosedByAssignee(personId);
+    if (goalId) return taskRepo.findByGoals(new Set([goalId]));
+    return taskRepo.findByPolises(
+      new Set(polisIds ?? (polisId ? [polisId] : [])),
+    );
   }
 
   /** Полис — ради отказа: незнакомый — не «пусто». */

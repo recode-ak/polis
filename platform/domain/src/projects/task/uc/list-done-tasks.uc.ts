@@ -11,7 +11,7 @@ export const ListDoneTasksUcDef = UseCaseDef.define({
   name: 'listDoneTasks',
   label: 'Выполненные поручения',
   description:
-    'Поручения, которые люди закрыли выполненными за промежуток, со словами о сделанном: полиса — те, что закрыты в нём, цели — из всех полисов, где она стояла, или человека — где он исполнитель, во всех полисах. Отменённых, ставших целью и задач приложений нет.',
+    'Поручения, которые люди закрыли выполненными за промежуток, со словами о сделанном: полиса или нескольких — те, что закрыты в них, цели — из всех полисов, где она стояла, человека — где он исполнитель, во всех полисах, или названные по id — тогда и без промежутка. Отменённых, ставших целью и задач приложений нет.',
   type: 'query',
   aggregate: TaskArDef,
   callers: ['system'],
@@ -20,31 +20,53 @@ export const ListDoneTasksUcDef = UseCaseDef.define({
     actionInput({
       polisId: v.pipe(
         v.optional(TaskFields.polisId),
-        v.description('Полис, где закрыли; нет — названы goalId или personId'),
+        v.description(
+          'Полис, где закрыли, незнакомый — отказ; нет — названо другое',
+        ),
+      ),
+      polisIds: v.pipe(
+        v.optional(v.array(TaskFields.polisId)),
+        v.description(
+          'Полисы, где закрыли; незнакомый — просто без поручений; нет — названо другое',
+        ),
       ),
       goalId: v.pipe(
         v.optional(TaskFields.goalId),
-        v.description('Цель; нет — названы polisId или personId'),
+        v.description('Цель, незнакомая — отказ; нет — названо другое'),
       ),
       personId: v.pipe(
         v.optional(TaskFields.assigneeId),
         v.description(
-          'Исполнитель; незнакомый — просто без поручений; нет — названы polisId или goalId',
+          'Исполнитель; незнакомый — просто без поручений; нет — названо другое',
+        ),
+      ),
+      taskIds: v.pipe(
+        v.optional(v.array(TaskState.entries.uuid)),
+        v.description(
+          'Эти поручения; незнакомого и не выполненного в ответе просто нет; нет — названо другое',
         ),
       ),
       from: v.pipe(
-        F.timestamp('начала промежутка'),
-        v.description('С какого мига закрыты, включительно'),
+        v.optional(F.timestamp('начала промежутка')),
+        v.description('С какого мига закрыты, включительно; нужно без taskIds'),
       ),
       to: v.pipe(
-        F.timestamp('конца промежутка'),
-        v.description('До какого мига закрыты, не включая его'),
+        v.optional(F.timestamp('конца промежутка')),
+        v.description(
+          'До какого мига закрыты, не включая его; нужно без taskIds',
+        ),
       ),
     }),
     v.check(
-      ({ polisId, goalId, personId }) =>
-        [polisId, goalId, personId].filter(Boolean).length === 1,
-      'Нужно одно из трёх: polisId, goalId или personId',
+      ({ polisId, polisIds, goalId, personId, taskIds }) =>
+        [polisId, polisIds, goalId, personId, taskIds].filter(Boolean)
+          .length === 1,
+      'Нужно одно из пяти: polisId, polisIds, goalId, personId или taskIds',
+    ),
+    v.check(
+      ({ taskIds, from, to }) =>
+        taskIds !== undefined || (from !== undefined && to !== undefined),
+      'Нужны from и to: без них — только taskIds',
     ),
   ),
   output: v.array(

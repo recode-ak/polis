@@ -10,7 +10,7 @@ import {
   type ReportsModuleDef,
 } from '@polis/domain/reports';
 import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
-import { daysIn, PeopleAnswer, type PeopleNames } from '@polis/kernel';
+import { PeopleAnswer, type PeopleNames } from '@polis/kernel';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import { type ParsedInputOf, type Trace, UseCaseFromDef } from 'dmg-core/app';
 import type { ReportsDeps } from '../../reports.module';
@@ -19,9 +19,8 @@ import {
   type BareEntry,
   byDay,
   type Deal,
+  entriesOfDone,
   entryOfReport,
-  entryOfTask,
-  entryOfWork,
   entryView,
   type PlaceNames,
   peopleIn,
@@ -71,13 +70,10 @@ export class ListReportsUc extends UseCaseFromDef<
     const worked = await this.worked(deals.value, period, caller, trace);
     if (!worked.ok) return worked;
 
-    const dayOf = daysIn(timeZone);
-    const done = [
-      ...tasks.value.map((task) => entryOfTask(task, dayOf(task.closed.at))),
-      ...worked.value.map(({ work, deal }) =>
-        entryOfWork(work, deal, dayOf(work.endedAt)),
-      ),
-    ].filter(({ day }) => day >= from && day <= to);
+    const done = entriesOfDone(
+      { tasks: tasks.value, works: worked.value, deals: deals.value },
+      timeZone,
+    ).filter(({ day }) => day >= from && day <= to);
     const entries = [...reports.map(entryOfReport), ...done].toSorted(byDay);
 
     const places = await this.places(entries, deals.value, caller, trace);
@@ -90,7 +86,7 @@ export class ListReportsUc extends UseCaseFromDef<
     return ok({ entries, places: places.value, names });
   }
 
-  /** Работа по этим делам, каждая со своим делом. */
+  /** Работа по этим делам. */
   private async worked(
     deals: readonly Deal[],
     period: ReturnType<typeof around>,
@@ -98,16 +94,9 @@ export class ListReportsUc extends UseCaseFromDef<
     trace: Trace,
   ) {
     if (deals.length === 0) return ok([]);
-    const byId = new Map(deals.map((deal) => [deal.projectId, deal]));
-    const input = { projectIds: [...byId.keys()], ...period };
-    const works = await this.call(ListDoneWorkUcDef, input, caller, trace);
-    if (!works.ok) return works;
-    return ok(
-      works.value.flatMap((work) => {
-        const deal = byId.get(work.projectId);
-        return deal ? [{ work, deal }] : [];
-      }),
-    );
+    const projectIds = deals.map(({ projectId }) => projectId);
+    const input = { projectIds, ...period };
+    return this.call(ListDoneWorkUcDef, input, caller, trace);
   }
 
   /**

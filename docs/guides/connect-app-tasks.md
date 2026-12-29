@@ -113,6 +113,7 @@ subscriber.on(ProjectNoticeEvents.stageAwaits, async () => void (await sync()));
 | `ProjectNoticeEvents.stageAwaits`, `stageBack`, `stagePassed` | стадию сдали, вернули, приняли | открываешь задачи о стадиях — запустить сверку |
 | `ProjectNoticeEvents.closed`, `acceptorChanged` | дело закрыто; принимающий другой. О вложенной цели — ни того, ни другого, о новом руководителе — ни о какой: [чем заметить](./connect-projects.md#цели-внутри-цели) | то же |
 | `ProjectNoticeEvents.nestedAwaits`, `nestedBack`, `nestedClosed` | [вложенную цель](./connect-projects.md#цели-внутри-цели) сдали, вернули, закрыли; внешняя — `goalId` | открываешь задачи о вложенных — то же |
+| `CompanyDayNoticeEvents.summaryReady`, из `open-polis/reports` | собран итог дня компании | [разослать его](./connect-day-summary.md#весть-итог-готов) |
 
 - **Кому:** о задаче приложения — открывшему её, об остальном — хозяину полиса, `ownerApp`. Не назван — никому.
 - **Первые три [готовые экраны](./connect-screens.md) превращают в сообщения сами,** своя подписка им не нужна.

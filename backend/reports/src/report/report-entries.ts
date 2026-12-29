@@ -4,7 +4,7 @@ import type {
   ListDoneTasksUcDef,
 } from '@polis/domain/projects/contract';
 import type { ReportAr, ReportEntry } from '@polis/domain/reports';
-import type { PeopleNames } from '@polis/kernel';
+import { daysIn, type PeopleNames } from '@polis/kernel';
 import type { OutputOf } from 'dmg-core';
 
 type DoneTask = OutputOf<typeof ListDoneTasksUcDef>[number];
@@ -72,6 +72,29 @@ export function entryOfWork(
     words: text && { text: text.phrase, at: recordedAt },
     erasedAt: hiddenAt,
   };
+}
+
+/** Сделанное людьми: закрытые поручения и работа по этим делам. */
+export type Done = {
+  readonly tasks: readonly DoneTask[];
+  readonly works: readonly DoneWork[];
+  readonly deals: readonly Deal[];
+};
+
+/** Сделанное записями, дни — в этом поясе; работа по прочим делам пропадает. */
+export function entriesOfDone(
+  { tasks, works, deals }: Done,
+  timeZone: string,
+): BareEntry[] {
+  const dayOf = daysIn(timeZone);
+  const byId = new Map(deals.map((deal) => [deal.projectId, deal]));
+  return [
+    ...tasks.map((task) => entryOfTask(task, dayOf(task.closed.at))),
+    ...works.flatMap((work) => {
+      const deal = byId.get(work.projectId);
+      return deal ? [entryOfWork(work, deal, dayOf(work.endedAt))] : [];
+    }),
+  ];
 }
 
 /** День, миг, id: ответ одинаков при каждом вызове. */

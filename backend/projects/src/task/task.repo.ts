@@ -7,6 +7,10 @@ export type TaskRepo = BatchRepository<TaskAr> & {
   // Давние первыми — по мигу, с которого задача ждёт, `waitsSince`.
   /** Все задачи полиса, и закрытые, давние первыми. */
   findByPolis(polisId: string): Promise<TaskAr[]>;
+  /** То же по нескольким полисам, одним чтением. */
+  findByPolises(polisIds: ReadonlySet<string>): Promise<TaskAr[]>;
+  /** Названные, и закрытые, давние первыми; незнакомого id в ответе нет. */
+  findByIds(uuids: ReadonlySet<string>): Promise<TaskAr[]>;
   /**
    * Все задачи этих целей, и закрытые, давние первыми. Полис не сверяется: цель
    * передали, а закрытые задачи остались за прежним.

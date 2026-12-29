@@ -76,7 +76,10 @@ function lessonsOf(input: Input, app: string, at: Timestamp): TaskAr[] {
   });
 }
 
-/** Прошлая цель: заведена и, если сказано чем, закрыта. */
+/**
+ * Прошлая цель: заведена и, если сказано чем, закрыта. Вложенную, по которой
+ * учились, до этого начали; выполненной ход не нужен: она `done`.
+ */
 function goalOf(
   input: Input,
   { outer, tree }: Pick<Fetched, 'outer' | 'tree'>,
@@ -84,7 +87,7 @@ function goalOf(
   at: Timestamp,
 ): ProjectAr {
   const { projectId: uuid, polisId, name, result, managerId } = input;
-  const { day, closed, before } = input;
+  const { day, closed, before, lessons } = input;
   const next = outer
     ? tree.inside(outer.uuid).find((goal) => goal.uuid === before)
     : undefined;
@@ -98,6 +101,9 @@ function goalOf(
   const goal = must(
     ProjectAr.create({ ...about, inside, happened: past(day) }, by, at),
   );
+  if (inside && lessons.length > 0 && closed?.outcome !== 'completed') {
+    must(goal.startGoal(by, at, past(day)));
+  }
   if (closed?.outcome === 'completed') {
     must(goal.complete(by, at, closed.words, past(closed.day)));
   }

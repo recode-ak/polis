@@ -1,8 +1,39 @@
 // API домена модуля reports для своего пакета реализации (включая контракт).
 
+export { CompanyDayAr, CompanyDayArDef } from './company-day/company-day.ar';
+export {
+  DEFAULT_SUMMARY_TIME,
+  dayAt,
+  dayOfSummary,
+  momentOfReport,
+  type SummaryTime,
+  type SummaryWindow,
+} from './company-day/summary-time';
 export * from './contract';
+export {
+  DaySummaryAr,
+  DaySummaryArDef,
+} from './day-summary/day-summary.ar';
+export type { ComposedSummary } from './day-summary/day-summary.state';
+export { type Draft, SummaryDay } from './day-summary/summary-day';
+export {
+  SUMMARY_INSTRUCTIONS,
+  SUMMARY_LIMITS,
+} from './day-summary/summary-instructions';
+export {
+  type DayRecord,
+  type Place,
+  type PlaceRef,
+  PlaceTree,
+  placeIdOf,
+} from './day-summary/summary-place';
 export { PolisPeople } from './report/polis-people';
 export { type CreateReport, ReportAr, ReportArDef } from './report/report.ar';
 export type { ReportPlace } from './report/report.rules';
 export type { ReportEntry } from './report/report-entry';
+export { type ActingMark, NearestMark } from './reporting-mark/nearest-mark';
+export {
+  ReportingMarkAr,
+  ReportingMarkArDef,
+} from './reporting-mark/reporting-mark.ar';
 // gen:exports
