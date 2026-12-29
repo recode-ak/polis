@@ -1,3 +1,4 @@
+import type { CutVo } from '@polis/kernel';
 import {
   Aggregate,
   AggregateDef,
@@ -12,7 +13,6 @@ import type { AcceptedPart, ParsedWork } from './session.ar.types';
 import { SessionErrors } from './session.errors';
 import {
   type ChunkVo,
-  type CutVo,
   type NoteVo,
   SessionState,
   type TurnVo,

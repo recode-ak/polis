@@ -1,6 +1,6 @@
+import type { CutVo } from '@polis/kernel';
 import type {
   ChunkVo,
-  CutVo,
   ReplyVo,
   SessionAgent,
   WorkTextVo,
