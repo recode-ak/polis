@@ -2,11 +2,14 @@ import { Database } from 'bun:sqlite';
 import { expect, it } from 'bun:test';
 import { testUuid, useTempDir } from 'dmg-core/testing';
 import { moveTraps } from './from-chronicle';
+import { PICKED } from './from-chronicle.picked';
 import { TrapSqliteRepo } from './infra/trap.sqlite-repo';
 
 const dir = useTempDir('from-chronicle-');
 const NUR = testUuid('nur');
 const CREATED = '2026-10-17T10:00:00.000Z';
+/** После разбора 2026-12-29. */
+const LATER = '2026-12-30T10:00:00.000Z';
 const USED = '2026-12-01T10:00:00.000Z';
 /** Выдуман. */
 const SECRET = `ghp_${'x1'.repeat(18)}`;
@@ -15,7 +18,13 @@ type Entry = [id: string, kind: string, project: string | null, title: string];
 
 /** База chronicle: только нужные таблицы и поля. */
 function chronicle(
-  entries: { row: Entry; status?: string; opened?: number; fix?: string }[],
+  entries: {
+    row: Entry;
+    status?: string;
+    opened?: number;
+    fix?: string;
+    created?: string;
+  }[],
 ) {
   const path = dir().file('chronicle.db');
   const db = new Database(path);
@@ -28,10 +37,12 @@ function chronicle(
   db.run(`INSERT INTO knowledge_searches VALUES ('cli', 'K-20261017-gggg'),
     ('cli', 'K-20261017-gggg'), ('hook', 'K-20261017-eeee'), ('cli', NULL)`);
   const symptoms = JSON.stringify(['error:  раз\nдва', `ключ ${SECRET}`]);
-  for (const { row, status = 'active', opened = 0, fix = 'что' } of entries) {
+  for (const entry of entries) {
+    const { row, status = 'active', opened = 0, fix = 'что' } = entry;
+    const { created = CREATED } = entry;
     db.run(
       `INSERT INTO knowledge_entries VALUES (?, ?, ?, ?, ?, ' почему ', ?, ?, ?, ?, ?)`,
-      [...row, symptoms, fix, status, opened, opened ? USED : null, CREATED],
+      [...row, symptoms, fix, status, opened, opened ? USED : null, created],
     );
   }
   db.close();
@@ -39,35 +50,42 @@ function chronicle(
 }
 const repo = () => new TrapSqliteRepo(dir().file('traps.db'));
 
-it('действующие ловушки и факты, которые пригодились, — с прежним номером; повтор ничего не меняет', async () => {
+it('только отобранное, с прежним номером; новое названо; повтор ничего не меняет', async () => {
   const path = chronicle([
     { row: ['K-20261017-aaaa', 'trap', null, 'Общая'], opened: 3 },
     { row: ['K-20261017-bbbb', 'trap', 'p', 'Гейт краснеет'] },
-    { row: ['K-20261017-cccc', 'trap', 'p', 'Polis не встаёт'] },
+    { row: ['K-20261017-cccc', 'trap', 'p', 'Осталась в снимке'], opened: 5 },
     { row: ['K-20261017-dddd', 'fact', null, 'Открывали'], opened: 1 },
-    { row: ['K-20261017-eeee', 'fact', null, 'Не открывали'] },
     { row: ['K-20261017-ffff', 'trap', null, 'Архив'], status: 'archived' },
-    { row: ['K-20261017-gggg', 'fact', null, 'Лучший ответ агенту'] },
+    { row: ['K-20261230-hhhh', 'trap', 'p', 'Свежая'], created: LATER },
+    { row: ['K-20261230-iiii', 'trap', null, 'Общая 2'], created: LATER },
+    { row: ['K-20261017-gggg', 'fact', null, 'Ответ'], created: LATER },
+    { row: ['K-20261017-eeee', 'fact', null, 'Не нужен'], created: LATER },
   ]);
+  const picked = [
+    'K-20261017-aaaa',
+    'K-20261017-bbbb',
+    'K-20261017-dddd',
+    'K-20261017-ffff',
+  ];
+  const fresh = [
+    'K-20261017-gggg: Ответ',
+    'K-20261230-hhhh, polis: Свежая',
+    'K-20261230-iiii: Общая 2',
+  ];
 
-  const moved = await moveTraps(path, dir().path, NUR);
+  const moved = await moveTraps(path, dir().path, NUR, picked);
 
-  expect(moved).toMatchObject({
-    traps: 3,
-    facts: ['K-20261017-dddd', 'K-20261017-gggg'],
-    skipped: 0,
-  });
-  expect(moved.cut).toHaveLength(5);
+  expect(moved).toMatchObject({ moved: 3, skipped: 0, fresh });
+  expect(moved.cut).toHaveLength(3);
   const titles = (await repo().findActing()).map(({ no, title }) => [
     no,
     title,
   ]);
   expect(titles.sort()).toEqual([
     ['K-20261017-aaaa', 'Общая'],
-    ['K-20261017-bbbb', 'polis: Гейт краснеет'],
-    ['K-20261017-cccc', 'Polis не встаёт'],
+    ['K-20261017-bbbb', 'Гейт краснеет'],
     ['K-20261017-dddd', 'Открывали'],
-    ['K-20261017-gggg', 'Лучший ответ агенту'],
   ]);
   const first = (await repo().findByNo('K-20261017-aaaa'))?.whole;
   expect(first).toMatchObject({
@@ -78,20 +96,32 @@ it('действующие ловушки и факты, которые приг
   expect(first?.symptoms[0]).toBe('error: раз два');
   expect(JSON.stringify(first)).not.toContain(SECRET);
 
-  const again = await moveTraps(path, dir().path, NUR);
-  const nothing = { traps: 0, facts: [], cut: [] };
-  expect(again).toEqual({ ...nothing, skipped: 5, differs: [] });
-  expect(await repo().findActing()).toHaveLength(5);
+  const again = await moveTraps(path, dir().path, NUR, picked);
+  const nothing = { moved: 0, cut: [], fresh };
+  expect(again).toEqual({ ...nothing, skipped: 3, differs: [] });
+  expect(await repo().findActing()).toHaveLength(3);
 
   const db = new Database(path);
   db.run(
     "UPDATE knowledge_entries SET fix = 'иначе', opened = 9 WHERE id LIKE '%-bbbb'",
   );
-  db.run("UPDATE knowledge_entries SET opened = 9 WHERE id LIKE '%-cccc'");
+  db.run("UPDATE knowledge_entries SET opened = 9 WHERE id LIKE '%-dddd'");
   db.close();
   const differs = ['K-20261017-bbbb'];
-  const later = await moveTraps(path, dir().path, NUR);
-  expect(later).toEqual({ ...nothing, skipped: 5, differs });
+  const later = await moveTraps(path, dir().path, NUR, picked);
+  expect(later).toEqual({ ...nothing, skipped: 3, differs });
+
+  const added = [...picked, 'K-20261230-iiii'];
+  const last = await moveTraps(path, dir().path, NUR, added);
+  expect(last).toMatchObject({
+    moved: 1,
+    skipped: 3,
+    fresh: fresh.slice(0, 2),
+  });
+});
+
+it('в отборе нет повторов', () => {
+  expect(new Set(PICKED).size).toBe(PICKED.length);
 });
 
 it('команда после слова «токен» цела только в просмотренных записях', async () => {
@@ -101,7 +131,10 @@ it('команда после слова «токен» цела только в
     { row: ['K-20261113-zzzz', 'trap', null, 'Другая'], fix },
   ]);
 
-  await moveTraps(path, dir().path, NUR);
+  await moveTraps(path, dir().path, NUR, [
+    'K-20261113-80be',
+    'K-20261113-zzzz',
+  ]);
 
   const fixOf = async (no: string) => (await repo().findByNo(no))?.whole.fix;
   expect(await fixOf('K-20261113-80be')).toBe(
@@ -123,7 +156,10 @@ it('команда с чтением токена цела только в пр�
     { row: ['K-20261113-zzzz', 'trap', null, 'Другая'], fix },
   ]);
 
-  await moveTraps(path, dir().path, NUR);
+  await moveTraps(path, dir().path, NUR, [
+    'R-pi-antigravity-verify-account-403',
+    'K-20261113-zzzz',
+  ]);
 
   const fixOf = async (no: string) => (await repo().findByNo(no))?.whole.fix;
   expect(await fixOf('R-pi-antigravity-verify-account-403')).toBe(
