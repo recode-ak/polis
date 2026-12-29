@@ -17,23 +17,16 @@ import { ListPolisesUcDef } from '@polis/domain/polis/contract';
 import { ListDealsUcDef } from '@polis/domain/projects/contract';
 import {
   CollectDaySummariesJobDef,
-  CompanyDayAr,
-  type DaySummaryAr,
-  DEFAULT_SUMMARY_TIME,
+  GetSummaryTimeUcDef,
   ListSummaryEntriesUcDef,
-  type Place,
-  PlaceTree,
-  placeIdOf,
-  type ReportEntry,
   ReportsModuleDef,
-} from '@polis/domain/reports';
+} from '@polis/domain/reports/contract';
 import type { AppUser } from '@polis/kernel';
 import {
   type AnyUseCaseDef,
   Caller,
   type InputOf,
   type OutputOf,
-  ok,
   Trace,
 } from 'dmg-core';
 import type { ApiApp } from 'dmg-core/app';
@@ -46,6 +39,7 @@ import { App } from '../../../../../runners/assembly/src/index';
 import { traps } from './hard';
 import { HARD_DAY, HARD_PEOPLE, seedHard, tellHard } from './real-hard';
 import { type Call, watchModel } from './real-model';
+import { type Place, PlaceTree, placeIdOf } from './real-tree';
 import { clockAt, lastBoundary, momentOf, nextBoundary } from './window';
 
 // Проба итога дня настоящим сервисом: его сборка, его задание, его хранилища.
@@ -202,17 +196,21 @@ if (existsSync(reportsDb)) {
 
 /** Собирать с этого мига; названный компанией час остаётся. */
 async function startFrom(companyId: string, from: number): Promise<void> {
-  const known = await days.findById(companyId);
-  const res = known ? ok(known) : CompanyDayAr.create(companyId, now);
-  if (!res.ok) return;
-  const day = res.value;
+  const day = await days.findById(companyId);
+  if (!day) return;
   day.finish(now);
   day.startFrom(from, now);
   await days.save(day);
 }
 
+// Дни новых компаний заводит само задание; прочим собирать ещё рано.
+for (const { polisId } of all) await startFrom(polisId, now + 48 * HOUR);
+await collect();
+
+type Stored = Awaited<ReturnType<typeof summaries.findByPolis>>[number];
+type Entry = OutputOf<typeof ListSummaryEntriesUcDef>['entered'][number];
 type Collected = {
-  readonly summary: ReturnType<DaySummaryAr['snapshot']>;
+  readonly summary: ReturnType<Stored['snapshot']>;
   readonly place: Place;
   readonly tree: PlaceTree;
 };
@@ -225,7 +223,7 @@ const whereOf = (tree: PlaceTree, place: Place) =>
     .join(' / ');
 
 /** Запись, какой её отдаёт сервис: слова нынешние. */
-function entryText(entry: ReportEntry, zone: string): string {
+function entryText(entry: Entry, zone: string): string {
   const { kind, at, person, app, polis, goal, task, work, words } = entry;
   const head = [
     ...[clockAt(at, zone), kind, goal?.name ?? polis.name, work?.topic],
@@ -367,7 +365,7 @@ const total = () => {
 mkdirSync(out, { recursive: true });
 for (const company of chosen) {
   const { polisId, name } = company;
-  const time = (await days.findById(polisId))?.named ?? DEFAULT_SUMMARY_TIME;
+  const time = await read('reports', GetSummaryTimeUcDef, { polisId });
   const { hour, timeZone } = time;
   /** Конец дня: час до полудня — уже назавтра. */
   const endOf = (day: string) => {

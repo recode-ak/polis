@@ -1,5 +1,3 @@
-import { SUMMARY_INSTRUCTIONS } from '@polis/domain/reports';
-
 /** Что стоил один вызов; токенов сервис не назвал — нули. */
 export type Call = {
   readonly place: string;
@@ -68,18 +66,19 @@ export function watchModel({ live, tell, onCall }: Options): void {
       throw new Error('Проба в сеть не ходит');
     const sent = JSON.parse(String(init?.body)) as Sent;
     const [instructions = '', text = ''] = sent.messages.map((m) => m.content);
+    const question = questionIn(text);
     // Разбор сессии: слова известны заранее, живой модели он не нужен.
-    if (instructions !== SUMMARY_INSTRUCTIONS) {
+    if (!question) {
       const told = tell(text);
       if (!told) throw new Error('Проба разбирает только свои сессии');
       return reply(told, {});
     }
-    const { place, ...asked } = JSON.parse(text) as Question;
+    const { place } = question;
     const started = performance.now();
     let usage: Usage = {};
     try {
       if (!live) {
-        const said = retold({ place, ...asked });
+        const said = retold(question);
         const tokens = (...words: string[]) =>
           Math.ceil(words.join('').length / 3);
         usage = {
@@ -112,6 +111,16 @@ export function watchModel({ live, tell, onCall }: Options): void {
       answer(input instanceof Request ? input.url : String(input), init),
     { preconnect: network.preconnect },
   );
+}
+
+/** Вопрос итога узнаём по виду: место и записи есть только у него. */
+function questionIn(text: string): Question | undefined {
+  try {
+    const asked = JSON.parse(text) as Partial<Question> | null;
+    return asked?.place && asked.records ? (asked as Question) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 const reply = (said: object, usage: Usage): Response =>
