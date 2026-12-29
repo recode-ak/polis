@@ -30,6 +30,7 @@ import { GetProjectWorkUc } from './get-project-work.uc';
 
 const MINUTE = 60_000;
 const OLEG = testUuid('oleg');
+const VERA = testUuid('vera');
 const OTHER = testUuid('other');
 const POLIS = testUuid('polis');
 const said = (minute: number) => ({
@@ -221,6 +222,26 @@ describe('GetProjectWorkUc', () => {
       expect(artifacts.received[0]?.input).toEqual({
         projectIds: [PROJECT, inside, deeper],
       });
+    });
+
+    it('работавший только внутри — среди людей; скрытое, позднее и ждущее — общим счётом', async () => {
+      const waiting = { sessions: 1, since: T0 };
+      artifacts.answer(GetLiveWorkUcDef, () => ok({ running: false, waiting }));
+      repo.seed(
+        workRow('g', 0, {
+          ...{ turns: [said(64)], projectId: inside, personId: VERA },
+          ...{ createdAt: T0 + 200 * MINUTE, hiddenAt: T0 + 210 * MINUTE },
+          text: undefined,
+        }),
+      );
+      const to = T0 + 200 * MINUTE;
+      const own = expectOk(await ask({ to }));
+      expect(own.people).not.toContainEqual({ personId: VERA });
+      expect([own.hidden, own.late]).toEqual([undefined, 0]);
+      const res = expectOk(await ask({ to, nested: true }));
+      expect(res.people).toContainEqual({ personId: VERA });
+      expect(res.hidden?.works).toBe(1);
+      expect([res.late, res.waiting]).toEqual([1, waiting]);
     });
 
     it('не просили — внутренней работы нет, projectId нет, дерево не спрошено; вложенная — тоже «другое дело»', async () => {

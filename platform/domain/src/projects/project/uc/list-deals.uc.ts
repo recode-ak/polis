@@ -5,7 +5,7 @@ import { ProjectArDef } from '../project.ar';
 import { ProjectFields, ProjectState, StageFields } from '../project.state';
 import { GoalCountVo } from '../project-summary';
 
-/** Для «Отчётности»: чьё дело сейчас, что оно обещало, как зовут его стадии, сколько их и вложенных целей принято и закрыто ли оно. */
+/** Для «Отчётности» и «Труда»: чьё дело сейчас, что оно обещало, как зовут его стадии, сколько их и вложенных целей принято и закрыто ли оно. */
 export const ListDealsUcDef = UseCaseDef.define({
   name: 'listDeals',
   label: 'Дела под управлением',

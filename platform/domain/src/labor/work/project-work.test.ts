@@ -74,6 +74,25 @@ describe('ProjectWork: темы', () => {
     expect(topics[0]?.blocker).toBe('ждём адрес');
   });
 
+  it('тема одна у нескольких целей: помеху снимает только та же цель, видна самая свежая', () => {
+    const inside = { projectId: testUuid('inside') };
+    const deeper = { projectId: testUuid('deeper') };
+    const blocker = (...found: ReturnType<typeof work>[]) =>
+      new ProjectWork(found, [], {}).summary().topics.map((one) => one.blocker);
+    const outer = work('e', [turn(60, 70)], text('Вход', 'проверили'));
+    const stuck = { ...text('Вход', 'начали', 'нет ключа'), ...inside };
+    const held = work('f', [turn(40, 50)], stuck);
+    expect(blocker(outer, held)).toEqual(['нет ключа']);
+    const other = { ...text('Вход', 'ждём', 'нет адреса'), ...deeper };
+    expect(blocker(outer, work('g', [turn(55, 58)], other), held)).toEqual([
+      'нет адреса',
+    ]);
+    const solved = { ...text('Вход', 'ключ дали'), ...inside };
+    expect(blocker(work('i', [turn(52, 54)], solved), outer, held)).toEqual([
+      undefined,
+    ]);
+  });
+
   it('фраза — в промежутке, где работа кончилась; время — и в другом', () => {
     const one = (from: number, to: number) => {
       const period = { from: at(from), to: at(to) };

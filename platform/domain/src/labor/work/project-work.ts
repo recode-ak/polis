@@ -9,7 +9,10 @@ type Told = NonNullable<ReturnType<WorkAr['told']>>;
 /** Движение не старше этого — работа идёт. */
 const RUNNING_MS = 15 * 60_000;
 
-/** Тема: имя и затор — от последней записи, записи — новые сверху. */
+/**
+ * Тема: имя — от последней записи, записи — новые сверху. Помеха — от последней
+ * записи своей цели: другая цель её не снимает; из нескольких — самая свежая.
+ */
 export type ProjectTopic = Pick<Told, 'topic' | 'blocker'> & {
   readonly works: readonly Told['work'][];
 };
@@ -93,17 +96,23 @@ export class ProjectWork {
   /** Фраза стоит в том промежутке, где работа кончилась. */
   private topics(): readonly ProjectTopic[] {
     const { from = 0, to = Number.POSITIVE_INFINITY } = this.period;
-    const topics: (ProjectTopic & { works: Told['work'][] })[] = [];
+    const topics: (Pick<Told, 'topic' | 'blocker'> & {
+      works: Told['work'][];
+    })[] = [];
     for (const work of this.works) {
       const told = work.told();
       if (!told || work.endedAt < from || work.endedAt >= to) continue;
       const name = new ComparedName(told.topic);
       const known = topics.find(({ topic }) => name.isSame(topic));
-      if (known) known.works.push(told.work);
-      else {
-        const { topic, blocker } = told;
-        topics.push({ topic, blocker, works: [told.work] });
+      const { topic, blocker, work: one } = told;
+      if (!known) {
+        topics.push({ topic, blocker, works: [one] });
+        continue;
       }
+      if (known.works.every(({ projectId }) => projectId !== one.projectId)) {
+        known.blocker ??= blocker;
+      }
+      known.works.push(one);
     }
     return topics;
   }

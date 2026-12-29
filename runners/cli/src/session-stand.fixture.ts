@@ -1,7 +1,7 @@
 import { Database } from 'bun:sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { App } from '@polis/assembly';
+import { App, FEED_OFF } from '@polis/assembly';
 import { MemoryLogger, testUuid } from 'dmg-core/testing';
 import { person } from 'open-users/connect';
 import { RunnerCli } from './runner-cli';
@@ -189,7 +189,8 @@ export class SessionStand {
     const out: string[] = [];
     await new RunnerCli(app).run(argv, {
       out: (line) => out.push(line),
-      err: (line) => out.push(line),
+      // Шины у стенда нет, и действия с вестью об этом предупреждают.
+      err: (line) => line !== FEED_OFF && out.push(line),
     });
     return out.join('');
   }

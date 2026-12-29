@@ -240,6 +240,39 @@ describe('сводка', () => {
     // Одновременное внутри одного дерева — не «в двух делах сразу».
     expect([own.time.shared, whole.time.shared]).toEqual([10 * MINUTE, 0]);
   });
+
+  it('nested — на любой глубине, и закрытая, и у цели, что стала проектом', async () => {
+    const one = await world('deep');
+    const { stand, polis, school } = one;
+    const add = async (goalId: string, name: string) => {
+      const inside = { goalId, name, result: 'Готово' };
+      return (await stand.act('projects.addGoal', inside)).projectId;
+    };
+    const outer = await add(polis, 'Вход');
+    const deeper = await add(outer, 'Почта');
+    stand.dirs = [{ dir: '/w/polis', project: 'u7/polis/Вход/Почта' }];
+    await stand.settle('a', text(pair(0, 'polis')));
+
+    const reason = 'передумали';
+    for (const projectId of [deeper, outer]) {
+      await stand.act('projects.cancelProject', { projectId, reason });
+    }
+    const { polis: company } = await stand.read('projects.getProject', {
+      projectId: school,
+    });
+    const ownPolisId = crypto.randomUUID();
+    await stand.act('polis.foundPolis', {
+      ...{ polisId: ownPolisId, parentId: company.polisId, kind: 'project' },
+      ...{ name: 'Команда', leaderId: ANN, basis: 'так решили' },
+    });
+    const given = { projectId: polis, ownPolisId, reason: 'своя команда' };
+    await stand.act('projects.giveOwnPolis', given);
+
+    const res = await summary(one, polis, { nested: true });
+    expect(res.topics[0].works).toMatchObject([{ projectId: deeper }]);
+    expect(res.time.human).toBe(30 * MINUTE);
+    expect((await summary(one, polis)).topics).toEqual([]);
+  });
 });
 
 describe('скрыть запись', () => {
