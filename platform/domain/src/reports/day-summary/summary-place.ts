@@ -32,7 +32,7 @@ export type DayRecord = EntryRef &
     /** Общий отчёт о цели, которой в этом полисе больше нет: её имя. */
     readonly gone?: string | undefined;
     readonly people?: readonly PersonLine[] | undefined;
-    /** Время людей, со слов приложения; только у общего отчёта. */
+    /** Время людей, со слов приложения; о человеке — в сумму не идёт. */
     readonly minutes?: number | undefined;
     readonly topic?: string | undefined;
     readonly text: string;
