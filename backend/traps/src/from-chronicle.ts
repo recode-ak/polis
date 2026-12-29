@@ -3,9 +3,10 @@
  *
  *   bun backend/traps/src/from-chronicle.ts <копия chronicle.db> <каталог данных> <uuid человека>
  *
- * Берёт действующие ловушки и факты, которые хоть раз открывали (286); номера
- * прежние. Только добавляет: записанный номер пропускает, поэтому повтор
- * безвреден. Мимо операций: они дали бы новый номер и отказали похожим.
+ * Берёт действующие ловушки и факты, которые пригодились: их открывали (286) или
+ * они были лучшим ответом на поиск агента. Номера прежние. Только добавляет:
+ * записанный номер пропускает, поэтому повтор безвреден. Мимо операций: они дали
+ * бы новый номер и отказали похожим.
  */
 import { Database } from 'bun:sqlite';
 import { join } from 'node:path';
@@ -30,13 +31,15 @@ const SELECT = `
   SELECT e.id, e.kind, p.name AS project, e.title, e.symptoms, e.cause, e.fix,
     e.opened, e.last_used_at, e.created_at
   FROM knowledge_entries e LEFT JOIN projects p ON p.id = e.project_id
-  WHERE e.status = 'active' AND (e.kind = 'trap' OR e.opened > 0)
+  WHERE e.status = 'active' AND (e.kind = 'trap' OR e.opened > 0 OR e.id IN
+    (SELECT top_id FROM knowledge_searches WHERE source = 'cli'))
   ORDER BY e.id
 `;
 
 type Moved = {
   traps: number;
-  facts: number;
+  /** Номера. */
+  facts: string[];
   /** Были записаны раньше. */
   skipped: number;
   /** Номер и что в нём вырезано. */
@@ -69,7 +72,7 @@ export async function moveTraps(
   const rows = db.query<Row, []>(SELECT).all();
   db.close();
   const repo = new TrapSqliteRepo(join(dataDir, 'traps.db'));
-  const moved: Moved = { traps: 0, facts: 0, skipped: 0, cut: [] };
+  const moved: Moved = { traps: 0, facts: [], skipped: 0, cut: [] };
   for (const row of rows) {
     if (await repo.findByNo(row.id)) {
       moved.skipped++;
@@ -92,7 +95,7 @@ export async function moveTraps(
     });
     await repo.save(trap);
     if (row.kind === 'trap') moved.traps++;
-    else moved.facts++;
+    else moved.facts.push(row.id);
     if (cut.length > 0) {
       const items = cut.map(({ what, count }) => `${what} ${count}`);
       moved.cut.push(`${row.id}: ${items.join(', ')}`);
