@@ -18,7 +18,9 @@ const WeekBlocker = v.strictObject({
         day: F.day('После какого дня она, возможно, снята, ГГГГ-ММ-ДД'),
         entry: v.pipe(
           v.optional(EntryRef),
-          v.description('По какой записи это видно; нет — так решила модель'),
+          v.description(
+            'По какой записи это видно в итоге дня; нет — решил пересказ недели',
+          ),
         ),
       }),
     ),
@@ -57,7 +59,7 @@ export const WeekSummaryState = v.strictObject({
   made: v.pipe(
     v.picklist(['model', 'day', 'list']),
     v.description(
-      'Чем составлен: model — пересказ модели; day — единственный итог дня как есть; list — перечень: модель не ответила',
+      'Чем составлен: model — пересказ модели; day — единственный итог дня как есть; list — перечень итогов дней: пересказ выключен или модель не ответила',
     ),
   ),
   model,
