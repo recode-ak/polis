@@ -803,6 +803,13 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     return nested?.started?.at ?? createdAt;
   }
 
+  /** Когда вложенная перестала идти: сдали, а не сдавали — закрыли. */
+  get pausedAt(): Timestamp | undefined {
+    const { nested, closed } = this.state;
+    if (nested?.step === 'submitted') return nested.submission?.at;
+    return nested?.step === 'started' ? closed?.at : undefined;
+  }
+
   /** Проект строкой списка. */
   summary(): ProjectSummary {
     return this.heading();

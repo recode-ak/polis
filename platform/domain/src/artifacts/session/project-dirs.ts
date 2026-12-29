@@ -10,8 +10,8 @@ type OpenProject = {
   readonly address: string;
   /** Прямая внешняя вложенной. */
   readonly goalId?: string;
-  /** Вложенная в работе — с какого мига. */
-  readonly runningSince?: Timestamp;
+  /** С какого мига вложенная идёт одна; рядом идёт другая — нет. */
+  readonly aloneSince?: Timestamp;
 };
 
 /** Проект по имени; `exact` — нашлось само имя, а не внешняя вместо него. */
@@ -62,8 +62,8 @@ export class ProjectDirs {
   }
 
   /**
-   * Чья работа, если назвали так: внутри названного идёт ровно одна вложенная,
-   * и начали её раньше, — её. Вложенной с таким именем нет — закрыли или
+   * Чья работа, если назвали так: внутри названного к этому мигу шла ровно одна
+   * вложенная — её. Вложенной с таким именем нет — закрыли или
    * ошиблись — её внешней, а не той, что идёт: о чём речь, polis не знает.
    */
   projectNamed(name: string, at: Timestamp): string | undefined {
@@ -89,11 +89,10 @@ export class ProjectDirs {
 
   /** Самая глубокая из идущих внутри, пока на каждом уровне она одна. */
   private runningIn(projectId: string, at: Timestamp): string {
-    const [only, another] = this.open.filter(
-      (one) => one.goalId === projectId && one.runningSince !== undefined,
+    const only = this.open.find(
+      ({ goalId, aloneSince = at }) => goalId === projectId && aloneSince < at,
     );
-    if (!only || another || (only.runningSince ?? at) >= at) return projectId;
-    return this.runningIn(only.projectId, at);
+    return only ? this.runningIn(only.projectId, at) : projectId;
   }
 
   private found(name: string): Found | undefined {

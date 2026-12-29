@@ -112,6 +112,79 @@ describe('GoalTree: соседние', () => {
     expect(tree.count(second.uuid)).toBeUndefined();
   });
 
+  describe('идёт одна — с какого мига', () => {
+    const DAY = T2 - T1;
+    const [T3, T4] = [T2 + DAY, T2 + 2 * DAY];
+    const own = { words: 'Да', basis: 'own' } as const;
+    const sent = { ready: 'Макет', where: 'figma' };
+    /** Заведена в T0, начата в этот миг. */
+    const started = (name: string, at = T1) => {
+      const goal = goalOf(name, top);
+      expectOk(goal.startGoal(VERA, at));
+      return goal;
+    };
+    const since = (goal: ProjectAr, ...beside: ProjectAr[]) =>
+      new GoalTree([top, ...beside, goal]).aloneSince(goal);
+
+    it('рядом никто не шёл — с её начала, а не заведения; внуки и впереди стоящие не в счёт', () => {
+      const menu = started('Меню');
+      expect(since(menu, second)).toBe(T1);
+      const inside = goalOf('Внутри', menu);
+      expectOk(inside.startGoal(VERA, T2));
+      expect(since(menu, inside)).toBe(T1);
+      const dropped = goalOf('Не начатая', top);
+      expectOk(dropped.stop('так', LEADER, T3));
+      expect(since(menu, dropped)).toBe(T1);
+    });
+
+    it('рядом идёт другая, не идёт сама или верхняя — нет', () => {
+      const menu = started('Меню');
+      expect(since(menu, started('Цены', T2))).toBeUndefined();
+      expect(since(second)).toBeUndefined();
+      expect(since(submit(goalOf('Сданная', top)))).toBeUndefined();
+      const stopped = started('Остановленная');
+      expectOk(stopped.stop('так', LEADER, T2));
+      expect(since(stopped)).toBeUndefined();
+      expect(since(top)).toBeUndefined();
+    });
+
+    it('шедшую рядом сдали — с мига сдачи, хоть приняли и позже', () => {
+      const prices = started('Цены');
+      expectOk(prices.submitGoal(sent, VERA, T3));
+      expect(since(started('Меню'), prices)).toBe(T3);
+      expectOk(prices.acceptGoal(own, {}, LEADER, T4));
+      expect(since(started('Меню'), prices)).toBe(T3);
+      // Сдали раньше, чем начали эту, — с её начала.
+      expect(since(started('Меню', T4), prices)).toBe(T4);
+    });
+
+    it('шедшую рядом остановили — с мига остановки', () => {
+      const prices = started('Цены');
+      expectOk(prices.stop('так', LEADER, T3));
+      expect(since(started('Меню'), prices)).toBe(T3);
+    });
+
+    it('приложение ведёт цели по очереди — с закрытия прошлой', () => {
+      const app = { app: 'open-school' };
+      const [past, now] = ['Урок 1', 'Урок 2'].map((name) => goalOf(name, top));
+      if (!past || !now) throw new Error('образец не создан');
+      expectOk(past.startGoal(app, T1));
+      expectOk(past.complete(app, T3, 'Сдан'));
+      expectOk(now.startGoal(app, T3));
+      expect(since(now, past)).toBe(T3);
+    });
+
+    it('вернули — снова идёт: сама с прежнего начала, а рядом с ней другая не одна', () => {
+      const back = started('Возвращённая');
+      expectOk(back.submitGoal(sent, VERA, T2));
+      expectOk(back.returnGoal(own, {}, LEADER, T3));
+      expect(since(back)).toBe(T1);
+      expect(since(started('Меню'), back)).toBeUndefined();
+      expectOk(back.submitGoal(sent, VERA, T4));
+      expect(since(started('Меню'), back)).toBe(T4);
+    });
+  });
+
   it('всё внутри на любой глубине: внешняя раньше вложенной, и закрытые', () => {
     const tree = new GoalTree([deep, second, first, top]);
     expect(names(tree.below(top.uuid)).toSorted()).toEqual(

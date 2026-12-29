@@ -94,11 +94,17 @@ export class SampleFile {
     return new SampleFile(this.rows, this.launch, new ProjectDirs(DIRS, []));
   }
 
+  /** Тот же файл, когда закрыли только `studio/school`. */
+  withoutSchool(): SampleFile {
+    const open = OPEN.filter(({ projectId }) => projectId !== SCHOOL);
+    return new SampleFile(this.rows, this.launch, new ProjectDirs(DIRS, open));
+  }
+
   /** Тот же файл, когда внутри `studio/polis` с этой минуты идёт вложенная. */
   withGoal(minute: number): SampleFile {
     const goal = {
       ...{ projectId: GOAL, address: 'studio/polis/goal', goalId: POLIS },
-      runningSince: T0 + minute * MINUTE,
+      aloneSince: T0 + minute * MINUTE,
     };
     const owners = new ProjectDirs(DIRS, [...OPEN, goal]);
     return new SampleFile(this.rows, this.launch, owners);

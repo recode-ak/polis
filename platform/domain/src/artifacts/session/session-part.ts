@@ -217,13 +217,6 @@ export class SessionPart {
     return this.spec.dirs.placeOf(this.launch ?? '', at);
   }
 
-  /** Место до первого хода части; проект прошлого уже закрыли — где запустили. */
-  private placeBefore(lastProjectId: string | undefined): string | null {
-    if (this.start === 0) return this.launchPlace();
-    if (lastProjectId === undefined) return null;
-    return this.spec.dirs.projectOf(lastProjectId) ?? this.launchPlace();
-  }
-
   /** Сколько строк не разобрать от байта `from` до `to`. */
   private brokenIn(from: number, to: number): number {
     const { read, from: base } = this.spec;
@@ -245,7 +238,8 @@ export class SessionPart {
         kind,
       })),
     );
-    const before = this.placeBefore(lastProjectId);
+    const before =
+      this.start === 0 ? this.launchPlace() : (lastProjectId ?? null);
     const isProject = (place: string) => dirs.projectOf(place) !== undefined;
     return turnPlaces(actions, before, isProject).map((place, i) => {
       const turn = turns[i] as RawTurn;

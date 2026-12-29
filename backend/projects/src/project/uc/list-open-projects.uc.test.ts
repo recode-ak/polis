@@ -84,23 +84,32 @@ describe('ListOpenProjectsUc', () => {
     ]);
   });
 
-  it('вложенная — с прямой внешней; в работе — с мигом начала, начало приложение — с мигом заведения', async () => {
-    stand.seedGoals();
-    stand.givenGoal(GOALS.next, (goal) =>
-      goal.startGoal({ app: 'open-school' }, T1),
-    );
-    const placed = stand.repo.restoredOrThrow(GOALS.next).summary().since;
-    const seen = expectOk(await list()).map(({ address: _, ...rest }) => rest);
+  it('вложенная — с прямой внешней; идёт одна — и с какого мига', async () => {
+    const byId = <T extends { readonly projectId: string }>(
+      rows: readonly T[],
+    ) => rows.toSorted((a, b) => (a.projectId < b.projectId ? -1 : 1));
+    const rows = async () =>
+      byId(expectOk(await list()).map(({ address: _, ...rest }) => rest));
     const inside = { goalId: OUTER, stages: [] };
-    expect(
-      seen.toSorted((a, b) => (a.projectId < b.projectId ? -1 : 1)),
-    ).toEqual(
-      [
+    stand.seedGoals();
+    expect(await rows()).toEqual(
+      byId([
         { projectId: OUTER, stages: [] },
-        { projectId: GOALS.next, runningSince: placed, ...inside },
-        { projectId: GOALS.started, runningSince: T0, ...inside },
+        { projectId: GOALS.next, ...inside },
+        { projectId: GOALS.started, aloneSince: T0, ...inside },
         { projectId: GOALS.submitted, ...inside },
-      ].toSorted((a, b) => (a.projectId < b.projectId ? -1 : 1)),
+      ]),
+    );
+
+    // Шли две, одну остановили: закрытой в ответе нет, а миг её виден.
+    stand.givenGoal(GOALS.next, (goal) => goal.startGoal(OLEG, T0));
+    stand.givenGoal(GOALS.next, (goal) => goal.stop('так', LEADER, T1));
+    expect(await rows()).toEqual(
+      byId([
+        { projectId: OUTER, stages: [] },
+        { projectId: GOALS.started, aloneSince: T1, ...inside },
+        { projectId: GOALS.submitted, ...inside },
+      ]),
     );
   });
 

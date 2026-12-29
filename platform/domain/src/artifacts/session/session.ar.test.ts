@@ -6,6 +6,7 @@ import {
   GOAL,
   MINUTE,
   newSession,
+  noted,
   POLIS,
   SampleFile,
   SCHOOL,
@@ -404,17 +405,50 @@ describe('SessionAr.accept: внутри идёт вложенная', () => {
     expect(owners(session)).toEqual([['l1', GOAL, false]]);
   });
 
-  it('её закрыли — ход без файлов не пропал: он там, где запустили', () => {
-    const rows = [said(3), work(4, 'polis'), said(6), work(7)];
+  it('начали посреди хода — ход внешней: и по каталогу, и по записи', () => {
+    const file = new SampleFile([
+      said(0),
+      work(4, 'polis'),
+      said(6),
+      noted(9, 'polis', 'Готово'),
+    ]);
+    const byDir = whole(file.withGoal(2)).session;
+    expect(owners(byDir)[0]).toEqual(['l0', POLIS, true]);
+    const noteOwner = (minute: number) =>
+      turns(whole(file.withGoal(minute)).session)[1]?.note?.projectId;
+    expect(noteOwner(7)).toBe(POLIS);
+    expect(noteOwner(5)).toBe(GOAL);
+  });
+
+  it('первый ход без файлов раньше её начала — внешней: каталог запуска — на миг хода', () => {
+    const talk = new SampleFile([said(0), work(1)]).withGoal(2);
+    expect(owners(whole(talk).session)).toEqual([['l0', POLIS, false]]);
+  });
+
+  it('её закрыли — ход без файлов ничей, пока не тронут проект', () => {
+    const rows = [
+      ...[said(3), work(4, 'polis'), said(6), work(7)],
+      ...[said(9), work(10, 'polis')],
+    ];
     const file = new SampleFile(rows);
     const session = newSession();
     take(session, file.withGoal(2).part(0, 3));
     take(session, file.part(2));
-    take(session, file.part(2), LATER);
+    take(session, file.part(4), LATER);
     expect(owners(session)).toEqual([
       ['l0', GOAL, true],
-      ['l2', POLIS, false],
+      ['l4', POLIS, true],
     ]);
+  });
+
+  it('закрыли другой проект — ход без файлов не ложится туда, где запустили', () => {
+    const rows = [said(0), work(1, 'school'), said(6), work(7)];
+    const session = newSession();
+    take(session, new SampleFile(rows).part(0, 3));
+    const file = new SampleFile(rows).withoutSchool();
+    take(session, file.part(2));
+    take(session, file.part(2), LATER);
+    expect(owners(session)).toEqual([['l0', SCHOOL, true]]);
   });
 });
 
