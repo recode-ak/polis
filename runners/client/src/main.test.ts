@@ -88,6 +88,15 @@ describe('нарезка файла', () => {
   });
 });
 
+it('ответа на часть ждём минуту, не дольше', async () => {
+  const spy = spyOn(AbortSignal, 'timeout');
+
+  await pass({ 's-1.jsonl': 'раз\n' });
+
+  expect(spy.mock.calls).toEqual([[60_000]]);
+  spy.mockRestore();
+});
+
 describe('каталоги проектов', () => {
   const FILES = { 's-1.jsonl': 'раз\n', 's-2.jsonl': 'два\n' };
 
@@ -184,6 +193,7 @@ describe('команда агента', () => {
       now: () => AT,
       log: (line) => out.push(line),
       fail: (line) => err.push(line),
+      stdin: async () => '',
     });
     expect(out.concat(err).join()).not.toContain(KEY);
     const [first = ''] = out;
