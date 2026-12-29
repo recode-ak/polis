@@ -240,7 +240,7 @@ export class LiveService {
     await this.api.runJob(LaborModuleDef, record, Trace.forJob(record));
   }
 
-  /** Собрать итоги дня, что уже пора: сервис делает это раз в десять минут. */
+  /** Собрать итоги дня, что уже пора: сервис делает это раз в час. */
   async collectDays(): Promise<void> {
     const def = CollectDaySummariesJobDef;
     expectOk(await this.api.runJob(ReportsModuleDef, def, Trace.forJob(def)));
