@@ -1,4 +1,20 @@
-import type { CutKind, CutVo } from './session.state';
+import { F } from 'dmg-core';
+import * as v from 'valibot';
+
+const what = F.picklist(
+  ['key', 'token', 'password'],
+  'Что вырезано: закрытый ключ, токен или пароль известного вида',
+);
+
+type CutKind = v.InferOutput<typeof what>;
+
+/** Сколько и чего вырезано из слов. Пароль обычным словом не узнать. */
+export const CutVo = v.strictObject({
+  what,
+  count: F.int('Сколько раз вырезано'),
+});
+
+export type CutVo = v.InferOutput<typeof CutVo>;
 
 /** Что искать; первая группа, если есть, остаётся на месте. */
 type Secret = {
@@ -32,17 +48,32 @@ const TOKENS = [
   .map(({ source }) => source)
   .join('|');
 
-/** Уже вырезанное вторым не считается. */
-const NOT_CUT = String.raw`(?!\\?["'\`]?\[вырезано: )`;
+/** Конец слова; кавычка — от строки, внутри которой оно стоит. */
+const WORD_END = String.raw`(?=["'\`]?(?:[\s;&|)]|,(?!\w)|$))`;
+/** Чтение файла: `$(cat путь)`, `$(<путь)`. */
+const READ_FILE = String.raw`\$\((?:cat |<)[\w./~-]{1,200}\)`;
+/** Не секрет: уже вырезанное и целиком чтение файла. */
+const NOT_CUT = [
+  String.raw`(?!\\?["'\`]?\[вырезано: )`,
+  `(?!${READ_FILE}${WORD_END}|"${READ_FILE}"${WORD_END})`,
+].join('');
+/** Целиком имя: `$ИМЯ` — только заглавными, иначе это `$ecret`, — и `${имя}`. */
+const VARIABLE = /^("?)\$(?:[A-Z_][A-Z\d_]*|\{[A-Za-z_]\w*\})\1$/;
+/**
+ * Вывод команды: пароль бывает в ней самой. До последней скобки строки: лишнее
+ * вырезанное безопаснее, а вложенные скобки образцу не по силам.
+ */
+const OUTPUT = String.raw`\$\([^\n]{0,1000}\)[^\s"'\`]{0,200}`;
 /** Значение в кавычках — до них же, с пробелами внутри; `\"` — JSON строкой. */
 const QUOTED = [
+  String.raw`\\?"${OUTPUT}"`,
   String.raw`"(?:\\.|[^"\\\n]){1,4000}"`,
   String.raw`'(?:\\.|[^'\\\n]){1,4000}'`,
   '`[^`\\n]{1,4000}`',
   String.raw`\\"[^"\n]{1,4000}"`,
 ].join('|');
 /** Без кавычек — до пробела; запятая и «;» внутри — его часть, в конце — нет. */
-const BARE = String.raw`[^\s"'][^\s"']{2,}[^\s"'\`,;]`;
+const BARE = String.raw`(?:${OUTPUT}|[^\s"'][^\s"']{2,}[^\s"'\`,;])`;
 /** Похоже на пароль, а не на слово: есть цифра. */
 const WITH_DIGIT = String.raw`(?=\\?["'\`][^"'\`\n]{0,200}\d|[^\s"']{0,200}\d)`;
 
@@ -158,9 +189,8 @@ const SECRETS: readonly Secret[] = [
 ];
 
 /**
- * Чистка слов от ключей, токенов и паролей известного вида. О сессии и сервере
- * не знает: ту же чистку сможет запустить и клиент. Пароль обычным словом не
- * узнаёт.
+ * Чистка слов, которые присылает машина, от ключей, токенов и паролей известного
+ * вида. Пароль обычным словом не узнаёт; номер Telegram не секрет (156).
  */
 export class TextCleaning {
   private readonly counts: Map<CutKind, number>;
@@ -177,7 +207,8 @@ export class TextCleaning {
         left.replace(pattern, (all: string, kept: unknown) => {
           // Без группы вторым аргументом приходит место находки, число.
           const before = typeof kept === 'string' ? kept : '';
-          if (unless?.test(all.slice(before.length))) return all;
+          const value = all.slice(before.length);
+          if (VARIABLE.test(value) || unless?.test(value)) return all;
           this.counts.set(what, (this.counts.get(what) ?? 0) + 1);
           return `${before}[вырезано: ${LABELS[what]}]`;
         }),

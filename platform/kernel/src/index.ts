@@ -25,6 +25,7 @@ export {
   type Words,
   wordsVo,
 } from './record-words';
+export { CutVo, TextCleaning } from './text-cleaning';
 export { TextFields } from './text-fields';
 export { TextLimits } from './text-limits';
 export { daysIn, TimeZoneField } from './zone-day';

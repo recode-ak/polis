@@ -128,6 +128,18 @@
         "dmg-core": "*",
       },
     },
+    "backend/traps": {
+      "name": "@polis/be-traps",
+      "dependencies": {
+        "@polis/be-app": "workspace:*",
+        "@polis/domain": "workspace:*",
+        "@polis/kernel": "workspace:*",
+        "valibot": "^1.5.0",
+      },
+      "peerDependencies": {
+        "dmg-core": "*",
+      },
+    },
     "connect": {
       "name": "@polis/connect",
       "dependencies": {
@@ -193,6 +205,7 @@
         "@polis/be-polis": "workspace:*",
         "@polis/be-projects": "workspace:*",
         "@polis/be-reports": "workspace:*",
+        "@polis/be-traps": "workspace:*",
         "@polis/domain": "workspace:*",
         "@polis/kernel": "workspace:*",
         "valibot": "^1.5.0",
@@ -275,6 +288,8 @@
     "@polis/be-projects": ["@polis/be-projects@workspace:backend/projects"],
 
     "@polis/be-reports": ["@polis/be-reports@workspace:backend/reports"],
+
+    "@polis/be-traps": ["@polis/be-traps@workspace:backend/traps"],
 
     "@polis/cli": ["@polis/cli@workspace:runners/cli"],
 

@@ -1,5 +1,6 @@
+import { type CutVo, TextCleaning } from '@polis/kernel';
 import type { ProjectDirs } from './project-dirs';
-import type { CutVo, SessionAgent, TurnVo } from './session.state';
+import type { SessionAgent, TurnVo } from './session.state';
 import type {
   PathAction,
   ReadPart,
@@ -7,7 +8,6 @@ import type {
   SaidReply,
   SessionLine,
 } from './session-part.types';
-import { TextCleaning } from './text-cleaning';
 import { turnPlaces } from './turn-project';
 
 /** Дольше этого молчат — ход кончился, а файл затих. */
