@@ -42,43 +42,68 @@ export type Sources<A = Ask> = {
 
 export type Period = Pick<SummaryWindow, 'from' | 'to' | 'timeZone'>;
 
+/** Чьи записи: полисов, целей, где бы их ни записали, и работа по делам. */
+type Whose = {
+  readonly polisIds: readonly string[];
+  readonly goalIds?: readonly string[];
+  readonly deals: readonly Deal[];
+};
+/** Дни отчётов, миги прочего и пояс, в котором у него день. */
+type Span = {
+  readonly days: { readonly from: string; readonly to: string };
+  readonly moments: { readonly from: number; readonly to: number };
+  readonly timeZone: string;
+};
+
+/** Записи за это время, каждая один раз; порядок не обещан. */
+export async function readEntries(
+  { ask, reportRepo }: Sources<Ask<Done>>,
+  { polisIds, goalIds, deals }: Whose,
+  { days, moments, timeZone }: Span,
+) {
+  const tasks = await ask(ListDoneTasksUcDef, {
+    ...{ polisIds: [...polisIds], ...moments },
+    ...(goalIds && { goalIds: [...goalIds] }),
+  });
+  if (!tasks.ok) return tasks;
+  const projectIds = deals.map(({ projectId }) => projectId);
+  const works = await ask(ListDoneWorkUcDef, { projectIds, ...moments });
+  if (!works.ok) return works;
+  const { from, to } = days;
+  const inPolises = await reportRepo.findByPolises(polisIds, from, to);
+  const ofGoals = await reportRepo.findByGoals(goalIds ?? [], from, to);
+  const known = new Set(polisIds);
+  const done = { tasks: tasks.value, works: works.value, deals };
+  return ok<BareEntry[]>([
+    ...[
+      ...inPolises,
+      ...ofGoals.filter(({ polisId }) => !known.has(polisId)),
+    ].map(entryOfReport),
+    ...entriesOfDone(done, timeZone),
+  ]);
+}
+
 /**
  * Записи этих полисов и их дел за все промежутки сразу; дни отчётов — с запасом
  * до границ. День поручения и работы — в поясе первого промежутка.
  */
 export async function entriesIn(
-  { ask, reportRepo }: Sources<Ask<Done>>,
-  {
-    polisIds,
-    deals,
-  }: {
-    readonly polisIds: readonly string[];
-    readonly deals: readonly Deal[];
-  },
+  sources: Sources<Ask<Done>>,
+  whose: Whose,
   [first, ...others]: readonly [Period, ...Period[]],
 ) {
   const periods = [first, ...others];
-  const from = Math.min(...periods.map((period) => period.from));
-  const to = Math.max(...periods.map((period) => period.to));
-  const asked = { polisIds: [...polisIds], from, to };
-  const tasks = await ask(ListDoneTasksUcDef, asked);
-  if (!tasks.ok) return tasks;
-  const projectIds = deals.map(({ projectId }) => projectId);
-  const works = await ask(ListDoneWorkUcDef, { projectIds, from, to });
-  if (!works.ok) return works;
   const days = periods
     .flatMap(({ from, to, timeZone }) =>
       [from, to].map((at) => dayAt(at, timeZone)),
     )
     .toSorted();
-  const reports = await reportRepo.findByPolises(
-    polisIds,
-    days.at(0) ?? '',
-    days.at(-1) ?? '',
-  );
-  const done = { tasks: tasks.value, works: works.value, deals };
-  return ok<BareEntry[]>([
-    ...reports.map(entryOfReport),
-    ...entriesOfDone(done, first.timeZone),
-  ]);
+  return readEntries(sources, whose, {
+    days: { from: days.at(0) ?? '', to: days.at(-1) ?? '' },
+    moments: {
+      from: Math.min(...periods.map((period) => period.from)),
+      to: Math.max(...periods.map((period) => period.to)),
+    },
+    timeZone: first.timeZone,
+  });
 }

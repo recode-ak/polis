@@ -22,11 +22,9 @@ import {
   type JobReport,
   type JobRun,
 } from 'dmg-core/app';
+import { knownWeek } from '../../company-week/known-week';
 import type { ReportsDeps } from '../../reports.module';
-import {
-  companyWeekNow,
-  endingWeek,
-} from '../../week-summary/company-week-now';
+import { endingWeek } from '../../week-summary/ending-week';
 import { WeekGathering } from '../../week-summary/week-gathering';
 import { companyEntries, type Polises, read } from '../company-entries';
 import type { Ask } from '../day-entries';
@@ -162,8 +160,9 @@ export class CollectDaySummariesJob extends JobFromDef<
       if (!day?.isStarted || day.window(at).to !== window.to) return ok();
       const own = await daySummaryRepo.findById(summaryId({ polisId }, window));
       const summary = own?.details();
-      const weeks = await companyWeekNow(this.resolve, id, at);
-      const week = summary && endingWeek(weeks, summary.day, at);
+      const weeks = await knownWeek(this.resolve, id, at);
+      if (!weeks.ok) return weeks;
+      const week = summary && endingWeek(weeks.value, summary.day, at);
       day.finish(at, ownerApp, summary && { ...summary, week });
       const next = day.window(at);
       if (next.to <= at) day.begin(next, at);

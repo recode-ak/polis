@@ -79,6 +79,16 @@ export class WeekReportAr extends Aggregate<typeof WeekReportArDef> {
     return this.state.at;
   }
 
+  /** Для показа; слов нет — их стёрли. */
+  details() {
+    const { uuid, polisId, goalId, personId, app, ...rest } = this.view();
+    const { from, to, at, words } = rest;
+    return {
+      ...{ reportId: uuid, polisId, goalId, personId, app },
+      ...{ from, to, at, words },
+    };
+  }
+
   /** Записало ли именно это приложение; человек недель не пишет. */
   isBy(author: Author): boolean {
     return typeof author !== 'string' && author.app === this.state.app;

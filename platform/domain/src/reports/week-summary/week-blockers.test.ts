@@ -84,7 +84,8 @@ describe('weekBlockers', () => {
     const marked = dayOf(PAY, 5, 'Работали.', {
       blockers: [{ text: 'Нет чека', topic: 'Чеки', maybeCleared }],
     });
-    const found = weekBlockers([marked, day(1, 'Нет кассы', 'Касса')], []);
+    const days = [marked, day(1, 'Нет кассы', 'Касса'), day(6)];
+    const found = weekBlockers(days, [record(6, 'Чеки')]);
     expect(found.map((b) => b.text)).toEqual(['Нет кассы', 'Нет чека']);
     expect(found[1]?.maybeCleared).toEqual({
       ...{ day: '2027-01-15', entry: maybeCleared },

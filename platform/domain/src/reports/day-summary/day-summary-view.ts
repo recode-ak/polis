@@ -6,16 +6,17 @@ import { DaySummaryState } from './day-summary.state';
 
 const { uuid, day, from, to, timeZone } = DaySummaryState.entries;
 
-const PolisVo = v.object({
+export const PolisVo = v.object({
   polisId: F.uuid('полиса'),
   name: F.string('Имя полиса сейчас'),
 });
-const GoalVo = v.object({
+export const GoalVo = v.object({
   projectId: F.uuid('цели'),
   name: F.string('Имя цели сейчас'),
 });
 
-const BlockerVo = v.object({
+/** Помеха итога дня. */
+export const BlockerVo = v.object({
   text: v.pipe(
     F.string('Что мешает'),
     v.description('Что мешает, как записано; до 200 знаков'),

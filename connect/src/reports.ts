@@ -14,6 +14,7 @@ export {
   ExternalListPersonReportsUcDef as ListPersonReportsUcDef,
   ExternalListReportsUcDef as ListReportsUcDef,
   ExternalListSummaryEntriesUcDef as ListSummaryEntriesUcDef,
+  ExternalListWeeksUcDef as ListWeeksUcDef,
   ExternalRecordAppReportUcDef as RecordAppReportUcDef,
   ExternalRecordAppWeekUcDef as RecordAppWeekUcDef,
   ExternalReportsModuleDef as ReportsModuleDef,

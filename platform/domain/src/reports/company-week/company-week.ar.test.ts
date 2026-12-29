@@ -195,6 +195,22 @@ describe('смена расписания', () => {
     expect(week.next(now, day)).toMatchObject(second);
   });
 
+  it('О161: стоял месяц, начатую дособрали и сменили день — собирают последнюю, а не первую после неё', () => {
+    const week = create(at('2027-01-05T12:00'));
+    const friday = { weekday: 5, hour: 20 };
+    expectOk(week.setTime(friday, ANNA, at('2027-01-12T12:00'), day));
+    expectOk(week.setTime(TUESDAY_9, ANNA, at('2027-02-10T12:00'), day));
+    expectOk(week.finish(at('2027-02-10T13:10')));
+    expect(week.upTo).toBe('2027-01-10');
+    const now = at('2027-02-10T13:30');
+    expectOk(week.setTime(friday, ANNA, now, day));
+    expect(week.isStarted).toBe(false);
+    expectOk(week.begin(now, day));
+    expect(week.next(now, day)).toMatchObject({
+      ...{ from: '2027-01-29', to: '2027-02-04' },
+    });
+  });
+
   it('О148: сменили, пока собирали, и ещё раз — собираемая прежняя', () => {
     const week = create();
     expectOk(week.begin(MONDAY, day));

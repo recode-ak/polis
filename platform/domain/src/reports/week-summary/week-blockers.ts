@@ -53,7 +53,7 @@ export function weekBlockers(
     })
     .sort((a, b) => b.at - a.at);
   return rankedBlockers(
-    rankedBlockers(said).map((blocker) => {
+    said.map((blocker) => {
       const { topic, day, maybeCleared } = blocker;
       if (maybeCleared || topic === undefined) return blocker;
       const name = new ComparedName(topic);

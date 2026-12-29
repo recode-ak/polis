@@ -11,7 +11,7 @@ export const ListDoneTasksUcDef = UseCaseDef.define({
   name: 'listDoneTasks',
   label: 'Выполненные поручения',
   description:
-    'Поручения, которые люди закрыли выполненными за промежуток, со словами о сделанном: полиса или нескольких — те, что закрыты в них, цели — из всех полисов, где она стояла, человека — где он исполнитель, во всех полисах, или названные по id — тогда и без промежутка. Отменённых, ставших целью и задач приложений нет.',
+    'Поручения, которые люди закрыли выполненными за промежуток, со словами о сделанном: полиса или нескольких — те, что закрыты в них, цели или нескольких — из всех полисов, где они стояли, человека — где он исполнитель, во всех полисах, или названные по id — тогда и без промежутка. Отменённых, ставших целью и задач приложений нет.',
   type: 'query',
   aggregate: TaskArDef,
   callers: ['system'],
@@ -33,6 +33,12 @@ export const ListDoneTasksUcDef = UseCaseDef.define({
       goalId: v.pipe(
         v.optional(TaskFields.goalId),
         v.description('Цель, незнакомая — отказ; нет — названо другое'),
+      ),
+      goalIds: v.pipe(
+        v.optional(v.array(TaskFields.goalId)),
+        v.description(
+          'Цели, где бы ни закрыли; можно вместе с polisIds — тогда поручения и тех, и других, каждое один раз; незнакомая — просто без поручений; нет — названо другое',
+        ),
       ),
       personId: v.pipe(
         v.optional(TaskFields.assigneeId),
@@ -58,10 +64,11 @@ export const ListDoneTasksUcDef = UseCaseDef.define({
       ),
     }),
     v.check(
-      ({ polisId, polisIds, goalId, personId, taskIds }) =>
-        [polisId, polisIds, goalId, personId, taskIds].filter(Boolean)
-          .length === 1,
-      'Нужно одно из пяти: polisId, polisIds, goalId, personId или taskIds',
+      ({ polisId, polisIds, goalId, goalIds, personId, taskIds }) =>
+        [polisId, polisIds ?? goalIds, goalId, personId, taskIds].filter(
+          Boolean,
+        ).length === 1,
+      'Нужно одно: polisId, goalId, personId, taskIds или polisIds с goalIds',
     ),
     v.check(
       ({ taskIds, from, to }) =>

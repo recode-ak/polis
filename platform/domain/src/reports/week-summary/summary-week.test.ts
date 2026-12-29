@@ -137,6 +137,20 @@ describe('SummaryWeek — что за отчёт у места', () => {
 });
 
 describe('SummaryWeek — присланное о местах внутри', () => {
+  it('О141: прислали о цели, что стала проектом, — это неделя проекта', () => {
+    const own = polis('own', 'project', 'Оплата', 'site');
+    const { reports, sent } = gather({
+      places: [CO, SITE, own],
+      days: [...twoDays(SITE), dayOf(own, 3, 'Стали проектом.')],
+      sent: [sentWeek(PAY, 'Приняли оплату')],
+      projects: new Map([['pay', 'own']]),
+    });
+    expect([...reports.keys()]).toEqual(['site']);
+    expect(sent.get('site')?.inside).toEqual([
+      { name: 'Оплата', text: 'Приняли оплату' },
+    ]);
+  });
+
   const about = {
     ...{ days: twoDays(SITE), marked: ['pay'] },
     sent: [sentWeek(PAY, 'Оплату закончили.')],

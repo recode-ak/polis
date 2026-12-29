@@ -11,7 +11,7 @@
 ## Связи
 
 - → Работает с агрегатом: [Запись работы](work.md)
-- ← Вызывает UC: [Собрать итоги дня и недели](../reports/index.md#collectDaySummaries), [Итоги дней](../reports/listDaySummaries.md), [Что сделал человек за дни](../reports/listPersonReports.md), [Что сделано за дни](../reports/listReports.md), [Записи итога](../reports/listSummaryEntries.md)
+- ← Вызывает UC: [Собрать итоги дня и недели](../reports/index.md#collectDaySummaries), [Итоги дней](../reports/listDaySummaries.md), [Что сделал человек за дни](../reports/listPersonReports.md), [Что сделано за дни](../reports/listReports.md), [Записи итога](../reports/listSummaryEntries.md), [Недели дела](../reports/listWeeks.md)
 
 ## Свойства
 

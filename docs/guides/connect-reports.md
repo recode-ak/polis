@@ -140,7 +140,7 @@ if (!res.ok) return res;
 | `REPORT_GOAL_ELSEWHERE` | цель стоит в другом полисе | повторить с `polisId` из отказа |
 | `PROJECT_HAS_OWN_POLIS` | это проект со своим полисом | писать в его полис, `ownPolisId`, без `goalId` |
 | `REPORT_NOTHING_CHANGED` | слова уже такие | это [«уже так»](./connect-repeat.md#таблица) |
-| `REPORT_NOT_SUMMARY`, `REPORT_NO_MINUTES`, `REPORT_OVER_DAY` | правка: `people` в отчёте об одном; `minutes` в записи самого человека; о человеке больше 1440 минут | убрать; назвать его время за день |
+| `REPORT_NOT_SUMMARY`, `REPORT_NO_MINUTES`, `REPORT_OVER_DAY` | правка: `people` в отчёте об одном; `minutes` в записи самого человека; то и другое у недели — всегда; о человеке больше 1440 минут | убрать; назвать его время за день |
 | `REPORT_NOT_FOUND`, `POLIS_NOT_FOUND`, `PROJECT_NOT_FOUND` | такого нет | чинить id |
 | `SERVICE_UNAVAILABLE` у чтения | сервис молчит или [ответ слишком велик](#прочесть) | повторить; не помогло — спросить меньше дней |
 | `INPUT_VALIDATION` | [предел](#пределы), неизвестный пояс, `to` раньше `from`, у `listReports` названы и `goalId`, и `polisId` или ни одного | чинить вызов |

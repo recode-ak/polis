@@ -1,0 +1,249 @@
+import { PersonVo } from '@polis/kernel';
+import { F } from 'dmg-core';
+import * as v from 'valibot';
+import {
+  BlockerVo,
+  DaySummaryVo,
+  GoalVo,
+  PolisVo,
+} from '../day-summary/day-summary-view';
+import { ReportEntryVo } from '../report/report-entry';
+
+const days = (from: string, to: string) => ({
+  from: v.pipe(F.day('Первый день'), v.description(from)),
+  to: v.pipe(F.day('Последний день'), v.description(to)),
+});
+
+/** Помеха недели: как у итога дня, и ещё дни. */
+const WeekBlockerVo = v.object({
+  ...BlockerVo.entries,
+  day: v.pipe(
+    F.day('Когда о помехе сказали'),
+    v.description('Когда о ней сказали в последний раз, ГГГГ-ММ-ДД'),
+  ),
+  maybeCleared: v.pipe(
+    v.optional(
+      v.object({
+        day: v.pipe(
+          F.day('Когда сняли'),
+          v.description('День, после которого помеха, возможно, снята'),
+        ),
+        entry: v.pipe(
+          v.optional(
+            v.object({
+              kind: v.pipe(
+                v.string(),
+                v.description('Род записи, как в listReports'),
+              ),
+              id: F.uuid('записи'),
+            }),
+          ),
+          v.description('По какой записи это видно; нет — так решила модель'),
+        ),
+      }),
+    ),
+    v.description(
+      'Помеха, возможно, снята: в той же теме позже записали без неё или модель решила, что её сняли. Бывает и не так: показывай целиком, с пометкой, не прячь. Нет поля — помеха живая',
+    ),
+  ),
+});
+
+const moreBlockers = v.pipe(
+  v.optional(F.int('Сколько помех не поместилось')),
+  v.description('Сколько ещё помех, и «возможно, снятых»; нет — видны все'),
+);
+
+const EDITION = {
+  text: F.string('Что сделано за неделю'),
+  at: F.timestamp('этой редакции'),
+};
+
+const WordsVo = v.object({
+  ...EDITION,
+  previous: v.pipe(
+    v.optional(v.array(v.object(EDITION))),
+    v.description(
+      'Прежние редакции от старой к новой, у присланного; нет — слова не исправляли',
+    ),
+  ),
+  blockers: v.pipe(
+    v.optional(v.array(WeekBlockerVo)),
+    v.description(
+      'Что мешает к концу недели, живые раньше «возможно, снятых», — у собранного: у цели до 20, у проекта до 5. У присланного помехи — словами, в text. Нет — не названо ничего',
+    ),
+  ),
+  moreBlockers,
+});
+
+const StandingVo = v.pipe(
+  v.optional(
+    v.object({
+      due: v.optional(F.day('Срок, ГГГГ-ММ-ДД')),
+      accepted: v.optional(F.int('Сколько принял человек')),
+      done: v.optional(
+        F.int('Сколько выполнило приложение, без приёмки; нет — ни одной'),
+      ),
+      total: v.optional(F.int('Сколько всего, без остановленных')),
+    }),
+  ),
+  v.description(
+    'Срок и счёт принятого за всё время, а не за неделю. У собранного — на миг сборки; у присланного — только срок, нынешний; об одном человеке — нет. Нет — назвать нечего',
+  ),
+);
+
+const Made = v.pipe(
+  v.string(),
+  v.description(
+    'Чем составлен: app — прислало приложение; model — пересказ модели, он бывает неточен; day — на неделе был один итог дня, он и показан; list — перечень: модель не ответила; rows — строки о проектах и целях внутри, только у компании и подразделения. Незнакомое показывай как model',
+  ),
+);
+
+/** Строка компании или подразделения: начало отчёта одного места внутри. */
+const WeekRowVo = v.object({
+  polis: v.pipe(PolisVo, v.description('О каком полисе строка; у цели — чья')),
+  goal: v.pipe(
+    v.optional(GoalVo),
+    v.description('О какой цели; нет — о самом полисе'),
+  ),
+  made: v.pipe(Made, v.description('Чем составлен отчёт этого места')),
+  brief: v.pipe(
+    F.sensitive(F.string('Начало отчёта')),
+    v.description(
+      'Начало отчёта, до 200 знаков, целыми предложениями; не поместилось — с многоточием. Весь он — в listWeeks этого полиса или цели',
+    ),
+  ),
+  blockers: v.pipe(
+    v.optional(v.array(F.sensitive(WeekBlockerVo))),
+    v.description('До пяти первых помех отчёта; нет — не названо'),
+  ),
+  moreBlockers,
+  standing: StandingVo,
+});
+
+/** Что мимо строк. */
+const OtherVo = v.object({
+  count: F.int('Сколько записей недели мимо строк'),
+  blockers: v.pipe(
+    v.optional(v.array(F.sensitive(WeekBlockerVo))),
+    v.description('До пяти помех, дословно из итогов дней; нет — не названо'),
+  ),
+  moreBlockers,
+});
+
+/** Отчёт за неделю: рассказ или, у компании и подразделения, строки. */
+export const WeekStoryVo = v.object({
+  id: v.pipe(
+    F.uuid('отчёта'),
+    v.description(
+      'У присланного — id, что дало приложение; у собранного и строк известен заранее и от исправлений не меняется',
+    ),
+  ),
+  ...days(
+    'Первый день, ГГГГ-ММ-ДД; у присланного — как назвало приложение',
+    'Последний день, включительно, ГГГГ-ММ-ДД',
+  ),
+  made: Made,
+  at: v.pipe(
+    F.timestamp('отчёта'),
+    v.description(
+      'Когда прислали или собрали; у строк — когда лёг последний из показанных отчётов, а строк нет — последняя запись из other',
+    ),
+  ),
+  app: v.pipe(
+    v.optional(F.string('Имя приложения')),
+    v.description('Какое приложение прислало; нет — собрал polis'),
+  ),
+  person: v.pipe(
+    v.optional(PersonVo),
+    v.description('О чьём труде присланный отчёт; нет — общий'),
+  ),
+  words: v.pipe(
+    v.optional(F.sensitive(WordsVo)),
+    v.description(
+      'Отчёт словами: что сделано, а не принято. Нет — приложение стёрло слова или это строки, made: rows',
+    ),
+  ),
+  standing: StandingVo,
+  rows: v.pipe(
+    v.optional(v.array(WeekRowVo)),
+    v.description(
+      'По строке на проект или цель внутри, у которых есть отчёт: сперва с живой помехой, дальше — чей срок ближе. До 30; нет — это не строки',
+    ),
+  ),
+  moreRows: v.pipe(
+    v.optional(F.int('Сколько строк не поместилось')),
+    v.description('Сколько ещё строк; нет — видны все'),
+  ),
+  other: v.pipe(
+    v.optional(OtherVo),
+    v.description(
+      'Что мимо строк: записи о самой компании, об ушедшем деле и о помеченном, чью неделю не прислали; нет — всё в строках',
+    ),
+  ),
+  missed: v.pipe(
+    v.optional(F.int('Сколько записей не вошло')),
+    v.description(
+      'Сколько записей недели стоит здесь и внутри, а в собранный отчёт не вошло; нет — отчёт прислан или это строки',
+    ),
+  ),
+});
+
+const WeekDayVo = v.object({
+  day: F.day('Какой день, ГГГГ-ММ-ДД'),
+  summaries: v.pipe(
+    v.array(DaySummaryVo),
+    v.description(
+      'Итоги дня этого места, без целей внутри: как в listDaySummaries. Обычно один; пусто — не собран или с personId',
+    ),
+  ),
+  count: v.pipe(
+    F.int('Сколько записей'),
+    v.description(
+      'Сколько записей за день здесь и внутри: сами они — entries или listReports с inside',
+    ),
+  ),
+  entries: v.pipe(
+    v.optional(v.array(ReportEntryVo)),
+    v.description('Сами записи, по порядку; нет — не просили entries'),
+  ),
+});
+
+export const WeekVo = v.object({
+  ...days(
+    'Первый день недели, ГГГГ-ММ-ДД',
+    'Последний день недели, включительно, ГГГГ-ММ-ДД',
+  ),
+  gatherAt: v.pipe(
+    v.optional(F.timestamp('сборки')),
+    v.description(
+      'Когда polis складывает отчёт за неделю; нет — неделя обработана, больше он в неё ничего не положит',
+    ),
+  ),
+  reports: v.pipe(
+    v.array(WeekStoryVo),
+    v.description(
+      'Отчёты этого места: сперва присланные, поздний раньше, затем собранный или строки. Обычно один; пусто — смотри pending. Отчётов мест внутри здесь нет: каждый — у своего',
+    ),
+  ),
+  pending: v.pipe(
+    v.optional(v.literal(true)),
+    v.description(
+      'Отчёт ещё соберут, к gatherAt или позже; поля нет, а reports пуст — отчёта не будет, если его не пришлёт приложение',
+    ),
+  ),
+  days: v.pipe(
+    v.array(WeekDayVo),
+    v.description('Дни, в которых что-то есть, от ранних к поздним'),
+  ),
+  carried: v.pipe(
+    v.optional(v.array(F.sensitive(WeekBlockerVo))),
+    v.description(
+      'Живые помехи последнего собранного отчёта: неделя прошла без дел, а они остались. У компании и подразделения — таких проектов и целей внутри. Поздние раньше, до 20; нет — не осталось или неделя не обработана',
+    ),
+  ),
+});
+
+/** Неделя в ответе. */
+export type Week = v.InferOutput<typeof WeekVo>;
+export type WeekStory = v.InferOutput<typeof WeekStoryVo>;
+export type WeekRow = v.InferOutput<typeof WeekRowVo>;

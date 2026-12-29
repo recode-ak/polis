@@ -1,4 +1,5 @@
 import {
+  type CompanyWeekAr,
   type ComposedWeek,
   type DaySummaryAr,
   NearestMark,
@@ -15,15 +16,16 @@ import {
 } from '@polis/domain/reports';
 import { err, ok, type Result, type Timestamp } from 'dmg-core';
 import type { JobReport, JobRun } from 'dmg-core/app';
+import { knownWeek } from '../company-week/known-week';
 import {
   companyEntries,
   type Neighbours,
   type Polises,
+  read,
 } from '../day-summary/company-entries';
 import type { Ask } from '../day-summary/day-entries';
 import { type Polis, recordsOf } from '../day-summary/day-places';
 import type { ReportsDeps } from '../reports.module';
-import { type CompanyWeekNow, companyWeekNow } from './company-week-now';
 import { weekIdOf } from './week-id';
 
 /** Чем собирают: прогон задания, соседи от его имени и часы. */
@@ -62,7 +64,8 @@ const unique = <T extends { readonly uuid: string }>(all: readonly T[]) => [
  * неделях её не спрашивают, и у других компаний тоже.
  */
 export class WeekGathering {
-  private isSilent = false;
+  /** Сколько вопросов подряд осталось без ответа. */
+  private unanswered = 0;
 
   constructor(private readonly run: Run) {}
 
@@ -72,13 +75,14 @@ export class WeekGathering {
    */
   async begin(companies: readonly Polis[]): Promise<JobReport> {
     const { deps, job, now } = this.run;
-    const due: CompanyWeekNow['week'][] = [];
+    const due: CompanyWeekAr[] = [];
     for (const { polisId } of companies) {
       const at = now();
-      const { week, time, isNew } = await companyWeekNow(deps, polisId, at);
-      const isDue = !week.isStarted && week.next(at, time).gatherAt <= at;
+      const { week, day } = await this.weeksOf(polisId, at);
+      const isNew = !(await deps.companyWeekRepo.findById(polisId));
+      const isDue = !week.isStarted && week.next(at, day).gatherAt <= at;
       if (!isNew && !isDue) continue;
-      week.begin(at, time);
+      week.begin(at, day);
       due.push(week);
     }
     return job.forEach(due, async (week, uow) => {
@@ -95,7 +99,7 @@ export class WeekGathering {
     for (;;) {
       if (!company) return reports;
       const { polisId } = company;
-      const { week, time } = await companyWeekNow(deps, polisId, now());
+      const { week, day: time } = await this.weeksOf(polisId, now());
       const day = await deps.companyDayRepo.findById(polisId);
       const days = week.next(now(), time);
       if (!week.isStarted || !day?.hasCollected(days.to)) return reports;
@@ -122,13 +126,18 @@ export class WeekGathering {
     const { deps, job, now } = this.run;
     return job.forEach([companyId], async (id, uow) => {
       const at = now();
-      const { week, time } = await companyWeekNow(deps, id, at);
-      if (!week.isStarted || week.next(at, time).to !== to) return ok();
+      const { week, day } = await this.weeksOf(id, at);
+      if (!week.isStarted || week.next(at, day).to !== to) return ok();
       week.finish(at);
-      week.begin(at, time);
+      week.begin(at, day);
       uow.register(week, deps.companyWeekRepo);
       return ok();
     });
+  }
+
+  /** Недели компании и час её дня, нынешние. */
+  private async weeksOf(companyId: string, at: Timestamp) {
+    return read('Неделю', await knownWeek(this.run.deps, companyId, at));
   }
 
   /** Итоги дней недели, стоявшие здесь при сборке. */
@@ -244,14 +253,21 @@ export class WeekGathering {
     return { places, week, remark };
   }
 
-  /** Промолчала обо всех — в этом прогоне больше не спрашиваем. */
+  /**
+   * Замолчала — в этом прогоне больше не спрашиваем. Один вопрос без ответа —
+   * ещё не молчание: дело может быть в нём.
+   */
+  private get isSilent(): boolean {
+    return this.unanswered > 1;
+  }
+
   private async ask(four: readonly Question[]) {
     const { model } = this.run.deps;
     const said = await Promise.all(
       four.map(({ question }) => model.askJson(WEEK_INSTRUCTIONS, question)),
     );
-    // Один вопрос без ответа — ещё не молчание: дело может быть в нём.
-    this.isSilent = said.length > 1 && said.every(({ ok }) => !ok);
+    const isAnswered = said.some(({ ok }) => ok);
+    this.unanswered = isAnswered ? 0 : this.unanswered + said.length;
     return said;
   }
 

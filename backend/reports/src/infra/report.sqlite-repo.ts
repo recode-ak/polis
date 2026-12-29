@@ -61,6 +61,16 @@ export class ReportSqliteRepo
     return this.found(`WHERE goal = ? AND ${DAYS}`, goalId, from, to);
   }
 
+  async findByGoals(
+    goalIds: readonly string[],
+    from: string,
+    to: string,
+  ): Promise<ReportAr[]> {
+    const among = 'goal IN (SELECT value FROM json_each(?))';
+    const ids = JSON.stringify(goalIds);
+    return this.found(`WHERE ${among} AND ${DAYS}`, ids, from, to);
+  }
+
   async findByPerson(
     personId: string,
     from: string,

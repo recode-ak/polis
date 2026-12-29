@@ -1,7 +1,6 @@
 import { ListPolisesUcDef, PolisErrors } from '@polis/domain/polis/contract';
 import {
-  CompanyWeekAr,
-  DEFAULT_SUMMARY_TIME,
+  type CompanyWeekAr,
   DEFAULT_WEEK_TIME,
   GetWeekTimeUcDef,
   type ReportsModuleDef,
@@ -13,6 +12,7 @@ import { type Caller, type Identified, ok } from 'dmg-core';
 import { type ParsedInputOf, type Trace, UseCaseFromDef } from 'dmg-core/app';
 import { companyOf, type Polis } from '../../day-summary/day-places';
 import type { ReportsDeps } from '../../reports.module';
+import { knownWeek } from '../known-week';
 
 type Input = ParsedInputOf<typeof GetWeekTimeUcDef>;
 type Fetched = {
@@ -49,22 +49,15 @@ export class GetWeekTimeUc extends UseCaseFromDef<
     if (!polises.ok) return polises;
     const company = companyOf(polisId, polises.value);
     if (!company) return PolisErrors.NOT_FOUND.err({ polisId });
-    const { companyDayRepo, companyWeekRepo } = this.resolve;
-    const day =
-      (await companyDayRepo.findById(company.polisId))?.named ??
-      DEFAULT_SUMMARY_TIME;
-    const known = await companyWeekRepo.findById(company.polisId);
-    const week = known
-      ? ok(known)
-      : CompanyWeekAr.create(company.polisId, this.now(), day);
-    if (!week.ok) return week;
-    const { named } = week.value;
+    const known = await knownWeek(this.resolve, company.polisId, this.now());
+    if (!known.ok) return known;
+    const { named } = known.value.week;
     const userIds = named ? [named.by] : [];
     const res = await this.call(GetUsersByIdsUcDef, { userIds }, caller, trace);
     const people = PeopleAnswer.names(res);
     if (!people.ok) return people;
     const { names } = people.value;
-    return ok({ company, week: week.value, day, names });
+    return ok({ company, ...known.value, names });
   }
 
   protected async execute(

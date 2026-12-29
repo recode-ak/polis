@@ -237,6 +237,36 @@ describe('дело закрыли или передали посреди нед�
   });
 });
 
+describe('отдел стал компанией в пятницу', () => {
+  const weeks = async () => {
+    const dept = { polisId: DEPT, name: 'Отдел', kind: 'department' };
+    stand.polises.push({ ...dept, parentId: COMPANY });
+    changePolis(SITE, { parentId: DEPT });
+    for (let day = 0; day < 7; day++) {
+      stand.work(`день ${day}`, PAY, DAWN + day * DAY + HOUR);
+    }
+    for (let day = 1; day <= 7; day++) {
+      if (day === 5) changePolis(DEPT, { kind: 'company' });
+      await run(DAWN + day * DAY);
+      await run(DAWN + day * DAY + 4 * HOUR);
+    }
+    return stand.weeksOf(PAY).map(({ from, to, days }) => ({
+      ...{ from, to, days: days.length },
+    }));
+  };
+  const whole = { from: MONDAY, to: SUNDAY, days: 7 };
+
+  it('один отчёт, из всех дней', async () => {
+    expect(await weeks()).toEqual([whole]);
+  });
+
+  it('прежняя компания свою неделю уже собрала — отчётов два', async () => {
+    stand.setWeek(5, 9, DAWN + HOUR);
+    const early = { from: MONDAY, to: '2027-01-14', days: 4 };
+    expect(await weeks()).toEqual([early, whole]);
+  });
+});
+
 describe('когда собирать неделю', () => {
   it('до своего часа — ничего; второй прогон ничего не пишет', async () => {
     twoDays(PAY);
@@ -411,6 +441,25 @@ describe('неделя, а модель молчит', () => {
     stand.answerWeek = async () => err('нет ответа');
     await run(GATHER);
     expect(asked()).toEqual(['Сайт', 'Урок']);
+  });
+
+  it('без ответа два одиночных подряд — третью компанию не спрашивали', async () => {
+    const [shop, lesson, sale] = ['shop', 'lesson', 'sale'].map(testUuid);
+    const about = { polisId: shop, name: 'Лавка', kind: 'company' };
+    stand.polises.push(about as never);
+    stand.collectedUpTo(DAWN, shop);
+    stand.deals.push(
+      { projectId: lesson, name: 'Урок', polisId: NESTED } as never,
+      { projectId: sale, name: 'Продажа', polisId: shop } as never,
+    );
+    stand.sentWeek('сами расскажем', { goalId: PAY });
+    for (const one of [PAY, lesson, sale]) twoDays(one as string);
+    await days();
+    stand.answerWeek = async () => err('нет ответа');
+    await run(GATHER);
+    expect(asked()).toEqual(['Сайт', 'Урок']);
+    await run(GATHER + 3 * HOUR);
+    expect(stand.weeksOf(sale as string)).toMatchObject([{ made: 'list' }]);
   });
 
   it('ответила не по схеме — это не молчание: остальных спрашиваем', async () => {

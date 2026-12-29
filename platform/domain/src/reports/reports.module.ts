@@ -69,6 +69,10 @@ import {
   SetReportingMarkUcDef,
 } from './reporting-mark/uc/set-reporting-mark.uc';
 import {
+  ExternalListWeeksUcDef,
+  ListWeeksUcDef,
+} from './week-report/uc/list-weeks.uc';
+import {
   ExternalRecordAppWeekUcDef,
   RecordAppWeekUcDef,
 } from './week-report/uc/record-app-week.uc';
@@ -114,6 +118,7 @@ export const ReportsModuleDef = ModuleDef.define({
     SetWeekTimeUcDef,
     GetWeekTimeUcDef,
     RecordAppWeekUcDef,
+    ListWeeksUcDef,
     // gen:defs:useCases
   ],
   reactions: [
@@ -158,6 +163,7 @@ export const ExternalReportsModuleDef = ModuleDef.define({
     ExternalSetWeekTimeUcDef,
     ExternalGetWeekTimeUcDef,
     ExternalRecordAppWeekUcDef,
+    ExternalListWeeksUcDef,
   ],
   reactions: [],
   jobs: [],
