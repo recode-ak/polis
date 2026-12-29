@@ -356,7 +356,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     return this.state.current === true;
   }
 
-  /** Кто принимает; нет — любой организатор управляющего полиса. */
+  /** Кто назван принимать; нет — кто вместо него, говорит `GoalTree`. */
   get acceptorId(): string | undefined {
     return this.state.acceptorId;
   }

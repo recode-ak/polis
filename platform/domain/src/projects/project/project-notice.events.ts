@@ -40,7 +40,9 @@ export const ProjectNoticeEvents = EventDef.define('projects.project', {
       ...about,
       acceptorId: v.pipe(
         v.optional(F.uuid('принимающего')),
-        v.description('Кто принимает теперь; нет — любой организатор'),
+        v.description(
+          'Кто принимает теперь; нет — любой организатор, а у вложенной — принимающий внешней, не назван и там — её руководитель',
+        ),
       ),
     }),
   },
