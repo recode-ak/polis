@@ -117,7 +117,7 @@ export function entryView(
   names: PeopleNames,
   places: PlaceNames,
 ): ReportEntry {
-  const edition = ({ text, people, at }: Edition) => ({
+  const edition = ({ text, people, minutes, at }: Edition) => ({
     text,
     ...(people && {
       people: people.map((line) => ({
@@ -125,6 +125,7 @@ export function entryView(
         text: line.text,
       })),
     }),
+    ...(minutes !== undefined && { minutes }),
     at,
   });
   const nameOf = (id: string) => places.get(id) ?? id;

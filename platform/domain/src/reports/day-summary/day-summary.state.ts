@@ -83,6 +83,12 @@ export const DaySummaryState = v.strictObject({
       'Срок и счёт принятого у цели и проекта на миг сборки; нет — назвать нечего',
     ),
   ),
+  minutes: v.pipe(
+    v.optional(F.int('Время людей в минутах')),
+    v.description(
+      'Время людей в минутах по общим отчётам приложений, сложенное на миг сборки. Назвали не все — сложено названное; нет — не назвал никто',
+    ),
+  ),
   made: v.pipe(
     v.picklist(['model', 'record', 'app', 'list', 'none']),
     v.description(
@@ -113,6 +119,6 @@ export type Blocker = v.InferOutput<typeof Blocker>;
 /** Итог, каким его составили: что останется, когда назовут место и день. */
 export type ComposedSummary = Pick<
   DaySummaryState,
-  'made' | 'alone' | 'entered'
+  'made' | 'alone' | 'entered' | 'minutes'
 > &
   DaySummaryState['words'];

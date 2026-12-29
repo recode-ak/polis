@@ -23,13 +23,15 @@ export const ReportArDef = AggregateDef.define({
 /** Строка общего отчёта о человеке. */
 type Line = { readonly personId: string; readonly text: string };
 
-/** Слова отчёта целиком: текст и, у общего, строки о людях. */
+/** Слова отчёта целиком: текст и, у общего, строки о людях и минуты. */
 export type ReportText = {
   readonly text: string;
   readonly people?: readonly Line[] | undefined;
+  /** Время людей, со слов приложения. */
+  readonly minutes?: number | undefined;
 };
 
-/** Новый отчёт; строки людей вместе с `personId` не пускает вход операции. */
+/** Новый отчёт; строки людей и минуты вместе с `personId` не пускает вход операции. */
 export type CreateReport = ReportText & {
   readonly uuid: string;
   readonly polisId: string;
@@ -128,7 +130,7 @@ export class ReportAr extends Aggregate<typeof ReportArDef> {
     return same ? ok() : ReportErrors.ID_TAKEN.err({ reportId: uuid });
   }
 
-  /** Слова называют целиком: не названы строки людей — их больше нет. */
+  /** Слова называют целиком: не названы строки людей или минуты — их больше нет. */
   revise(
     said: ReportText,
     at: Timestamp,
@@ -136,12 +138,16 @@ export class ReportAr extends Aggregate<typeof ReportArDef> {
     void,
     | ErrorOf<typeof ReportErrors.ERASED>
     | ErrorOf<typeof ReportErrors.NOT_SUMMARY>
+    | ErrorOf<typeof ReportErrors.NO_MINUTES>
     | ErrorOf<typeof ReportErrors.NOTHING_CHANGED>
   > {
     return this.change(at, (draft) => {
-      const { words, personId } = draft;
+      const { words, personId, by } = draft;
       if (!words) return ReportErrors.ERASED.err();
       if (personId && said.people) return ReportErrors.NOT_SUMMARY.err();
+      if ((personId || by) && said.minutes !== undefined) {
+        return ReportErrors.NO_MINUTES.err();
+      }
       if (isSameText(words, said)) return ReportErrors.NOTHING_CHANGED.err();
       const { previous = [], ...was } = words;
       draft.words = { ...editionOf(said, at), previous: [...previous, was] };
@@ -160,15 +166,18 @@ export class ReportAr extends Aggregate<typeof ReportArDef> {
   }
 }
 
-const editionOf = ({ text, people }: ReportText, at: Timestamp) => ({
+const editionOf = ({ text, people, minutes }: ReportText, at: Timestamp) => ({
   text,
   ...(people && { people: people.map((line) => ({ ...line })) }),
+  ...(minutes !== undefined && { minutes }),
   at,
 });
 
-/** Тот же текст и те же строки, в том же порядке. */
+/** Тот же текст, те же минуты и те же строки, в том же порядке. */
 const isSameText = (was: ReportText, said: ReportText): boolean =>
-  was.text === said.text && linesOf(was) === linesOf(said);
+  was.text === said.text &&
+  was.minutes === said.minutes &&
+  linesOf(was) === linesOf(said);
 
 const linesOf = ({ people }: ReportText) =>
   JSON.stringify(people?.map(({ personId, text }) => [personId, text]));

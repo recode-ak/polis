@@ -36,6 +36,19 @@ describe('ReportSqliteRepo', () => {
     );
   });
 
+  it('О103: рядом с отчётом без минут, как у v0.21.0, — с минутами: читаются оба', async () => {
+    const [bare, timed] = [create('a'), create('b', { minutes: 90 })];
+    for (const report of [bare, timed]) {
+      await new ReportSqliteRepo(file()).save(report);
+    }
+    const repo = new ReportSqliteRepo(file());
+    expect(await repo.checkRecords()).toBe(2);
+    for (const report of [bare, timed]) {
+      const stored = await repo.findById(report.uuid);
+      expect(stored?.snapshot()).toStrictEqual(report.snapshot());
+    }
+  });
+
   it('чей это труд — в своём столбце; у общего он пуст', async () => {
     const repo = new ReportSqliteRepo(file());
     const vera = testUuid('vera');

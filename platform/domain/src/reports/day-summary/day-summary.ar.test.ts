@@ -56,6 +56,14 @@ describe('DaySummaryAr', () => {
     expect(summary.pullEvents()).toEqual([]);
   });
 
+  it('минуты помнит, показывает и отдаёт уровнем выше; не назвал никто — их нет', () => {
+    const summary = created('model', { minutes: 120 });
+    expect(summary.view().minutes).toBe(120);
+    expect(summary.details().minutes).toBe(120);
+    expect(summary.composed().minutes).toBe(120);
+    expect(created('model').composed().minutes).toBeUndefined();
+  });
+
   it('составлен без модели — её имени нет', () => {
     expect(created('record').view().model).toBeUndefined();
   });

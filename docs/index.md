@@ -54,7 +54,7 @@
 - [Вести проект из приложения](./guides/connect-projects.md) — отдаёшь дело команде, называешь принимающего, закрываешь проект
 - [Задачи и «Текущие»](./guides/connect-tasks.md) — люди получают задачи; боту — [экраны](./guides/connect-screens.md), [«Записать сделанное»](./guides/connect-done.md)
 - [Задачи от имени приложения](./guides/connect-app-tasks.md) — открывает само; [сверка](./guides/connect-app-sync.md)
-- [Отчёты](./guides/connect-reports.md) — что сделано за день; [итог дня](./guides/connect-day-summary.md) — прочесть, сменить час
+- [Отчёты](./guides/connect-reports.md) — что сделано, [минуты](./guides/connect-minutes.md); [итог дня](./guides/connect-day-summary.md) — прочесть, час
 - [Повторить действие](./guides/connect-repeat.md) — ответ потерялся, отказ на повтор; [опоздавшее, перенос](./guides/connect-past.md) — записали позже
 - [Журнал выпусков](../CHANGELOG.md) — поднимаешь `open-polis` в приложении или готовишь его версию
 - [Нумерация](./guides/numbering.md) — заводишь запись реестра: серия и следующий номер

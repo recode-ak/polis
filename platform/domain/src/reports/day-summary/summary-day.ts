@@ -1,10 +1,11 @@
-import type { Result } from 'dmg-core';
+import { ok, type Result } from 'dmg-core';
 import type { NearestMark } from '../reporting-mark/nearest-mark';
 import type { ComposedSummary, PersonLine } from './day-summary.state';
 import { openBlockers, rankedBlockers } from './summary-blockers';
 import { SUMMARY_LIMITS as LIMITS } from './summary-instructions';
 import {
   type DayRecord,
+  isGeneral,
   type Place,
   type PlaceRef,
   PlaceTree,
@@ -58,7 +59,6 @@ export class SummaryDay {
       (a, b) => a.at - b.at || Number(a.id > b.id) - Number(a.id < b.id),
     );
     this.recordsAt = Map.groupBy(this.records, placeIdOf);
-    const isGeneral = ({ app, personId }: DayRecord) => app && !personId;
     this.general = Map.groupBy(this.records.filter(isGeneral), placeIdOf);
   }
 
@@ -130,7 +130,8 @@ export class SummaryDay {
       const summary = this.sent(place) ?? this.noData(place);
       return summary && { place, summary };
     }
-    const ready = this.readyIn(inside);
+    const ready = [...this.goneFrom(place), ...this.readyIn(inside)];
+    const minutes = minutesOf(ready.map(({ summary }) => summary));
 
     const own = (this.recordsAt.get(id) ?? []).filter(({ app }) => !app);
     const blockers = rankedBlockers([
@@ -151,10 +152,22 @@ export class SummaryDay {
       const made = ready[0]?.summary.made ?? 'record';
       const { text, entered } = only;
       const people = peopleAt(place, only.people);
-      const summary = { text, made, people, blockers, entered: [...entered] };
-      return { place, summary };
+      const said = { text, made, people, entered: [...entered] };
+      return { place, summary: { ...said, blockers, minutes } };
     }
-    return this.asked(place, materials, blockers);
+    return this.asked(place, materials, { blockers, minutes });
+  }
+
+  /** Рассказы приложений о целях, которых здесь больше нет. */
+  private goneFrom(place: Place): Ready[] {
+    const records = this.recordsAt.get(placeIdOf(place)) ?? [];
+    return records.flatMap(({ gone, kind, id, text, minutes }) => {
+      if (gone === undefined) return [];
+      const said = { text, made: 'app' as const, alone: true as const };
+      const entered = [{ kind, id }];
+      const summary = { ...said, people: [], blockers: [], entered, minutes };
+      return [{ name: gone, summary }];
+    });
   }
 
   /** Итоги этих мест, какими их берёт уровень выше. */
@@ -184,7 +197,8 @@ export class SummaryDay {
 
   /** Помечено, общего отчёта нет: присланное о целях и полисах внутри. */
   private sent(place: Place): ComposedSummary | undefined {
-    const ready = this.readyIn(this.below(place));
+    const below = this.readyIn(this.below(place));
+    const ready = [...this.goneFrom(place), ...below];
     const [only, ...more] = ready;
     if (!only) return undefined;
     const { text, made, entered } = only.summary;
@@ -193,6 +207,7 @@ export class SummaryDay {
         ? listOf(ready.map(materialOf))
         : { text, made, entered }),
       ...{ people: [], blockers: [] },
+      minutes: minutesOf(ready.map(({ summary }) => summary)),
     };
   }
 
@@ -206,8 +221,10 @@ export class SummaryDay {
   private asked(
     place: Place,
     materials: readonly Material[],
-    blockers: ComposedSummary['blockers'],
+    // Их считает код: ни вопрос, ни ответ модели минут не называют.
+    counted: Pick<ComposedSummary, 'blockers' | 'minutes'>,
   ): Draft {
+    const { blockers } = counted;
     const { tree, timeZone } = this;
     // И «не вошедшие» под рассказом приложения: о помехе скажут и они.
     const later = this.records.filter(
@@ -221,8 +238,11 @@ export class SummaryDay {
     const question = new SummaryQuestion(place, materials, around);
     return {
       ...{ place, question: question.text },
-      read: (said) => (said.ok ? question.read(said.value) : said),
-      listed: { ...listOf(materials), people: [], blockers },
+      read: (said) => {
+        const res = said.ok ? question.read(said.value) : said;
+        return res.ok ? ok({ ...res.value, minutes: counted.minutes }) : res;
+      },
+      listed: { ...listOf(materials), people: [], ...counted },
     };
   }
 
@@ -255,6 +275,8 @@ export class SummaryDay {
       entered: inside
         .filter(({ app }) => apps.has(app))
         .map(({ kind, id }) => ({ kind, id })),
+      // Отчёты о целях внутри не прибавляются: общий их уже покрывает.
+      minutes: minutesOf(reports),
     };
   }
 
@@ -289,6 +311,14 @@ export class SummaryDay {
       ]);
   }
 }
+
+/** Сложить названное; не назвал никто — нет и суммы, а не ноль. */
+const minutesOf = (
+  told: readonly { readonly minutes?: number | undefined }[],
+): number | undefined => {
+  const named = told.flatMap(({ minutes }) => minutes ?? []);
+  return named.length > 0 ? named.reduce((sum, one) => sum + one) : undefined;
+};
 
 /** У компании сделанное — командой, без людей. */
 const peopleAt = ({ kind }: Place, people: readonly PersonLine[]) =>

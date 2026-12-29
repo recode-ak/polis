@@ -69,6 +69,14 @@ describe('ReviseReportUc', () => {
     expect(stand.stored().words?.people).toEqual(people);
   });
 
+  it('О96: минуты в отчёте о человеке и от человека — REPORT_NO_MINUTES, не записано', async () => {
+    stand.seed({ personId: VERA });
+    expectErr(await revise(school, { minutes: 90 }), 'REPORT_NO_MINUTES');
+    stand.seed({ personId: VERA, by: VERA });
+    expectErr(await revise([as(VERA)], { minutes: 90 }), 'REPORT_NO_MINUTES');
+    stand.expectNothingWritten();
+  });
+
   it('стёрт, об одном человеке, те же слова — отказы домена, не записано', async () => {
     stand.seed({}, (it) => it.erase(T0));
     expectErr(await revise(school), 'REPORT_ERASED');
@@ -84,6 +92,8 @@ describe('ReviseReportUc', () => {
     ['пусто', { text: ' ' }],
     ['длиннее 4000', { text: 'я'.repeat(4001) }],
     ['строк ни одной', { people: [] }],
+    ['О93: ноль минут', { minutes: 0 }],
+    ['О93: больше миллиона минут', { minutes: 1_000_001 }],
   ])('%s — INPUT_VALIDATION', async (_, input) => {
     stand.seed();
     expectErr(await revise(school, input), 'INPUT_VALIDATION');

@@ -7,12 +7,19 @@ const { app: _, words, ...bare } = bySchool().snapshot();
 const app = 'open-school';
 const people = summary.people;
 const { personId: __, ...common } = bare;
+const timed = { ...words, minutes: 90 };
+const timedBefore = {
+  ...words,
+  previous: [{ text: 'Было', minutes: 90, at: T1 }],
+};
 
 describe('ReportState', () => {
   it.each<[string, object]>([
     ['приложения', { ...bare, app, words }],
     ['человека', { ...bare, by: VERA, words }],
     ['общий, со строками', { ...common, app, words: { ...words, people } }],
+    ['общий, с минутами', { ...common, app, words: timed }],
+    ['общий, с минутами прежде', { ...common, app, words: timedBefore }],
     ['стёртый', { ...bare, app, erasedAt: T1 }],
   ])('отчёт %s — читается', (_name, row) => {
     expect(v.is(ReportState, row)).toBe(true);
@@ -30,6 +37,9 @@ describe('ReportState', () => {
       'они же в прежней редакции',
       { ...bare, app, words: { ...words, previous } },
     ],
+    ['минуты в отчёте о человеке', { ...bare, app, words: timed }],
+    ['они же прежде', { ...bare, app, words: timedBefore }],
+    ['минуты от человека', { ...common, by: VERA, words: timed }],
     ['и слова, и след стёртых', { ...bare, app, words, erasedAt: T1 }],
     ['ни слов, ни следа', { ...bare, app }],
     ['незнакомое поле', { ...bare, app, words, mood: 'ok' }],

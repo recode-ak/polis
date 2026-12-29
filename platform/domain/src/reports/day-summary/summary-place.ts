@@ -27,13 +27,21 @@ export type DayRecord = EntryRef &
   PlaceRef & {
     readonly at: number;
     readonly personId?: string | undefined;
-    /** Записало приложение; без `personId` это общий отчёт — готовый итог. */
+    /** Записало приложение; без `personId` это общий отчёт, `isGeneral`. */
     readonly app?: string | undefined;
+    /** Общий отчёт о цели, которой в этом полисе больше нет: её имя. */
+    readonly gone?: string | undefined;
     readonly people?: readonly PersonLine[] | undefined;
+    /** Время людей, со слов приложения; только у общего отчёта. */
+    readonly minutes?: number | undefined;
     readonly topic?: string | undefined;
     readonly text: string;
     readonly blocker?: string | undefined;
   };
+
+/** Готовый итог места; об ушедшей цели — лишь часть дня её прежнего полиса. */
+export const isGeneral = ({ app, personId, gone }: DayRecord): boolean =>
+  app !== undefined && !personId && gone === undefined;
 
 export const placeIdOf = ({ polisId, goalId }: PlaceRef): string =>
   goalId ?? polisId;

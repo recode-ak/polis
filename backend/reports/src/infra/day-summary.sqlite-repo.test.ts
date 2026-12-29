@@ -17,7 +17,13 @@ const [POLIS, OTHER, GOAL] = [
 const dir = useTempDir('day-summary-repo-');
 const file = () => dir().file('reports.db');
 
-const create = (name: string, to = T0, goalId?: string, polisId = POLIS) =>
+const create = (
+  name: string,
+  to = T0,
+  goalId?: string,
+  polisId = POLIS,
+  minutes?: number,
+) =>
   expectOk(
     DaySummaryAr.create(
       {
@@ -36,6 +42,7 @@ const create = (name: string, to = T0, goalId?: string, polisId = POLIS) =>
             },
           ],
           entered: [{ kind: 'work', id: testUuid('work') }],
+          minutes,
         },
         model: 'm',
       },
@@ -54,6 +61,18 @@ describe('DaySummarySqliteRepo', () => {
     await expect(repo.save(create('a'))).rejects.toBeInstanceOf(
       VersionConflict,
     );
+  });
+
+  it('О103: рядом с итогом без минут, как у v0.21.0, — с минутами: читаются оба', async () => {
+    const repo = new DaySummarySqliteRepo(file());
+    await repo.save(create('a'));
+    await repo.save(create('b', T0, undefined, POLIS, 120));
+    const again = new DaySummarySqliteRepo(file());
+    expect(await again.checkRecords()).toBe(2);
+    const minutes = async (name: string) =>
+      (await again.findById(testUuid(name)))?.view().minutes;
+    expect(await minutes('a')).toBeUndefined();
+    expect(await minutes('b')).toBe(120);
   });
 
   it('О54: итоги в базе отчётов чтению отчётов не мешают', async () => {

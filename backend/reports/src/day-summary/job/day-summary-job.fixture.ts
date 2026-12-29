@@ -12,6 +12,7 @@ import {
   CollectDaySummariesJobDef,
   CompanyDayAr,
   CompanyDayNoticeEvents,
+  type CreateReport,
   DEFAULT_SUMMARY_TIME,
   type ListDaySummariesUcDef,
   ReportAr,
@@ -249,7 +250,9 @@ export class DaySummaryJobStand {
     name: string,
     day: string,
     at: number,
-    more: { goalId?: string; personId?: string; polisId?: string } = {},
+    more: Partial<
+      Pick<CreateReport, 'goalId' | 'personId' | 'polisId' | 'minutes'>
+    > = {},
   ): void {
     const input = {
       ...{ uuid: testUuid(name), polisId: SITE, day, text: name, ...more },
