@@ -3,22 +3,17 @@ import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
 import { Acceptors, Company } from './company';
 import type { ProjectAr } from './project.ar';
 import {
-  accept,
-  allAccepted,
   create,
   expectUntouched,
   LEADER,
   lastRecord,
   OLEG,
   POLIS,
-  stageInput,
   T1,
   T2,
-  T3,
   T4,
   TEAM,
   VERA,
-  withFirst,
 } from './project.ar.fixture';
 
 // Цели дают свой полис: дальше это проект, а прошлое при ней.
@@ -65,10 +60,9 @@ describe('ProjectAr.giveOwnPolis', () => {
 
   it('остальное то же: id, план, приёмка, сроки, счёт, имена, даты', () => {
     const said = { customer: 'Клиника', due: '2027-06-01' };
-    const project = withFirst('accepted', said);
+    const project = create(said);
     const renamed = { name: 'polis', result: 'Работает', due: '2027-07-01' };
     expectOk(project.changeDetails({ ...renamed, reason }, LEADER, T1));
-    expectOk(project.removeStage({ stage: 2, reason }, VERA, T3));
     const before = project.snapshot();
     expect(before).toMatchObject({
       ...{ formerNames: ['open-polis'], dueMoves: 1, resultChangedAt: T1 },
@@ -94,9 +88,7 @@ describe('ProjectAr.giveOwnPolis', () => {
     const project = create();
     expectOk(give(project));
 
-    expectOk(project.addStage(stageInput('Показ'), OLEG, T4));
-    accept(project, 1, { at: T4 });
-    expectOk(project.complete(LEADER, T4));
+    expectOk(project.complete(LEADER, T4, 'Сдано'));
 
     expect(project.isOpen).toBe(false);
     expect(project.ownPolisId).toBe(TEAM);
@@ -134,8 +126,8 @@ describe('ProjectAr.giveOwnPolis', () => {
   });
 
   it('закрытая цель — отказ, записи нет', () => {
-    const completed = allAccepted();
-    expectOk(completed.complete(LEADER, T4));
+    const completed = create();
+    expectOk(completed.complete(LEADER, T4, 'Сдано'));
     const cancelled = create();
     expectOk(cancelled.cancel(reason, LEADER, T2));
 

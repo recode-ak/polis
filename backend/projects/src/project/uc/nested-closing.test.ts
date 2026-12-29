@@ -237,9 +237,7 @@ it('PROJECT_HAS_GOALS раньше «не член» и «имя занято»:
 });
 
 describe('действия только верхней — PROJECT_INSIDE_GOAL', () => {
-  const stage = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
   it.each([
-    ['addStage', stage],
     ['moveProject', { current: true }],
     ['giveOwnPolis', { ownPolisId: TEAM, reason }],
     ['changeProject', { customer: 'Клиника' }],
@@ -256,7 +254,7 @@ describe('действия только верхней — PROJECT_INSIDE_GOAL',
 });
 
 describe('В17: свой полис цели с вложенными', () => {
-  it('открытая внутри — PROJECT_INSIDE_OPEN; закрытые — можно, и стадию затем тоже', async () => {
+  it('открытая внутри — PROJECT_INSIDE_OPEN; закрытые — можно', async () => {
     stand.team(MARAT, 'project', POLIS, { organizers: [MARAT] });
     stand.seedGoals();
     const give = () => act('giveOwnPolis', { ownPolisId: TEAM, reason });
@@ -264,8 +262,6 @@ describe('В17: свой полис цели с вложенными', () => {
     stand.expectNothingWritten();
     settle();
     expectOk(await give());
-    const stage = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
-    expectOk(await act('addStage', stage));
   });
 });
 
@@ -415,7 +411,7 @@ describe('В13: задача в сданную', () => {
 describe('В28: открытая вложенная в закрытой внешней', () => {
   it('проект со своим полисом не закрыть; саму её ведут и закрывают', async () => {
     stand.team(MARAT, 'project', POLIS, { organizers: [MARAT] });
-    stand.seed('accepted', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     const at = { polisId: TEAM, managerId: OLEG };
     const outer = testUuid('shut-outer');
     const [left, right] = [testUuid('left'), testUuid('right')];
@@ -435,7 +431,8 @@ describe('В28: открытая вложенная в закрытой внеш
       name: 'П',
       inside: { goal, order: 2 },
     });
-    const close = () => act('completeProject', { projectId: PROJECT });
+    const close = () =>
+      act('completeProject', { projectId: PROJECT, words: 'Сдано' });
     const { payload } = expectErr(await close(), 'PROJECT_INSIDE_OPEN');
     expect(payload).toMatchObject({
       projects: [

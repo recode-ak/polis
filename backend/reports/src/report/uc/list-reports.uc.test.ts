@@ -259,7 +259,7 @@ describe('ListReportsUc: порядок и место', () => {
   it('имя переданной цели есть, и когда задач в ней нет; спрошено одним вопросом', async () => {
     stand.goal = { polisId: NEXT_POLIS };
     const other = { projectId: testUuid('other'), name: 'Сайт' };
-    stand.deals.push({ ...other, polisId: NEXT_POLIS, stages: [] });
+    stand.deals.push({ ...other, polisId: NEXT_POLIS });
     stand.seed({ goalId: GOAL });
     stand.seed({ uuid: testUuid('two'), goalId: other.projectId, at: T1 });
     expect(await read()).toMatchObject([
@@ -303,23 +303,20 @@ describe('ListReportsUc: порядок и место', () => {
 });
 
 describe('ListReportsUc: запись «Труда»', () => {
-  const stage = { stage: 2, name: 'Вёрстка' };
-
-  it('кто работал, дело, стадия, тема, помеха и слова; by, app и task нет', async () => {
-    stand.stages = [{ stage: 1, name: 'Замысел' }, stage];
+  it('кто работал, дело, тема, помеха и слова; by, app и task нет', async () => {
     const text = { topic: 'Макет', phrase: 'Готов', blocker: 'Нет ключа' };
-    stand.work(T0, { stage: 2, recordedAt: T1, text });
+    stand.work(T0, { recordedAt: T1, text });
     const entry = {
       ...{ kind: 'work', id: WORK, day: '2027-01-11', at: T0 },
       ...{ person: vera, polis, goal },
-      work: { recordedAt: T1, topic: 'Макет', blocker: 'Нет ключа', stage },
+      work: { recordedAt: T1, topic: 'Макет', blocker: 'Нет ключа' },
       words: { text: 'Готов', at: T1 },
     };
     expect(await read()).toEqual([entry]);
     expect(await read({ goalId: GOAL })).toEqual([entry]);
   });
 
-  it('помехи и стадии не было — полей нет', async () => {
+  it('помехи не было — поля нет', async () => {
     stand.work(T0);
     const [entry] = await read();
     const recordedAt = T0 + 60_000;
@@ -341,16 +338,15 @@ describe('ListReportsUc: запись «Труда»', () => {
     },
   );
 
-  it('О20: скрытая — без слов, темы и помехи; есть erasedAt, recordedAt и стадия', async () => {
-    stand.stages = [stage];
+  it('О20: скрытая — без слов, темы и помехи; есть erasedAt и recordedAt', async () => {
     stand.work(T0, {
-      ...{ stage: 2, recordedAt: T1, text: undefined, hiddenAt: T1 + 5 },
+      ...{ recordedAt: T1, text: undefined, hiddenAt: T1 + 5 },
     });
     expect(await read()).toEqual([
       {
         ...{ kind: 'work', id: WORK, day: '2027-01-11', at: T0 },
         ...{ person: vera, polis, goal, erasedAt: T1 + 5 },
-        work: { recordedAt: T1, stage },
+        work: { recordedAt: T1 },
       } as never,
     ]);
   });
@@ -391,17 +387,15 @@ describe('ListReportsUc: запись «Труда»', () => {
     ]);
   });
 
-  it('О23, О28: работа всех дел полиса, каждая при своём деле и своей стадии', async () => {
+  it('О23, О28: работа всех дел полиса, каждая при своём деле', async () => {
     const past = { projectId: testUuid('past'), name: 'Диплом прежде' };
-    const planned = { stage: 2, name: 'Прежняя' };
-    stand.stages = [stage];
-    stand.deals.push({ ...past, polisId: POLIS, stages: [planned] });
-    stand.work(T0, { stage: 2 });
+    stand.deals.push({ ...past, polisId: POLIS });
+    stand.work(T0);
     const { projectId } = past;
-    stand.work(T1, { workId: testUuid('old'), projectId, stage: 2 });
+    stand.work(T1, { workId: testUuid('old'), projectId });
     expect(await read()).toMatchObject([
-      { id: WORK, goal, work: { stage } },
-      { id: testUuid('old'), goal: past, work: { stage: planned } },
+      { id: WORK, goal },
+      { id: testUuid('old'), goal: past },
     ]);
   });
 

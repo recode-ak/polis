@@ -41,35 +41,23 @@ const act = (uc: string, input: object, app?: string) =>
     fromApp(app),
   );
 
-type Before = NonNullable<Parameters<ProjectUcStand['seed']>[0]>;
 const words = 'да';
-const submission = { stage: 1, ready: 'Готово', where: 'docs' };
-const STEPS: readonly (readonly [string, Before, object, object])[] = [
-  ['submitStage', 'started', submission, { kind: 'stageAwaits', stage: 1 }],
+const submission = { ready: 'Готово', where: 'docs' };
+const STEPS: readonly (readonly [string, object, object])[] = [
   [
-    ...(['returnStage', 'submitted'] as const),
-    { stage: 1, words, basis: 'own' },
-    { kind: 'stageBack', stage: 1 },
-  ],
-  [
-    ...(['acceptStage', 'submitted'] as const),
-    { stage: 1, words, basis: 'own' },
-    { kind: 'stagePassed', stage: 1 },
-  ],
-  [
-    ...(['completeProject', 'accepted', {}] as const),
+    ...(['completeProject', { words }] as const),
     { kind: 'closed', outcome: 'completed' },
   ],
   [
-    ...(['stopProject', 'next', { reason }] as const),
+    ...(['stopProject', { reason }] as const),
     { kind: 'closed', outcome: 'stopped' },
   ],
   [
-    ...(['cancelProject', 'next', { reason }] as const),
+    ...(['cancelProject', { reason }] as const),
     { kind: 'closed', outcome: 'cancelled' },
   ],
   [
-    ...(['assignAcceptor', 'next', { acceptorId: MARAT, reason }] as const),
+    ...(['assignAcceptor', { acceptorId: MARAT, reason }] as const),
     { kind: 'acceptorChanged', acceptorId: MARAT },
   ],
 ];
@@ -77,15 +65,15 @@ const STEPS: readonly (readonly [string, Before, object, object])[] = [
 describe('вести о деле', () => {
   it.each(STEPS)(
     '%s: у цели — хозяину её полиса, у проекта — хозяину его своего',
-    async (uc, before, input, more) => {
+    async (uc, input, more) => {
       const about = { projectId: PROJECT };
-      stand.seed(before);
+      stand.seed();
       expectOk(await act(uc, input, HOME));
       expect(stand.told()).toEqual([
         { ...about, app: HOME, polisId: POLIS, ...more },
       ]);
 
-      stand.seed(before, { ownPolisId: TEAM });
+      stand.seed({ ownPolisId: TEAM });
       expectOk(await act(uc, input, TEAM_APP));
       expect(stand.told()).toEqual([
         { ...about, app: TEAM_APP, polisId: TEAM, ...more },
@@ -95,15 +83,15 @@ describe('вести о деле', () => {
 
   it.each(STEPS)(
     '%s: хозяин не назван — вести нет; отказ — тоже',
-    async (uc, before, input) => {
+    async (uc, input) => {
       stand.owners = {};
-      stand.seed(before);
+      stand.seed();
       expectOk(await act(uc, input));
       expect(stand.recorded()).toHaveLength(1);
       expect(stand.told()).toEqual([]);
 
       stand.owners = { [POLIS]: HOME };
-      stand.seed(before);
+      stand.seed();
       expectErr(await act(uc, input, 'other-app'), 'POLIS_OWNER_APP_OTHER');
       expect(stand.told()).toEqual([]);
     },
@@ -112,9 +100,9 @@ describe('вести о деле', () => {
   it.each(['completeProject', 'stopProject', 'cancelProject'])(
     '%s с днём события — перенос прошлого: вести нет',
     async (uc) => {
-      stand.seed('accepted');
+      stand.seed();
       const happened = { day: '2025-05-14', imported: true };
-      const why = uc === 'completeProject' ? {} : { reason };
+      const why = uc === 'completeProject' ? { words } : { reason };
       expectOk(await act(uc, { ...why, happened }, HOME));
       expect(stand.recorded()).toHaveLength(1);
       expect(stand.told()).toEqual([]);
@@ -122,7 +110,7 @@ describe('вести о деле', () => {
   );
 
   it('changePolisKind: дело закрыто — весть хозяину самого полиса', async () => {
-    stand.seed('next', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     const input = { polisId: TEAM, kind: 'department', basis: reason };
     const res = await createProjectsModule(stand.deps).dispatch(
       { uc: 'changePolisKind', input } as never,
@@ -168,11 +156,10 @@ describe('вести о вложенной', () => {
     async (uc, id, input, more) => {
       stand.members(LEADER, VERA, OLEG, MARAT);
       stand.seedGoals();
-      const { stage: _, ...said } = { stage: 1, ...input };
       // Останавливает организатор, остальное — руководитель внешней.
       const by =
-        more.kind === 'nestedClosed' && 'reason' in said ? MARAT : VERA;
-      expectOk(await send(uc, { projectId: id, ...said }, by));
+        more.kind === 'nestedClosed' && 'reason' in input ? MARAT : VERA;
+      expectOk(await send(uc, { projectId: id, ...input }, by));
       expect(stand.told()).toEqual([
         { app: HOME, projectId: id, polisId: POLIS, goalId: OUTER, ...more },
       ]);

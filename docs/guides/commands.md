@@ -35,8 +35,8 @@ $P call history.getHistory --input '{"objectId":"<polisId>"}'   # и компа�
 Хозяин, `ownerApp`, назван — менять полис может только это приложение; команде можно всегда. Без него не назвать день события, `happened`: `POLIS_OWNER_APP_ABSENT` ([когда он нужен](./connect-past.md)). Люди и голос: второй человек — ещё одна запись в `users.json`, `V` — его uuid. Голос снимает `revokeVoice`, исключает `excludeMember` — вход тот же, что у `grantVoice`:
 
 ```bash
-$P call polis.acceptMember --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"voice\":false,\"basis\":\"ведёт стадию 2\"}"
-$P call polis.grantVoice --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"стадия 2 принята\"}"
+$P call polis.acceptMember --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"voice\":false,\"basis\":\"ведёт сайт\"}"
+$P call polis.grantVoice --user $U --input "{\"polisId\":\"<polisId>\",\"personId\":\"$V\",\"basis\":\"сайт приняли\"}"
 ```
 
 Руководителя и организаторов, `organizerIds`, называют при заведении: заводящий сам собой в полис не входит. Организаторы ведут компанию наравне с руководителем, его и меняют — на другого из них; голос у них всегда: снять — сначала `removeOrganizer`. Причина смены — текст в несколько строк. Выходит из компании человек сам, от своего имени; руководитель — сначала передав руководство. Участник — не член: вступает сам, пока набор открыт, или его добавляет организатор, `addParticipant`; уходит сам, `leaveParticipation`. Организатор полиса уровнем выше входит организатором сам, `enterPolis`, с причиной, `basis`:
@@ -63,17 +63,13 @@ $P call history.getHistory --input "{\"objectId\":\"<polisId>\",\"personId\":\"$
 ```bash
 $P call polis.renamePolis --user $U --input '{"polisId":"<polisId>","name":"u7"}'
 $P call polis.describePolis --user $U --input '{"polisId":"<polisId>","description":"Живём как полис"}'
-$P call polis.correctBasis --user $U --input '{"polisId":"<polisId>","record":3,"basis":"ведёт стадию 2 и дизайн"}'
+$P call polis.correctBasis --user $U --input '{"polisId":"<polisId>","record":3,"basis":"ведёт сайт и дизайн"}'
 ```
 
-Проекты: руководит любой член компании — `managerId`; имя, результат, заказчика и срок своего проекта меняет и он, `changeProject`; заказчика и срока может не быть. Другому полису цель передаёт организатор обоих, руководитель её там уже член. Проект со своим полисом — `ownPolisId` вместо `managerId`: id полиса вида `project` из `foundPolis`, прямо внутри того же `polisId`; руководят им уже оттуда. Выросла цель — `giveOwnPolis` с `ownPolisId` и `reason`: то же дело, руководят им уже из нового полиса. Свой id новому делу и полису — `projectId`, `polisId`, повтор ответит «уже есть». Стадию называют номером из ответа `addStage`, запись истории — её `no`. Как приняли или вернули, говорит организатор управляющего полиса, `basis`: `customer` — со слов заказчика, чьих — `saidBy`; `own` — проверили сами. Назван принимающий, `assignAcceptor`, — решает только он, с `own`; снять — `null`. Закрывают дело `completeProject`, без стадий — с `words`, что приняли, `stopProject` и `cancelProject` — с `reason`; у проекта закрывается и его полис, если внутри всё закрыто, а члены переходят в родителя — `moved`. Проект стал постоянным или вырос в юрлицо — `projects.changePolisKind` с `polisId`, `kind` (`department`, `company`) и `basis`: полис и люди те же, дело закрывается; нужен организатор полиса и родителя. Подразделение взялось за одно дело с концом — `kind: project` и ещё `result`: у родителя новое дело. Из компании обратно нельзя:
+Проекты: руководит любой член компании — `managerId`; имя, результат, заказчика и срок своего проекта меняет и он, `changeProject`; заказчика и срока может не быть. Другому полису цель передаёт организатор обоих, руководитель её там уже член. Проект со своим полисом — `ownPolisId` вместо `managerId`: id полиса вида `project` из `foundPolis`, прямо внутри того же `polisId`; руководят им уже оттуда. Выросла цель — `giveOwnPolis` с `ownPolisId` и `reason`: то же дело, руководят им уже из нового полиса. Свой id новому делу и полису — `projectId`, `polisId`, повтор ответит «уже есть». Запись истории называют её `no`. Как приняли или вернули вложенную цель, говорит тот, кто решает, `basis`: `customer` — со слов заказчика, чьих — `saidBy`; `own` — проверили сами. Назван принимающий, `assignAcceptor`, — решает только он, с `own`; снять — `null`. Закрывают дело `completeProject`, внутри ничего не сделано — с `words`, что приняли, `stopProject` и `cancelProject` — с `reason`; у проекта закрывается и его полис, если внутри всё закрыто, а члены переходят в родителя — `moved`. Проект стал постоянным или вырос в юрлицо — `projects.changePolisKind` с `polisId`, `kind` (`department`, `company`) и `basis`: полис и люди те же, дело закрывается; нужен организатор полиса и родителя. Подразделение взялось за одно дело с концом — `kind: project` и ещё `result`: у родителя новое дело. Из компании обратно нельзя:
 
 ```bash
 $P call projects.createProject --user $U --input "{\"polisId\":\"<polisId>\",\"name\":\"open-polis\",\"result\":\"Компания живёт по принципам полиса\",\"managerId\":\"$U\",\"customer\":\"частная клиника\",\"due\":\"2027-06-01\"}"   # ответ — projectId
-$P call projects.addStage --user $U --input '{"projectId":"<projectId>","name":"Замысел","result":"Описано, что строим","check":"Прочитать описание"}'
-$P call projects.startStage --user $U --input '{"projectId":"<projectId>","stage":1}'
-$P call projects.submitStage --user $U --input '{"projectId":"<projectId>","stage":1,"ready":"Описание готово","where":"docs/index.md"}'
-$P call projects.acceptStage --user $U --input '{"projectId":"<projectId>","stage":1,"basis":"customer","saidBy":"Гульнара","words":"посмотрела, всё понятно"}'
 $P call projects.assignAcceptor --user $U --input "{\"projectId\":\"<projectId>\",\"acceptorId\":\"$U\",\"reason\":\"дальше смотрит один\"}"   # организатор или участник
 $P call projects.getProject --input '{"projectId":"<projectId>"}'
 $P call projects.createTask --user $U --input "{\"polisId\":\"<polisId>\",\"text\":\"Отогнать авто\",\"assigneeId\":\"$U\"}"   # в «Текущие», в цель — goalId; ответ — taskId
@@ -85,7 +81,7 @@ $P call projects.listProjects --input '{"polisId":"<polisId>"}'
 $P call history.getHistory --input '{"objectId":"<projectId>"}'
 ```
 
-Цель раскладывают на вложенные: у каждой свой срок, руководитель и приёмка, внутри — такие же. `goalId` — внешняя, в ней не должно быть стадий; `managerId` не назван — ведёт руководитель внешней. Принимает и возвращает названный принимающий её или прямой внешней, нет — руководитель внешней: кто именно — `acceptors` в `listNestedGoals`, там же id. Возвращённую сдают снова тем же `submitGoal`; руководителя, срок и «как проверить» правят прежние `assignManager` и `changeProject`:
+Цель раскладывают на вложенные: у каждой свой срок, руководитель и приёмка, внутри — такие же. `goalId` — внешняя; `managerId` не назван — ведёт руководитель внешней. Принимает и возвращает названный принимающий её или прямой внешней, нет — руководитель внешней: кто именно — `acceptors` в `listNestedGoals`, там же id. Возвращённую сдают снова тем же `submitGoal`; руководителя, срок и «как проверить» правят прежние `assignManager` и `changeProject`:
 
 ```bash
 $P call projects.addGoal --user $U --input '{"goalId":"<id внешней>","name":"Меню","result":"Блюда с ценами на сайте","check":"Открыть с телефона","due":"2027-03-01"}'   # ответ — projectId вложенной; перед соседней — "before":"<её id>"

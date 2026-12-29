@@ -43,13 +43,10 @@ const outerId = undefined;
 
 describe('ProjectRules.nameFree', () => {
   const portal = project('Портал');
-  const stage = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
-  expectOk(portal.addStage(stage, VERA, 1));
   const others = [project('open-polis'), portal];
 
-  it('имени нет ни у кого; имя чужой стадии — не занято', () => {
+  it('имени нет ни у кого', () => {
     expectOk(nameFree.check({ outerId, name: 'open-school', others }));
-    expectOk(nameFree.check({ outerId, name: 'Замысел', others }));
     expectOk(nameFree.check({ outerId, name: 'Портал', others: [] }));
     expectOk(nameFree.check({ outerId, name: undefined, others }));
   });

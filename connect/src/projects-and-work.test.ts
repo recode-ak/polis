@@ -35,14 +35,6 @@ const site = project({
   name: 'Сайт',
   result: 'Заказы приходят с сайта',
   manager: BORIS,
-  stages: [
-    {
-      name: 'Форма заказа',
-      result: 'Заказ приходит письмом',
-      check: 'Отправить пробный',
-      state: 'started',
-    },
-  ],
   work: [
     {
       workId: FORM,
@@ -51,7 +43,6 @@ const site = project({
       minutes: 40,
       topic: 'Форма заказа',
       phrase: 'Форма отправляет заказ',
-      stage: 1,
     },
     {
       workId: PAY,
@@ -67,7 +58,6 @@ const site = project({
 const source = { companies, projects: [site] };
 
 const boris = { personId: BORIS, name: 'Борис' };
-const stageOne = { stage: 1, name: 'Форма заказа' };
 
 describe('open-polis/projects, /labor, /reports и /history — договоры', () => {
   it.each([
@@ -141,20 +131,15 @@ describe('projects({ companies, projects }) — в памяти', () => {
       managerLeft: false,
       state: 'open',
       since: TEST_NOW,
-      stages: [{ stage: 1, state: 'started' }],
     });
     expect(listed).toMatchObject({ projectId: SITE, manager: boris });
     expect(others).toEqual([]);
-    expect(records.map(({ kind }) => kind)).toEqual([
-      'created',
-      'stageAdded',
-      'stageStarted',
-    ]);
+    expect(records.map(({ kind }) => kind)).toEqual(['created']);
     expect(app.logs).toEqual([]);
     expect(app.operations).toEqual([]);
   });
 
-  it('сводка: темы с затором и стадией, время человека и агентов', async () => {
+  it('сводка: темы с затором, время человека и агентов', async () => {
     const app = consumer(source);
 
     const summary = expectOk(await app.projectWork(SITE));
@@ -172,7 +157,7 @@ describe('projects({ companies, projects }) — в памяти', () => {
         blocker: 'Нет договора с банком',
         works: [{ workId: PAY }],
       },
-      { topic: 'Форма заказа', works: [{ workId: FORM, stage: stageOne }] },
+      { topic: 'Форма заказа', works: [{ workId: FORM }] },
     ]);
     app.setNow(TEST_NOW - HOUR + 20 * MINUTE);
     expect(expectOk(await app.projectWork(SITE)).running).toBe(true);
@@ -191,7 +176,6 @@ describe('projects({ companies, projects }) — в памяти', () => {
     expect(one).toMatchObject({
       project: { projectId: SITE, name: 'Сайт' },
       person: boris,
-      stage: stageOne,
       time: { human: 15 * MINUTE, agents: 25 * MINUTE },
       text: { phrase: 'Форма отправляет заказ' },
     });
@@ -229,22 +213,10 @@ describe('projects({ companies, projects }) — в памяти', () => {
     expect(() => consumer({ companies, projects: [stranger] })).toThrow(
       'open-polis: негодный пример проекта «Сайт»: manager',
     );
-    // Стадия в плане одна: второй нет.
     const [first] = site.work ?? [];
-    const work = [{ ...first, stage: 2 }] as typeof site.work;
+    const work = [{ ...first, person: testUuid(9) }] as typeof site.work;
     expect(() =>
       consumer({ companies, projects: [{ ...site, work }] }),
-    ).toThrow('open-polis: негодный пример записи «Сайт»: stage — такой');
+    ).toThrow('open-polis: негодный пример записи «Сайт»: person');
   });
-
-  it.each(['next' as const, undefined])(
-    'запись по стадии, которую не начинали (state: %p), — отказ сборки',
-    (state) => {
-      const [first] = site.stages ?? [];
-      const stages = [{ ...first, state }] as typeof site.stages;
-      expect(() =>
-        consumer({ companies, projects: [{ ...site, stages }] }),
-      ).toThrow('open-polis: негодный пример записи «Сайт»: stage — эту');
-    },
-  );
 });

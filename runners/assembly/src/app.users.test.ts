@@ -11,7 +11,7 @@ import {
   RegisterPolisUcDef,
 } from '@polis/domain/polis/contract';
 import {
-  AddStageUcDef,
+  ChangeProjectUcDef,
   CreateProjectUcDef,
   GetProjectUcDef,
   ListProjectsUcDef,
@@ -126,9 +126,8 @@ async function live() {
   });
   const started = expectOk(await act(app, ProjectsModuleDef, create));
   const { projectId } = started as { projectId: string };
-  const stage = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
-  const add = AddStageUcDef.command({ projectId, ...stage });
-  expectOk(await act(app, ProjectsModuleDef, add, VERA));
+  const change = ChangeProjectUcDef.command({ projectId, due: '2027-06-01' });
+  expectOk(await act(app, ProjectsModuleDef, change, VERA));
   return { polisId, projectId };
 }
 

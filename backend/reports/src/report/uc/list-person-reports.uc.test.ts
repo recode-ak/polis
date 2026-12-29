@@ -68,8 +68,7 @@ const DAY = 86_400_000;
 const down = () => CoreErrors.SERVICE_UNAVAILABLE.err({ service: 'сосед' });
 
 /** Дело второго полиса. */
-const addSite = () =>
-  stand.deals.push({ ...site, polisId: NEXT_POLIS, stages: [] });
+const addSite = () => stand.deals.push({ ...site, polisId: NEXT_POLIS });
 
 describe('ListPersonReportsUc: что входит', () => {
   it('О24: его отчёты, поручения и работа из двух полисов — по дням; чужого нет', async () => {
@@ -113,12 +112,11 @@ describe('ListPersonReportsUc: что входит', () => {
     expect(await ids({ personId: GULNARA })).toHaveLength(4);
   });
 
-  it('запись — та же, что в listReports: стадия, слова, скрытая и стёртая', async () => {
-    stand.stages = [{ stage: 2, name: 'Вёрстка' }];
+  it('запись — та же, что в listReports: слова, скрытая и стёртая', async () => {
     const text = { topic: 'Макет', phrase: 'Готов', blocker: 'Нет ключа' };
-    stand.work(T0, { stage: 2, text });
+    stand.work(T0, { text });
     const hidden = { workId: testUuid('hidden'), text: undefined };
-    stand.work(T1, { ...hidden, stage: 2, hiddenAt: T1 + 5 });
+    stand.work(T1, { ...hidden, hiddenAt: T1 + 5 });
     stand.done(T1, { goal, closed: { by: LEADER } });
     stand.seed({ personId: VERA }, (report) => report.erase(T1));
     const res = await new ListReportsUc(stand.deps, stand.module).handle(

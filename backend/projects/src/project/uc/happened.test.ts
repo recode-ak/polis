@@ -40,7 +40,7 @@ beforeEach(() => {
   stand.team(VERA, 'project', POLIS, { organizers: [VERA, MARAT] });
   stand.participants({});
   stand.owners = { [POLIS]: OWNER, [TEAM]: OWNER };
-  stand.seed('accepted');
+  stand.seed();
 });
 
 const act = (uc: string, input: object, app?: string, by = MARAT) =>
@@ -55,7 +55,7 @@ describe('день события у проекта', () => {
     '%s: хозяин и команда — можно, день в записи',
     async (uc, input) => {
       for (const app of [OWNER, 'cli']) {
-        stand.seed('accepted');
+        stand.seed();
         const name = `Сайт ${app}`;
         const said = uc === 'createProject' ? { ...input, name } : input;
         expectOk(await act(uc, { ...said, happened }, app));
@@ -93,7 +93,7 @@ describe('день события у проекта', () => {
   it.each(CLOSING)(
     '%s: своему полису — тот же день, что у дела',
     async (uc) => {
-      stand.seed('accepted', { ownPolisId: TEAM });
+      stand.seed({ ownPolisId: TEAM });
       expectOk(await act(uc, { ...DATED[uc], happened }, OWNER));
       const calls = stand.polis.received
         .filter(({ def }) => def === ClosePolisUcDef)

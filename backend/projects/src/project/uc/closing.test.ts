@@ -20,8 +20,9 @@ import {
 // не говорят. Что делает сам полис — в тестах «Полиса».
 
 const reason = 'Передумали';
+const words = 'Сдано';
 const WAYS = [
-  ['completeProject', {}, 'Проект «open-polis» выполнен'],
+  ['completeProject', { words }, 'Проект «open-polis» выполнен'],
   ['stopProject', { reason }, 'Проект «open-polis» остановлен'],
   ['cancelProject', { reason }, 'Проект «open-polis» отменён'],
 ] as const;
@@ -46,7 +47,7 @@ const closings = () =>
 
 describe.each(WAYS)('%s', (uc, input, basis) => {
   it('проект: свой полис закрыт от имени человека, основание — чем кончилось; в ответе — кто перешёл', async () => {
-    stand.seed('accepted', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
 
     expect(expectOk(await act(uc, input))).toEqual({ moved });
 
@@ -59,7 +60,7 @@ describe.each(WAYS)('%s', (uc, input, basis) => {
   });
 
   it('цель: полиса не касается, ответ пуст', async () => {
-    stand.seed('accepted');
+    stand.seed();
     stand.seedOther({ name: 'Соседняя' });
 
     expect(expectOk(await act(uc, input, LEADER))).toEqual({});
@@ -68,7 +69,7 @@ describe.each(WAYS)('%s', (uc, input, basis) => {
   });
 
   it('«Полис» не закрылся — дело открыто, записи нет', async () => {
-    stand.seed('accepted', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     stand.polis.answer(ClosePolisUcDef, () =>
       PolisErrors.NOT_FOUND.err({ polisId: TEAM }),
     );
@@ -77,7 +78,7 @@ describe.each(WAYS)('%s', (uc, input, basis) => {
   });
 
   it('право, повтор — отказ раньше полиса', async () => {
-    stand.seed('accepted', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     expectErr(await act(uc, input, LEADER), 'ACCESS_DENIED');
     stand.given((p) => p.stop('так', VERA, T0));
     expectErr(await act(uc, input), 'PROJECT_CLOSED');
@@ -86,7 +87,7 @@ describe.each(WAYS)('%s', (uc, input, basis) => {
   });
 
   it('полис сменил вид, внутри открытая цель — дело закрыто, а не «внутри открыто»', async () => {
-    stand.seed('accepted', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     stand.given((p) => p.become('department', 'так', VERA, T0));
     stand.seedOther({ polisId: TEAM });
     const { payload } = expectErr(await act(uc, input), 'PROJECT_CLOSED');
@@ -96,7 +97,7 @@ describe.each(WAYS)('%s', (uc, input, basis) => {
   });
 
   it('внутри открыто — отказ с перечнем: дела, и полис без дела; закрытое не мешает', async () => {
-    stand.seed('accepted', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     const [goal, deal] = [testUuid('goal'), testUuid('deal')];
     const [shop, bare] = [testUuid('shop'), testUuid('bare')];
     const [done, shut] = [testUuid('done'), testUuid('shut')];
@@ -131,20 +132,20 @@ describe.each(WAYS)('%s', (uc, input, basis) => {
 });
 
 describe('закрыть нельзя — полис не тронут', () => {
-  it('стадии не приняты', async () => {
-    stand.seed('submitted', { ownPolisId: TEAM });
+  it('не сказано, что приняли', async () => {
+    stand.seed({ ownPolisId: TEAM });
     expectErr(await act('completeProject'), 'PROJECT_STAGES_NOT_ACCEPTED');
     expect(closings()).toEqual([]);
     stand.expectNothingWritten();
   });
 
   it('закрывает принимающий — участник, не организатор: полис закрыт от его имени', async () => {
-    stand.seed('accepted', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     const acceptor = { acceptorId: GULNARA, reason };
     stand.given((p) => p.assignAcceptor(acceptor, VERA, T0));
     stand.participants({ [TEAM]: [GULNARA] });
 
-    expectOk(await act('completeProject', {}, GULNARA));
+    expectOk(await act('completeProject', { words }, GULNARA));
 
     expect(closings()[0]?.caller.subject()?.uuid).toBe(GULNARA);
   });

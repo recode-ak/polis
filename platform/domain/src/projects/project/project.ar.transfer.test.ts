@@ -3,7 +3,6 @@ import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
 import { Acceptors, Company } from './company';
 import type { ProjectAr } from './project.ar';
 import {
-  allAccepted,
   create,
   expectUntouched,
   LEADER,
@@ -14,8 +13,6 @@ import {
   T2,
   T3,
   T4,
-  VERA,
-  withFirst,
 } from './project.ar.fixture';
 
 const GIS = { polisId: testUuid('gis-expert'), name: 'gis-expert' };
@@ -53,15 +50,12 @@ describe('ProjectAr.transfer', () => {
 
   it('остальное то же: план, приёмка, сроки, счёт, правка результата, руководитель, имена', () => {
     const said = { customer: 'Клиника', due: '2027-06-01' };
-    const project = withFirst('accepted', said);
+    const project = create(said);
     const renamed = { name: 'polis', result: 'Работает', due: '2027-07-01' };
     expectOk(project.changeDetails({ ...renamed, reason }, LEADER, T1));
-    const dropped = { stage: 2, reason };
-    expectOk(project.removeStage(dropped, VERA, T3));
     const before = project.snapshot();
     expect(before).toMatchObject({
       ...{ formerNames: ['open-polis'], dueMoves: 1, resultChangedAt: T1 },
-      ...{ stages: [{ state: 'accepted' }], dropped: [{ stage: 2 }] },
     });
 
     expectOk(transfer(project));
@@ -95,8 +89,8 @@ describe('ProjectAr.transfer', () => {
   });
 
   it('закрыт, выполнен или остановлен, — PROJECT_CLOSED, и в том же полисе', () => {
-    const completed = allAccepted();
-    expectOk(completed.complete(LEADER, T3));
+    const completed = create();
+    expectOk(completed.complete(LEADER, T3, 'Сдано'));
     const stopped = create();
     expectOk(stopped.stop('так', LEADER, T2));
 

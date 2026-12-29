@@ -3,6 +3,7 @@ import type { LoggedRecord } from '@polis/be-app';
 import { HistoryModuleDef } from '@polis/domain/history';
 import type { PolisEvents } from '@polis/domain/polis/contract';
 import type {
+  PastStagesEvents,
   ProjectEvents,
   TaskEvents,
 } from '@polis/domain/projects/contract';
@@ -163,7 +164,10 @@ const POLIS: Record<keyof typeof PolisEvents, Case> = {
 const stage = 1;
 const why = { reason: 'так' };
 const whyShown = { reason: said('так') };
-const PROJECT: Record<keyof typeof ProjectEvents, Case> = {
+const PROJECT: Record<
+  keyof typeof ProjectEvents | keyof typeof PastStagesEvents,
+  Case
+> = {
   created: {
     stored: { name: 'Сайт', result: 'Есть', managerId: VERA },
     shown: { name: 'Сайт', result: 'Есть', manager: vera },

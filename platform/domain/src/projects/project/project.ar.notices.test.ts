@@ -4,25 +4,13 @@ import { expectErr, expectOk } from 'dmg-core/testing';
 import { Acceptors, Company } from './company';
 import { goalOf, submit } from './goal-tree.fixture';
 import type { ProjectAr } from './project.ar';
-import {
-  allAccepted,
-  create,
-  LEADER,
-  OLEG,
-  submission,
-  T2,
-  T3,
-  TEAM,
-  VERA,
-  withFirst,
-} from './project.ar.fixture';
+import { create, LEADER, OLEG, T2, T3, TEAM, VERA } from './project.ar.fixture';
 
-// Вести приложению-хозяину: стадия ждёт приёмки, чем кончилось, кто принимает.
+// Вести приложению-хозяину: чем кончилось, кто принимает, что с вложенной.
 
 const DEV = 'u7-dev';
 const reason = 'Уезжаю';
 const KINDS = [
-  ...['stageAwaits', 'stageBack', 'stagePassed'],
   ...['closed', 'acceptorChanged'],
   ...['nestedAwaits', 'nestedBack', 'nestedClosed'],
 ];
@@ -57,31 +45,11 @@ type Case = readonly [
   more: object,
 ];
 
-const accepted = { stage: 1, words: 'да', basis: 'own' } as const;
-const returned = { stage: 1, words: 'нет цен' };
 const cases: readonly Case[] = [
   [
-    'stageAwaits',
-    () => withFirst('started'),
-    (one, owner) => one.submitStage(submission(1), VERA, T2, owner),
-    { stage: 1 },
-  ],
-  [
-    'stageBack',
-    () => withFirst('submitted'),
-    (one, owner) => one.returnStage(returned, LEADER, T3, owner),
-    { stage: 1 },
-  ],
-  [
-    'stagePassed',
-    () => withFirst('submitted'),
-    (one, owner) => one.acceptStage(accepted, LEADER, T3, owner),
-    { stage: 1 },
-  ],
-  [
     'closed',
-    allAccepted,
-    (one, owner) => one.complete(LEADER, T3, undefined, undefined, owner),
+    create,
+    (one, owner) => one.complete(LEADER, T3, 'Да', undefined, owner),
     { outcome: 'completed' },
   ],
   [
@@ -131,8 +99,8 @@ describe('ProjectAr: вести', () => {
   );
 
   it('у проекта со своим полисом — его полис, а не тот, где стоит', () => {
-    const project = quiet(withFirst('started', own));
-    expectOk(project.submitStage(submission(1), VERA, T2, DEV));
+    const project = quiet(create(own));
+    expectOk(project.stop(reason, LEADER, T3, undefined, DEV));
     expect(told(project)).toMatchObject([{ payload: { polisId: TEAM } }]);
   });
 

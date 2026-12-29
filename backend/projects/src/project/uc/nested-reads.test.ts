@@ -46,6 +46,10 @@ type Row = {
   readonly name: string;
   readonly step: string;
   readonly acceptors: readonly { readonly personId: string }[];
+  readonly submission?: {
+    readonly ready: { readonly [field: string]: unknown };
+    readonly [field: string]: unknown;
+  };
   readonly [field: string]: unknown;
 };
 const rows = async (uc: string, input: object) =>
@@ -265,7 +269,7 @@ describe('В3, В18: кто вправе принять', () => {
 
   it('внешняя — проект со своим полисом: руководителя нет, решает любой организатор', async () => {
     stand.team();
-    stand.seed('accepted', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     const goal = { projectId: PROJECT, name: 'open-polis' };
     stand.seedOther({ uuid: DEEP, name: 'Цены', inside: { goal, order: 1 } });
     expect((await who(DEEP)).ids).toEqual([LEADER, MARAT]);
@@ -389,7 +393,10 @@ describe('прежние чтения', () => {
       acceptance: { by: vera, words: now },
       closed: { words: now },
     };
-    expect(await rowOf(GOALS.submitted)).toMatchObject(seen);
+    const row = await rowOf(GOALS.submitted);
+    expect(row).toMatchObject(seen);
+    // Прежняя редакция остаётся рядом.
+    expect(row.submission?.ready.previous).toEqual([{ text: 'Макет', at: T0 }]);
     expect((await card(GOALS.submitted)).nested).toMatchObject(seen);
   });
 

@@ -124,8 +124,7 @@ export class ReportUcStand {
   readonly doneTasks: DoneTask[] = [];
   /** Что записал «Труд». */
   readonly works: DoneWork[] = [];
-  /** Стадии цели, и ушедшие; прочие дела — в `deals`. */
-  stages: Deal['stages'] = [];
+  /** Прочие дела, кроме цели. */
   readonly deals: Deal[] = [];
   /** Кто ведёт полис; нет — не назван. */
   ownerApp: string | undefined = SCHOOL;
@@ -188,8 +187,7 @@ export class ReportUcStand {
     });
     this.projects.answer(ListDealsUcDef, ({ polisId, projectIds }) => {
       const { ownPolisId, polisId: stands = POLIS } = this.goal;
-      const { stages } = this;
-      const goal = { projectId: GOAL, name: 'Диплом', stages };
+      const goal = { projectId: GOAL, name: 'Диплом' };
       const all = [{ ...goal, polisId: ownPolisId ?? stands }, ...this.deals];
       return ok(
         all.filter((deal) =>

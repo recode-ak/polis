@@ -9,7 +9,7 @@ import type { OutputOf } from 'dmg-core';
 
 type DoneTask = OutputOf<typeof ListDoneTasksUcDef>[number];
 type DoneWork = OutputOf<typeof ListDoneWorkUcDef>[number];
-/** Дело: имя, управляющий полис и стадии. */
+/** Дело: имя и управляющий полис. */
 export type Deal = OutputOf<typeof ListDealsUcDef>[number];
 type Report = ReturnType<ReportAr['details']>;
 type Words = NonNullable<Report['words']>;
@@ -64,11 +64,10 @@ export function entryOfWork(
 ): BareEntry {
   const { workId, personId, endedAt, recordedAt, text, hiddenAt } = done;
   const { projectId, polisId } = deal;
-  const stage = deal.stages.find(({ stage }) => stage === done.stage);
   return {
     ...{ kind: 'work', id: workId, polisId, goalId: projectId },
     ...{ day, at: endedAt, personId, by: undefined, app: undefined },
-    work: { recordedAt, topic: text?.topic, blocker: text?.blocker, stage },
+    work: { recordedAt, topic: text?.topic, blocker: text?.blocker },
     words: text && { text: text.phrase, at: recordedAt },
     erasedAt: hiddenAt,
   };

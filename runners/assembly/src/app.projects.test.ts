@@ -79,7 +79,7 @@ describe('App: projects → polis, user', () => {
   const act = (uc: string, input: object, by: string, at: number) =>
     run(ProjectsModuleDef, uc, input, by, at);
 
-  it('стадия сдана и принята — гость видит, кто принял, когда и с чьих слов', async () => {
+  it('вложенная сдана и принята — гость видит, кто принял, когда и с чьих слов', async () => {
     const created = await act(
       'createProject',
       {
@@ -95,80 +95,78 @@ describe('App: projects → polis, user', () => {
     );
     const { projectId } = expectOk(created) as { projectId: string };
     const plan = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
-    const added = { projectId, ...plan, due: '2027-01-15' };
-    expect(expectOk(await act('addStage', added, VERA, day(1, 3)))).toEqual({
-      stage: 1,
-    });
-    const first = { projectId, stage: 1 };
-    expectOk(await act('startStage', first, VERA, day(1, 4)));
+    const inner = { projectId: testUuid('inner') };
+    const added = { goalId: projectId, ...inner, ...plan, due: '2027-01-15' };
+    expect(expectOk(await act('addGoal', added, VERA, day(1, 3)))).toEqual(
+      inner,
+    );
+    expectOk(await act('startGoal', inner, VERA, day(1, 4)));
     const ready = 'Текст замысла';
     const where = 'docs/concept.md';
-    const submitted = { ...first, ready, where };
-    expectOk(await act('submitStage', submitted, VERA, day(1, 11)));
+    const submitted = { ...inner, ready, where };
+    expectOk(await act('submitGoal', submitted, VERA, day(1, 11)));
 
     const words = 'Посмотрела, всё понятно';
-    const accepted = { ...first, words, basis: 'customer' };
+    const accepted = { ...inner, words, basis: 'customer' };
     expectErr(
-      await act('acceptStage', accepted, VERA, day(1, 12)),
+      await act('acceptGoal', accepted, LEADER, day(1, 12)),
       'ACCESS_DENIED',
     );
-    expectOk(await act('acceptStage', accepted, LEADER, day(1, 12)));
+    expectOk(await act('acceptGoal', accepted, VERA, day(1, 12)));
 
-    const project = await appAt(day(2, 1)).dispatchByName(
-      ProjectsModuleDef.name,
-      GetProjectUcDef.command({ projectId }),
-      new GuestCaller(),
-      CLI,
-    );
-    expect(expectOk(project)).toEqual({
-      projectId,
-      polis: { polisId, name: 'u7-dev' },
-      name: 'open-polis',
-      result: 'Любая компания живёт полисом',
-      since: day(1, 2),
+    const seen = async (input: { projectId: string }) => {
+      const res = await appAt(day(2, 1)).dispatchByName(
+        ProjectsModuleDef.name,
+        GetProjectUcDef.command(input),
+        new GuestCaller(),
+        CLI,
+      );
+      return JSON.parse(JSON.stringify(expectOk(res)));
+    };
+    const progress = {
+      ...{ accepted: 0, total: 0, submitted: 0, started: 0 },
+      ...{ addedAfterStart: 0, removed: 0, split: 0, dueMoves: 0 },
+    };
+    // Прежние теги без полей о стадиях ответа не прочтут: сервис шлёт пустые.
+    const past = { progress, stages: [], dropped: [] };
+    const common = {
+      ...{ polis: { polisId, name: 'u7-dev' }, manager: vera },
+      ...{ managerLeft: false, dueMoves: 0, ...past },
+    };
+    expect(await seen({ projectId })).toEqual({
+      ...{ ...common, projectId, name: 'open-polis', since: day(1, 2) },
+      ...{ result: 'Любая компания живёт полисом', state: 'open' },
       customer: 'Городские мастерские',
-      manager: vera,
-      managerLeft: false,
-      state: 'open',
-      due: '2027-06-01',
-      firstDue: '2027-06-01',
-      dueMoves: 0,
-      progress: {
-        accepted: 1,
-        total: 1,
-        submitted: 0,
-        started: 0,
-        addedAfterStart: 0,
-        removed: 0,
-        split: 0,
-        dueMoves: 0,
+      ...{ due: '2027-06-01', firstDue: '2027-06-01' },
+      goals: {
+        ...{ accepted: 1, done: 0, submitted: 0, started: 0 },
+        ...{ total: 1, stopped: 0 },
       },
-      lastMoveAt: day(1, 12),
-      lastAcceptedAt: day(1, 12),
-      stages: [
-        {
-          stage: 1,
-          ...plan,
-          state: 'accepted',
-          due: '2027-01-15',
-          firstDue: '2027-01-15',
-          started: { by: vera, at: day(1, 4) },
-          submission: {
-            by: vera,
-            at: day(1, 11),
-            ready: { text: ready, at: day(1, 11) },
-            where: { text: where, at: day(1, 11) },
-          },
-          acceptance: {
-            by: leader,
-            at: day(1, 12),
-            words: { text: words, at: day(1, 12) },
-            basis: 'customer',
-            customer: 'Городские мастерские',
-          },
+    });
+    const said = (text: string, at: number) => ({ text, at });
+    const told = { by: vera, at: day(1, 12), words: said(words, day(1, 12)) };
+    const same = {
+      ...{ ...inner, name: 'Замысел', result: 'Текст', manager: vera },
+      ...{ managerLeft: false, state: 'completed', closed: told },
+      ...{ due: '2027-01-15', firstDue: '2027-01-15', dueMoves: 0 },
+      since: day(1, 3),
+    };
+    expect(await seen(inner)).toEqual({
+      ...{ ...common, ...same },
+      nested: {
+        ...{ ...same, goalId: projectId, check: 'Прочесть', step: 'accepted' },
+        ...{ within: [{ projectId, name: 'open-polis' }], acceptors: [vera] },
+        customer: 'Городские мастерские',
+        submission: {
+          ...{ by: vera, at: day(1, 11) },
+          ready: said(ready, day(1, 11)),
+          where: said(where, day(1, 11)),
         },
-      ],
-      dropped: [],
+        acceptance: {
+          ...{ ...told, basis: 'customer' },
+          customer: 'Городские мастерские',
+        },
+      },
     });
   });
 
@@ -178,67 +176,55 @@ describe('App: projects → polis, user', () => {
     const made = await act('createProject', started, LEADER, day(1, 2));
     const { projectId } = expectOk(made) as { projectId: string };
     const plan = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
-    const first = { projectId, stage: 1 };
-    const sent = { ...first, ready: 'Текст', where: 'docs' };
-    const returned = { ...first, words: 'Нет цен' };
-    const fix = { projectId, record: 6, field: 'words', text: 'Нет сроков' };
-    const steps: readonly [string, object, string][] = [
-      ['changeProject', { projectId, name: 'Портал' }, VERA],
-      ['addStage', { projectId, ...plan }, VERA],
-      ['startStage', first, VERA],
-      ['submitStage', sent, VERA],
-      ['returnStage', returned, LEADER],
-      ['correctWords', fix, LEADER],
-      ['submitStage', sent, VERA],
-      ['addStage', { projectId, ...plan, due: '2027-02-15' }, VERA],
-      ['removeStage', { projectId, stage: 2, reason: 'лишняя' }, LEADER],
+    const inner = { projectId: testUuid('inner') };
+    const sent = { ...inner, ready: 'Текст', where: 'docs' };
+    const fix = { ...inner, record: 4, field: 'words', text: 'Нет сроков' };
+    const steps: readonly [string, object][] = [
+      ['changeProject', { projectId, name: 'Портал' }],
+      ['addGoal', { goalId: projectId, ...inner, ...plan }],
+      ['startGoal', inner],
+      ['submitGoal', sent],
+      ['returnGoal', { ...inner, words: 'Нет цен' }],
+      ['correctWords', fix],
+      ['submitGoal', sent],
     ];
-    for (const [at, [uc, said, by]] of steps.entries()) {
-      expectOk(await act(uc, said, by, day(1, 3 + at)));
+    for (const [at, [uc, said]] of steps.entries()) {
+      expectOk(await act(uc, said, VERA, day(1, 3 + at)));
     }
 
     const path = dir().file('projects.project.json');
+    // Пустые поля прежних стадий пишутся, пока на них может откатиться прежний код.
+    const past = {
+      ...{ stages: [], dropped: [], stageDueMoves: 0, addedAfterStart: 0 },
+    };
     expect(await Bun.file(path).json()).toEqual([
       {
-        uuid: projectId,
-        version: 9,
-        createdAt: day(1, 2),
-        updatedAt: day(1, 11),
-        polisId,
-        name: 'Портал',
-        formerNames: ['open-polis'],
-        result: 'Работает',
-        managerId: VERA,
-        dueMoves: 0,
-        state: 'open',
-        stages: [
-          {
-            ...{ stage: 1, ...plan, state: 'submitted' },
-            started: { by: VERA, at: day(1, 5) },
-            returned: {
-              ...{ record: 6, times: 1, by: LEADER, at: day(1, 7) },
-              words: {
-                ...{ text: 'Нет сроков', at: day(1, 8) },
-                previous: [{ text: 'Нет цен', at: day(1, 7) }],
-              },
-            },
-            submission: {
-              ...{ record: 8, by: VERA, at: day(1, 9) },
-              ready: { text: 'Текст', at: day(1, 9) },
-              where: { text: 'docs', at: day(1, 9) },
+        ...{ uuid: projectId, polisId, managerId: VERA, version: 1 },
+        ...{ createdAt: day(1, 2), updatedAt: day(1, 3) },
+        ...{ name: 'Портал', formerNames: ['open-polis'], result: 'Работает' },
+        ...{ dueMoves: 0, state: 'open', ...past, lastRecord: 2 },
+      },
+      {
+        ...{ uuid: inner.projectId, polisId, managerId: VERA, version: 5 },
+        ...{ createdAt: day(1, 4), updatedAt: day(1, 9) },
+        ...{ name: 'Замысел', formerNames: [], result: 'Текст' },
+        ...{ dueMoves: 0, state: 'open', ...past, lastRecord: 6 },
+        nested: {
+          ...{ goalId: projectId, order: 1, check: plan.check },
+          ...{ step: 'submitted', started: { by: VERA, at: day(1, 5) } },
+          submission: {
+            ...{ record: 6, by: VERA, at: day(1, 9) },
+            ready: { text: 'Текст', at: day(1, 9) },
+            where: { text: 'docs', at: day(1, 9) },
+          },
+          returned: {
+            ...{ times: 1, record: 4, by: VERA, at: day(1, 7) },
+            words: {
+              ...{ text: 'Нет сроков', at: day(1, 8) },
+              previous: [{ text: 'Нет цен', at: day(1, 7) }],
             },
           },
-        ],
-        dropped: [
-          {
-            ...{ stage: 2, ...plan, due: '2027-02-15', firstDue: '2027-02-15' },
-            ...{ state: 'removed', record: 10, by: LEADER, at: day(1, 11) },
-            reason: { text: 'лишняя', at: day(1, 11) },
-          },
-        ],
-        stageDueMoves: 0,
-        addedAfterStart: 1,
-        lastRecord: 10,
+        },
       },
     ]);
   });
@@ -287,15 +273,8 @@ describe('App: projects → polis, user', () => {
       VERA,
       day(1, 3),
     )) as { projectId: string };
-    const first = { projectId, stage: 1 };
-    const plan = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
-    const sent = { ...first, ready: 'Текст', where: 'docs' };
-    expectOk(await act('addStage', { projectId, ...plan }, LEADER, day(1, 3)));
-    expectOk(await act('startStage', first, LEADER, day(1, 3)));
-    expectOk(await act('submitStage', sent, LEADER, day(1, 4)));
-    const accepted = { ...first, words: 'Да', basis: 'own' };
-    expectOk(await act('acceptStage', accepted, VERA, day(1, 5)));
-    expectOk(await act('completeProject', { projectId }, VERA, day(1, 6)));
+    const done = { projectId, words: 'Да' };
+    expectOk(await act('completeProject', done, VERA, day(1, 6)));
 
     const early = await run(
       PolisModuleDef,
@@ -319,7 +298,6 @@ describe('App: projects → polis, user', () => {
     );
     expect(expectOk(project)).toMatchObject({
       closed: { by: vera, at: day(1, 6) },
-      stages: [{ acceptance: { by: vera, at: day(1, 5) } }],
     });
     const company = await app.dispatchByName(
       PolisModuleDef.name,
@@ -356,8 +334,6 @@ describe('App: projects → polis, user', () => {
     const started = { ...input, managerId: LEADER };
     const created = expectOk(await act('createProject', started, LEADER, at));
     const { projectId } = created as { projectId: string };
-    const plan = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
-
     const denied = [
       await act('createProject', { ...started, name: 'Касса' }, VERA, at),
       await run(
@@ -367,7 +343,7 @@ describe('App: projects → polis, user', () => {
         VERA,
         at,
       ),
-      await act('addStage', { projectId, ...plan }, VERA, at),
+      await act('changeProject', { projectId, name: 'Касса' }, VERA, at),
     ].map((res) => expectErr(res, 'ACCESS_DENIED').payload);
 
     const organize = {

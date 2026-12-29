@@ -6,6 +6,7 @@ import {
 import { LaborModuleDef } from '@polis/domain/labor';
 import {
   GetProjectUcDef,
+  ListDealsUcDef,
   ProjectErrors,
   ProjectsModuleDef,
 } from '@polis/domain/projects/contract';
@@ -29,7 +30,9 @@ import { GetProjectWorkUc } from './get-project-work.uc';
 
 const MINUTE = 60_000;
 const OLEG = testUuid('oleg');
+const VERA = testUuid('vera');
 const OTHER = testUuid('other');
+const POLIS = testUuid('polis');
 const said = (minute: number) => ({
   startedAt: T0 + minute * MINUTE,
   endedAt: T0 + (minute + 1) * MINUTE,
@@ -50,7 +53,7 @@ beforeEach(() => {
   projects = new StubFacade(ProjectsModuleDef);
   projects.answer(
     GetProjectUcDef,
-    () => ok({ stages: [{ stage: 2, name: 'Часы' }], dropped: [] }) as never,
+    () => ok({ polis: { polisId: POLIS } }) as never,
   );
   users = new StubFacade(UserModuleDef);
   users.answer(
@@ -77,7 +80,7 @@ const ask = (input: object = {}, at?: number) =>
   );
 
 describe('GetProjectWorkUc', () => {
-  it('гость видит сводку: темы со стадией, время — и общее с другим проектом, — людей', async () => {
+  it('гость видит сводку: темы — без прежней стадии, время — и общее с другим проектом, — людей', async () => {
     expect(expectOk(await ask())).toEqual({
       running: false,
       movedAt: T0 + 61 * MINUTE,
@@ -94,7 +97,6 @@ describe('GetProjectWorkUc', () => {
               workId: testUuid('a'),
               endedAt: T0 + MINUTE,
               phrase: 'сделано a',
-              stage: { stage: 2, name: 'Часы' },
             },
           ],
         },
@@ -136,7 +138,7 @@ describe('GetProjectWorkUc', () => {
     expect(res.movedAt).toBe(T0 + 90 * MINUTE);
     live(T0);
     expect(expectOk(await ask()).movedAt).toBe(T0 + 61 * MINUTE);
-    expect(artifacts.received[0]?.input).toEqual({ projectId: PROJECT });
+    expect(artifacts.received[0]?.input).toEqual({ projectIds: [PROJECT] });
     repo = new WorkRepoFake();
     expect(expectOk(await ask()).movedAt).toBe(T0);
   });
@@ -169,5 +171,87 @@ describe('GetProjectWorkUc', () => {
       ProjectErrors.NOT_FOUND.err({ projectId }),
     );
     expectErr(await ask(), 'PROJECT_NOT_FOUND');
+  });
+
+  describe('nested: вместе с работой внутри', () => {
+    const inside = testUuid('inside');
+    const deeper = testUuid('deeper');
+    beforeEach(() => {
+      projects.answer(
+        ListDealsUcDef,
+        () =>
+          ok([
+            { projectId: PROJECT },
+            { projectId: inside, goalId: PROJECT },
+            { projectId: deeper, goalId: inside },
+            { projectId: OTHER },
+          ]) as never,
+      );
+      repo.seed(
+        workRow('e', 0, { turns: [said(62)], projectId: inside }),
+        workRow('f', 0, { turns: [said(120)], projectId: deeper }),
+      );
+    });
+
+    it('записи на любой глубине, у каждой — её цель; общее — только с делами снаружи', async () => {
+      const res = expectOk(await ask({ nested: true }));
+      const works = res.topics.flatMap((topic) => topic.works);
+      expect(works.map(({ workId, projectId }) => [workId, projectId])).toEqual(
+        [
+          [testUuid('f'), deeper],
+          [testUuid('e'), inside],
+          [testUuid('b'), PROJECT],
+          [testUuid('a'), PROJECT],
+        ],
+      );
+      expect(res.movedAt).toBe(T0 + 121 * MINUTE);
+      // Анна: 0–15, 62–77 и 120–135; Олег: 60–75. В «другом» она в 5–20 и 65–80.
+      expect(res.time).toMatchObject({
+        human: 60 * MINUTE,
+        replies: 4,
+        shared: 22 * MINUTE,
+      });
+      expect(projects.received.at(-1)?.input).toEqual({ polisId: POLIS });
+      expect(artifacts.received[0]?.input).toEqual({
+        projectIds: [PROJECT, inside, deeper],
+      });
+    });
+
+    it('работавший только внутри — среди людей; скрытое, позднее и ждущее — общим счётом', async () => {
+      const waiting = { sessions: 1, since: T0 };
+      artifacts.answer(GetLiveWorkUcDef, () => ok({ running: false, waiting }));
+      repo.seed(
+        workRow('g', 0, {
+          ...{ turns: [said(64)], projectId: inside, personId: VERA },
+          ...{ createdAt: T0 + 200 * MINUTE, hiddenAt: T0 + 210 * MINUTE },
+          text: undefined,
+        }),
+      );
+      const to = T0 + 200 * MINUTE;
+      const own = expectOk(await ask({ to }));
+      expect(own.people).not.toContainEqual({ personId: VERA });
+      expect([own.hidden, own.late]).toEqual([undefined, 0]);
+      const res = expectOk(await ask({ to, nested: true }));
+      expect(res.people).toContainEqual({ personId: VERA });
+      expect(res.hidden?.works).toBe(1);
+      expect([res.late, res.waiting]).toEqual([1, waiting]);
+    });
+
+    it('не просили — внутренней работы нет, projectId нет, дерево не спрошено; вложенная — тоже «другое дело»', async () => {
+      const res = expectOk(await ask());
+      const works = res.topics.flatMap((topic) => topic.works);
+      expect(works.map(({ workId }) => workId)).toEqual([
+        testUuid('b'),
+        testUuid('a'),
+      ]);
+      expect(works.some((work) => 'projectId' in work)).toBe(false);
+      expect(res.movedAt).toBe(T0 + 61 * MINUTE);
+      expect(projects.received).toHaveLength(1);
+    });
+
+    it('«Проекты» не отдали дерево — отказ, а не неполная сводка', async () => {
+      projects.answer(ListDealsUcDef, () => CoreErrors.SERVER_INTERNAL.err());
+      expectErr(await ask({ nested: true }), 'SERVER_INTERNAL');
+    });
   });
 });

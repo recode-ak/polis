@@ -28,7 +28,7 @@ const opened = await this.call(OpenAppTaskUcDef, task, caller, trace);
 ```
 
 - **`kind` и `key` придумываешь ты.** Вид — что за дело, по нему находится [карточка](./connect-screens.md#карточка-вида). Ключ — какое именно, среди открытых этого вида он один. Имя приложения во входе не пишут: оно — `app` [источника](./connect-build.md#источник).
-- **`refs`** — строки, которые вернутся твоему экрану: id заказа, номер стадии. polis их не читает, но **видят всё это все, и гость,** и в истории оно остаётся: тайн не клади.
+- **`refs`** — строки, которые вернутся твоему экрану: id заказа, номер урока. polis их не читает, но **видят всё это все, и гость,** и в истории оно остаётся: тайн не клади.
 - **`since`** — с какого мига дело ждёт у тебя, миллисекунды. Называй всегда: по нему стоит список человека, и без него не заметить [повторившийся ключ](./connect-app-sync.md#ключ-повторился-пока-приложение-лежало). У открытой задачи он уже не меняется.
 - **`personIds`** — кого зовёшь, хотя бы одного. Состоят ли они в полисе, polis не проверяет.
 - **`due`** — срок для людей, `ГГГГ-ММ-ДД`. **`expiresAt`** — миг, когда дело потеряет смысл; polis его только хранит, закрываешь ты, исходом `expired`.
@@ -75,7 +75,7 @@ export class PackOrderUc extends UseCaseFromDef<typeof PackOrderUcDef, OrdersDep
 - **Весть `opened` может обогнать твою запись,** на миллисекунды: карточка ответит «решать нечего», и сообщения человеку не будет. Задача в его списке появится.
 - **Сменились люди или текст** — тоже команда: сначала `openAppTask` с тем же ключом, потом своё.
 - **Командам и экранам, которым polis не нужен,** он и не помеха: замка и вызова у них нет.
-- **Дело меняется в самом polis,** как стадия, — своей команды нет: по [событию](#события) запускай сверку.
+- **Дело меняется в самом polis,** как вложенная цель, — своей команды нет: по [событию](#события) запускай сверку.
 
 ## Держит полис
 
@@ -100,7 +100,7 @@ const feeds = new FeedReader({
   ],
 });
 const subscriber = new EventSubscriber(context, 'bot');
-subscriber.on(ProjectNoticeEvents.stageAwaits, async () => void (await sync()));
+subscriber.on(ProjectNoticeEvents.nestedAwaits, async () => void (await sync()));
 ```
 
 `polisEvents` — из `open-polis/connect`, остальное чтение — из `dmg-core/app`, группы событий — из `open-polis/projects`. `feeds.start()` зовёт один процесс — бот, после подписок.
@@ -110,8 +110,7 @@ subscriber.on(ProjectNoticeEvents.stageAwaits, async () => void (await sync()));
 | `TaskNoticeEvents.opened` | человеку досталась задача, по событию на каждого | сообщить ему |
 | `TaskNoticeEvents.settled` | задача закрыта, чем — `outcome` | у поручения есть `authorId` — сообщить ему |
 | `TaskNoticeEvents.refused` | от поручения отказался один, остальных ждут | сообщить `authorId` |
-| `ProjectNoticeEvents.stageAwaits`, `stageBack`, `stagePassed` | стадию сдали, вернули, приняли | открываешь задачи о стадиях — запустить сверку |
-| `ProjectNoticeEvents.closed`, `acceptorChanged` | дело закрыто; принимающий другой. О вложенной цели — ни того, ни другого, о новом руководителе — ни о какой: [чем заметить](./connect-projects.md#цели-внутри-цели) | то же |
+| `ProjectNoticeEvents.closed`, `acceptorChanged` | дело закрыто; принимающий другой. О вложенной цели — ни того, ни другого, о новом руководителе — ни о какой: [чем заметить](./connect-projects.md#цели-внутри-цели) | открываешь задачи о делах — запустить сверку |
 | `ProjectNoticeEvents.nestedAwaits`, `nestedBack`, `nestedClosed` | [вложенную цель](./connect-projects.md#цели-внутри-цели) сдали, вернули, закрыли; внешняя — `goalId` | открываешь задачи о вложенных — то же |
 | `CompanyDayNoticeEvents.summaryReady`, из `open-polis/reports` | собран итог дня компании | [разослать его](./connect-day-summary.md#весть-итог-готов) |
 

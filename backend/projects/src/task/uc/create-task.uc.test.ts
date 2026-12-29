@@ -200,7 +200,7 @@ describe('CreateTaskUc', () => {
   });
 
   it('цели нет, это проект — своего полиса и родителя, — чужая, закрыта: свой отказ', async () => {
-    stand.seed('next', { ownPolisId: POLIS });
+    stand.seed({ ownPolisId: POLIS });
     const [far, team, shut] = [testUuid('far'), testUuid('t'), testUuid('s')];
     stand.seedOther({ uuid: far, polisId: OTHER_POLIS });
     stand.seedOther({ uuid: team, ownPolisId: TEAM });

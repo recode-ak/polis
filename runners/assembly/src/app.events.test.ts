@@ -104,32 +104,13 @@ const POLIS_STEPS: readonly Step[] = [
 ];
 
 const reason = 'ждём тексты';
-const plan = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
-const part = (name: string) => ({ ...plan, name });
-const sent = { stage: 1, ready: 'Текст', where: 'docs' };
 
 /** Все действия «Проектов» после заведения: у каждого — его события. */
 const PROJECT_STEPS: readonly Step[] = [
   ['changeProject', { name: 'Портал' }, ['changed']],
   ['assignManager', { managerId: VERA, reason }, ['managerAssigned']],
   ['assignAcceptor', { acceptorId: LEADER, reason }, ['acceptorAssigned']],
-  ['addStage', plan, ['stageAdded']],
-  ['addStage', part('Показ'), ['stageAdded']],
-  ['changeStage', { stage: 1, name: 'Суть' }, ['stageChanged']],
-  ['moveStageDue', { stage: 1, due: '2027-02-15' }, ['stageDueMoved']],
-  [
-    'splitStage',
-    { stage: 2, parts: [part('Макет'), part('Запуск')], reason },
-    ['stageSplit', 'stageAdded', 'stageAdded'],
-  ],
-  ['removeStage', { stage: 3, reason }, ['stageRemoved']],
-  ['removeStage', { stage: 4, reason }, ['stageRemoved']],
-  ['startStage', { stage: 1 }, ['stageStarted']],
-  ['submitStage', sent, ['stageSubmitted']],
-  ['returnStage', { stage: 1, words: 'Нет цен' }, ['stageReturned']],
-  ['submitStage', sent, ['stageSubmitted']],
-  ['acceptStage', { stage: 1, words: 'Да', basis: 'own' }, ['stageAccepted']],
-  ['completeProject', {}, ['completed']],
+  ['completeProject', { words: 'Сдано' }, ['completed']],
   [
     'correctWords',
     { record: 3, field: 'reason', text: 'ждём тексты и цены' },
@@ -385,22 +366,12 @@ describe('App: файл событий', () => {
     const about = { refs: {}, text: 'Заявка', personIds: [VERA] };
     const request = { ...about, key: 'k1', polisId: owned };
     const kind = 'joinRequest';
-    // Временно, 270: с ним ложится и сама цель.
-    const day = '2026-05-04';
-    const lesson = { key: 'l1', text: 'Урок', from: day, to: day };
-    const whose = { projectId: testUuid('past'), polisId: owned };
-    const past = {
-      ...{ ...whose, name: 'Сайт', result: 'Есть', managerId: LEADER },
-      ...{ personId: VERA, day, kind },
-      lessons: [{ ...lesson, outcome: 'done' }],
-    };
     const byApp = [
       ['openAppTask', { kind, ...request }, ['appOpened']],
       ['openAppTask', { kind, ...request, text: 'Другая' }, ['appChanged']],
       ['closeAppTask', { kind, key: 'k1', outcome: 'done' }, ['appClosed']],
       ['syncAppTasks', { kind, items: [request] }, ['appOpened']],
       ['syncAppTasks', { kind, items: [] }, ['appClosed']],
-      ['importGoal', past, ['appOpened', 'appClosed']],
     ] as const;
     const from = { module: 'lessons', kind: 'job', name: 'sync' } as const;
     for (const [uc, input, events] of byApp) {
@@ -412,11 +383,7 @@ describe('App: файл событий', () => {
         const nobody = new SystemCaller<Identified>(from);
         expectOk(await app.dispatchByName(name, { uc, input }, nobody, trace));
       });
-      const made = uc === 'importGoal' ? ['projects.project.created'] : [];
-      expect(names).toEqual([
-        ...events.map((event) => `projects.task.${event}`),
-        ...made,
-      ]);
+      expect(names).toEqual(events.map((event) => `projects.task.${event}`));
     }
 
     const ends = ['stopProject', 'cancelProject'];

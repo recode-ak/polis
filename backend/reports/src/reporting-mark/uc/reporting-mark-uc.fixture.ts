@@ -108,7 +108,7 @@ export class ReportingMarkUcStand {
       ok(
         [...this.deals]
           .map(([projectId, { polisId, ownPolisId, name }]) => ({
-            ...{ projectId, name, stages: [] },
+            ...{ projectId, name },
             ...{ polisId: ownPolisId ?? polisId, ownPolisId },
           }))
           .filter((deal) =>

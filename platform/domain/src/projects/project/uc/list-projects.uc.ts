@@ -3,6 +3,7 @@ import { allowAll, F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
 import { GetUsersByIdsUcDef } from '../../../user/contract';
+import { PastProgress } from '../past-stages';
 import { ProjectArDef } from '../project.ar';
 import { ProjectState } from '../project.state';
 import { ListedProjectVo } from '../project-summary';
@@ -12,7 +13,7 @@ const LIST_PROJECTS = {
   name: 'listProjects',
   label: 'Проекты компании',
   description:
-    'Все проекты компании, и закрытые, в порядке заведения; цели, стоящие внутри других, — не здесь, а в listNestedGoals: заказчик, кто ведёт, сколько стадий принято из скольких и сколько добавили, убрали и разделили, ближайший срок, день последнего хода и последней приёмки, открыт проект или чем закончен. Цели из «Текущих» — здесь же, с current; одни они, вместе с задачами, — getCurrent. Стадии — в самом проекте. Прошёл ли срок, решает клиент: день у каждого свой. Назван человек, personId, — только цели, где есть его задача, в самой или глубже.',
+    'Все проекты компании, и закрытые, в порядке заведения; цели, стоящие внутри других, — не здесь, а в listNestedGoals: заказчик, кто ведёт, срок, счёт целей, стоящих прямо внутри, открыт проект или чем закончен. Цели из «Текущих» — здесь же, с current; одни они, вместе с задачами, — getCurrent. Прошёл ли срок, решает клиент: день у каждого свой. Назван человек, personId, — только цели, где есть его задача, в самой или глубже.',
   type: 'query',
   aggregate: ProjectArDef,
   callers: ['guest', 'user', 'system'],
@@ -33,6 +34,7 @@ const LIST_PROJECTS = {
 
 export const ListProjectsUcDef = UseCaseDef.define({
   ...LIST_PROJECTS,
+  output: v.array(v.object({ ...ListedProjectVo.entries, ...PastProgress })),
   calls: [GetPolisUcDef, GetUsersByIdsUcDef],
 });
 

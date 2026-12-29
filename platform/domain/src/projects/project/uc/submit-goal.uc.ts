@@ -7,7 +7,7 @@ import { ProjectErrors } from '../project.errors';
 import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
 import { ProjectRules } from '../project.rules';
-import { ProjectState, StageInputFields } from '../project.state';
+import { ProjectState, StepInputFields } from '../project.state';
 import { ProjectNoticeEvents } from '../project-notice.events';
 
 const SUBMIT_GOAL = {
@@ -27,8 +27,8 @@ const SUBMIT_GOAL = {
   ],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
-    ready: StageInputFields.ready,
-    where: StageInputFields.where,
+    ready: StepInputFields.ready,
+    where: StepInputFields.where,
   }),
   output: v.object({}),
   errors: [

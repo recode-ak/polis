@@ -12,7 +12,6 @@ import {
   T4,
   TEAM,
   VERA,
-  withStages,
 } from './project.ar.fixture';
 import { ProjectState, type WordsField } from './project.state';
 
@@ -73,12 +72,10 @@ describe('Вложенная цель: состояние', () => {
   });
 
   const nested = plain;
-  const [stage] = withStages(['Замысел']).snapshot().stages;
   it.each([
     ['свой полис', { nested, managerId: undefined, ownPolisId: TEAM }],
     ['«Текущие»', { nested, current: true }],
     ['свой заказчик', { nested, customer: 'Клиника' }],
-    ['стадия в плане', { nested, stages: [stage] }],
     [
       'приёмка у открытой',
       { nested: { ...full, acceptance: { basis: 'own' } } },
@@ -117,9 +114,8 @@ describe('Вложенная цель: слова и люди', () => {
     });
   });
 
-  it('сдавший, вернувший и начавший — среди людей; ход стадий — не её', () => {
+  it('сдавший, вернувший и начавший — среди людей', () => {
     const project = goal();
     expect(new Set(project.peopleIds())).toEqual(new Set([VERA, OLEG, LEADER]));
-    expect(project.summary().lastMoveAt).toBeUndefined();
   });
 });

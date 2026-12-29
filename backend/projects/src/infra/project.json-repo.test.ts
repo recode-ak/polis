@@ -13,7 +13,6 @@ const LEADER = testUuid('nurbolat');
 const T0 = Date.UTC(2026, 11, 23);
 const [U1, U2, U3] = [testUuid(1), testUuid(2), testUuid(3)];
 const [POLIS, OTHER] = [testUuid('polis'), testUuid('other')];
-const ACCEPTED = { stage: 1, words: 'да', basis: 'own' } as const;
 
 const create = (uuid: string, polisId = POLIS, ownPolisId?: string) =>
   expectOk(
@@ -67,35 +66,53 @@ new RepoContract<ProjectAr, ProjectRow, ProjectRepo>({
 
 const dir = useTempDir('projects-repo-');
 
-const plan = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
 const reason = 'так нужно';
+const words = (text: string) => ({
+  ...{ text, at: T0 },
+  previous: [{ text: 'было', at: T0 }],
+});
+const said = { record: 5, by: LEADER, at: T0 };
+const promise = {
+  ...{ name: 'Замысел', result: 'Текст', check: 'Прочесть' },
+  ...{ due: '2027-02-15', firstDue: '2027-02-15', changedAt: T0 },
+};
+const path = {
+  started: { by: LEADER, at: T0 },
+  returned: { ...said, times: 1, words: words('нет') },
+};
+/** Стадии, какими их записал прежний сервис: новых нет, а эти читаются. */
+const PAST: Partial<ProjectRow> = {
+  stages: [
+    {
+      ...{ ...promise, ...path, stage: 1, state: 'accepted' },
+      submission: { ...said, ready: words('Текст'), where: words('docs') },
+      acceptance: { ...said, words: words('принято'), basis: 'own' },
+    },
+    { ...promise, stage: 3, splitFrom: 2, state: 'next' },
+  ],
+  dropped: [
+    {
+      ...promise,
+      ...path,
+      stage: 2,
+      state: 'split',
+      ...said,
+      reason: words('Делим'),
+    },
+  ],
+  ...{ stageDueMoves: 1, addedAfterStart: 1 },
+};
 
 /** Остановленный проект, в состоянии которого есть всё, что в нём бывает. */
-const full = () => {
+const full = (): ProjectRow => {
   const project = create(U1);
-  const said = { result: 'Живёт', customer: 'Мастерские', due: '2027-06-01' };
-  expectOk(project.changeDetails({ name: 'polis', ...said }, LEADER, T0));
-  for (const due of ['2027-02-15', undefined, undefined]) {
-    expectOk(project.addStage({ ...plan, due }, LEADER, T0));
-  }
-  const done = { stage: 1, ready: 'Текст', where: 'docs/concept.md' };
-  for (const stage of [1, 2]) {
-    expectOk(project.startStage(stage, LEADER, T0));
-    expectOk(project.submitStage({ ...done, stage }, LEADER, T0));
-    expectOk(project.returnStage({ stage, words: 'нет' }, LEADER, T0));
-  }
-  const first = { stage: 1, name: 'Суть', reason };
-  expectOk(project.changeStage(first, LEADER, T0));
-  expectOk(project.submitStage(done, LEADER, T0));
-  expectOk(project.acceptStage(ACCEPTED, LEADER, T0));
-  const fix = { field: 'words', was: 'да', text: 'принято' } as const;
+  const news = { result: 'Живёт', customer: 'Мастерские', due: '2027-06-01' };
+  expectOk(project.changeDetails({ name: 'polis', ...news }, LEADER, T0));
+  expectOk(project.stop(reason, LEADER, T0));
+  const fix = { field: 'reason', was: reason, text: 'передумали' } as const;
   const record = project.snapshot().lastRecord;
   expectOk(project.correctWords({ ...fix, record }, LEADER, T0));
-  expectOk(project.removeStage({ stage: 2, reason }, LEADER, T0));
-  const split = { stage: 3, parts: [plan, plan], reason };
-  expectOk(project.splitStage(split, LEADER, T0));
-  expectOk(project.stop(reason, LEADER, T0));
-  return project.snapshot();
+  return { ...project.snapshot(), ...PAST };
 };
 
 /** То же значение, где в одном из объектов, на любой глубине, — лишнее поле. */
@@ -139,7 +156,7 @@ it('проект возвращается тем же; лишнее поле н�
   expect((await repo.findById(U1))?.snapshot()).toEqual(row);
 
   const bad = spoiled(row);
-  // Проект, закрытие, пять стадий и ушедших, у них — сказанное и слова.
+  // Проект, закрытие, три прежние стадии, у них — сказанное и слова.
   expect(bad.length).toBeGreaterThan(20);
   for (const stored of bad) {
     await Bun.write(path, JSON.stringify([stored]));

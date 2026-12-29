@@ -187,21 +187,17 @@ describe('App: полис меняет вид', () => {
     expect((await files())[1]).toBe(projects as string);
   });
 
-  it('стадии, принимающая и открытое внутри — как были; дальше внутри живут по-новому', async () => {
-    const stage = { name: 'Набор', result: 'Группа', check: 'Список' };
-    await act('projects.addStage', { projectId: deal, ...stage });
-    await act('projects.startStage', { projectId: deal, stage: 1 });
+  it('принимающая и открытое внутри — как были; дальше внутри живут по-новому', async () => {
     const named = { projectId: deal, acceptorId: GULNARA, reason: why };
     await act('projects.assignAcceptor', named);
     const goal = await create(school, 'Сайт', { managerId: VERA });
     const stream = await found(school, 'Поток', 'project');
     const inner = await create(school, 'Поток', { ownPolisId: stream });
-    const { stages } = await project(deal);
 
     expectOk(await change(school, 'department'));
 
     expect(await project(deal)).toMatchObject({
-      ...{ stages, acceptor: shown(GULNARA), state: 'stopped' },
+      ...{ acceptor: shown(GULNARA), state: 'stopped' },
     });
     for (const id of [goal, inner]) {
       expect((await project(id)).state).toBe('open');

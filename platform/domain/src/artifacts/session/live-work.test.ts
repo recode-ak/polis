@@ -40,8 +40,8 @@ const recorded = (session: SessionAr) => {
   }
   return session;
 };
-const ask = (sessions: readonly SessionAr[], now = NOW, project = POLIS) =>
-  liveWork(sessions, project, now);
+const ask = (sessions: readonly SessionAr[], now = NOW, ...named: string[]) =>
+  liveWork(sessions, named.length > 0 ? named : [POLIS], now);
 const nothing = { running: false };
 
 describe('liveWork: незаконченный ход', () => {
@@ -115,5 +115,11 @@ describe('liveWork: ждёт разбора', () => {
       POLIS,
       SCHOOL,
     ]);
+    // Спросили об обоих разом: сессия одна, ждёт с самой ранней работы.
+    expect(ask([both], NOW + QUIET, SCHOOL, POLIS)).toEqual({
+      running: false,
+      movedAt: at(4),
+      waiting: { sessions: 1, since: at(0) },
+    });
   });
 });

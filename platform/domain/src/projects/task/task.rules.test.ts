@@ -82,10 +82,8 @@ describe('TaskRules: цель как место', () => {
     }
   });
 
-  it('открытая цель этого полиса, и со стадиями, — можно', () => {
+  it('открытая цель этого полиса — можно', () => {
     const goal = project();
-    const stage = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
-    expectOk(goal.addStage(stage, VERA, 1));
     for (const rule of [goalNotProject, goalIsHere, goalOpen]) {
       expectOk(rule.check({ polisId: POLIS, goal }));
     }

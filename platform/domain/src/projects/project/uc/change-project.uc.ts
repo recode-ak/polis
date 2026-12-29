@@ -11,7 +11,7 @@ import {
   ProjectFields,
   ProjectInputFields,
   ProjectState,
-  StageInputFields,
+  StepInputFields,
 } from '../project.state';
 
 const CHANGE_PROJECT = {
@@ -32,7 +32,7 @@ const CHANGE_PROJECT = {
     customer: ProjectInputFields.newCustomer,
     due: ProjectFields.newDue,
     check: v.pipe(
-      v.optional(v.nullable(StageInputFields.check)),
+      v.optional(v.nullable(StepInputFields.check)),
       v.description(
         'Как проверить вложенную цель; null — больше не сказано; нет — по-прежнему. У верхней этого нет',
       ),

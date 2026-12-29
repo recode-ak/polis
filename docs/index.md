@@ -30,7 +30,7 @@
 ## Модули
 
 - [Полис](../platform/domain/docs/polis.md) — меняешь компанию, членов или голос либо опираешься на них
-- [Проекты](../platform/domain/docs/projects.md) — меняешь дела, стадии, приёмку, задачи; [вложенные цели](../platform/domain/docs/nested-goals.md) — цель внутри цели
+- [Проекты](../platform/domain/docs/projects.md) — меняешь дела, приёмку, задачи; [вложенные цели](../platform/domain/docs/nested-goals.md) — цель внутри цели
 - [Задачи приложений](../platform/domain/docs/app-tasks.md) — меняешь задачи, которые людям открывает приложение, или их сверку
 - [Вести приложениям](../platform/domain/docs/notices.md) — меняешь, что сообщать соседнему приложению; [их экраны](../platform/tasks-ui/docs/tasks-ui.md) — что видит человек
 - [История](../platform/domain/docs/history.md) — меняешь ответ о прошлом компании, проекта или задачи, добавляешь вид записи или ещё один объект с историей

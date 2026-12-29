@@ -29,7 +29,7 @@ const stop = (by = LEADER, input: object = {}) =>
 
 describe('StopProjectUc', () => {
   it('руководитель компании остановил: причина, автор, день и событие', async () => {
-    stand.seed('submitted');
+    stand.seed();
 
     expect(expectOk(await stop())).toEqual({});
 

@@ -271,7 +271,7 @@ describe('TransferProjectUc', () => {
   });
 
   it('у проекта свой полис — PROJECT_HAS_OWN_POLIS раньше имени и руководителя', async () => {
-    stand.seed('next', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     stand.seedOther({ polisId: GIS, name: 'open-polis' });
     polises([MARAT]);
     const { payload } = expectErr(await transfer(), 'PROJECT_HAS_OWN_POLIS');

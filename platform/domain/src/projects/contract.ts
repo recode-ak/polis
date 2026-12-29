@@ -4,9 +4,10 @@
  * сюда не входят.
  */
 
+/** Кто: «История». Зачем: записи проекта — это его события. */
+export { PastStagesEvents } from './project/past-stages.events';
 /** Кто: транспорт. Зачем: ветвление по коду отказа. */
 export { ProjectErrors } from './project/project.errors';
-/** Кто: «История». Зачем: записи проекта — это его события. */
 export { ProjectEvents } from './project/project.events';
 /** Кто: сборка; другие приложения. Зачем: вести о проекте соседям и их маршрут. */
 export { ProjectNoticeEvents } from './project/project-notice.events';
@@ -15,18 +16,8 @@ export {
   AcceptGoalUcDef,
   ExternalAcceptGoalUcDef,
 } from './project/uc/accept-goal.uc';
-/** Кто: транспорт, процесс `stage-acceptance`; `External…` — другие приложения. Зачем: принять стадию. */
-export {
-  AcceptStageUcDef,
-  ExternalAcceptStageUcDef,
-} from './project/uc/accept-stage.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: завести цель внутри цели. */
 export { AddGoalUcDef, ExternalAddGoalUcDef } from './project/uc/add-goal.uc';
-/** Кто: транспорт, процесс `stage-acceptance`; `External…` — другие приложения. Зачем: добавить стадию. */
-export {
-  AddStageUcDef,
-  ExternalAddStageUcDef,
-} from './project/uc/add-stage.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: назвать, сменить или снять принимающего. */
 export {
   AssignAcceptorUcDef,
@@ -37,7 +28,7 @@ export {
   AssignManagerUcDef,
   ExternalAssignManagerUcDef,
 } from './project/uc/assign-manager.uc';
-/** Кто: транспорт, процесс `stage-acceptance`; `External…` — другие приложения. Зачем: отменить проект. */
+/** Кто: транспорт; `External…` — другие приложения. Зачем: отменить проект. */
 export {
   CancelProjectUcDef,
   ExternalCancelProjectUcDef,
@@ -52,11 +43,6 @@ export {
   ChangeProjectUcDef,
   ExternalChangeProjectUcDef,
 } from './project/uc/change-project.uc';
-/** Кто: транспорт; `External…` — другие приложения. Зачем: изменить стадию. */
-export {
-  ChangeStageUcDef,
-  ExternalChangeStageUcDef,
-} from './project/uc/change-stage.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: закрыть проект выполненным. */
 export {
   CompleteProjectUcDef,
@@ -84,17 +70,12 @@ export {
   ExternalGiveOwnPolisUcDef,
   GiveOwnPolisUcDef,
 } from './project/uc/give-own-polis.uc';
-/** Временно, 270. Кто: `External…` — школа, без человека. Зачем: перенести прошлую цель. */
-export {
-  ExternalImportGoalUcDef,
-  ImportGoalUcDef,
-} from './project/uc/import-goal.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: вложенные цели полиса, что ждут приёмки или доделки. */
 export {
   ExternalListAwaitingGoalsUcDef,
   ListAwaitingGoalsUcDef,
 } from './project/uc/list-awaiting-goals.uc';
-/** Кто: «Отчётность». Зачем: какими делами управляет полис и как зовут их стадии. */
+/** Кто: «Отчётность». Зачем: какими делами управляет полис. */
 export { ListDealsUcDef } from './project/uc/list-deals.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: вложенные цели внутри цели или полиса. */
 export {
@@ -112,42 +93,17 @@ export {
   ExternalMoveProjectUcDef,
   MoveProjectUcDef,
 } from './project/uc/move-project.uc';
-/** Кто: транспорт; `External…` — другие приложения. Зачем: перенести срок стадии. */
-export {
-  ExternalMoveStageDueUcDef,
-  MoveStageDueUcDef,
-} from './project/uc/move-stage-due.uc';
-/** Кто: транспорт, процесс `stage-acceptance`; `External…` — другие приложения. Зачем: убрать стадию. */
-export {
-  ExternalRemoveStageUcDef,
-  RemoveStageUcDef,
-} from './project/uc/remove-stage.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: вернуть вложенную цель. */
 export {
   ExternalReturnGoalUcDef,
   ReturnGoalUcDef,
 } from './project/uc/return-goal.uc';
-/** Кто: транспорт, процесс `stage-acceptance`; `External…` — другие приложения. Зачем: вернуть сданную стадию. */
-export {
-  ExternalReturnStageUcDef,
-  ReturnStageUcDef,
-} from './project/uc/return-stage.uc';
-/** Кто: транспорт, процесс `stage-acceptance`; `External…` — другие приложения. Зачем: разделить стадию. */
-export {
-  ExternalSplitStageUcDef,
-  SplitStageUcDef,
-} from './project/uc/split-stage.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: начать вложенную цель. */
 export {
   ExternalStartGoalUcDef,
   StartGoalUcDef,
 } from './project/uc/start-goal.uc';
-/** Кто: транспорт, процесс `stage-acceptance`; `External…` — другие приложения. Зачем: начать стадию. */
-export {
-  ExternalStartStageUcDef,
-  StartStageUcDef,
-} from './project/uc/start-stage.uc';
-/** Кто: транспорт, процесс `stage-acceptance`; `External…` — другие приложения. Зачем: остановить проект. */
+/** Кто: транспорт; `External…` — другие приложения. Зачем: остановить проект. */
 export {
   ExternalStopProjectUcDef,
   StopProjectUcDef,
@@ -157,11 +113,6 @@ export {
   ExternalSubmitGoalUcDef,
   SubmitGoalUcDef,
 } from './project/uc/submit-goal.uc';
-/** Кто: транспорт, процесс `stage-acceptance`; `External…` — другие приложения. Зачем: сдать стадию. */
-export {
-  ExternalSubmitStageUcDef,
-  SubmitStageUcDef,
-} from './project/uc/submit-stage.uc';
 /** Кто: транспорт. Зачем: передать проект другому полису. */
 export { TransferProjectUcDef } from './project/uc/transfer-project.uc';
 /** Кто: сборка приложения и `dependsOn` других модулей; `External…` — пакет `open-polis`. Зачем: паспорт модуля. */

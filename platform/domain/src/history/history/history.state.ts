@@ -1,7 +1,11 @@
 import { BaseEntityFields, F } from 'dmg-core';
 import * as v from 'valibot';
 import { PolisEvents } from '../../polis/contract';
-import { ProjectEvents, TaskEvents } from '../../projects/contract';
+import {
+  PastStagesEvents,
+  ProjectEvents,
+  TaskEvents,
+} from '../../projects/contract';
 
 /** Событие, каким его видит «История»: подпись и поля. */
 export type RecordedEvent = {
@@ -59,7 +63,7 @@ export const HistoryState = v.variant('object', [
   v.object({
     ...BaseEntityFields,
     object: object('project'),
-    records: recordsOf(ProjectEvents),
+    records: recordsOf({ ...ProjectEvents, ...PastStagesEvents }),
   }),
   v.object({
     ...BaseEntityFields,

@@ -1,4 +1,8 @@
-import type { GoalTree, ProjectAr } from '@polis/domain/projects';
+import {
+  type GoalTree,
+  NO_PROGRESS,
+  type ProjectAr,
+} from '@polis/domain/projects';
 import type { PeopleNames } from '@polis/kernel';
 import type { ProjectManagers } from './project-manager';
 
@@ -44,6 +48,7 @@ export const listedProjects = (
     .toSorted((a, b) => a.since - b.since)
     .map(({ since: _, managerId, acceptorId, closed, ...summary }) => ({
       ...summary,
+      ...NO_PROGRESS,
       ...managers.of({ managerId, ownPolisId: summary.ownPolisId }),
       acceptor: acceptorId ? names.person(acceptorId) : undefined,
       closed: shownClosing(closed, names),

@@ -70,7 +70,7 @@ describe('цель ведёт само приложение', () => {
   it.each(Object.entries(ALONE))(
     '%s: хозяин — можно; автор — он, человека нет',
     async (uc, input) => {
-      stand.seed('accepted');
+      stand.seed();
       expectOk(await act(uc, input));
       const [event] = stand.ctx.published;
       expect(event?.payload).toMatchObject({ app: OWNER, at: T1 });
@@ -86,7 +86,7 @@ describe('цель ведёт само приложение', () => {
       ['completeProject', 'completed'],
       ['stopProject', 'stopped'],
     ] as const) {
-      stand.seed('accepted');
+      stand.seed();
       expectOk(await act(uc));
       const about = { projectId: PROJECT, polisId: POLIS, app: OWNER };
       expect(stand.told()).toEqual([{ kind: 'closed', ...about, outcome }]);
@@ -96,7 +96,7 @@ describe('цель ведёт само приложение', () => {
   it.each(Object.entries(ALONE))(
     '%s: не хозяин, без имени, команда polis, гость, хозяин не назван — ACCESS_DENIED',
     async (uc, input) => {
-      stand.seed('accepted');
+      stand.seed();
       for (const app of ['u7-dev', null, 'cli']) {
         const res = await act(uc, input, nobody, app);
         expect(expectErr(res, 'ACCESS_DENIED').payload).toEqual(DENIED);
@@ -111,7 +111,7 @@ describe('цель ведёт само приложение', () => {
   it.each(Object.entries(ALONE))(
     '%s: за вызовом человек — решает его право, а не хозяин',
     async (uc, input) => {
-      stand.seed('accepted');
+      stand.seed();
       const behind = (uuid: string) =>
         new SystemCaller<Identified>(job, as(uuid));
       expectErr(await act(uc, input, behind(OLEG)), 'ACCESS_DENIED');
@@ -127,7 +127,7 @@ describe('цель ведёт само приложение', () => {
     const own = await act('createProject', { ...goal, ownPolisId: TEAM });
     expect(expectErr(own, 'ACCESS_DENIED').payload).toEqual(DENIED);
     stand.participants({});
-    stand.seed('accepted', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     for (const uc of ['completeProject', 'stopProject']) {
       expect(expectErr(await act(uc), 'ACCESS_DENIED').payload).toEqual(DENIED);
     }
@@ -136,7 +136,7 @@ describe('цель ведёт само приложение', () => {
 
   it('назван принимающий, и ушедший тоже, — приложению не мешает', async () => {
     for (const acceptorId of [GULNARA, testUuid('ушедший')]) {
-      const project = stand.seed('accepted');
+      const project = stand.seed();
       const named = { acceptorId, reason: 'Примет' };
       expectOk(project.assignAcceptor(named, MARAT, T1));
       stand.repo.seed(project.snapshot());
@@ -149,7 +149,7 @@ describe('цель ведёт само приложение', () => {
   });
 
   it('остальные правила те же', async () => {
-    const { name } = stand.seed('next').snapshot();
+    const { name } = stand.seed().snapshot();
     const project = { projectId: PROJECT, name };
     const said = { ...goal, managerId: VERA };
     expectErr(
@@ -160,7 +160,8 @@ describe('цель ведёт само приложение', () => {
     expectErr(await act('createProject', alien), 'PROJECT_MANAGER_NOT_MEMBER');
     const again = { ...said, projectId: PROJECT };
     expectErr(await act('createProject', again), 'PROJECT_ID_TAKEN');
-    expectErr(await act('completeProject'), 'PROJECT_STAGES_NOT_ACCEPTED');
+    const unsaid = await act('completeProject', { projectId: PROJECT });
+    expectErr(unsaid, 'PROJECT_STAGES_NOT_ACCEPTED');
     stand.seedApp({ goal: project });
     expectErr(await act('stopProject'), 'PROJECT_INSIDE_OPEN');
     stand.shut.add(POLIS);
@@ -169,7 +170,7 @@ describe('цель ведёт само приложение', () => {
   });
 
   it('в ответах у closed — app вместо by, людей о нём не спрашивают', async () => {
-    stand.seed('accepted');
+    stand.seed();
     expectOk(await act('completeProject'));
     const guest = new GuestCaller<Identified>();
     const project = await act('getProject', { projectId: PROJECT }, guest);

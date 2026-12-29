@@ -5,7 +5,6 @@ import { HistoryModuleDef } from './history/contract';
 import { LaborModuleDef } from './labor/contract';
 import { PolisModuleDef } from './polis/contract';
 import { MembershipProcessDef } from './processes/membership.process';
-import { StageAcceptanceProcessDef } from './processes/stage-acceptance.process';
 import { WorkRecordProcessDef } from './processes/work-record.process';
 import { ProjectsModuleDef } from './projects/contract';
 import { ReportsModuleDef } from './reports/contract';
@@ -31,9 +30,5 @@ export const PolisAppDef = AppDef.define({
     TrapsModuleDef,
     // gen:modules
   ],
-  processes: [
-    MembershipProcessDef,
-    StageAcceptanceProcessDef,
-    WorkRecordProcessDef,
-  ],
+  processes: [MembershipProcessDef, WorkRecordProcessDef],
 });

@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# Запуск из корня репо: bash work/works/2026-12-29-nested-goals/probes/old-code.sh < /dev/null
-# Перенос стадий на выдуманных данных, затем их чтение клиентом v0.18.0 и целиком кодом ступеньки 5690895f.
+# Запуск из корня репо: bash work/works/2026-12-29-nested-goals/probes/old-clients.sh < /dev/null
+# Выдуманные данные пишет код v0.24.0 целиком; читают их клиенты прежних тегов — через нынешний сервис.
 set -euo pipefail
 root=$PWD
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
+tags=(v0.20.0 v0.21.0 v0.23.0 v0.24.0)
 # Прежний код — рядом, со своими пакетами polis и общими зависимостями.
 lay() {
   local old="$out/$1" package name
   mkdir -p "$old/node_modules/@polis"
-  git archive "$2" | tar -x -C "$old"
+  # Второй родитель тега: в самом теге нет стендов тестов.
+  git archive "$1^2" | tar -x -C "$old"
   for name in dmg-core dmg-ui open-users valibot; do
     ln -s "$(readlink -f "$root/node_modules/$name")" "$old/node_modules/$name"
   done
@@ -19,7 +21,5 @@ lay() {
     ln -s "$package" "$old/node_modules/$name"
   done
 }
-# Второй родитель тега: в самом теге нет стендов тестов.
-lay tag 'v0.18.0^2'
-lay step 5690895f
-bun "$root/work/works/2026-12-29-nested-goals/probes/old-code.ts" "$out/tag" "$out/step" < /dev/null
+for tag in "${tags[@]}"; do lay "$tag"; done
+bun "$root/work/works/2026-12-29-nested-goals/probes/old-clients.ts" "$out" "${tags[@]}" < /dev/null

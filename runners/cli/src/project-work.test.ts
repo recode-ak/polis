@@ -41,6 +41,13 @@ const world = async (name: string): Promise<World> => {
   return { stand, polis, school: await stand.project(polisId, 'school') };
 };
 const text = (list: readonly Row[]) => list.map((row) => row(START)).join('');
+/** Две реплики через полчаса, агент — после каждой. */
+const pair = (minute: number, repo: string) => [
+  human(minute, 'раз'),
+  agent(minute + 1, repo),
+  human(minute + 30, 'два'),
+  agent(minute + 31, repo),
+];
 type Time = Record<
   'human' | 'replies' | 'remote' | 'shared' | 'agents',
   number
@@ -96,12 +103,6 @@ describe('часы', () => {
   it('два проекта в одно время — у обоих помечено; ночь трёх агентов — одна ночь', async () => {
     const both = await world('both');
     const { stand, polis, school } = both;
-    const pair = (minute: number, repo: string) => [
-      human(minute, 'раз'),
-      agent(minute + 1, repo),
-      human(minute + 30, 'два'),
-      agent(minute + 31, repo),
-    ];
     await stand.settle('a', text(pair(0, 'polis')));
     await stand.settle('b', text(pair(10, 'school')));
     const night = Array.from({ length: 49 }, (_, i) =>
@@ -132,17 +133,9 @@ describe('часы', () => {
 });
 
 describe('сводка', () => {
-  it('темы со стадией и затором, люди, что идёт, ждёт и дописано; пустой промежуток — день движения', async () => {
+  it('темы с затором, люди, что идёт, ждёт и дописано; пустой промежуток — день движения', async () => {
     const one = await world('one');
     const { stand, polis } = one;
-    for (const name of ['Замысел', 'Вход']) {
-      const words = { name, result: 'Готово', check: 'Посмотреть' };
-      await stand.act('projects.addStage', { projectId: polis, ...words });
-    }
-    stand.now = at(-10);
-    await stand.act('projects.startStage', { projectId: polis, stage: 2 });
-    stand.now = NOW;
-
     const early = text([human(-60, 'раз'), agent(-59, 'polis')]);
     await stand.settle('early', early);
     model.answer = () => ({
@@ -168,11 +161,7 @@ describe('сводка', () => {
 
     const [first, second] = [
       await stand.read('labor.listWork', { projectId: polis }),
-    ].flat() as { workId: string; stage?: object }[];
-    expect([first?.stage, second?.stage]).toEqual([
-      { stage: 2, name: 'Вход' },
-      undefined,
-    ]);
+    ].flat() as { workId: string }[];
     const res = await summary(one, polis, { from: at(-60), to: at(60) });
     expect(res).toEqual({
       running: true,
@@ -186,7 +175,6 @@ describe('сводка', () => {
               workId: first?.workId,
               endedAt: at(2),
               phrase: 'Войти можно',
-              stage: { stage: 2, name: 'Вход' },
             },
             { workId: second?.workId, endedAt: at(-59), phrase: 'Работает' },
           ],
@@ -210,6 +198,67 @@ describe('сводка', () => {
     const none = await summary(one, polis, { from: at(200), to: at(300) });
     expect([none.topics, none.people, none.late]).toEqual([[], [], 0]);
     expect(none.movedAt).toBe(now);
+  });
+
+  it('nested — вместе с работой вложенной, одним счётом; без него — только своя', async () => {
+    const one = await world('nested');
+    const { stand, polis } = one;
+    const inside = { goalId: polis, name: 'Вход', result: 'Открывается' };
+    const { projectId: goal } = await stand.act('projects.addGoal', inside);
+    stand.dirs = [
+      { dir: '/w/polis', project: 'u7/polis' },
+      { dir: '/w/school', project: 'u7/polis/Вход' },
+    ];
+    await stand.settle('a', text(pair(0, 'polis')));
+    await stand.settle('b', text(pair(10, 'school')));
+
+    const works = ({ topics }: { topics: { works: object[] }[] }) =>
+      topics.flatMap((topic) => topic.works);
+    const own = await summary(one, polis);
+    expect(works(own)).toEqual([
+      { workId: expect.any(String), endedAt: at(31), phrase: 'Работает' },
+    ]);
+    const whole = await summary(one, polis, { nested: true });
+    expect(works(whole)).toMatchObject([
+      { projectId: goal, endedAt: at(41) },
+      { projectId: polis, endedAt: at(31) },
+    ]);
+    expect([own.movedAt, whole.movedAt]).toEqual([at(31), at(41)]);
+    // Одновременное внутри одного дерева — не «в двух делах сразу».
+    expect([own.time.shared, whole.time.shared]).toEqual([10 * MINUTE, 0]);
+  });
+
+  it('nested — на любой глубине, и закрытая, и у цели, что стала проектом', async () => {
+    const one = await world('deep');
+    const { stand, polis, school } = one;
+    const add = async (goalId: string, name: string) => {
+      const inside = { goalId, name, result: 'Готово' };
+      return (await stand.act('projects.addGoal', inside)).projectId;
+    };
+    const outer = await add(polis, 'Вход');
+    const deeper = await add(outer, 'Почта');
+    stand.dirs = [{ dir: '/w/polis', project: 'u7/polis/Вход/Почта' }];
+    await stand.settle('a', text(pair(0, 'polis')));
+
+    const reason = 'передумали';
+    for (const projectId of [deeper, outer]) {
+      await stand.act('projects.cancelProject', { projectId, reason });
+    }
+    const { polis: company } = await stand.read('projects.getProject', {
+      projectId: school,
+    });
+    const ownPolisId = crypto.randomUUID();
+    await stand.act('polis.foundPolis', {
+      ...{ polisId: ownPolisId, parentId: company.polisId, kind: 'project' },
+      ...{ name: 'Команда', leaderId: ANN, basis: 'так решили' },
+    });
+    const given = { projectId: polis, ownPolisId, reason: 'своя команда' };
+    await stand.act('projects.giveOwnPolis', given);
+
+    const res = await summary(one, polis, { nested: true });
+    expect(res.topics[0].works).toMatchObject([{ projectId: deeper }]);
+    expect(res.time.human).toBe(30 * MINUTE);
+    expect((await summary(one, polis)).topics).toEqual([]);
   });
 });
 

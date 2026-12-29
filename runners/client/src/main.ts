@@ -27,12 +27,11 @@ const HELP = `polis — запись о работе для заказчика
 
   polis work "Войти можно и после перезапуска сервера. Готово, не выпущено."
       Дело закончено: одна-две фразы — что теперь можно и выпущено ли.
-      Проект берётся по каталогу, часы и стадию подставит polis. Отличается:
+      Проект берётся по каталогу, часы подставит polis. Отличается:
       --project компания/проект   работа не того проекта, чей это каталог
-      --stage 3                   идёт несколько стадий
       --blocker "Ждём доступ"     что мешает
   polis projects
-      Открытые проекты и непринятые стадии.
+      Открытые проекты.
   polis trap --help
       Ошибки, на которые уже налетали: найти решение, записать своё.
 
@@ -310,17 +309,10 @@ export type Machine = {
   readonly stdin: () => Promise<string>;
 };
 
-type Stage = {
-  readonly stage: number;
-  readonly name: string;
-  readonly state: 'next' | 'started' | 'submitted';
-};
-type Project = { readonly address: string; readonly stages: readonly Stage[] };
+type Project = { readonly address: string };
 
 /** Открытые проекты или почему их списка нет. */
 type Asked = { open: Project[]; why?: never } | { open?: never; why: string };
-
-const STATES = { next: 'дальше', started: 'идёт', submitted: 'сдана' };
 
 /**
  * Команды агента. Своей доставки у записи нет: метка в выводе ложится в файл
@@ -332,7 +324,6 @@ class AgentDesk {
   async work(said: {
     text: string;
     project?: string;
-    stage?: string;
     blocker?: string;
   }): Promise<number> {
     const { cwd, now, log } = this.spec;
@@ -349,32 +340,16 @@ class AgentDesk {
     const project =
       known.find((name) => isSame(name, wanted)) ?? (open ? '' : wanted);
     if (!project) return this.refuse(`нет проекта «${wanted}»; ${has}`);
-    const stages = open?.find(({ address }) => address === project)?.stages;
-    const { stage } = said;
-    const named = stages?.find((one) => String(one.stage) === stage);
-    if (stage !== undefined && !(stages ? named : /^[1-9]\d*$/.test(stage))) {
-      const hint = stages
-        ? `; есть: ${stages.map(titleOf).join(', ') || 'ни одной'}`
-        : ': нужен номер';
-      return this.refuse(`у ${project} нет стадии «${stage}»${hint}`);
-    }
-    // Что показано агенту, то и записано: polis судил бы по дню начала работы.
-    const shown = named ? [named] : (stages?.filter(isRunning) ?? []);
-    const [only] = shown.length === 1 ? shown : [];
     const mark = {
       v: 1,
       at: now(),
       project,
       explicit: said.project === undefined ? undefined : true,
-      stage: only?.stage ?? (stage === undefined ? undefined : Number(stage)),
       text: said.text.trim(),
       blocker: said.blocker?.trim() || undefined,
     };
     log(`polis-work ${JSON.stringify(mark)}`);
-    const place = stages
-      ? placeOf(shown)
-      : `${stage ? `, стадия ${stage}` : ''} — ${why}, проверю позже`;
-    log(`записано: ${project}${place}`);
+    log(`записано: ${project}${open ? '' : ` — ${why}, проверю позже`}`);
     return 0;
   }
 
@@ -385,14 +360,9 @@ class AgentDesk {
       return this.refuse(`${why}; в настройке: ${names}`);
     }
     const here = this.here();
-    for (const { address, stages } of open) {
+    for (const { address } of open) {
       const own = here && isSame(here, address) ? ' (этот каталог)' : '';
-      const plan = stages.map(
-        (one) => `${titleOf(one)} — ${STATES[one.state]}`,
-      );
-      this.spec.log(
-        `${address}${own}: ${plan.join(', ') || 'непринятых стадий нет'}`,
-      );
+      this.spec.log(`${address}${own}`);
     }
     return 0;
   }
@@ -714,17 +684,6 @@ function errorLines(output: string): string[] {
   return [...new Set(lines)].slice(0, 5);
 }
 
-const titleOf = ({ stage, name }: Stage) => `${stage} «${name}»`;
-const isRunning = ({ state }: Stage) => state === 'started';
-
-/** Куда ляжет запись: не названа и идёт не одна — polis стадию не выберет. */
-function placeOf(stages: readonly Stage[]): string {
-  const titles = stages.map(titleOf).join(', ');
-  if (stages.length === 1) return `, стадия ${titles}`;
-  if (stages.length === 0) return ', без стадии';
-  return `, без стадии — идут ${titles}: знаешь какая — повтори с --stage`;
-}
-
 /** Регистр и лишние пробелы имён не различают. */
 function isSame(a: string, b: string): boolean {
   const key = (name: string) =>
@@ -792,7 +751,7 @@ type Command =
   | { word: 'work'; said: Parameters<AgentDesk['work']>[0] };
 
 /** Ключ команды, со значением через «=» или без. */
-const KEY_ARG = /^(?:--(?:project|stage|blocker|help)(?:=|$)|-h$)/;
+const KEY_ARG = /^(?:--(?:project|blocker|help)(?:=|$)|-h$)/;
 
 const TRAP_KEYS = ['title', 'symptom', 'cause', 'fix', 'why'] as const;
 type TrapKey = (typeof TRAP_KEYS)[number];
@@ -890,7 +849,7 @@ function readWork(args: readonly string[]): Command | string {
   try {
     const { values, positionals } = parseArgs({
       args: [...args],
-      options: { project: text, stage: text, blocker: text, help },
+      options: { project: text, blocker: text, help },
       allowPositionals: true,
     });
     const [word, said, ...rest] = positionals;
@@ -899,8 +858,8 @@ function readWork(args: readonly string[]): Command | string {
     if (word === 'work') {
       if (!said?.trim()) return 'нужен текст';
       if (rest.length > 0) return 'текст — в кавычках, одной строкой';
-      const { project, stage, blocker } = values;
-      return { word, said: { text: said, project, stage, blocker } };
+      const { project, blocker } = values;
+      return { word, said: { text: said, project, blocker } };
     }
   } catch {
     // Текст исключения — английский: причину находим сами.

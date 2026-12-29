@@ -2,23 +2,17 @@ import { describe, expect, it } from 'bun:test';
 import { expectErr, expectOk } from 'dmg-core/testing';
 import type { ProjectAr } from './project.ar';
 import {
-  accept,
-  allAccepted,
   create,
   expectUntouched,
   LEADER,
   lastRecord,
   OLEG,
-  submission,
   T0,
   T1,
   T2,
   T3,
   T4,
   VERA,
-  withDue,
-  withFirst,
-  withStages,
 } from './project.ar.fixture';
 
 const reason = 'Заказчик попросил';
@@ -163,13 +157,11 @@ describe('ProjectAr.changeDetails', () => {
     const project = create(extra);
     for (const due of dues) expectOk(change(project, { due }));
 
-    const { dueMoves, firstDue, due, progress } = project.details();
+    const { dueMoves, firstDue, due } = project.details();
 
     expect(dueMoves).toBe(count);
     expect([firstDue, due]).toEqual(['2027-06-01', dues.at(-1) ?? before.due]);
     expect(project.summary().dueMoves).toBe(count);
-    // Срок стадий — свой счёт.
-    expect(progress.dueMoves).toBe(0);
   });
 
   it('другая правка — не перенос, и вместе с тем же сроком; закрыли — счёт прежний', () => {
@@ -202,12 +194,12 @@ describe('ProjectAr.changeDetails', () => {
   );
 
   it('руководитель проекта, выполнение — счёт переносов прежний', () => {
-    const project = allAccepted(before);
+    const project = create(before);
     expectOk(change(project, { due: '2027-07-01' }));
     expectOk(change(project, { due: before.due }));
     const acts = {
       'руководитель проекта': () => assign(project, OLEG, T4),
-      выполнен: () => project.complete(LEADER, T4),
+      выполнен: () => project.complete(LEADER, T4, 'Сдано'),
     };
     for (const [name, act] of Object.entries(acts)) {
       expect(act().ok).toBe(true);
@@ -221,56 +213,11 @@ describe('ProjectAr.changeDetails', () => {
     expectOk(change(project, { due: '2027-06-01' }));
     expect(project.details().dueMoves).toBe(0);
   });
-
-  it('срок стадии сдвинули — у проекта переноса нет', () => {
-    const project = withDue('2027-02-15');
-    expectOk(change(project, { due: '2027-06-01' }));
-    const moved = { stage: 1, due: '2027-03-01', reason };
-    expectOk(project.moveStageDue(moved, VERA, T1));
-    const { dueMoves, progress } = project.details();
-    expect([dueMoves, progress.dueMoves]).toEqual([0, 1]);
-  });
-
-  it('правка проекта и смена руководителя проекта — не ход и не перенос', () => {
-    const project = withFirst('accepted', before);
-    const { lastMoveAt, lastAcceptedAt, progress } = project.details();
-    expectOk(change(project, { name: 'polis', due: '2027-07-01' }, T4));
-    expectOk(assign(project, OLEG, T4));
-    expect(project.details()).toMatchObject({
-      lastMoveAt,
-      lastAcceptedAt,
-      progress,
-    });
-  });
-
-  it('приёмка помнит заказчика своего дня, кто бы ни был потом', () => {
-    const names = ['А', 'Б', 'В', 'Г'];
-    const project = withStages(names, { customer: 'Мастерские' });
-    accept(project, 1, { basis: 'customer' });
-    expectOk(change(project, { customer: 'Клиника' }));
-    accept(project, 2, { basis: 'customer' });
-    accept(project, 3, { basis: 'own' });
-    expectOk(change(project, { customer: null }));
-    accept(project, 4, { basis: 'own' });
-
-    const { stages, customer } = project.details();
-    const by = stages.map(({ acceptance }) => [
-      acceptance?.basis,
-      acceptance?.customer,
-    ]);
-    expect(by).toEqual([
-      ['customer', 'Мастерские'],
-      ['customer', 'Клиника'],
-      ['own', undefined],
-      ['own', undefined],
-    ]);
-    expect(customer).toBeUndefined();
-  });
 });
 
 describe('ProjectAr.hasHeldName', () => {
-  it('нынешнее имя и все прежние; имя стадии — нет', () => {
-    const project = withStages(['Замысел']);
+  it('нынешнее имя и все прежние; чужое — нет', () => {
+    const project = create();
     expectOk(change(project, { name: 'Портал' }));
     expectOk(change(project, { name: 'Полис' }));
     expectOk(change(project, { result: 'Работает' }));
@@ -328,9 +275,9 @@ describe('ProjectAr.assignManager', () => {
 });
 
 describe('ProjectAr.summary', () => {
-  it('то же, что у проекта, и ближайший срок; стадий нет', () => {
-    const project = withDue('2027-02-15');
-    const { nextDue, ...summary } = project.summary();
+  it('то же, что у проекта, без результата и полиса', () => {
+    const project = create({ due: '2027-02-15' });
+    const summary = project.summary();
     const details = project.details();
     expect(details).toMatchObject(summary);
     expect(summary).toEqual({
@@ -341,94 +288,9 @@ describe('ProjectAr.summary', () => {
       managerId: VERA,
       state: 'open',
       closed: undefined,
-      due: undefined,
-      firstDue: undefined,
-      dueMoves: 0,
-      progress: details.progress,
-      lastMoveAt: undefined,
-      lastAcceptedAt: undefined,
-    });
-    expect(nextDue).toEqual({
-      stage: 1,
-      name: 'Показ',
       due: '2027-02-15',
       firstDue: '2027-02-15',
+      dueMoves: 0,
     });
-  });
-
-  it('ближайший срок — самый ранний среди непринятых, а не первый в плане', () => {
-    const project = withStages(['А', 'Б', 'В', 'Г']);
-    const due = (stage: number, day: string) =>
-      expectOk(project.moveStageDue({ stage, due: day, reason }, VERA, T1));
-    due(1, '2027-01-01');
-    due(2, '2027-05-01');
-    due(3, '2027-02-01');
-    due(3, '2027-04-01');
-    expect(project.summary().nextDue?.stage).toBe(1);
-
-    accept(project, 1);
-
-    expect(project.summary().nextDue).toEqual({
-      stage: 3,
-      name: 'В',
-      due: '2027-04-01',
-      firstDue: '2027-02-01',
-    });
-    expectOk(project.startStage(3, VERA, T2));
-    expect(project.summary().nextDue?.stage).toBe(3);
-    expectOk(project.moveStageDue({ stage: 3, due: null, reason }, VERA, T2));
-    expect(project.summary().nextDue?.stage).toBe(2);
-    expectOk(project.startStage(2, VERA, T3));
-    expectOk(project.submitStage(submission(2), VERA, T3));
-    expect(project.summary().nextDue?.stage).toBe(2);
-  });
-
-  it('день хода в списке — последнего хода, а не приёмки', () => {
-    const project = withFirst('accepted');
-
-    expectOk(project.startStage(2, VERA, T4));
-
-    expect(project.summary().lastMoveAt).toBe(T4);
-    expect(project.details().lastAcceptedAt).toBe(T3);
-  });
-
-  it('день приёмки в списке — последней; нет приёмки — нет дня', () => {
-    const project = withStages(['А', 'Б', 'В']);
-    const days = () => {
-      const { lastMoveAt, lastAcceptedAt } = project.summary();
-      return [lastMoveAt, lastAcceptedAt];
-    };
-    expectOk(project.startStage(3, VERA, T0));
-    expect(days()).toEqual([T0, undefined]);
-    // Первой приняли вторую в плане: последняя — по дню, а не по месту.
-    accept(project, 2, { at: T1 });
-    expect(days()).toEqual([T1, T1]);
-    accept(project, 1, { at: T2 });
-    expect(days()).toEqual([T2, T2]);
-
-    expectOk(project.submitStage(submission(3), VERA, T3));
-    expectOk(project.returnStage({ stage: 3, words: 'нет' }, LEADER, T3));
-    expectOk(project.submitStage(submission(3), VERA, T4));
-    expect(days()).toEqual([T4, T2]);
-
-    expectOk(project.stop(reason, LEADER, T4 + 1));
-    expect(days()).toEqual([T4, T2]);
-    expect(project.details().lastAcceptedAt).toBe(T2);
-  });
-
-  it('сроки равны — та, что раньше в плане', () => {
-    const project = withStages(['А', 'Б']);
-    const due = '2027-02-01';
-    for (const stage of [2, 1]) {
-      expectOk(project.moveStageDue({ stage, due, reason }, VERA, T1));
-    }
-    expect(project.summary().nextDue?.stage).toBe(1);
-  });
-
-  it('сроков нет — ближайшего нет; у закрытого — тоже', () => {
-    expect(withStages(['А']).summary().nextDue).toBeUndefined();
-    const stopped = withDue('2027-02-15');
-    expectOk(stopped.stop(reason, LEADER, T1));
-    expect(stopped.summary().nextDue).toBeUndefined();
   });
 });

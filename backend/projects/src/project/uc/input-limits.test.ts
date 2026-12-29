@@ -1,20 +1,10 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import {
-  ProjectsModuleDef,
-  SplitStageUcDef,
-  StopProjectUcDef,
-} from '@polis/domain/projects';
+import { ProjectsModuleDef, StopProjectUcDef } from '@polis/domain/projects';
 import { IssueText } from 'dmg-core';
-import { expectErr, expectOk, TEST_TRACE } from 'dmg-core/testing';
+import { expectErr, TEST_TRACE } from 'dmg-core/testing';
 import * as v from 'valibot';
 import { createProjectsModule } from '../../projects.module';
-import {
-  as,
-  LEADER,
-  PROJECT,
-  ProjectUcStand,
-  VERA,
-} from './project-uc.fixture';
+import { as, LEADER, PROJECT, ProjectUcStand } from './project-uc.fixture';
 
 /** Все тексты, которые человек вводит в действиях, и их пределы. */
 const LINE = 500;
@@ -39,25 +29,6 @@ const TEXTS: Readonly<Record<string, number>> = {
   'giveOwnPolis.reason': BLOCK,
   'changePolisKind.basis': LINE,
   'changePolisKind.result': BLOCK,
-  'addStage.name': LINE,
-  'addStage.result': BLOCK,
-  'addStage.check': BLOCK,
-  'changeStage.name': LINE,
-  'changeStage.result': BLOCK,
-  'changeStage.check': BLOCK,
-  'changeStage.reason': BLOCK,
-  'moveStageDue.reason': BLOCK,
-  'removeStage.reason': BLOCK,
-  'splitStage.parts.name': LINE,
-  'splitStage.parts.result': BLOCK,
-  'splitStage.parts.check': BLOCK,
-  'splitStage.reason': BLOCK,
-  'submitStage.ready': BLOCK,
-  'submitStage.where': BLOCK,
-  'acceptStage.words': BLOCK,
-  'acceptStage.saidBy': LINE,
-  'returnStage.words': BLOCK,
-  'returnStage.saidBy': LINE,
   'correctWords.text': BLOCK,
   'createTask.text': LINE,
   'changeTask.text': LINE,
@@ -74,11 +45,6 @@ const TEXTS: Readonly<Record<string, number>> = {
   'syncAppTasks.kind': LINE,
   'syncAppTasks.items.key': LINE,
   'syncAppTasks.items.text': LINE,
-  'importGoal.name': LINE,
-  'importGoal.result': BLOCK,
-  'importGoal.kind': LINE,
-  'importGoal.lessons.key': LINE,
-  'importGoal.lessons.text': LINE,
   'addGoal.name': LINE,
   'addGoal.result': BLOCK,
   'addGoal.check': BLOCK,
@@ -163,35 +129,6 @@ describe('пределы длины во входе действий «Прое�
 
     expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
       { path: 'reason', message: `Слишком длинно: можно до ${BLOCK} знаков` },
-    ]);
-    stand.expectNothingWritten();
-  });
-});
-
-describe('частей при делении стадии — не больше 20', () => {
-  const split = (count: number) => {
-    const parts = Array.from({ length: count }, (_, at) => ({
-      name: `Часть ${at + 1}`,
-      result: 'Готово',
-      check: 'Открыть',
-    }));
-    const input = { projectId: PROJECT, stage: 1, parts, reason: 'Дробим' };
-    return createProjectsModule(stand.deps).dispatch(
-      SplitStageUcDef.command(input),
-      as(VERA),
-      TEST_TRACE,
-    );
-  };
-
-  it('20 частей — стадия разделена', async () => {
-    expectOk(await split(20));
-  });
-
-  it('21 часть — отказ, ничего не записано', async () => {
-    const res = await split(21);
-
-    expect(expectErr(res, 'INPUT_VALIDATION').payload.issues).toEqual([
-      { path: 'parts', message: 'Частей слишком много: можно до 20' },
     ]);
     stand.expectNothingWritten();
   });

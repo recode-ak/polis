@@ -80,7 +80,7 @@ describe('TurnIntoGoalUc', () => {
     expect(goal).toMatchObject({
       ...{ uuid: projectId, polisId: POLIS, name: TEXT, managerId: VERA },
       ...{ result: VALID.result, due: DUE, firstDue: DUE, current: true },
-      ...{ state: 'open', stages: [], createdAt: T1 },
+      ...{ state: 'open', createdAt: T1 },
     });
     for (const field of ['customer', 'acceptorId', 'ownPolisId', 'fromTask']) {
       expect(JSON.stringify(goal)).not.toContain(field);

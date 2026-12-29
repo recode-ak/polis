@@ -1,17 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { expectOk } from 'dmg-core/testing';
 import { ProjectAr } from './project.ar';
-import {
-  create,
-  LEADER,
-  OLEG,
-  said,
-  stageInput,
-  submission,
-  T0,
-  T1,
-  VERA,
-} from './project.ar.fixture';
+import { create, LEADER, OLEG, said, T0, T1, VERA } from './project.ar.fixture';
 
 // Событие — запись истории: что стало, что было, кто и когда. Прошлое из него
 // и читают, в самом проекте его нет.
@@ -24,13 +14,6 @@ const wasOf = (project: ProjectAr) => said(project).map(({ was }) => was);
 describe('ProjectAr: события', () => {
   it('каждое действие выпускает своё, целиком; номера — подряд', () => {
     const project = create({ customer: 'Мастерские', due: '2027-06-01' });
-    const first = { stage: 1 };
-    const plan = stageInput('Замысел');
-    const show = { ...stageInput('Показ'), due: '2027-02-15', before: 1 };
-    const parts = [stageInput('Макет'), stageInput('Запуск')];
-    const part = { due: '2027-02-15', before: 1, splitFrom: 2 };
-    const sent = submission(1);
-    const accepted = { ...first, words: 'Да' };
     let no = 1;
     let at = T1;
     /** Действие и то, что оно записало: вид и содержание, без общих полей. */
@@ -72,67 +55,19 @@ describe('ProjectAr: события', () => {
       'managerAssigned',
       { ...handed, was: { managerId: VERA } },
     ]);
-    check(OLEG, (by, at) => project.addStage(plan, by, at), [
-      'stageAdded',
-      { ...first, ...plan },
-    ]);
-    check(OLEG, (by, at) => project.addStage(show, by, at), [
-      'stageAdded',
-      { stage: 2, ...show },
-    ]);
-    const edited = { ...first, check: 'Прочесть' };
-    check(OLEG, (by, at) => project.changeStage(edited, by, at), [
-      'stageChanged',
-      { ...edited, was: { check: plan.check } },
-    ]);
-    const moved = { ...first, due: '2027-02-01' };
-    check(OLEG, (by, at) => project.moveStageDue(moved, by, at), [
-      'stageDueMoved',
-      { ...moved, was: { due: null } },
-    ]);
-    const split = { stage: 2, reason };
-    check(
-      OLEG,
-      (by, at) => project.splitStage({ ...split, parts }, by, at),
-      ['stageSplit', split],
-      ['stageAdded', { stage: 3, ...parts[0], ...part }],
-      ['stageAdded', { stage: 4, ...parts[1], ...part }],
-    );
-    for (const stage of [3, 4]) {
-      const removed = { stage, reason };
-      check(OLEG, (by, at) => project.removeStage(removed, by, at), [
-        'stageRemoved',
-        removed,
-      ]);
-    }
-    check(OLEG, (by, at) => project.startStage(1, by, at), [
-      'stageStarted',
-      first,
-    ]);
-    const submit = (by: string, at: number) =>
-      project.submitStage(sent, by, at);
-    check(OLEG, submit, ['stageSubmitted', sent]);
-    const returned = { ...first, words: 'Нет цен' };
-    check(LEADER, (by, at) => project.returnStage(returned, by, at), [
-      'stageReturned',
-      returned,
-    ]);
-    check(OLEG, submit, ['stageSubmitted', sent]);
-    const own = { ...accepted, basis: 'own' } as const;
-    check(LEADER, (by, at) => project.acceptStage(own, by, at), [
-      'stageAccepted',
-      accepted,
-    ]);
     const open = ProjectAr.restore(project.snapshot());
-    check(LEADER, (by, at) => project.complete(by, at), ['completed']);
-    const fix = { record: no - 1, field: 'words', text: 'Принято' } as const;
+    check(LEADER, (by, at) => project.complete(by, at, 'Да'), [
+      'completed',
+      { words: 'Да' },
+    ]);
+    const fix = { record: no, field: 'words', text: 'Принято' } as const;
     check(
       LEADER,
       (by, at) => project.correctWords({ ...fix, was: 'Да' }, by, at),
       ['wordsCorrected', { ...fix, was: { text: 'Да' } }],
     );
 
-    // Пятнадцатый вид: выполненный проект не остановить.
+    // Выполненный проект не остановить.
     expectOk(open.stop(reason, LEADER, at));
     const last = open.snapshot().lastRecord;
     expect(said(open)).toEqual([
@@ -171,33 +106,6 @@ describe('ProjectAr: события', () => {
       { managerId: VERA },
       { managerId: OLEG },
       { managerId: LEADER },
-    ]);
-  });
-
-  it('стадия: прежний текст — только у изменённого, срока не было — null', () => {
-    const project = create();
-    expectOk(project.addStage(stageInput('Показ'), VERA, T0));
-    expectOk(project.addStage(stageInput('Замысел'), VERA, T0));
-    project.pullEvents();
-    const stage = 2;
-    const { result, check } = stageInput('Замысел');
-    const change = (news: object) =>
-      expectOk(project.changeStage({ stage, ...news }, VERA, T1));
-    change({ name: 'Суть', result: 'Текст' });
-    change({ name: 'Замысел', check: 'Прочесть' });
-    change({ result, check });
-    for (const due of ['2027-02-15', '2027-03-01', null, '2027-02-15']) {
-      expectOk(project.moveStageDue({ stage, due, reason }, VERA, T1));
-    }
-
-    expect(wasOf(project)).toEqual([
-      { name: 'Замысел', result },
-      { name: 'Суть', check },
-      { result: 'Текст', check: 'Прочесть' },
-      { due: null },
-      { due: '2027-02-15' },
-      { due: '2027-03-01' },
-      { due: null },
     ]);
   });
 });

@@ -112,18 +112,13 @@ export class GoalTree {
     const open = inside.filter((goal) => goal.isOpen);
     const on = (goals: readonly Goal[], step: Goal['step']) =>
       goals.filter((goal) => goal.step === step).length;
+    const stopped = inside.filter((goal) => goal.ending().state === 'stopped');
     return {
       ...{ accepted: on(inside, 'accepted'), done: on(inside, 'done') },
       ...{ submitted: on(open, 'submitted'), started: on(open, 'started') },
-      total: this.planned(goalId),
-      stopped: inside.length - this.planned(goalId),
+      total: inside.length - stopped.length,
+      stopped: stopped.length,
     };
-  }
-
-  /** Сколько прямых вложенных в плане: остановленные — как убранные стадии. */
-  planned(goalId: string): number {
-    const inside = this.inside(goalId);
-    return inside.filter((goal) => goal.ending().state !== 'stopped').length;
   }
 
   /** Место для новой: перед названной соседней, не названа — последней. */

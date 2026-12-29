@@ -2,7 +2,6 @@ import { describe, expect, it } from 'bun:test';
 import { expectOk } from 'dmg-core/testing';
 import { ProjectAr } from './project.ar';
 import {
-  allAccepted,
   create,
   ID,
   LEADER,
@@ -39,7 +38,7 @@ describe('ProjectAr: день события', () => {
   it.each(Object.entries(WAYS))(
     '%s: в проекте, в записи и в словах своему полису',
     (_, close) => {
-      const project = allAccepted();
+      const project = create();
       project.pullEvents();
       expectOk(close(project));
       expect(project.details().closed).toMatchObject({ at: T4, happened });

@@ -1,7 +1,6 @@
 import { BaseEntityFields, F } from 'dmg-core';
 import * as v from 'valibot';
 import { ListParsedWorkUcDef } from '../../artifacts/contract';
-import { StageVo } from './project-stages';
 
 // Запись — разобранный кусок, каким его отдали «Артефакты»: поля, их смысл и
 // метки берутся у соседа, а не описываются второй раз.
@@ -12,9 +11,9 @@ export const WorkState = v.strictObject({
   ...BaseEntityFields,
   ...parsed,
   stage: v.pipe(
-    v.optional(StageVo.entries.stage),
+    v.optional(F.int('Номер стадии')),
     v.description(
-      'Стадия, которую назвал агент, а не назвал — единственная, что шла, когда работа началась; ставится при записи и потом не меняется. Нет — не названа, и не шла ни одна или шло несколько',
+      'Стадия проекта, у прежних записей; новым не ставится, и в ответах её нет',
     ),
   ),
   hiddenAt: v.pipe(

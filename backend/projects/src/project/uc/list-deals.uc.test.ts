@@ -39,13 +39,11 @@ const ids = async (input: object) =>
     .toSorted();
 
 describe('ListDealsUc', () => {
-  it('цель: имя, где стоит, стадии по плану; по полису и по себе — одно и то же', async () => {
-    stand.seed('started');
+  it('цель: имя, результат, где стоит; по полису и по себе — одно и то же', async () => {
+    stand.seed();
     const deal = {
       ...{ projectId: PROJECT, name: 'open-polis', polisId: POLIS },
       result: 'Любая компания живёт полисом',
-      stages: [{ stage: 1, name: 'Замысел' }],
-      stageCount: { accepted: 0, total: 1 },
     };
     expect(expectOk(await ask({ polisId: POLIS }))).toEqual([deal]);
     expect(expectOk(await ask({ projectIds: [PROJECT] }))).toEqual([deal]);
@@ -60,26 +58,18 @@ describe('ListDealsUc', () => {
     expect(await ids({ polisIds: [] })).toEqual([]);
   });
 
-  it('срок и счёт стадий: ушедшая из плана не в счёт; нет их — нет и полей', async () => {
-    const next = { name: 'Показ', result: 'Есть', check: 'Открыть' };
-    stand.seed('accepted');
-    stand.given(
-      (project) => project.addStage(next, VERA, T0),
-      (project) => project.addStage({ ...next, name: 'Лишнее' }, VERA, T0),
-      (project) =>
-        project.removeStage({ stage: 3, reason: 'лишняя' }, VERA, T0),
-      (project) => project.changeDetails({ due: '2027-02-15' }, VERA, T0),
+  it('срок и свой полис: нет их — нет и полей', async () => {
+    stand.seed();
+    stand.given((project) =>
+      project.changeDetails({ due: '2027-02-15' }, VERA, T0),
     );
     stand.seedOther();
     const deals = expectOk(await ask({ polisId: POLIS }));
     const [ours, other] = deals.toSorted((a) =>
       a.projectId === PROJECT ? -1 : 1,
     );
-    expect(ours).toMatchObject({
-      ...{ due: '2027-02-15', stageCount: { accepted: 1, total: 2 } },
-    });
+    expect(ours?.due).toBe('2027-02-15');
     expect(other).not.toHaveProperty('due');
-    expect(other).not.toHaveProperty('stageCount');
     expect(other).not.toHaveProperty('ownPolisId');
   });
 
@@ -93,31 +83,8 @@ describe('ListDealsUc', () => {
     expect(await ids({ polisId: POLIS })).toHaveLength(4);
   });
 
-  it('О29: стадию убрали — она последней, с именем', async () => {
-    stand.seed();
-    const next = { name: 'Показ', result: 'Есть', check: 'Открыть' };
-    stand.given(
-      (project) => project.addStage(next, VERA, T0),
-      (project) =>
-        project.removeStage({ stage: 1, reason: 'лишняя' }, VERA, T0),
-    );
-    const [deal] = expectOk(await ask({ polisId: POLIS }));
-    expect(deal?.stages).toEqual([
-      { stage: 2, name: 'Показ' },
-      { stage: 1, name: 'Замысел' },
-    ]);
-  });
-
-  it('О29: стадию переименовали — номер прежний, имя нынешнее', async () => {
-    const news = { stage: 1, name: 'Рамка' };
-    stand.seed('started');
-    stand.given((project) => project.changeStage(news, VERA, T0));
-    const [deal] = expectOk(await ask({ projectIds: [PROJECT] }));
-    expect(deal?.stages).toEqual([news]);
-  });
-
   it('О23: у дела свой полис — оно его, а у того, где стоит, нет', async () => {
-    stand.seed('next', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     expect(await ids({ polisId: POLIS })).toEqual([]);
     expect(expectOk(await ask({ polisId: TEAM }))).toMatchObject([
       { projectId: PROJECT, polisId: TEAM, ownPolisId: TEAM },
@@ -132,7 +99,7 @@ describe('ListDealsUc', () => {
     stand.seedOther(own, (project) =>
       project.become('department', 'без срока', LEADER, T0),
     );
-    stand.seed('next', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     expect(await ids({ polisId: TEAM })).toEqual([PROJECT, OTHER].toSorted());
   });
 
@@ -142,7 +109,7 @@ describe('ListDealsUc', () => {
     expect(await ids({ polisId: POLIS })).toEqual([OTHER]);
   });
 
-  it('счёт вложенных — прямых и у каждой свой; дело названо по id — тот же; стадий нет', async () => {
+  it('счёт вложенных — прямых и у каждой свой; дело названо по id — тот же', async () => {
     stand.seedGoals();
     const leaf = testUuid('leaf');
     const goal = { projectId: GOALS.started, name: 'Каталог' };
@@ -162,7 +129,6 @@ describe('ListDealsUc', () => {
     });
     const [named, last] = expectOk(await ask({ projectIds: [OUTER, leaf] }));
     expect(named?.goals).toEqual(outer);
-    expect(named).not.toHaveProperty('stageCount');
     expect(last).not.toHaveProperty('goals');
   });
 

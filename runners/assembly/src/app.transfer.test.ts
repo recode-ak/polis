@@ -95,20 +95,10 @@ beforeEach(async () => {
 });
 afterEach(() => model.stop(true));
 
-/** Правка со сроком и принятая стадия — и вторая, ещё не начатая. */
-const work = async () => {
+/** Правка со сроком: след в проекте и в его истории. */
+const work = () => {
   const change = { projectId, due: '2027-06-01' };
-  await act('projects.changeProject', change, T0);
-  const plan = { result: 'Текст', check: 'Прочесть' };
-  for (const name of ['Замысел', 'Показ']) {
-    await act('projects.addStage', { projectId, name, ...plan }, T0);
-  }
-  const first = { projectId, stage: 1 };
-  await act('projects.startStage', first, T0);
-  const sent = { ...first, ready: 'Текст', where: 'docs' };
-  await act('projects.submitStage', sent, T0);
-  const said = { ...first, words: 'Да', basis: 'own' };
-  await act('projects.acceptStage', said, T0);
+  return act('projects.changeProject', change, T0);
 };
 
 /** Час работы: сессия принята, затихла и записана в «Труд». */
@@ -146,7 +136,7 @@ const history = async () =>
   (await act<Records>('history.getHistory', { objectId: projectId })).records;
 
 describe('App: проект передан другому полису', () => {
-  it('стадии, приёмка, история и «Труд» при нём; полис, адрес и списки — новые', async () => {
+  it('сроки, история и «Труд» при нём; полис, адрес и списки — новые', async () => {
     await work();
     await labor();
     const period = { projectId, from: T0, to: T1 };
@@ -162,7 +152,6 @@ describe('App: проект передан другому полису', () => {
     const before = await state();
     expect(before.project).toMatchObject({
       ...{ due: '2027-06-01', manager: vera },
-      stages: [{ state: 'accepted' }, { state: 'next' }],
     });
     expect(before.works).toHaveLength(1);
     expect(before.own).toHaveLength(1);

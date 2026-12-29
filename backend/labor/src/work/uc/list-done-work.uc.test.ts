@@ -49,14 +49,14 @@ const named = (...names: string[]) =>
   names.map((name) => testUuid(name)).toSorted();
 
 describe('ListDoneWorkUc', () => {
-  it('чья, когда кончилась и записана, стадия и слова; подробностей нет', async () => {
+  it('чья, когда кончилась и записана, слова; подробностей и номера прежней стадии нет', async () => {
     const said = { topic: 'Меню', phrase: 'Короче', blocker: 'Нет текста' };
     const text = { ...said, details: 'искали' };
     repo.seed(workRow('a', T0, { stage: 4, text }));
     expect(expectOk(await ask())).toEqual([
       {
         ...{ workId: testUuid('a'), projectId: PROJECT, personId: ANN },
-        ...{ stage: 4, endedAt: T0, recordedAt: T0 + 1, text: said },
+        ...{ endedAt: T0, recordedAt: T0 + 1, text: said },
       },
     ]);
   });

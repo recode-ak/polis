@@ -56,18 +56,22 @@ export type LiveWork = {
   readonly waiting?: { readonly sessions: number; readonly since: Timestamp };
 };
 
-/** Что по проекту идёт и ждёт — по всем сессиям. */
+/** Что по этим проектам идёт и ждёт — по всем сессиям; сессия в счёте одна. */
 export function liveWork(
   sessions: readonly { inFlight(): readonly LiveProject[] }[],
-  projectId: string,
+  projectIds: readonly string[],
   at: Timestamp,
 ): LiveWork {
-  const own = sessions
-    .flatMap((session) => session.inFlight())
-    .filter((live) => live.projectId === projectId);
-  if (own.length === 0) return { running: false };
-  const movedAt = Math.max(...own.map((live) => live.movedAt));
-  const waiting = own.flatMap(({ waitingSince }) => waitingSince ?? []);
+  const own = sessions.map((session) =>
+    session.inFlight().filter((live) => projectIds.includes(live.projectId)),
+  );
+  const moves = own.flat().map((live) => live.movedAt);
+  if (moves.length === 0) return { running: false };
+  const movedAt = Math.max(...moves);
+  const waiting = own.flatMap((lives) => {
+    const since = lives.flatMap(({ waitingSince }) => waitingSince ?? []);
+    return since.length > 0 ? [Math.min(...since)] : [];
+  });
   return {
     running: at - movedAt <= QUIET_MS,
     movedAt,

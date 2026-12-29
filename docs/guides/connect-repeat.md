@@ -49,10 +49,7 @@
 | `giveOwnPolis` | организатор полиса, где стоит цель | `PROJECT_HAS_OWN_POLIS`, если `ownPolisId` в отказе — твой |
 | `changePolisKind` | организатор полиса и родителя | `POLIS_KIND_SAME`; `projectId` нового дела — в `listProjects` |
 | `assignManager`, `assignAcceptor` | организатор | `PROJECT_NOTHING_CHANGED` |
-| `changeProject`, `changeStage`, `moveStageDue` | организатор или руководитель дела | `PROJECT_NOTHING_CHANGED` |
-| `startStage`, `submitStage` | организатор или руководитель дела | `PROJECT_STAGE_WRONG_STATE` со `state` — `started`, `submitted` |
-| `removeStage`, `splitStage` | организатор или руководитель дела | `PROJECT_STAGE_NOT_FOUND`: прежнего номера в плане больше нет |
-| `acceptStage` | принимающий или организатор | `PROJECT_STAGE_WRONG_STATE` со `state: 'accepted'` |
+| `changeProject` | организатор или руководитель дела | `PROJECT_NOTHING_CHANGED` |
 | `completeProject` | принимающий, организатор или никто: цель | `PROJECT_CLOSED` со `state: 'completed'` |
 | `cancelProject` | организатор | `PROJECT_CLOSED` со `state: 'stopped'` и `cancelled: true` |
 | `stopProject` | организатор или никто: цель | `PROJECT_CLOSED` со `state: 'stopped'` без `cancelled` и `became` |
@@ -76,7 +73,7 @@
 | [`setSummaryTime`](./connect-day-summary.md#час) | организатор компании | `COMPANY_DAY_TIME_SAME` |
 | `setReportingMark` | организатор или никто | не отказ: метка та же |
 
-**Вслепую не повторяй** `addStage` и `returnStage`: сначала `getProject`. Повтор `addStage` заведёт вторую стадию, а повтор `returnStage` вернёт и новую сдачу.
+**Вслепую не повторяй** `returnGoal`: сначала `getProject`. Повтор вернёт и новую сдачу.
 
 ## Как читать отказ на повтор
 

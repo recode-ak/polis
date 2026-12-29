@@ -24,7 +24,7 @@ beforeEach(() => {
   stand = new DaySummaryJobStand();
   stand.collectedUpTo(DAWN);
   stand.deals.push({
-    ...{ projectId: TEXTS, name: 'Тексты', polisId: SITE, stages: [] },
+    ...{ projectId: TEXTS, name: 'Тексты', polisId: SITE },
   });
   tell('об оплате', 60, PAY);
   tell('о текстах', 30, TEXTS);

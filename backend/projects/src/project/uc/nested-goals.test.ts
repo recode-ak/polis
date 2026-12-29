@@ -14,7 +14,6 @@ import {
   OLEG,
   OUTER,
   POLIS,
-  PROJECT,
   ProjectUcStand,
   polisAnswer,
   T0,
@@ -145,15 +144,12 @@ describe('addGoal', () => {
     expectErr(await add(), 'PROJECT_ID_TAKEN');
   });
 
-  it('внешняя сдана, закрыта, со стадиями, со своим полисом, её нет — свой отказ', async () => {
+  it('внешняя сдана, закрыта, со своим полисом, её нет — свой отказ', async () => {
     stand.seedGoals();
-    stand.seed();
     const into = (goalId: string) => add({ goalId });
     const submitted = await into(GOALS.submitted);
     const { payload } = expectErr(submitted, 'PROJECT_GOAL_WRONG_STATE');
     expect(payload).toEqual({ step: 'submitted' });
-    const busy = expectErr(await into(PROJECT), 'PROJECT_PLAN_BUSY');
-    expect(busy.payload).toEqual({ stages: 1, goals: 0 });
     // Закрытие хода не трогает: сданная и закрытая — закрытая.
     stand.givenGoal(GOALS.submitted, (goal) => goal.stop('так', LEADER, T1));
     expectErr(await into(GOALS.submitted), 'PROJECT_CLOSED');

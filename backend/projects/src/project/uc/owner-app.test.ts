@@ -14,7 +14,6 @@ import {
   OUTER,
   POLIS,
   PROJECT,
-  type ProjectUcStand,
   T0,
   TEAM,
   VERA,
@@ -25,60 +24,41 @@ import {
 
 const OWNER = 'open-school';
 const reason = 'Договорились';
-const plan = { name: 'Форма', result: 'Готово', check: 'Посмотреть' };
-const first = { projectId: PROJECT, stage: 1 };
-
-type Reached = Parameters<ProjectUcStand['seed']>[0];
+const rename = { projectId: PROJECT, name: 'Полис', reason };
 
 /** Задача, которую может взять Марат. */
 const WAITING = testUuid('waiting-task');
-/** Действие Марата, организатора, и до чего дошла стадия перед ним. */
-const LED: Readonly<Record<string, readonly [Reached, object]>> = {
-  createProject: [
-    'next',
-    { polisId: POLIS, name: 'Сайт', result: 'Работает', managerId: VERA },
-  ],
-  transferProject: ['next', { projectId: PROJECT, polisId: TEAM, reason }],
-  giveOwnPolis: ['next', { projectId: PROJECT, ownPolisId: TEAM, reason }],
-  moveProject: ['next', { projectId: PROJECT, current: true }],
-  assignManager: ['next', { projectId: PROJECT, managerId: OLEG, reason }],
-  assignAcceptor: ['next', { projectId: PROJECT, acceptorId: MARAT, reason }],
-  completeProject: ['accepted', { projectId: PROJECT }],
-  stopProject: ['next', { projectId: PROJECT, reason }],
-  cancelProject: ['next', { projectId: PROJECT, reason }],
-  acceptStage: ['submitted', { ...first, words: 'Да', basis: 'own' }],
-  returnStage: ['submitted', { ...first, words: 'Нет цен' }],
-  changeProject: ['next', { projectId: PROJECT, name: 'Полис', reason }],
-  addStage: ['next', { projectId: PROJECT, ...plan }],
-  changeStage: ['next', { ...first, name: 'Форма', reason }],
-  moveStageDue: ['next', { ...first, due: '2027-06-01', reason }],
-  splitStage: [
-    'next',
-    { ...first, parts: [plan, { ...plan, name: 'Касса' }], reason },
-  ],
-  removeStage: ['next', { ...first, reason }],
-  startStage: ['next', first],
-  submitStage: ['started', { ...first, ready: 'Текст', where: 'docs' }],
-  addGoal: ['next', { goalId: OUTER, name: 'Корзина', result: 'Работает' }],
-  startGoal: ['next', { projectId: GOALS.next }],
-  submitGoal: [
-    'next',
-    { projectId: GOALS.started, ready: 'Макет', where: 'figma' },
-  ],
-  acceptGoal: [
-    'next',
-    { projectId: GOALS.submitted, words: 'Да', basis: 'own' },
-  ],
-  returnGoal: ['next', { projectId: GOALS.submitted, words: 'Нет цен' }],
-  createTask: ['next', { polisId: POLIS, text: 'Позвонить', assigneeId: VERA }],
-  moveTask: ['next', { taskId: TASK, goalId: PROJECT }],
-  assignTask: ['next', { taskId: TASK, assigneeId: VERA, reason }],
-  changeTask: ['next', { taskId: TASK, text: 'Написать' }],
-  takeTask: ['next', { taskId: WAITING }],
-  completeTask: ['next', { taskId: TASK }],
-  declineTask: ['next', { taskId: TASK, reason }],
-  cancelTask: ['next', { taskId: TASK, reason }],
-  turnIntoGoal: ['next', { taskId: TASK, result: 'Работает', managerId: VERA }],
+/** Чем зовёт каждое действие Марат, организатор. */
+const LED: Readonly<Record<string, object>> = {
+  createProject: {
+    polisId: POLIS,
+    name: 'Сайт',
+    result: 'Работает',
+    managerId: VERA,
+  },
+  transferProject: { projectId: PROJECT, polisId: TEAM, reason },
+  giveOwnPolis: { projectId: PROJECT, ownPolisId: TEAM, reason },
+  moveProject: { projectId: PROJECT, current: true },
+  assignManager: { projectId: PROJECT, managerId: OLEG, reason },
+  assignAcceptor: { projectId: PROJECT, acceptorId: MARAT, reason },
+  completeProject: { projectId: PROJECT, words: 'Сдано' },
+  stopProject: { projectId: PROJECT, reason },
+  cancelProject: { projectId: PROJECT, reason },
+  changeProject: rename,
+  addGoal: { goalId: OUTER, name: 'Корзина', result: 'Работает' },
+  startGoal: { projectId: GOALS.next },
+  submitGoal: { projectId: GOALS.started, ready: 'Макет', where: 'figma' },
+  acceptGoal: { projectId: GOALS.submitted, words: 'Да', basis: 'own' },
+  returnGoal: { projectId: GOALS.submitted, words: 'Нет цен' },
+  createTask: { polisId: POLIS, text: 'Позвонить', assigneeId: VERA },
+  moveTask: { taskId: TASK, goalId: PROJECT },
+  assignTask: { taskId: TASK, assigneeId: VERA, reason },
+  changeTask: { taskId: TASK, text: 'Написать' },
+  takeTask: { taskId: WAITING },
+  completeTask: { taskId: TASK },
+  declineTask: { taskId: TASK, reason },
+  cancelTask: { taskId: TASK, reason },
+  turnIntoGoal: { taskId: TASK, result: 'Работает', managerId: VERA },
 };
 
 /** Их хозяин делает и сам: `app-alone.test.ts`. */
@@ -123,15 +103,15 @@ describe('управляющий полис ведёт названное при
         ...['correctWords', 'sayTaskWords', 'eraseTaskWords'],
         ...['changePolisKind', ...Object.keys(LED)],
         // Их зовёт само приложение, человеку они закрыты: `task/uc`.
-        ...['openAppTask', 'closeAppTask', 'syncAppTasks', 'importGoal'],
+        ...['openAppTask', 'closeAppTask', 'syncAppTasks'],
       ].sort(),
     );
   });
 
   it.each(Object.entries(LED))(
     '%s: другое приложение и безымянное — отказ называет хозяина',
-    async (uc, [reached, input]) => {
-      stand.seed(reached);
+    async (uc, input) => {
+      stand.seed();
       for (const app of ['u7-dev', undefined]) {
         const res = await act(uc, input, app);
         const { payload } = expectErr(res, 'POLIS_OWNER_APP_OTHER');
@@ -142,30 +122,29 @@ describe('управляющий полис ведёт названное при
   );
 
   it.each(
-    Object.entries(LED).flatMap(([uc, [reached, input]]) =>
-      [OWNER, 'cli'].map((app) => [uc, app, reached, input] as const),
+    Object.entries(LED).flatMap(([uc, input]) =>
+      [OWNER, 'cli'].map((app) => [uc, app, input] as const),
     ),
-  )('%s: %s — можно', async (uc, app, reached, input) => {
-    stand.seed(reached);
+  )('%s: %s — можно', async (uc, app, input) => {
+    stand.seed();
     expectOk(await act(uc, input, app));
     expect(stand.ctx.published.length).toBeGreaterThan(0);
   });
 
   it.each(
-    Object.entries(LED).flatMap(([uc, [reached, input]]) =>
-      ['u7-dev', undefined].map((app) => [uc, app, reached, input] as const),
+    Object.entries(LED).flatMap(([uc, input]) =>
+      ['u7-dev', undefined].map((app) => [uc, app, input] as const),
     ),
-  )('%s: хозяин не назван, приложение %s — можно', async (uc, app, ...of) => {
-    const [reached, input] = of;
+  )('%s: хозяин не назван, приложение %s — можно', async (uc, app, input) => {
     stand.owners = { [TEAM]: OWNER };
-    stand.seed(reached);
+    stand.seed();
     expectOk(await act(uc, input, app));
   });
 
   it.each(Object.entries(LED).filter(([uc]) => !ALONE.includes(uc)))(
     '%s: приложение без человека — отказ и хозяину',
-    async (uc, [reached, input]) => {
-      stand.seed(reached);
+    async (uc, input) => {
+      stand.seed();
       const nobody = new SystemCaller<Identified>({
         ...{ module: 'lessons', kind: 'job', name: 'endSilent' },
       });
@@ -192,15 +171,15 @@ describe('управляющий полис ведёт названное при
 
   it('право считают раньше хозяина, «id занят» — тоже', async () => {
     stand.seed();
-    const start = await act('startStage', first, 'u7-dev', as(OLEG));
-    expectErr(start, 'ACCESS_DENIED');
-    const again = { ...LED.createProject?.[1], projectId: PROJECT };
+    const denied = await act('changeProject', rename, 'u7-dev', as(OLEG));
+    expectErr(denied, 'ACCESS_DENIED');
+    const again = { ...LED.createProject, projectId: PROJECT };
     expectErr(await act('createProject', again, 'u7-dev'), 'PROJECT_ID_TAKEN');
   });
 
   it('чужой и занятое имя — отказ называет хозяина, а не имя', async () => {
     const { name } = stand.seed().snapshot();
-    const again = { ...LED.createProject?.[1], name };
+    const again = { ...LED.createProject, name };
     const res = await act('createProject', again, 'u7-dev');
     expectErr(res, 'POLIS_OWNER_APP_OTHER');
     expectErr(await act('createProject', again, OWNER), 'PROJECT_NAME_TAKEN');
@@ -217,15 +196,15 @@ describe('управляющий полис ведёт названное при
   });
 
   it('у проекта со своим полисом решает хозяин этого полиса, а не компании', async () => {
-    stand.seed('next', { ownPolisId: TEAM });
-    const res = await act('startStage', first, OWNER);
+    stand.seed({ ownPolisId: TEAM });
+    const res = await act('changeProject', rename, OWNER);
     const { payload } = expectErr(res, 'POLIS_OWNER_APP_OTHER');
     expect(payload).toEqual({ ownerApp: 'u7-dev' });
-    expectOk(await act('startStage', first, 'u7-dev'));
+    expectOk(await act('changeProject', rename, 'u7-dev'));
   });
 
   it('его и закрывает хозяин своего полиса: у компании он другой', async () => {
-    stand.seed('next', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     const input = { projectId: PROJECT, reason };
     const closed = () =>
       stand.polis.received.filter(({ def }) => def === ClosePolisUcDef);
@@ -254,22 +233,22 @@ describe('управляющий полис ведёт названное при
   });
 
   it('его не передают, что бы ни говорил хозяин компании', async () => {
-    stand.seed('next', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     const input = { projectId: PROJECT, polisId: TEAM, reason };
     const res = await act('transferProject', input, 'u7-dev');
     expectErr(res, 'PROJECT_HAS_OWN_POLIS');
   });
 
   it('второго полиса ему не дать, что бы ни говорил хозяин компании', async () => {
-    stand.seed('next', { ownPolisId: TEAM });
-    const [, input] = LED.giveOwnPolis ?? ['next', {}];
+    stand.seed({ ownPolisId: TEAM });
+    const input = LED.giveOwnPolis ?? {};
     const res = await act('giveOwnPolis', input, 'u7-dev');
     expectErr(res, 'PROJECT_HAS_OWN_POLIS');
   });
 
   it('цель передают из полиса хозяина в полис с другим', async () => {
     stand.seed();
-    const [, input] = LED.transferProject ?? ['next', {}];
+    const input = LED.transferProject ?? {};
     expectOk(await act('transferProject', input, OWNER));
   });
 });

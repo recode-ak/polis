@@ -113,7 +113,7 @@ describe('CollectDaySummariesJob — помеченное', () => {
     stand.polises.push({ ...flow, parentId: NESTED });
     const lesson = testUuid('lesson');
     const deal = { projectId: lesson, name: 'Урок', polisId: FLOW };
-    stand.deals.push({ ...deal, stages: [] });
+    stand.deals.push({ ...deal });
     stand.work('чек', lesson, DAWN + HOUR);
     await stand.mark(marked);
     await collect();
@@ -126,7 +126,7 @@ describe('CollectDaySummariesJob — помеченное', () => {
     await stand.mark(COMPANY);
     const lesson = testUuid('lesson');
     const deal = { projectId: lesson, name: 'Урок', polisId: FLOW };
-    stand.deals.push({ ...deal, stages: [] });
+    stand.deals.push({ ...deal });
     stand.work('чек', lesson, DAWN + HOUR);
     await collect();
     expect([made(FLOW), made(lesson), made(NESTED)]).toEqual([[], [], []]);
@@ -152,7 +152,7 @@ describe('CollectDaySummariesJob — помеченное', () => {
     Array.from({ length: 6 }, (_, i) => {
       const goalId = testUuid(`урок-${i}`);
       const deal = { projectId: goalId, name: `Урок ${i}`, polisId: SITE };
-      stand.deals.push({ ...deal, stages: [] });
+      stand.deals.push({ ...deal });
       stand.work(`тайное-${i}-а`, goalId, DAWN + HOUR, `Помеха ${i}`);
       stand.work(`тайное-${i}-б`, goalId, DAWN + 2 * HOUR);
       return goalId;
@@ -163,7 +163,7 @@ describe('CollectDaySummariesJob — помеченное', () => {
     const about = { polisId, name: 'Витрина', kind: 'project' };
     stand.polises.push({ ...about, parentId: COMPANY });
     const deal = { projectId: testUuid('order'), name: 'Заказ', polisId };
-    stand.deals.push({ ...deal, stages: [] });
+    stand.deals.push({ ...deal });
     stand.work('заказ', deal.projectId, DAWN + HOUR);
   };
   /** Пометить, пока модель отвечает об этом месте. */

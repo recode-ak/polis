@@ -226,17 +226,6 @@ describe('вложенные цели: приложение целиком', () 
     expectErr(await addTo(site, 'меню'), 'PROJECT_NAME_TAKEN');
   });
 
-  it('В8: в цели либо стадии, либо вложенные', async () => {
-    const plan = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
-    await add(site, 'Меню');
-    const stage = { projectId: site, ...plan };
-    const busy = await send('projects.addStage', stage, VERA);
-    expectErr(busy, 'PROJECT_PLAN_BUSY');
-    const shop = await create('Магазин');
-    await act('projects.addStage', { projectId: shop, ...plan }, VERA);
-    expectErr(await addTo(shop, 'Меню'), 'PROJECT_PLAN_BUSY');
-  });
-
   it('В12: повтор — PROJECT_ID_TAKEN, и когда внешнюю сдали и закрыли', async () => {
     const menu = await add(site, 'Меню');
     const projectId = testUuid('price');

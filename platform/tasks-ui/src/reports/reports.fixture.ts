@@ -161,16 +161,6 @@ export const goal = (name: string, over: Partial<Goal> = {}): Goal => ({
   managerLeft: false,
   state: 'open',
   dueMoves: 0,
-  progress: {
-    accepted: 0,
-    total: 0,
-    submitted: 0,
-    started: 0,
-    addedAfterStart: 0,
-    removed: 0,
-    split: 0,
-    dueMoves: 0,
-  },
   ...over,
 });
 

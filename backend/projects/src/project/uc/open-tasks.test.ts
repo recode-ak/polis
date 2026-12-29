@@ -20,7 +20,7 @@ import {
 const reason = 'Передумали';
 const GOAL = { projectId: PROJECT, name: 'open-polis' };
 const CLOSINGS = [
-  ['completeProject', {}],
+  ['completeProject', { words: 'Сдано' }],
   ['stopProject', { reason }],
   ['cancelProject', { reason }],
 ] as const;
@@ -58,7 +58,7 @@ const named = {
 };
 
 describe.each(ACTIONS)('цель, %s', (uc, input) => {
-  beforeEach(() => void stand.seed('accepted'));
+  beforeEach(() => void stand.seed());
 
   it('открытая задача — отказ с ней, ничего не записано; закрыли — можно', async () => {
     const task = stand.seedTask({ goal: GOAL });
@@ -94,7 +94,7 @@ describe.each(ACTIONS)('цель, %s', (uc, input) => {
 
 describe.each(CLOSINGS)('проект, %s', (uc, input) => {
   it('открытая задача его полиса держит, задача полиса, где он стоит, — нет', async () => {
-    stand.seed('accepted', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     stand.seedTask({ uuid: testUuid('near') });
     const task = stand.seedTask({ polisId: TEAM });
     await expectHeld(uc, input, [named]);
@@ -107,7 +107,7 @@ describe.each(CLOSINGS)('проект, %s', (uc, input) => {
 
 describe.each(CLOSINGS)('проект с целью в «Текущих», %s', (uc, input) => {
   it('открытая цель держит и названа, закрытая — нет', async () => {
-    stand.seed('accepted', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     const goal = { polisId: TEAM, current: true, name: 'Печать' } as const;
     const { uuid: projectId } = stand.seedOther(goal);
     const { payload } = expectErr(await act(uc, input), 'PROJECT_INSIDE_OPEN');
@@ -121,8 +121,8 @@ describe.each(CLOSINGS)('проект с целью в «Текущих», %s', 
 });
 
 describe('порядок отказов', () => {
-  it('стадия не принята и задача открыта — сначала о задаче', async () => {
-    stand.seed('submitted');
+  it('не сказано, что приняли, и задача открыта — сначала о задаче', async () => {
+    stand.seed();
     stand.seedTask({ goal: GOAL });
     await expectHeld('completeProject', {}, [named]);
   });

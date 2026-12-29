@@ -34,10 +34,7 @@ beforeEach(() => {
     workRow('d', T0 + 40, { projectId: testUuid('other') }),
   );
   projects = new StubFacade(ProjectsModuleDef);
-  projects.answer(
-    GetProjectUcDef,
-    () => ok({ stages: [{ stage: 4, name: 'Меню' }], dropped: [] }) as never,
-  );
+  projects.answer(GetProjectUcDef, () => ok({ name: 'Портал' }) as never);
   users = new StubFacade(UserModuleDef);
   users.answer(
     GetUsersByIdsUcDef,
@@ -88,15 +85,13 @@ describe('ListWorkUc', () => {
     });
   });
 
-  it('стадия — с именем; скрытая — без слов, с днём скрытия, и по теме не находится', async () => {
+  it('скрытая — без слов, с днём скрытия, и по теме не находится; прежней стадии в ответе нет', async () => {
     repo.seed(workRow('e', T0 + 50, { text: undefined, hiddenAt: T0 + 60 }));
     const works = expectOk(await list());
-    expect(works.map(({ stage, hiddenAt }) => [stage, hiddenAt])).toEqual([
-      [undefined, T0 + 60],
-      [undefined, undefined],
-      [{ stage: 4, name: 'Меню' }, undefined],
-      [undefined, undefined],
+    expect(works.map(({ hiddenAt }) => hiddenAt)).toEqual([
+      ...[T0 + 60, undefined, undefined, undefined],
     ]);
+    for (const work of works) expect(work).not.toHaveProperty('stage');
     expect(await ids({ topic: '' })).toEqual([]);
   });
 

@@ -2,6 +2,7 @@ import { ListPolisesUcDef } from '@polis/domain/polis/contract';
 import {
   GoalTree,
   ListOpenProjectsUcDef,
+  NO_STAGES,
   type ProjectAr,
   type ProjectsModuleDef,
 } from '@polis/domain/projects';
@@ -58,10 +59,7 @@ export class ListOpenProjectsUc extends UseCaseFromDef<
             address: [polis, ...tree.outside(project), project]
               .map(({ name }) => name)
               .join('/'),
-            stages: project
-              .details()
-              .stages.filter(({ state }) => state !== 'accepted')
-              .map(({ stage, name, state }) => ({ stage, name, state })),
+            stages: NO_STAGES.stages,
           })),
       ),
     );

@@ -8,6 +8,7 @@ import {
 } from 'dmg-core';
 import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
 import { AssignManagerUc } from './assign-manager.uc';
+import { ChangeProjectUc } from './change-project.uc';
 import { GiveOwnPolisUc } from './give-own-polis.uc';
 import {
   ALIEN,
@@ -27,7 +28,6 @@ import {
   TEAM,
   VERA,
 } from './project-uc.fixture';
-import { StartStageUc } from './start-stage.uc';
 
 const reason = 'Выросла, нужна своя команда';
 const VALID = { projectId: PROJECT, ownPolisId: TEAM, reason };
@@ -39,7 +39,7 @@ beforeEach(() => {
   uc = new GiveOwnPolisUc(stand.deps, stand.module);
   // Цель в u7-dev ведёт Вера; команду — посторонний для компании.
   stand.team(ALIEN, 'project', POLIS, { organizers: [ALIEN, VERA] });
-  stand.seed('started');
+  stand.seed();
 });
 
 const act = (
@@ -60,7 +60,6 @@ describe('GiveOwnPolisUc', () => {
     const project = stand.repo.restoredOrThrow(PROJECT);
     expect(project.ownPolisId).toBe(TEAM);
     expect(project.isManagedBy(VERA)).toBe(false);
-    expect(project.details().stages).toMatchObject([{ state: 'started' }]);
     expect(stand.recorded()).toMatchObject([
       {
         ...{ kind: 'ownPolisGiven', at: T1, by: MARAT, reason },
@@ -73,14 +72,13 @@ describe('GiveOwnPolisUc', () => {
   it('дальше управляет его полис: организатор компании — уже нет, прежний руководитель без места там — тоже', async () => {
     stand.team(ALIEN, 'project', POLIS, { organizers: [ALIEN] });
     expectOk(await act());
-    const start = new StartStageUc(stand.deps, stand.module);
-    const stage = { projectId: PROJECT, stage: 1 };
+    const rename = new ChangeProjectUc(stand.deps, stand.module);
+    const name = { projectId: PROJECT, name: 'Полис', reason };
 
     for (const by of [LEADER, MARAT, VERA]) {
-      expectErr(await start.handle(stage, as(by), fromApp()), 'ACCESS_DENIED');
+      expectErr(await rename.handle(name, as(by), fromApp()), 'ACCESS_DENIED');
     }
-    const led = await start.handle(stage, as(ALIEN), fromApp());
-    expectErr(led, 'PROJECT_STAGE_WRONG_STATE');
+    expectOk(await rename.handle(name, as(ALIEN), fromApp()));
     const change = { projectId: PROJECT, managerId: OLEG, reason };
     const assign = new AssignManagerUc(stand.deps, stand.module);
     const res = await assign.handle(change, as(ALIEN), fromApp());

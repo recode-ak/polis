@@ -1,13 +1,11 @@
-import type { Happened } from '@polis/kernel';
+import type { Happened, Words } from '@polis/kernel';
 import type { Timestamp } from 'dmg-core';
 import type { Acceptors } from './company';
 import type {
   AcceptanceBasis,
-  DroppedStageVo,
   GoalStep,
   NestedVo,
   ProjectState,
-  StageVo,
   WordsField,
 } from './project.state';
 
@@ -88,78 +86,23 @@ export type AssignAcceptor = {
   readonly reason: string;
 };
 
-/** Новая стадия: что будет готово и где она в плане. */
-export type AddStage = {
-  readonly name: string;
-  readonly result: string;
-  readonly check: string;
-  readonly due?: string;
-  /** Номер стадии, перед которой встать; нет — в конец. */
-  readonly before?: number;
-};
-
-/** Новый текст стадии: чего нет, то прежнее. */
-export type ChangeStage = {
-  readonly stage: number;
-  readonly name?: string;
-  readonly result?: string;
-  readonly check?: string;
-  readonly reason?: string;
-};
-
-/** Новый срок стадии; `null` — снять. */
-export type MoveStageDue = {
-  readonly stage: number;
-  readonly due: string | null;
-  /** Можно не назвать, только если срока ещё не было. */
-  readonly reason?: string;
-};
-
-/** Часть разделённой стадии: срок и место ей достаются от прежней. */
-export type StagePart = Pick<AddStage, 'name' | 'result' | 'check'>;
-
-export type SplitStage = {
-  readonly stage: number;
-  readonly parts: readonly StagePart[];
-  readonly reason: string;
-};
-
-export type RemoveStage = { readonly stage: number; readonly reason: string };
-
-/** Сдача: что готово и где посмотреть. */
-export type SubmitStage = {
-  readonly stage: number;
-  readonly ready: string;
-  readonly where: string;
-};
-
 /** Чьё это решение: своё или со слов заказчика и кто из его людей сказал. */
 export type Decision = {
   readonly basis?: AcceptanceBasis;
   readonly saidBy?: string;
 };
 
-/** Приёмка: какая стадия, с какими словами и с чьих слов. */
-export type AcceptStage = Decision & {
-  readonly stage: number;
+/** Сдача вложенной цели: что готово и где посмотреть. */
+export type SubmitGoal = { readonly ready: string; readonly where: string };
+
+/** Приёмка вложенной цели: слова и с чьих слов. */
+export type AcceptGoal = Decision & {
   readonly words: string;
   readonly basis: AcceptanceBasis;
 };
 
-/** Возврат сданной: какая стадия, что доделать и с чьих слов. */
-export type ReturnStage = Decision & {
-  readonly stage: number;
-  readonly words: string;
-};
-
-/** Сдача вложенной цели: что готово и где посмотреть. */
-export type SubmitGoal = Omit<SubmitStage, 'stage'>;
-
-/** Приёмка вложенной цели: слова и с чьих слов. */
-export type AcceptGoal = Omit<AcceptStage, 'stage'>;
-
 /** Возврат вложенной цели: что доделать и с чьих слов. */
-export type ReturnGoal = Omit<ReturnStage, 'stage'>;
+export type ReturnGoal = Decision & { readonly words: string };
 
 /** Чьё решение по делу: названный принимающий и заказчик; у вложенной их даёт `GoalTree`. */
 export type Deciders = {
@@ -179,42 +122,8 @@ export type CorrectWords = {
 /** Сказанное, каким его видят: номер записи — дело самого проекта. */
 type Shown<S> = Omit<NonNullable<S>, 'record'>;
 
-/** Стадия сейчас. */
-export type ProjectStage = Omit<
-  StageVo,
-  'returned' | 'submission' | 'acceptance'
-> & {
-  readonly returned?: Shown<StageVo['returned']>;
-  readonly submission?: Shown<StageVo['submission']>;
-  readonly acceptance?: Shown<StageVo['acceptance']>;
-};
-
-/** Стадия, которая ушла из плана: кто, когда и почему. */
-export type DroppedStage = Omit<DroppedStageVo, 'record' | 'returned'> & {
-  readonly returned?: Shown<DroppedStageVo['returned']>;
-};
-
-/** Счёт стадий плана по состояниям и счёт перемен плана. */
-export type ProjectProgress = {
-  readonly accepted: number;
-  readonly total: number;
-  readonly submitted: number;
-  readonly started: number;
-  /** Добавлено после начала первой стадии; части разделённых не в счёт. */
-  readonly addedAfterStart: number;
-  readonly removed: number;
-  readonly split: number;
-  /** Переносы срока у всех стадий, и ушедших из плана. */
-  readonly dueMoves: number;
-};
-
-/** Ближайший срок среди стадий, которые ещё не приняты. */
-export type NextDue = Pick<StageVo, 'stage' | 'name' | 'firstDue'> & {
-  readonly due: string;
-};
-
-/** Что о проекте говорят и список, и он сам. */
-type ProjectHeading = Pick<
+/** Проект строкой списка. */
+export type ProjectSummary = Pick<
   ProjectState,
   | 'name'
   | 'ownPolisId'
@@ -230,14 +139,11 @@ type ProjectHeading = Pick<
   readonly projectId: string;
   readonly since: Timestamp;
   readonly closed: Shown<ProjectState['closed']> | undefined;
-  readonly progress: ProjectProgress;
-  readonly lastMoveAt: Timestamp | undefined;
-  readonly lastAcceptedAt: Timestamp | undefined;
 };
 
 /** Вложенная цель сейчас, какой её знает она сама; внешние — дело `GoalTree`. */
 export type NestedGoal = Pick<
-  ProjectHeading,
+  ProjectSummary,
   'projectId' | 'name' | 'due' | 'firstDue' | 'dueMoves' | 'since' | 'closed'
 > &
   Pick<ProjectState, 'result' | 'state' | 'happened'> &
@@ -246,19 +152,13 @@ export type NestedGoal = Pick<
     readonly step: GoalStep | 'accepted' | 'done';
     readonly submission?: Shown<NestedVo['submission']>;
     readonly returned?: Shown<NestedVo['returned']>;
-    readonly acceptance?: NonNullable<NestedVo['acceptance']> &
-      Pick<Shown<StageVo['acceptance']>, 'by' | 'at' | 'words'>;
+    readonly acceptance?: NonNullable<NestedVo['acceptance']> & {
+      readonly by: string;
+      readonly at: Timestamp;
+      readonly words: Words;
+    };
   };
-
-/** Проект строкой списка. */
-export type ProjectSummary = ProjectHeading & {
-  readonly nextDue: NextDue | undefined;
-};
 
 /** Проект сейчас. */
-export type ProjectDetails = ProjectHeading &
-  Pick<ProjectState, 'polisId' | 'result' | 'resultChangedAt'> & {
-    readonly stages: readonly ProjectStage[];
-    /** Ушедшие из плана, в порядке ухода. */
-    readonly dropped: readonly DroppedStage[];
-  };
+export type ProjectDetails = ProjectSummary &
+  Pick<ProjectState, 'polisId' | 'result' | 'resultChangedAt' | 'happened'>;

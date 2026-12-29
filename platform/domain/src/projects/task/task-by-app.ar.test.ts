@@ -236,32 +236,17 @@ describe('задача приложения из прошлого', () => {
   const began = { day, imported: true };
   const ended = { day: end, imported: true };
 
-  it('день начала и конца — рядом с днём записи: в задаче, событиях и ответе', () => {
-    const task = open({ happened: began });
-    expectOk(task.close('done', T1, ended));
+  it('перенесена раньше: день начала и конца — рядом с днём записи', () => {
+    const live = open();
+    expectOk(live.close('done', T1));
+    const row = live.snapshot();
+    const closed = { record: 2, at: T1, happened: ended };
+    const task = TaskAr.restore({ ...row, happened: began, closed });
 
-    expect(task.snapshot()).toMatchObject({
-      ...{ createdAt: T0, happened: began, state: 'done' },
-      closed: { record: 2, at: T1, happened: ended },
-    });
     expect(task.details()).toMatchObject({
       ...{ since: T0, happened: began },
       closed: { at: T1, happened: ended },
     });
-    expect(recorded(task)).toMatchObject([
-      { payload: { no: 1, at: T0, app: SCHOOL, happened: began } },
-      { payload: { no: 2, at: T1, app: SCHOOL, happened: ended } },
-    ]);
-  });
-
-  it('вестей о прошлом нет: ни «досталась», ни «закрыта»', () => {
-    const task = open({ happened: began });
-    expectOk(task.close('cancelled', T1, ended));
-    const events = task.pullEvents();
-    expect(events.map(({ name }) => String(name))).toEqual([
-      'projects.task.appOpened',
-      'projects.task.appClosed',
-    ]);
   });
 
   it('у живой задачи этих полей нет', () => {

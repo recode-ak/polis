@@ -7,6 +7,7 @@ import {
   HOUR,
   MINUTE,
   OLEG,
+  PROJECT,
   said,
   T0,
   turn,
@@ -21,7 +22,7 @@ const text = (topic: string, phrase: string, blocker?: string) => ({
 
 describe('ProjectWork: темы', () => {
   const works = [
-    work('d', [turn(40, 50)], { ...text('Меню', 'короче'), stage: 2 }),
+    work('d', [turn(40, 50)], text('Меню', 'короче')),
     work('c', [turn(30, 35)], text(' вход ', 'войти можно')),
     work('b', [turn(20, 25)], { text: undefined }),
     work('a', [turn(0, 10)], text('Вход', 'нашли причину', 'ждём адрес')),
@@ -36,9 +37,9 @@ describe('ProjectWork: темы', () => {
         works: [
           {
             workId: testUuid('d'),
+            projectId: PROJECT,
             endedAt: at(50),
             phrase: 'короче',
-            stage: 2,
           },
         ],
       },
@@ -48,15 +49,15 @@ describe('ProjectWork: темы', () => {
         works: [
           {
             workId: testUuid('c'),
+            projectId: PROJECT,
             endedAt: at(35),
             phrase: 'войти можно',
-            stage: undefined,
           },
           {
             workId: testUuid('a'),
+            projectId: PROJECT,
             endedAt: at(10),
             phrase: 'нашли причину',
-            stage: undefined,
           },
         ],
       },
@@ -68,6 +69,25 @@ describe('ProjectWork: темы', () => {
     if (!first) throw new Error('нет записи');
     const { topics } = new ProjectWork([first], [], {}).summary();
     expect(topics[0]?.blocker).toBe('ждём адрес');
+  });
+
+  it('тема одна у нескольких целей: помеху снимает только та же цель, видна самая свежая', () => {
+    const inside = { projectId: testUuid('inside') };
+    const deeper = { projectId: testUuid('deeper') };
+    const blocker = (...found: ReturnType<typeof work>[]) =>
+      new ProjectWork(found, [], {}).summary().topics.map((one) => one.blocker);
+    const outer = work('e', [turn(60, 70)], text('Вход', 'проверили'));
+    const stuck = { ...text('Вход', 'начали', 'нет ключа'), ...inside };
+    const held = work('f', [turn(40, 50)], stuck);
+    expect(blocker(outer, held)).toEqual(['нет ключа']);
+    const other = { ...text('Вход', 'ждём', 'нет адреса'), ...deeper };
+    expect(blocker(outer, work('g', [turn(55, 58)], other), held)).toEqual([
+      'нет адреса',
+    ]);
+    const solved = { ...text('Вход', 'ключ дали'), ...inside };
+    expect(blocker(work('i', [turn(52, 54)], solved), outer, held)).toEqual([
+      undefined,
+    ]);
   });
 
   it('фраза — в промежутке, где работа кончилась; время — и в другом', () => {

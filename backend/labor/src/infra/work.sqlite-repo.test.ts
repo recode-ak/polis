@@ -81,8 +81,13 @@ describe.each([
     expect(await ask({ from: T0 + 20 })).toEqual([30, 20]);
     expect(await ask({ to: T0 + 20 })).toEqual([10]);
     expect(await ask({ from: T0 + 10, to: T0 + 30 })).toEqual([20, 10]);
-    expect((await repo.findLast(PROJECT))?.endedAt).toBe(T0 + 30);
-    expect(await repo.findLast(testUuid('нет'))).toBeUndefined();
+    const last = async (...projectIds: string[]) =>
+      (await repo.findLast(projectIds))?.uuid;
+    expect(await last(PROJECT)).toBe(testUuid('c'));
+    expect(await last(testUuid('нет'))).toBeUndefined();
+    await repo.save(create('e', T0 + 40, alien));
+    expect(await last(PROJECT)).toBe(testUuid('c'));
+    expect(await last(PROJECT, alien.projectId)).toBe(testUuid('e'));
   });
 
   it('findByProjects: названные дела, начало входит, конец — нет; назвали дважды — запись одна; ни одного — пусто', async () => {
@@ -161,7 +166,7 @@ describe.each([
     const ids = (works: WorkAr[]) => works.map(({ uuid }) => uuid);
     const touching = async (from?: number, to?: number) =>
       ids(
-        await repo.findTouching(PROJECT, {
+        await repo.findTouching([PROJECT], {
           ...(from !== undefined && { from: T0 + from }),
           ...(to !== undefined && { to: T0 + to }),
         }),
@@ -176,12 +181,20 @@ describe.each([
     expect(await touching(undefined, 11)).toEqual([a] as string[]);
 
     const elsewhere = async (people: string[], from = 0) =>
-      ids(await repo.findElsewhere(PROJECT, people, { from: T0 + from }));
+      ids(await repo.findElsewhere([PROJECT], people, { from: T0 + from }));
     expect(await elsewhere([ANN])).toEqual([c] as string[]);
     expect(new Set(await elsewhere([ANN, oleg.personId]))).toEqual(
       new Set([c, d] as string[]),
     );
     expect(await elsewhere([ANN], HOUR)).toEqual([]);
     expect(await elsewhere([])).toEqual([]);
+
+    // Два дела разом: новые сверху по обоим, и «в другом» — ни в одном из них.
+    const both = [PROJECT, other.projectId];
+    const [first, ...rest] = ids(await repo.findTouching(both, {}));
+    expect(first).toBe(b as string);
+    expect(new Set(rest)).toEqual(new Set([a, c, d] as string[]));
+    expect(rest.at(-1)).toBe(a as string);
+    expect(await repo.findElsewhere(both, [ANN], {})).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 import { Database } from 'bun:sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { App } from '@polis/assembly';
+import { App, FEED_OFF } from '@polis/assembly';
 import { MemoryLogger, testUuid } from 'dmg-core/testing';
 import { person } from 'open-users/connect';
 import { RunnerCli } from './runner-cli';
@@ -72,6 +72,11 @@ export const agent = (minute: number, dir: string, text = 'готово') => {
  */
 export class SessionStand {
   readonly logger = new MemoryLogger();
+  /** Чей каталог — по настройке машины. */
+  dirs = ['polis', 'school'].map((name) => ({
+    dir: `/w/${name}`,
+    project: `u7/${name}`,
+  }));
   private readonly kept = new Map<string, number>();
 
   constructor(
@@ -123,10 +128,7 @@ export class SessionStand {
     const input = {
       ...{ agent: 'claude-code', session, file: `${session}.jsonl`, from },
       text: Buffer.from(text).subarray(from).toString(),
-      projects: ['polis', 'school'].map((name) => ({
-        dir: `/w/${name}`,
-        project: `u7/${name}`,
-      })),
+      projects: this.dirs,
     };
     const res = done(await this.call('artifacts.acceptSessionPart', input, by));
     this.kept.set(session, res.kept);
@@ -187,7 +189,8 @@ export class SessionStand {
     const out: string[] = [];
     await new RunnerCli(app).run(argv, {
       out: (line) => out.push(line),
-      err: (line) => out.push(line),
+      // Шины у стенда нет, и действия с вестью об этом предупреждают.
+      err: (line) => line !== FEED_OFF && out.push(line),
     });
     return out.join('');
   }
