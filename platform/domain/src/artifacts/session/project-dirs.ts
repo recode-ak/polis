@@ -1,10 +1,21 @@
 import { ComparedName } from '@polis/kernel';
+import type { Timestamp } from 'dmg-core';
 
 /** Каталог на машине человека и проект, который ему назвали. */
 type NamedDir = { readonly dir: string; readonly project: string };
 
 /** Открытый проект и как его называют: «компания/проект», вложенную цель — «компания/проект/цель». */
-type OpenProject = { readonly projectId: string; readonly address: string };
+type OpenProject = {
+  readonly projectId: string;
+  readonly address: string;
+  /** Прямая внешняя вложенной. */
+  readonly goalId?: string;
+  /** С какого мига вложенная идёт одна; рядом идёт другая — нет. */
+  readonly aloneSince?: Timestamp;
+};
+
+/** Проект по имени; `exact` — нашлось само имя, а не внешняя вместо него. */
+type Found = { readonly projectId: string; readonly exact: boolean };
 
 /** Место всей чужой работы: где она шла, polis не знает и не хранит. */
 const ALIEN = 'чужое';
@@ -19,7 +30,10 @@ const SERVICE =
  */
 export class ProjectDirs {
   /** Вложенный каталог раньше того, в котором лежит. */
-  private readonly roots: readonly { dir: string; place: string }[];
+  private readonly roots: readonly {
+    readonly dir: string;
+    readonly found: Found | undefined;
+  }[];
 
   constructor(
     private readonly dirs: readonly NamedDir[],
@@ -28,17 +42,17 @@ export class ProjectDirs {
     this.roots = dirs
       .map(({ dir, project }) => ({
         dir: dir.replace(/\/$/, ''),
-        place: this.projectNamed(project) ?? ALIEN,
+        found: this.found(project),
       }))
       .sort((a, b) => b.dir.length - a.dir.length);
   }
 
-  /** Место пути; `null` — служебный или никакой. */
-  placeOf(path: string): string | null {
+  /** Место пути в этот миг; `null` — служебный или никакой. */
+  placeOf(path: string, at: Timestamp): string | null {
     const root = this.roots.find(
       ({ dir }) => path === dir || path.startsWith(`${dir}/`),
     );
-    if (root) return root.place;
+    if (root) return this.ownerOf(root.found, at) ?? ALIEN;
     return path === '' || SERVICE.test(path) ? null : ALIEN;
   }
 
@@ -48,16 +62,12 @@ export class ProjectDirs {
   }
 
   /**
-   * Открытый проект с этим именем. Вложенной цели с таким нет — закрыли или
-   * ошиблись — её внешняя: работа и слова не пропадают.
+   * Чья работа, если назвали так: внутри названного к этому мигу шла ровно одна
+   * вложенная — её. Вложенной с таким именем нет — закрыли или
+   * ошиблись — её внешней, а не той, что идёт: о чём речь, polis не знает.
    */
-  projectNamed(name: string): string | undefined {
-    const found = this.exactly(name);
-    if (found) return found;
-    const parts = name.split('/');
-    return parts.length > 2
-      ? this.projectNamed(parts.slice(0, -1).join('/'))
-      : undefined;
+  projectNamed(name: string, at: Timestamp): string | undefined {
+    return this.ownerOf(this.found(name), at);
   }
 
   /** Имена каталогов, которых среди открытых проектов нет: их пора поправить. */
@@ -69,6 +79,29 @@ export class ProjectDirs {
   /** Есть ли открытый проект ровно с этим именем. */
   isKnown(name: string): boolean {
     return this.exactly(name) !== undefined;
+  }
+
+  private ownerOf(found: Found | undefined, at: Timestamp): string | undefined {
+    return found?.exact
+      ? this.runningIn(found.projectId, at)
+      : found?.projectId;
+  }
+
+  /** Самая глубокая из идущих внутри, пока на каждом уровне она одна. */
+  private runningIn(projectId: string, at: Timestamp): string {
+    const only = this.open.find(
+      ({ goalId, aloneSince = at }) => goalId === projectId && aloneSince < at,
+    );
+    return only ? this.runningIn(only.projectId, at) : projectId;
+  }
+
+  private found(name: string): Found | undefined {
+    const projectId = this.exactly(name);
+    if (projectId) return { projectId, exact: true };
+    const parts = name.split('/');
+    if (parts.length <= 2) return undefined;
+    const outer = this.found(parts.slice(0, -1).join('/'));
+    return outer && { ...outer, exact: false };
   }
 
   private exactly(name: string): string | undefined {

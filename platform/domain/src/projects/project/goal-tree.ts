@@ -1,4 +1,4 @@
-import type { ReadonlyAr } from 'dmg-core';
+import type { ReadonlyAr, Timestamp } from 'dmg-core';
 import type { ProjectAr } from './project.ar';
 import type { Deciders } from './project.ar.types';
 
@@ -89,6 +89,19 @@ export class GoalTree {
     return this.goals
       .filter((goal) => goal.goalId === goalId)
       .toSorted((a, b) => order(a) - order(b) || a.createdAt - b.createdAt);
+  }
+
+  /**
+   * С какого мига вложенная идёт одна: рядом не идёт никакая, а кто шёл — сдан
+   * или закрыт раньше. Идёт не одна или не идёт — такого мига нет.
+   */
+  aloneSince(goal: Goal): Timestamp | undefined {
+    const { goalId, runningSince } = goal;
+    if (goalId === undefined || runningSince === undefined) return undefined;
+    const beside = this.inside(goalId).filter(({ uuid }) => uuid !== goal.uuid);
+    if (beside.some((one) => one.runningSince !== undefined)) return undefined;
+    const paused = beside.flatMap(({ pausedAt }) => pausedAt ?? []);
+    return Math.max(runningSince, ...paused);
   }
 
   /** Всё, что внутри, на любой глубине: внешняя раньше своей вложенной. */

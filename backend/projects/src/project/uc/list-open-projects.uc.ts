@@ -54,13 +54,19 @@ export class ListOpenProjectsUc extends UseCaseFromDef<
       polises.flatMap((polis) =>
         projects
           .filter(({ polisId }) => polisId === polis.polisId)
-          .map((project) => ({
-            projectId: project.uuid,
-            address: [polis, ...tree.outside(project), project]
-              .map(({ name }) => name)
-              .join('/'),
-            stages: NO_STAGES.stages,
-          })),
+          .map((project) => {
+            const { uuid: projectId, goalId } = project;
+            const aloneSince = tree.aloneSince(project);
+            return {
+              projectId,
+              address: [polis, ...tree.outside(project), project]
+                .map(({ name }) => name)
+                .join('/'),
+              ...(goalId && { goalId }),
+              ...(aloneSince !== undefined && { aloneSince }),
+              stages: NO_STAGES.stages,
+            };
+          }),
       ),
     );
   }
