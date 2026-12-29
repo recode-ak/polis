@@ -180,14 +180,38 @@ describe('ReportAr.revise', () => {
     expectErr(res, 'REPORT_NOTHING_CHANGED');
   });
 
-  it('О96: минуты в отчёте о человеке и от человека — REPORT_NO_MINUTES', () => {
+  it('О110: о человеке — 1440 к тем же словам можно, прежняя редакция без минут', () => {
+    const report = bySchool();
+    const { text } = about;
+    expectOk(report.revise({ text, minutes: 1440 }, T1));
+    expect(wordsOf(report)).toStrictEqual({
+      ...{ text, minutes: 1440, at: T1 },
+      previous: [{ text, at: T0 }],
+    });
+    expectOk(report.ensureSame({ ...about, minutes: 1440 }, SCHOOL));
+    expectErr(report.ensureSame(about, SCHOOL), 'REPORT_ID_TAKEN');
+  });
+
+  it('О110: о человеке 1441 — REPORT_OVER_DAY, отчёт прежний; у общего — можно', () => {
+    const report = bySchool();
+    const before = report.snapshot();
+    const res = report.revise({ text: 'Макет', minutes: 1441 }, T1);
+    expectErr(res, 'REPORT_OVER_DAY');
+    expect(report.snapshot()).toEqual(before);
+    const { text, people } = summary;
+    expectOk(bySchool(summary).revise({ text, people, minutes: 1441 }, T1));
+  });
+
+  it('О96: минуты в отчёте от человека — REPORT_NO_MINUTES, сколько бы ни назвал', () => {
     const mine = expectOk(ReportAr.create(about, VERA, T0));
     const { personId: _, ...common } = about;
     const general = expectOk(ReportAr.create(common, VERA, T0));
-    for (const report of [bySchool(), mine, general]) {
+    for (const report of [mine, general]) {
       const before = report.snapshot();
-      const res = report.revise({ text: 'Макет', minutes: 90 }, T1);
-      expectErr(res, 'REPORT_NO_MINUTES');
+      for (const minutes of [90, 1441]) {
+        const res = report.revise({ text: 'Макет', minutes }, T1);
+        expectErr(res, 'REPORT_NO_MINUTES');
+      }
       expect(report.snapshot()).toEqual(before);
     }
   });

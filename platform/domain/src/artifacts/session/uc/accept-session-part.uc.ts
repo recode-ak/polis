@@ -1,10 +1,10 @@
-import { actionInput } from '@polis/kernel';
+import { actionInput, CutVo } from '@polis/kernel';
 import { allowAll, F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { ListOpenProjectsUcDef } from '../../../projects/contract';
 import { SessionArDef } from '../session.ar';
 import { MarkFields, SessionErrors } from '../session.errors';
-import { CutVo, PartFields, TurnVo } from '../session.state';
+import { PartFields, TurnVo } from '../session.state';
 
 /** Свою сессию отдаёт любой человек: чья она, говорит вызов, а не вход. */
 export const AcceptSessionPartUcDef = UseCaseDef.define({

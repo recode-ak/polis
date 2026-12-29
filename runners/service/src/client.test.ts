@@ -568,6 +568,7 @@ describe('polis work — от команды до «Труда»', () => {
       now: () => START + minute * MINUTE,
       log: (line) => out.push(line),
       fail: (line) => out.push(line),
+      stdin: async () => '',
     });
     expect([code, out.length]).toEqual([0, 2]);
     return `${out.join('\n')}\n`;

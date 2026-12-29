@@ -10,6 +10,14 @@ import {
   ProjectsModuleDef,
 } from '@polis/domain/projects/contract';
 import {
+  EditTrapUcDef,
+  FindTrapsUcDef,
+  OpenTrapUcDef,
+  OutdateTrapUcDef,
+  RecordTrapUcDef,
+  TrapsModuleDef,
+} from '@polis/domain/traps/contract';
+import {
   CoreErrors,
   type DomainError,
   ErrorDef,
@@ -56,11 +64,16 @@ type Route = readonly [module: Named, uc: Named];
 const ROUTES = new Map<string, Route>([
   ['POST /session-parts', [ArtifactsModuleDef, AcceptSessionPartUcDef]],
   ['GET /projects', [ProjectsModuleDef, ListOpenProjectsUcDef]],
+  ['POST /traps/find', [TrapsModuleDef, FindTrapsUcDef]],
+  ['POST /traps/open', [TrapsModuleDef, OpenTrapUcDef]],
+  ['POST /traps/record', [TrapsModuleDef, RecordTrapUcDef]],
+  ['POST /traps/edit', [TrapsModuleDef, EditTrapUcDef]],
+  ['POST /traps/outdate', [TrapsModuleDef, OutdateTrapUcDef]],
 ]);
 
 /**
- * Приём сессий из сети (D-PL-31) и список открытых проектов: агент на машине
- * называет их словами. Кто спрашивает, говорит ключ, а не тело или заголовок;
+ * Приём сессий из сети (D-PL-31), список открытых проектов — агент на машине
+ * называет их словами — и общие ловушки. Кто спрашивает, говорит ключ, а не тело или заголовок;
  * без ключа тело не читается. Причина отказа — без ключа и без слов части: они
  * осели бы в логе.
  * @see docs/guides/sessions.md

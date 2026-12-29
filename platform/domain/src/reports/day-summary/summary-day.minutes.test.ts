@@ -73,6 +73,27 @@ describe('SummaryDay — минуты', () => {
     expect(summaries.get('one')?.minutes).toBeUndefined();
   });
 
+  it('О112: минуты у людей — сумма, люди и посылка модели те же, где бы ни стояли', () => {
+    const own = work('w1', SCHOOL, clock(8), { personId: ANN, text: LONG });
+    const about = (at: Place, minutes?: number) => ({
+      ...told(at, minutes, `Урок сдан: ${at.name}`),
+      ...{ id: `о Борисе-${at.name}`, personId: BORIS },
+    });
+    const day = (minutes?: number) => [
+      ...[told(ONE, 90), told(TWO, 30), own],
+      ...[ONE, LESSON, THREE, SCHOOL, CO].map((at) => about(at, minutes)),
+    ];
+    for (const passed of [{}, marked, { marked: ['three'] }]) {
+      const [timed, bare] = [day(45), day()].map((records) =>
+        compose(PLACES, records, undefined, passed),
+      );
+      expect(timed?.summaries.get('co')?.minutes).toBe(120);
+      expect(timed?.summaries.get('three')?.minutes).toBeUndefined();
+      expect(timed?.summaries).toEqual(bare?.summaries as never);
+      expect(timed?.raw).toEqual(bare?.raw as string[]);
+    }
+  });
+
   it('О100: от модели, перечнем и как есть — сумма одна', () => {
     const own = work('w1', SCHOOL, clock(8), { personId: ANN, text: LONG });
     const two = [told(ONE, 90), told(TWO, 30)];

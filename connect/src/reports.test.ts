@@ -191,7 +191,7 @@ describe.each([
     });
   });
 
-  it('О95: минуты потока — у своей редакции; в отчёте о Вере их не бывает', async () => {
+  it('О95, О111: минуты потока и Веры — у своей редакции; человек о себе минут не пишет', async () => {
     const { school } = await open();
     const { goalId: _, personId: __, ...common } = about;
     const { text } = common;
@@ -206,11 +206,23 @@ describe.each([
 
     const reportId = testUuid('о Вере');
     await act(school, 'reports.recordAppReport', { ...about, reportId });
-    const refused = send(school, 'reports.reviseReport', {
-      ...timed,
-      reportId,
+    const revise = 'reports.reviseReport';
+    const hers = { ...timed, reportId };
+    const over = await send(school, revise, { ...hers, minutes: 1441 });
+    expectErr(over, 'REPORT_OVER_DAY');
+    await act(school, revise, hers);
+    const [seen] = await readPerson(school, VERA);
+    expect(seen).toMatchObject({ id: reportId, person: vera });
+    expect(seen?.words).toEqual({
+      ...{ text, minutes: 90, at },
+      previous: [{ text, at }],
     });
-    expectErr(await refused, 'REPORT_NO_MINUTES');
+
+    const mine = testUuid('Вера о себе');
+    const own = { ...common, reportId: mine };
+    await act(school, 'reports.writeReport', own, VERA);
+    const told = { ...timed, reportId: mine };
+    expectErr(await send(school, revise, told, VERA), 'REPORT_NO_MINUTES');
   });
 
   it('О11: поручение — рядом с отчётом человека о себе; труд исполнителя', async () => {

@@ -10,7 +10,7 @@
 
 ## Связи
 
-- ← Зависит от: [История](../history/index.md), [Труд](../labor/index.md), [Полис](../polis/index.md), [Проекты](../projects/index.md), [Отчётность](../reports/index.md)
+- ← Зависит от: [История](../history/index.md), [Труд](../labor/index.md), [Полис](../polis/index.md), [Проекты](../projects/index.md), [Отчётность](../reports/index.md), [Ловушки](../traps/index.md)
 
 ## Состав
 
