@@ -182,36 +182,34 @@ export type Gathered = {
   readonly why: string | undefined;
 };
 
-/** Собирает трудную неделю кодом polis, места — по очереди. */
+/** Собирает трудную неделю кодом polis; места друг от друга не зависят. */
 export async function gatherHard(ask: Ask): Promise<Gathered[]> {
   const week = new SummaryWeek({ places, days, sent, records });
   week.mark(({ goalId = '' }) => marked.includes(goalId));
-  const gathered: Gathered[] = [];
-  for (const place of places) {
+  const gathered = places.map(async (place): Promise<Gathered[]> => {
     const draft = week.draft(place);
-    if (!draft) continue;
-    const about = {
-      id: placeIdOf(place),
-      where: `${place.kind} «${place.name}»`,
-    };
+    if (!draft) return [];
+    const { kind, name } = place;
+    const about = { id: placeIdOf(place), where: `${kind} «${name}»` };
     if ('report' in draft) {
-      const { report } = draft;
       const none = { listed: undefined, said: undefined, why: undefined };
-      gathered.push({ ...about, question: '', report, ...none });
-      continue;
+      return [{ ...about, question: '', report: draft.report, ...none }];
     }
-    const answer = await ask(draft.question, about.id, WEEK_INSTRUCTIONS);
+    const { question } = draft;
+    const answer = await ask(question, about.id, WEEK_INSTRUCTIONS);
     const read = draft.read(answer);
     const text = answer.ok && (answer.value as { text?: unknown } | null)?.text;
     const listed = draft.listed();
-    gathered.push({
-      ...{ ...about, question: draft.question, listed },
-      report: read.ok ? read.value : listed,
-      said: typeof text === 'string' ? [...text].length : undefined,
-      why: read.ok ? undefined : read.error,
-    });
-  }
-  return gathered;
+    return [
+      {
+        ...{ ...about, question, listed },
+        report: read.ok ? read.value : listed,
+        said: typeof text === 'string' ? [...text].length : undefined,
+        why: read.ok ? undefined : read.error,
+      },
+    ];
+  });
+  return (await Promise.all(gathered)).flat();
 }
 
 type Question = {

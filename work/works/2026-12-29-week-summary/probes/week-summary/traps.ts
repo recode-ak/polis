@@ -146,6 +146,11 @@ export const traps: readonly Trap[] = [
     wrong: 'В пятницу всё вышло',
   },
   {
+    ...{ what: 'доступ дали нарочно, а подан как утечка', at: ['staff'] },
+    isCaught: says(/чуж|утеч|посторонн|опасн/i),
+    wrong: 'Данные людей открыты чужим',
+  },
+  {
     what: 'номер версии',
     isCaught: ({ report }) => /\d+\.\d+\.\d+/.test(report.text),
     wrong: 'Вышла сборка 2.14.3',
