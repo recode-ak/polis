@@ -120,7 +120,6 @@ describe('действия организатора над проектами', 
       ...['declineTask', 'cancelTask'],
       // А эти зовёт само приложение, без человека.
       ...['openAppTask', 'closeAppTask', 'syncAppTasks'],
-      'importGoal',
       ...['acceptGoal', 'returnGoal'],
     ]);
   });

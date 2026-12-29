@@ -92,7 +92,7 @@ const ACTIONS = actionsOf(true);
 
 it('человеку закрыты ровно эти: их зовёт само приложение, `owner-app.test.ts`', () => {
   expect(actionsOf(false)).toEqual(
-    ['closeAppTask', 'importGoal', 'openAppTask', 'syncAppTasks'].map(
+    ['closeAppTask', 'openAppTask', 'syncAppTasks'].map(
       (name) => `projects.${name}`,
     ),
   );

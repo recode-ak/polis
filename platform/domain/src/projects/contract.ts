@@ -84,11 +84,6 @@ export {
   ExternalGiveOwnPolisUcDef,
   GiveOwnPolisUcDef,
 } from './project/uc/give-own-polis.uc';
-/** Временно, 270. Кто: `External…` — школа, без человека. Зачем: перенести прошлую цель. */
-export {
-  ExternalImportGoalUcDef,
-  ImportGoalUcDef,
-} from './project/uc/import-goal.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: вложенные цели полиса, что ждут приёмки или доделки. */
 export {
   ExternalListAwaitingGoalsUcDef,

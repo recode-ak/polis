@@ -119,7 +119,7 @@ describe('Цель без вложенных: ответы те же, что у 
     expect(found).toMatchObject({ state: 'open', happened });
   });
 
-  it('имя закрытой цели занято и для новой, и для перенесённой', async () => {
+  it('имя закрытой цели занято', async () => {
     await ask('createProject', goal());
     await complete();
     const taken = {
@@ -128,14 +128,6 @@ describe('Цель без вложенных: ответы те же, что у 
     };
     const other = goal({ projectId: testUuid('other') });
     expect(await ask('createProject', other)).toEqual(taken);
-    const lessons = [
-      {
-        ...{ key: 'l0', text: 'Урок', outcome: 'done' },
-        ...{ from: '2026-05-10', to: '2026-05-11' },
-      },
-    ];
-    const past = { personId: STUDENT, day: '2026-05-04', kind: KIND, lessons };
-    expect(await ask('importGoal', { ...other, ...past })).toEqual(taken);
   });
 
   it('урок открыт: повтор никого не зовёт, цель не закрыть', async () => {
@@ -204,33 +196,6 @@ describe('Цель без вложенных: ответы те же, что у 
     const closed = { app: OWNER, at: NOW, reason: said('Ушёл с курса') };
     expect(await ask('listProjects', { polisId })).toEqual([
       listed({ state: 'stopped', closed }),
-    ]);
-  });
-
-  it('importGoal: перенесена, повтор — imported: false, в списке — день закрытия', async () => {
-    const past = {
-      ...{ personId: STUDENT, day: '2026-05-04', kind: KIND },
-      lessons: [
-        {
-          ...{ key: 'l1', text: 'Урок 1', outcome: 'done' },
-          ...{ from: '2026-05-10', to: '2026-05-11' },
-        },
-      ],
-      closed: { outcome: 'completed', day: '2026-06-01', words: 'Сдан' },
-    };
-    const input = goal(past);
-    const answer = { projectId: GOAL, imported: true };
-    expect(await ask('importGoal', input)).toEqual(answer);
-    const again = { ...answer, imported: false };
-    expect(await ask('importGoal', input)).toEqual(again);
-    expect(await ask('listProjects', { polisId })).toEqual([
-      listed({
-        ...{ state: 'completed' },
-        closed: {
-          ...{ app: OWNER, at: NOW, words: said('Сдан') },
-          happened: { day: '2026-06-01', imported: true },
-        },
-      }),
     ]);
   });
 });

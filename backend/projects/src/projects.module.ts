@@ -19,7 +19,6 @@ import { CreateProjectUc } from './project/uc/create-project.uc';
 import { GetCurrentUc } from './project/uc/get-current.uc';
 import { GetProjectUc } from './project/uc/get-project.uc';
 import { GiveOwnPolisUc } from './project/uc/give-own-polis.uc';
-import { ImportGoalUc } from './project/uc/import-goal.uc';
 import { ListAwaitingGoalsUc } from './project/uc/list-awaiting-goals.uc';
 import { ListDealsUc } from './project/uc/list-deals.uc';
 import { ListNestedGoalsUc } from './project/uc/list-nested-goals.uc';
@@ -117,7 +116,6 @@ export const projectsMap = {
     moveProject: MoveProjectUc,
     getCurrent: GetCurrentUc,
     turnIntoGoal: TurnIntoGoalUc,
-    importGoal: ImportGoalUc,
     addGoal: AddGoalUc,
     startGoal: StartGoalUc,
     submitGoal: SubmitGoalUc,

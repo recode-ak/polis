@@ -385,22 +385,12 @@ describe('App: файл событий', () => {
     const about = { refs: {}, text: 'Заявка', personIds: [VERA] };
     const request = { ...about, key: 'k1', polisId: owned };
     const kind = 'joinRequest';
-    // Временно, 270: с ним ложится и сама цель.
-    const day = '2026-05-04';
-    const lesson = { key: 'l1', text: 'Урок', from: day, to: day };
-    const whose = { projectId: testUuid('past'), polisId: owned };
-    const past = {
-      ...{ ...whose, name: 'Сайт', result: 'Есть', managerId: LEADER },
-      ...{ personId: VERA, day, kind },
-      lessons: [{ ...lesson, outcome: 'done' }],
-    };
     const byApp = [
       ['openAppTask', { kind, ...request }, ['appOpened']],
       ['openAppTask', { kind, ...request, text: 'Другая' }, ['appChanged']],
       ['closeAppTask', { kind, key: 'k1', outcome: 'done' }, ['appClosed']],
       ['syncAppTasks', { kind, items: [request] }, ['appOpened']],
       ['syncAppTasks', { kind, items: [] }, ['appClosed']],
-      ['importGoal', past, ['appOpened', 'appClosed']],
     ] as const;
     const from = { module: 'lessons', kind: 'job', name: 'sync' } as const;
     for (const [uc, input, events] of byApp) {
@@ -412,11 +402,7 @@ describe('App: файл событий', () => {
         const nobody = new SystemCaller<Identified>(from);
         expectOk(await app.dispatchByName(name, { uc, input }, nobody, trace));
       });
-      const made = uc === 'importGoal' ? ['projects.project.created'] : [];
-      expect(names).toEqual([
-        ...events.map((event) => `projects.task.${event}`),
-        ...made,
-      ]);
+      expect(names).toEqual(events.map((event) => `projects.task.${event}`));
     }
 
     const ends = ['stopProject', 'cancelProject'];

@@ -910,18 +910,13 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
    * Вложенную цель взяли в работу; внешняя сама от этого не начинается. Начало
    * от приложения — только в записи: поля для него прежние версии не прочтут.
    */
-  startGoal(
-    by: Author,
-    at: Timestamp,
-    happened?: Happened,
-  ): Result<void, StepError> {
+  startGoal(by: Author, at: Timestamp): Result<void, StepError> {
     return this.change(at, (draft, emit) => {
       const found = nestedOf(draft, 'next');
       if (!found.ok) return found;
       found.value.step = 'started';
       if (typeof by === 'string') found.value.started = { by, at };
-      const said = nextRecord(draft, by, at);
-      emit(ProjectEvents.goalStarted.make({ ...said, happened }));
+      emit(ProjectEvents.goalStarted.make(nextRecord(draft, by, at)));
       return ok();
     });
   }

@@ -61,10 +61,6 @@ import {
   GiveOwnPolisUcDef,
 } from './project/uc/give-own-polis.uc';
 import {
-  ExternalImportGoalUcDef,
-  ImportGoalUcDef,
-} from './project/uc/import-goal.uc';
-import {
   ExternalListAwaitingGoalsUcDef,
   ListAwaitingGoalsUcDef,
 } from './project/uc/list-awaiting-goals.uc';
@@ -256,7 +252,6 @@ export const ProjectsModuleDef = ModuleDef.define({
     MoveProjectUcDef,
     GetCurrentUcDef,
     TurnIntoGoalUcDef,
-    ImportGoalUcDef,
     AddGoalUcDef,
     StartGoalUcDef,
     SubmitGoalUcDef,
@@ -329,7 +324,6 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
     ExternalMoveProjectUcDef,
     ExternalGetCurrentUcDef,
     ExternalTurnIntoGoalUcDef,
-    ExternalImportGoalUcDef,
     ExternalAddGoalUcDef,
     ExternalStartGoalUcDef,
     ExternalSubmitGoalUcDef,

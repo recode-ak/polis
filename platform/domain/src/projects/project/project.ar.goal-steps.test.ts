@@ -107,16 +107,14 @@ describe('Вложенная цель: ход', () => {
     expect(records[4]).toMatchObject({ no: 6, words: 'Да', acceptance });
   });
 
-  it('начатой перенесло приложение: день — в записи, в состоянии автора нет', () => {
+  it('начало приложение: оно — в записи, в состоянии автора нет', () => {
     const one = nested();
-    const happened = { day: '2026-05-10', imported: true };
-    expectOk(one.startGoal({ app: 'school' }, T1, happened));
-    // Состояние — прежнего вида: его читает и сервис, который дня не знает.
+    expectOk(one.startGoal({ app: 'school' }, T1));
     expect(one.snapshot().nested).toEqual({
       ...{ goalId: outer.uuid, order: 2, check: 'Глазами', step: 'started' },
     });
     const record = JSON.parse(JSON.stringify(lastRecord(one)));
-    expect(record).toMatchObject({ no: 2, at: T1, app: 'school', happened });
+    expect(record).toMatchObject({ no: 2, at: T1, app: 'school' });
     expect(record).not.toHaveProperty('by');
     expect(one.peopleIds()).not.toContain(undefined);
     expect(
