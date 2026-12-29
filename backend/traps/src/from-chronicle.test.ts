@@ -79,8 +79,19 @@ it('действующие ловушки и факты, которые приг
   expect(JSON.stringify(first)).not.toContain(SECRET);
 
   const again = await moveTraps(path, dir().path, NUR);
-  expect(again).toEqual({ traps: 0, facts: [], skipped: 5, cut: [] });
+  const nothing = { traps: 0, facts: [], cut: [] };
+  expect(again).toEqual({ ...nothing, skipped: 5, differs: [] });
   expect(await repo().findActing()).toHaveLength(5);
+
+  const db = new Database(path);
+  db.run(
+    "UPDATE knowledge_entries SET fix = 'иначе', opened = 9 WHERE id LIKE '%-bbbb'",
+  );
+  db.run("UPDATE knowledge_entries SET opened = 9 WHERE id LIKE '%-cccc'");
+  db.close();
+  const differs = ['K-20261017-bbbb'];
+  const later = await moveTraps(path, dir().path, NUR);
+  expect(later).toEqual({ ...nothing, skipped: 5, differs });
 });
 
 it('команда после слова «токен» цела только в просмотренных записях', async () => {

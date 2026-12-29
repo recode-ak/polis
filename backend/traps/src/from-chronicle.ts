@@ -5,8 +5,9 @@
  *
  * Берёт действующие ловушки и факты, которые пригодились: их открывали (286) или
  * они были лучшим ответом на поиск агента. Номера прежние. Только добавляет:
- * записанный номер пропускает, поэтому повтор безвреден. Мимо операций: они дали
- * бы новый номер и отказали похожим.
+ * записанный номер пропускает, поэтому повтор безвреден — и служит сверкой:
+ * `skipped` — сколько уже здесь, `differs` — чьи слова разошлись. Мимо операций:
+ * они дали бы новый номер и отказали похожим.
  */
 import { Database } from 'bun:sqlite';
 import { join } from 'node:path';
@@ -42,6 +43,8 @@ type Moved = {
   facts: string[];
   /** Были записаны раньше. */
   skipped: number;
+  /** Из них — номера, чьи слова здесь и в chronicle разные: сверка. */
+  differs: string[];
   /** Номер и что в нём вырезано. */
   cut: string[];
 };
@@ -78,18 +81,28 @@ export async function moveTraps(
   const rows = db.query<Row, []>(SELECT).all();
   db.close();
   const repo = new TrapSqliteRepo(join(dataDir, 'traps.db'));
-  const moved: Moved = { traps: 0, facts: [], skipped: 0, cut: [] };
+  const moved: Moved = {
+    traps: 0,
+    facts: [],
+    skipped: 0,
+    differs: [],
+    cut: [],
+  };
   for (const row of rows) {
-    if (await repo.findByNo(row.id)) {
-      moved.skipped++;
-      continue;
-    }
     const { words, cut } = cleanTrap({
       title: oneLine(titled(row.title, row.project)),
       symptoms: (JSON.parse(row.symptoms) as string[]).map(oneLine),
       cause: row.cause.trim(),
       fix: reworded(row).trim(),
     });
+    const already = await repo.findByNo(row.id);
+    if (already) {
+      moved.skipped++;
+      const { title, symptoms, cause, fix } = already.whole;
+      const same = Bun.deepEquals({ title, symptoms, cause, fix }, words);
+      if (!same) moved.differs.push(row.id);
+      continue;
+    }
     const at = Date.parse(row.created_at);
     const used = row.last_used_at ? Date.parse(row.last_used_at) : undefined;
     const trap = TrapAr.restore({
