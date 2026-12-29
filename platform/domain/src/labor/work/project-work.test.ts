@@ -71,22 +71,36 @@ describe('ProjectWork: темы', () => {
     expect(topics[0]?.blocker).toBe('ждём адрес');
   });
 
-  it('тема одна у нескольких целей: помеху снимает только та же цель, видна самая свежая', () => {
+  it('одно имя у разных целей — разные темы: помеха — от последней записи своей', () => {
     const inside = { projectId: testUuid('inside') };
-    const deeper = { projectId: testUuid('deeper') };
-    const blocker = (...found: ReturnType<typeof work>[]) =>
-      new ProjectWork(found, [], {}).summary().topics.map((one) => one.blocker);
+    const topics = (...found: ReturnType<typeof work>[]) =>
+      new ProjectWork(found, [], {}).summary().topics.map((one) => ({
+        ...{ topic: one.topic, blocker: one.blocker },
+        works: one.works.map(({ workId, projectId }) => [workId, projectId]),
+      }));
     const outer = work('e', [turn(60, 70)], text('Вход', 'проверили'));
-    const stuck = { ...text('Вход', 'начали', 'нет ключа'), ...inside };
+    const stuck = { ...text(' вход', 'начали', 'нет ключа'), ...inside };
     const held = work('f', [turn(40, 50)], stuck);
-    expect(blocker(outer, held)).toEqual(['нет ключа']);
-    const other = { ...text('Вход', 'ждём', 'нет адреса'), ...deeper };
-    expect(blocker(outer, work('g', [turn(55, 58)], other), held)).toEqual([
-      'нет адреса',
+    const early = work('g', [turn(20, 30)], text('вход', 'искали', 'нет прав'));
+    const own = {
+      ...{ topic: 'Вход', blocker: undefined },
+      works: ['e', 'g'].map((name) => [testUuid(name), PROJECT]),
+    };
+    expect(topics(outer, held, early)).toEqual([
+      own,
+      {
+        ...{ topic: ' вход', blocker: 'нет ключа' },
+        works: [[testUuid('f'), inside.projectId]],
+      },
     ]);
     const solved = { ...text('Вход', 'ключ дали'), ...inside };
-    expect(blocker(work('i', [turn(52, 54)], solved), outer, held)).toEqual([
-      undefined,
+    const after = work('i', [turn(52, 54)], solved);
+    expect(topics(outer, after, held, early)).toEqual([
+      own,
+      {
+        ...{ topic: 'Вход', blocker: undefined },
+        works: ['i', 'f'].map((name) => [testUuid(name), inside.projectId]),
+      },
     ]);
   });
 

@@ -211,8 +211,10 @@ export class SessionPart {
     return this.resumed?.launch ?? this.spec.read.launch;
   }
 
+  /** Место каталога запуска — на миг первого хода, а нет его — сейчас. */
   private launchPlace(): string | null {
-    return this.spec.dirs.placeOf(this.launch ?? '');
+    const at = this.turns[0]?.startedAt ?? Number.POSITIVE_INFINITY;
+    return this.spec.dirs.placeOf(this.launch ?? '', at);
   }
 
   /** Сколько строк не разобрать от байта `from` до `to`. */
@@ -232,7 +234,7 @@ export class SessionPart {
     const { dirs } = this.spec;
     const actions = turns.map((turn) =>
       turn.actions.map(({ path, kind }) => ({
-        place: dirs.placeOf(path),
+        place: dirs.placeOf(path, turn.startedAt),
         kind,
       })),
     );
@@ -243,7 +245,8 @@ export class SessionPart {
       const turn = turns[i] as RawTurn;
       const places = (actions[i] ?? []).map((action) => action.place);
       const projectId = dirs.projectOf(place);
-      const notedId = turn.note && dirs.projectNamed(turn.note.project);
+      const notedId =
+        turn.note && dirs.projectNamed(turn.note.project, turn.startedAt);
       return {
         turn: notedId ? turn : withoutNote(turn),
         projectId,

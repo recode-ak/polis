@@ -8,10 +8,12 @@ import {
   GOALS,
   LEADER,
   OLEG,
+  OUTER,
   POLIS,
   PROJECT,
   ProjectUcStand,
   T0,
+  T1,
 } from './project-uc.fixture';
 
 const OTHER_POLIS = testUuid('other-polis');
@@ -80,6 +82,35 @@ describe('ListOpenProjectsUc', () => {
       'u7-dev/Портал/Каталог/Цены',
       'u7-dev/Портал/Поиск',
     ]);
+  });
+
+  it('вложенная — с прямой внешней; идёт одна — и с какого мига', async () => {
+    const byId = <T extends { readonly projectId: string }>(
+      rows: readonly T[],
+    ) => rows.toSorted((a, b) => (a.projectId < b.projectId ? -1 : 1));
+    const rows = async () =>
+      byId(expectOk(await list()).map(({ address: _, ...rest }) => rest));
+    const inside = { goalId: OUTER, stages: [] };
+    stand.seedGoals();
+    expect(await rows()).toEqual(
+      byId([
+        { projectId: OUTER, stages: [] },
+        { projectId: GOALS.next, ...inside },
+        { projectId: GOALS.started, aloneSince: T0, ...inside },
+        { projectId: GOALS.submitted, ...inside },
+      ]),
+    );
+
+    // Шли две, одну остановили: закрытой в ответе нет, а миг её виден.
+    stand.givenGoal(GOALS.next, (goal) => goal.startGoal(OLEG, T0));
+    stand.givenGoal(GOALS.next, (goal) => goal.stop('так', LEADER, T1));
+    expect(await rows()).toEqual(
+      byId([
+        { projectId: OUTER, stages: [] },
+        { projectId: GOALS.started, aloneSince: T1, ...inside },
+        { projectId: GOALS.submitted, ...inside },
+      ]),
+    );
   });
 
   it('гостю не отвечает', async () => {
