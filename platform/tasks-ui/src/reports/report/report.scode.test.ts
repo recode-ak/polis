@@ -146,7 +146,11 @@ describe('запись', () => {
       all
         .map(({ code }) => code)
         .filter((code) => ReportView.caught(code) === undefined),
-    ).toEqual([ReportErrors.NOT_SUMMARY.code, ReportErrors.NO_MINUTES.code]);
+    ).toEqual([
+      ReportErrors.NOT_SUMMARY.code,
+      ReportErrors.NO_MINUTES.code,
+      ReportErrors.OVER_DAY.code,
+    ]);
   });
 });
 

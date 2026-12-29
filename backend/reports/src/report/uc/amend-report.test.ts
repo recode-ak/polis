@@ -69,9 +69,15 @@ describe('ReviseReportUc', () => {
     expect(stand.stored().words?.people).toEqual(people);
   });
 
-  it('О96: минуты в отчёте о человеке и от человека — REPORT_NO_MINUTES, не записано', async () => {
+  it('О110: о человеке минуты дослали; больше суток — REPORT_OVER_DAY, не записано', async () => {
     stand.seed({ personId: VERA });
-    expectErr(await revise(school, { minutes: 90 }), 'REPORT_NO_MINUTES');
+    expectErr(await revise(school, { minutes: 1441 }), 'REPORT_OVER_DAY');
+    stand.expectNothingWritten();
+    expectOk(await revise(school, { minutes: 1440 }));
+    expect(stand.stored().words).toMatchObject({ minutes: 1440 });
+  });
+
+  it('О96: минуты в отчёте от человека — REPORT_NO_MINUTES, не записано', async () => {
     stand.seed({ personId: VERA, by: VERA });
     expectErr(await revise([as(VERA)], { minutes: 90 }), 'REPORT_NO_MINUTES');
     stand.expectNothingWritten();

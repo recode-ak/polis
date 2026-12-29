@@ -20,6 +20,8 @@ describe('ReportState', () => {
     ['общий, со строками', { ...common, app, words: { ...words, people } }],
     ['общий, с минутами', { ...common, app, words: timed }],
     ['общий, с минутами прежде', { ...common, app, words: timedBefore }],
+    ['о человеке, с минутами', { ...bare, app, words: timed }],
+    ['о человеке, с минутами прежде', { ...bare, app, words: timedBefore }],
     ['стёртый', { ...bare, app, erasedAt: T1 }],
   ])('отчёт %s — читается', (_name, row) => {
     expect(v.is(ReportState, row)).toBe(true);
@@ -37,9 +39,9 @@ describe('ReportState', () => {
       'они же в прежней редакции',
       { ...bare, app, words: { ...words, previous } },
     ],
-    ['минуты в отчёте о человеке', { ...bare, app, words: timed }],
-    ['они же прежде', { ...bare, app, words: timedBefore }],
     ['минуты от человека', { ...common, by: VERA, words: timed }],
+    ['минуты от человека о себе', { ...bare, by: VERA, words: timed }],
+    ['они же прежде', { ...bare, by: VERA, words: timedBefore }],
     ['и слова, и след стёртых', { ...bare, app, words, erasedAt: T1 }],
     ['ни слов, ни следа', { ...bare, app }],
     ['незнакомое поле', { ...bare, app, words, mood: 'ok' }],
