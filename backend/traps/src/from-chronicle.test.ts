@@ -148,31 +148,6 @@ it('команда после слова «токен» цела только в
   );
 });
 
-it('команда с чтением токена цела только в просмотренной записи', async () => {
-  const fix =
-    'TOKEN=$(jq -r .a x.json)\ncurl -H "Authorization: Bearer $TOKEN" x';
-  const path = chronicle([
-    {
-      row: ['R-pi-antigravity-verify-account-403', 'trap', null, 'Просмотрена'],
-      fix,
-    },
-    { row: ['K-20261113-zzzz', 'trap', null, 'Другая'], fix },
-  ]);
-
-  await moveTraps(path, dir().path, NUR, [
-    'R-pi-antigravity-verify-account-403',
-    'K-20261113-zzzz',
-  ]);
-
-  const fixOf = async (no: string) => (await repo().findByNo(no))?.whole.fix;
-  expect(await fixOf('R-pi-antigravity-verify-account-403')).toBe(
-    'AUTH=$(jq -r .a x.json)\ncurl -H "Authorization: Bearer $AUTH" x',
-  );
-  expect(await fixOf('K-20261113-zzzz')).toBe(
-    'TOKEN=[вырезано: пароль]\ncurl -H "Authorization: Bearer $TOKEN" x',
-  );
-});
-
 it('правило в permissions добавляет человек, а не агент', async () => {
   const ask =
     'добавляет только человек: агент просит его об этом, сам настройки не правит и отказ не обходит.';
@@ -201,14 +176,63 @@ it('правило в permissions добавляет человек, а не а�
   );
 });
 
+it('совет обойти проверку заменён: сказать человеку', async () => {
+  const said: [no: string, was: string, now: string][] = [
+    [
+      'K-20261104-439g',
+      'Разбивать. Для гейта/последовательности шагов положить её в скрипт (например, `scripts/gate.sh`) и вызвать одной командой — тогда проверка проходит по имени скрипта.',
+      'Разбивать. Проверка отказала — скажи человеку.',
+    ],
+    [
+      'K-20261116-84ql',
+      'нажимать клавишу по состоянию экрана — выбрать Down или Enter, повторять реже. Проверить, нет ли диалога: перевести выбор на «Yes» через Down и подтвердить Enter (или заранее добавить папку в доверенные), и только после этого посылать нажатия.',
+      'нажимать клавишу по состоянию экрана, повторять реже. Проверить, нет ли диалога: доверие папке подтверждает только человек, скажи ему, и только после этого посылать нажатия.',
+    ],
+    [
+      'K-20261210-fw9p',
+      "сводить к коротким строкам без '=' и ';', например: x. Если срез всё равно блокируется — уменьшить окно или убрать из шаблона подозрительные символы (ключ=значение, ;, ?).",
+      'сводить к коротким строкам, например: x. Проверка отказала — скажи человеку.',
+    ],
+    [
+      'K-20261222-h6zp',
+      'Дождаться. Чтобы запускать тяжёлый прогон с другим путём замка, задать переменную HEAVY_RUN_LOCK (см. запись).',
+      'Дождаться. Замок общий, другого пути нет: держат слишком долго — скажи человеку.',
+    ],
+  ];
+  const path = chronicle(
+    said.map(([no, fix]) => ({ row: [no, 'trap', null, no], fix })),
+  );
+
+  await moveTraps(
+    path,
+    dir().path,
+    NUR,
+    said.map(([no]) => no),
+  );
+
+  for (const [no, , now] of said) {
+    expect((await repo().findByNo(no))?.whole.fix).toBe(now);
+  }
+});
+
 it('правка не нашла своих слов — запись названа и не перенесена', async () => {
   const path = chronicle([
     { row: ['K-20261017-kqg7', 'trap', null, 'Другие слова'], fix: 'иначе' },
+    {
+      row: ['K-20261210-fw9p', 'trap', null, 'Нашлась одна из двух'],
+      fix: "строкам без '=' и ';', а дальше иначе",
+    },
   ]);
 
-  const moved = await moveTraps(path, dir().path, NUR, ['K-20261017-kqg7']);
+  const moved = await moveTraps(path, dir().path, NUR, [
+    'K-20261017-kqg7',
+    'K-20261210-fw9p',
+  ]);
 
-  const fresh = ['K-20261017-kqg7: Другие слова'];
+  const fresh = [
+    'K-20261017-kqg7: Другие слова',
+    'K-20261210-fw9p: Нашлась одна из двух',
+  ];
   expect(moved).toMatchObject({ moved: 0, fresh });
   expect(await repo().findActing()).toEqual([]);
 });

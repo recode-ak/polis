@@ -31,7 +31,7 @@ export const PICKED: readonly string[] = `
   K-20261130-s8t9 K-20261201-33g4 K-20261203-hkyu K-20261205-o5zt
   K-20261206-24yv K-20261206-664n K-20261206-esdm K-20261206-ovzv
   K-20261206-tjh2 K-20261207-n8dx K-20261208-09sx K-20261208-h2dy
-  K-20261208-v6ut K-20261209-kfs8 K-20261209-vdez K-20261209-x931
+  K-20261208-v6ut K-20261209-kfs8 K-20261209-x931
   K-20261210-fw9p K-20261210-u5fo K-20261211-fusq K-20261212-00c6
   K-20261212-8u00 K-20261212-9wso K-20261212-doha K-20261212-fj4o
   K-20261212-g1pa K-20261212-qqug K-20261212-v490 K-20261213-uem7
@@ -44,7 +44,7 @@ export const PICKED: readonly string[] = `
   R-20261014-1710-2 R-20261014-2252 R-20261014-2252-4 R-20261014-2252-6
   R-20261014-2253-2 R-20261014-2256-6 R-20261014-2339-65
   R-biome-json-stringify-expand R-deploy-ssh-path-bun-not-found
-  R-pi-antigravity-verify-account-403 R-pi-edit-bash-race-empty-commit
+  R-pi-edit-bash-race-empty-commit
   R-pi-tsubstitution-edit R-telegram-editmessagetext-keyboard-not-removed
   R-valibot-isoDateTime-format
 `
