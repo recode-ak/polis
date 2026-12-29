@@ -10,7 +10,7 @@
 
 ## Связи
 
-- ← Работает с агрегатом: [Собрать итоги дня](index.md#collectDaySummaries), [Итоги дней](listDaySummaries.md), [Записи итога](listSummaryEntries.md)
+- ← Работает с агрегатом: [Собрать итоги дня и недели](index.md#collectDaySummaries), [Итоги дней](listDaySummaries.md), [Записи итога](listSummaryEntries.md)
 
 ## Состав
 

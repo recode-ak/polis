@@ -8,6 +8,10 @@
 
 Код: `platform/domain/src/reports/week-summary/week-summary.ar.ts`
 
+## Связи
+
+- ← Работает с агрегатом: [Собрать итоги дня и недели](index.md#collectDaySummaries)
+
 ## Свойства
 
 ### `state`

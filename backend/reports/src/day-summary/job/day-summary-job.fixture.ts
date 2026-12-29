@@ -12,12 +12,14 @@ import {
   CollectDaySummariesJobDef,
   CompanyDayAr,
   CompanyDayNoticeEvents,
+  CompanyWeekAr,
   type CreateReport,
   DEFAULT_SUMMARY_TIME,
   type ListDaySummariesUcDef,
   ReportAr,
   ReportingMarkAr,
   ReportsModuleDef,
+  WeekReportAr,
 } from '@polis/domain/reports';
 import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
 import {
@@ -121,9 +123,15 @@ export class DaySummaryJobStand {
   readonly users = new StubFacade(UserModuleDef);
   readonly ctx = testAppContext({ at: DAWN + HOUR });
   readonly asked: Asked[] = [];
+  /** То же о неделях. */
+  readonly askedWeeks: Asked[] = [];
   /** Что отвечает модель о месте с таким именем. */
   answer = async (name: string): Promise<Result<unknown, string>> =>
     ok({ text: `Пересказ: ${name}`, people: [], drop: [] });
+
+  /** И о его неделе. */
+  answerWeek = async (name: string): Promise<Result<unknown, string>> =>
+    ok({ text: `Неделя: ${name}`, drop: [] });
 
   constructor() {
     this.polis.answer(ListPolisesUcDef, () => ok([...this.polises]) as never);
@@ -207,9 +215,10 @@ export class DaySummaryJobStand {
       model: {
         name: 'поддельная',
         askJson: async (_, text) => {
-          const { name } = JSON.parse(text).place;
-          this.asked.push({ name, text });
-          return this.answer(name);
+          const { place, days } = JSON.parse(text);
+          const { name } = place;
+          (days ? this.askedWeeks : this.asked).push({ name, text });
+          return days ? this.answerWeek(name) : this.answer(name);
         },
       },
     };
@@ -228,6 +237,10 @@ export class DaySummaryJobStand {
     const day = expectOk(CompanyDayAr.create(companyId, upTo));
     expectOk(day.startFrom(upTo, upTo));
     this.dayRepo.seed(day.snapshot());
+    // Недели, что кончились к этому дню, обработаны.
+    const at = upTo + 4 * HOUR;
+    const week = CompanyWeekAr.create(companyId, at, DEFAULT_SUMMARY_TIME);
+    this.companyWeekRepo.seed(expectOk(week).snapshot());
   }
 
   /** Работа Веры. */
@@ -271,6 +284,41 @@ export class DaySummaryJobStand {
     };
     const report = ReportAr.create(input, { app: 'open-school' }, at);
     this.reportRepo.seed(expectOk(report).snapshot());
+  }
+
+  /** Неделя 11–17 января, присланная школой. */
+  sentWeek(
+    name: string,
+    about: { polisId?: string; goalId?: string; personId?: string } = {},
+  ): void {
+    const days = { from: '2027-01-11', to: '2027-01-17' };
+    const input = { uuid: testUuid(name), polisId: SITE, ...days, ...about };
+    const by = { app: 'open-school' };
+    const week = WeekReportAr.create({ ...input, text: name }, by, DAWN);
+    this.sentRepo.seed(expectOk(week).snapshot());
+  }
+
+  /** Отчёты места за недели, старые первыми. */
+  weeksOf(place: string) {
+    return this.weekRepo.saved
+      .filter(({ goalId, polisId }) => (goalId ?? polisId) === place)
+      .toSorted((a, b) => a.to.localeCompare(b.to));
+  }
+
+  /** По какой день обработаны недели. */
+  weeksUpTo(companyId = COMPANY) {
+    return this.companyWeekRepo.restored(companyId)?.upTo;
+  }
+
+  /** Организатор сменил день и час недели. */
+  setWeek(weekday: number, hour: number, at: number): void {
+    const week = this.companyWeekRepo.restoredOrThrow(COMPANY);
+    const day = DEFAULT_SUMMARY_TIME;
+    expectOk(week.setTime({ weekday, hour }, VERA, at, day));
+    this.companyWeekRepo.seed({
+      ...week.snapshot(),
+      version: week.version + 1,
+    });
   }
 
   /** Итоги места, старые первыми. */

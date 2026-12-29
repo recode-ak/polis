@@ -10,6 +10,11 @@ import { type Caller, type Identified, ok, type Timestamp } from 'dmg-core';
 import { type ParsedInputOf, type Trace, UseCaseFromDef } from 'dmg-core/app';
 import type { PlaceNames } from '../../report/report-entries';
 import type { ReportsDeps } from '../../reports.module';
+import {
+  type CompanyWeekNow,
+  companyWeekNow,
+  endingWeek,
+} from '../../week-summary/company-week-now';
 import type { Ask } from '../day-entries';
 import { lineUp } from '../day-places';
 import {
@@ -33,6 +38,8 @@ type Fetched = {
   readonly places: PlaceNames;
   readonly names: PeopleNames;
   readonly upTo: Timestamp | undefined;
+  /** Недели самой компании; спросили не её итоги — их нет. */
+  readonly weeks: CompanyWeekNow | undefined;
 };
 
 /** День, конец, полис раньше своих целей, id: ответ одинаков всегда. */
@@ -76,6 +83,10 @@ export class ListDaySummariesUc extends UseCaseFromDef<
     const { companyDayRepo, reportRepo } = this.resolve;
     const company = line.find(({ kind }) => kind === 'company');
     const day = company && (await companyDayRepo.findById(company.polisId));
+    const weeks =
+      company?.polisId === polisId && !asked.value.goalId
+        ? await companyWeekNow(this.resolve, polisId, this.now())
+        : undefined;
     const summaries = await this.summaries(input, asked.value);
     const now = await standingNow(
       { ask, reportRepo },
@@ -102,7 +113,7 @@ export class ListDaySummariesUc extends UseCaseFromDef<
     if (!people.ok) return people;
     return ok({
       ...{ summaries, missed, places: places.value, upTo: day?.upTo },
-      names: people.value.names,
+      ...{ names: people.value.names, weeks },
     });
   }
 
@@ -133,7 +144,7 @@ export class ListDaySummariesUc extends UseCaseFromDef<
 
   protected async execute(
     _input: Input,
-    { summaries, missed, places, names, upTo }: Fetched,
+    { summaries, missed, places, names, upTo, weeks }: Fetched,
   ) {
     const placeOf = (polisId: string, goalId: string | undefined) => {
       const nameOf = (id: string) => places.get(id) ?? id;
@@ -147,6 +158,8 @@ export class ListDaySummariesUc extends UseCaseFromDef<
         const { summaryId, polisId, goalId, ...rest } = summary.details();
         const { text, people, blockers, moreBlockers, ...about } = rest;
         const { day, from, to, timeZone, standing, minutes, made } = about;
+        const week =
+          weeks && !goalId ? endingWeek(weeks, day, this.now()) : undefined;
         return {
           ...{ id: summaryId, ...placeOf(polisId, goalId) },
           ...{ day, from, to, timeZone, standing, minutes, made },
@@ -168,6 +181,7 @@ export class ListDaySummariesUc extends UseCaseFromDef<
             moreBlockers,
           },
           missed: missed(summary).length,
+          ...(week && { week }),
         };
       }),
       upTo,

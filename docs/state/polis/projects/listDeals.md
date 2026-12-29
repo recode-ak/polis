@@ -11,7 +11,7 @@
 ## Связи
 
 - → Работает с агрегатом: [Проект](project.md)
-- ← Вызывает UC: [Что сделано по проекту](../labor/getProjectWork.md), [Собрать итоги дня](../reports/index.md#collectDaySummaries), [Метка отчётности](../reports/getReportingMark.md), [Итоги дней](../reports/listDaySummaries.md), [Что сделал человек за дни](../reports/listPersonReports.md), [Что сделано за дни](../reports/listReports.md), [Записи итога](../reports/listSummaryEntries.md), [Пометить для отчётности](../reports/setReportingMark.md)
+- ← Вызывает UC: [Что сделано по проекту](../labor/getProjectWork.md), [Собрать итоги дня и недели](../reports/index.md#collectDaySummaries), [Метка отчётности](../reports/getReportingMark.md), [Итоги дней](../reports/listDaySummaries.md), [Что сделал человек за дни](../reports/listPersonReports.md), [Что сделано за дни](../reports/listReports.md), [Записи итога](../reports/listSummaryEntries.md), [Пометить для отчётности](../reports/setReportingMark.md)
 
 ## Свойства
 

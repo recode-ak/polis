@@ -1,6 +1,7 @@
 import { PersonVo } from '@polis/kernel';
 import { F } from 'dmg-core';
 import * as v from 'valibot';
+import { EndingWeekField } from '../week-summary/ending-week';
 import { DaySummaryState } from './day-summary.state';
 
 const { uuid, day, from, to, timeZone } = DaySummaryState.entries;
@@ -106,6 +107,7 @@ export const DaySummaryVo = v.object({
       'Чем составлен: model — пересказ модели, он бывает неточен; record — единственная запись как есть; app — прислало приложение; list — перечень: модель не ответила или дело помечено; none — дело помечено, а приложение ничего не прислало, в тексте «Данных нет». Незнакомое показывай как model',
     ),
   ),
+  week: EndingWeekField,
   missed: v.pipe(
     F.int('Сколько записей не вошло'),
     v.description(

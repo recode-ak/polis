@@ -10,7 +10,7 @@
 
 ## Связи
 
-- ← Работает с агрегатом: [Собрать итоги дня](index.md#collectDaySummaries), [Метка отчётности](getReportingMark.md), [Пометить для отчётности](setReportingMark.md)
+- ← Работает с агрегатом: [Собрать итоги дня и недели](index.md#collectDaySummaries), [Метка отчётности](getReportingMark.md), [Пометить для отчётности](setReportingMark.md)
 
 ## Свойства
 

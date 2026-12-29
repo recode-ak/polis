@@ -1,5 +1,4 @@
 import { ListPolisesUcDef } from '@polis/domain/polis/contract';
-import { ListDealsUcDef } from '@polis/domain/projects/contract';
 import {
   CollectDaySummariesJobDef,
   CompanyDayAr,
@@ -16,35 +15,30 @@ import {
   SummaryDay,
   type SummaryWindow,
 } from '@polis/domain/reports';
-import { type DomainError, ok, type Result, type Trace } from 'dmg-core';
+import { ok } from 'dmg-core';
 import {
   type CallsOf,
   JobFromDef,
   type JobReport,
   type JobRun,
 } from 'dmg-core/app';
-import type { BareEntry, Deal } from '../../report/report-entries';
 import type { ReportsDeps } from '../../reports.module';
-import { type Ask, entriesIn } from '../day-entries';
 import {
-  lineUp,
-  type Polis,
-  placesOf,
-  polisesOf,
-  recordsOf,
-} from '../day-places';
+  companyWeekNow,
+  endingWeek,
+} from '../../week-summary/company-week-now';
+import { WeekGathering } from '../../week-summary/week-gathering';
+import { companyEntries, type Polises, read } from '../company-entries';
+import type { Ask } from '../day-entries';
+import { lineUp, type Polis, polisesOf, recordsOf } from '../day-places';
 
 /** Промежуток, который собирают, и чем кончать, если модель молчит. */
 type Collecting = {
   readonly job: JobRun;
+  readonly ask: Ask<Called>;
   readonly window: SummaryWindow;
   /** Ждать модель больше нельзя: вместо пересказа — перечень. */
   readonly giveUp: boolean;
-};
-/** Компания, первой, со всем внутри — и полисы над ней. */
-type Polises = {
-  readonly inside: readonly Polis[];
-  readonly above: readonly Polis[];
 };
 /** Кого задание спрашивает: имён людей ему не нужно. */
 type Called = CallsOf<typeof CollectDaySummariesJobDef>;
@@ -70,17 +64,31 @@ export class CollectDaySummariesJob extends JobFromDef<
   }
 
   protected async run(job: JobRun): Promise<JobReport> {
-    const res = await this.call(ListPolisesUcDef, {}, this.caller, job.trace);
-    const polises = read('Полисы', res);
+    const ask: Ask<Called> = (def, about) =>
+      this.call(def, about, this.caller, job.trace);
+    const polises = read('Полисы', await ask(ListPolisesUcDef, {}));
     const companies = polises.filter(({ kind }) => kind === 'company');
     // Начинаем у всех сразу: срок ждать модель не зависит от места в очереди.
-    const reports = [await this.begin(job, companies)];
+    const weeks = this.weeks(job, ask);
+    const reports = [
+      await this.begin(job, companies),
+      await weeks.begin(companies),
+    ];
     for (const company of companies) {
       const [, ...above] = lineUp(company.polisId, polises);
-      const inside = polisesOf(company, polises);
-      reports.push(...(await this.collect(job, { inside, above })));
+      const about = { inside: polisesOf(company, polises), above };
+      reports.push(...(await this.collect(job, ask, about)));
+      // Неделю складывают из итогов дней — после них.
+      reports.push(...(await weeks.collect(about)));
     }
     return wrote(reports);
+  }
+
+  private weeks(job: JobRun, ask: Ask<Called>): WeekGathering {
+    return new WeekGathering({
+      ...{ deps: this.resolve, job, ask, now: () => this.now() },
+      warn: (message) => this.resolve.app.logger.warn(this.def.name, message),
+    });
   }
 
   /**
@@ -114,7 +122,11 @@ export class CollectDaySummariesJob extends JobFromDef<
   }
 
   /** Промежуток за промежутком, пока не собраны все или не ждём модель. */
-  private async collect(job: JobRun, polises: Polises): Promise<JobReport[]> {
+  private async collect(
+    job: JobRun,
+    ask: Ask<Called>,
+    polises: Polises,
+  ): Promise<JobReport[]> {
     const { companyDayRepo } = this.resolve;
     const [company] = polises.inside;
     const reports: JobReport[] = [];
@@ -123,7 +135,7 @@ export class CollectDaySummariesJob extends JobFromDef<
       if (!company || !day?.isStarted) return reports;
       const now = this.now();
       const giveUp = day.isOutOfPatience(now);
-      const about = { job, window: day.window(now), giveUp };
+      const about = { job, ask, window: day.window(now), giveUp };
       const { isComplete, report } = await this.compose(polises, about);
       reports.push(report);
       if (!isComplete) return reports;
@@ -149,7 +161,10 @@ export class CollectDaySummariesJob extends JobFromDef<
       const day = await companyDayRepo.findById(id);
       if (!day?.isStarted || day.window(at).to !== window.to) return ok();
       const own = await daySummaryRepo.findById(summaryId({ polisId }, window));
-      day.finish(at, ownerApp, own?.details());
+      const summary = own?.details();
+      const weeks = await companyWeekNow(this.resolve, id, at);
+      const week = summary && endingWeek(weeks, summary.day, at);
+      day.finish(at, ownerApp, summary && { ...summary, week });
       const next = day.window(at);
       if (next.to <= at) day.begin(next, at);
       uow.register(day, companyDayRepo);
@@ -159,8 +174,9 @@ export class CollectDaySummariesJob extends JobFromDef<
 
   /** Итоги одного промежутка снизу вверх; записанное не составляют заново. */
   private async compose(polises: Polises, about: Collecting) {
-    const { window, job } = about;
-    const found = await this.entries(polises, window, job.trace);
+    const { window, ask } = about;
+    const { reportRepo } = this.resolve;
+    const found = await companyEntries({ ask, reportRepo }, polises, window);
     const { places, entries, deals } = found;
     const records = recordsOf(entries, { places, deals }, window);
     const day = new SummaryDay(places, records, window.timeZone);
@@ -255,38 +271,8 @@ export class CollectDaySummariesJob extends JobFromDef<
       return place ? [{ place, summary: ar.composed() }] : [];
     });
   }
-
-  /**
-   * Места компании и записи в них. Дела — и тех, кто над компанией: метка
-   * бывает там.
-   */
-  private async entries(
-    { inside, above }: Polises,
-    window: SummaryWindow,
-    trace: Trace,
-  ): Promise<{ places: Place[]; entries: BareEntry[]; deals: Deal[] }> {
-    const polisIds = inside.map(({ polisId }) => polisId);
-    const line = [...polisIds, ...above.map(({ polisId }) => polisId)];
-    const ask: Ask<Called> = (def, about) =>
-      this.call(def, about, this.caller, trace);
-    const all = read('Дела', await ask(ListDealsUcDef, { polisIds: line }));
-    const deals = all.filter(({ polisId }) => polisIds.includes(polisId));
-    const { reportRepo } = this.resolve;
-    const about = { polisIds, deals };
-    const entries = await entriesIn({ ask, reportRepo }, about, [window]);
-    return {
-      ...{ deals: all, places: placesOf(inside, deals) },
-      entries: read('Записи дня', entries),
-    };
-  }
 }
 
 /** Из места и конца промежутка: второй раз тот же итог не запишется. */
 const summaryId = (place: PlaceRef, { to }: SummaryWindow): string =>
   Bun.randomUUIDv5(String(to), placeIdOf(place));
-
-/** Сосед отказал — прогону дальше идти не с чем. */
-function read<T>(what: string, res: Result<T, DomainError>): T {
-  if (res.ok) return res.value;
-  throw new Error(`${what} не прочесть: ${res.error.code}`);
-}

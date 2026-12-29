@@ -15,7 +15,7 @@ export {
   CompanyWeekArDef,
   type GatheredWeek,
 } from './company-week/company-week.ar';
-export { DEFAULT_WEEK_TIME } from './company-week/week-days';
+export { DEFAULT_WEEK_TIME, type WeekDays } from './company-week/week-days';
 export * from './contract';
 export {
   DaySummaryAr,
@@ -50,6 +50,7 @@ export {
   WeekReportArDef,
 } from './week-report/week-report.ar';
 export type { WeekPlace } from './week-report/week-report.rules';
+export type { EndingWeek } from './week-summary/ending-week';
 export {
   type ComposedWeek,
   type SentWeek,
@@ -61,6 +62,7 @@ export {
   WEEK_INSTRUCTIONS,
   WEEK_LIMITS,
 } from './week-summary/week-instructions';
+export { weekPeriod } from './week-summary/week-period';
 export {
   WeekSummaryAr,
   WeekSummaryArDef,

@@ -147,6 +147,20 @@ describe('промежуток', () => {
   });
 });
 
+describe('собран ли день', () => {
+  it('О115: час сменили на поздний — день ждёт второго своего итога', () => {
+    const day = blank();
+    expect(day.hasCollected('2027-01-11')).toBe(false);
+    const end = at('2027-01-12T05:00');
+    expectOk(day.startFrom(end, end));
+    expect(day.hasCollected('2027-01-11')).toBe(true);
+    expect(day.hasCollected('2027-01-12')).toBe(false);
+    const ten = { hour: 10, timeZone: 'Asia/Oral' };
+    expectOk(day.setTime(ten, testUuid('anna'), end + HOUR));
+    expect(day.hasCollected('2027-01-11')).toBe(false);
+  });
+});
+
 describe('весть «итог готов»', () => {
   const now = at('2027-01-12T05:00');
   const { from, to } = blank().window(at('2027-01-11T10:00'));
@@ -176,6 +190,15 @@ describe('весть «итог готов»', () => {
         },
       ],
     ]);
+  });
+
+  it('О149: день кончает неделю — она в вести', () => {
+    const week = {
+      ...{ weekId: testUuid('week'), from: '2027-01-05', to: '2027-01-11' },
+      ...{ gatherAt: now, waitUntil: now + HOUR },
+    };
+    const [, events] = finished(now, 'open-school', { ...summary, week });
+    expect(events).toMatchObject([{ payload: { week } }]);
   });
 
   it('О72, О73: пустой день, «Данных нет» и нет хозяина — вести нет, а собрано', () => {
