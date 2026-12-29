@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
+import { ListDoneTasksUcDef } from '@polis/domain/projects/contract';
 import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
 import {
   COMPANY,
@@ -660,6 +661,7 @@ describe('listWeeks: собранное polis', () => {
   });
 
   it('О133, О146: missed — записи недели, не вошедшие в её дни; отчёт прежний', async () => {
+    stand.isWeekRetold = true;
     stand.collectedUpTo(DAWN - 7 * DAY);
     for (const day of [1, 2, 3]) {
       stand.work(`день ${day}`, PAY, DAWN - day * DAY + HOUR);
@@ -851,5 +853,77 @@ describe('listWeeks: помехи недели без дел', () => {
     expect(await carried({ polisId: COMPANY })).toHaveLength(1);
     stand.gathered('Стал проектом', { to: NEXT.to });
     expect(await carried({ polisId: SITE }, LATER)).toBeUndefined();
+  });
+
+  describe('между отчётом и пустой неделей', () => {
+    const done = () =>
+      stand.projects.received.filter(({ def }) => def === ListDoneTasksUcDef)
+        .length;
+    const asks = async (place: Place, more: More) => {
+      const before = done();
+      await read(place, more);
+      return done() - before;
+    };
+
+    it('были дела — помеха не возвращается, спрашивали о них или нет', async () => {
+      stand.gathered('Стоим', { goalId: PAY, blockers: [live] });
+      expect(await carried({ goalId: PAY }, LATER)).toHaveLength(1);
+      // Вложенная цель помечена, отчёта о неделе нет.
+      stand.work('дело', REFUND, DAWN + DAY);
+      for (const place of [
+        { goalId: PAY },
+        { polisId: SITE },
+        { polisId: COMPANY },
+      ]) {
+        expect(await carried(place, LATER)).toBeUndefined();
+      }
+      const all = await read({ goalId: PAY }, { ...PAST, to: LATER.to });
+      expect(all.map((week) => week.carried)).toEqual([
+        ...[undefined, undefined, undefined],
+      ]);
+    });
+
+    it('неделю рассказало приложение — тоже дела', async () => {
+      stand.gathered('Стоим', { goalId: PAY, blockers: [live] });
+      stand.sentWeek('сами', { goalId: PAY });
+      expect(await carried({ goalId: PAY }, LATER)).toBeUndefined();
+      expect(await carried({ polisId: COMPANY }, LATER)).toBeUndefined();
+    });
+
+    it('дела в другом месте чужую помеху не снимают', async () => {
+      stand.gathered('Стоим', { goalId: PAY, blockers: [live] });
+      stand.gathered('Витрина стоит', { polisId: SHOP, blockers: [live] });
+      stand.work('реклама', ADS, DAWN + DAY);
+      stand.work('оплата', PAY, DAWN + DAY);
+      expect(await carried({ polisId: COMPANY }, LATER)).toEqual([
+        'Нет ключа: Витрина',
+      ]);
+    });
+
+    it('из двух отчётов — последний: старый, о проекте-цели, читают позже', async () => {
+      stand.gathered('Стал проектом', { to: NEXT.to, blockers: [live] });
+      const was = { goalId: SITE_DEAL, polisId: COMPANY };
+      stand.gathered('Был целью', { ...was, blockers: [{ text: 'Старая' }] });
+      const all = await read({ polisId: SITE }, { ...PAST, to: LATER.to });
+      expect(all[2]?.carried?.map(({ text }) => text)).toEqual(['Нет ключа']);
+      expect(await carried({ polisId: SITE }, LATER)).toHaveLength(1);
+    });
+
+    it('лишний раз соседей не спрашиваем: отчёт встык, нести нечего, неделя ещё идёт', async () => {
+      const at = { polisId: COMPANY };
+      stand.gathered('Стоим', { goalId: PAY, blockers: [live] });
+      const LAST = { from: '2027-01-25', to: '2027-01-31' };
+      expect([await asks(at, NEXT), await asks(at, LATER)]).toEqual([1, 2]);
+      expect(await asks(at, LAST)).toBe(1);
+      stand.gathered('Витрина стоит', { polisId: SHOP, blockers: [live] });
+      await stand.mark(PAY);
+      await read(at, LATER);
+      // И спрашиваем только о месте с помехой.
+      expect(stand.projects.received.at(-1)?.input).toMatchObject({
+        ...{ polisIds: [SHOP], goalIds: [] },
+      });
+      await stand.mark(SHOP);
+      expect(await asks(at, LATER)).toBe(1);
+    });
   });
 });

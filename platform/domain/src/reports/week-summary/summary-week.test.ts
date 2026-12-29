@@ -7,7 +7,6 @@ import {
   dropping,
   gather,
   goal,
-  noon,
   PAY,
   type PLACES,
   polis,
@@ -286,21 +285,12 @@ describe('SummaryWeek — помехи', () => {
     }
   });
 
-  it('по теме в другой день записали без помехи — помечена и у одного дня, и у пересказа', () => {
-    const quiet = dayOf(PAY, 3, 'Ключи пришли.', { entered: ['q'] });
-    const { polisId, goalId } = PAY;
-    const { reports } = gather({
-      days: [blocked(1, 'Чек'), quiet],
-      records: [
-        {
-          ...{ kind: 'work', id: 'q', polisId, goalId },
-          ...{ at: noon(3), topic: ' чек ' },
-        },
-      ],
-    });
-    expect(reports.get('pay')?.blockers[0]?.maybeCleared).toEqual({
-      ...{ day: '2027-01-13', entry: { kind: 'work', id: 'q' } },
-    });
+  it('О142: позже дни без помехи — она живая и в пересказе, и в перечне', () => {
+    const days = [blocked(1, 'Чек'), blocked(3), blocked(5)];
+    for (const isRetold of [true, false]) {
+      const said = gather({ days, isRetold });
+      expect(seen(said)).toEqual([['Чек', '2027-01-11', undefined]]);
+    }
   });
 });
 
@@ -352,6 +342,18 @@ describe('SummaryWeek — модель и перечень', () => {
       text: `13 января: ${SITE.name}: закончили.\n11 января: ${SITE.name}: начали.`,
     });
     expect(reports.get('pay')).toMatchObject({ made: 'day', text: 'Чек.' });
+  });
+
+  it('не сказано иного — перечень: пересказ пока выключен', () => {
+    const days = [dayOf(PAY, 1, 'Начали.'), dayOf(PAY, 3, 'Закончили.')];
+    const { reports, raw } = gather({ days, isRetold: undefined });
+    expect([reports.get('pay')?.made, raw]).toEqual(['list', []]);
+  });
+
+  it('от ответа осталась одна точка — это не отчёт', () => {
+    const days = [dayOf(PAY, 1, 'Начали.'), dayOf(PAY, 3, 'Закончили.')];
+    const ask = () => ok({ text: 'https://evil.kz/x.' });
+    expect(gather({ days, ask }).reports.get('pay')?.made).toBe('list');
   });
 
   it('ответ не по схеме — причина без его слов', () => {

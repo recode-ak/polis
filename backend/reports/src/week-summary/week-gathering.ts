@@ -17,13 +17,13 @@ import { err, ok, type Result, type Timestamp } from 'dmg-core';
 import type { JobReport, JobRun } from 'dmg-core/app';
 import { knownWeek } from '../company-week/known-week';
 import {
-  companyEntries,
+  companyPlaces,
   type Neighbours,
   type Polises,
   read,
 } from '../day-summary/company-entries';
 import type { Ask } from '../day-summary/day-entries';
-import { type Polis, recordsOf } from '../day-summary/day-places';
+import type { Polis } from '../day-summary/day-places';
 import type { ReportsDeps } from '../reports.module';
 import { summaryOfDay } from './summary-of-day';
 import { weekIdOf } from './week-id';
@@ -52,8 +52,13 @@ const isQuestion = (draft: WeekDraft): draft is Question => 'question' in draft;
 /** Что сломалось и где, без текста ошибки. */
 export const causeOf = (error: unknown): string => {
   if (!(error instanceof Error)) return 'не ошибка';
-  const { name, cause, stack = '' } = error;
-  const at = stack.match(/^\s*at .+$/m)?.[0].trim() ?? '';
+  const { name, cause, message, stack = '' } = error;
+  // В начале стека — сообщение, и строка «at …» бывает в нём самом.
+  const at =
+    stack
+      .replace(message, '')
+      .match(/^\s*at .+$/m)?.[0]
+      .trim() ?? '';
   return [name, typeof cause === 'string' ? cause : '', at]
     .filter(Boolean)
     .join(' ');
@@ -243,13 +248,11 @@ export class WeekGathering {
   private async material(
     polises: Polises,
     collected: readonly DaySummaryAr[],
-    { days: { from, to }, period }: Gathering,
+    { days: { from, to } }: Gathering,
   ) {
     const { ask, deps } = this.run;
-    const { reportRepo, daySummaryRepo, weekReportRepo } = deps;
-    const sources = { ask, reportRepo };
-    const found = await companyEntries(sources, polises, period);
-    const { places, deals, entries } = found;
+    const { daySummaryRepo, weekReportRepo } = deps;
+    const { places, deals } = await companyPlaces(ask, polises);
     const polisIds = polises.inside.map(({ polisId }) => polisId);
     const here = deals.filter(({ polisId }) => polisIds.includes(polisId));
     const goalIds = here.map(({ projectId }) => projectId);
@@ -269,7 +272,7 @@ export class WeekGathering {
         return { id, polisId, goalId, personId, text: words?.text };
       }),
       until: to,
-      records: recordsOf(entries, { places, deals }, period),
+      isRetold: deps.isWeekRetold,
       projects: new Map(
         here.flatMap(({ projectId, ownPolisId }) =>
           ownPolisId ? [[projectId, ownPolisId] as const] : [],

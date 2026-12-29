@@ -6,11 +6,7 @@ import {
   placeIdOf,
 } from '../day-summary/summary-place';
 import { wholeOf } from '../day-summary/summary-text';
-import {
-  type SummaryOfDay,
-  type WeekRecord,
-  weekBlockers,
-} from './week-blockers';
+import { type SummaryOfDay, weekBlockers } from './week-blockers';
 import { IS_WEEK_RETOLD, WEEK_LIMITS as LIMITS } from './week-instructions';
 import { type InsideWeek, WeekQuestion } from './week-question';
 import type { WeekBlocker } from './week-summary.state';
@@ -24,7 +20,7 @@ export type SentWeek = PlaceRef & {
 
 /** Отчёт о неделе, каким его составили. */
 export type ComposedWeek = {
-  /** Пересказ модели, единственный итог дня или перечень вместо пересказа. */
+  /** Пересказ модели, единственный итог дня или перечень итогов дней. */
   readonly made: 'model' | 'day' | 'list';
   readonly text: string;
   /** Все, по порядку показа; сколько видно, решает показ. */
@@ -44,7 +40,7 @@ export type WeekDraft =
       readonly read: (
         said: Result<unknown, string>,
       ) => Result<ComposedWeek, string>;
-      /** Перечень кодом: ждать модель больше нельзя. */
+      /** Перечень: ждать модель больше нельзя. */
       readonly listed: () => ComposedWeek;
     };
 
@@ -54,13 +50,12 @@ type Gathered = {
   /** Итоги дней этой недели, и собранные в прежних полисах цели. */
   readonly days: readonly SummaryOfDay[];
   readonly sent?: readonly SentWeek[];
-  /** Записи недели: по ним видно, что в теме записали и без помехи. */
-  readonly records?: readonly WeekRecord[];
   /** Цели, ставшие проектами: id цели → её полис. Прежние дни — тоже его. */
   readonly projects?: ReadonlyMap<string, string>;
   /** Последний день недели. */
   readonly until: string;
-  readonly isRetold?: boolean;
+  /** Пересказывает ли модель; не сказано — `IS_WEEK_RETOLD`. */
+  readonly isRetold?: boolean | undefined;
 };
 /** «10 января»; день — без пояса, поэтому UTC. */
 const DATE = new Intl.DateTimeFormat('ru-RU', {
@@ -79,7 +74,6 @@ export class SummaryWeek {
   private readonly daysAt: ReadonlyMap<string, readonly SummaryOfDay[]>;
   /** Общие недели, со словами: о людях модели не уходит ничего (И58). */
   private readonly sentAt: ReadonlyMap<string, readonly InsideWeek[]>;
-  private readonly records: readonly WeekRecord[];
   private readonly until: string;
   private readonly isRetold: boolean;
   private isMarked: IsMarked = () => false;
@@ -88,7 +82,6 @@ export class SummaryWeek {
     places,
     days,
     sent = [],
-    records = [],
     projects = new Map(),
     until,
     isRetold = IS_WEEK_RETOLD,
@@ -116,7 +109,6 @@ export class SummaryWeek {
         weeks.map((week) => ({ ...week, name: this.tree.nameOf(week) ?? '' })),
       ]),
     );
-    this.records = records.map(now);
   }
 
   /** Метки на этот миг: их ставят и пока модель отвечает. */
@@ -141,7 +133,7 @@ export class SummaryWeek {
     const [only, ...more] = days;
     if (!only || !this.isOurs(place)) return undefined;
     const inside = this.sentInside(place, days);
-    const blockers = this.unmarked(weekBlockers(days, this.records));
+    const blockers = this.unmarked(weekBlockers(days));
     const entered = { days: days.map(({ id }) => id), weeks: [] };
     if (more.length === 0 && inside.length === 0) {
       const { text } = only;

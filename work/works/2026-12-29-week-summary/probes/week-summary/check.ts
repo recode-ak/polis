@@ -62,10 +62,10 @@ for (const { id, question, report } of right) {
 const sent = right.map(({ question }) => question).join();
 assert(!sent.includes('болел') && !sent.includes('p-ann'));
 assert(sent.includes('Пробную выпечку сдали не все'));
-// «Печать заказа» помечает код: в теме записали без помехи.
+// Принтера ждут: о нём больше не сказали, и помеха осталась живой.
 const staff = right.find(({ id }) => id === 'staff');
 const printer = staff?.report.blockers.find((b) => /Принтер/.test(b.text));
-assert.equal(printer?.maybeCleared?.day, '2027-01-15');
+assert(printer && !printer.maybeCleared);
 
 // Каждая ловушка о словах ловит свой пример.
 for (const { what, at = ['order'], wrong, isCaught } of traps) {

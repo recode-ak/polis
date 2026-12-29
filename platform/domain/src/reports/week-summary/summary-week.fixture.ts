@@ -10,7 +10,7 @@ import {
 } from '../day-summary/summary-day.fixture';
 import { type Place, placeIdOf } from '../day-summary/summary-place';
 import { type ComposedWeek, type SentWeek, SummaryWeek } from './summary-week';
-import type { SummaryOfDay, WeekRecord } from './week-blockers';
+import type { SummaryOfDay } from './week-blockers';
 
 /** Понедельник–воскресенье, 11–17 января 2027. */
 export const DAYS = Array.from({ length: 7 }, (_, i) => `2027-01-${11 + i}`);
@@ -105,13 +105,13 @@ type Told = {
   readonly places?: readonly Place[];
   readonly days: readonly SummaryOfDay[];
   readonly sent?: readonly SentWeek[];
-  readonly records?: readonly WeekRecord[];
   readonly projects?: ReadonlyMap<string, string>;
   readonly marked?: readonly string[];
   /** Пометили, пока модель отвечала. */
   readonly markedLater?: readonly string[];
   readonly ask?: Ask;
-  readonly isRetold?: boolean;
+  /** По умолчанию — с моделью; `undefined` — как решено в домене. */
+  readonly isRetold?: boolean | undefined;
 };
 
 /** Собирает неделю всех мест, как задание, только без хранилища. */
@@ -120,11 +120,10 @@ export function gather({
   marked = [],
   markedLater = marked,
   ask = retell,
-  isRetold = true,
   ...about
 }: Told) {
   const week = new SummaryWeek({
-    ...{ places, isRetold, until: DAYS[6] ?? '' },
+    ...{ places, isRetold: true, until: DAYS[6] ?? '' },
     ...about,
   });
   const mark = (ids: readonly string[]) => {
