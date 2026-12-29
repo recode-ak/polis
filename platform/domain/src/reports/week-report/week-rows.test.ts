@@ -123,6 +123,18 @@ describe('weekRows', () => {
   });
 });
 
+describe('weekRows: под строкой ли запись', () => {
+  it('цель с отчётом ушла из-под строки — запись на новом месте мимо строк', () => {
+    const { rows: found, isUnder } = rows([
+      ...[week('site'), week('site', 'office')],
+    ]);
+    expect(found).toHaveLength(1);
+    const line = (polisId: string) =>
+      isUnder(places.lineOf({ polisId, goalId: 'office' }));
+    expect([line('site'), line('company')]).toEqual([true, false]);
+  });
+});
+
 describe('briefOf', () => {
   const sentence = 'Сделали. ';
   it('О157: одно предложение — всё; длинный — целыми предложениями', () => {

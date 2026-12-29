@@ -1,6 +1,6 @@
 import { ListDealsUcDef } from '@polis/domain/projects/contract';
 import type { DayRecord, DaySummaryAr, PlaceRef } from '@polis/domain/reports';
-import { PlaceTree } from '@polis/domain/reports';
+import { dayAt, daysAfter, PlaceTree } from '@polis/domain/reports';
 import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
 import { PeopleAnswer } from '@polis/kernel';
 import { ok } from 'dmg-core';
@@ -85,11 +85,13 @@ export function standingAround(
     /** Чего в итоге нет из этих записей; промежуток разбираем один раз. */
     missedFrom(entries: readonly BareEntry[]): StandingNow['missed'] {
       const own = entries.filter(({ polisId }) => inside.has(polisId));
+      const ownOn = Map.groupBy(own, ({ day }) => day);
       const byPeriod = new Map<string, DayRecord[]>();
       const recordsIn = (period: Period) => {
         const key = `${period.from} ${period.to} ${period.timeZone}`;
         const known = byPeriod.get(key);
-        const records = known ?? recordsOf(own, standing, period);
+        const records =
+          known ?? recordsOf(nearTo(period, ownOn), standing, period);
         byPeriod.set(key, records);
         return records;
       };
@@ -101,6 +103,23 @@ export function standingAround(
         );
     },
   };
+}
+
+/**
+ * Записи дней промежутка и соседних: день у них — в поясе ответа, а не итога.
+ * Без этого год чтения — записи года на каждый его день.
+ */
+function nearTo(
+  { from, to, timeZone }: Period,
+  entriesOn: ReadonlyMap<string, readonly BareEntry[]>,
+): BareEntry[] {
+  const last = daysAfter(dayAt(to, timeZone), 1);
+  const found: BareEntry[] = [];
+  let day = daysAfter(dayAt(from, timeZone), -1);
+  for (; day <= last; day = daysAfter(day, 1)) {
+    found.push(...(entriesOn.get(day) ?? []));
+  }
+  return found;
 }
 
 /** То же вместе с записями; один раз на все итоги ответа, сколько бы их ни было. */

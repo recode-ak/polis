@@ -9,13 +9,13 @@ import {
   ProjectErrors,
 } from '../../../projects/contract';
 import { GetUsersByIdsUcDef } from '../../../user/contract';
-import { daysAfter } from '../../company-day/summary-time';
 import { DaysFields, daysInOrder } from '../../report/report-days';
 import { WeekReportArDef } from '../week-report.ar';
 import { WeekVo } from '../week-view';
 
 /** Больше за раз не читают: дней в году. */
 const MAX_DAYS = 366;
+const DAY = 86_400_000;
 
 /** Открыто всем, и гостю, как и сами записи. */
 const LIST_WEEKS = {
@@ -60,7 +60,8 @@ const LIST_WEEKS = {
     ),
     daysInOrder(),
     v.check(
-      ({ from, to }) => to < daysAfter(from, MAX_DAYS),
+      // Дня нет в календаре — об этом уже сказало само поле.
+      ({ from, to }) => !(Date.parse(to) - Date.parse(from) >= MAX_DAYS * DAY),
       `Не больше ${MAX_DAYS} дней за раз`,
     ),
   ),

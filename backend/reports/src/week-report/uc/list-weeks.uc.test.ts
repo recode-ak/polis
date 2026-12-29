@@ -169,6 +169,42 @@ describe('И60: от недели до каждой записи', () => {
   });
 });
 
+describe('listWeeks: чьи записи', () => {
+  it('цель ушла — записанное до того осталось и у прежнего полиса, новое — нет', async () => {
+    stand.report('до', '2027-01-05', SUNDAY, { goalId: PAY });
+    change(PAY, { polisId: SHOP });
+    stand.report('после', '2027-01-06', SUNDAY, { goalId: PAY, polisId: SHOP });
+    const dates = async (place: Place) =>
+      (await past(place)).days.map(({ day }) => day);
+    expect(await dates({ polisId: SITE })).toEqual(['2027-01-05']);
+    expect(await dates({ polisId: SHOP })).toEqual([
+      ...['2027-01-05', '2027-01-06'],
+    ]);
+    expect(await inside({ polisId: SITE }, '2027-01-05')).toHaveLength(1);
+  });
+
+  it('у цели есть итог дня — записи соседних целей к ней не попадают', async () => {
+    stand.collectedUpTo(DAWN - DAY);
+    stand.work('чек', REFUND, SUNDAY);
+    stand.work('вход', PAY, SUNDAY);
+    expectOk(await stand.run(DAWN));
+    stand.ctx.setNow(GATHER);
+    const { days } = await past({ goalId: REFUND }, { entries: true });
+    expect(days).toMatchObject([{ count: 1, summaries: [{}] }]);
+    expect(days[0]?.entries?.map(({ id }) => id)).toEqual([testUuid('чек')]);
+  });
+
+  it('внутри дня — по времени, а не по роду записи', async () => {
+    stand.work('третья', PAY, SUNDAY + 2);
+    stand.work('первая', PAY, SUNDAY);
+    stand.report('вторая', PAST.to, SUNDAY + 1, { goalId: PAY });
+    const { days } = await past({ goalId: PAY }, { entries: true });
+    expect(days[0]?.entries?.map(({ id }) => id)).toEqual([
+      ...['первая', 'вторая', 'третья'].map((name) => testUuid(name)),
+    ]);
+  });
+});
+
 describe('listReports с inside', () => {
   it('О129: без него прежний ответ; порядок по дням, чужих дней и часов нет', async () => {
     stand.work('поздно', FEE, SUNDAY + DAY);
@@ -213,6 +249,15 @@ describe('listWeeks: какие недели', () => {
     expect(await mondays({ goalId: PAY }, { personId: VERA })).toEqual([]);
   });
 
+  it('О131: цель завели позже полиса — пустые с её дня', async () => {
+    since(SITE, SUNDAY - 14 * DAY);
+    change(PAY, { since: { at: SUNDAY } });
+    expect(await mondays({ goalId: PAY })).toEqual([
+      ...['2027-01-04', '2027-01-11'],
+    ]);
+    expect(await mondays({ polisId: SITE })).toHaveLength(3);
+  });
+
   it('О131: проект — с дня, когда завели его цель; закрыт — дальше нет', async () => {
     change(SITE_DEAL, { since: { at: SUNDAY - 7 * DAY } });
     const at = stand.polises.findIndex(({ polisId }) => polisId === SITE);
@@ -252,6 +297,17 @@ describe('listWeeks: какие недели', () => {
     const both = { ...PAST, polisId: SITE, goalId: PAY };
     expectErr(await stand.weeks(both), 'INPUT_VALIDATION');
   });
+
+  it.each(['2027-02-30', '2027-13-45', 'x', ''])(
+    'дня «%s» нет — отказ, а не сбой',
+    async (day) => {
+      const place = { ...PAST, polisId: SITE };
+      const byFrom = await stand.weeks({ ...place, from: day });
+      expectErr(byFrom, 'INPUT_VALIDATION');
+      const byTo = await stand.weeks({ ...place, to: day });
+      expectErr(byTo, 'INPUT_VALIDATION');
+    },
+  );
 
   it('незнакомые полис и цель — отказ; пояс — компании', async () => {
     const alien = testUuid('alien');
@@ -487,6 +543,18 @@ describe('listWeeks: строки', () => {
     expect(story).not.toHaveProperty('other');
     expect(story).not.toHaveProperty('moreRows');
   });
+
+  it.each([COMPANY, SHOP])(
+    'И60: цель с отчётом передали из проекта со строкой — новая запись в other',
+    async (polisId) => {
+      stand.week('сайт');
+      stand.week('оплата', { goalId: PAY });
+      change(PAY, { polisId });
+      stand.report('после', PAST.to, SUNDAY, { goalId: PAY, polisId });
+      expect(await names(COMPANY)).toEqual(['Сайт']);
+      expect((await rowsOf(COMPANY))?.other).toEqual({ count: 1 });
+    },
+  );
 
   it('О156: стёрли или прислали о человеке — строки нет', async () => {
     stand.week('о Вере', { goalId: PAY, personId: VERA });
