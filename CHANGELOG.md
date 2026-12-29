@@ -17,7 +17,8 @@
 **Что нового:**
 
 - **ломает сборку:** твоя операция зовёт `reviseReport` и перечисляет отказы в `errors` — добавь туда `ReportErrors.OVER_DAY`; с тега до `v0.22.0` — ещё и `ReportErrors.NO_MINUTES`, в разделе `0.22.0` об этом не сказано
-- **`minutes` у `recordAppReport` вместе с `personId`:** время этого человека за день, целое от 1 до 1440. `reviseReport` досылает его к записанному. Было — отказ
+- **`minutes` у `recordAppReport` вместе с `personId`:** время этого человека за день, целое от 1 до 1440. Было — отказ
+- **записанному без минут досылай их через `reviseReport`:** повтор `recordAppReport` с тем же `reportId`, но уже с минутами — `REPORT_ID_TAKEN`, записанное цело
 - **видно в самой записи,** в `words.minutes`: `listPersonReports`, `listReports` и `listSummaryEntries`, любому. В итоге дня у имён чисел нет, и в его сумму это время не идёт: сумма — только по общим отчётам
 - **новый отказ `REPORT_OVER_DAY`** у `reviseReport`: о человеке больше 1440 минут. `REPORT_NO_MINUTES` остался у записи, которую сделал сам человек
 
