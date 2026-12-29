@@ -112,6 +112,19 @@ describe('похожая при записи', () => {
     expect(nos(TrapSearch.similar(ALL, said))).toEqual([BIOME.no]);
   });
 
+  it('то же, но половина слов своя', () => {
+    const known = {
+      no: 'K-20261130-move',
+      title: 'bun не находит пакет после переезда папки',
+      symptoms: ['Cannot find package left-pad from src/main.ts'],
+    };
+    const said = {
+      title: 'После переименования каталога bun не видит пакет',
+      symptoms: ['ResolveMessage: Cannot find package'],
+    };
+    expect(nos(TrapSearch.similar([...ALL, known], said))).toEqual([known.no]);
+  });
+
   it('другая ошибка того же инструмента — не похожа', () => {
     const said = {
       title: 'Biome не видит конфиг во вложенном каталоге',
