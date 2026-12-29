@@ -44,6 +44,7 @@ describe('ListDealsUc', () => {
     const deal = {
       ...{ projectId: PROJECT, name: 'open-polis', polisId: POLIS },
       result: 'Любая компания живёт полисом',
+      since: { at: T0 },
     };
     expect(expectOk(await ask({ polisId: POLIS }))).toEqual([deal]);
     expect(expectOk(await ask({ projectIds: [PROJECT] }))).toEqual([deal]);
@@ -139,6 +140,20 @@ describe('ListDealsUc', () => {
     stand.seed();
     const [open] = expectOk(await ask({ projectIds: [PROJECT] }));
     expect(open).not.toHaveProperty('closed');
+  });
+
+  it('О131: когда завели и закрыли; прошлое перенесли — и названный день', async () => {
+    const happened = { day: '2025-05-14', imported: true } as const;
+    stand.seedOther({ happened }, (p) => p.stop('передумали', LEADER, T0 + 1));
+    const [moved] = expectOk(await ask({ projectIds: [OTHER] }));
+    expect(moved).toMatchObject({ since: { at: T0, happened } });
+    expect(moved?.until).toStrictEqual({ at: T0 + 1 });
+    const uuid = testUuid('late');
+    stand.seedOther({ uuid, happened }, (p) =>
+      p.stop('поздно', LEADER, T0 + 1, happened),
+    );
+    const [late] = expectOk(await ask({ projectIds: [uuid] }));
+    expect(late?.until).toEqual({ at: T0 + 1, happened });
   });
 
   it('goalId в договоре необязательный: у верхней цели его нет', async () => {

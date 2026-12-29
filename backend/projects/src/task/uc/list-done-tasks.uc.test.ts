@@ -162,6 +162,19 @@ describe('ListDoneTasksUc', () => {
     expect(stand.polis.received).toEqual([]);
   });
 
+  it('по целям — где бы ни закрыли; вместе с полисами — каждое один раз', async () => {
+    stand.seedTask({ uuid: SAID, goal: SITE }, done(T0));
+    stand.seedTask({ uuid: MOVED, polisId: OTHER_POLIS, goal: SITE }, done(T0));
+    stand.seedTask({ uuid: LOOSE }, done(T0));
+    stand.seedTask({ uuid: testUuid('late'), goal: SITE }, done(T1));
+    const goalIds = [PROJECT, testUuid('no')];
+    expect(await ids({ goalIds })).toEqual([SAID, MOVED].toSorted());
+    expect(await ids({ polisIds: [POLIS], goalIds })).toEqual(
+      [SAID, MOVED, LOOSE].toSorted(),
+    );
+    expect(await ids({ goalIds: [] })).toEqual([]);
+  });
+
   it('по id — когда бы ни закрыли; открытых и незнакомых нет', async () => {
     stand.seedTask({ uuid: SAID, goal: SITE }, done(T0));
     stand.seedTask({ uuid: MOVED, polisId: OTHER_POLIS }, done(T1 + 9));
@@ -193,6 +206,8 @@ describe('ListDoneTasksUc', () => {
     ['и цель, и человек', { goalId: PROJECT, personId: OLEG }],
     ['все трое', { polisId: POLIS, goalId: PROJECT, personId: OLEG }],
     ['и полис, и полисы', { polisId: POLIS, polisIds: [POLIS] }],
+    ['и полис, и цели', { polisId: POLIS, goalIds: [PROJECT] }],
+    ['и цель, и цели', { goalId: PROJECT, goalIds: [PROJECT] }],
     ['и полис, и id', { polisId: POLIS, taskIds: [SAID] }],
     ['без начала', { polisId: POLIS, from: undefined }],
     ['без конца', { polisId: POLIS, to: undefined }],

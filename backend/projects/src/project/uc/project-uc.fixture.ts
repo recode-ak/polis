@@ -13,6 +13,7 @@ import {
   ProjectsModuleDef,
 } from '@polis/domain/projects';
 import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
+import type { Happened } from '@polis/kernel';
 import {
   CoreErrors,
   type DomainError,
@@ -324,6 +325,7 @@ export class ProjectUcStand {
       managerId?: string;
       customer?: string | undefined;
       inside?: InsideGoal;
+      happened?: Happened;
       at?: number;
     } = {},
     ...acts: readonly Act[]

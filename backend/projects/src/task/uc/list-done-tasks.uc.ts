@@ -42,15 +42,19 @@ export class ListDoneTasksUc extends UseCaseFromDef<
    * Чьи спросили, со всеми не выполненными. Цель ищут по ней самой: закрытые
    * задачи остались за прежним полисом.
    */
-  private named(input: Input): Promise<TaskAr[]> {
+  private async named(input: Input): Promise<TaskAr[]> {
     const { taskRepo } = this.resolve;
-    const { polisId, polisIds, goalId, personId, taskIds } = input;
+    const { polisId, polisIds, goalId, goalIds, personId, taskIds } = input;
     if (taskIds) return taskRepo.findByIds(new Set(taskIds));
     if (personId) return taskRepo.findClosedByAssignee(personId);
     if (goalId) return taskRepo.findByGoals(new Set([goalId]));
-    return taskRepo.findByPolises(
+    const inPolises = await taskRepo.findByPolises(
       new Set(polisIds ?? (polisId ? [polisId] : [])),
     );
+    if (!goalIds) return inPolises;
+    const ofGoals = await taskRepo.findByGoals(new Set(goalIds));
+    const known = new Set(inPolises.map(({ uuid }) => uuid));
+    return [...inPolises, ...ofGoals.filter(({ uuid }) => !known.has(uuid))];
   }
 
   /** Полис — ради отказа: незнакомый — не «пусто». */
