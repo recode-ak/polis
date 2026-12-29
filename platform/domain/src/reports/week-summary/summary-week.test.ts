@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { err, ok } from 'dmg-core';
+import { SummaryWeek } from './summary-week';
 import {
   CO,
   DEP,
@@ -8,7 +9,7 @@ import {
   gather,
   goal,
   PAY,
-  type PLACES,
+  PLACES,
   polis,
   REFUND,
   retell,
@@ -114,6 +115,12 @@ describe('SummaryWeek — что за отчёт у места', () => {
       ...{ days: twoDays(PAY), markedLater: ['pay'] },
     });
     expect([raw.length, reports.size]).toEqual([1, 0]);
+  });
+
+  it('меток ещё не назвали — отчёт наш', () => {
+    const days = [dayOf(PAY, 1, 'Чек.')];
+    const week = new SummaryWeek({ places: PLACES, days, until: '2027-01-17' });
+    expect(week.draft(PAY)).toMatchObject({ report: { text: 'Чек.' } });
   });
 
   it('О141: дни цели, что стала проектом, и дни, пока она была целью, — один отчёт', () => {
