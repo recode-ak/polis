@@ -1,3 +1,4 @@
+import { CutVo } from '@polis/kernel';
 import { BaseEntityFields, F } from 'dmg-core';
 import * as v from 'valibot';
 
@@ -18,21 +19,6 @@ const agent = v.pipe(
 );
 
 export type SessionAgent = v.InferOutput<typeof agent>;
-
-const what = F.picklist(
-  ['key', 'token', 'password'],
-  'Что вырезано: закрытый ключ, токен или пароль известного вида',
-);
-
-export type CutKind = v.InferOutput<typeof what>;
-
-/** Сколько и чего вырезано из слов. Пароль обычным словом не узнать. */
-export const CutVo = v.strictObject({
-  what,
-  count: F.int('Сколько раз вырезано'),
-});
-
-export type CutVo = v.InferOutput<typeof CutVo>;
 
 /** Слова уже очищены; в журнал операций не попадают и такими. */
 const words = (label: string) =>
