@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
+import type { LanguageModel } from '@polis/be-app';
 import {
   ArtifactsModuleDef,
   ParseQuietSessionsJobDef,
@@ -21,7 +22,6 @@ import {
 } from 'dmg-core/testing';
 import { MemoryOpenTurns } from '../../infra/memory-open-turns';
 import { sessionReaders } from '../../infra/session-readers';
-import type { LanguageModel } from '../language-model';
 import { sessionRow } from '../session.fixture';
 import { SessionRepoFake } from '../session.repo.fake';
 import { ParseQuietSessionsJob } from './parse-quiet-sessions.job';

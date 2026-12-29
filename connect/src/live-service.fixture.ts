@@ -14,7 +14,13 @@ import {
   ProjectJsonRepo,
   TaskJsonRepo,
 } from '@polis/be-projects';
-import { createReportsModule, ReportSqliteRepo } from '@polis/be-reports';
+import {
+  CompanyDaySqliteRepo,
+  createReportsModule,
+  DaySummarySqliteRepo,
+  ReportingMarkSqliteRepo,
+  ReportSqliteRepo,
+} from '@polis/be-reports';
 import {
   AppsModuleDef,
   ExternalAppsModuleDef,
@@ -43,6 +49,8 @@ import {
   TaskNoticeEvents,
 } from '@polis/domain/projects/contract';
 import {
+  CollectDaySummariesJobDef,
+  CompanyDayNoticeEvents,
   ExternalReportsModuleDef,
   ReportsModuleDef,
 } from '@polis/domain/reports/contract';
@@ -69,15 +77,18 @@ export const TOLD = {
   blocker: 'Нет ключа почты',
 };
 
+/** Отвечает одно и то же. */
+const MODEL = { name: 'm-1', askJson: async () => ok(TOLD) };
+
 /** Вести ждут шину в отдельном файле, как у сервиса. */
 const noticeStore = (dir: string) =>
   new SqliteStore({
     path: `${dir}/outgoing.db`,
-    modules: [ProjectsModuleDef],
+    modules: [ProjectsModuleDef, ReportsModuleDef],
     clock: Date.now,
     outgoing: {
-      modules: [ExternalProjectsModuleDef],
-      routes: [TaskNoticeEvents, ProjectNoticeEvents]
+      modules: [ExternalProjectsModuleDef, ExternalReportsModuleDef],
+      routes: [TaskNoticeEvents, ProjectNoticeEvents, CompanyDayNoticeEvents]
         .flatMap((group) => Object.values(group))
         .map((event) => route(event, ({ payload: { app } }) => ({ app }))),
     },
@@ -102,7 +113,7 @@ export class LiveService {
     const events = new EventFile(`${dir}/events.json`);
     const outgoing = feed && noticeStore(dir);
     const outbox = new SplitOutbox({
-      modules: [ProjectsModuleDef],
+      modules: [ProjectsModuleDef, ReportsModuleDef],
       records: events,
       notices:
         outgoing &&
@@ -143,7 +154,7 @@ export class LiveService {
             sessionRepo: new SessionSqliteRepo(`${dir}/artifacts.db`),
             readers: sessionReaders,
             openTurns: new MemoryOpenTurns(),
-            model: { name: 'm-1', askJson: async () => ok(TOLD) },
+            model: MODEL,
           }),
       },
       {
@@ -160,6 +171,10 @@ export class LiveService {
           createReportsModule({
             ...deps,
             reportRepo: new ReportSqliteRepo(`${dir}/reports.db`),
+            companyDayRepo: new CompanyDaySqliteRepo(`${dir}/reports.db`),
+            daySummaryRepo: new DaySummarySqliteRepo(`${dir}/reports.db`),
+            reportingMarkRepo: new ReportingMarkSqliteRepo(`${dir}/reports.db`),
+            model: MODEL,
           }),
       },
       {
@@ -223,6 +238,12 @@ export class LiveService {
     const record = RecordWorkJobDef;
     await this.api.runJob(ArtifactsModuleDef, parse, Trace.forJob(parse));
     await this.api.runJob(LaborModuleDef, record, Trace.forJob(record));
+  }
+
+  /** Собрать итоги дня, что уже пора: сервис делает это раз в час. */
+  async collectDays(): Promise<void> {
+    const def = CollectDaySummariesJobDef;
+    expectOk(await this.api.runJob(ReportsModuleDef, def, Trace.forJob(def)));
   }
 
   async down(): Promise<void> {

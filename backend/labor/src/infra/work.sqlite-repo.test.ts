@@ -121,6 +121,26 @@ describe.each([
     expect(await ask(testUuid('никто'))).toEqual([]);
   });
 
+  it('findByIds: названные, начало входит, конец — нет; без промежутка — все', async () => {
+    const repo: WorkRepo = make();
+    for (const [name, at] of [
+      ['a', 0],
+      ['b', 9],
+      ['c', 10],
+      ['d', 5],
+    ] as const) {
+      await repo.save(create(name, T0 + at));
+    }
+    const named = ['a', 'b', 'c', 'нет'].map((name) => testUuid(name));
+    const ask = async (uuids: string[], period: Period = {}) =>
+      new Set((await repo.findByIds(uuids, period)).map(({ uuid }) => uuid));
+    expect(await ask(named)).toEqual(new Set(named.slice(0, 3)));
+    expect(await ask(named, { from: T0 + 1, to: T0 + 10 })).toEqual(
+      new Set([testUuid('b')]),
+    );
+    expect(await ask([])).toEqual(new Set());
+  });
+
   it('время касается промежутка: и час человека, что длиннее хода; свои и чужие — порознь', async () => {
     const repo: WorkRepo = make();
     const oleg = { personId: testUuid('oleg') };

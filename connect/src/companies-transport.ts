@@ -1,4 +1,4 @@
-import { EventMemory, SplitOutbox } from '@polis/be-app';
+import { EventMemory, type LanguageModel, SplitOutbox } from '@polis/be-app';
 import { createAppsModule } from '@polis/be-apps';
 import { createArtifactsModule, SessionSqliteRepo } from '@polis/be-artifacts';
 import { createHistoryModule } from '@polis/be-history';
@@ -9,7 +9,13 @@ import {
   ProjectMemoryRepo,
   TaskMemoryRepo,
 } from '@polis/be-projects';
-import { createReportsModule, ReportSqliteRepo } from '@polis/be-reports';
+import {
+  CompanyDaySqliteRepo,
+  createReportsModule,
+  DaySummarySqliteRepo,
+  ReportingMarkSqliteRepo,
+  ReportSqliteRepo,
+} from '@polis/be-reports';
 import { AppsModuleDef } from '@polis/domain/apps/contract';
 import { ArtifactsModuleDef } from '@polis/domain/artifacts/contract';
 import { HistoryModuleDef } from '@polis/domain/history/contract';
@@ -41,6 +47,12 @@ import type { CompaniesSource } from './open-polis';
 /** Журнал операций ведёт сервис; в журнале приложения им не место. */
 const NO_LOG = { append: async () => {} };
 
+/** Заданий в памяти нет: модель звать некому. */
+const NO_MODEL: LanguageModel = {
+  name: '',
+  askJson: async () => err('модели нет'),
+};
+
 /**
  * «Труд» спрашивает «Артефакты», что ещё идёт. В памяти сессий нет и принять
  * их нечем: читать файлы и спрашивать модель некому.
@@ -48,7 +60,7 @@ const NO_LOG = { append: async () => {} };
 const NO_SESSIONS = {
   readers: {} as never,
   openTurns: {} as never,
-  model: { name: '', askJson: async () => err('модели нет') },
+  model: NO_MODEL,
 };
 
 /**
@@ -99,6 +111,9 @@ export class CompaniesTransport implements CommandTransport<Identified> {
     const workRepo = new WorkSqliteRepo(':memory:');
     const sessionRepo = new SessionSqliteRepo(':memory:');
     const reportRepo = new ReportSqliteRepo(':memory:');
+    const companyDayRepo = new CompanyDaySqliteRepo(':memory:');
+    const daySummaryRepo = new DaySummarySqliteRepo(':memory:');
+    const reportingMarkRepo = new ReportingMarkSqliteRepo(':memory:');
     // События сервиса остаются у него: между приложениями они не доставляются.
     // Дошли бы до шины приложения — его реакция срабатывала бы только в
     // разработке.
@@ -143,7 +158,13 @@ export class CompaniesTransport implements CommandTransport<Identified> {
       },
       {
         def: ReportsModuleDef,
-        create: (deps) => createReportsModule({ ...deps, reportRepo }),
+        create: (deps) =>
+          createReportsModule({
+            ...deps,
+            ...{ reportRepo, companyDayRepo, daySummaryRepo },
+            reportingMarkRepo,
+            model: NO_MODEL,
+          }),
       },
       {
         def: HistoryModuleDef,

@@ -1,7 +1,7 @@
+import type { LanguageModel } from '@polis/be-app';
 import type { SessionArDef } from '@polis/domain/artifacts';
 import { err, type StateOf } from 'dmg-core';
 import { testUuid } from 'dmg-core/testing';
-import type { LanguageModel } from './language-model';
 
 /** Модель, которую в этом тесте не зовут. */
 export const noModel: LanguageModel = {

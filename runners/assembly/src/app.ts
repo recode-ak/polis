@@ -1,12 +1,15 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { EventFile, SplitOutbox } from '@polis/be-app';
+import {
+  EventFile,
+  type LanguageModel,
+  OpenAiModel,
+  SplitOutbox,
+} from '@polis/be-app';
 import { createAppsModule } from '@polis/be-apps';
 import {
   createArtifactsModule,
-  type LanguageModel,
   MemoryOpenTurns,
-  OpenAiModel,
   SessionSqliteRepo,
   sessionReaders,
 } from '@polis/be-artifacts';
@@ -18,7 +21,13 @@ import {
   ProjectJsonRepo,
   TaskJsonRepo,
 } from '@polis/be-projects';
-import { createReportsModule, ReportSqliteRepo } from '@polis/be-reports';
+import {
+  CompanyDaySqliteRepo,
+  createReportsModule,
+  DaySummarySqliteRepo,
+  ReportingMarkSqliteRepo,
+  ReportSqliteRepo,
+} from '@polis/be-reports';
 import { AppsModuleDef } from '@polis/domain/apps/contract';
 import {
   ArtifactsModuleDef,
@@ -33,7 +42,12 @@ import {
   ProjectsModuleDef,
   TaskNoticeEvents,
 } from '@polis/domain/projects/contract';
-import { ReportsModuleDef } from '@polis/domain/reports/contract';
+import {
+  CollectDaySummariesJobDef,
+  CompanyDayNoticeEvents,
+  ExternalReportsModuleDef,
+  ReportsModuleDef,
+} from '@polis/domain/reports/contract';
 import { type AppUser, POLIS_APP } from '@polis/kernel';
 import {
   type AnyModuleDef,
@@ -82,10 +96,17 @@ const NO_MODEL: LanguageModel = {
   askJson: async () => err('модель не названа'),
 };
 
+/**
+ * Итог дня: модель думает, но недолго — с обычной глубиной итог компании не
+ * уложился бы в срок.
+ */
+const SUMMARY_MODEL = { effort: 'low', timeoutMs: 120_000 } as const;
+
 /** Все вести: каждая уходит приложению, которое в ней названо. */
 const NOTICES = [
   ...Object.values(ProjectNoticeEvents),
   ...Object.values(TaskNoticeEvents),
+  ...Object.values(CompanyDayNoticeEvents),
 ];
 
 /**
@@ -185,6 +206,18 @@ export class App {
           createReportsModule({
             ...deps,
             reportRepo: new ReportSqliteRepo(join(env.dataDir, 'reports.db')),
+            companyDayRepo: new CompanyDaySqliteRepo(
+              join(env.dataDir, 'reports.db'),
+            ),
+            daySummaryRepo: new DaySummarySqliteRepo(
+              join(env.dataDir, 'reports.db'),
+            ),
+            reportingMarkRepo: new ReportingMarkSqliteRepo(
+              join(env.dataDir, 'reports.db'),
+            ),
+            model: env.model
+              ? new OpenAiModel(env.model, SUMMARY_MODEL)
+              : NO_MODEL,
             // gen:repos:reports
           }),
       },
@@ -283,29 +316,33 @@ export class App {
   }
 
   /**
-   * Запускает задания по расписанию; возвращает остановку. Разбор и запись —
-   * в разных планировщиках: прогоны одного идут по очереди, и запись ждала бы
-   * модель. Замок каталога заданиям не нужен (D-PL-30). Остановка ждёт только
-   * запись: модель отвечает до минуты, а прерванный вызов повторит следующий
-   * запуск — кусок так и ждёт.
+   * Запускает задания по расписанию; возвращает остановку. Разбор, запись и
+   * итог дня — в разных планировщиках: прогоны одного идут по очереди, и
+   * запись ждала бы модель. Замок каталога заданиям не нужен (D-PL-30).
+   * Остановка ждёт только запись: модель отвечает до двух минут, а прерванный
+   * вызов повторит следующий запуск — кусок и место итога так и ждут.
    */
   startJobs(): () => Promise<void> {
-    const [parsing, recording] = [
+    const [parsing, recording, summing] = [
       this.scheduler(ArtifactsModuleDef),
       this.scheduler(LaborModuleDef),
+      this.scheduler(ReportsModuleDef),
     ];
     parsing.start();
     recording.start();
+    summing.start();
     return () => {
       void parsing.stop();
+      void summing.stop();
       return recording.stop();
     };
   }
 
-  /** Задания по одному разу, по порядку: разобрать, затем записать. */
+  /** Задания по одному разу, по порядку: разобрать, записать, подвести итог. */
   async runJobs() {
     const parse = ParseQuietSessionsJobDef;
     const record = RecordWorkJobDef;
+    const collect = CollectDaySummariesJobDef;
     return {
       [parse.name]: await this.api.runJob(
         ArtifactsModuleDef,
@@ -316,6 +353,11 @@ export class App {
         LaborModuleDef,
         record,
         Trace.forJob(record),
+      ),
+      [collect.name]: await this.api.runJob(
+        ReportsModuleDef,
+        collect,
+        Trace.forJob(collect),
       ),
     };
   }
@@ -352,10 +394,10 @@ export class App {
     if (!env.feedUrl) return undefined;
     return new SqliteStore({
       path: join(env.dataDir, 'outgoing.db'),
-      modules: [ProjectsModuleDef],
+      modules: [ProjectsModuleDef, ReportsModuleDef],
       clock,
       outgoing: {
-        modules: [ExternalProjectsModuleDef],
+        modules: [ExternalProjectsModuleDef, ExternalReportsModuleDef],
         routes: NOTICES.map((event) =>
           route(event, ({ payload: { app } }) => ({ app })),
         ),

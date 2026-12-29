@@ -65,7 +65,7 @@ gzip -c $PART | curl -sS -H "Authorization: Bearer $KEY" -H 'Content-Encoding: g
 
 ```bash
 export MODEL_URL=https://api.example.com/v1 MODEL_NAME=<имя> MODEL_KEY=<ключ>
-$P jobs   # {"parseQuietSessions":{"ok":true,"value":{"processed":2,"failed":0}},"recordWork":{…}}
+$P jobs   # {"parseQuietSessions":{"ok":true,"value":{"processed":2,"failed":0}},"recordWork":{…},"collectDaySummaries":{…}}
 $P call labor.listWork --input '{"projectId":"<projectId>"}'   # записи проекта, новые сверху
 ```
 

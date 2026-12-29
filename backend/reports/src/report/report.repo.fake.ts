@@ -16,8 +16,17 @@ export class ReportRepoFake
 
   findById = async (uuid: string) => this.restored(uuid);
 
+  findByIds = async (uuids: readonly string[]) =>
+    this.where(({ uuid }) => uuids.includes(uuid));
+
   findByPolis = async (polisId: string, from: string, to: string) =>
     this.within((row) => row.polisId === polisId, from, to);
+
+  findByPolises = async (
+    polisIds: readonly string[],
+    from: string,
+    to: string,
+  ) => this.within((row) => polisIds.includes(row.polisId), from, to);
 
   findByGoal = async (goalId: string, from: string, to: string) =>
     this.within((row) => row.goalId === goalId, from, to);

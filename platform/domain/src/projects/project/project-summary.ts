@@ -52,7 +52,7 @@ const ProgressVo = v.object({
 });
 
 /** Счёт прямых вложенных. */
-const GoalCountVo = v.object({
+export const GoalCountVo = v.object({
   accepted: F.int('Сколько принял человек'),
   done: F.int('Сколько выполнило приложение, без приёмки'),
   submitted: F.int('Сколько сдано и ждёт приёмки'),

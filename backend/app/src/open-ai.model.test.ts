@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { ok } from 'dmg-core';
-import { OpenAiModel } from './open-ai.model';
+import { OpenAiModel, type OpenAiModelOptions } from './open-ai.model';
 
 // Перенесено из chronicle, `src/infra/openai-llm.test.ts`; модель — сервер
 // теста на своей машине. Живой модели и ключа из среды здесь нет.
@@ -30,10 +30,10 @@ afterEach(() => server.stop(true));
 
 const said = (content: unknown) =>
   Response.json({ choices: [{ message: { content } }] });
-const model = (path = '/v1', timeoutMs?: number) =>
+const model = (path = '/v1', options?: OpenAiModelOptions) =>
   new OpenAiModel(
     { url: `http://127.0.0.1:${server.port}${path}`, name: 'm-1', key: KEY },
-    timeoutMs,
+    options,
   );
 /** Почему не вышло. */
 const reason = async (asking = model()) => {
@@ -67,6 +67,15 @@ describe('OpenAiModel', () => {
     expect(asked[0]).toEqual(asked[1] as never);
   });
 
+  it('О75: глубина названа — она в посылке, остальное то же; нет — поля нет', async () => {
+    answer = () => said('{}');
+    await model().askJson('указания', WORDS);
+    await model('/v1', { effort: 'low' }).askJson('указания', WORDS);
+    const [plain, low] = asked.map(({ body }) => body as object);
+    expect(plain).not.toHaveProperty('reasoning_effort');
+    expect(low).toEqual({ ...plain, reasoning_effort: 'low' });
+  });
+
   it('объект берётся и из ограждений, и из текста вокруг', async () => {
     answer = () => said('Вот:\n```json\n{"a": {"b": 1}}\n```\nГотово');
     const res = await model().askJson('указания', WORDS);
@@ -96,7 +105,7 @@ describe('OpenAiModel', () => {
   });
 
   it('нет соединения, нет ответа в срок, срок вышел посреди ответа', async () => {
-    const slow = model('/v1', 50);
+    const slow = model('/v1', { timeoutMs: 50 });
     answer = async () => {
       await Bun.sleep(300);
       return said('{}');

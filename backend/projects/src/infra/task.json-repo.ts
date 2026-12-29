@@ -61,6 +61,14 @@ export class TaskJsonRepo implements TaskRepo {
     return this.byDay((row) => row.polisId === polisId);
   }
 
+  async findByPolises(polisIds: ReadonlySet<string>): Promise<TaskAr[]> {
+    return this.byDay(({ polisId }) => polisIds.has(polisId));
+  }
+
+  async findByIds(uuids: ReadonlySet<string>): Promise<TaskAr[]> {
+    return this.byDay(({ uuid }) => uuids.has(uuid));
+  }
+
   async findByGoals(goalIds: ReadonlySet<string>): Promise<TaskAr[]> {
     return this.byDay(
       ({ goalId }) => goalId !== undefined && goalIds.has(goalId),

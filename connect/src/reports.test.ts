@@ -11,7 +11,11 @@ import { person } from 'open-users/connect';
 import { consumer } from './consumer.fixture';
 import { project } from './index';
 import { LiveService, TOLD } from './live-service.fixture';
-import type { ListReportsUcDef } from './reports';
+import type {
+  GetSummaryTimeUcDef,
+  ListDaySummariesUcDef,
+  ListReportsUcDef,
+} from './reports';
 
 // Отчётность глазами приложений: по сети и в памяти — одно и то же. Правила
 // записи, день и порядок держат тесты `backend/reports`.
@@ -247,6 +251,50 @@ describe.each([
     expectErr(await send(school, path, input, ANNA), 'INPUT_VALIDATION');
   });
 
+  it('О36, О37: час итога — у компании потока; назвала Анна — прочёл гость', async () => {
+    const { school } = await open();
+    const ask = async () => {
+      const input = { polisId: FLOW };
+      const res = await school.ask('reports', 'getSummaryTime', input);
+      return expectOk(res) as OutputOf<typeof GetSummaryTimeUcDef>;
+    };
+    const { company, ...before } = await ask();
+    expect(company.name).toBe('Школа');
+    expect(before).toEqual({ hour: 5, timeZone: 'Asia/Oral', next: at });
+    const time = { hour: 19, timeZone: 'Asia/Almaty' };
+    const set = (polisId: string, uuid: string) =>
+      send(school, 'reports.setSummaryTime', { polisId, ...time }, uuid);
+    expectErr(await set(company.polisId, VERA), 'ACCESS_DENIED');
+    expectErr(await set(FLOW, ANNA), 'COMPANY_DAY_NOT_COMPANY');
+    expect(expectOk(await set(company.polisId, ANNA))).toEqual({});
+    expect(await ask()).toEqual({
+      ...{ company, ...time, named: { by: anna, at }, next: at },
+    });
+    expectErr(await set(company.polisId, ANNA), 'COMPANY_DAY_TIME_SAME');
+  });
+
+  it('О84, О87: метку ставят школа без человека и Анна; действует ближайшая, прочёл гость', async () => {
+    const { school, alien } = await open();
+    const set = (app: App, input: object, uuid?: string) =>
+      send(app, 'reports.setReportingMark', input, uuid);
+    const get = async (input: object) =>
+      expectOk(await school.ask('reports', 'getReportingMark', input));
+    expect(await get({ goalId: GOAL })).toEqual({});
+    const flow = { polisId: FLOW, mark: 'auto' };
+    expectErr(await set(alien, flow), 'POLIS_OWNER_APP_OTHER');
+    expectErr(await set(school, flow, VERA), 'ACCESS_DENIED');
+    expect(expectOk(await set(school, flow))).toEqual({});
+    const outer = { active: { mark: 'auto', polis, app: SCHOOL, at } };
+    expect(await get({ goalId: GOAL })).toEqual(outer);
+    const own = { goalId: GOAL, mark: 'sensitive' };
+    expectOk(await set(school, own, ANNA));
+    expect(await get({ goalId: GOAL })).toEqual({
+      active: { mark: 'sensitive', polis, goal, by: anna, at },
+    });
+    expectOk(await set(school, { ...own, mark: null }, ANNA));
+    expect(await get({ goalId: GOAL })).toEqual(outer);
+  });
+
   it('неверный вход и незнакомая цель — отказ с кодом', async () => {
     const { school } = await open();
     const days = { from: day, to: today, timeZone: 'Asia/Oral' };
@@ -372,5 +420,51 @@ describe('отчётность: работа с агентом', () => {
     expect(await read(app, { polisId })).toEqual([known]);
     expect(await readPerson(app, VERA)).toEqual([known]);
     expect(await readPerson(app, ANNA)).toEqual([]);
+  });
+});
+
+describe('итог дня', () => {
+  const HOUR = 3_600_000;
+  /** Полдень 11 января по Asia/Oral; граница — в 5:00. */
+  const NOON = Date.UTC(2027, 0, 11, 7);
+  const days = { from: '2027-01-11', to: '2027-01-11' };
+  const list = async (app: App, place: object) =>
+    expectOk(
+      await send(app, 'reports.listDaySummaries', { ...days, ...place }),
+    ) as OutputOf<typeof ListDaySummariesUcDef>;
+
+  it('живой сервис: школа прислала — итог потока и компании, записи по id', async () => {
+    const { school } = await onService();
+    if (!service) throw new Error('сервиса нет');
+    service.setNow(NOON);
+    await service.collectDays();
+    const text = 'Группа разобрала макеты';
+    const told = { reportId: REPORT, polisId: FLOW, day: days.from, text };
+    await act(school, 'reports.recordAppReport', told);
+    service.setNow(NOON + 24 * HOUR);
+    await service.collectDays();
+
+    const { summaries, upTo } = await list(school, { polisId: FLOW });
+    expect(upTo).toBe(NOON + 17 * HOUR);
+    expect(summaries).toMatchObject([
+      { polis, day: days.from, words: { text }, made: 'app', missed: 0 },
+    ]);
+    const about = { summaryId: summaries[0]?.id };
+    const said = await act(school, 'reports.listSummaryEntries', about);
+    expect(said).toMatchObject({
+      entered: [{ kind: 'report', id: REPORT, words: { text } }],
+      missed: [],
+    });
+  });
+
+  it('в памяти: итогов не собирают — ответ пустой; отказы те же', async () => {
+    const { school } = await inMemory();
+    expect(await list(school, { goalId: GOAL })).toEqual({ summaries: [] });
+    const path = 'reports.listDaySummaries';
+    const alien = { ...days, polisId: testUuid('нет') };
+    expectErr(await send(school, path, alien), 'POLIS_NOT_FOUND');
+    const nothing = { summaryId: testUuid('нет') };
+    const res = await send(school, 'reports.listSummaryEntries', nothing);
+    expectErr(res, 'DAY_SUMMARY_NOT_FOUND');
   });
 });

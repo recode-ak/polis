@@ -14,7 +14,7 @@ export type RunnerName = 'cli' | 'service';
 export const MODEL_VARS = ['MODEL_URL', 'MODEL_NAME', 'MODEL_KEY'] as const;
 
 /** Что сказать, когда модели нет. */
-export const MODEL_OFF = `Разбор сессий выключен: не заданы ${MODEL_VARS.join(', ')}`;
+export const MODEL_OFF = `Разбор сессий и итог дня выключены: не заданы ${MODEL_VARS.join(', ')}`;
 
 /** Что сказать, когда шины нет. */
 export const FEED_OFF = 'События приложениям не уходят: не задан FEED_URL';

@@ -129,6 +129,47 @@ describe('App: перенос прошлой цели', () => {
     await checkRecords(new EventFile(dir().file('events.json')), ids);
   });
 
+  it('вложенная с уроками — начата прошлым днём: в чтениях, истории и на диске', async () => {
+    const outer = testUuid('student');
+    const about = { name: 'Ермек', result: 'Окончил', managerId: LEADER };
+    const top = { projectId: outer, polisId, ...about };
+    await act('projects.createProject', top, LEADER);
+    const [gone, live] = [testUuid('gone'), testUuid('live')];
+    const left = { outcome: 'stopped', day: '2026-06-01', reason: 'Ушёл' };
+    const one = { projectId: gone, name: 'Бот', closed: left };
+    expectOk(await importGoal({ goalId: outer, ...one }));
+    const [lesson] = goal().lessons;
+    const other = { ...lesson, key: 'e2:l1' };
+    const two = { projectId: live, name: 'Сайт', lessons: [other] };
+    expectOk(await importGoal({ goalId: outer, ...two }));
+
+    const nested = await read('projects.listNestedGoals', { goalId: outer });
+    expect(nested).toMatchObject([
+      { projectId: gone, state: 'stopped', step: 'started' },
+      { projectId: live, state: 'open', step: 'started' },
+    ]);
+    const began = { app: OWNER, at: NOW, happened: past('2026-05-04') };
+    expect(await history(gone)).toMatchObject([
+      { kind: 'created', no: 1, ...began },
+      { kind: 'goalStarted', no: 2, ...began },
+      { kind: 'stopped', no: 3, app: OWNER, happened: past('2026-06-01') },
+    ]);
+    await checkRecords(new EventFile(dir().file('events.json')), [gone, live]);
+
+    const twice = await send('projects.startGoal', { projectId: live }, LEADER);
+    expectErr(twice, 'PROJECT_GOAL_WRONG_STATE');
+    const sent = { projectId: live, ready: 'Сайт', where: 'сеть' };
+    await act('projects.submitGoal', sent, LEADER);
+    const yes = { projectId: live, words: 'Да', basis: 'own' };
+    await act('projects.acceptGoal', yes, LEADER);
+    const kinds = (await history(live)).map(
+      ({ kind }: { kind: string }) => kind,
+    );
+    expect(kinds).toEqual([
+      ...['created', 'goalStarted', 'goalSubmitted', 'completed'],
+    ]);
+  });
+
   it('открытая: следующий урок открывают как обычно, потом цель закрывают', async () => {
     expectOk(await importGoal());
     const next = {

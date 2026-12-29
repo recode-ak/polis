@@ -13,7 +13,7 @@ export const ListDoneWorkUcDef = UseCaseDef.define({
   name: 'listDoneWork',
   label: 'Сделанная работа',
   description:
-    'Записи работы, которая кончилась в промежутке, — по названным делам или одного человека, по всем делам: чья, когда кончилась и записана, стадия номером и что сделано словами модели. Скрытая автором — без слов, с hiddenAt. Работы без слов, которую не скрывали, здесь нет: о сделанном она не говорит. Часов нет. Порядок не обещан.',
+    'Записи работы, которая кончилась в промежутке, — по названным делам или одного человека, по всем делам, — или записи по id, тогда и без промежутка: чья, когда кончилась и записана, стадия номером и что сделано словами модели. Скрытая автором — без слов, с hiddenAt. Работы без слов, которую не скрывали, здесь нет: о сделанном она не говорит. Часов нет. Порядок не обещан.',
   type: 'query',
   aggregate: WorkArDef,
   callers: ['system'],
@@ -23,27 +23,43 @@ export const ListDoneWorkUcDef = UseCaseDef.define({
       projectIds: v.pipe(
         v.optional(v.array(projectId)),
         v.description(
-          'По каким делам работа; незнакомое — просто без записей; нет — назван personId',
+          'По каким делам работа; незнакомое — просто без записей; нет — названо другое',
         ),
       ),
       personId: v.pipe(
         v.optional(personId),
         v.description(
-          'Чья работа; незнакомый — просто без записей; нет — названы projectIds',
+          'Чья работа; незнакомый — просто без записей; нет — названо другое',
+        ),
+      ),
+      workIds: v.pipe(
+        v.optional(v.array(workId)),
+        v.description(
+          'Эти записи; незнакомой в ответе просто нет; нет — названо другое',
         ),
       ),
       from: v.pipe(
-        F.timestamp('начала промежутка'),
-        v.description('С какого мига кончилась, включительно'),
+        v.optional(F.timestamp('начала промежутка')),
+        v.description(
+          'С какого мига кончилась, включительно; нужно без workIds',
+        ),
       ),
       to: v.pipe(
-        F.timestamp('конца промежутка'),
-        v.description('До какого мига кончилась, не включая его'),
+        v.optional(F.timestamp('конца промежутка')),
+        v.description(
+          'До какого мига кончилась, не включая его; нужно без workIds',
+        ),
       ),
     }),
     v.check(
-      ({ projectIds, personId }) => !projectIds !== !personId,
-      'Нужно одно из двух: projectIds или personId',
+      ({ projectIds, personId, workIds }) =>
+        [projectIds, personId, workIds].filter(Boolean).length === 1,
+      'Нужно одно из трёх: projectIds, personId или workIds',
+    ),
+    v.check(
+      ({ workIds, from, to }) =>
+        workIds !== undefined || (from !== undefined && to !== undefined),
+      'Нужны from и to: без них — только workIds',
     ),
   ),
   output: v.array(

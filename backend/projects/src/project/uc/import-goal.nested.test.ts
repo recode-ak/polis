@@ -73,28 +73,35 @@ const IMPORTED = { projectId: PROJECT, imported: true };
 describe('В22: importGoal во внешнюю', () => {
   describe.each(Object.entries(outcomes))('%s', (_, acts) => {
     it.each([
-      ['выполненная', done, 'completed'],
-      ['остановленная', left, 'stopped'],
-    ] as const)('%s ложится, и в закрытом полисе', async (_, how, state) => {
-      const outer = seedOuter(...acts).snapshot();
-      stand.shut.add(POLIS);
-      expect(expectOk(await act({ goalId: OUTER, ...how }))).toEqual(IMPORTED);
-      const { closed } = how;
-      expect(rowOf(PROJECT)).toMatchObject({
-        ...{ state, nested: { goalId: OUTER, order: 1, step: 'next' } },
-        ...{ happened: past(goal.day) },
-        closed: { app: SCHOOL, happened: past(closed.day) },
-      });
-      expect(rowOf(OUTER)).toEqual(outer);
-      expect(stand.tasks.saved.map(({ goalId }) => goalId)).toEqual([
-        ...[PROJECT, PROJECT],
-      ]);
-      expect(stand.told()).toEqual([]);
-      const created = stand.past.find(({ name }) => name.endsWith('.created'));
-      expect(created?.payload).toMatchObject({
-        goal: { projectId: OUTER, name: 'Студент' },
-      });
-    });
+      ['выполненная', done, 'completed', 'next'],
+      ['остановленная', left, 'stopped', 'started'],
+    ] as const)(
+      '%s ложится, и в закрытом полисе',
+      async (_, how, state, step) => {
+        const outer = seedOuter(...acts).snapshot();
+        stand.shut.add(POLIS);
+        expect(expectOk(await act({ goalId: OUTER, ...how }))).toEqual(
+          IMPORTED,
+        );
+        const { closed } = how;
+        expect(rowOf(PROJECT)).toMatchObject({
+          ...{ state, nested: { goalId: OUTER, order: 1, step } },
+          ...{ happened: past(goal.day) },
+          closed: { app: SCHOOL, happened: past(closed.day) },
+        });
+        expect(rowOf(OUTER)).toEqual(outer);
+        expect(stand.tasks.saved.map(({ goalId }) => goalId)).toEqual([
+          ...[PROJECT, PROJECT],
+        ]);
+        expect(stand.told()).toEqual([]);
+        const created = stand.past.find(({ name }) =>
+          name.endsWith('.created'),
+        );
+        expect(created?.payload).toMatchObject({
+          goal: { projectId: OUTER, name: 'Студент' },
+        });
+      },
+    );
   });
 
   it('открытая — в открытую; в закрытую — PROJECT_CLOSED с исходом', async () => {
@@ -175,6 +182,76 @@ describe('В22: importGoal во внешнюю', () => {
     expectOk(await act({ goalId: OUTER, ...done }));
     const again = { projectId: testUuid('второй'), goalId: OUTER, ...done };
     expectErr(await act({ ...again, lessons: [] }), 'PROJECT_NAME_TAKEN');
+  });
+});
+
+describe('ход перенесённой вложенной', () => {
+  const recordsOf = () =>
+    stand.past
+      .filter(({ name }) => name.startsWith('projects.project.'))
+      .map(({ name, payload }) => ({ kind: name.split('.').at(-1), payload }));
+  const began = { app: SCHOOL, happened: past(goal.day) };
+
+  it('уроки были — начата днём самой цели, до закрытия', async () => {
+    seedOuter();
+    expectOk(await act({ goalId: OUTER, ...left }));
+    expect(stand.repo.restoredOrThrow(PROJECT).step).toBe('started');
+    expect(recordsOf()).toMatchObject([
+      { kind: 'created', payload: { no: 1, ...began } },
+      { kind: 'goalStarted', payload: { no: 2, ...began } },
+      {
+        kind: 'stopped',
+        payload: { no: 3, app: SCHOOL, happened: past(left.closed.day) },
+      },
+    ]);
+    expect(stand.told()).toEqual([]);
+  });
+
+  it('открытая — в работе: второй раз не начать, сдать, принять и выполнить можно', async () => {
+    seedOuter();
+    expectOk(await act({ goalId: OUTER }));
+    expect(stand.told()).toEqual([]);
+    const one = stand.repo.restoredOrThrow(PROJECT);
+    expect(one.step).toBe('started');
+    const again = expectErr(
+      one.startGoal(VERA, T0),
+      'PROJECT_GOAL_WRONG_STATE',
+    );
+    expect(again.payload).toEqual({ step: 'started' });
+    expectOk(one.submitGoal({ ready: 'Сайт', where: 'сеть' }, VERA, T0));
+    expectOk(one.acceptGoal({ words: 'Да', basis: 'own' }, {}, LEADER, T0));
+    expect(one.step).toBe('accepted');
+    expectOk(
+      await send('completeProject', { projectId: PROJECT, words: 'Сдан' }),
+    );
+    expect(stand.repo.restoredOrThrow(PROJECT).step).toBe('done');
+  });
+
+  it('уроков нет — впереди; выполненная — done; у верхней хода нет', async () => {
+    const ways: readonly (readonly [Partial<Input>, ProjectAr['step']])[] = [
+      [{ goalId: OUTER, lessons: [] }, 'next'],
+      [{ goalId: OUTER, lessons: [], ...left }, 'next'],
+      [{ goalId: OUTER, ...done }, 'done'],
+      [{}, undefined],
+      [left, undefined],
+    ];
+    for (const [more, step] of ways) {
+      stand = new AppTaskUcStand();
+      seedOuter();
+      expectOk(await act(more));
+      expect(stand.repo.restoredOrThrow(PROJECT).step).toBe(step);
+      expect(recordsOf().map(({ kind }) => kind)).not.toContain('goalStarted');
+    }
+  });
+
+  it('оборвали после уроков — повтор заводит начатой', async () => {
+    seedOuter();
+    spyOn(stand.repo, 'save').mockRejectedValueOnce(new Error('сбой'));
+    expectErr(await act({ goalId: OUTER, ...left }), 'SERVER_INTERNAL');
+    await stand.events.put(stand.ctx.published);
+    expect(expectOk(await act({ goalId: OUTER, ...left }))).toEqual(IMPORTED);
+    expect(stand.tasks.saved).toHaveLength(2);
+    expect(stand.repo.restoredOrThrow(PROJECT).step).toBe('started');
   });
 });
 

@@ -30,12 +30,27 @@ export class ReportSqliteRepo
     super(ReportArDef, filePath, SCHEMA, ReportAr.restore);
   }
 
+  async findByIds(uuids: readonly string[]): Promise<ReportAr[]> {
+    const among = 'uuid IN (SELECT value FROM json_each(?))';
+    return this.found(`WHERE ${among}`, JSON.stringify(uuids));
+  }
+
   async findByPolis(
     polisId: string,
     from: string,
     to: string,
   ): Promise<ReportAr[]> {
     return this.found(`WHERE polis = ? AND ${DAYS}`, polisId, from, to);
+  }
+
+  async findByPolises(
+    polisIds: readonly string[],
+    from: string,
+    to: string,
+  ): Promise<ReportAr[]> {
+    const among = 'polis IN (SELECT value FROM json_each(?))';
+    const ids = JSON.stringify(polisIds);
+    return this.found(`WHERE ${among} AND ${DAYS}`, ids, from, to);
   }
 
   async findByGoal(

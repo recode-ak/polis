@@ -53,6 +53,12 @@ export class WorkSqliteRepo
     return this.found(where, personId, ...bounds(period));
   }
 
+  async findByIds(uuids: readonly string[], period: Period): Promise<WorkAr[]> {
+    const where =
+      'WHERE uuid IN (SELECT value FROM json_each(?)) AND ended_at >= ? AND ended_at < ?';
+    return this.found(where, JSON.stringify(uuids), ...bounds(period));
+  }
+
   async findTouching(projectId: string, period: Period): Promise<WorkAr[]> {
     const where = `WHERE project = ? AND ${TOUCHES} ORDER BY ended_at DESC`;
     return this.found(where, projectId, ...bounds(period));

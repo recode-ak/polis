@@ -139,6 +139,25 @@ new RepoContract<TaskAr, StateOf<typeof TaskArDef>, TaskRepo>({
       expect: [U2, U1],
     },
     {
+      name: 'findByPolises: задачи этих полисов, и закрытые, давние первыми',
+      rows: [
+        create(U1, T0 + 1),
+        done(U2),
+        create(U3, T0 + 2, OLEG, { polisId: OTHER }),
+        create(U4, T0, OLEG, { polisId: testUuid('third') }),
+      ].map((task) => task.snapshot()),
+      ask: (repo) => repo.findByPolises(new Set([POLIS, OTHER])),
+      expect: [U2, U1, U3],
+    },
+    {
+      name: 'findByIds: эти задачи, и закрытые, давние первыми',
+      rows: [create(U1, T0 + 1), done(U2), create(U3)].map((task) =>
+        task.snapshot(),
+      ),
+      ask: (repo) => repo.findByIds(new Set([U1, U2, U4])),
+      expect: [U2, U1],
+    },
+    {
       name: 'findOpenByPerson: и задачи приложений, где он назван',
       rows: [ofApp(U1, T0 + 1), create(U2), closed(U3)].map((task) =>
         task.snapshot(),

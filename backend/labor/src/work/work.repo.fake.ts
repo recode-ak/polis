@@ -37,6 +37,14 @@ export class WorkRepoFake
       ({ endedAt }) => endedAt >= from && endedAt < to,
     );
 
+  findByIds = async (
+    uuids: readonly string[],
+    { from = Number.NEGATIVE_INFINITY, to = Number.POSITIVE_INFINITY }: Period,
+  ) =>
+    this.where((row) => uuids.includes(row.uuid)).filter(
+      ({ endedAt }) => endedAt >= from && endedAt < to,
+    );
+
   findTouching = async (projectId: string, period: Period) =>
     (await this.findByProject(projectId, {})).filter((work) =>
       touches(work, period),
