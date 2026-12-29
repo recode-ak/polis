@@ -19,6 +19,7 @@ import {
   lastDayBy,
   lastDayOf,
   type WeekDays,
+  type WeekRule,
   type WeekTime,
   weekOf,
 } from './week-days';
@@ -66,8 +67,7 @@ function nextOf(state: Draft, now: Timestamp, day: SummaryTime): GatheredWeek {
 }
 
 /** Час недели прошёл — она начата; те, что старше неё, пропущены. */
-function start(draft: Draft, at: Timestamp, day: SummaryTime): void {
-  const week = nextOf(draft, at, day);
+function start(draft: Draft, at: Timestamp, week: GatheredWeek): void {
   if (draft.started || week.gatherAt > at) return;
   draft.upTo = daysAfter(week.from, -1);
   draft.started = { ...week, at };
@@ -126,7 +126,8 @@ export class CompanyWeekAr extends Aggregate<typeof CompanyWeekArDef> {
    * Назвать день и час; без `time` — вернуть обычные. Прошедшие недели на
    * месте: неделю, чей час настал, начинаем здесь же, по прежнему расписанию,
    * а новое действует со следующего дня. Правило, по которому ещё ничего не
-   * начато, уходит, будто его не называли.
+   * начато, уходит, будто его не называли, — если час его недели не настал уже
+   * после того, как его назвали.
    */
   setTime(
     time: WeekTime | undefined,
@@ -139,10 +140,12 @@ export class CompanyWeekAr extends Aggregate<typeof CompanyWeekArDef> {
       if (named?.weekday === time?.weekday && named?.hour === time?.hour) {
         return CompanyWeekErrors.TIME_SAME.err();
       }
-      const worked = draft.rules.filter(
-        ({ since }) => since <= settledTo(draft),
-      );
-      if (worked.length === draft.rules.length) start(draft, at, day);
+      const isWorked = ({ since }: WeekRule) => since <= settledTo(draft);
+      const due = nextOf(draft, at, day);
+      if (draft.rules.every(isWorked) || (named && due.gatherAt > named.at)) {
+        start(draft, at, due);
+      }
+      const worked = draft.rules.filter(isWorked);
       const last = lastDayOf(time, day.hour);
       const since = daysAfter(settledTo(draft), 1);
       const isSame = last === lastDayBy(worked);
@@ -150,6 +153,10 @@ export class CompanyWeekAr extends Aggregate<typeof CompanyWeekArDef> {
       if (time) {
         draft.named = { weekday: time.weekday, hour: time.hour, by, at };
       } else delete draft.named;
+      // Час прошёл сразу у нескольких новых недель — простоя не было, начинаем
+      // с первой: задание взяло бы последнюю, и дни первой пропали бы.
+      const first = gathered(weekOf(since, draft.rules), draft, day);
+      if (nextOf(draft, at, day).from > first.from) start(draft, at, first);
       return ok();
     });
   }
@@ -157,7 +164,7 @@ export class CompanyWeekAr extends Aggregate<typeof CompanyWeekArDef> {
   /** Час недели настал — начать её; рано или уже начата — остаётся как было. */
   begin(at: Timestamp, day: SummaryTime): Result<void, never> {
     return this.change(at, (draft) => {
-      start(draft, at, day);
+      start(draft, at, nextOf(draft, at, day));
       return ok();
     });
   }

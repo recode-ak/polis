@@ -138,6 +138,62 @@ describe('смена расписания', () => {
     expect(week.next(now, day)).toEqual(span('18', '21', '22T09:00'));
   });
 
+  it('О115: час названного прошёл, прогона не было: сменили — прошедшая начата по нему', () => {
+    const week = create();
+    expectOk(week.setTime(FRIDAY_9, ANNA, WEDNESDAY, day));
+    const now = at('2027-01-15T09:05');
+    expectOk(week.setTime({ weekday: 5, hour: 18 }, ANNA, now, day));
+    expect(week.isStarted).toBe(true);
+    expect(week.next(now, day)).toEqual(span('11', '14', '15T09:00'));
+    expectOk(week.finish(now));
+    expect(week.next(now, day)).toEqual(span('15', '21', '22T18:00'));
+  });
+
+  it('О115: час настал в миг, когда назвали, — это ещё не обещание: последнее переложит', () => {
+    const week = create();
+    const now = at('2027-01-15T09:00');
+    expectOk(week.setTime(FRIDAY_9, ANNA, now, day));
+    expectOk(week.setTime({ weekday: 6, hour: 9 }, ANNA, now, day));
+    expect(week.isStarted).toBe(false);
+    expect(week.next(now, day)).toEqual(span('11', '15', '16T09:00'));
+  });
+
+  it.each([
+    ['сменили один час', { weekday: 1, hour: 8 }, '18T08:00'],
+    ['вернули обычное', undefined, '18T09:00'],
+  ])(
+    'О115: %s, он прошёл, сменили ещё раз — прошедшая начата',
+    (_, time, hour) => {
+      const week = create();
+      expectOk(week.setTime(FRIDAY_9, ANNA, WEDNESDAY, day));
+      expectOk(week.setTime(time, ANNA, WEDNESDAY, day));
+      expect(week.snapshot().rules).toEqual([]);
+      expectOk(week.setTime(FRIDAY_9, ANNA, MONDAY + 60_000, day));
+      expect(week.isStarted).toBe(true);
+      expect(week.next(MONDAY, day)).toEqual(span('11', '17', hour));
+    },
+  );
+
+  it('О115: новое расписание прошло сразу у двух недель — начата первая, день не пропал', () => {
+    const late = { ...day, hour: 10 };
+    const week = create(WEDNESDAY, late);
+    expectOk(week.setTime({ weekday: 1, hour: 9 }, ANNA, WEDNESDAY, late));
+    for (const monday of ['2027-01-18T10:00', '2027-01-25T10:00']) {
+      expectOk(week.begin(at(monday), late));
+      expectOk(week.finish(at(monday)));
+    }
+    expect(week.upTo).toBe('2027-01-23');
+    // Час дня сменили на 5:00; через неделю и час недели — тоже.
+    const now = at('2027-02-01T06:00');
+    expectOk(week.setTime({ weekday: 1, hour: 5 }, ANNA, now, day));
+    const first = { from: '2027-01-24', to: '2027-01-24' };
+    expect(week.isStarted).toBe(true);
+    expect(week.next(now, day)).toMatchObject(first);
+    expectOk(week.finish(now));
+    const second = { from: '2027-01-25', to: '2027-01-31' };
+    expect(week.next(now, day)).toMatchObject(second);
+  });
+
   it('О148: сменили, пока собирали, и ещё раз — собираемая прежняя', () => {
     const week = create();
     expectOk(week.begin(MONDAY, day));

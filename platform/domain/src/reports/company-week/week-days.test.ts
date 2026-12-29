@@ -48,22 +48,6 @@ describe('weekOf', () => {
       ...{ from: '2027-01-15', to: '2027-01-21' },
     });
   });
-
-  it('новое правило началось посреди недели прежнего — она кончается днём раньше', () => {
-    const rules = [{ since: '2027-01-13', last: SUNDAY }];
-    expect(weekOf('2027-01-12', rules)).toEqual({
-      ...{ from: '2027-01-11', to: '2027-01-12' },
-    });
-    expect(weekOf('2027-01-13', rules)).toEqual({
-      ...{ from: '2027-01-13', to: '2027-01-17' },
-    });
-  });
-
-  it('новое правило началось с последнего дня прежней недели — он уже в новой', () => {
-    const rules = [{ since: '2027-01-17', last: SUNDAY }];
-    expect(weekOf('2027-01-16', rules).to).toBe('2027-01-16');
-    expect(weekOf('2027-01-17', rules).from).toBe('2027-01-17');
-  });
 });
 
 describe('gatherAt', () => {

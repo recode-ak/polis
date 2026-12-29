@@ -12,6 +12,9 @@ const DAYS = Array.from({ length: 900 }, (_, days) =>
   FIRST.add({ days }).toString(),
 );
 
+const dayAfter = (day: string) =>
+  Temporal.PlainDate.from(day).add({ days: 1 }).toString();
+
 /** Тот же ряд чисел при том же зерне: упавший случай повторится. */
 function randomOf(seed: number) {
   let state = seed;
@@ -76,5 +79,49 @@ it.each([1, 2, 3, 4, 5, 6, 7, 8])(
       settled = weeks.filter(({ to }) => to <= started);
     }
     expect(gathered).toBeGreaterThan(5);
+  },
+);
+
+it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+  'О118, зерно %i: задание ходит каждый час — недели собраны встык, обещанная не переложена',
+  (seed) => {
+    const random = randomOf(seed);
+    let now = Date.UTC(2027, 0, 13, 7);
+    let day = { hour: random(24), timeZone: 'Asia/Oral' };
+    const week = expectOk(CompanyWeekAr.create(COMPANY, now, day));
+    let last = week.upTo;
+    let gathered = 0;
+    for (let hour = 0; hour < 180 * 24; hour++) {
+      // Называют между прогонами: час недели бывает уже прошёл.
+      now += HOUR / 2;
+      if (random(40) === 0) {
+        const { named } = week;
+        const due = week.next(now, day);
+        const time = { weekday: 1 + random(7), hour: random(24) };
+        const isSet = week.setTime(
+          random(5) ? time : undefined,
+          ANNA,
+          now,
+          day,
+        );
+        const isPromised = named && named.at < due.gatherAt;
+        if (isSet.ok && isPromised && due.gatherAt <= now) {
+          expect(week.next(now, day)).toEqual(due);
+        }
+      }
+      if (random(100) === 0) {
+        day = { hour: random(24), timeZone: 'Asia/Oral' };
+      }
+      now += HOUR / 2;
+      expectOk(week.begin(now, day));
+      // Модель молчит — та же неделя в следующий час.
+      if (!week.isStarted || random(4) === 0) continue;
+      const { from, to } = week.next(now, day);
+      expect({ seed, from }).toEqual({ seed, from: dayAfter(last) });
+      expectOk(week.finish(now));
+      last = to;
+      gathered++;
+    }
+    expect(gathered).toBeGreaterThan(20);
   },
 );

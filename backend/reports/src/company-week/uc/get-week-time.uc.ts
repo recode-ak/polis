@@ -11,7 +11,7 @@ import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
 import { PeopleAnswer, type PeopleNames } from '@polis/kernel';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import { type ParsedInputOf, type Trace, UseCaseFromDef } from 'dmg-core/app';
-import { lineUp, type Polis } from '../../day-summary/day-places';
+import { companyOf, type Polis } from '../../day-summary/day-places';
 import type { ReportsDeps } from '../../reports.module';
 
 type Input = ParsedInputOf<typeof GetWeekTimeUcDef>;
@@ -47,8 +47,7 @@ export class GetWeekTimeUc extends UseCaseFromDef<
   ) {
     const polises = await this.call(ListPolisesUcDef, {}, caller, trace);
     if (!polises.ok) return polises;
-    const line = lineUp(polisId, polises.value);
-    const company = line.find(({ kind }) => kind === 'company');
+    const company = companyOf(polisId, polises.value);
     if (!company) return PolisErrors.NOT_FOUND.err({ polisId });
     const { companyDayRepo, companyWeekRepo } = this.resolve;
     const day =

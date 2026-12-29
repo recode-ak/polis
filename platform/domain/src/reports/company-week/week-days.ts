@@ -35,19 +35,16 @@ export function lastDayOf(time: WeekTime | undefined, hour: number): number {
 }
 
 /**
- * Неделя дня: до ближайшего последнего, обрезанная началом своего правила и
- * началом следующего. Каждый день — ровно в одной (И57).
+ * Неделя дня: до ближайшего последнего, обрезанная началом своего правила.
+ * Новое правило начинается сразу за концом недели прежнего, поэтому каждый
+ * день — ровно в одной (И57).
  */
 export function weekOf(day: string, rules: readonly WeekRule[]): WeekDays {
-  const at = rules.findLastIndex(({ since }) => since <= day);
-  const [rule, next] = [rules[at], rules[at + 1]];
+  const rule = rules.findLast(({ since }) => since <= day);
   const last = rule?.last ?? SUNDAY;
   const to = daysAfter(day, (last - weekdayOf(day) + 7) % 7);
   const from = daysAfter(to, -6);
-  return {
-    from: rule && rule.since > from ? rule.since : from,
-    to: next && next.since <= to ? daysAfter(next.since, -1) : to,
-  };
+  return { from: rule && rule.since > from ? rule.since : from, to };
 }
 
 /**

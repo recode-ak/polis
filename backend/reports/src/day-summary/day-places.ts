@@ -28,6 +28,10 @@ export function lineUp(polisId: string, all: readonly Polis[]): Polis[] {
   return [polis, ...(polis.parentId ? lineUp(polis.parentId, all) : [])];
 }
 
+/** Ближайшая компания вверх, считая сам полис; полиса нет — её тоже. */
+export const companyOf = (polisId: string, all: readonly Polis[]) =>
+  lineUp(polisId, all).find(({ kind }) => kind === 'company');
+
 const kindOf = (kind: string): Place['kind'] =>
   kind === 'company' || kind === 'project' ? kind : 'department';
 
