@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import { ListDealsUcDef } from '@polis/domain/projects/contract';
 import { CoreErrors, err } from 'dmg-core';
-import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
+import { expectOk, testUuid } from 'dmg-core/testing';
 import {
   COMPANY,
   DAWN,
@@ -511,7 +511,7 @@ describe('неделя и сбои', () => {
       if (++calls > 4) throw new Error('процесс убит');
       return answerWeek(name);
     };
-    expectErr(await stand.run(GATHER), 'SERVER_INTERNAL');
+    expect((await run(GATHER)).failed).toBe(1);
     expect(stand.weekRepo.saved).toHaveLength(4);
     stand.askedWeeks.length = 0;
     stand.answerWeek = answerWeek;
@@ -544,13 +544,70 @@ describe('неделя и сбои', () => {
     expect(stand.weeksOf(PAY)[0]?.days).toHaveLength(3);
   });
 
-  it('«Проекты» молчат — прогон не удался, неделя не потеряна', async () => {
+  it('«Проекты» молчат — в отчёте прогона сбой, неделя не потеряна', async () => {
     twoDays(PAY);
     await days();
     const down = () => CoreErrors.SERVICE_UNAVAILABLE.err({ service: 'x' });
     stand.projects.answer(ListDealsUcDef, down);
-    expectErr(await stand.run(GATHER), 'SERVER_INTERNAL');
+    expect((await run(GATHER)).failed).toBeGreaterThan(0);
     expect(stand.weeksUpTo()).toBe('2027-01-10');
+  });
+
+  /** Запись в компании-соседке: её итог дня и есть предмет проверки. */
+  const nextDoor = () => {
+    const lesson = testUuid('lesson');
+    changePolis(NESTED, { ownerApp: 'school' });
+    stand.deals.push({
+      ...{ projectId: lesson, name: 'Урок', polisId: NESTED },
+    });
+    stand.work('урок', lesson, DAWN + 6 * DAY + HOUR);
+    return () => [
+      stand.upTo(NESTED),
+      stand.notices().length,
+      stand.weeksOf(lesson).length,
+    ];
+  };
+  const logged = () => JSON.stringify(stand.ctx.logs);
+  const SAID = 'слова человека';
+
+  it('не прочлась неделя одной компании — дни у всех собраны, весть ушла, соседняя неделя сложена', async () => {
+    twoDays(PAY);
+    stand.work('под конец', PAY, DAWN + 6 * DAY + HOUR);
+    const near = nextDoor();
+    await days(1, 6);
+    const { findById } = stand.companyWeekRepo;
+    stand.companyWeekRepo.findById = async (id) => {
+      if (id === COMPANY) throw new TypeError(SAID);
+      return findById.call(stand.companyWeekRepo, id);
+    };
+    const before = stand.notices().length;
+    expect((await run(GATHER)).failed).toBeGreaterThan(0);
+    expect(near()).toEqual([END, before + 2, 1]);
+    expect(stand.upTo()).toBe(END);
+    expect(logged()).toContain('TypeError');
+    expect(logged()).not.toContain(SAID);
+    stand.companyWeekRepo.findById = findById;
+    await run(GATHER + HOUR);
+    expect(stand.weeksOf(PAY)).toHaveLength(1);
+  });
+
+  it('не прочлась присланная неделя первой компании — у соседней дни собраны и весть ушла', async () => {
+    twoDays(PAY);
+    const near = nextDoor();
+    await days(1, 6);
+    const { findByPolises } = stand.sentRepo;
+    stand.sentRepo.findByPolises = async (ids, from, to) => {
+      if (ids.includes(SITE)) throw new TypeError(SAID);
+      return findByPolises.call(stand.sentRepo, ids, from, to);
+    };
+    const before = stand.notices().length;
+    expect((await run(GATHER)).failed).toBe(1);
+    expect(near()).toEqual([END, before + 1, 1]);
+    expect([stand.upTo(), stand.weeksUpTo()]).toEqual([END, '2027-01-10']);
+    expect(logged()).not.toContain(SAID);
+    stand.sentRepo.findByPolises = findByPolises;
+    await run(GATHER + HOUR);
+    expect([stand.weeksOf(PAY).length, stand.weeksUpTo()]).toEqual([1, SUNDAY]);
   });
 });
 

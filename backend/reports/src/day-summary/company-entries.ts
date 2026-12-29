@@ -48,5 +48,6 @@ export async function companyEntries(
 /** Сосед отказал — прогону дальше идти не с чем. */
 export function read<T>(what: string, res: Result<T, DomainError>): T {
   if (res.ok) return res.value;
-  throw new Error(`${what} не прочесть: ${res.error.code}`);
+  const { code } = res.error;
+  throw new Error(`${what} не прочесть: ${code}`, { cause: code });
 }

@@ -15,7 +15,7 @@ import {
   SummaryDay,
   type SummaryWindow,
 } from '@polis/domain/reports';
-import { ok } from 'dmg-core';
+import { ok, type Timestamp } from 'dmg-core';
 import {
   type CallsOf,
   JobFromDef,
@@ -25,7 +25,7 @@ import {
 import { knownWeek } from '../../company-week/known-week';
 import type { ReportsDeps } from '../../reports.module';
 import { endingWeek } from '../../week-summary/ending-week';
-import { WeekGathering } from '../../week-summary/week-gathering';
+import { causeOf, WeekGathering } from '../../week-summary/week-gathering';
 import { companyEntries, type Polises, read } from '../company-entries';
 import type { Ask } from '../day-entries';
 import { lineUp, type Polis, polisesOf, recordsOf } from '../day-places';
@@ -70,22 +70,25 @@ export class CollectDaySummariesJob extends JobFromDef<
     const weeks = this.weeks(job, ask);
     const reports = [
       await this.begin(job, companies),
-      await weeks.begin(companies),
+      ...(await weeks.begin(companies)),
     ];
-    for (const company of companies) {
+    const about = companies.map((company): Polises => {
       const [, ...above] = lineUp(company.polisId, polises);
-      const about = { inside: polisesOf(company, polises), above };
-      reports.push(...(await this.collect(job, ask, about)));
-      // Неделю складывают из итогов дней — после них.
-      reports.push(...(await weeks.collect(about)));
+      return { inside: polisesOf(company, polises), above };
+    });
+    for (const one of about) {
+      reports.push(...(await this.collect(job, ask, one)));
     }
+    // Неделю складывают из итогов дней — после них, и у всех компаний: дни
+    // чужих недель не ждут.
+    for (const one of about) reports.push(...(await weeks.collect(one)));
     return wrote(reports);
   }
 
   private weeks(job: JobRun, ask: Ask<Called>): WeekGathering {
     return new WeekGathering({
       ...{ deps: this.resolve, job, ask, now: () => this.now() },
-      warn: (message) => this.resolve.app.logger.warn(this.def.name, message),
+      warn: (message) => this.warn(message),
     });
   }
 
@@ -160,15 +163,31 @@ export class CollectDaySummariesJob extends JobFromDef<
       if (!day?.isStarted || day.window(at).to !== window.to) return ok();
       const own = await daySummaryRepo.findById(summaryId({ polisId }, window));
       const summary = own?.details();
-      const weeks = await knownWeek(this.resolve, id, at);
-      if (!weeks.ok) return weeks;
-      const week = summary && endingWeek(weeks.value, summary.day, at);
+      const week = summary && (await this.ending(id, summary.day, at));
       day.finish(at, ownerApp, summary && { ...summary, week });
       const next = day.window(at);
       if (next.to <= at) day.begin(next, at);
       uow.register(day, companyDayRepo);
       return ok();
     });
+  }
+
+  /** Неделя, которую кончает этот день; не прочлась — день её не ждёт. */
+  private async ending(companyId: string, day: string, at: Timestamp) {
+    try {
+      const weeks = read(
+        'Неделю',
+        await knownWeek(this.resolve, companyId, at),
+      );
+      return endingWeek(weeks, day, at);
+    } catch (error) {
+      this.warn(`Весть компании ${companyId} без недели: ${causeOf(error)}`);
+      return undefined;
+    }
+  }
+
+  private warn(message: string): void {
+    this.resolve.app.logger.warn(this.def.name, message);
   }
 
   /** Итоги одного промежутка снизу вверх; записанное не составляют заново. */
@@ -232,12 +251,11 @@ export class CollectDaySummariesJob extends JobFromDef<
     { place, question, read, listed }: Question,
     { giveUp }: Collecting,
   ): Promise<Composed | undefined> {
-    const { model, app } = this.resolve;
+    const { model } = this.resolve;
     const said = read(await model.askJson(SUMMARY_INSTRUCTIONS, question));
     if (said.ok) return { place, summary: said.value };
     const instead = giveUp ? 'вместо него перечень' : 'спросим позже';
-    app.logger.warn(
-      this.def.name,
+    this.warn(
       `Итог ${placeIdOf(place)} не пересказан, ${instead}: ${said.error}`,
     );
     return giveUp ? { place, summary: listed } : undefined;

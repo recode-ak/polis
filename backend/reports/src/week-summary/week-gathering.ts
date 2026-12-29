@@ -49,6 +49,15 @@ type Gathering = {
 
 const { atOnce: AT_ONCE } = SUMMARY_LIMITS;
 const isQuestion = (draft: WeekDraft): draft is Question => 'question' in draft;
+/** Что сломалось и где, без текста ошибки. */
+export const causeOf = (error: unknown): string => {
+  if (!(error instanceof Error)) return 'не ошибка';
+  const { name, cause, stack = '' } = error;
+  const at = stack.match(/^\s*at .+$/m)?.[0].trim() ?? '';
+  return [name, typeof cause === 'string' ? cause : '', at]
+    .filter(Boolean)
+    .join(' ');
+};
 const unique = <T extends { readonly uuid: string }>(all: readonly T[]) => [
   ...new Map(all.map((one) => [one.uuid, one])).values(),
 ];
@@ -68,26 +77,54 @@ export class WeekGathering {
    * Начать недели, чей час прошёл, у всех компаний сразу; впервые — запомнить,
    * с какой начинать. Прочих не пишет: пустой прогон следа не оставляет.
    */
-  async begin(companies: readonly Polis[]): Promise<JobReport> {
+  async begin(companies: readonly Polis[]): Promise<JobReport[]> {
     const { deps, job, now } = this.run;
     const due: CompanyWeekAr[] = [];
-    for (const { polisId } of companies) {
+    const start = async ({ polisId }: Polis) => {
       const at = now();
       const { week, day } = await this.weeksOf(polisId, at);
       const isNew = !(await deps.companyWeekRepo.findById(polisId));
       const isDue = !week.isStarted && week.next(at, day).gatherAt <= at;
-      if (!isNew && !isDue) continue;
+      if (!isNew && !isDue) return [];
       week.begin(at, day);
       due.push(week);
+      return [];
+    };
+    const failed: JobReport[] = [];
+    for (const company of companies) {
+      failed.push(...(await this.apart(company, () => start(company))));
     }
-    return job.forEach(due, async (week, uow) => {
+    const begun = await job.forEach(due, async (week, uow) => {
       uow.register(week, deps.companyWeekRepo);
       return ok();
     });
+    return [...failed, begun];
+  }
+
+  /** Собрать, что пора; сбой у одной компании других не держит. */
+  async collect(polises: Polises): Promise<JobReport[]> {
+    const [company] = polises.inside;
+    return company ? this.apart(company, () => this.gather(polises)) : [];
+  }
+
+  /**
+   * Сбой чтения остаётся у своей компании: итоги дня и чужие недели важнее.
+   * В лог — чей он и какой: сообщение ошибки хранилища бывает со словами людей.
+   */
+  private async apart(
+    { polisId }: Polis,
+    step: () => Promise<JobReport[]>,
+  ): Promise<JobReport[]> {
+    try {
+      return await step();
+    } catch (error) {
+      this.run.warn(`Неделя компании ${polisId} не идёт: ${causeOf(error)}`);
+      return [{ processed: 0, failed: 1 }];
+    }
   }
 
   /** Неделя за неделей, пока не собраны все или не ждём дня либо модели. */
-  async collect(polises: Polises): Promise<JobReport[]> {
+  private async gather(polises: Polises): Promise<JobReport[]> {
     const { deps, now } = this.run;
     const reports: JobReport[] = [];
     const [company] = polises.inside;
