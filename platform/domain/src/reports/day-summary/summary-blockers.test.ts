@@ -10,14 +10,39 @@ const topics = (blockers: ReturnType<typeof openBlockers>) =>
   blockers.map((b) => `${b.topic}${b.maybeCleared ? '?' : ''}`).join(', ');
 
 describe('openBlockers', () => {
-  it('позже по той же теме в том же месте записали без помехи — её нет', () => {
+  const told = (id: string, at: number, blocker?: string, topic = 'Чеки') =>
+    work(id, ORDER, at, { topic, text: id, blocker });
+  const seen = (...day: Parameters<typeof openBlockers>[0][number][]) =>
+    openBlockers(day).map((b) => [b.text, b.at, b.maybeCleared?.id]);
+
+  it('О91: позже по той же теме в том же месте записали без помехи — «возможно, снята»', () => {
     const day = [
-      work('a', ORDER, 1, { topic: 'Чеки', text: 'А', blocker: 'Нет чека' }),
+      told('a', 1, 'Нет чека'),
       work('b', STAFF, 2, { topic: 'Чеки', text: 'Б' }),
     ];
-    expect(openBlockers(day)).toHaveLength(1);
-    const later = work('c', ORDER, 3, { topic: ' чеки ', text: 'В' });
-    expect(openBlockers([...day, later])).toEqual([]);
+    expect(seen(...day)).toEqual([['Нет чека', 1, undefined]]);
+    const later = [told('c', 3, undefined, ' чеки '), told('d', 4)];
+    expect(seen(...day, ...later)).toEqual([['Нет чека', 1, 'd']]);
+    expect(openBlockers([...day, ...later])[0]?.maybeCleared).toEqual({
+      ...{ kind: 'work', id: 'd' },
+    });
+  });
+
+  it('О91: по теме повторили ту же помеху — одна, последняя, без пометки', () => {
+    const day = [told('a', 1, 'Нет чека'), told('b', 2)];
+    const again = told('c', 3, 'Нет чека');
+    expect(seen(...day, again)).toEqual([['Нет чека', 3, undefined]]);
+  });
+
+  it('О91: по теме назвали другую — прежняя жива, пока не записали без помехи', () => {
+    const day = [told('a', 1, 'Нет чека'), told('b', 2, 'Нет кассы')];
+    expect(seen(...day)).toEqual([
+      ['Нет чека', 1, undefined],
+      ['Нет кассы', 2, undefined],
+    ]);
+    expect(seen(...day, told('c', 3)).map(([, , by]) => by)).toEqual([
+      ...['c', 'c'],
+    ]);
   });
 
   it('темы нет — помеху ничто не заменяет', () => {
@@ -46,6 +71,14 @@ describe('rankedBlockers', () => {
   it('слово в слово об одном месте — раз, о разных — две', () => {
     const same = ['a', 'a', 'b'].map((id, i) => at(id, i, 'Нет ключей'));
     expect(rankedBlockers(same).map((b) => b.at)).toEqual([2, 1]);
+  });
+
+  it('теми же словами о разных темах — две помехи', () => {
+    const same = ['Договор', 'Касса', 'Касса'].map((topic, i) => ({
+      ...at('a', i, 'Ждём ответа'),
+      topic,
+    }));
+    expect(rankedBlockers(same).map((b) => b.at)).toEqual([2, 0]);
   });
 });
 
@@ -110,11 +143,15 @@ describe('judgedBlockers', () => {
     expect(topics(judgedBlockers(said, about))).toBe('Вход');
   });
 
-  it('пометка снизу выше не меняется', () => {
+  it('О91: пометку по теме или снизу модель меняет на свою запись, а без её слов та цела', () => {
     const was = { kind: 'work' as const, id: 'раньше' };
     const marked = blockers.map((b) => ({ ...b, maybeCleared: was }));
     const said = { blockers: marked, asked: 3, proofs };
-    const [first] = judgedBlockers([drop('П1', 'З4')], said);
-    expect(first?.maybeCleared).toEqual(was);
+    const by = (drop: unknown) =>
+      judgedBlockers(drop, said).map((b) => b.maybeCleared?.id);
+    expect(by([])).toEqual(['раньше', 'раньше', 'раньше']);
+    expect(by([drop('П1', 'З4')])).toEqual(['h4', 'раньше', 'раньше']);
+    // Раньше помехи — не доказательство.
+    expect(by([drop('П1', 'З1')])).toEqual(['раньше', 'раньше', 'раньше']);
   });
 });

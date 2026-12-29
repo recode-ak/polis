@@ -172,7 +172,11 @@ export class SummaryDay {
   private upward(place: Place): ComposedSummary | undefined {
     const summary = this.done.get(placeIdOf(place));
     if (!summary || summary.made === 'none') return undefined;
-    if (!this.isMarked(place)) return summary;
+    if (!this.isMarked(place)) {
+      // Пометить могли и вложенное, когда этот итог уже собран.
+      const blockers = summary.blockers.filter((b) => !this.isMarked(b));
+      return { ...summary, blockers };
+    }
     return summary.made === 'app'
       ? { ...summary, blockers: [] }
       : (this.told(place) ?? this.sent(place));

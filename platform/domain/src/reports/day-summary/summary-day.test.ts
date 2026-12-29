@@ -17,6 +17,8 @@ import {
   RECORDS,
   REFUND,
   retell,
+  type Sent,
+  STAFF,
   silent,
   VERA,
   work,
@@ -25,6 +27,8 @@ import { SUMMARY_LIMITS } from './summary-instructions';
 import type { DayRecord } from './summary-place';
 
 const BANK = 'Банк не прислал боевые ключи';
+/** Образец чека получили: по той же теме записано позже. */
+const RECEIPT = 'Нет образца чека';
 const ids = (entered: readonly { readonly id: string }[] = []) =>
   entered.map(({ id }) => id).toSorted();
 const only = (...names: string[]) =>
@@ -43,6 +47,7 @@ describe('SummaryDay — снизу вверх', () => {
     expect(summaries.get('co')?.people).toEqual([]);
     expect(summaries.get('co')?.blockers.map(({ text }) => text)).toEqual([
       BANK,
+      RECEIPT,
     ]);
   });
 
@@ -251,7 +256,7 @@ describe('SummaryDay — модель молчит', () => {
     expect(site?.made).toBe('list');
     expect(site?.text.split('\n')[0]).toStartWith('Оплата: Взнос можно');
     expect(ids(site?.entered)).toEqual(['r1', 't1', 'w1', 'w2', 'w3']);
-    expect(site?.blockers.map(({ text }) => text)).toEqual([BANK]);
+    expect(site?.blockers.map(({ text }) => text)).toEqual([BANK, RECEIPT]);
   });
 
   it('в перечне десять строк, остальные — числом', () => {
@@ -394,13 +399,13 @@ describe('SummaryDay — что уходит модели', () => {
 });
 
 describe('SummaryDay — помехи', () => {
-  it('у темы — из последней её записи; помеха другой темы своим полем', () => {
+  it('помехи разных тем — свои; снятая темой — последней; модели — отдельным полем', () => {
     const second = work('w5', { polisId: 'site', goalId: 'pay' }, clock(15), {
       ...{ topic: 'Договор', text: 'Вычитали', blocker: 'Нет подписи' },
     });
     const { summaries, raw } = compose(PLACES, [...RECORDS, second]);
     const co = summaries.get('co')?.blockers.map(({ text }) => text);
-    expect(co).toEqual(['Нет подписи', BANK]);
+    expect(co).toEqual(['Нет подписи', BANK, RECEIPT]);
     for (const text of raw) {
       const { blockers, ...rest } = JSON.parse(text);
       expect(JSON.stringify(rest)).not.toMatch(/Банк не прислал|Нет подписи/);
@@ -432,6 +437,40 @@ describe('SummaryDay — помехи', () => {
       ...[undefined, undefined, undefined, 'h8', 'h4'],
     ]);
     expect(co.at(-1)?.maybeCleared).toEqual({ kind: 'work', id: 'h4' });
+  });
+
+  it('О91: поздняя запись той же темы не о помехе — та видна и выше, с пометкой', () => {
+    const day = [
+      ...HARD_RECORDS,
+      work('h9', STAFF, clock(6), {
+        ...{ personId: BORIS, topic: 'Доступ', text: 'Решили, чей кабинет' },
+        blocker: 'Кабинет не открыть, пока не вышла витрина',
+      }),
+      work('h10', STAFF, clock(8), {
+        ...{ personId: BORIS, topic: 'Доступ', text: 'Телефоны видны смене' },
+      }),
+    ];
+    const seen = (drop: (sent: Sent) => unknown[]) => {
+      const { summaries, sent } = compose(HARD_PLACES, day, (sent) =>
+        ok({ text: 'Сделали', people: [], drop: drop(sent) }),
+      );
+      const of = (id: string) => summaries.get(id)?.blockers ?? [];
+      expect(sent.get('staff')?.blockers.at(-1)?.text).toMatch(/витрина/);
+      return ['staff', 'shop', 'co'].map((id) => {
+        const last = of(id).at(-1);
+        expect(of(id).filter((b) => b.maybeCleared)).toHaveLength(1);
+        return [last?.topic, last?.maybeCleared?.id];
+      });
+    };
+    const all = (by: string) => ['', '', ''].map(() => ['Доступ', by]);
+    expect(seen(() => [])).toEqual(all('h10'));
+    // Модель назвала другую запись — верим ей: она читала смысл.
+    const drop = ({ place, blockers, records }: Sent) => {
+      const blocker = blockers.find((b) => /витрина/.test(b.text))?.no;
+      const by = records.find((r) => /Вход/.test(r.text))?.no;
+      return place.name === 'Кабинет пекаря' ? [{ blocker, by }] : [];
+    };
+    expect(seen(drop)).toEqual(all('h6'));
   });
 
   it('О69, О76: запись соседнего дела не помечает ни у проекта, ни у компании', () => {

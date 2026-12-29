@@ -92,6 +92,17 @@ describe('CollectDaySummariesJob — день', () => {
     ]);
   });
 
+  it('все вложенные остановлены — счёта нет, как у дела без вложенных', async () => {
+    const none = { accepted: 0, done: 0, submitted: 0, started: 0, total: 0 };
+    const deal = stand.deals.find(({ projectId }) => projectId === PAY);
+    Object.assign(deal ?? {}, {
+      ...{ goals: { ...none, stopped: 2 }, stageCount: undefined },
+    });
+    stand.work('чек', PAY, DAWN);
+    await collect();
+    expect(stand.of(PAY).map(({ standing }) => standing)).toEqual([undefined]);
+  });
+
   it('О40: три уровня целей — запись нижней во всех над ней, соседней нет', async () => {
     const [leaf, other] = [testUuid('leaf'), testUuid('other')];
     for (const [projectId, goalId] of [

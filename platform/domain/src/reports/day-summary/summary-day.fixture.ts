@@ -44,7 +44,7 @@ export const work = (
 
 const CO = polis('co', 'company', 'Мастерская');
 const DEP = polis('dep', 'department', 'Поддержка', 'co');
-const SITE = polis('site', 'project', 'Сайт клуба', 'co');
+export const SITE = polis('site', 'project', 'Сайт клуба', 'co');
 export const PAY = goal('pay', 'Оплата', 'site');
 export const REFUND = goal('refund', 'Возврат денег', 'site', 'pay');
 const TEXTS = goal('texts', 'Тексты', 'site');

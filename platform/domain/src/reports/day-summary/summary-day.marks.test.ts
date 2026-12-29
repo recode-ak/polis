@@ -11,6 +11,8 @@ import {
   PLACES,
   polis,
   RECORDS,
+  REFUND,
+  SITE,
   silent,
   work,
 } from './summary-day.fixture';
@@ -220,6 +222,40 @@ describe('SummaryDay — помеченное', () => {
     const { flow, raw } = markedLater(two);
     expect(flow?.made).toBe('model');
     expect(raw[0]).toContain('Урок 1: Первый');
+  });
+
+  it('О89: внешнюю собрали, потом пометили вложенную — её помеха выше не идёт', () => {
+    const own = work('w1', PAY, clock(8), {
+      ...{ personId: ANN, topic: 'Касса', text: 'Касса готова' },
+      blocker: 'Нет кассира',
+    });
+    const inner = work('w2', REFUND, clock(9), {
+      ...{ personId: ANN, topic: 'Правила', text: 'Правила готовы' },
+      blocker: 'Юрист не ответил',
+    });
+    const told = sent('s1', PAY, 'Рассказ приложения');
+    const near = work('w3', SITE, clock(10), { personId: ANN, text: 'Созвон' });
+    for (const records of [
+      [own, inner, near],
+      [own, inner, near, told],
+    ]) {
+      const { summaries } = compose(PLACES, records);
+      expect(summaries.get('pay')?.blockers).toHaveLength(2);
+      const ready = new Map(
+        ['refund', 'pay'].flatMap((id) => {
+          const summary = summaries.get(id);
+          return summary ? [[id, summary] as const] : [];
+        }),
+      );
+      const passed = { marked: ['refund'], ready };
+      const after = compose(PLACES, records, undefined, passed);
+      for (const id of ['site', 'co']) {
+        const { blockers = [] } = after.summaries.get(id) ?? {};
+        expect(blockers.map((b) => b.text)).toEqual(['Нет кассира']);
+      }
+      expect(after.raw.length).toBeGreaterThan(0);
+      expect(after.raw.join()).not.toContain('Юрист');
+    }
   });
 
   it('обычный день: метка на потоке остального не меняет', () => {
