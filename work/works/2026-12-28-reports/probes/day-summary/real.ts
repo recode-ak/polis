@@ -389,4 +389,8 @@ for (const company of chosen) {
     day = Temporal.PlainDate.from(day).add({ days: 1 }).toString();
   }
 }
+// Из собранных дней складывает неделю её проба: второй раз модель не зовём.
+const kept = new Database(reportsDb);
+kept.run('VACUUM INTO ?', [join(out, 'reports.db')]);
+kept.close();
 console.log(total());
