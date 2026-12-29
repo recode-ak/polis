@@ -263,6 +263,40 @@ describe('TextCleaning', () => {
     expect(clean(text)).toEqual({ text, cut: [] });
   });
 
+  it.each([
+    'TOKEN=$(cat /run/x1)',
+    'TOKEN="$(cat /run/x1)"; curl x',
+    `TOKEN=$(python3 -c "print(load(open('a1.json'))['b']['c'])")`,
+    '(TOKEN=$(cat x1) ./run)',
+    'DBPASS=$(cat /run/x1)',
+    'psql --password $(cat /run/x1) -h x',
+    'psql --password "$DB_PASS" -h x',
+    'TOKEN=$HERALD_TOKEN2 ./run',
+    ['TOKEN=$', '{HERALD_TOKEN2}'].join(''),
+    ['"token": "$', '{HERALD_TOKEN2}"'].join(''),
+  ])('целиком подстановка — не пароль: %s', (text) => {
+    expect(clean(text)).toEqual({ text, cut: [] });
+  });
+
+  it.each([
+    [['PASSWORD=$', '{DB_PASS:-hunter1}'].join(''), 'PASSWORD=#'],
+    [['PASSWORD="$', '{DB_PASS:-hunter1}"'].join(''), 'PASSWORD=#'],
+    ['PASSWORD=$(pass)hunter1', 'PASSWORD=#'],
+    ['PASSWORD="$(cat x)hunter1"', 'PASSWORD=#'],
+    ['PASSWORD=$DB_PASS-hunter1', 'PASSWORD=#'],
+    ['PASSWORD=hunter$DB_PASS', 'PASSWORD=#'],
+    ["PASSWORD='$DB_PASS'", 'PASSWORD=#'],
+    ['TOKEN=$(login --password hunter1 x)', 'TOKEN=$(login --password # x)'],
+  ])('рядом с подстановкой своё слово — пароль: %s', (said, left) => {
+    expect(clean(said).text).toBe(left.replace('#', '[вырезано: пароль]'));
+  });
+
+  it('токен внутри подстановки — вырезан', () => {
+    expect(clean(`TOKEN=$(echo ghp_${long(36)})`).text).toBe(
+      'TOKEN=$(echo [вырезано: токен])',
+    );
+  });
+
   it('счёт — по видам и по всем текстам; токен под именем — один раз', () => {
     const cleaning = new TextCleaning();
     cleaning.clean(`TOKEN=ghp_${long(36)} и ${KEY}`);
@@ -308,6 +342,9 @@ describe('TextCleaning', () => {
     'token="\\"',
     'token=\\"',
     'token=`',
+    'token=$(',
+    'token="$(',
+    'token=$(a (b) ',
     'token=,;',
     'token: ',
     'token:',

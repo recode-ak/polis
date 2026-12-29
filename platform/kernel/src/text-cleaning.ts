@@ -48,8 +48,20 @@ const TOKENS = [
   .map(({ source }) => source)
   .join('|');
 
-/** Уже вырезанное вторым не считается. */
-const NOT_CUT = String.raw`(?!\\?["'\`]?\[вырезано: )`;
+/** Команда со скобками внутри, до четырёх вложенных. */
+const COMMAND = Array.from({ length: 4 }).reduce<string>(
+  (inner) => String.raw`(?:[^()\n]|\(${inner}\)){0,2000}`,
+  String.raw`[^()\n]{0,2000}`,
+);
+/** Конец слова; кавычка — от строки, внутри которой оно стоит. */
+const WORD_END = String.raw`(?=["'\`]?(?:[\s;,&|)]|$))`;
+/** Не секрет: уже вырезанное и целиком вывод команды, `$(…)` или `"$(…)"`. */
+const NOT_CUT = [
+  String.raw`(?!\\?["'\`]?\[вырезано: )`,
+  String.raw`(?!\$\(${COMMAND}\)${WORD_END}|"\$\(${COMMAND}\)"${WORD_END})`,
+].join('');
+/** Целиком имя: `$ИМЯ` — только заглавными, иначе это `$ecret`, — и `${имя}`. */
+const VARIABLE = /^("?)\$(?:[A-Z_][A-Z\d_]*|\{[A-Za-z_]\w*\})\1$/;
 /** Значение в кавычках — до них же, с пробелами внутри; `\"` — JSON строкой. */
 const QUOTED = [
   String.raw`"(?:\\.|[^"\\\n]){1,4000}"`,
@@ -192,7 +204,8 @@ export class TextCleaning {
         left.replace(pattern, (all: string, kept: unknown) => {
           // Без группы вторым аргументом приходит место находки, число.
           const before = typeof kept === 'string' ? kept : '';
-          if (unless?.test(all.slice(before.length))) return all;
+          const value = all.slice(before.length);
+          if (VARIABLE.test(value) || unless?.test(value)) return all;
           this.counts.set(what, (this.counts.get(what) ?? 0) + 1);
           return `${before}[вырезано: ${LABELS[what]}]`;
         }),
