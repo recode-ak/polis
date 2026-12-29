@@ -17,6 +17,7 @@
     "@polis/be-polis": "workspace:*",
     "@polis/be-projects": "workspace:*",
     "@polis/be-reports": "workspace:*",
+    "@polis/be-traps": "workspace:*",
     "@polis/domain": "workspace:*",
     "@polis/kernel": "workspace:*",
     "valibot": "^1.5.0"

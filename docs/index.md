@@ -35,7 +35,7 @@
 - [Вести приложениям](../platform/domain/docs/notices.md) — меняешь, что сообщать соседнему приложению; [их экраны](../platform/tasks-ui/docs/tasks-ui.md) — что видит человек
 - [История](../platform/domain/docs/history.md) — меняешь ответ о прошлом компании, проекта или задачи, добавляешь вид записи или ещё один объект с историей
 - [Приложения](../platform/domain/docs/apps.md) — заводишь новое приложение или опираешься на имя приложения
-- [Артефакты](../platform/domain/docs/artifacts.md) — меняешь приём сессий, чистку или разбор
+- [Артефакты](../platform/domain/docs/artifacts.md) — меняешь приём сессий, чистку или разбор; [ловушки](../platform/domain/docs/traps.md) — базу ошибок агентов
 - [Труд](../platform/domain/docs/labor.md) — меняешь записи работы, часы или сводку; [отчётность](../platform/domain/docs/reports.md) — отчёты за день
 - [Пользователи](./roadmap/users.md) — модулю нужны люди: внешний модуль `user` из `open-users`, своего у polis нет
 

@@ -28,6 +28,7 @@ import {
   ReportingMarkSqliteRepo,
   ReportSqliteRepo,
 } from '@polis/be-reports';
+import { createTrapsModule, TrapSqliteRepo } from '@polis/be-traps';
 import { AppsModuleDef } from '@polis/domain/apps/contract';
 import {
   ArtifactsModuleDef,
@@ -48,6 +49,7 @@ import {
   ExternalReportsModuleDef,
   ReportsModuleDef,
 } from '@polis/domain/reports/contract';
+import { TrapsModuleDef } from '@polis/domain/traps/contract';
 import { type AppUser, POLIS_APP } from '@polis/kernel';
 import {
   type AnyModuleDef,
@@ -219,6 +221,15 @@ export class App {
               ? new OpenAiModel(env.model, SUMMARY_MODEL)
               : NO_MODEL,
             // gen:repos:reports
+          }),
+      },
+      {
+        def: TrapsModuleDef,
+        create: (deps) =>
+          createTrapsModule({
+            ...deps,
+            trapRepo: new TrapSqliteRepo(join(env.dataDir, 'traps.db')),
+            // gen:repos:traps
           }),
       },
       // gen:modules

@@ -232,6 +232,55 @@ describe('открытые проекты по ключу', () => {
   });
 });
 
+describe('ловушки по ключу', () => {
+  const ask = async (action: string, input: object, key?: string) => {
+    const body = gzip(JSON.stringify(input));
+    const sent = { path: `/traps/${action}`, ...(key && { key }) };
+    const { status, said } = await post(body, sent);
+    return { status, ...JSON.parse(said) };
+  };
+  const text = 'bash: bun: command not found';
+  const TRAP = { title: 'bun по ssh', cause: 'PATH', fix: 'полный путь' };
+
+  it('записал один — нашёл, открыл, поправил и убрал другой', async () => {
+    const said = { ...TRAP, symptoms: [text] };
+    const recorded = await ask('record', said);
+    expect(recorded).toMatchObject({ status: 200, value: { cut: [] } });
+    const { no } = recorded.value;
+
+    const { title, fix } = TRAP;
+    const found = { status: 200, ok: true, value: [{ no, title, fix }] };
+    expect(await ask('find', { text }, OLEG_KEY)).toEqual(found);
+    const similar = await ask('record', said, OLEG_KEY);
+    expect(similar).toMatchObject({
+      status: 409,
+      error: { code: 'TRAP_SIMILAR', payload: { similar: found.value } },
+    });
+
+    await ask('edit', { no, fix: 'export PATH' }, OLEG_KEY);
+    expect(await ask('open', { no })).toMatchObject({
+      value: { fix: 'export PATH', recorded: { by: { name: 'Анна' } } },
+    });
+    await ask('outdate', { no, why: 'починили' }, OLEG_KEY);
+    expect(await ask('find', { text })).toMatchObject({ value: [] });
+  });
+
+  it('номера нет — 404 с кодом: от «нет такого адреса» отличим', async () => {
+    const lost = await ask('open', { no: 'K-20261229-0000' });
+    expect(lost).toMatchObject({
+      status: 404,
+      error: { code: 'TRAP_NOT_FOUND' },
+    });
+  });
+
+  it('слов нет ни в журнале, ни в логе, когда вход негоден', async () => {
+    const said = { ...TRAP, symptoms: [], fix: WORDS };
+    expect(await ask('record', said)).toMatchObject({ status: 422 });
+    expect(leftovers()).toContain('recordTrap');
+    expect(leftovers()).not.toContain(WORDS);
+  });
+});
+
 describe('отказ до тела', () => {
   /** Заголовки обещают тело, но его нет: ответ — значит, не ждали. */
   const promised = (request: string, headers: string[]) =>
@@ -304,6 +353,9 @@ describe('отказ до тела', () => {
       'GET /health',
       'POST /api/polis',
       'POST /api/artifacts',
+      'GET /traps/find',
+      'POST /traps',
+      'POST /traps/recordTrap',
     ]) {
       const line = await promised(`${request} HTTP/1.1`, [SIZE, auth]);
       expect([request, line]).toEqual([request, 'HTTP/1.1 404 Not Found']);

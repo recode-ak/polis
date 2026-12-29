@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Снимок компаний, проектов, задач, их событий, сессий, записей работы и
-# отчётов — контракт бэкапа (backup.contract), SDK — server-ops.
+# Снимок компаний, проектов, задач, их событий, сессий, записей работы,
+# отчётов и ловушек — контракт бэкапа (backup.contract), SDK — server-ops.
 #
 # Файлы JSON заменяются целиком (rename), а базы пишут на месте, поэтому базу
 # копирует сам SQLite (VACUUM INTO): копия при работающих сервисе и команде —
@@ -24,6 +24,7 @@ TASKS="data/projects.task.json"
 SESSIONS="data/artifacts.db"
 WORKS="data/labor.db"
 REPORTS="data/reports.db"
+TRAPS="data/traps.db"
 EVENTS="data/events.json"
 LOST="docs/guides/restore.md, «Данных не стало»"
 
@@ -45,17 +46,17 @@ def rows(path):
         return found
     db = sqlite3.connect(pathlib.Path(path).absolute().as_uri() + "?mode=ro", uri=True)
     assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
-    table = {"artifacts.db": "session", "labor.db": "work", "reports.db": "report"}[os.path.basename(path)]
+    table = {"artifacts.db": "session", "labor.db": "work", "reports.db": "report", "traps.db": "trap"}[os.path.basename(path)]
     if not db.execute("SELECT 1 FROM sqlite_master WHERE name = ?", (table,)).fetchone():
         return []
     return [{"uuid": uuid} for (uuid,) in db.execute(f"SELECT uuid FROM {table}")]
 '
 
 # «<компаний> <проектов> <сессий> <записей работы> <событий> <задач>
-# <отчётов>» в каталоге; файла в снимке ещё не было — 0.
+# <отчётов> <ловушек>» в каталоге; файла в снимке ещё не было — 0.
 counts() {
   python3 -c "$ROWS"'print(*(len(rows(os.path.join(sys.argv[1], name))) for name in sys.argv[2:]))' \
-    "$1" "$POLIS" "$PROJECTS" "$SESSIONS" "$WORKS" "$EVENTS" "$TASKS" "$REPORTS" 2>/dev/null
+    "$1" "$POLIS" "$PROJECTS" "$SESSIONS" "$WORKS" "$EVENTS" "$TASKS" "$REPORTS" "$TRAPS" 2>/dev/null
 }
 
 # Сколько записей первого каталога нет во втором, в том же порядке.
@@ -64,7 +65,7 @@ lost() {
 def ids(root, name):
     return {row["uuid"] for row in rows(os.path.join(root, name))}
 print(*(len(ids(sys.argv[1], name) - ids(sys.argv[2], name)) for name in sys.argv[3:]))' \
-    "$1" "$2" "$POLIS" "$PROJECTS" "$SESSIONS" "$WORKS" "$EVENTS" "$TASKS" "$REPORTS"
+    "$1" "$2" "$POLIS" "$PROJECTS" "$SESSIONS" "$WORKS" "$EVENTS" "$TASKS" "$REPORTS" "$TRAPS"
 }
 
 # Копию базы делает SQLite и при этом ждёт соседнюю запись. `mode=rw` базу не
@@ -91,7 +92,7 @@ latest() {
 }
 
 verify() {
-  local snap="${1%/}" now companies projects sessions works events tasks reports
+  local snap="${1%/}" now companies projects sessions works events tasks reports traps
   # На битом манифесте SDK отвечает «цел».
   python3 -c 'import json, sys
 files = json.load(open(sys.argv[1] + "/manifest.json"))["files"]
@@ -99,8 +100,8 @@ assert any(f["path"] == sys.argv[2] for f in files)' "$snap" "$POLIS" 2>/dev/nul
     fail "манифест не читается или без компаний: $snap"
   bc_verify_snapshot "$snap" || fail "снимок повреждён: $snap"
   now="$(counts "$snap")" || fail "данные в снимке не читаются: $snap"
-  read -r companies projects sessions works events tasks reports <<<"$now"
-  echo "Снимок цел: компаний — $companies, проектов — $projects, задач — $tasks, событий — $events, сессий — $sessions, записей работы — $works, отчётов — $reports"
+  read -r companies projects sessions works events tasks reports traps <<<"$now"
+  echo "Снимок цел: компаний — $companies, проектов — $projects, задач — $tasks, событий — $events, сессий — $sessions, записей работы — $works, отчётов — $reports, ловушек — $traps"
 }
 
 case "${1:-}" in
@@ -122,7 +123,7 @@ trap 'rm -rf "${SNAP:?}"' EXIT
 # перемены, кусок сессии подтверждают после записи работы, работу и
 # отчёт пишут после проекта, задачу и проект заводят после компании.
 if [ -e "$EVENTS" ]; then cp -p "$EVENTS" "$SNAP/data/"; fi
-for db in "$SESSIONS" "$WORKS" "$REPORTS"; do
+for db in "$SESSIONS" "$WORKS" "$REPORTS" "$TRAPS"; do
   if [ -e "$db" ]; then copy_db "$db" "$SNAP/$db" || fail "база не скопирована — $LOST"; fi
 done
 for file in "$TASKS" "$PROJECTS" "$POLIS"; do
@@ -131,18 +132,18 @@ done
 
 # Записи не удаляют: нет прежней — потеря, даже если вместо неё завели новую.
 # Снимок с потерей вытеснил бы целые. Пропавшая база — потеря и пустая.
-for db in "$SESSIONS" "$WORKS" "$REPORTS"; do
+for db in "$SESSIONS" "$WORKS" "$REPORTS" "$TRAPS"; do
   if [ -n "$LAST" ] && [ -e "$LAST/$db" ] && [ ! -e "$SNAP/$db" ]; then
     fail "пропал $db, а в снимке $LAST он есть. $LOST"
   fi
 done
 NOW="$(counts "$SNAP")" || fail "файл данных не читается — $LOST"
-NONE="0 0 0 0 0 0 0"
+NONE="0 0 0 0 0 0 0 0"
 GONE="$NONE"
 if [ -n "$LAST" ]; then GONE="$(lost "$LAST" "$SNAP")" || fail "записи без uuid — $LOST"; fi
 if [ "$GONE" != "$NONE" ]; then
-  read -r companies projects sessions works events tasks reports <<<"$GONE"
-  fail "пропали записи снимка $LAST: компаний — $companies, проектов — $projects, задач — $tasks, событий — $events, сессий — $sessions, записей работы — $works, отчётов — $reports. $LOST"
+  read -r companies projects sessions works events tasks reports traps <<<"$GONE"
+  fail "пропали записи снимка $LAST: компаний — $companies, проектов — $projects, задач — $tasks, событий — $events, сессий — $sessions, записей работы — $works, отчётов — $reports, ловушек — $traps. $LOST"
 fi
 
 if [ "$NOW" = "$NONE" ]; then
