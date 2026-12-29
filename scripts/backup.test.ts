@@ -54,7 +54,13 @@ it('час назван раньше первого отчёта, таблицы
 });
 
 it('отчёты считает, а часы, недели, итоги и метки — нет', async () => {
-  const inner = ['companyDay', 'companyWeek', 'daySummary', 'reportingMark'];
+  const inner = [
+    'companyDay',
+    'companyWeek',
+    'daySummary',
+    'reportingMark',
+    'weekReport',
+  ];
   const tables = [...inner, 'report'];
   database('reports.db', ...tables);
   expect((await backup()).said).toContain('отчётов — 1');

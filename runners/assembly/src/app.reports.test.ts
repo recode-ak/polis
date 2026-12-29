@@ -61,10 +61,10 @@ const keeping = (text: string) =>
     .map((path) => path.slice(dir().path.length + 1));
 
 /** Состояния отчётов без сжатия: в файле базы слов так не увидеть. */
-const unpacked = () => {
+const unpacked = (table = 'report') => {
   const db = new Database(dir().file('reports.db'), { readonly: true });
   const rows = db
-    .query<{ state: Uint8Array<ArrayBuffer> }, []>('SELECT state FROM report')
+    .query<{ state: Uint8Array<ArrayBuffer> }, []>(`SELECT state FROM ${table}`)
     .all();
   db.close();
   return rows
@@ -134,6 +134,38 @@ describe('App: отчёты', () => {
     expect(secrets.flatMap(keeping)).toEqual([]);
     expect(after.match(/"erasedAt":/g)).toHaveLength(2);
     // В истории отчёта нет: событий он не оставляет.
+    expect(keeping(reportId).toSorted()).toEqual([
+      ...['oplog/2027-01-11.jsonl', 'reports.db'],
+    ]);
+  });
+});
+
+describe('App: присланная неделя', () => {
+  it('записали, исправили, стёрли — слов нет ни в одном файле; стёртую не вернуть', async () => {
+    const [first, second] = ['Неделя началась', 'Неделю закрыли'];
+    const reportId = testUuid('week');
+    const days = { from: '2027-01-04', to: '2027-01-10' };
+    const week = { reportId, polisId, ...days, text: first };
+    const record = () => send('reports.recordAppWeek', week, school);
+    expect(expectOk(await record())).toEqual({ recorded: true });
+    expect(expectOk(await record())).toEqual({ recorded: false });
+    const day = { reportId, polisId, day: '2027-01-10', text: first };
+    const taken = await send('reports.recordAppReport', day, school);
+    expectErr(taken, 'REPORT_ID_TAKEN');
+    await act('reports.reviseReport', { reportId, text: second });
+    const refused = await send('reports.eraseReport', { reportId }, leader);
+    expectErr(refused, 'ACCESS_DENIED');
+    for (const text of [first, second]) {
+      expect(unpacked('weekReport')).toContain(text);
+    }
+
+    await act('reports.eraseReport', { reportId });
+    expect(unpacked('weekReport')).toContain('erasedAt');
+    for (const text of [first, second]) {
+      expect(unpacked('weekReport')).not.toContain(text);
+      expect(keeping(text)).toEqual([]);
+    }
+    expectErr(await record(), 'REPORT_ERASED');
     expect(keeping(reportId).toSorted()).toEqual([
       ...['oplog/2027-01-11.jsonl', 'reports.db'],
     ]);

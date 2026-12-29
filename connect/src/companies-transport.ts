@@ -16,6 +16,7 @@ import {
   DaySummarySqliteRepo,
   ReportingMarkSqliteRepo,
   ReportSqliteRepo,
+  WeekReportSqliteRepo,
 } from '@polis/be-reports';
 import { AppsModuleDef } from '@polis/domain/apps/contract';
 import { ArtifactsModuleDef } from '@polis/domain/artifacts/contract';
@@ -116,6 +117,7 @@ export class CompaniesTransport implements CommandTransport<Identified> {
     const companyWeekRepo = new CompanyWeekSqliteRepo(':memory:');
     const daySummaryRepo = new DaySummarySqliteRepo(':memory:');
     const reportingMarkRepo = new ReportingMarkSqliteRepo(':memory:');
+    const weekReportRepo = new WeekReportSqliteRepo(':memory:');
     // События сервиса остаются у него: между приложениями они не доставляются.
     // Дошли бы до шины приложения — его реакция срабатывала бы только в
     // разработке.
@@ -164,7 +166,7 @@ export class CompaniesTransport implements CommandTransport<Identified> {
           createReportsModule({
             ...deps,
             ...{ reportRepo, companyDayRepo, daySummaryRepo },
-            ...{ companyWeekRepo, reportingMarkRepo },
+            ...{ companyWeekRepo, reportingMarkRepo, weekReportRepo },
             model: NO_MODEL,
           }),
       },

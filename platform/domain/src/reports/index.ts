@@ -36,11 +36,17 @@ export {
 } from './day-summary/summary-place';
 export { PolisPeople } from './report/polis-people';
 export { type CreateReport, ReportAr, ReportArDef } from './report/report.ar';
-export type { ReportPlace } from './report/report.rules';
+export type { ReportPlace, WritingPlace } from './report/report.rules';
 export type { ReportEntry } from './report/report-entry';
 export { type ActingMark, NearestMark } from './reporting-mark/nearest-mark';
 export {
   ReportingMarkAr,
   ReportingMarkArDef,
 } from './reporting-mark/reporting-mark.ar';
+export {
+  type CreateWeekReport,
+  WeekReportAr,
+  WeekReportArDef,
+} from './week-report/week-report.ar';
+export type { WeekPlace } from './week-report/week-report.rules';
 // gen:exports

@@ -1,4 +1,5 @@
 import { PolicyDef, type ReadonlyAr, Rule } from 'dmg-core';
+import type { WeekReportAr } from '../week-report/week-report.ar';
 import type { PolisPeople } from './polis-people';
 import type { ReportAr } from './report.ar';
 
@@ -8,7 +9,9 @@ type Subject = { readonly uuid: string };
 export type WriteCtx = { readonly people: PolisPeople };
 
 /** Контекст права на написанное: полис не нужен, прав в нём не спрашивают. */
-export type ReportCtx = { readonly report: ReadonlyAr<ReportAr> };
+export type ReportCtx = {
+  readonly report: ReadonlyAr<ReportAr> | ReadonlyAr<WeekReportAr>;
+};
 
 export const ReportPolicy = PolicyDef.define({
   name: 'report',

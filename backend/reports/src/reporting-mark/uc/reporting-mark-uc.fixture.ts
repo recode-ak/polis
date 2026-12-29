@@ -21,6 +21,7 @@ import { DaySummaryRepoFake } from '../../day-summary/day-summary.repo.fake';
 import { ReportRepoFake } from '../../report/report.repo.fake';
 import { as, fromApp, NO_MODEL } from '../../report/uc/report-uc.fixture';
 import type { ReportsDeps } from '../../reports.module';
+import { WeekReportRepoFake } from '../../week-report/week-report.repo.fake';
 import { ReportingMarkRepoFake } from '../reporting-mark.repo.fake';
 import { GetReportingMarkUc } from './get-reporting-mark.uc';
 import { SetReportingMarkUc } from './set-reporting-mark.uc';
@@ -79,6 +80,7 @@ export class ReportingMarkUcStand {
     companyWeekRepo: new CompanyWeekRepoFake(),
     daySummaryRepo: new DaySummaryRepoFake(),
     reportingMarkRepo: this.repo,
+    weekReportRepo: new WeekReportRepoFake(),
     model: NO_MODEL,
   };
 

@@ -40,6 +40,12 @@ const write = (
   );
 
 describe('WriteReportUc', () => {
+  it('О120: id занят неделей — REPORT_ID_TAKEN', async () => {
+    stand.seedWeek();
+    expectErr(await write(), 'REPORT_ID_TAKEN');
+    stand.expectNothingWritten();
+  });
+
   it.each([
     ['член', as(VERA), VERA],
     ['участник', as(GULNARA), GULNARA],

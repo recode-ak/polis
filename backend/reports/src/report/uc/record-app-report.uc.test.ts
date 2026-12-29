@@ -106,6 +106,15 @@ describe('RecordAppReportUc', () => {
     expect(stand.repo.saved).toHaveLength(1);
   });
 
+  it('О120: id занят неделей, хотя бы и стёртой, — REPORT_ID_TAKEN', async () => {
+    stand.seedWeek();
+    const { payload } = expectErr(await record(), 'REPORT_ID_TAKEN');
+    expect(payload).toEqual({ reportId: REPORT });
+    stand.seedWeek({}, (it) => it.erase(T0));
+    expectErr(await record(), 'REPORT_ID_TAKEN');
+    stand.expectNothingWritten();
+  });
+
   it('стёртый повтором не вернуть — REPORT_ERASED', async () => {
     stand.seed({ goalId: GOAL, personId: ALIEN }, (it) => it.erase(T0));
     expectErr(await record(), 'REPORT_ERASED');

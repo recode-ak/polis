@@ -41,6 +41,7 @@ import { CompanyWeekRepoFake } from '../../company-week/company-week.repo.fake';
 import { ReportRepoFake } from '../../report/report.repo.fake';
 import { ReportingMarkRepoFake } from '../../reporting-mark/reporting-mark.repo.fake';
 import type { ReportsDeps } from '../../reports.module';
+import { WeekReportRepoFake } from '../../week-report/week-report.repo.fake';
 import { DaySummaryRepoFake } from '../day-summary.repo.fake';
 import { ListDaySummariesUc } from '../uc/list-day-summaries.uc';
 import { ListSummaryEntriesUc } from '../uc/list-summary-entries.uc';
@@ -197,6 +198,7 @@ export class DaySummaryJobStand {
       companyWeekRepo: new CompanyWeekRepoFake(),
       daySummaryRepo: this.repo,
       reportingMarkRepo: this.markRepo,
+      weekReportRepo: new WeekReportRepoFake(),
       model: {
         name: 'поддельная',
         askJson: async (_, text) => {

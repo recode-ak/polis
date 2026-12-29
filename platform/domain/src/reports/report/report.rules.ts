@@ -13,10 +13,9 @@ export type ReportGoal = {
   readonly closed?: Closed | undefined;
 };
 
-/** Куда и за какой день пишут новый отчёт. */
-export type ReportPlace = {
+/** Куда пишут новый отчёт — о дне или о неделе. */
+export type WritingPlace = {
   readonly polisId: string;
-  readonly day: string;
   readonly now: Timestamp;
   /** Нет — полис открыт. */
   readonly polisClosed?: Closed | undefined;
@@ -24,8 +23,11 @@ export type ReportPlace = {
   readonly goal?: ReportGoal | undefined;
 };
 
+/** Куда и за какой день. */
+export type ReportPlace = WritingPlace & { readonly day: string };
+
 /** Нет места — это повтор записанного: дело могли с тех пор закрыть. */
-type PlaceCtx = { readonly place: ReportPlace | undefined };
+type PlaceCtx<P = WritingPlace> = { readonly place: P | undefined };
 
 const reportGoalNotProject = DomainRuleDef.define({
   name: 'reportGoalNotProject',
@@ -52,8 +54,12 @@ const goalIsHere = DomainRuleDef.define({
 const DAY_MS = 24 * 60 * 60_000;
 
 /** Следующий день по UTC. */
-const dayAfter = (at: Timestamp): string =>
+export const dayAfter = (at: Timestamp): string =>
   new Date(at + DAY_MS).toISOString().slice(0, 10);
+
+/** Последний день, о котором здесь ещё пишут: завтра или день после закрытия. */
+export const latestDay = ({ now, polisClosed, goal }: WritingPlace): string =>
+  dayAfter(Math.min(now, polisClosed?.at ?? now, goal?.closed?.at ?? now));
 
 const dayNotLate = DomainRuleDef.define({
   name: 'dayNotLate',
@@ -61,12 +67,10 @@ const dayNotLate = DomainRuleDef.define({
   description:
     'Отчёт пишут за день не позже завтрашнего по UTC, а у закрытой цели и в закрытом полисе — не позже дня после закрытия. Счёт — от дня записи о закрытии. Прошлое не ограничено, и само закрытие отчёту не мешает.',
   error: ReportErrors.DAY_LATE,
-  check: ({ place }: PlaceCtx) => {
+  check: ({ place }: PlaceCtx<ReportPlace>) => {
     if (!place) return ok();
-    const { now, polisClosed, goal, day } = place;
-    const ends = [now, polisClosed?.at ?? now, goal?.closed?.at ?? now];
-    const latest = dayAfter(Math.min(...ends));
-    return day > latest ? ReportErrors.DAY_LATE.err({ latest }) : ok();
+    const latest = latestDay(place);
+    return place.day > latest ? ReportErrors.DAY_LATE.err({ latest }) : ok();
   },
 });
 

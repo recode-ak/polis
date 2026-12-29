@@ -87,3 +87,8 @@ export {
 } from './reporting-mark/uc/set-reporting-mark.uc';
 /** Кто: сборка приложения; `External…` — пакет `open-polis`. Зачем: паспорт модуля. */
 export { ExternalReportsModuleDef, ReportsModuleDef } from './reports.module';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: положить готовый отчёт за неделю. */
+export {
+  ExternalRecordAppWeekUcDef,
+  RecordAppWeekUcDef,
+} from './week-report/uc/record-app-week.uc';

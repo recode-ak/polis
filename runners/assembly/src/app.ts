@@ -28,6 +28,7 @@ import {
   DaySummarySqliteRepo,
   ReportingMarkSqliteRepo,
   ReportSqliteRepo,
+  WeekReportSqliteRepo,
 } from '@polis/be-reports';
 import { createTrapsModule, TrapSqliteRepo } from '@polis/be-traps';
 import { AppsModuleDef } from '@polis/domain/apps/contract';
@@ -219,6 +220,9 @@ export class App {
               join(env.dataDir, 'reports.db'),
             ),
             reportingMarkRepo: new ReportingMarkSqliteRepo(
+              join(env.dataDir, 'reports.db'),
+            ),
+            weekReportRepo: new WeekReportSqliteRepo(
               join(env.dataDir, 'reports.db'),
             ),
             model: env.model

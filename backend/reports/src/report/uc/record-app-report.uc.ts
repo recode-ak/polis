@@ -5,13 +5,7 @@ import {
   ReportAr,
   type ReportsModuleDef,
 } from '@polis/domain/reports';
-import {
-  type Caller,
-  CoreErrors,
-  type Identified,
-  type OutputOf,
-  ok,
-} from 'dmg-core';
+import { type Caller, type Identified, ok } from 'dmg-core';
 import {
   type ParsedInputOf,
   type Trace,
@@ -22,29 +16,19 @@ import type { ReportsDeps } from '../../reports.module';
 import {
   appOf,
   type Fetched,
-  isAlone,
   isRepeat,
+  type OwnerApp,
+  ownerAlone,
+  ownerDenied,
   placeOf,
 } from '../report-writing';
 
 type Input = ParsedInputOf<typeof RecordAppReportUcDef>;
-type Loaded = {
-  readonly polis: OutputOf<typeof GetPolisUcDef>;
-  /** Приложение, подписавшее запрос. */
-  readonly app: string | undefined;
-};
-
-const denied = () =>
-  CoreErrors.ACCESS_DENIED.err({
-    rule: 'ownerAlone',
-    denyMessage:
-      'Отчёт от имени приложения пишет только приложение, которое ведёт полис, — само, без человека и со своей подписью. Человек о себе — writeReport.',
-  });
 
 export class RecordAppReportUc extends UseCaseFromDef<
   typeof RecordAppReportUcDef,
   ReportsDeps,
-  Loaded,
+  OwnerApp,
   Identified,
   Fetched
 > {
@@ -63,29 +47,28 @@ export class RecordAppReportUc extends UseCaseFromDef<
     return ok({ polis: polis.value, app: appOf(trace) });
   }
 
-  protected override checkPolicy(
-    { polis: { ownerApp }, app }: Loaded,
-    caller: Caller<Identified>,
-  ) {
-    const isOwner = app !== undefined && app === ownerApp;
-    return isOwner && isAlone(caller) ? ok() : denied();
+  protected override checkPolicy(loaded: OwnerApp, caller: Caller<Identified>) {
+    return ownerAlone(loaded, caller);
   }
 
   protected override async fetch(
     { reportId, ...content }: Input,
-    { polis, app }: Loaded,
+    { polis, app }: OwnerApp,
     caller: Caller<Identified>,
     trace: Trace,
   ) {
-    if (app === undefined) return denied();
+    if (app === undefined) return ownerDenied();
+    const { reportRepo, weekReportRepo } = this.resolve;
     const draft = { said: { uuid: reportId, ...content }, by: { app } };
-    const repeat = await isRepeat(this.resolve.reportRepo, draft);
+    const repeat = await isRepeat(draft, reportRepo, weekReportRepo);
     if (!repeat.ok) return repeat;
     if (repeat.value) return ok<Fetched>({ ...draft, place: undefined });
     const place = await placeOf(draft.said, polis, this.now(), (projectId) =>
       this.call(GetProjectUcDef, { projectId }, caller, trace),
     );
-    return place.ok ? ok<Fetched>({ ...draft, place: place.value }) : place;
+    if (!place.ok) return place;
+    const { day } = content;
+    return ok<Fetched>({ ...draft, place: { ...place.value, day } });
   }
 
   protected async execute(

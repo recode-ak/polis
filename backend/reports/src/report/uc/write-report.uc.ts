@@ -66,8 +66,9 @@ export class WriteReportUc extends UseCaseFromDef<
     trace: Trace,
   ) {
     const by = this.subject(caller).uuid;
+    const { reportRepo, weekReportRepo } = this.resolve;
     const draft = { said: { uuid: reportId, ...content, personId: by }, by };
-    const repeat = await isRepeat(this.resolve.reportRepo, draft);
+    const repeat = await isRepeat(draft, reportRepo, weekReportRepo);
     if (!repeat.ok) return repeat;
     if (repeat.value) return ok<Fetched>({ ...draft, place: undefined });
     const { ownerApp } = polis;
@@ -77,7 +78,9 @@ export class WriteReportUc extends UseCaseFromDef<
     const place = await placeOf(draft.said, polis, this.now(), (projectId) =>
       this.call(GetProjectUcDef, { projectId }, caller, trace),
     );
-    return place.ok ? ok<Fetched>({ ...draft, place: place.value }) : place;
+    if (!place.ok) return place;
+    const { day } = content;
+    return ok<Fetched>({ ...draft, place: { ...place.value, day } });
   }
 
   protected async execute(

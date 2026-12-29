@@ -96,6 +96,20 @@ subscriber.on(CompanyDayNoticeEvents.summaryReady, async ({ payload }) => {
 
 `setWeekTime({ polisId, time })` — в какой день недели и час у компании складывают отчёт за неделю: `time` — `{ weekday, hour }`, понедельник — 1, или `null` — вернуть обычные. Называет организатор компании, из приложения-хозяина; пояс — у часа дня. В ответе `week` — какие дни вышли и когда их соберут, `gatherAt`: в неделю входят дни, чей итог к этому часу закрыт, а первая после смены короче. `getWeekTime({ polisId })` — любой полис: `{ company, weekday, hour, timeZone, named?, week }`. Не названо — понедельник, 9:00. Отказы: `COMPANY_WEEK_NOT_COMPANY`; `COMPANY_WEEK_TIME_SAME` — «уже так». **Самих отчётов за неделю сервис ещё не складывает.**
 
+**Прислать готовый** — `recordAppWeek`: приложение-хозяин полиса, без человека, как у [отчёта за день](./connect-reports.md#записать-от-приложения).
+
+```ts
+const week = { polisId, goalId, from: '2027-01-04', to: '2027-01-10', text: 'Корзина считает сумму. Дальше — оплата' };
+const reportId = Bun.randomUUIDv5(`${goalId}:${week.to}`, WEEKS); // WEEKS — свой постоянный uuid, не тот, что у дней
+await this.call(RecordAppWeekUcDef, { reportId, ...week }, caller, trace); // { recorded }
+```
+
+- **О ком:** без `goalId` — о полисе; с `goalId` можно назвать `personId` — о его труде в этой цели. Человек без цели — `INPUT_VALIDATION`.
+- **Дни — твои,** включительно; к неделе компании отчёт отнесут по `to`. Главное — первой фразой, до 4000 знаков всего; строк о людях и минут нет.
+- **Id общий с отчётами за день:** занят — `REPORT_ID_TAKEN`, то же самое второй раз — `recorded: false`. Исправить и стереть — те же `reviseReport` и `eraseReport`.
+- **Дело закрыли посреди недели** — отчёт о ней примут, о следующей — `REPORT_DAY_LATE`.
+- **Прочесть присланное пока нечем:** в `listReports` и в итоге дня его нет.
+
 ## Метки
 
 `setReportingMark({ goalId, mark })` или `{ polisId, mark }` говорит polis: внутрь за итогом не ходи. `auto` — итог составляешь сам, `sensitive` — сырого в polis не кладёшь; действуют одинаково, на всё внутри, и на вложенные цели. `null` — снять. Какая действует и откуда — `getReportingMark`: `active` — `{ mark, polis, goal?, by или app, at }`, нет метки — нет поля.

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DaySummarySqliteRepo } from '@polis/be-reports';
-import { Trace, UserCaller } from 'dmg-core';
+import { SystemCaller, Trace, UserCaller } from 'dmg-core';
 import { FeedEndpoint, MemoryFeed } from 'dmg-core/app';
 import {
   AwaitingBus,
@@ -66,9 +66,17 @@ const app = () =>
     },
     { bus: new AwaitingBus(), logger: new MemoryLogger(), clock: () => now },
   );
-const act = async <T = object>(path: string, input: object) => {
+const leader = new UserCaller({ uuid: LEADER });
+/** Приложение само, без человека. */
+const owner = new SystemCaller<{ uuid: string }>({
+  ...{ module: 'work', kind: 'job', name: 'weeks' },
+});
+const act = async <T = object>(
+  path: string,
+  input: object,
+  by: UserCaller<{ uuid: string }> | typeof owner = leader,
+) => {
   const [module = '', uc = ''] = path.split('.');
-  const by = new UserCaller({ uuid: LEADER });
   const channel = { name: OWNER };
   const requestId = crypto.randomUUID();
   const trace = Trace.fromRequest({ requestId, channel });
@@ -92,6 +100,7 @@ const logs = () =>
     .join('\n');
 
 let company: string;
+let goal: string;
 /** Компания с целью; проход, с которого собирают; два отчёта за день. */
 beforeEach(async () => {
   const about = { leaderId: LEADER, basis: 'Решили', ownerApp: OWNER };
@@ -102,6 +111,7 @@ beforeEach(async () => {
     'projects.createProject',
     { polisId: company, name: 'Оплата', result: 'Есть', managerId: LEADER },
   );
+  goal = goalId;
   await jobs();
   for (const text of [DONE, NEXT]) {
     const about = { polisId: company, goalId, day: '2027-01-11' };
@@ -148,6 +158,46 @@ describe('App: итог дня', () => {
     for (const words of [DONE, NEXT, RETOLD]) {
       expect(logs()).not.toContain(words);
     }
+  });
+
+  it('О124: присланная неделя в день не попала, и прежние чтения её не знают', async () => {
+    const WEEK = 'Рассказ о неделе';
+    const days = { from: '2027-01-05', to: '2027-01-11' };
+    for (const about of [
+      {},
+      { goalId: goal },
+      { goalId: goal, personId: LEADER },
+    ]) {
+      const reportId = crypto.randomUUID();
+      const week = {
+        reportId,
+        polisId: company,
+        ...about,
+        ...days,
+        text: WEEK,
+      };
+      const res = await act('reports.recordAppWeek', week, owner);
+      expect(res).toEqual({ recorded: true });
+    }
+    await jobs();
+    expect((await last(company))?.entered).toHaveLength(2);
+    expect(JSON.stringify(bodies)).toContain(DONE);
+    expect(JSON.stringify(bodies)).not.toContain(WEEK);
+    for (const [path, place] of [
+      ['reports.listReports', { polisId: company, timeZone: 'Asia/Oral' }],
+      ['reports.listReports', { goalId: goal, timeZone: 'Asia/Oral' }],
+      [
+        'reports.listPersonReports',
+        { personId: LEADER, timeZone: 'Asia/Oral' },
+      ],
+      ['reports.listDaySummaries', { polisId: company }],
+    ] as const) {
+      const said = JSON.stringify(await act(path, { ...place, ...days }));
+      expect([path, said.length > 100]).toEqual([path, true]);
+      expect(said).not.toContain(WEEK);
+    }
+    expect(logs()).toContain('recordAppWeek');
+    expect(logs()).not.toContain(WEEK);
   });
 
   it('О72: весть хозяину компании — через шину, без слов; в журнал событий не идёт', async () => {
