@@ -314,6 +314,30 @@ describe('сессия становится записью', () => {
     }
   });
 
+  it('проект назван, а внутри идёт одна вложенная — запись её; начали позже работы — самого проекта', async () => {
+    const nested = async (goalId: string, name: string) => {
+      const goal = { goalId, name, result: 'Работает', managerId: ANN };
+      const { projectId } = await act('projects.addGoal', goal);
+      await act('projects.startGoal', { projectId });
+      return projectId as string;
+    };
+    const late = await nested(school, 'Меню');
+    now = START - MINUTE;
+    const login = await nested(polis, 'Вход');
+    now = NOW;
+    await accept();
+    now += 30 * MINUTE;
+    await jobs();
+
+    expect(await works(polis)).toEqual([]);
+    expect(await works(login)).toMatchObject([{ text: { topic: TOPIC } }]);
+    expect(await works(late)).toEqual([]);
+    expect(await works(school)).toMatchObject([{ text: { topic: 'Меню' } }]);
+    const asked = { projectId: polis, nested: true };
+    const { topics } = await call('labor.getProjectWork', asked);
+    expect(topics).toMatchObject([{ works: [{ projectId: login }] }]);
+  });
+
   it('модель молчит, ответила негодным — кусок ждёт всё дольше; потом запись одна', async () => {
     await accept();
     now += 30 * MINUTE;

@@ -12,6 +12,8 @@ import type {
 
 export const POLIS = testUuid('polis-project');
 export const SCHOOL = testUuid('school-project');
+/** Вложенная в `studio/polis`. */
+export const GOAL = testUuid('nested-goal');
 export const PERSON = testUuid('person');
 export const T0 = Date.UTC(2027, 0, 11, 5);
 export const MINUTE = 60_000;
@@ -23,10 +25,11 @@ const DIRS = [
   { dir: '/w/school', project: 'studio/school' },
 ];
 
-const dirs = new ProjectDirs(DIRS, [
+const OPEN = [
   { address: 'studio/polis', projectId: POLIS },
   { address: 'studio/school', projectId: SCHOOL },
-]);
+];
+const dirs = new ProjectDirs(DIRS, OPEN);
 
 /** Каждая строка образца занимает столько байт. */
 export const STEP = 10;
@@ -89,6 +92,22 @@ export class SampleFile {
   /** Тот же файл, когда этих проектов среди открытых уже нет. */
   withoutProjects(): SampleFile {
     return new SampleFile(this.rows, this.launch, new ProjectDirs(DIRS, []));
+  }
+
+  /** Тот же файл, когда закрыли только `studio/school`. */
+  withoutSchool(): SampleFile {
+    const open = OPEN.filter(({ projectId }) => projectId !== SCHOOL);
+    return new SampleFile(this.rows, this.launch, new ProjectDirs(DIRS, open));
+  }
+
+  /** Тот же файл, когда внутри `studio/polis` с этой минуты идёт вложенная. */
+  withGoal(minute: number): SampleFile {
+    const goal = {
+      ...{ projectId: GOAL, address: 'studio/polis/goal', goalId: POLIS },
+      aloneSince: T0 + minute * MINUTE,
+    };
+    const owners = new ProjectDirs(DIRS, [...OPEN, goal]);
+    return new SampleFile(this.rows, this.launch, owners);
   }
 
   /**

@@ -10,8 +10,8 @@ type Told = NonNullable<ReturnType<WorkAr['told']>>;
 const RUNNING_MS = 15 * 60_000;
 
 /**
- * Тема: имя — от последней записи, записи — новые сверху. Помеха — от последней
- * записи своей цели: другая цель её не снимает; из нескольких — самая свежая.
+ * Тема — имя внутри одной цели: у другой это другая тема. Имя и помеха — от
+ * последней записи, записи — новые сверху.
  */
 export type ProjectTopic = Pick<Told, 'topic' | 'blocker'> & {
   readonly works: readonly Told['work'][];
@@ -103,16 +103,13 @@ export class ProjectWork {
       const told = work.told();
       if (!told || work.endedAt < from || work.endedAt >= to) continue;
       const name = new ComparedName(told.topic);
-      const known = topics.find(({ topic }) => name.isSame(topic));
       const { topic, blocker, work: one } = told;
-      if (!known) {
-        topics.push({ topic, blocker, works: [one] });
-        continue;
-      }
-      if (known.works.every(({ projectId }) => projectId !== one.projectId)) {
-        known.blocker ??= blocker;
-      }
-      known.works.push(one);
+      const known = topics.find(
+        ({ topic, works: [last] }) =>
+          last?.projectId === one.projectId && name.isSame(topic),
+      );
+      if (known) known.works.push(one);
+      else topics.push({ topic, blocker, works: [one] });
     }
     return topics;
   }
