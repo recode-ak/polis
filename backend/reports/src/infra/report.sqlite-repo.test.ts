@@ -36,14 +36,19 @@ describe('ReportSqliteRepo', () => {
     );
   });
 
-  it('О103: рядом с отчётом без минут, как у v0.21.0, — с минутами: читаются оба', async () => {
-    const [bare, timed] = [create('a'), create('b', { minutes: 90 })];
-    for (const report of [bare, timed]) {
+  it('О103: рядом с отчётом без минут, как у v0.21.0, — с минутами, общий и о человеке: читаются все', async () => {
+    const personId = testUuid('vera');
+    const reports = [
+      create('a'),
+      create('b', { minutes: 90 }),
+      create('c', { minutes: 45, personId }),
+    ];
+    for (const report of reports) {
       await new ReportSqliteRepo(file()).save(report);
     }
     const repo = new ReportSqliteRepo(file());
-    expect(await repo.checkRecords()).toBe(2);
-    for (const report of [bare, timed]) {
+    expect(await repo.checkRecords()).toBe(3);
+    for (const report of reports) {
       const stored = await repo.findById(report.uuid);
       expect(stored?.snapshot()).toStrictEqual(report.snapshot());
     }

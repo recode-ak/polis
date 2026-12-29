@@ -131,6 +131,20 @@ describe('ListPersonReportsUc: что входит', () => {
     expect(expectOk(await ask()).entries).toEqual(entries);
   });
 
+  it('О111: минуты в отчёте приложения о нём видны, и прежние; общего отчёта с минутами здесь нет', async () => {
+    const [text, people] = ['Поток', [{ personId: VERA, text: 'Макет' }]];
+    stand.seed({ uuid: testUuid('общий'), text, people, minutes: 90 });
+    stand.seed({ personId: VERA, minutes: 45 }, (report) =>
+      report.revise({ text: 'Сдала', minutes: 60 }, T1),
+    );
+    const [entry, ...more] = await read();
+    expect(more).toEqual([]);
+    expect(entry?.words).toEqual({
+      ...{ text: 'Сдала', minutes: 60, at: T1 },
+      previous: [{ text: 'Сдала макет', minutes: 45, at: T0 }],
+    });
+  });
+
   it('О25: закрыл поручение за другого, назван строкой в общем отчёте — в его срезе нет', async () => {
     stand.done(T0, { assigneeId: GULNARA, closed: { by: VERA } });
     stand.done(T0, { taskId: testUuid('untaken'), assigneeId: undefined });
