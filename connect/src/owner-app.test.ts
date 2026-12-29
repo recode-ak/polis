@@ -186,6 +186,36 @@ describe.each([
     ]);
   });
 
+  it('без человека: вложенную хозяин заводит и начинает, сдаёт её человек', async () => {
+    const { polisId, named } = await open();
+    const school = named(OWNER);
+    const say = async (uc: string, input: object) =>
+      (await school.alone('projects', uc, input)) as Answer;
+    const [top, module] = [testUuid('top'), testUuid('module')];
+    const about = { polisId, result: 'Работает', managerId: BORIS };
+    expectOk(
+      await say('createProject', { ...about, projectId: top, name: 'Вера' }),
+    );
+    const inner = { goalId: top, projectId: module, name: 'Модуль 1' };
+    expectOk(await say('addGoal', { ...inner, result: 'Пройден' }));
+
+    const one = { projectId: module };
+    expectOk(await say('startGoal', one));
+    const sent = { ...one, ready: 'Сайт', where: 'В сети' };
+    expectErr(await say('submitGoal', sent), 'ACCESS_DENIED');
+    const goals = expectOk(
+      (await school.ask('projects', 'listNestedGoals', {
+        goalId: top,
+      })) as Answer,
+    );
+    expect(goals).toMatchObject([{ projectId: module, step: 'started' }]);
+    const { records } = expectOk(await school.history(module));
+    expect(records.map(({ kind, by, app }) => [kind, by, app])).toEqual([
+      ['created', undefined, OWNER],
+      ['goalStarted', undefined, OWNER],
+    ]);
+  });
+
   it('участия человека и ушёл ли принимающий — гостю и самому приложению одно и то же', async () => {
     const { polisId, named } = await open();
     const school = named(OWNER);

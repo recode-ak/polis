@@ -8,6 +8,7 @@ import {
   UseCaseFromDef,
 } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
+import { authorAlone, checkGoalAlone, isAlone } from '../goal-alone';
 import { type ProjectAccess, projectAccess } from '../project-access';
 
 type Input = ParsedInputOf<typeof StartGoalUcDef>;
@@ -32,13 +33,24 @@ export class StartGoalUc extends UseCaseFromDef<
     );
   }
 
+  /** Без человека — только хозяин и только цель; человека проверяет право. */
+  protected override checkPolicy(
+    access: ProjectAccess,
+    caller: Caller<Identified>,
+  ) {
+    const { sender, project } = access;
+    return isAlone(caller)
+      ? checkGoalAlone({ sender, ownPolisId: project.ownPolisId })
+      : super.checkPolicy(access, caller);
+  }
+
   protected async execute(
     _: Input,
-    { project }: ProjectAccess,
+    { project, sender }: ProjectAccess,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
-    const by = this.subject(caller).uuid;
+    const by = authorAlone({ sender }, caller) ?? this.subject(caller).uuid;
     const res = project.startGoal(by, this.now());
     if (!res.ok) return res;
     uow.register(project, this.resolve.projectRepo);
