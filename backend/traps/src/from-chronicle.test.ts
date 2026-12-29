@@ -57,6 +57,8 @@ it('только отобранное, с прежним номером; нов�
     { row: ['K-20261017-cccc', 'trap', 'p', 'Осталась в снимке'], opened: 5 },
     { row: ['K-20261017-dddd', 'fact', null, 'Открывали'], opened: 1 },
     { row: ['K-20261017-ffff', 'trap', null, 'Архив'], status: 'archived' },
+    { row: ['K-20261017-jjjj', 'fact', null, 'Впервые открыли'], opened: 1 },
+    { row: ['K-20261113-kxcr', 'fact', null, 'Факт разобран'], opened: 1 },
     { row: ['K-20261230-hhhh', 'trap', 'p', 'Свежая'], created: LATER },
     { row: ['K-20261230-iiii', 'trap', null, 'Общая 2'], created: LATER },
     { row: ['K-20261017-gggg', 'fact', null, 'Ответ'], created: LATER },
@@ -70,6 +72,7 @@ it('только отобранное, с прежним номером; нов�
   ];
   const fresh = [
     'K-20261017-gggg: Ответ',
+    'K-20261017-jjjj: Впервые открыли',
     'K-20261230-hhhh, polis: Свежая',
     'K-20261230-iiii: Общая 2',
   ];
@@ -116,7 +119,7 @@ it('только отобранное, с прежним номером; нов�
   expect(last).toMatchObject({
     moved: 1,
     skipped: 3,
-    fresh: fresh.slice(0, 2),
+    fresh: fresh.slice(0, 3),
   });
 });
 
@@ -168,4 +171,44 @@ it('команда с чтением токена цела только в пр�
   expect(await fixOf('K-20261113-zzzz')).toBe(
     'TOKEN=[вырезано: пароль]\ncurl -H "Authorization: Bearer $TOKEN" x',
   );
+});
+
+it('правило в permissions добавляет человек, а не агент', async () => {
+  const ask =
+    'добавляет только человек: агент просит его об этом, сам настройки не правит и отказ не обходит.';
+  const path = chronicle([
+    {
+      row: ['K-20261017-kqg7', 'trap', null, 'Запись наружу'],
+      fix: 'Либо добавить в permissions.allow (a.json) правило вида "Bash(x:*)", либо выйти из auto mode (Shift+Tab) и подтверждать каждый вызов. Дальше.',
+    },
+    {
+      row: ['K-20261116-gf3a', 'trap', null, 'Деструктивное'],
+      fix: 'Для нужной команды, добавить явное правило в permissions.allow файла a.json, по образцу "Bash(x:*)" — после этого команда проходит.',
+    },
+  ]);
+
+  await moveTraps(path, dir().path, NUR, [
+    'K-20261017-kqg7',
+    'K-20261116-gf3a',
+  ]);
+
+  const fixOf = async (no: string) => (await repo().findByNo(no))?.whole.fix;
+  expect(await fixOf('K-20261017-kqg7')).toBe(
+    `Правило в permissions.allow (a.json) вида "Bash(x:*)" ${ask} Либо человек выходит из auto mode (Shift+Tab) и подтверждает каждый вызов. Дальше.`,
+  );
+  expect(await fixOf('K-20261116-gf3a')).toBe(
+    `Для нужной команды, правило в permissions.allow файла a.json, по образцу "Bash(x:*)", ${ask} После этого команда проходит.`,
+  );
+});
+
+it('правка не нашла своих слов — запись названа и не перенесена', async () => {
+  const path = chronicle([
+    { row: ['K-20261017-kqg7', 'trap', null, 'Другие слова'], fix: 'иначе' },
+  ]);
+
+  const moved = await moveTraps(path, dir().path, NUR, ['K-20261017-kqg7']);
+
+  const fresh = ['K-20261017-kqg7: Другие слова'];
+  expect(moved).toMatchObject({ moved: 0, fresh });
+  expect(await repo().findActing()).toEqual([]);
 });

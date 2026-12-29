@@ -4,7 +4,8 @@
  *   bun backend/traps/src/from-chronicle.ts <копия chronicle.db> <каталог данных> <uuid человека> [номер…]
  *
  * Берёт только отобранное (287) и номера, названные в команде. Записанное в
- * chronicle после разбора называет в `fresh` и не переносит: решает агент.
+ * chronicle после разбора и факт, впервые открытый после него, называет в
+ * `fresh` и не переносит: решает агент.
  * Номера прежние. Только добавляет: записанный номер пропускает, поэтому повтор
  * безвреден — и служит сверкой: `skipped` — сколько уже здесь, `differs` — чьи
  * слова разошлись. Мимо операций: они дали бы новый номер и отказали похожим.
@@ -12,11 +13,12 @@
 import { Database } from 'bun:sqlite';
 import { join } from 'node:path';
 import { cleanTrap, TrapAr } from '@polis/domain/traps';
-import { PICKED, REVIEWED_AT } from './from-chronicle.picked';
+import { LEFT_FACTS, PICKED, REVIEWED_AT } from './from-chronicle.picked';
 import { TrapSqliteRepo } from './infra/trap.sqlite-repo';
 
 type Row = {
   id: string;
+  kind: string;
   project: string | null;
   title: string;
   /** JSON-массив. */
@@ -30,7 +32,7 @@ type Row = {
 
 /** Факты — только пригодившиеся (286). */
 const SELECT = `
-  SELECT e.id, p.name AS project, e.title, e.symptoms, e.cause, e.fix,
+  SELECT e.id, e.kind, p.name AS project, e.title, e.symptoms, e.cause, e.fix,
     e.opened, e.last_used_at, e.created_at
   FROM knowledge_entries e LEFT JOIN projects p ON p.id = e.project_id
   WHERE e.status = 'active' AND (e.kind = 'trap' OR e.opened > 0 OR e.id IN
@@ -46,15 +48,17 @@ type Moved = {
   differs: string[];
   /** Номер и что в нём вырезано. */
   cut: string[];
-  /** Появились после разбора и не перенесены: номер, проект, заголовок. */
+  /** Не разобраны и не перенесены: номер, проект, заголовок. */
   fresh: string[];
 };
 
 /** «токен…: `команда`» — двоеточие на точку. */
 const dotted = (fix: string) => fix.replace(/(токен[^\n:`]*):(?= `)/i, '$1.');
+const ASK =
+  'добавляет только человек: агент просит его об этом, сам настройки не правит и отказ не обходит.';
 /**
- * В этих решениях очистка приняла бы за пароль команду. Просмотрены глазами,
- * секрета нет. Только по номерам: в другой записи так может стоять и настоящий.
+ * Правки по номерам. В `dotted` и `AUTH` очистка приняла бы за пароль команду:
+ * просмотрены глазами, секрета нет, а в другой записи так может стоять и настоящий.
  */
 const REWORDED: Readonly<Record<string, (fix: string) => string>> = {
   'K-20261113-80be': dotted,
@@ -62,8 +66,21 @@ const REWORDED: Readonly<Record<string, (fix: string) => string>> = {
   // Переменная `TOKEN=$(…)` зовётся иначе.
   'R-pi-antigravity-verify-account-403': (fix) =>
     fix.replace(/\bTOKEN\b/g, 'AUTH'),
+  // Советовали агенту самому добавить себе разрешение.
+  'K-20261017-kqg7': (fix) =>
+    fix.replace(
+      /^Либо добавить в (permissions\.allow .*?) правило (вида .*?), либо выйти из auto mode \(Shift\+Tab\) и подтверждать каждый вызов\./,
+      `Правило в $1 $2 ${ASK} Либо человек выходит из auto mode (Shift+Tab) и подтверждает каждый вызов.`,
+    ),
+  'K-20261116-gf3a': (fix) =>
+    fix.replace(
+      /, добавить явное (правило в permissions\.allow .*?) — после этого/,
+      `, $1, ${ASK} После этого`,
+    ),
 };
 const reworded = ({ id, fix }: Row) => REWORDED[id]?.(fix) ?? fix;
+/** Слова в chronicle сменились, и правка их не нашла: разобрать заново. */
+const stale = (row: Row) => row.id in REWORDED && reworded(row) === row.fix;
 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
 
@@ -90,7 +107,12 @@ export async function moveTraps(
   for (const row of rows) {
     const at = Date.parse(row.created_at);
     if (!picked.includes(row.id)) {
-      if (at > REVIEWED_AT) moved.fresh.push(named(row));
+      const fact = row.kind === 'fact' && !LEFT_FACTS.includes(row.id);
+      if (at > REVIEWED_AT || fact) moved.fresh.push(named(row));
+      continue;
+    }
+    if (stale(row)) {
+      moved.fresh.push(named(row));
       continue;
     }
     const { words, cut } = cleanTrap({
