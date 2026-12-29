@@ -9,8 +9,10 @@ export { DaySummarySqliteRepo } from './infra/day-summary.sqlite-repo';
 export { ReportSqliteRepo } from './infra/report.sqlite-repo';
 export { ReportingMarkSqliteRepo } from './infra/reporting-mark.sqlite-repo';
 export { WeekReportSqliteRepo } from './infra/week-report.sqlite-repo';
+export { WeekSummarySqliteRepo } from './infra/week-summary.sqlite-repo';
 export type { ReportRepo } from './report/report.repo';
 export type { ReportingMarkRepo } from './reporting-mark/reporting-mark.repo';
 export { createReportsModule, type ReportsDeps } from './reports.module';
 export type { WeekReportRepo } from './week-report/week-report.repo';
+export type { WeekSummaryRepo } from './week-summary/week-summary.repo';
 // gen:exports

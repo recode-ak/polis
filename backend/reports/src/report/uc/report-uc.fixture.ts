@@ -50,6 +50,7 @@ import { DaySummaryRepoFake } from '../../day-summary/day-summary.repo.fake';
 import { ReportingMarkRepoFake } from '../../reporting-mark/reporting-mark.repo.fake';
 import type { ReportsDeps } from '../../reports.module';
 import { WeekReportRepoFake } from '../../week-report/week-report.repo.fake';
+import { WeekSummaryRepoFake } from '../../week-summary/week-summary.repo.fake';
 import { ReportRepoFake } from '../report.repo.fake';
 
 export const REPORT = testUuid('report');
@@ -153,6 +154,7 @@ export class ReportUcStand {
     daySummaryRepo: new DaySummaryRepoFake(),
     reportingMarkRepo: new ReportingMarkRepoFake(),
     weekReportRepo: this.weekRepo,
+    weekSummaryRepo: new WeekSummaryRepoFake(),
     model: NO_MODEL,
   };
 

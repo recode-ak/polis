@@ -42,6 +42,7 @@ import { ReportRepoFake } from '../../report/report.repo.fake';
 import { ReportingMarkRepoFake } from '../../reporting-mark/reporting-mark.repo.fake';
 import type { ReportsDeps } from '../../reports.module';
 import { WeekReportRepoFake } from '../../week-report/week-report.repo.fake';
+import { WeekSummaryRepoFake } from '../../week-summary/week-summary.repo.fake';
 import { DaySummaryRepoFake } from '../day-summary.repo.fake';
 import { ListDaySummariesUc } from '../uc/list-day-summaries.uc';
 import { ListSummaryEntriesUc } from '../uc/list-summary-entries.uc';
@@ -111,6 +112,9 @@ export class DaySummaryJobStand {
   readonly dayRepo = new CompanyDayRepoFake();
   readonly repo = new DaySummaryRepoFake();
   readonly markRepo = new ReportingMarkRepoFake();
+  readonly companyWeekRepo = new CompanyWeekRepoFake();
+  readonly sentRepo = new WeekReportRepoFake();
+  readonly weekRepo = new WeekSummaryRepoFake();
   readonly polis = new StubFacade(PolisModuleDef);
   readonly projects = new StubFacade(ProjectsModuleDef);
   readonly labor = new StubFacade(LaborModuleDef);
@@ -195,10 +199,11 @@ export class DaySummaryJobStand {
       ]),
       reportRepo: this.reportRepo,
       companyDayRepo: this.dayRepo,
-      companyWeekRepo: new CompanyWeekRepoFake(),
+      companyWeekRepo: this.companyWeekRepo,
       daySummaryRepo: this.repo,
       reportingMarkRepo: this.markRepo,
-      weekReportRepo: new WeekReportRepoFake(),
+      weekReportRepo: this.sentRepo,
+      weekSummaryRepo: this.weekRepo,
       model: {
         name: 'поддельная',
         askJson: async (_, text) => {

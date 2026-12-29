@@ -73,6 +73,7 @@ import {
   RecordAppWeekUcDef,
 } from './week-report/uc/record-app-week.uc';
 import { WeekReportArDef } from './week-report/week-report.ar';
+import { WeekSummaryArDef } from './week-summary/week-summary.ar';
 // gen:defs:imports
 
 export const ReportsModuleDef = ModuleDef.define({
@@ -94,6 +95,7 @@ export const ReportsModuleDef = ModuleDef.define({
     ReportingMarkArDef,
     CompanyWeekArDef,
     WeekReportArDef,
+    WeekSummaryArDef,
     // gen:defs:aggregates
   ],
   useCases: [
@@ -138,6 +140,7 @@ export const ExternalReportsModuleDef = ModuleDef.define({
     ReportingMarkArDef,
     CompanyWeekArDef,
     WeekReportArDef,
+    WeekSummaryArDef,
   ],
   useCases: [
     ExternalRecordAppReportUcDef,

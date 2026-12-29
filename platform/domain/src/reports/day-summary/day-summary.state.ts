@@ -3,7 +3,7 @@ import * as v from 'valibot';
 import { SummaryTimeFields } from '../company-day/company-day.state';
 
 /** Запись дня: чья она, видно по роду, id — свой у каждого. */
-const EntryRef = v.strictObject({
+export const EntryRef = v.strictObject({
   kind: v.pipe(
     v.picklist(['report', 'task', 'work'], 'Нужен report, task или work'),
     v.description('Отчёт, закрытое поручение или работа с агентом'),
@@ -27,7 +27,7 @@ const PersonLine = v.strictObject({
   ),
 });
 
-const Blocker = v.strictObject({
+export const Blocker = v.strictObject({
   ...PLACE,
   topic: v.optional(F.string('Тема работы, где помеха записана')),
   text: F.string('Что мешает, как записано'),

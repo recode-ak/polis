@@ -8,12 +8,12 @@ import {
 import { lineOf } from '../day-summary/summary-text';
 import {
   type SummaryOfDay,
-  type WeekBlocker,
   type WeekRecord,
   weekBlockers,
 } from './week-blockers';
 import { WEEK_LIMITS as LIMITS } from './week-instructions';
 import { type InsideWeek, WeekQuestion } from './week-question';
+import type { WeekBlocker } from './week-summary.state';
 
 /** Неделя, присланная приложением; слов нет — стёрта, назван человек — о нём. */
 export type SentWeek = PlaceRef & {

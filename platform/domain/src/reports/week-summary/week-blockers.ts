@@ -1,6 +1,5 @@
 import { ComparedName } from '@polis/kernel';
 import type {
-  Blocker,
   ComposedSummary,
   EntryRef,
 } from '../day-summary/day-summary.state';
@@ -13,6 +12,7 @@ import {
   type PlaceRef,
   placeIdOf,
 } from '../day-summary/summary-place';
+import type { WeekBlocker } from './week-summary.state';
 
 /** Собранный итог дня: место, за какой день и чем кончился. */
 export type SummaryOfDay = PlaceRef &
@@ -27,15 +27,6 @@ export type SummaryOfDay = PlaceRef &
 export type WeekRecord = EntryRef &
   PlaceRef &
   Pick<DayRecord, 'at' | 'topic' | 'blocker'>;
-
-/** Помеха недели; `day` — когда о ней сказали в последний раз. */
-export type WeekBlocker = Omit<Blocker, 'maybeCleared'> & {
-  readonly day: string;
-  /** День, после которого она, возможно, снята; записи нет — решила модель. */
-  readonly maybeCleared?:
-    | { readonly day: string; readonly entry?: EntryRef }
-    | undefined;
-};
 
 /**
  * Помехи из итогов дней, дословно, в порядке показа. Сказанное слово в слово о

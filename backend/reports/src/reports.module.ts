@@ -24,6 +24,7 @@ import { GetReportingMarkUc } from './reporting-mark/uc/get-reporting-mark.uc';
 import { SetReportingMarkUc } from './reporting-mark/uc/set-reporting-mark.uc';
 import { RecordAppWeekUc } from './week-report/uc/record-app-week.uc';
 import type { WeekReportRepo } from './week-report/week-report.repo';
+import type { WeekSummaryRepo } from './week-summary/week-summary.repo';
 // gen:defs:imports
 
 /** Резолвер модуля: зависимости фреймворка (`ModuleDeps`) + репозитории. */
@@ -34,7 +35,8 @@ export type ReportsDeps = ModuleDeps & {
   readonly reportingMarkRepo: ReportingMarkRepo;
   readonly companyWeekRepo: CompanyWeekRepo;
   readonly weekReportRepo: WeekReportRepo;
-  /** Чем пересказывать день. */
+  readonly weekSummaryRepo: WeekSummaryRepo;
+  /** Чем пересказывать день и неделю. */
   readonly model: LanguageModel;
   // gen:deps
 };

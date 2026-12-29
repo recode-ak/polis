@@ -58,6 +58,19 @@ const byTurns = <B extends Shown>(blockers: readonly B[]): B[] =>
     .sort((a, b) => a.turn - b.turn || b.blocker.at - a.blocker.at)
     .map(({ blocker }) => blocker);
 
+/** Сколько помех видно; остальные — числом, а хранятся все. */
+const SHOWN = { goal: 20, above: 5 };
+
+/** Для показа: у цели — двадцать, у полиса — пять, остальные числом. */
+export function shownBlockers<B>(
+  all: readonly B[],
+  goalId: string | undefined,
+): { readonly blockers: B[]; readonly moreBlockers: number | undefined } {
+  const blockers = all.slice(0, goalId ? SHOWN.goal : SHOWN.above);
+  const more = all.length - blockers.length;
+  return { blockers, moreBlockers: more > 0 ? more : undefined };
+}
+
 /** О чём спросили модель: помехи «П1», «П2»… и доказательства под своей буквой. */
 type Numbered<B, P> = {
   readonly blockers: readonly B[];

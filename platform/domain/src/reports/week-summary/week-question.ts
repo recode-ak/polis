@@ -7,12 +7,9 @@ import {
   lineOf,
   wholeOf,
 } from '../day-summary/summary-text';
-import {
-  judgedWeek,
-  type SummaryOfDay,
-  type WeekBlocker,
-} from './week-blockers';
+import { judgedWeek, type SummaryOfDay } from './week-blockers';
 import { WEEK_LIMITS as LIMITS } from './week-instructions';
+import type { WeekBlocker } from './week-summary.state';
 
 /** Неделя, которую прислали о месте внутри. */
 export type InsideWeek = {
