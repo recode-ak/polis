@@ -148,11 +148,12 @@ export class WorkAr extends Aggregate<typeof WorkArDef> {
 
   /** Что запись говорит в теме; без текста — ничего. */
   told() {
-    const { uuid: workId, text, stage } = this.state;
+    const { uuid: workId, projectId, text, stage } = this.state;
     if (!text) return undefined;
     const { topic, phrase, blocker } = text;
     const { endedAt } = this;
-    return { topic, blocker, work: { workId, endedAt, phrase, stage } };
+    const work = { workId, projectId, endedAt, phrase, stage };
+    return { topic, blocker, work };
   }
 
   /** Строка списка: без ходов и подробностей. */

@@ -40,9 +40,9 @@ export class SessionRepoFake
   findUnrecorded = async () =>
     this.where(() => true).filter((session) => session.unrecorded().length > 0);
 
-  findInFlight = async (projectId: string) =>
+  findInFlight = async (projectIds: readonly string[]) =>
     this.where(() => true).filter((session) =>
-      session.inFlight().some((work) => work.projectId === projectId),
+      session.inFlight().some((work) => projectIds.includes(work.projectId)),
     );
 
   findTold = async (projectId: string, since: Timestamp) =>

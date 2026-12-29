@@ -174,7 +174,7 @@ describe('SessionSqliteRepo: на диске', () => {
     expect(await repo.findByTurns([key('a')])).toEqual([]);
     expect(await repo.findToParse(T0)).toEqual([]);
     expect(await repo.findUnrecorded()).toEqual([]);
-    expect(await repo.findInFlight(U1)).toEqual([]);
+    expect(await repo.findInFlight([U1])).toEqual([]);
     expect(await repo.findTold(U1, T0)).toEqual([]);
     expect(existsSync(dir().file('нет'))).toBe(false);
   });
@@ -363,13 +363,15 @@ describe.each([
     await save('t', other);
     const told = sessionRow('s').chunks[0]?.parsed?.at ?? 0;
     const ask = async (projectId = project, since = told) => [
-      (await repo.findInFlight(projectId)).map(({ uuid }) => uuid),
+      (await repo.findInFlight([projectId])).map(({ uuid }) => uuid),
       (await repo.findTold(projectId, since)).map(({ uuid }) => uuid),
     ];
     const [s, t] = [testUuid('s'), testUuid('t')];
     expect(await ask()).toEqual([[s], [s]]);
     expect(await ask(project, told + 1)).toEqual([[s], []]);
     expect(await ask(other)).toEqual([[t], [t]]);
+    const either = await repo.findInFlight([project, other]);
+    expect(new Set(either.map(({ uuid }) => uuid))).toEqual(new Set([s, t]));
 
     // Тема, названная раньше, поздней не заслоняет.
     const both = await read(repo, t);

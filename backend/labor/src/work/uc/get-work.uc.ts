@@ -42,7 +42,7 @@ export class GetWorkUc extends UseCaseFromDef<
     const { projectId, personId, busy } = work;
     return ok({
       work,
-      elsewhere: await workRepo.findElsewhere(projectId, [personId], busy),
+      elsewhere: await workRepo.findElsewhere([projectId], [personId], busy),
     });
   }
 

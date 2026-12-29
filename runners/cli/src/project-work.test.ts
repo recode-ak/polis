@@ -41,6 +41,13 @@ const world = async (name: string): Promise<World> => {
   return { stand, polis, school: await stand.project(polisId, 'school') };
 };
 const text = (list: readonly Row[]) => list.map((row) => row(START)).join('');
+/** Две реплики через полчаса, агент — после каждой. */
+const pair = (minute: number, repo: string) => [
+  human(minute, 'раз'),
+  agent(minute + 1, repo),
+  human(minute + 30, 'два'),
+  agent(minute + 31, repo),
+];
 type Time = Record<
   'human' | 'replies' | 'remote' | 'shared' | 'agents',
   number
@@ -96,12 +103,6 @@ describe('часы', () => {
   it('два проекта в одно время — у обоих помечено; ночь трёх агентов — одна ночь', async () => {
     const both = await world('both');
     const { stand, polis, school } = both;
-    const pair = (minute: number, repo: string) => [
-      human(minute, 'раз'),
-      agent(minute + 1, repo),
-      human(minute + 30, 'два'),
-      agent(minute + 31, repo),
-    ];
     await stand.settle('a', text(pair(0, 'polis')));
     await stand.settle('b', text(pair(10, 'school')));
     const night = Array.from({ length: 49 }, (_, i) =>
@@ -210,6 +211,34 @@ describe('сводка', () => {
     const none = await summary(one, polis, { from: at(200), to: at(300) });
     expect([none.topics, none.people, none.late]).toEqual([[], [], 0]);
     expect(none.movedAt).toBe(now);
+  });
+
+  it('nested — вместе с работой вложенной, одним счётом; без него — только своя', async () => {
+    const one = await world('nested');
+    const { stand, polis } = one;
+    const inside = { goalId: polis, name: 'Вход', result: 'Открывается' };
+    const { projectId: goal } = await stand.act('projects.addGoal', inside);
+    stand.dirs = [
+      { dir: '/w/polis', project: 'u7/polis' },
+      { dir: '/w/school', project: 'u7/polis/Вход' },
+    ];
+    await stand.settle('a', text(pair(0, 'polis')));
+    await stand.settle('b', text(pair(10, 'school')));
+
+    const works = ({ topics }: { topics: { works: object[] }[] }) =>
+      topics.flatMap((topic) => topic.works);
+    const own = await summary(one, polis);
+    expect(works(own)).toEqual([
+      { workId: expect.any(String), endedAt: at(31), phrase: 'Работает' },
+    ]);
+    const whole = await summary(one, polis, { nested: true });
+    expect(works(whole)).toMatchObject([
+      { projectId: goal, endedAt: at(41) },
+      { projectId: polis, endedAt: at(31) },
+    ]);
+    expect([own.movedAt, whole.movedAt]).toEqual([at(31), at(41)]);
+    // Одновременное внутри одного дерева — не «в двух делах сразу».
+    expect([own.time.shared, whole.time.shared]).toEqual([10 * MINUTE, 0]);
   });
 });
 

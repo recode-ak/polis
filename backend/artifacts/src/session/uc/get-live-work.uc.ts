@@ -20,12 +20,12 @@ export class GetLiveWorkUc extends UseCaseFromDef<
     super(GetLiveWorkUcDef, deps, module);
   }
 
-  protected async load({ projectId }: Input) {
+  protected async load({ projectIds }: Input) {
     const { sessionRepo } = this.resolve;
-    return ok({ sessions: await sessionRepo.findInFlight(projectId) });
+    return ok({ sessions: await sessionRepo.findInFlight(projectIds) });
   }
 
-  protected async execute({ projectId }: Input, { sessions }: Loaded) {
-    return ok(liveWork(sessions, projectId, this.now()));
+  protected async execute({ projectIds }: Input, { sessions }: Loaded) {
+    return ok(liveWork(sessions, projectIds, this.now()));
   }
 }

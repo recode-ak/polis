@@ -72,6 +72,11 @@ export const agent = (minute: number, dir: string, text = 'готово') => {
  */
 export class SessionStand {
   readonly logger = new MemoryLogger();
+  /** Чей каталог — по настройке машины. */
+  dirs = ['polis', 'school'].map((name) => ({
+    dir: `/w/${name}`,
+    project: `u7/${name}`,
+  }));
   private readonly kept = new Map<string, number>();
 
   constructor(
@@ -123,10 +128,7 @@ export class SessionStand {
     const input = {
       ...{ agent: 'claude-code', session, file: `${session}.jsonl`, from },
       text: Buffer.from(text).subarray(from).toString(),
-      projects: ['polis', 'school'].map((name) => ({
-        dir: `/w/${name}`,
-        project: `u7/${name}`,
-      })),
+      projects: this.dirs,
     };
     const res = done(await this.call('artifacts.acceptSessionPart', input, by));
     this.kept.set(session, res.kept);

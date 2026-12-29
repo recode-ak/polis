@@ -45,23 +45,26 @@ export class WorkRepoFake
       ({ endedAt }) => endedAt >= from && endedAt < to,
     );
 
-  findTouching = async (projectId: string, period: Period) =>
-    (await this.findByProject(projectId, {})).filter((work) =>
-      touches(work, period),
-    );
+  findTouching = async (projectIds: readonly string[], period: Period) =>
+    (await this.findByProjects(projectIds, {}))
+      .filter((work) => touches(work, period))
+      .toSorted(newestFirst);
 
   findElsewhere = async (
-    projectId: string,
+    projectIds: readonly string[],
     people: readonly string[],
     period: Period,
   ) =>
     this.where(
-      (row) => row.projectId !== projectId && people.includes(row.personId),
+      (row) =>
+        !projectIds.includes(row.projectId) && people.includes(row.personId),
     ).filter((work) => touches(work, period));
 
-  findLast = async (projectId: string) =>
-    (await this.findByProject(projectId, {}))[0];
+  findLast = async (projectIds: readonly string[]) =>
+    (await this.findByProjects(projectIds, {})).toSorted(newestFirst)[0];
 }
+
+const newestFirst = (a: WorkAr, b: WorkAr) => b.endedAt - a.endedAt;
 
 const touches = (
   { busy }: WorkAr,

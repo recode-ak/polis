@@ -7,6 +7,7 @@ import {
   HOUR,
   MINUTE,
   OLEG,
+  PROJECT,
   said,
   T0,
   turn,
@@ -36,6 +37,7 @@ describe('ProjectWork: темы', () => {
         works: [
           {
             workId: testUuid('d'),
+            projectId: PROJECT,
             endedAt: at(50),
             phrase: 'короче',
             stage: 2,
@@ -48,12 +50,14 @@ describe('ProjectWork: темы', () => {
         works: [
           {
             workId: testUuid('c'),
+            projectId: PROJECT,
             endedAt: at(35),
             phrase: 'войти можно',
             stage: undefined,
           },
           {
             workId: testUuid('a'),
+            projectId: PROJECT,
             endedAt: at(10),
             phrase: 'нашли причину',
             stage: undefined,

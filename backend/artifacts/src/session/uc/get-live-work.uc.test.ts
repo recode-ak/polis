@@ -25,7 +25,7 @@ const LABOR = new SystemCaller({
 });
 const { createdAt: AT } = sessionRow('s');
 
-const ask = (projectId = PROJECT, caller: unknown = LABOR) =>
+const ask = (projectIds = [PROJECT], caller: unknown = LABOR) =>
   new GetLiveWorkUc(
     {
       app: testAppContext({ at: AT }).app,
@@ -36,7 +36,7 @@ const ask = (projectId = PROJECT, caller: unknown = LABOR) =>
       model: noModel,
     },
     ArtifactsModuleDef,
-  ).handle({ projectId }, caller as SystemCaller, TEST_TRACE);
+  ).handle({ projectIds }, caller as SystemCaller, TEST_TRACE);
 
 it('по проекту — все его сессии; о другом проекте сказать нечего', async () => {
   expect(expectOk(await ask())).toEqual({
@@ -44,10 +44,10 @@ it('по проекту — все его сессии; о другом прое
     movedAt: AT,
     waiting: { sessions: 2, since: AT },
   });
-  expect(expectOk(await ask(testUuid('other')))).toEqual({ running: false });
+  expect(expectOk(await ask([testUuid('other')]))).toEqual({ running: false });
 });
 
 it('человеку закрыто: ему отвечает «Труд»', async () => {
   const ann = new UserCaller({ uuid: testUuid('ann') });
-  expectErr(await ask(PROJECT, ann), 'UNAUTHORIZED');
+  expectErr(await ask([PROJECT], ann), 'UNAUTHORIZED');
 });
