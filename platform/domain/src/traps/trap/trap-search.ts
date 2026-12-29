@@ -10,6 +10,8 @@ type Searched = {
 /** Обычный поиск: столько слов запроса есть в ловушке. */
 const RELEVANT = 0.4;
 /** Строка ошибки и симптом — почти наверняка об одном. */
+const SURE = 0.9;
+/** Симптомы двух ловушек схожи — похоже на повтор. */
 const SAME_SYMPTOM = 0.75;
 /**
  * Заголовок с симптомами схожи целиком — похоже на повтор. Порог низкий: лишний
@@ -26,8 +28,8 @@ const TELLING_LINE = 3;
 
 /**
  * Поиск по действующим ловушкам: дословный текст ошибки против заголовка и
- * симптомов. Пороги обычного и строгого поиска подобраны в chronicle на
- * настоящих ошибках.
+ * симптомов. Порог обычного поиска подобран в chronicle, остальные — на копии
+ * его базы и настоящих ошибках.
  */
 export const TrapSearch = {
   /** Агент спросил сам: лишняя строка в ответе не беда. */
@@ -39,9 +41,10 @@ export const TrapSearch = {
 
   /** Агент не спрашивал: молчать лучше, чем ошибиться. */
   sure: <T extends Searched>(traps: readonly T[], text: string): T[] => {
-    const lines = linesOf(text).map(({ words }) => words);
-    const score = (trap: T) => closest(lines, trap.symptoms);
-    return best(traps, score, { least: SAME_SYMPTOM, most: 2 });
+    const lines = linesOf(text).map(({ words }) => withoutNumbers(words));
+    const score = (trap: T) =>
+      closest(lines, trap.symptoms.map(stems).map(withoutNumbers));
+    return best(traps, score, { least: SURE, most: 2 });
   },
 
   /** Похожие на ту, что записывают: по симптому или по всем словам. */
@@ -54,7 +57,7 @@ export const TrapSearch = {
     // Обе схожести — в долях своего порога: 1 — уже похожа.
     const score = (trap: T) =>
       Math.max(
-        closest(symptoms, trap.symptoms) / SAME_SYMPTOM,
+        closest(symptoms, trap.symptoms.map(stems)) / SAME_SYMPTOM,
         similarity(whole, stems(wordsOf(trap))) / SAME_WORDS,
       );
     return best(traps, score, { least: 1, most: 3 });
@@ -104,14 +107,17 @@ function relevance(
 /** Самая близкая пара «сказанное — симптом». */
 function closest(
   said: readonly ReadonlySet<string>[],
-  symptoms: readonly string[],
+  symptoms: readonly ReadonlySet<string>[],
 ): number {
-  const own = symptoms.map(stems);
   return Math.max(
     0,
-    ...said.flatMap((words) => own.map((one) => similarity(words, one))),
+    ...said.flatMap((words) => symptoms.map((one) => similarity(words, one))),
   );
 }
+
+/** Номер строки и время у каждого запуска свои. */
+const withoutNumbers = (words: ReadonlySet<string>): ReadonlySet<string> =>
+  new Set([...words].filter((word) => !/^\d+$/.test(word)));
 
 function best<T>(
   traps: readonly T[],

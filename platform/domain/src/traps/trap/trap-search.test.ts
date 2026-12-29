@@ -74,6 +74,10 @@ describe('почти наверняка', () => {
       'bash: line 7: bun: command not found',
     ],
     ['без номера строки', 'bash: bun: command not found'],
+    [
+      'числа этого запуска',
+      '412: bash: line 1: bun: command not found 95 1024',
+    ],
   ])('%s — находит', (_, text) => {
     expect(nos(TrapSearch.sure(ALL, text))).toEqual([SSH.no]);
   });
@@ -81,6 +85,7 @@ describe('почти наверняка', () => {
   it.each([
     ['слова есть только в заголовке', 'Biome схлопывает массивы JSON'],
     ['разведка', 'ls: cannot access /srv/bun: No such file or directory'],
+    ['нет другой команды', 'bash: line 1: jq: command not found'],
   ])('%s — молчит', (_, text) => {
     expect(TrapSearch.sure(ALL, text)).toEqual([]);
   });
