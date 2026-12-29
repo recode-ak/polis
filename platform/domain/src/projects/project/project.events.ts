@@ -317,7 +317,7 @@ export const ProjectEvents = EventDef.define('projects.project', {
   goalStarted: {
     label: 'Вложенная цель начата',
     description: 'Цель внутри другой взяли в работу.',
-    payload: v.object(RecordFields),
+    payload: v.object({ ...RecordFields, happened: HappenedField }),
   },
   goalSubmitted: {
     label: 'Вложенная цель сдана',

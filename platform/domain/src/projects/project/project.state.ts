@@ -356,6 +356,12 @@ const NestedVo = v.strictObject({
   ),
   step: GoalStep,
   ...path,
+  started: v.pipe(
+    path.started,
+    v.description(
+      'Кто и когда начал; нет — не начинали или начатой перенесло приложение: его день — в записи истории',
+    ),
+  ),
   submission: v.pipe(
     v.optional(SubmissionVo),
     v.description(

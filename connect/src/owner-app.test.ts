@@ -340,6 +340,25 @@ describe.each([
       { kind: 'appOpened', app: OWNER, happened: past },
       { kind: 'appClosed', app: OWNER, happened: past },
     ]);
+
+    // Внутри другой и с уроками: начата тем же днём.
+    const outer = testUuid('student');
+    const about = { projectId: outer, polisId, name: 'Вера', result: 'Есть' };
+    const top = { ...about, managerId: BORIS };
+    expectOk((await school.alone('projects', 'createProject', top)) as Answer);
+    const inner = { ...goal, projectId: testUuid('inner'), goalId: outer };
+    const closed = { outcome: 'stopped', day, reason: 'Ушла' };
+    const lessons = [{ ...lesson, key: 'e2:l1', outcome: 'done' }];
+    expectOk(await say({ ...inner, lessons, closed }));
+    expect(await read('listNestedGoals', { goalId: outer })).toMatchObject([
+      { projectId: inner.projectId, state: 'stopped', step: 'started' },
+    ]);
+    const { records: steps } = expectOk(await school.history(inner.projectId));
+    expect(steps).toMatchObject([
+      { kind: 'created', app: OWNER, happened: past },
+      { kind: 'goalStarted', app: OWNER, happened: past },
+      { kind: 'stopped', app: OWNER, happened: past },
+    ]);
   });
 
   it('чтения задач: «мои» по приложению, «Я поручил», все открытые приложения', async () => {

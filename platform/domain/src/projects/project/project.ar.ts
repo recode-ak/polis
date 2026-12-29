@@ -906,14 +906,22 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     });
   }
 
-  /** Вложенную цель взяли в работу; внешняя сама от этого не начинается. */
-  startGoal(by: string, at: Timestamp): Result<void, StepError> {
+  /**
+   * Вложенную цель взяли в работу; внешняя сама от этого не начинается. Прошлое
+   * начало переносит приложение: его автор и день — только в записи.
+   */
+  startGoal(
+    by: Author,
+    at: Timestamp,
+    happened?: Happened,
+  ): Result<void, StepError> {
     return this.change(at, (draft, emit) => {
       const found = nestedOf(draft, 'next');
       if (!found.ok) return found;
       found.value.step = 'started';
-      found.value.started = { by, at };
-      emit(ProjectEvents.goalStarted.make(nextRecord(draft, by, at)));
+      if (typeof by === 'string') found.value.started = { by, at };
+      const said = nextRecord(draft, by, at);
+      emit(ProjectEvents.goalStarted.make({ ...said, happened }));
       return ok();
     });
   }

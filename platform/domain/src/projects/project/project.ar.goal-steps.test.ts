@@ -107,6 +107,26 @@ describe('Вложенная цель: ход', () => {
     expect(records[4]).toMatchObject({ no: 6, words: 'Да', acceptance });
   });
 
+  it('начатой перенесло приложение: день — в записи, в состоянии автора нет', () => {
+    const one = nested();
+    const happened = { day: '2026-05-10', imported: true };
+    expectOk(one.startGoal({ app: 'school' }, T1, happened));
+    // Состояние — прежнего вида: его читает и сервис, который дня не знает.
+    expect(one.snapshot().nested).toEqual({
+      ...{ goalId: outer.uuid, order: 2, check: 'Глазами', step: 'started' },
+    });
+    const record = JSON.parse(JSON.stringify(lastRecord(one)));
+    expect(record).toMatchObject({ no: 2, at: T1, app: 'school', happened });
+    expect(record).not.toHaveProperty('by');
+    expect(one.peopleIds()).not.toContain(undefined);
+    expect(
+      expectErr(one.startGoal(VERA, T2), 'PROJECT_GOAL_WRONG_STATE').payload,
+    ).toEqual({ step: 'started' });
+    expectOk(one.submitGoal(sent, VERA, T2));
+    expectOk(one.acceptGoal(yes, {}, LEADER, T3));
+    expect(one.step).toBe('accepted');
+  });
+
   it('вернули второй раз — счёт растёт, видно последнее замечание', () => {
     const one = submit(nested());
     expectOk(one.returnGoal(no('Раз'), {}, LEADER, T1));
