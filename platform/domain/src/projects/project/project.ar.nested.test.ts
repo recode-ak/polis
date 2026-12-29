@@ -72,13 +72,10 @@ describe('Вложенная цель: состояние', () => {
   });
 
   const nested = plain;
-  const promise = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
-  const stage = { stage: 1, ...promise, state: 'next' };
   it.each([
     ['свой полис', { nested, managerId: undefined, ownPolisId: TEAM }],
     ['«Текущие»', { nested, current: true }],
     ['свой заказчик', { nested, customer: 'Клиника' }],
-    ['стадия в плане', { nested, stages: [stage] }],
     [
       'приёмка у открытой',
       { nested: { ...full, acceptance: { basis: 'own' } } },

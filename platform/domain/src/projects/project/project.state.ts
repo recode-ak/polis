@@ -500,10 +500,9 @@ export const ProjectState = v.pipe(
     'Закрыл либо человек, либо приложение',
   ),
   v.check(
-    ({ nested, ownPolisId, current, customer, stages, dropped }) =>
-      !nested ||
-      (!ownPolisId && !current && !customer && !stages?.[0] && !dropped?.[0]),
-    'У вложенной цели нет своего полиса, места в «Текущих», заказчика и стадий',
+    ({ nested, ownPolisId, current, customer }) =>
+      !nested || (!ownPolisId && !current && !customer),
+    'У вложенной цели нет своего полиса, места в «Текущих» и заказчика',
   ),
   v.check(
     ({ nested, state }) => !nested?.acceptance || state === 'completed',
