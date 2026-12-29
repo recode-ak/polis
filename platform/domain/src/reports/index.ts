@@ -5,10 +5,18 @@ export {
   DEFAULT_SUMMARY_TIME,
   dayAt,
   dayOfSummary,
+  daysAfter,
   momentOfReport,
   type SummaryTime,
   type SummaryWindow,
 } from './company-day/summary-time';
+export {
+  type AwaitedWeek,
+  CompanyWeekAr,
+  CompanyWeekArDef,
+  type GatheredWeek,
+} from './company-week/company-week.ar';
+export { DEFAULT_WEEK_TIME, type WeekDays } from './company-week/week-days';
 export * from './contract';
 export {
   DaySummaryAr,
@@ -30,11 +38,44 @@ export {
 } from './day-summary/summary-place';
 export { PolisPeople } from './report/polis-people';
 export { type CreateReport, ReportAr, ReportArDef } from './report/report.ar';
-export type { ReportPlace } from './report/report.rules';
+export type { ReportPlace, WritingPlace } from './report/report.rules';
 export type { ReportEntry } from './report/report-entry';
 export { type ActingMark, NearestMark } from './reporting-mark/nearest-mark';
 export {
   ReportingMarkAr,
   ReportingMarkArDef,
 } from './reporting-mark/reporting-mark.ar';
+export {
+  type CreateWeekReport,
+  WeekReportAr,
+  WeekReportArDef,
+} from './week-report/week-report.ar';
+export type { WeekPlace } from './week-report/week-report.rules';
+export {
+  briefOf,
+  InsidePlaces,
+  weekRows,
+} from './week-report/week-rows';
+export type { Week, WeekRow, WeekStory } from './week-report/week-view';
+export type { EndingWeek } from './week-summary/ending-week';
+export {
+  type ComposedWeek,
+  type SentWeek,
+  SummaryWeek,
+  type WeekDraft,
+} from './week-summary/summary-week';
+export {
+  type SummaryOfDay,
+  weekBlockers,
+} from './week-summary/week-blockers';
+export {
+  WEEK_INSTRUCTIONS,
+  WEEK_LIMITS,
+} from './week-summary/week-instructions';
+export { weekPeriod } from './week-summary/week-period';
+export {
+  WeekSummaryAr,
+  WeekSummaryArDef,
+} from './week-summary/week-summary.ar';
+export type { WeekBlocker } from './week-summary/week-summary.state';
 // gen:exports

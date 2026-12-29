@@ -1,9 +1,15 @@
-import { actionInput } from '@polis/kernel';
+import { actionInput, HappenedField } from '@polis/kernel';
 import { allowAll, F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { ProjectArDef } from '../project.ar';
 import { ProjectFields, ProjectState } from '../project.state';
 import { GoalCountVo } from '../project-summary';
+
+const moment = (label: string, about: string) =>
+  v.pipe(
+    v.optional(v.object({ at: F.timestamp(label), happened: HappenedField })),
+    v.description(about),
+  );
 
 /** Для «Отчётности» и «Труда»: чьё дело сейчас, что оно обещало, сколько вложенных целей принято и закрыто ли оно. */
 export const ListDealsUcDef = UseCaseDef.define({
@@ -73,6 +79,8 @@ export const ListDealsUcDef = UseCaseDef.define({
         v.optional(v.literal(true)),
         v.description('Дело закрыто, чем бы ни кончилось; нет — открыто'),
       ),
+      since: moment('заведения', 'Когда дело завели'),
+      until: moment('закрытия', 'Когда дело закрыли; нет — открыто'),
     }),
   ),
   errors: [],

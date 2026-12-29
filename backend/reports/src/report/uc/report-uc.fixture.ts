@@ -18,7 +18,12 @@ import {
   ProjectErrors,
   ProjectsModuleDef,
 } from '@polis/domain/projects/contract';
-import { ReportAr, ReportsModuleDef } from '@polis/domain/reports';
+import {
+  type CreateWeekReport,
+  ReportAr,
+  ReportsModuleDef,
+  WeekReportAr,
+} from '@polis/domain/reports';
 import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
 import {
   CoreErrors,
@@ -40,9 +45,12 @@ import {
   testUuid,
 } from 'dmg-core/testing';
 import { CompanyDayRepoFake } from '../../company-day/company-day.repo.fake';
+import { CompanyWeekRepoFake } from '../../company-week/company-week.repo.fake';
 import { DaySummaryRepoFake } from '../../day-summary/day-summary.repo.fake';
 import { ReportingMarkRepoFake } from '../../reporting-mark/reporting-mark.repo.fake';
 import type { ReportsDeps } from '../../reports.module';
+import { WeekReportRepoFake } from '../../week-report/week-report.repo.fake';
+import { WeekSummaryRepoFake } from '../../week-summary/week-summary.repo.fake';
 import { ReportRepoFake } from '../report.repo.fake';
 
 export const REPORT = testUuid('report');
@@ -115,6 +123,7 @@ const POLISES = new Map([
 /** Полис школы: Нурболат и Вера — члены, Гульнара — участница. */
 export class ReportUcStand {
   readonly repo = new ReportRepoFake();
+  readonly weekRepo = new WeekReportRepoFake();
   readonly polis = new StubFacade(PolisModuleDef);
   readonly projects = new StubFacade(ProjectsModuleDef);
   readonly labor = new StubFacade(LaborModuleDef);
@@ -141,8 +150,11 @@ export class ReportUcStand {
     ]),
     reportRepo: this.repo,
     companyDayRepo: new CompanyDayRepoFake(),
+    companyWeekRepo: new CompanyWeekRepoFake(),
     daySummaryRepo: new DaySummaryRepoFake(),
     reportingMarkRepo: new ReportingMarkRepoFake(),
+    weekReportRepo: this.weekRepo,
+    weekSummaryRepo: new WeekSummaryRepoFake(),
     model: NO_MODEL,
   };
 
@@ -296,6 +308,24 @@ export class ReportUcStand {
     return report;
   }
 
+  /** Неделя школы, присланная раньше; `acts` — что с ней сделали. */
+  seedWeek(
+    said: Partial<CreateWeekReport> = {},
+    ...acts: readonly ((week: WeekReportAr) => Result<unknown, DomainError>)[]
+  ): void {
+    const input = {
+      ...{ uuid: REPORT, polisId: POLIS, from: '2027-01-04', to: '2027-01-10' },
+      ...{ text: 'Сдала макет', ...said },
+    };
+    const week = expectOk(WeekReportAr.create(input, { app: SCHOOL }, T0));
+    for (const act of acts) expectOk(act(week));
+    this.weekRepo.seed(week.snapshot());
+  }
+
+  storedWeek() {
+    return this.weekRepo.restoredOrThrow(REPORT).snapshot();
+  }
+
   stored() {
     return this.repo.restoredOrThrow(REPORT).snapshot();
   }
@@ -303,6 +333,7 @@ export class ReportUcStand {
   /** Отказ ничего не оставил. */
   expectNothingWritten(): void {
     expect(this.repo.saved).toEqual([]);
+    expect(this.weekRepo.saved).toEqual([]);
     expect(this.ctx.published).toEqual([]);
   }
 }

@@ -51,3 +51,13 @@ export const fieldsOf = (value: unknown): Record<string, unknown> =>
 /** То же со списком. */
 export const itemsOf = (value: unknown): Record<string, unknown>[] =>
   Array.isArray(value) ? value.map(fieldsOf) : [];
+
+/** Сколько первых поместится в столько знаков. */
+export function firstWithin<T>(items: readonly T[], max: number): T[] {
+  let left = max;
+  const over = items.findIndex((item) => {
+    left -= JSON.stringify(item).length;
+    return left < 0;
+  });
+  return over < 0 ? [...items] : items.slice(0, over);
+}

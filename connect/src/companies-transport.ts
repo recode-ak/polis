@@ -11,10 +11,13 @@ import {
 } from '@polis/be-projects';
 import {
   CompanyDaySqliteRepo,
+  CompanyWeekSqliteRepo,
   createReportsModule,
   DaySummarySqliteRepo,
   ReportingMarkSqliteRepo,
   ReportSqliteRepo,
+  WeekReportSqliteRepo,
+  WeekSummarySqliteRepo,
 } from '@polis/be-reports';
 import { AppsModuleDef } from '@polis/domain/apps/contract';
 import { ArtifactsModuleDef } from '@polis/domain/artifacts/contract';
@@ -112,8 +115,11 @@ export class CompaniesTransport implements CommandTransport<Identified> {
     const sessionRepo = new SessionSqliteRepo(':memory:');
     const reportRepo = new ReportSqliteRepo(':memory:');
     const companyDayRepo = new CompanyDaySqliteRepo(':memory:');
+    const companyWeekRepo = new CompanyWeekSqliteRepo(':memory:');
     const daySummaryRepo = new DaySummarySqliteRepo(':memory:');
     const reportingMarkRepo = new ReportingMarkSqliteRepo(':memory:');
+    const weekReportRepo = new WeekReportSqliteRepo(':memory:');
+    const weekSummaryRepo = new WeekSummarySqliteRepo(':memory:');
     // События сервиса остаются у него: между приложениями они не доставляются.
     // Дошли бы до шины приложения — его реакция срабатывала бы только в
     // разработке.
@@ -162,7 +168,8 @@ export class CompaniesTransport implements CommandTransport<Identified> {
           createReportsModule({
             ...deps,
             ...{ reportRepo, companyDayRepo, daySummaryRepo },
-            reportingMarkRepo,
+            ...{ companyWeekRepo, reportingMarkRepo, weekReportRepo },
+            weekSummaryRepo,
             model: NO_MODEL,
           }),
       },

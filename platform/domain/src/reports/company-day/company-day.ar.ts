@@ -6,18 +6,18 @@ import {
   type Result,
   type Timestamp,
 } from 'dmg-core';
+import type { EndingWeek } from '../week-summary/ending-week';
 import { CompanyDayErrors } from './company-day.errors';
 import { CompanyDayState } from './company-day.state';
 import { CompanyDayNoticeEvents } from './company-day-notice.events';
 import {
   DEFAULT_SUMMARY_TIME,
+  endOfSummary,
+  isPatienceOver,
   type SummaryTime,
   type SummaryWindow,
   windowAfter,
 } from './summary-time';
-
-/** Сколько ждём модель; минута — разброс между прогонами: они раз в час. */
-const PATIENCE_MS = 3 * 3_600_000 - 60_000;
 
 export const CompanyDayArDef = AggregateDef.define({
   name: 'companyDay',
@@ -36,6 +36,8 @@ type CompanySummary = {
   readonly from: Timestamp;
   readonly to: Timestamp;
   readonly made: string;
+  /** Неделя, которую он кончает. */
+  readonly week?: EndingWeek | undefined;
 };
 
 export class CompanyDayAr extends Aggregate<typeof CompanyDayArDef> {
@@ -62,6 +64,13 @@ export class CompanyDayAr extends Aggregate<typeof CompanyDayArDef> {
     return this.state.upTo;
   }
 
+  /** Собраны ли итоги за этот день, ГГГГ-ММ-ДД, — все, если сменили час. */
+  hasCollected(day: string): boolean {
+    const { upTo, named } = this.state;
+    const end = endOfSummary(day, named ?? DEFAULT_SUMMARY_TIME);
+    return upTo !== undefined && upTo >= end;
+  }
+
   /** Промежуток уже собирают. */
   get isStarted(): boolean {
     return this.state.started !== undefined;
@@ -69,8 +78,7 @@ export class CompanyDayAr extends Aggregate<typeof CompanyDayArDef> {
 
   /** Ждать модель дальше нельзя: вместо пересказа — перечень. */
   isOutOfPatience(now: Timestamp): boolean {
-    const { started } = this.state;
-    return started !== undefined && now - started.at >= PATIENCE_MS;
+    return isPatienceOver(this.state.started?.at, now);
   }
 
   /**
@@ -137,9 +145,10 @@ export class CompanyDayAr extends Aggregate<typeof CompanyDayArDef> {
       draft.upTo = draft.started?.to ?? draft.upTo;
       delete draft.started;
       if (app && summary && summary.made !== 'none') {
-        const { summaryId, day, from, to } = summary;
+        const { summaryId, day, from, to, week } = summary;
         const about = { app, polisId: this.uuid, summaryId, day, from, to };
-        emit(CompanyDayNoticeEvents.summaryReady.make(about));
+        const ending = week && { week };
+        emit(CompanyDayNoticeEvents.summaryReady.make({ ...about, ...ending }));
       }
       return ok();
     });

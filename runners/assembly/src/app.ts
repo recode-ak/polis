@@ -23,10 +23,13 @@ import {
 } from '@polis/be-projects';
 import {
   CompanyDaySqliteRepo,
+  CompanyWeekSqliteRepo,
   createReportsModule,
   DaySummarySqliteRepo,
   ReportingMarkSqliteRepo,
   ReportSqliteRepo,
+  WeekReportSqliteRepo,
+  WeekSummarySqliteRepo,
 } from '@polis/be-reports';
 import { createTrapsModule, TrapSqliteRepo } from '@polis/be-traps';
 import { AppsModuleDef } from '@polis/domain/apps/contract';
@@ -211,10 +214,19 @@ export class App {
             companyDayRepo: new CompanyDaySqliteRepo(
               join(env.dataDir, 'reports.db'),
             ),
+            companyWeekRepo: new CompanyWeekSqliteRepo(
+              join(env.dataDir, 'reports.db'),
+            ),
             daySummaryRepo: new DaySummarySqliteRepo(
               join(env.dataDir, 'reports.db'),
             ),
             reportingMarkRepo: new ReportingMarkSqliteRepo(
+              join(env.dataDir, 'reports.db'),
+            ),
+            weekReportRepo: new WeekReportSqliteRepo(
+              join(env.dataDir, 'reports.db'),
+            ),
+            weekSummaryRepo: new WeekSummarySqliteRepo(
               join(env.dataDir, 'reports.db'),
             ),
             model: env.model

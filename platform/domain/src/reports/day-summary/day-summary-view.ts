@@ -1,20 +1,22 @@
 import { PersonVo } from '@polis/kernel';
 import { F } from 'dmg-core';
 import * as v from 'valibot';
+import { EndingWeekField } from '../week-summary/ending-week';
 import { DaySummaryState } from './day-summary.state';
 
 const { uuid, day, from, to, timeZone } = DaySummaryState.entries;
 
-const PolisVo = v.object({
+export const PolisVo = v.object({
   polisId: F.uuid('полиса'),
   name: F.string('Имя полиса сейчас'),
 });
-const GoalVo = v.object({
+export const GoalVo = v.object({
   projectId: F.uuid('цели'),
   name: F.string('Имя цели сейчас'),
 });
 
-const BlockerVo = v.object({
+/** Помеха итога дня. */
+export const BlockerVo = v.object({
   text: v.pipe(
     F.string('Что мешает'),
     v.description('Что мешает, как записано; до 200 знаков'),
@@ -106,6 +108,7 @@ export const DaySummaryVo = v.object({
       'Чем составлен: model — пересказ модели, он бывает неточен; record — единственная запись как есть; app — прислало приложение; list — перечень: модель не ответила или дело помечено; none — дело помечено, а приложение ничего не прислало, в тексте «Данных нет». Незнакомое показывай как model',
     ),
   ),
+  week: EndingWeekField,
   missed: v.pipe(
     F.int('Сколько записей не вошло'),
     v.description(

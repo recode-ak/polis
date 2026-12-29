@@ -12,7 +12,14 @@ import {
   PEOPLE_LIMITS,
 } from './summary-instructions';
 import type { DayRecord, Place, PlaceTree } from './summary-place';
-import { cleanOf, fieldsOf, itemsOf, lineOf, wholeOf } from './summary-text';
+import {
+  cleanOf,
+  fieldsOf,
+  firstWithin,
+  itemsOf,
+  lineOf,
+  wholeOf,
+} from './summary-text';
 
 /** Из чего складывается итог: своя запись или готовый итог снизу. */
 export type Material = {
@@ -32,16 +39,6 @@ export type Around = {
   /** Записи изнутри, по порядку: о помехе и устаревшем скажут и они. */
   readonly later: readonly DayRecord[];
 };
-
-/** Сколько первых поместится в столько знаков. */
-function within<T>(items: readonly T[], max: number): T[] {
-  let left = max;
-  const over = items.findIndex((item) => {
-    left -= JSON.stringify(item).length;
-    return left < 0;
-  });
-  return over < 0 ? [...items] : items.slice(0, over);
-}
 
 /**
  * Вопрос модели об одном месте и разбор ответа. Люди в посылке — метками «Ч1»:
@@ -81,7 +78,7 @@ export class SummaryQuestion {
       record ? [{ record, ...material }] : [],
     );
     // Первые в показе проверяем первыми; не поместившиеся покажем как есть.
-    const asked = within(
+    const asked = firstWithin(
       blockers.map((b, i) => ({
         ...{ no: `П${i + 1}`, at: clock(b.at), where: tree.nameOf(b) },
         ...{ topic: b.topic, text: lineOf(b.text, 200) },
@@ -90,7 +87,7 @@ export class SummaryQuestion {
     );
     this.asked = asked.length;
     // Поздние вернее снимают помеху и правят устаревшее: они и нужны.
-    const checking = within(
+    const checking = firstWithin(
       later.toReversed().map((r) => ({
         ...{ at: clock(r.at), where: tree.nameOf(r), topic: r.topic },
         text: lineOf(r.text, 200),

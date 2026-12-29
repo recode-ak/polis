@@ -79,7 +79,9 @@ const reason = 'Передумали';
 const [TASK_1, TASK_2, TASK_3, TASK_4, TASK_5, TASK_6] = [
   ...[1, 2, 3, 4, 5, 6],
 ].map((n) => testUuid(`task-${n}`));
-const [REPORT, MINE] = [testUuid('report'), testUuid('mine')];
+const [REPORT, MINE, WEEK] = [...(['report', 'mine', 'week'] as const)].map(
+  (name) => testUuid(name),
+);
 const HALL = testUuid('hall');
 const [TEAM, DEAL, GOAL, CREW, IDLE, SPARE, P1, P2] = [
   ...(['team', 'deal', 'goal', 'crew', 'idle', 'spare', 'p1', 'p2'] as const),
@@ -95,6 +97,8 @@ const steps = (school: string): Step[] => {
   const deal = { ...work, projectId: DEAL, name: 'Весна', ownPolisId: TEAM };
   const crew = { ...place, polisId: CREW, name: 'Сайт' };
   const report = { ...of, reportId: REPORT, day: '2025-12-30', text: 'Афиша' };
+  const days = { from: '2025-12-22', to: '2025-12-28' };
+  const week = { ...of, reportId: WEEK, ...days, text: 'Готовили афишу' };
   const add = { ...of, personId: INNA, periodId: P2, basis };
   return [
     [ANNA, 'polis.foundPolis', team, 'POLIS_ID_TAKEN'],
@@ -260,6 +264,7 @@ const steps = (school: string): Step[] => {
       { reportId: REPORT, text: 'Повесили обе' },
       'REPORT_NOTHING_CHANGED',
     ],
+    [null, 'reports.recordAppWeek', week, 'ok'],
     [VERA, 'reports.writeReport', { ...report, reportId: MINE }, 'ok'],
     [VERA, 'reports.eraseReport', { reportId: MINE }, 'ok'],
     // Стёртое стирают ещё раз — успех, а не отказ.
@@ -367,6 +372,7 @@ describe.each([
       ...{ 'projects.eraseTaskWords': 'ok' },
       ...{ 'reports.recordAppReport': 'REPORT_ID_TAKEN' },
       ...{ 'reports.reviseReport': 'REPORT_NOTHING_CHANGED' },
+      ...{ 'reports.recordAppWeek': 'ok' },
       ...{ 'reports.writeReport': 'REPORT_ERASED' },
       ...{ 'reports.eraseReport': 'ok' },
       ...{ 'projects.declineTask': 'TASK_CLOSED' },

@@ -207,6 +207,20 @@ describe.each([
     expect(await repo.findByPolises([], '2027-01-01', '2027-01-31')).toEqual(
       [],
     );
+    const byGoals = async (...goalIds: string[]) =>
+      (await repo.findByGoals(goalIds, '2027-01-10', '2027-01-11')).map(
+        ({ uuid }) => uuid,
+      );
+    await repo.save(create('цель', { goalId: GOAL, day: '2027-01-11' }, T0));
+    const elsewhere = { goalId: FAR, polisId: OTHER, day: '2027-01-10' };
+    await repo.save(create('в другом', elsewhere, T0));
+    const late = { goalId: GOAL, day: '2027-01-12' };
+    await repo.save(create('поздно', late, T0));
+    expect(await byGoals(GOAL, FAR)).toEqual([
+      ...[testUuid('в другом'), testUuid('цель')],
+    ]);
+    expect(await byGoals(GOAL)).toEqual([testUuid('цель')]);
+    expect(await byGoals()).toEqual([]);
     const byIds = await repo.findByIds([testUuid('б'), testUuid('нет')]);
     expect(byIds.map(({ uuid }) => uuid)).toEqual([testUuid('б')]);
     expect(await repo.findByIds([])).toEqual([]);

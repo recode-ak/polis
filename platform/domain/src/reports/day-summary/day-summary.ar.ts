@@ -8,6 +8,7 @@ import {
 import { dayOfSummary, type SummaryWindow } from '../company-day/summary-time';
 import { DaySummaryErrors } from './day-summary.errors';
 import { type ComposedSummary, DaySummaryState } from './day-summary.state';
+import { shownBlockers } from './summary-blockers';
 import type { DayRecord, Place, PlaceRef, PlaceTree } from './summary-place';
 
 export const DaySummaryArDef = AggregateDef.define({
@@ -19,9 +20,6 @@ export const DaySummaryArDef = AggregateDef.define({
   events: {},
   errors: DaySummaryErrors,
 });
-
-/** Сколько помех видно; остальные — числом, а хранятся все. */
-const SHOWN = { goal: 20, above: 5 };
 
 type CreateDaySummary = {
   /** Выводится из места и конца промежутка: второй раз тот же не запишется. */
@@ -87,12 +85,10 @@ export class DaySummaryAr extends Aggregate<typeof DaySummaryArDef> {
     const { uuid, polisId, goalId, day, from, to, timeZone } = this.view();
     const { words, standing, minutes, made, entered } = this.view();
     const { text, people, blockers } = words;
-    const shown = blockers.slice(0, goalId ? SHOWN.goal : SHOWN.above);
-    const more = blockers.length - shown.length;
     return {
       ...{ summaryId: uuid, polisId, goalId, day, from, to, timeZone },
-      ...{ text, people, blockers: shown, standing, minutes, made, entered },
-      moreBlockers: more > 0 ? more : undefined,
+      ...{ text, people, standing, minutes, made, entered },
+      ...shownBlockers(blockers, goalId),
     };
   }
 

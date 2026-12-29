@@ -12,12 +12,20 @@ import {
   CollectDaySummariesJobDef,
   CompanyDayAr,
   CompanyDayNoticeEvents,
+  CompanyWeekAr,
   type CreateReport,
+  type CreateWeekReport,
   DEFAULT_SUMMARY_TIME,
+  daysAfter,
   type ListDaySummariesUcDef,
+  type ListReportsUcDef,
+  type ListWeeksUcDef,
   ReportAr,
   ReportingMarkAr,
   ReportsModuleDef,
+  type WeekBlocker,
+  WeekReportAr,
+  WeekSummaryAr,
 } from '@polis/domain/reports';
 import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
 import {
@@ -37,9 +45,15 @@ import {
   testUuid,
 } from 'dmg-core/testing';
 import { CompanyDayRepoFake } from '../../company-day/company-day.repo.fake';
+import { CompanyWeekRepoFake } from '../../company-week/company-week.repo.fake';
 import { ReportRepoFake } from '../../report/report.repo.fake';
+import { ListReportsUc } from '../../report/uc/list-reports.uc';
 import { ReportingMarkRepoFake } from '../../reporting-mark/reporting-mark.repo.fake';
 import type { ReportsDeps } from '../../reports.module';
+import { ListWeeksUc } from '../../week-report/uc/list-weeks.uc';
+import { WeekReportRepoFake } from '../../week-report/week-report.repo.fake';
+import { weekIdOf } from '../../week-summary/week-id';
+import { WeekSummaryRepoFake } from '../../week-summary/week-summary.repo.fake';
 import { DaySummaryRepoFake } from '../day-summary.repo.fake';
 import { ListDaySummariesUc } from '../uc/list-day-summaries.uc';
 import { ListSummaryEntriesUc } from '../uc/list-summary-entries.uc';
@@ -70,6 +84,7 @@ type Polis = {
   kind: string;
   readonly parentId?: string;
   readonly ownerApp?: string;
+  readonly since?: number;
   readonly closed?: { readonly basis: string; readonly at: number };
 };
 
@@ -109,18 +124,33 @@ export class DaySummaryJobStand {
   readonly dayRepo = new CompanyDayRepoFake();
   readonly repo = new DaySummaryRepoFake();
   readonly markRepo = new ReportingMarkRepoFake();
+  readonly companyWeekRepo = new CompanyWeekRepoFake();
+  readonly sentRepo = new WeekReportRepoFake();
+  readonly weekRepo = new WeekSummaryRepoFake();
   readonly polis = new StubFacade(PolisModuleDef);
   readonly projects = new StubFacade(ProjectsModuleDef);
   readonly labor = new StubFacade(LaborModuleDef);
   readonly users = new StubFacade(UserModuleDef);
   readonly ctx = testAppContext({ at: DAWN + HOUR });
   readonly asked: Asked[] = [];
+  /** То же о неделях. */
+  readonly askedWeeks: Asked[] = [];
   /** Что отвечает модель о месте с таким именем. */
   answer = async (name: string): Promise<Result<unknown, string>> =>
     ok({ text: `Пересказ: ${name}`, people: [], drop: [] });
 
+  /** Пересказывает ли модель неделю; нет — как решено в домене. */
+  isWeekRetold?: boolean;
+
+  /** И о его неделе. */
+  answerWeek = async (name: string): Promise<Result<unknown, string>> =>
+    ok({ text: `Неделя: ${name}`, drop: [] });
+
   constructor() {
-    this.polis.answer(ListPolisesUcDef, () => ok([...this.polises]) as never);
+    this.polis.answer(
+      ListPolisesUcDef,
+      () => ok(this.polises.map((one) => ({ since: DAWN, ...one }))) as never,
+    );
     this.projects.answer(ListDealsUcDef, ({ polisIds = [], projectIds }) =>
       ok(
         this.deals.filter(({ polisId, projectId }) =>
@@ -132,12 +162,15 @@ export class DaySummaryJobStand {
     );
     this.projects.answer(
       ListDoneTasksUcDef,
-      ({ polisIds = [], taskIds, from = 0, to = 0 }) =>
+      ({ polisIds = [], goalIds = [], taskIds, from = 0, to = 0 }) =>
         ok(
-          this.tasks.filter(({ taskId, polisId, closed: { at } }) =>
+          this.tasks.filter(({ taskId, polisId, goal, closed: { at } }) =>
             taskIds
               ? taskIds.includes(taskId)
-              : polisIds.includes(polisId) && at >= from && at < to,
+              : (polisIds.includes(polisId) ||
+                  goalIds.includes(goal?.projectId ?? '')) &&
+                at >= from &&
+                at < to,
           ),
         ),
     );
@@ -173,6 +206,41 @@ export class DaySummaryJobStand {
     );
   }
 
+  /** Недели, как их читает гость. */
+  weeks(input: InputOf<typeof ListWeeksUcDef>) {
+    return new ListWeeksUc(this.deps, ReportsModuleDef).handle(
+      input,
+      new GuestCaller(),
+      Trace.fromRequest({ requestId: crypto.randomUUID() }),
+    );
+  }
+
+  /** Записи места, как их читает гость. */
+  reports(input: InputOf<typeof ListReportsUcDef>) {
+    return new ListReportsUc(this.deps, ReportsModuleDef).handle(
+      input,
+      new GuestCaller(),
+      Trace.fromRequest({ requestId: crypto.randomUUID() }),
+    );
+  }
+
+  /** Неделя 4–10 января от школы: о цели, а не названа — о проекте. */
+  week(
+    name: string,
+    more: Partial<Omit<CreateWeekReport, 'uuid'>> = {},
+    at = DAWN,
+  ): WeekReportAr {
+    const input = {
+      ...{ uuid: testUuid(name), polisId: SITE, text: name },
+      ...{ from: '2027-01-04', to: '2027-01-10', ...more },
+    };
+    const week = expectOk(
+      WeekReportAr.create(input, { app: 'open-school' }, at),
+    );
+    this.sentRepo.seed(week.snapshot());
+    return week;
+  }
+
   /** Записи итога: вошедшие и нет. */
   entries(summaryId: string) {
     return new ListSummaryEntriesUc(this.deps, ReportsModuleDef).handle(
@@ -193,14 +261,19 @@ export class DaySummaryJobStand {
       ]),
       reportRepo: this.reportRepo,
       companyDayRepo: this.dayRepo,
+      companyWeekRepo: this.companyWeekRepo,
       daySummaryRepo: this.repo,
       reportingMarkRepo: this.markRepo,
+      weekReportRepo: this.sentRepo,
+      weekSummaryRepo: this.weekRepo,
+      isWeekRetold: this.isWeekRetold,
       model: {
         name: 'поддельная',
         askJson: async (_, text) => {
-          const { name } = JSON.parse(text).place;
-          this.asked.push({ name, text });
-          return this.answer(name);
+          const { place, days } = JSON.parse(text);
+          const { name } = place;
+          (days ? this.askedWeeks : this.asked).push({ name, text });
+          return days ? this.answerWeek(name) : this.answer(name);
         },
       },
     };
@@ -219,6 +292,10 @@ export class DaySummaryJobStand {
     const day = expectOk(CompanyDayAr.create(companyId, upTo));
     expectOk(day.startFrom(upTo, upTo));
     this.dayRepo.seed(day.snapshot());
+    // Недели, что кончились к этому дню, обработаны.
+    const at = upTo + 4 * HOUR;
+    const week = CompanyWeekAr.create(companyId, at, DEFAULT_SUMMARY_TIME);
+    this.companyWeekRepo.seed(expectOk(week).snapshot());
   }
 
   /** Работа Веры. */
@@ -262,6 +339,86 @@ export class DaySummaryJobStand {
     };
     const report = ReportAr.create(input, { app: 'open-school' }, at);
     this.reportRepo.seed(expectOk(report).snapshot());
+  }
+
+  /** Неделя 11–17 января, присланная школой. */
+  sentWeek(
+    name: string,
+    about: { polisId?: string; goalId?: string; personId?: string } = {},
+  ): void {
+    const days = { from: '2027-01-11', to: '2027-01-17' };
+    const input = { uuid: testUuid(name), polisId: SITE, ...days, ...about };
+    const by = { app: 'open-school' };
+    const week = WeekReportAr.create({ ...input, text: name }, by, DAWN);
+    this.sentRepo.seed(expectOk(week).snapshot());
+  }
+
+  /** Отчёты места за недели, старые первыми. */
+  weeksOf(place: string) {
+    return this.weekRepo.saved
+      .filter(({ goalId, polisId }) => (goalId ?? polisId) === place)
+      .toSorted((a, b) => a.to.localeCompare(b.to));
+  }
+
+  /** Собранная неделя 4–10 января: о цели, а не названа — о проекте. */
+  gathered(
+    text: string,
+    {
+      polisId = SITE,
+      goalId,
+      to = '2027-01-10',
+      blockers = [],
+      days = [],
+      made = 'model',
+      at = DAWN + 4 * HOUR,
+    }: {
+      polisId?: string;
+      goalId?: string;
+      to?: string;
+      blockers?: readonly (Partial<WeekBlocker> & { text: string })[];
+      days?: readonly string[];
+      made?: 'model' | 'day' | 'list';
+      at?: number;
+    } = {},
+  ): WeekSummaryAr {
+    const place = { polisId, goalId };
+    const end = Date.parse(to) + DAY;
+    const about = { ...place, day: to, at: end - HOUR };
+    const week = WeekSummaryAr.create(
+      {
+        uuid: weekIdOf(place, to),
+        place: {
+          ...{ ...place, name: text, kind: goalId ? 'goal' : 'project' },
+          standing: { due: '2027-03-01', accepted: 1, total: 4 },
+        },
+        week: { from: daysAfter(to, -6), to },
+        period: { from: end - 7 * DAY, to: end, timeZone: 'Asia/Oral' },
+        report: {
+          ...{ text, made, days, weeks: [] },
+          blockers: blockers.map((one) => ({ ...about, ...one })),
+        },
+        model: 'поддельная',
+      },
+      at,
+    );
+    this.weekRepo.seed(expectOk(week).snapshot());
+    return expectOk(week);
+  }
+
+  /** По какой день обработаны недели. */
+  weeksUpTo(companyId = COMPANY) {
+    return this.companyWeekRepo.restored(companyId)?.upTo;
+  }
+
+  /** Организатор сменил день и час недели. */
+  setWeek(weekday: number, hour: number, at: number): void {
+    const week = this.companyWeekRepo.restoredOrThrow(COMPANY);
+    const day = DEFAULT_SUMMARY_TIME;
+    expectOk(week.setTime({ weekday, hour }, VERA, at, day));
+    this.companyWeekRepo.seed({
+      ...week.snapshot(),
+      version: week.version + 1,
+    });
   }
 
   /** Итоги места, старые первыми. */

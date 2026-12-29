@@ -19,5 +19,12 @@ export type ReportRepo = Repository<ReportAr> & {
   ): Promise<ReportAr[]>;
   /** Отчёты, где он назван целиком, во всех полисах; строка в общем — не то. */
   findByPerson(personId: string, from: string, to: string): Promise<ReportAr[]>;
+  /** Отчёты цели, в каком бы полисе их ни записали. */
   findByGoal(goalId: string, from: string, to: string): Promise<ReportAr[]>;
+  /** То же — нескольких целей сразу. */
+  findByGoals(
+    goalIds: readonly string[],
+    from: string,
+    to: string,
+  ): Promise<ReportAr[]>;
 };

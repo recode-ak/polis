@@ -15,11 +15,14 @@ import {
 } from 'dmg-core';
 import { ModuleFacades } from 'dmg-core/app';
 import { StubFacade, testAppContext, testUuid } from 'dmg-core/testing';
+import { CompanyWeekRepoFake } from '../../company-week/company-week.repo.fake';
 import { DaySummaryRepoFake } from '../../day-summary/day-summary.repo.fake';
 import { ReportRepoFake } from '../../report/report.repo.fake';
 import { as, fromApp, NO_MODEL } from '../../report/uc/report-uc.fixture';
 import { ReportingMarkRepoFake } from '../../reporting-mark/reporting-mark.repo.fake';
 import type { ReportsDeps } from '../../reports.module';
+import { WeekReportRepoFake } from '../../week-report/week-report.repo.fake';
+import { WeekSummaryRepoFake } from '../../week-summary/week-summary.repo.fake';
 import { CompanyDayRepoFake } from '../company-day.repo.fake';
 import { GetSummaryTimeUc } from './get-summary-time.uc';
 import { SetSummaryTimeUc } from './set-summary-time.uc';
@@ -71,8 +74,11 @@ export class CompanyDayUcStand {
     facades: new ModuleFacades([this.polis, this.users]),
     reportRepo: new ReportRepoFake(),
     companyDayRepo: this.repo,
+    companyWeekRepo: new CompanyWeekRepoFake(),
     daySummaryRepo: new DaySummaryRepoFake(),
     reportingMarkRepo: new ReportingMarkRepoFake(),
+    weekReportRepo: new WeekReportRepoFake(),
+    weekSummaryRepo: new WeekSummaryRepoFake(),
     model: NO_MODEL,
   };
 

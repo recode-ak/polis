@@ -61,10 +61,10 @@ const keeping = (text: string) =>
     .map((path) => path.slice(dir().path.length + 1));
 
 /** Состояния отчётов без сжатия: в файле базы слов так не увидеть. */
-const unpacked = () => {
+const unpacked = (table = 'report') => {
   const db = new Database(dir().file('reports.db'), { readonly: true });
   const rows = db
-    .query<{ state: Uint8Array<ArrayBuffer> }, []>('SELECT state FROM report')
+    .query<{ state: Uint8Array<ArrayBuffer> }, []>(`SELECT state FROM ${table}`)
     .all();
   db.close();
   return rows
@@ -140,6 +140,38 @@ describe('App: отчёты', () => {
   });
 });
 
+describe('App: присланная неделя', () => {
+  it('записали, исправили, стёрли — слов нет ни в одном файле; стёртую не вернуть', async () => {
+    const [first, second] = ['Неделя началась', 'Неделю закрыли'];
+    const reportId = testUuid('week');
+    const days = { from: '2027-01-04', to: '2027-01-10' };
+    const week = { reportId, polisId, ...days, text: first };
+    const record = () => send('reports.recordAppWeek', week, school);
+    expect(expectOk(await record())).toEqual({ recorded: true });
+    expect(expectOk(await record())).toEqual({ recorded: false });
+    const day = { reportId, polisId, day: '2027-01-10', text: first };
+    const taken = await send('reports.recordAppReport', day, school);
+    expectErr(taken, 'REPORT_ID_TAKEN');
+    await act('reports.reviseReport', { reportId, text: second });
+    const refused = await send('reports.eraseReport', { reportId }, leader);
+    expectErr(refused, 'ACCESS_DENIED');
+    for (const text of [first, second]) {
+      expect(unpacked('weekReport')).toContain(text);
+    }
+
+    await act('reports.eraseReport', { reportId });
+    expect(unpacked('weekReport')).toContain('erasedAt');
+    for (const text of [first, second]) {
+      expect(unpacked('weekReport')).not.toContain(text);
+      expect(keeping(text)).toEqual([]);
+    }
+    expectErr(await record(), 'REPORT_ERASED');
+    expect(keeping(reportId).toSorted()).toEqual([
+      ...['oplog/2027-01-11.jsonl', 'reports.db'],
+    ]);
+  });
+});
+
 describe('App: дни до появления полиса', () => {
   it('О104: отчёт за июнь к полису и к цели, заведённым в январе, принят, с минутами', async () => {
     const goalId = testUuid('goal');
@@ -188,5 +220,38 @@ describe('App: час итога дня', () => {
       named: { by: { personId: LEADER, name: 'Нурболат' }, at: T0 },
     });
     expect(keeping('setSummaryTime')).toEqual(['oplog/2027-01-11.jsonl']);
+  });
+});
+
+describe('App: расписание недели', () => {
+  it('назвал руководитель — после перезапуска читает гость, по проекту внутри; в истории его нет', async () => {
+    const guest = new GuestCaller();
+    const ask = () =>
+      act<Record<string, unknown> & { company: { polisId: string } }>(
+        ...(['reports.getWeekTime', { polisId }, guest] as const),
+      );
+    const { company, ...before } = await ask();
+    // Сейчас утро понедельника: прошлую неделю сложат в 9:00.
+    expect(before).toEqual({
+      ...{ weekday: 1, hour: 9, timeZone: 'Asia/Oral' },
+      week: {
+        ...{ from: '2027-01-04', to: '2027-01-10' },
+        gatherAt: Date.parse('2027-01-11T09:00+05:00'),
+      },
+    });
+    const time = { weekday: 5, hour: 9 };
+    const input = { polisId: company.polisId, time };
+    const denied = await send('reports.setWeekTime', input, vera);
+    expectErr(denied, 'ACCESS_DENIED');
+    const week = {
+      ...{ from: '2027-01-04', to: '2027-01-07' },
+      gatherAt: Date.parse('2027-01-08T09:00+05:00'),
+    };
+    expect(await act('reports.setWeekTime', input, leader)).toEqual({ week });
+    expect(await ask()).toEqual({
+      ...{ company, ...time, timeZone: 'Asia/Oral', week },
+      named: { by: { personId: LEADER, name: 'Нурболат' }, at: T0 },
+    });
+    expect(keeping('setWeekTime')).toEqual(['oplog/2027-01-11.jsonl']);
   });
 });

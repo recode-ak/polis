@@ -13,7 +13,10 @@ import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
 import { PeopleAnswer, type PeopleNames } from '@polis/kernel';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import { type ParsedInputOf, type Trace, UseCaseFromDef } from 'dmg-core/app';
+import { type Ask, readEntries } from '../../day-summary/day-entries';
+import { peopleNames } from '../../day-summary/standing-now';
 import type { ReportsDeps } from '../../reports.module';
+import { insideOf, namesOf, whoseInside } from '../place-inside';
 import {
   around,
   type BareEntry,
@@ -45,7 +48,9 @@ export class ListReportsUc extends UseCaseFromDef<
     super(ListReportsUcDef, deps, module);
   }
 
-  protected async load({ goalId, polisId = '', from, to }: Input) {
+  protected async load({ goalId, polisId = '', inside, from, to }: Input) {
+    // Чьи записи внутри, видно только по ответам соседей.
+    if (inside) return ok({ reports: [] });
     const { reportRepo } = this.resolve;
     const reports = goalId
       ? await reportRepo.findByGoal(goalId, from, to)
@@ -54,11 +59,17 @@ export class ListReportsUc extends UseCaseFromDef<
   }
 
   protected override async fetch(
-    { goalId, polisId, from, to, timeZone }: Input,
+    input: Input,
     { reports }: Loaded,
     caller: Caller<Identified>,
     trace: Trace,
   ) {
+    const { goalId, polisId, from, to, timeZone } = input;
+    if (input.inside) {
+      return this.inside(input, (def, about) =>
+        this.call(def, about, caller, trace),
+      );
+    }
     const period = around(from, to);
     // Он же отказывает незнакомым цели и полису.
     const asked = { goalId, polisId, ...period };
@@ -84,6 +95,27 @@ export class ListReportsUc extends UseCaseFromDef<
     if (!named.ok) return named;
     const { names } = named.value;
     return ok({ entries, places: places.value, names });
+  }
+
+  /** То же место со всем, что внутри. */
+  private async inside(input: Input, ask: Ask) {
+    const inside = await insideOf(ask, input);
+    if (!inside.ok) return inside;
+    const { reportRepo } = this.resolve;
+    const { from, to, timeZone } = input;
+    const found = await readEntries(
+      { ask, reportRepo },
+      whoseInside(inside.value),
+      { days: { from, to }, moments: around(from, to), timeZone },
+    );
+    if (!found.ok) return found;
+    const entries = found.value
+      .filter(({ day }) => day >= from && day <= to)
+      .toSorted(byDay);
+    const people = await peopleNames(ask, entries.flatMap(peopleIn));
+    if (!people.ok) return people;
+    const { names } = people.value;
+    return ok({ entries, places: namesOf(inside.value.world), names });
   }
 
   /** Работа по этим делам. */
