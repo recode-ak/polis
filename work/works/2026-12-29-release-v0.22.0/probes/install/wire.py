@@ -13,7 +13,7 @@ export const SendMinutesUcDef = UseCaseDef.define({
   callers: ['system'],
   policy: allowAll,
   input: v.object({ polisId: F.uuid('полиса'), reportId: F.uuid('отчёта') }),
-  output: v.object({ minutes: v.array(v.number()) }),
+  output: v.object({ minutes: v.pipe(v.array(v.number()), v.description('Минуты отчёта: до правки и сейчас')) }),
   errors: [
     PolisErrors.NOT_FOUND, ProjectErrors.NOT_FOUND, ProjectErrors.HAS_OWN_POLIS, ReportErrors.ID_TAKEN, ReportErrors.ERASED,
     ReportErrors.GOAL_ELSEWHERE, ReportErrors.DAY_LATE, ReportErrors.NOT_FOUND, ReportErrors.NOT_SUMMARY, ReportErrors.NO_MINUTES,
@@ -37,8 +37,8 @@ impl('send-minutes', 'SendMinutesUc', {'reports': ['ListReportsUcDef', 'RecordAp
     return ok({ shown: { minutes } });
 ''')
 f = f'{assembly}/open-polis.test.ts'
-sub(f, "      openPolis: {\n", "      openPolis: {\n        app: 'single',\n")
-sub(f, "name: 'Бюро', leader", "name: 'Бюро', ownerApp: 'single', leader")
+sub(f, "      openPolis: {\n", "      openPolis: {\n        app: 'open-school',\n")
+sub(f, "name: 'Бюро', leader", "name: 'Бюро', ownerApp: 'open-school', leader")
 sub(f, 'MarkGoalUcDef, ShopModuleDef', 'MarkGoalUcDef, SendMinutesUcDef, ShopModuleDef')
 sub(f, "import { UserCaller } from 'dmg-core';", "import { SystemCaller, UserCaller } from 'dmg-core';")
 sub(f, "  const show = ShowWorkUcDef", '''  const send = SendMinutesUcDef.command({ polisId, reportId: crypto.randomUUID() });

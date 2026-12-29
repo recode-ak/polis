@@ -18,7 +18,7 @@ mkdir "$out/single"; cd "$out/single"; echo '{ "name": "single" }' > package.jso
   python3 -I "$here/wire.py" single single "git+file://$out/pkg#v0.22.0"
   bun install; bunx biome check --write .; bun run docs:gen; } > setup.log 2>&1
 code=0; bunx tsc --noEmit || code=$?; echo "single, dmg-core 0.34.4: tsc $code"
-code=0; bun run check > check.log 2>&1 || code=$?; echo "  check $code; $(grep -hE '^ *[0-9]+ (pass|fail)' check.log | xargs)"
+code=0; bun run check > check.log 2>&1 || code=$?; echo "  check $code; $(grep -hoE '[0-9]+ (pass|fail)$' check.log | xargs)"
 for name in dmg-core dmg-ui open-users open-polis; do
   echo "  копий $name: $(find . -path "*/node_modules/$name" -print0 | xargs -0 -r -n1 realpath | sort -u | wc -l)"
 done
