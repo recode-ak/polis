@@ -2,14 +2,14 @@
 
 **Назначение:** что делать на сервере и на ноутбуке, по шагам, с откатом у каждого. Состав, данные и проверки — [запись выпуска](./work.md).
 
-Три отдельных «да» Нурболата: выпуск с выкаткой и строкой nginx (шаги 1–4), перенос (5–7), переключение агентов (после сверки недели «Труда» 2027-01-01). Агенты всё это время ищут и пишут в chronicle, поэтому между шагами можно остановиться на любой срок.
+«Да» Нурболата здесь одно: выпуск с выкаткой и строкой nginx. Перенос из chronicle — не сегодня, а в [день перехода](../2026-12-29-traps/switch-day.md); до него агенты ищут и пишут в chronicle.
 
-Школа читает polis вживую: выкатывать ночью. На сервере — в `tmux`, все шаги в одном окне: переменные нужны до конца. `<сервер>` и `<домен>` — в agora, `knowledge/environment/server.md`. До начала слияние в `main` отправлено: `deploy.sh` берёт только коммит из `origin/main`.
+Время выбирают с Нурболатом: школа читает polis вживую. Снимки по расписанию — в 01:00, 05:00, 09:00, 13:00, 17:00 и 21:00 по Уральску: не начинать за 15 минут до них и 15 минут после. На сервере — в `tmux`. `<сервер>` и `<домен>` — в agora, `knowledge/environment/server.md`. До начала слияние в `main` отправлено: `deploy.sh` берёт только коммит из `origin/main`.
 
 ## 1. Снимок
 
 ```bash
-cd /srv/open-polis && BUN=$PWD/.tools/node_modules/.bin/bun
+cd /srv/open-polis
 PREV=$(cat .tools/deployed); echo "$PREV"                      # записать сюда же
 bash scripts/backup.sh manual                                  # «✅ Снимок»; код 10 — данные те же, что в последнем
 SNAP=$(ls -d db-backups/* | tail -1); bash scripts/backup.sh --verify "$SNAP"
@@ -27,7 +27,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:4531/traps/fin
 
 Успех — строка «✅ open-polis», и только она. Не вышло — скрипт сам вернёт прежнюю версию; что значат строки — [гайд](../../../docs/guides/deploy.md).
 
-**Откат:** `bash scripts/backup.sh manual; bash scripts/deploy.sh "$PREV"`.
+**Откат:** `bash scripts/backup.sh manual; bash scripts/deploy.sh <записанный PREV>`.
 
 ## 3. Строка nginx
 
@@ -46,13 +46,13 @@ sudo nginx -t && sudo systemctl reload nginx
 Проверка — с ноутбука:
 
 ```bash
-for p in traps/find projects session-parts health; do
-  curl -s -o /dev/null -w "$p %{http_code}\n" -X POST "https://<домен>/$p"; done
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<домен>/traps/find       # 401; 404 — строки нет, 502 — сервис стоит
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<домен>/session-parts    # 401
+curl -s -o /dev/null -w '%{http_code}\n' https://<домен>/projects                 # 401; спрашивать без POST, на него 404
+curl -s -o /dev/null -w '%{http_code}\n' https://<домен>/health                   # 404
 ```
 
-Ждём `401` у первых трёх и `404` у `health`. `traps/find 404` — строки нет или она не в том `server`; `502` — сервис стоит.
-
-**Откат:** `sudo cp -p ~/polis-site.before /etc/nginx/sites-available/<файл сайта> && sudo nginx -t && sudo systemctl reload nginx`. Одну строку можно и оставить: прежняя версия ответит на неё `404`.
+**Откат:** убрать эту одну строку тем же `sudoedit`, потом `nginx -t` и перезагрузка. Можно и оставить: прежняя версия ответит на неё `404`. Копия `~/polis-site.before` — только если файл испорчен сразу: позже она стёрла бы чужие правки. Повторяешь шаг — копию не перезаписывай.
 
 ## 4. Пробная запись с ноутбука
 
@@ -72,67 +72,23 @@ $T find 'String.replace вернул текст без замен, ошибки 
 
 **Откат:** `$T stale <номер> --why '…'` — из поиска уйдёт.
 
-## 5. Свежая копия chronicle
+## 5. Тег
 
-До неё на ноутбуке `chronicle outbox list` пуст: неотправленные итоги в копию не попадут. На сервере:
+Сразу после пробной записи: `git tag` и push по [гайду](../../../docs/guides/packages.md#выпуск-пакета-open-polis), затем установка по тегу с GitHub.
 
-```bash
-(cd /srv/chronicle && bash scripts/backup.sh manual)
-C=$(ls -d /srv/chronicle/db-backups/*/data/chronicle.db | tail -1); ls -l "$C"      # время — сейчас
-$BUN -e "console.log(new (require('bun:sqlite').Database)(process.argv[1], { readonly: true }).query(\"SELECT count(*) n FROM knowledge_entries WHERE status = 'active' AND kind = 'trap'\").get().n)" "$C"
-```
+**Откат:** его нет, отправленный тег не двигается: сломан — следующая версия.
 
-Число — сколько ловушек ждать; 2026-12-29 их было 467.
+## 6. Файл клиента на ноутбук
 
-**Откат:** не нужен, chronicle только прочитан.
-
-## 6. Перенос
-
-Сначала копия polis, восстановленная отдельно и прочитанная кодом сервиса:
+Отдача сессий в нём не менялась, агентов он не переключает:
 
 ```bash
-bash scripts/backup.sh manual; SNAP=$(ls -d db-backups/* | tail -1); echo "$SNAP"   # «ловушек — 1»
-P=~/polis-probe; mkdir "$P" && cp -a "$SNAP/data" "$P/data" && ln -s "$PWD"/{backend,platform,node_modules} "$P/"
-source <(sed -n '/^readable() {/,/^}/p' scripts/deploy.sh); (cd "$P" && readable && echo прочёл)
-rm "$P"/{backend,platform,node_modules} && rm -r "$P"          # в ней данные людей
+cp -p ~/.local/share/polis-client/main.ts ~/.local/share/polis-client/main.ts.before
+cp ~/dev/gis-expert/polis/runners/client/src/main.ts ~/.local/share/polis-client/main.ts
+polis trap find 'String.replace вернул текст без замен, ошибки нет'    # пробная ловушка
+systemctl --user start polis-client.service && echo ушло
 ```
 
-«Прочёл» — переносить. Сервис останавливать не нужно:
+**Откат:** `cp -p ~/.local/share/polis-client/main.ts.before ~/.local/share/polis-client/main.ts`.
 
-```bash
-U=$(sed -n 's/^INTAKE_KEYS=[^:]*:\([^,]*\).*/\1/p' .env)       # чей первый ключ, на того и запишется; это Нурболат
-$BUN backend/traps/src/from-chronicle.ts "$C" data "$U" < /dev/null
-```
-
-`traps` — число из шага 5; `facts` — номера фактов, 2026-12-29 их было 13; `skipped` — 0; `cut` — пусто. Назван номер в `cut` — очистка что-то вырезала из его слов: посмотреть `$T show <номер>`, вырезано лишнее — `$T edit`.
-
-**Откат** обычно не нужен: агенты здесь ещё не ищут, а повтор безвреден. Нужен полный — вернуть базу из снимка, а снимки новее него отложить, иначе выкатка сочтёт перенесённое потерянным:
-
-```bash
-pm2 stop open-polis; D=$(date +%F-%H%M); mkdir "data.$D" "db-backups.$D"
-mv data/traps.db* "data.$D/"; cp -p "$SNAP/data/traps.db" data/
-for s in db-backups/*; do [[ "$s" > "$SNAP" ]] && mv "$s" "db-backups.$D/"; done
-bash scripts/deploy.sh "$(cat .tools/deployed)"
-```
-
-## 7. Сверка
-
-```bash
-$BUN backend/traps/src/from-chronicle.ts "$C" data "$U" < /dev/null    # traps 0, facts [], skipped — всё, differs []
-bash scripts/backup.sh manual                                          # «ловушек» — перенесённые и одна пробная
-```
-
-С ноутбука — настоящие ошибки; ждём названные номера:
-
-| Команда | Среди ответов |
-|---|---|
-| `$T find 'bash: line 1: bun: command not found'` | `R-deploy-ssh-path-bun-not-found` |
-| `$T find 'error: lockfile had changes, but lockfile is frozen'` | `K-20261112-wkv8`, первой |
-
-**Откат:** как в шаге 6.
-
-## 8. Тег
-
-Сервис устоял — `git tag` и push по [гайду](../../../docs/guides/packages.md#выпуск-пакета-open-polis), установка по тегу с GitHub. Отправленный тег не двигается: сломан — следующая версия.
-
-После шага 4 — [файл клиента на ноутбук и строка в agora](./work.md#что-на-ноутбук).
+В этот же день в agora уходит [одна строка](../2026-12-29-traps/agora.md#в-день-выкатки): наружу открыт и `/traps/`.
