@@ -62,6 +62,11 @@ type Gathered = {
   readonly until: string;
   readonly isRetold?: boolean;
 };
+/** «10 января»; день — без пояса, поэтому UTC. */
+const DATE = new Intl.DateTimeFormat('ru-RU', {
+  ...{ day: 'numeric', month: 'long', timeZone: 'UTC' },
+});
+
 /** Действует ли на место метка: своя или чужая снаружи. */
 type IsMarked = (place: PlaceRef) => boolean;
 
@@ -146,7 +151,7 @@ export class SummaryWeek {
       ...{ ...entered, made: 'list', blockers: this.unmarked(blockers) },
       text: days
         .toReversed()
-        .map(({ text }) => wholeOf(text, LIMITS.line))
+        .map((day) => this.lineOfDay(day))
         .join('\n'),
     });
     if (!this.isRetold) return { place, report: listed() };
@@ -163,6 +168,13 @@ export class SummaryWeek {
       },
       listed,
     };
+  }
+
+  /** С днём, кроме последнего в неделе: иначе давнее прочтут как нынешнее. */
+  private lineOfDay({ day, text }: SummaryOfDay): string {
+    const said =
+      day === this.until ? text : `${DATE.format(new Date(day))}: ${text}`;
+    return wholeOf(said, LIMITS.line);
   }
 
   /**

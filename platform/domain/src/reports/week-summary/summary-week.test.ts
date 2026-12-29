@@ -305,7 +305,7 @@ describe('SummaryWeek — помехи', () => {
 });
 
 describe('SummaryWeek — модель и перечень', () => {
-  it('не ответила — по строке на день, от поздних, до 200 знаков', () => {
+  it('не ответила — по строке на день, от поздних, с днём, до 200 знаков', () => {
     const long = 'слово '.repeat(60);
     const days = [
       dayOf(PAY, 1, 'Начали.', { blockers: [{ text: KEYS }] }),
@@ -317,9 +317,10 @@ describe('SummaryWeek — модель и перечень', () => {
     const report = reports.get('pay');
     const lines = report?.text.split('\n') ?? [];
     expect([lines[0], lines[2], lines.length]).toEqual([
-      ...['Чек готов.', 'Начали.', 3],
+      ...['15 января: Чек готов.', '11 января: Начали.', 3],
     ]);
     expect([...(lines[1] ?? '')].length).toBeLessThanOrEqual(200);
+    expect(lines[1]).toStartWith('13 января: слово');
     expect(lines[1]).toEndWith('…');
     expect(report).toMatchObject({
       ...{ made: 'list', blockers: [{ text: KEYS }] },
@@ -328,12 +329,18 @@ describe('SummaryWeek — модель и перечень', () => {
     });
   });
 
+  it('у последнего дня недели строка без даты: он и есть нынешний', () => {
+    const days = [dayOf(PAY, 6, 'Не вышло.'), dayOf(PAY, 7, 'Вышло.')];
+    const { reports } = gather({ days, ask: silent });
+    expect(reports.get('pay')?.text).toBe('Вышло.\n16 января: Не вышло.');
+  });
+
   it('перечень — целыми предложениями, пока влезают', () => {
     const two = `${'Вышла касса. '.repeat(10)}${'Чек '.repeat(40)}готов.`;
     const days = [dayOf(PAY, 1, 'Начали.'), dayOf(PAY, 2, two)];
     const { reports } = gather({ days, ask: silent });
     const [line] = reports.get('pay')?.text.split('\n') ?? [];
-    expect(line).toBe('Вышла касса. '.repeat(10).trim());
+    expect(line).toBe(`12 января: ${'Вышла касса. '.repeat(10).trim()}`);
   });
 
   it('пересказ выключен — у нескольких дней перечень, модель не спрашивают', () => {
@@ -342,7 +349,7 @@ describe('SummaryWeek — модель и перечень', () => {
     expect(raw).toEqual([]);
     expect(reports.get('site')).toMatchObject({
       ...{ made: 'list', days: ['site/1', 'site/3'], weeks: [] },
-      text: `${SITE.name}: закончили.\n${SITE.name}: начали.`,
+      text: `13 января: ${SITE.name}: закончили.\n11 января: ${SITE.name}: начали.`,
     });
     expect(reports.get('pay')).toMatchObject({ made: 'day', text: 'Чек.' });
   });
