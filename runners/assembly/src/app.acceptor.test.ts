@@ -34,6 +34,7 @@ const NAMES = {
   ...{ [LEADER]: 'Нурболат', [VERA]: 'Вера', [MARAT]: 'Марат' },
   ...{ [GULNARA]: 'Гульнара', [DANA]: 'Дана' },
 };
+const vera = { personId: VERA, name: 'Вера' };
 const marat = { personId: MARAT, name: 'Марат' };
 const gulnara = { personId: GULNARA, name: 'Гульнара' };
 const dana = { personId: DANA, name: 'Дана' };
@@ -76,7 +77,7 @@ beforeEach(async () => {
   });
 });
 
-/** Дело с одной сданной стадией: цель компании или проект команды. */
+/** Дело без вложенных: цель компании или проект команды. */
 const deal = async (kind: 'goal' | 'project') => {
   const led = kind === 'goal' ? { managerId: VERA } : { ownPolisId: team };
   const { projectId } = await act<{ projectId: string }>(
@@ -86,18 +87,20 @@ const deal = async (kind: 'goal' | 'project') => {
       ...{ customer: 'Клиника «Здоровье»', ...led },
     },
   );
-  await stage(projectId, 1);
   return projectId;
 };
-const stage = async (projectId: string, no: number) => {
-  const plan = { name: `Показ ${no}`, result: 'Экран', check: 'Открыть' };
-  await act('projects.addStage', { projectId, ...plan }, VERA);
-  await act('projects.startStage', { projectId, stage: no }, VERA);
-  await submit(projectId, no);
+/** Сданная цель внутри: ведёт её Вера, как и внешнюю. */
+const handed = async (goalId: string, name = 'Показ') => {
+  const input = { goalId, name, result: 'Экран' };
+  const made = await act('projects.addGoal', input, VERA);
+  const { projectId } = made as { projectId: string };
+  await act('projects.startGoal', { projectId }, VERA);
+  await submit(projectId);
+  return projectId;
 };
-const submit = (projectId: string, no = 1) => {
-  const sent = { stage: no, ready: 'Экран', where: 'example.org' };
-  return act('projects.submitStage', { projectId, ...sent }, VERA);
+const submit = (projectId: string) => {
+  const sent = { projectId, ready: 'Экран', where: 'example.org' };
+  return act('projects.submitGoal', sent, VERA);
 };
 
 const join = (polisId: string, personId: string, periodId = testUuid('p1')) =>
@@ -107,7 +110,8 @@ const part = (polisId: string, personId: string) =>
 const name = (projectId: string, acceptorId: string | null) =>
   act('projects.assignAcceptor', { projectId, acceptorId, reason });
 
-const accepting = { stage: 1, words: 'Удобно', basis: 'own' };
+const words = 'Удобно';
+const accepting = { words, basis: 'own' };
 const get = async (projectId: string) =>
   JSON.parse(JSON.stringify(await act('projects.getProject', { projectId })));
 const list = () => act<object[]>('projects.listProjects', { polisId: company });
@@ -127,7 +131,7 @@ const denied = async (uc: string, input: object, by = MARAT) => {
 
 describe('App: принимающий', () => {
   it.each(['goal', 'project'] as const)(
-    '%s: принимает, возвращает и закрывает только названная участница, в записи — она',
+    '%s: закрывает только названная участница, в записи — она',
     async (kind) => {
       const projectId = await deal(kind);
       await join(kind === 'goal' ? company : team, GULNARA);
@@ -136,38 +140,54 @@ describe('App: принимающий', () => {
       expect((await get(projectId)).acceptorLeft).toBe(false);
       expect(await list()).toMatchObject([{ projectId, acceptor: gulnara }]);
 
-      const remark = { projectId, stage: 1, words: 'Нет цен' };
+      const done = { projectId, words };
       for (const by of [MARAT, VERA]) {
-        for (const [uc, input] of [
-          ['acceptStage', { projectId, ...accepting }],
-          ['returnStage', remark],
-          ['completeProject', { projectId }],
-        ] as const) {
-          expect(await denied(uc, input, by)).toContain('названный');
-        }
+        expect(await denied('completeProject', done, by)).toContain(
+          'названный',
+        );
       }
+      await act('projects.completeProject', done, GULNARA);
 
-      await act('projects.returnStage', remark, GULNARA);
-      await submit(projectId);
-      await act('projects.acceptStage', { projectId, ...accepting }, GULNARA);
-      await act('projects.completeProject', { projectId }, GULNARA);
-
-      const done = await get(projectId);
-      expect(done).toMatchObject({ state: 'completed' });
-      expect(done.closed).toEqual({ by: gulnara, at: T0 });
-      const [{ acceptance, returned }] = done.stages;
-      expect(acceptance).toMatchObject({ by: gulnara, byAcceptor: true });
-      expect(acceptance).toMatchObject({ basis: 'own' });
-      expect(returned).toMatchObject({ by: gulnara, byAcceptor: true });
-      const records = await history(projectId);
-      expect(records.slice(-4)).toMatchObject([
-        { kind: 'stageReturned', by: gulnara, byAcceptor: true },
-        { kind: 'stageSubmitted' },
-        { kind: 'stageAccepted', by: gulnara, byAcceptor: true },
-        { kind: 'completed', by: gulnara },
-      ]);
+      const seen = await get(projectId);
+      const said = { by: gulnara, at: T0, words: { text: words, at: T0 } };
+      expect([seen.state, seen.closed]).toEqual(['completed', said]);
+      const last = (await history(projectId)).at(-1);
+      expect(last).toMatchObject({ kind: 'completed', ...said });
     },
   );
+
+  it('вложенную принимает и возвращает названная у внешней, в записи — она', async () => {
+    const goal = await deal('goal');
+    await join(company, GULNARA);
+    await name(goal, GULNARA);
+    const projectId = await handed(goal);
+
+    const remark = { projectId, words: 'Нет цен' };
+    for (const by of [MARAT, VERA]) {
+      for (const [uc, input] of [
+        ['acceptGoal', { projectId, ...accepting }],
+        ['returnGoal', remark],
+      ] as const) {
+        expect(await denied(uc, input, by)).toContain('названный');
+      }
+    }
+
+    await act('projects.returnGoal', remark, GULNARA);
+    await submit(projectId);
+    await act('projects.acceptGoal', { projectId, ...accepting }, GULNARA);
+
+    const own = { by: gulnara, byAcceptor: true };
+    const records = await history(projectId);
+    expect(records.slice(-3)).toMatchObject([
+      { kind: 'goalReturned', ...own },
+      { kind: 'goalSubmitted' },
+      { kind: 'completed', by: gulnara, acceptance: { byAcceptor: true } },
+    ]);
+    // Внутри уже принято: словами закрывать не нужно.
+    await act('projects.completeProject', { projectId: goal }, GULNARA);
+    const { state, closed } = await get(goal);
+    expect([state, closed]).toEqual(['completed', { by: gulnara, at: T0 }]);
+  });
 
   it('у проекта спрашивают участников его полиса: участница компании принимать не может', async () => {
     const projectId = await deal('project');
@@ -179,59 +199,60 @@ describe('App: принимающий', () => {
     expect(await get(projectId)).not.toHaveProperty('acceptor');
   });
 
-  it('не назван — принимает организатор, и видно, чьё это решение и кто записал; у возврата тоже', async () => {
-    const projectId = await deal('goal');
+  it('не назван — вложенную принимает руководитель внешней, и видно, чьё это решение и кто записал; у возврата тоже', async () => {
+    const projectId = await handed(await deal('goal'));
     const said = { basis: 'customer', saidBy: 'Гульнара' };
-    const remark = { projectId, stage: 1, words: 'Нет цен' };
-    await act('projects.returnStage', { ...remark, ...said });
+    const remark = { projectId, words: 'Нет цен' };
+    await act('projects.returnGoal', { ...remark, ...said }, VERA);
     await submit(projectId);
-    await act('projects.acceptStage', { projectId, ...accepting, ...said });
+    const yes = { projectId, ...accepting, ...said };
+    await act('projects.acceptGoal', yes, VERA);
 
     const decided = { customer: 'Клиника «Здоровье»', saidBy: 'Гульнара' };
-    const [{ acceptance, returned }] = (await get(projectId)).stages;
-    for (const one of [acceptance, returned]) {
-      expect(one).toMatchObject({ by: marat, basis: 'customer', ...decided });
-      expect(one).not.toHaveProperty('byAcceptor');
-    }
     const records = await history(projectId);
-    expect(records.at(-3)).toMatchObject({ by: marat, ...decided });
-    expect(records.at(-1)).toMatchObject({ by: marat, ...decided });
+    const [returned, accepted] = [records.at(-3), records.at(-1)];
+    expect(returned).toMatchObject({ by: vera, ...decided });
+    expect(accepted).toMatchObject({ by: vera, acceptance: decided });
+    expect(returned).not.toHaveProperty('byAcceptor');
+    expect(accepted.acceptance).not.toHaveProperty('byAcceptor');
   });
 
   it('ушла — принять некому, пока не назовут другого; вернулась — снова вправе', async () => {
-    const projectId = await deal('goal');
+    const goal = await deal('goal');
     await join(company, GULNARA);
-    await name(projectId, GULNARA);
+    await name(goal, GULNARA);
+    const projectId = await handed(goal);
     await part(company, GULNARA);
-    expect(await get(projectId)).toMatchObject({
+    expect(await get(goal)).toMatchObject({
       ...{ acceptor: gulnara, acceptorLeft: true },
     });
 
     for (const by of [GULNARA, MARAT]) {
-      const text = await denied('acceptStage', { projectId, ...accepting }, by);
+      const text = await denied('acceptGoal', { projectId, ...accepting }, by);
       expect(text).toContain('больше не');
     }
-    expect((await get(projectId)).stages[0].state).toBe('submitted');
+    expect((await get(projectId)).nested.step).toBe('submitted');
 
     now = T0 + 90 * DAY;
     await join(company, GULNARA, testUuid('p2'));
-    expect((await get(projectId)).acceptorLeft).toBe(false);
-    await act('projects.acceptStage', { projectId, ...accepting }, GULNARA);
+    expect((await get(goal)).acceptorLeft).toBe(false);
+    await act('projects.acceptGoal', { projectId, ...accepting }, GULNARA);
   });
 
   it('приняли в члены — участие закончено: вправе, только став организатором', async () => {
-    const projectId = await deal('goal');
+    const goal = await deal('goal');
     await join(company, GULNARA);
-    await name(projectId, GULNARA);
+    await name(goal, GULNARA);
+    const projectId = await handed(goal);
     const member = { polisId: company, personId: GULNARA, basis };
     await act('polis.acceptMember', { ...member, voice: true });
 
     const own = { projectId, ...accepting };
-    expect(await denied('acceptStage', own, GULNARA)).toContain('больше не');
-    expect((await get(projectId)).acceptorLeft).toBe(true);
+    expect(await denied('acceptGoal', own, GULNARA)).toContain('больше не');
+    expect((await get(goal)).acceptorLeft).toBe(true);
     await act('polis.addOrganizer', member);
-    expect((await get(projectId)).acceptorLeft).toBe(false);
-    await act('projects.acceptStage', own, GULNARA);
+    expect((await get(goal)).acceptorLeft).toBe(false);
+    await act('projects.acceptGoal', own, GULNARA);
   });
 
   it('сменили и сняли — видны все, день и причина; принятое осталось за прежней', async () => {
@@ -239,23 +260,27 @@ describe('App: принимающий', () => {
     await join(company, GULNARA);
     await join(company, DANA, testUuid('p2'));
     await name(projectId, GULNARA);
-    await act('projects.acceptStage', { projectId, ...accepting }, GULNARA);
+    const first = { projectId: await handed(projectId), ...accepting };
+    await act('projects.acceptGoal', first, GULNARA);
     now = T0 + DAY;
     await name(projectId, DANA);
-    await stage(projectId, 2);
-    const second = { projectId, ...accepting, stage: 2 };
-    expect(await denied('acceptStage', second, GULNARA)).toContain('названный');
+    const second = {
+      projectId: await handed(projectId, 'Второй показ'),
+      ...accepting,
+    };
+    expect(await denied('acceptGoal', second, GULNARA)).toContain('названный');
     now = T0 + 2 * DAY;
     await name(projectId, null);
-    await act('projects.acceptStage', second);
+    await act('projects.acceptGoal', second, VERA);
 
-    const { stages, ...seen } = await get(projectId);
+    const seen = await get(projectId);
     expect(seen).not.toHaveProperty('acceptor');
     expect(seen).not.toHaveProperty('acceptorLeft');
-    expect(stages).toMatchObject([
-      { acceptance: { by: gulnara, byAcceptor: true } },
-      { acceptance: { by: marat } },
-    ]);
+    const [was, is] = [first, second].map((one) => history(one.projectId));
+    expect((await was)?.at(-1)).toMatchObject({
+      ...{ by: gulnara, acceptance: { byAcceptor: true } },
+    });
+    expect((await is)?.at(-1)).toMatchObject({ by: vera });
     const why = { by: marat, reason: { text: reason } };
     const kind = 'acceptorAssigned';
     const records: { kind: string }[] = await history(projectId);
@@ -313,84 +338,43 @@ const OldSummary = {
 };
 const OldProject = v.object({
   ...OldSummary,
-  stages: v.array(
-    v.object({
-      stage: v.number(),
-      state: v.string(),
-      acceptance: v.optional(
-        v.object({
-          ...{ by: Person, at: v.number(), words: Said },
-          basis: v.picklist(['customer', 'own']),
-          customer: v.optional(v.string()),
-        }),
-      ),
-      returned: v.optional(
-        v.object({
-          times: v.number(),
-          by: Person,
-          at: v.number(),
-          words: Said,
-        }),
-      ),
-    }),
-  ),
+  stages: v.array(v.object({ stage: v.number(), state: v.string() })),
 });
-const oldAbout = {
-  ...{ no: v.number(), at: v.number(), by: Person, stage: v.number() },
-  words: Said,
-};
-const OldRecords = v.array(
-  v.variant('kind', [
-    v.object({ kind: v.literal('stageReturned'), ...oldAbout }),
-    v.object({
-      ...{ kind: v.literal('stageAccepted'), ...oldAbout },
-      customer: v.optional(v.string()),
-    }),
-  ]),
-);
-
 describe('App: принимающий и прежний тег', () => {
-  it('v0.9.0 читает дело, список и приёмку: и без принимающего со слов, и с ним', async () => {
+  it('v0.9.0 читает дело и список: и без принимающего, и с ним; стадий нет', async () => {
     const goal = await deal('goal');
-    const said = { basis: 'customer', saidBy: 'Гульнара' };
-    const remark = { projectId: goal, stage: 1, words: 'Нет цен' };
-    await act('projects.returnStage', { ...remark, ...said });
-    await submit(goal);
-    await act('projects.acceptStage', {
-      projectId: goal,
-      ...accepting,
-      ...said,
-    });
-    const about = (await history(goal)).filter((one: { kind: string }) =>
-      ['stageReturned', 'stageAccepted'].includes(one.kind),
-    );
-    expect(v.parse(OldRecords, about)).toHaveLength(2);
-
-    await stage(goal, 2);
-    await name(goal, MARAT);
-    await act('projects.acceptStage', {
-      ...{ projectId: goal, ...accepting, stage: 2 },
-    });
-
-    const { stages } = v.parse(OldProject, await get(goal));
-    expect(stages.map((one) => one.acceptance?.basis)).toEqual([
-      'customer',
-      'own',
-    ]);
-    expect(v.parse(v.array(v.object(OldSummary)), await list())).toHaveLength(
-      1,
-    );
+    for (const acceptorId of [undefined, MARAT]) {
+      if (acceptorId) await name(goal, acceptorId);
+      expect(v.parse(OldProject, await get(goal)).stages).toEqual([]);
+      const listed = v.parse(v.array(v.object(OldSummary)), await list());
+      expect(listed).toHaveLength(1);
+    }
   });
 
-  it('строку прежнего кода чтение не переписывает, принимает организатор', async () => {
+  it('строку прежнего кода чтение не переписывает, закрывает организатор; прежние стадии в ней целы', async () => {
     const projectId = testUuid('old');
     // Строка — из `projects.project.json` кода `v0.9.0`, id свои.
+    const passed = {
+      ...{ stage: 1, name: 'Показ', result: 'Экран', check: 'Открыть' },
+      ...{ state: 'accepted', started: { by: VERA, at: T0 } },
+      submission: {
+        ...{ record: 3, by: VERA, at: T0 },
+        ...{
+          ready: { text: 'Экран', at: T0 },
+          where: { text: 'docs', at: T0 },
+        },
+      },
+      acceptance: {
+        ...{ record: 4, by: MARAT, at: T0, basis: 'own' },
+        words: { text: words, at: T0 },
+      },
+    };
     const old = {
       ...{ uuid: projectId, createdAt: T0, updatedAt: T0, version: 1 },
       ...{ polisId: company, name: 'polis', result: 'Работает' },
       ...{ managerId: VERA, formerNames: [], dueMoves: 0, state: 'open' },
-      ...{ stages: [], dropped: [], stageDueMoves: 0, addedAfterStart: 0 },
-      lastRecord: 1,
+      ...{ stages: [passed], dropped: [], stageDueMoves: 0 },
+      ...{ addedAfterStart: 0, lastRecord: 4 },
     };
     const file = dir().file('projects.project.json');
     await Bun.write(file, JSON.stringify([old]));
@@ -398,10 +382,10 @@ describe('App: принимающий и прежний тег', () => {
     expect(await get(projectId)).not.toHaveProperty('acceptor');
     expect(await Bun.file(file).json()).toEqual([old]);
 
-    await stage(projectId, 1);
-    await act('projects.acceptStage', { projectId, ...accepting });
+    expect(v.parse(OldProject, await get(projectId)).stages).toEqual([]);
+    await act('projects.completeProject', { projectId, words });
     const [row] = await Bun.file(file).json();
     expect(row).not.toHaveProperty('acceptorId');
-    expect(row.stages[0].acceptance).not.toHaveProperty('byAcceptor');
+    expect(row).toMatchObject({ state: 'completed', stages: [passed] });
   });
 });

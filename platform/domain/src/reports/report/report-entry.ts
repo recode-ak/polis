@@ -1,7 +1,6 @@
 import { PersonVo } from '@polis/kernel';
 import { F } from 'dmg-core';
 import * as v from 'valibot';
-import { ListDealsUcDef } from '../../projects/contract';
 import { ReportFields } from './report.state';
 
 /** Одна редакция слов: люди — с именами. */
@@ -55,12 +54,6 @@ const WorkVo = v.object({
     v.optional(F.sensitive(F.string('Что мешает'))),
     v.description(
       'Помеха, названная в этой работе; нет — не названа или запись скрыта',
-    ),
-  ),
-  stage: v.pipe(
-    v.optional(ListDealsUcDef.output.item.entries.stages.pipe[0].item),
-    v.description(
-      'Стадия дела, к которой отнесена работа, под нынешним именем, хотя бы её убрали из плана; нет — без стадии',
     ),
   ),
 });

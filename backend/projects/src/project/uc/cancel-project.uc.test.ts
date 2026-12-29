@@ -29,7 +29,7 @@ const cancel = (by = LEADER, input: object = {}) =>
 
 describe('CancelProjectUc', () => {
   it('руководитель компании отменил: причина, признак, автор, день и событие', async () => {
-    stand.seed('submitted');
+    stand.seed();
 
     expect(expectOk(await cancel())).toEqual({});
 

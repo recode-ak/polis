@@ -22,7 +22,7 @@ const text = (topic: string, phrase: string, blocker?: string) => ({
 
 describe('ProjectWork: темы', () => {
   const works = [
-    work('d', [turn(40, 50)], { ...text('Меню', 'короче'), stage: 2 }),
+    work('d', [turn(40, 50)], text('Меню', 'короче')),
     work('c', [turn(30, 35)], text(' вход ', 'войти можно')),
     work('b', [turn(20, 25)], { text: undefined }),
     work('a', [turn(0, 10)], text('Вход', 'нашли причину', 'ждём адрес')),
@@ -40,7 +40,6 @@ describe('ProjectWork: темы', () => {
             projectId: PROJECT,
             endedAt: at(50),
             phrase: 'короче',
-            stage: 2,
           },
         ],
       },
@@ -53,14 +52,12 @@ describe('ProjectWork: темы', () => {
             projectId: PROJECT,
             endedAt: at(35),
             phrase: 'войти можно',
-            stage: undefined,
           },
           {
             workId: testUuid('a'),
             projectId: PROJECT,
             endedAt: at(10),
             phrase: 'нашли причину',
-            stage: undefined,
           },
         ],
       },

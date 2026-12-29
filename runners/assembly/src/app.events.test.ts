@@ -104,32 +104,13 @@ const POLIS_STEPS: readonly Step[] = [
 ];
 
 const reason = 'ждём тексты';
-const plan = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
-const part = (name: string) => ({ ...plan, name });
-const sent = { stage: 1, ready: 'Текст', where: 'docs' };
 
 /** Все действия «Проектов» после заведения: у каждого — его события. */
 const PROJECT_STEPS: readonly Step[] = [
   ['changeProject', { name: 'Портал' }, ['changed']],
   ['assignManager', { managerId: VERA, reason }, ['managerAssigned']],
   ['assignAcceptor', { acceptorId: LEADER, reason }, ['acceptorAssigned']],
-  ['addStage', plan, ['stageAdded']],
-  ['addStage', part('Показ'), ['stageAdded']],
-  ['changeStage', { stage: 1, name: 'Суть' }, ['stageChanged']],
-  ['moveStageDue', { stage: 1, due: '2027-02-15' }, ['stageDueMoved']],
-  [
-    'splitStage',
-    { stage: 2, parts: [part('Макет'), part('Запуск')], reason },
-    ['stageSplit', 'stageAdded', 'stageAdded'],
-  ],
-  ['removeStage', { stage: 3, reason }, ['stageRemoved']],
-  ['removeStage', { stage: 4, reason }, ['stageRemoved']],
-  ['startStage', { stage: 1 }, ['stageStarted']],
-  ['submitStage', sent, ['stageSubmitted']],
-  ['returnStage', { stage: 1, words: 'Нет цен' }, ['stageReturned']],
-  ['submitStage', sent, ['stageSubmitted']],
-  ['acceptStage', { stage: 1, words: 'Да', basis: 'own' }, ['stageAccepted']],
-  ['completeProject', {}, ['completed']],
+  ['completeProject', { words: 'Сдано' }, ['completed']],
   [
     'correctWords',
     { record: 3, field: 'reason', text: 'ждём тексты и цены' },

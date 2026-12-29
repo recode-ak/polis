@@ -147,7 +147,7 @@ describe('listDaySummaries', () => {
     stand.work('чек', PAY, DAWN + HOUR);
     const order = testUuid('order');
     const deal = { projectId: order, name: 'Заказ', polisId: SHOP };
-    stand.deals.push({ ...deal, stages: [] });
+    stand.deals.push({ ...deal });
     stand.work('заказ', order, DAWN + HOUR);
     await collect();
     stand.report('поздний', TODAY, DAWN + HOUR, { goalId: PAY });
@@ -174,7 +174,7 @@ describe('listDaySummaries', () => {
     stand.work('поздняя', PAY, DAWN + 2 * HOUR);
     // Цель внутри нового проекта: её итог — не о нём.
     const inner = { projectId: testUuid('inner'), name: 'Касса' };
-    stand.deals.push({ ...inner, polisId: own, stages: [] });
+    stand.deals.push({ ...inner, polisId: own });
     stand.work('касса', inner.projectId, END + HOUR);
     await collect(END + DAY);
     const { summaries } = await list({ goalId: PAY });
@@ -264,7 +264,7 @@ describe('listDaySummaries', () => {
     const flow = { polisId: testUuid('flow'), name: 'Поток', kind: 'project' };
     stand.polises.push({ ...flow, parentId: SITE });
     const lesson = { projectId: testUuid('lesson'), name: 'Урок' };
-    stand.deals.push({ ...lesson, polisId: flow.polisId, stages: [] });
+    stand.deals.push({ ...lesson, polisId: flow.polisId });
     stand.report('рассказ', TODAY, DAWN + HOUR);
     stand.work('чек', PAY, DAWN + HOUR);
     await collect();
@@ -279,7 +279,7 @@ describe('listDaySummaries', () => {
       stand.work(`шум ${i}`, PAY, DAWN + i * HOUR, `Помеха ${i}`);
     }
     const order = { projectId: testUuid('order'), name: 'Заказ' };
-    stand.deals.push({ ...order, polisId: SHOP, stages: [] });
+    stand.deals.push({ ...order, polisId: SHOP });
     stand.work('заказ', order.projectId, DAWN, 'Нет цены');
     await collect();
     const [company] = (await list({ polisId: COMPANY })).summaries;

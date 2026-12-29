@@ -1,7 +1,6 @@
 import {
   GetWorkUcDef,
   type LaborModuleDef,
-  ProjectStages,
   type WorkAr,
   WorkErrors,
   WorkTime,
@@ -67,12 +66,11 @@ export class GetWorkUc extends UseCaseFromDef<
     _input: Input,
     { work, elsewhere, project, names }: Loaded & Fetched,
   ) {
-    const { projectId, personId, stage, ...details } = work.details();
+    const { projectId, personId, ...details } = work.details();
     return ok({
       ...details,
       project: { projectId, name: project.name },
       person: names.person(personId),
-      stage: new ProjectStages(project).named(stage),
       time: new WorkTime([work], elsewhere, {}).measure(),
     });
   }

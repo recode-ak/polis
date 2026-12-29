@@ -61,7 +61,7 @@ describe('ChangeProjectUc', () => {
   });
 
   it('null снимает заказчика и срок; неназванное — прежнее', async () => {
-    stand.seed('next', { customer: 'Мастерские' });
+    stand.seed({ customer: 'Мастерские' });
     stand.given((p) =>
       p.changeDetails({ due: '2027-05-01', reason: 'так' }, LEADER, T0),
     );

@@ -8,7 +8,6 @@ export type { ProjectRepo } from './project/project.repo';
 export {
   type ProjectExample,
   ProjectExamples,
-  type StageExample,
 } from './project/project-example';
 export { createProjectsModule, type ProjectsDeps } from './projects.module';
 export type { TaskRepo } from './task/task.repo';

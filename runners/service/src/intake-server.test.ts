@@ -201,7 +201,7 @@ describe('открытые проекты по ключу', () => {
     return expectOk(res) as Record<string, string>;
   };
 
-  it('ответ операции: имя и непринятые стадии — любому, у кого ключ', async () => {
+  it('ответ операции: имя — любому, у кого ключ', async () => {
     const { polisId } = await act('polis', 'registerPolis', {
       name: 'u7',
       leaderId: ANN,
@@ -209,14 +209,12 @@ describe('открытые проекты по ключу', () => {
     });
     const plan = { polisId, name: 'завод', result: 'Есть', managerId: ANN };
     const { projectId } = await act('projects', 'createProject', plan);
-    const stage = { projectId, name: 'Цех', result: 'Есть', check: 'Видно' };
-    await act('projects', 'addStage', stage);
 
     const { status, said } = await ask(OLEG_KEY);
 
     expect(status).toBe(200);
-    const stages = [{ stage: 1, name: 'Цех', state: 'next' }];
-    const value = [{ projectId, address: 'u7/завод', stages }];
+    // Клиент прежних выпусков ждёт стадии: ему — пустой список.
+    const value = [{ projectId, address: 'u7/завод', stages: [] }];
     expect(JSON.parse(said)).toEqual({ ok: true, value });
   });
 

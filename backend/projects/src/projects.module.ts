@@ -4,15 +4,12 @@ import type { Identified } from 'dmg-core';
 import { type ModuleDeps, ModuleFromDef, type ModuleMap } from 'dmg-core/app';
 import type { ProjectRepo } from './project/project.repo';
 import { AcceptGoalUc } from './project/uc/accept-goal.uc';
-import { AcceptStageUc } from './project/uc/accept-stage.uc';
 import { AddGoalUc } from './project/uc/add-goal.uc';
-import { AddStageUc } from './project/uc/add-stage.uc';
 import { AssignAcceptorUc } from './project/uc/assign-acceptor.uc';
 import { AssignManagerUc } from './project/uc/assign-manager.uc';
 import { CancelProjectUc } from './project/uc/cancel-project.uc';
 import { ChangePolisKindUc } from './project/uc/change-polis-kind.uc';
 import { ChangeProjectUc } from './project/uc/change-project.uc';
-import { ChangeStageUc } from './project/uc/change-stage.uc';
 import { CompleteProjectUc } from './project/uc/complete-project.uc';
 import { CorrectWordsUc } from './project/uc/correct-words.uc';
 import { CreateProjectUc } from './project/uc/create-project.uc';
@@ -25,16 +22,10 @@ import { ListNestedGoalsUc } from './project/uc/list-nested-goals.uc';
 import { ListOpenProjectsUc } from './project/uc/list-open-projects.uc';
 import { ListProjectsUc } from './project/uc/list-projects.uc';
 import { MoveProjectUc } from './project/uc/move-project.uc';
-import { MoveStageDueUc } from './project/uc/move-stage-due.uc';
-import { RemoveStageUc } from './project/uc/remove-stage.uc';
 import { ReturnGoalUc } from './project/uc/return-goal.uc';
-import { ReturnStageUc } from './project/uc/return-stage.uc';
-import { SplitStageUc } from './project/uc/split-stage.uc';
 import { StartGoalUc } from './project/uc/start-goal.uc';
-import { StartStageUc } from './project/uc/start-stage.uc';
 import { StopProjectUc } from './project/uc/stop-project.uc';
 import { SubmitGoalUc } from './project/uc/submit-goal.uc';
-import { SubmitStageUc } from './project/uc/submit-stage.uc';
 import { TransferProjectUc } from './project/uc/transfer-project.uc';
 import type { TaskRepo } from './task/task.repo';
 import { AssignTaskUc } from './task/uc/assign-task.uc';
@@ -80,15 +71,6 @@ export const projectsMap = {
     completeProject: CompleteProjectUc,
     stopProject: StopProjectUc,
     cancelProject: CancelProjectUc,
-    addStage: AddStageUc,
-    startStage: StartStageUc,
-    submitStage: SubmitStageUc,
-    acceptStage: AcceptStageUc,
-    returnStage: ReturnStageUc,
-    changeStage: ChangeStageUc,
-    moveStageDue: MoveStageDueUc,
-    splitStage: SplitStageUc,
-    removeStage: RemoveStageUc,
     correctWords: CorrectWordsUc,
     listProjects: ListProjectsUc,
     getProject: GetProjectUc,

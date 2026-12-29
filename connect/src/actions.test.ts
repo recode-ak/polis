@@ -164,32 +164,16 @@ const creation = (polisId: string, name: string): Step => [
   { polisId, name, result: 'Заказы приходят с сайта', managerId: VERA },
 ];
 const course = (projectId: string): Step[] => {
-  const first = { projectId, stage: 1 };
-  const second = { projectId, stage: 2 };
-  const sent = { ...first, ready: 'Текст', where: 'example.org' };
-  const parts = ['Вёрстка', 'Отправка'].map((name) => ({ name, ...plan }));
   return [
     [VERA, 'projects.changeProject', { projectId, due: DUE, reason }],
     [ANNA, 'projects.assignAcceptor', { projectId, acceptorId: ANNA, reason }],
-    [VERA, 'projects.addStage', { projectId, name: 'Замысел', ...plan }],
-    [VERA, 'projects.addStage', { projectId, name: 'Форма', ...plan }],
-    [VERA, 'projects.changeStage', { ...second, name: 'Форма заказа', reason }],
-    [VERA, 'projects.moveStageDue', { ...second, due: DUE, reason }],
-    [VERA, 'projects.splitStage', { ...second, parts, reason }],
-    [VERA, 'projects.removeStage', { projectId, stage: 3, reason }],
-    [VERA, 'projects.removeStage', { projectId, stage: 4, reason }],
-    [VERA, 'projects.startStage', first],
-    [VERA, 'projects.submitStage', sent],
-    [ANNA, 'projects.returnStage', { ...first, words: 'Нет цен' }],
-    [VERA, 'projects.submitStage', sent],
-    [ANNA, 'projects.acceptStage', { ...first, words: 'Да', basis: 'own' }],
     [
       VERA,
       'projects.correctWords',
       { projectId, record: 2, field: 'reason', text: 'Добавили оплату' },
     ],
     [ANNA, 'projects.assignManager', { projectId, managerId: BORIS, reason }],
-    [ANNA, 'projects.completeProject', { projectId }],
+    [ANNA, 'projects.completeProject', { projectId, words: 'Сдано' }],
   ];
 };
 
@@ -443,20 +427,6 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
       'created — Анна',
       'changed — Вера',
       'acceptorAssigned — Анна',
-      'stageAdded — Вера',
-      'stageAdded — Вера',
-      'stageChanged — Вера',
-      'stageDueMoved — Вера',
-      'stageSplit — Вера',
-      'stageAdded — Вера',
-      'stageAdded — Вера',
-      'stageRemoved — Вера',
-      'stageRemoved — Вера',
-      'stageStarted — Вера',
-      'stageSubmitted — Вера',
-      'stageReturned — Анна',
-      'stageSubmitted — Вера',
-      'stageAccepted — Анна',
       'wordsCorrected — Вера',
       'managerAssigned — Анна',
       'completed — Анна',
@@ -698,19 +668,15 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
     const lead = { polisId, name: 'Сайт', result: 'Есть', managerId: BORIS };
     const made = await take(app, [ANNA, 'projects.createProject', lead]);
     const { projectId } = made as { projectId: string };
-    const stage = { projectId, stage: 1 };
     for (const [action, input] of [
-      ['addStage', { projectId, name: 'Фарма', ...plan }],
       ['changeProject', { projectId, name: 'Витрина', due: DUE }],
-      ['changeStage', { ...stage, name: 'Форма' }],
-      ['moveStageDue', { ...stage, due: DUE }],
     ] as const) {
       await take(app, [BORIS, `projects.${action}`, input]);
     }
 
     for (const [action, input] of [
       ['changeProject', { projectId, name: 'Касса', due: null }],
-      ['moveStageDue', { ...stage, due: '2027-07-01' }],
+      ['changeProject', { projectId, due: '2027-07-01' }],
     ] as const) {
       const res = await app[how]('projects', action, input, BORIS);
       expect([action, codeOf(res)]).toEqual([
@@ -721,13 +687,9 @@ describe.each(ROUTES)('действия: $where', ({ open, how }) => {
 
     const { records } = expectOk(await app.history(projectId));
     const read: { kind: string; reason?: unknown }[] = JSON.parse(
-      JSON.stringify(records.slice(2)),
+      JSON.stringify(records.slice(1)),
     );
-    expect(read.map(({ kind }) => kind)).toEqual([
-      'changed',
-      'stageChanged',
-      'stageDueMoved',
-    ]);
+    expect(read.map(({ kind }) => kind)).toEqual(['changed']);
     expect(read.filter((record) => 'reason' in record)).toEqual([]);
     expect(expectOk(await app.project(projectId)).name).toBe('Витрина');
   });

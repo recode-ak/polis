@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { AcceptStageUcDef, ProjectsModuleDef } from '@polis/domain/projects';
+import {
+  CompleteProjectUcDef,
+  ProjectsModuleDef,
+} from '@polis/domain/projects';
 import { expectErr, expectOk, TEST_TRACE } from 'dmg-core/testing';
 import { createProjectsModule } from '../../projects.module';
 import { TASK, TaskUcStand } from '../../task/uc/task-uc.fixture';
@@ -11,7 +14,6 @@ import {
   OUTER,
   POLIS,
   PROJECT,
-  type ProjectUcStand,
   TEAM,
   VERA,
 } from './project-uc.fixture';
@@ -20,44 +22,27 @@ import {
 // каждое действие — в его тесте, здесь — кто вправе.
 
 const reason = 'Договорились';
-const plan = { name: 'Форма', result: 'Готово', check: 'Посмотреть' };
-const first = { projectId: PROJECT, stage: 1 };
 
-type Reached = Parameters<ProjectUcStand['seed']>[0];
-
-/** Действие и до чего дошла стадия перед ним; проект ведёт Вера. */
-const INPUTS: Readonly<Record<string, readonly [Reached, object]>> = {
-  createProject: [
-    'next',
-    { polisId: POLIS, name: 'Сайт', result: 'Работает', managerId: VERA },
-  ],
-  moveProject: ['next', { projectId: PROJECT, current: true }],
-  turnIntoGoal: ['next', { taskId: TASK, result: 'Работает', managerId: VERA }],
-  giveOwnPolis: ['next', { projectId: PROJECT, ownPolisId: TEAM, reason }],
-  assignManager: ['next', { projectId: PROJECT, managerId: OLEG, reason }],
-  assignAcceptor: ['next', { projectId: PROJECT, acceptorId: MARAT, reason }],
-  completeProject: ['accepted', { projectId: PROJECT }],
-  stopProject: ['next', { projectId: PROJECT, reason }],
-  cancelProject: ['next', { projectId: PROJECT, reason }],
-  acceptStage: ['submitted', { ...first, words: 'Да', basis: 'own' }],
-  returnStage: ['submitted', { ...first, words: 'Нет цен' }],
-  changeProject: ['next', { projectId: PROJECT, name: 'Полис', reason }],
-  addStage: ['next', { projectId: PROJECT, ...plan }],
-  changeStage: ['next', { ...first, name: 'Форма', reason }],
-  moveStageDue: ['next', { ...first, due: '2027-06-01', reason }],
-  splitStage: [
-    'next',
-    { ...first, parts: [plan, { ...plan, name: 'Касса' }], reason },
-  ],
-  removeStage: ['next', { ...first, reason }],
-  startStage: ['next', first],
-  submitStage: ['started', { ...first, ready: 'Текст', where: 'docs' }],
-  addGoal: ['next', { goalId: OUTER, name: 'Корзина', result: 'Работает' }],
-  startGoal: ['next', { projectId: GOALS.next }],
-  submitGoal: [
-    'next',
-    { projectId: GOALS.started, ready: 'Макет', where: 'figma' },
-  ],
+/** Чем зовут каждое действие; проект ведёт Вера. */
+const INPUTS: Readonly<Record<string, object>> = {
+  createProject: {
+    polisId: POLIS,
+    name: 'Сайт',
+    result: 'Работает',
+    managerId: VERA,
+  },
+  moveProject: { projectId: PROJECT, current: true },
+  turnIntoGoal: { taskId: TASK, result: 'Работает', managerId: VERA },
+  giveOwnPolis: { projectId: PROJECT, ownPolisId: TEAM, reason },
+  assignManager: { projectId: PROJECT, managerId: OLEG, reason },
+  assignAcceptor: { projectId: PROJECT, acceptorId: MARAT, reason },
+  completeProject: { projectId: PROJECT, words: 'Сдано' },
+  stopProject: { projectId: PROJECT, reason },
+  cancelProject: { projectId: PROJECT, reason },
+  changeProject: { projectId: PROJECT, name: 'Полис', reason },
+  addGoal: { goalId: OUTER, name: 'Корзина', result: 'Работает' },
+  startGoal: { projectId: GOALS.next },
+  submitGoal: { projectId: GOALS.started, ready: 'Макет', where: 'figma' },
 };
 
 const DENIED: Readonly<Record<string, string>> = {
@@ -72,7 +57,7 @@ const ACTIONS = ProjectsModuleDef.useCases.flatMap(({ name, policy }) => {
   // `canAccept` — три правила подряд, имени у него нет; пока принимающий не
   // назван, отвечает первое — право организатора. Названный — `acceptor.test`.
   const rule =
-    policy === AcceptStageUcDef.policy
+    policy === CompleteProjectUcDef.policy
       ? 'canOrganize'
       : 'name' in policy
         ? policy.name
@@ -95,8 +80,8 @@ beforeEach(() => {
 });
 
 const act = (uc: string, by: string) => {
-  const [reached, input] = INPUTS[uc] ?? ['next', {}];
-  stand.seed(reached);
+  const input = INPUTS[uc] ?? {};
+  stand.seed();
   return createProjectsModule(stand.deps).dispatch(
     { uc, input } as never,
     as(by),

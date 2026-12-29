@@ -81,7 +81,7 @@ const stageName = TextFields.line('Имя стадии');
 const stageResult = TextFields.block('Что будет готово');
 const stageCheck = TextFields.block('Как проверить, что готово');
 
-/** Поля стадии — для событий и операций. */
+/** Поля хода вложенной цели и прежних стадий: их держат записи истории. */
 export const StageFields = {
   /** Номер даёт план, и он не меняется. */
   stage: F.int('Номер стадии в проекте'),
@@ -391,8 +391,7 @@ export const CURRENT_IS_GOAL =
 
 /**
  * Entity проекта — единственное место структуры состояния. Здесь — только «как
- * сейчас»: что было, хранят события. День заведения — `createdAt`; счёт, дни
- * хода и ближайший срок считает `ProjectPlan`. Схема строгая: поле другой
+ * сейчас»: что было, хранят события. День заведения — `createdAt`. Схема строгая: поле другой
  * версии — отказ, а не тихое стирание.
  */
 export const ProjectState = v.pipe(
@@ -466,17 +465,24 @@ export const ProjectState = v.pipe(
       ),
       v.description('Кто и когда закрыл; нет — открыт'),
     ),
+    // Прежние стадии: новых нет, а без этих полей прежний код дело не откроет.
     stages: v.pipe(
-      v.array(StageVo),
-      v.description('План: стадии в том порядке, в котором их делают'),
+      v.optional(v.array(StageVo)),
+      v.description('Прежний план по стадиям; нет или пусто — его не было'),
     ),
     dropped: v.pipe(
-      v.array(DroppedStageVo),
-      v.description('Убранные и разделённые стадии, в порядке ухода из плана'),
+      v.optional(v.array(DroppedStageVo)),
+      v.description(
+        'Стадии, ушедшие из прежнего плана; нет или пусто — таких не было',
+      ),
     ),
-    stageDueMoves: F.int('Переносы срока у всех стадий, и у ушедших'),
-    addedAfterStart: F.int(
-      'Сколько стадий добавили после начала первой; части разделённых не в счёт',
+    stageDueMoves: v.pipe(
+      v.optional(F.int('Переносы срока у прежних стадий')),
+      v.description('Нет — стадий не было'),
+    ),
+    addedAfterStart: v.pipe(
+      v.optional(F.int('Сколько прежних стадий добавили после начала первой')),
+      v.description('Нет — стадий не было'),
     ),
     lastRecord: F.int('Номер последней записи в истории'),
     nested: v.pipe(
@@ -496,7 +502,7 @@ export const ProjectState = v.pipe(
   v.check(
     ({ nested, ownPolisId, current, customer, stages, dropped }) =>
       !nested ||
-      (!ownPolisId && !current && !customer && !stages[0] && !dropped[0]),
+      (!ownPolisId && !current && !customer && !stages?.[0] && !dropped?.[0]),
     'У вложенной цели нет своего полиса, места в «Текущих», заказчика и стадий',
   ),
   v.check(
@@ -526,14 +532,9 @@ export const ProjectInputFields = {
   words: TextLimits.block(ClosingFields.words),
 };
 
-/** Тексты стадии на входе действий. */
-export const StageInputFields = {
-  name: TextLimits.line(StageFields.name),
-  result: TextLimits.block(StageFields.result),
+/** Тексты вложенной цели на входе действий: как проверить, сдача, решение. */
+export const StepInputFields = {
   check: TextLimits.block(StageFields.check),
-  reason: TextLimits.block(StageFields.reason),
-  changeReason: TextLimits.block(StageFields.changeReason),
-  dueReason: TextLimits.block(StageFields.dueReason),
   ready: TextLimits.block(StageFields.ready),
   where: TextLimits.block(StageFields.where),
   words: TextLimits.block(StageFields.words),

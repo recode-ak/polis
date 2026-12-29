@@ -194,9 +194,57 @@ try {
       const done = { projectId: goal.projectId, words: 'Сдан' };
       expectOk(await app.alone('projects', 'completeProject', done));
       check('живая учёба: цель, урок, закрытие', true);
+
+      // Как живёт школа: учебный проект стоит внутри цели студента.
+      const outer = testUuid(`студент ${tag}`);
+      const inner = testUuid(`проект ${tag}`);
+      const student = { ...goal, projectId: outer, name: `Олег ${tag}` };
+      expectOk(await app.alone('projects', 'createProject', student));
+      const nested = { goalId: outer, projectId: inner, name: 'Проект 1' };
+      const added = { ...nested, result: 'Есть', managerId: ANNA };
+      expectOk(await app.alone('projects', 'addGoal', added));
+      expectOk(await app.alone('projects', 'startGoal', { projectId: inner }));
+      const one = { ...task, key: `сверка ${tag}`, goalId: inner };
+      const { kind, ...due } = one;
+      const sync = (items: object[]) =>
+        app.alone('projects', 'syncAppTasks', { kind, items });
+      const [opened, closed] = [await sync([due]), await sync([])];
+      check(
+        `syncAppTasks: ${JSON.stringify([opened, closed].map(expectOk))}`,
+        opened.ok && closed.ok,
+      );
+      expectOk(
+        await app.alone('projects', 'completeProject', {
+          ...{ projectId: inner, words: 'Сдан' },
+        }),
+      );
+      const inside = expectOk(
+        await app.alone('projects', 'listNestedGoals', { goalId: outer }),
+      ) as unknown as { step: string }[];
+      check(
+        `listNestedGoals: ${inside.map(({ step }) => step)}`,
+        inside.length === 1 && inside[0]?.step === 'done',
+      );
+      const all = { projectId: outer };
+      expectOk(await app.alone('projects', 'completeProject', all));
+      check('вложенная учёба: внешняя закрыта без слов', true);
     } finally {
       await service.down();
     }
+  }
+
+  console.log('откат: прежний сервис на данных нынешнего');
+  const back = new writer.LiveService(dir, { people });
+  try {
+    const app = writer.consumer({ url: back.url, app: SCHOOL });
+    const all = expectOk(await app.projects(flow));
+    check(`listProjects: дел ${all.length}`, all.length > kits.size);
+    for (const one of all) expectOk(await app.history(one.projectId));
+    const stage = { projectId, name: 'После отката', result: 'Есть' };
+    await back.act(ANNA, 'addStage', { ...stage, check: 'Да' }, 'projects');
+    check('дела открываются и меняются', true);
+  } finally {
+    await back.down();
   }
 } finally {
   rmSync(dir, { recursive: true, force: true });

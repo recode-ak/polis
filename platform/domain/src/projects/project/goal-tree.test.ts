@@ -108,8 +108,8 @@ describe('GoalTree: соседние', () => {
     const stopped = goalOf('Остановленная', top);
     expectOk(stopped.stop('так', LEADER, T1));
     const tree = new GoalTree([top, first, deep, done, stopped]);
-    expect(tree.planned(top.uuid)).toBe(2);
-    expect(tree.planned(second.uuid)).toBe(0);
+    expect(tree.count(top.uuid)).toMatchObject({ total: 2, stopped: 1 });
+    expect(tree.count(second.uuid)).toBeUndefined();
   });
 
   it('всё внутри на любой глубине: внешняя раньше вложенной, и закрытые', () => {

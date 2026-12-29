@@ -41,15 +41,15 @@ const list = (caller: Caller<{ uuid: string }> = SYSTEM) =>
   uc.handle({} as never, caller, TEST_TRACE);
 
 describe('ListOpenProjectsUc', () => {
-  it('проекты всех компаний — «компания/проект», со стадиями', async () => {
-    stand.seed('started');
+  it('проекты всех компаний — «компания/проект»; стадий всегда нет', async () => {
+    stand.seed();
     stand.seedOther({ polisId: OTHER_POLIS });
 
     const said = [
       {
         projectId: PROJECT,
         address: 'u7-dev/open-polis',
-        stages: [{ stage: 1, name: 'Замысел', state: 'started' as const }],
+        stages: [],
       },
       { projectId: OTHER, address: 'gis-expert/open-school', stages: [] },
     ];
@@ -57,8 +57,8 @@ describe('ListOpenProjectsUc', () => {
     expect(expectOk(await list(as(OLEG)))).toEqual(said);
   });
 
-  it('закрытого проекта и принятой стадии нет', async () => {
-    stand.seed('accepted');
+  it('закрытого проекта нет', async () => {
+    stand.seed();
     stand.seedOther({}, (p) => p.stop('передумали', LEADER, T0));
 
     expect(expectOk(await list())).toEqual([

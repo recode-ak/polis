@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { ExternalListPolisesUcDef } from '@polis/domain/polis/contract';
 import {
-  ExternalAcceptStageUcDef,
+  ExternalAcceptGoalUcDef,
   ExternalListPersonTasksUcDef,
 } from '@polis/domain/projects/contract';
 import { ok } from 'dmg-core';
@@ -409,12 +409,12 @@ describe('«На мне»', () => {
     const { garden, act, look } = await open([appTask('укроп')]);
     garden.kit.ucs
       .answer(ExternalListPersonTasksUcDef, down())
-      .answer(ExternalAcceptStageUcDef, ok({ becameCurrent: undefined }));
+      .answer(ExternalAcceptGoalUcDef, ok({ becameCurrent: undefined }));
 
     const outcome = await act('waterTask.accept');
 
     expect(outcome.kind).toBe('stayed');
-    expect(garden.kit.ucs.names()).toContain('acceptStage');
+    expect(garden.kit.ucs.names()).toContain('acceptGoal');
     expect(look().text).toContain('Ответ не пришёл. Попробуй ещё раз.');
   });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import {
-  ExternalAcceptStageUcDef,
+  ExternalAcceptGoalUcDef,
   ExternalListPersonTasksUcDef,
 } from '@polis/domain/projects/contract';
 import { ok } from 'dmg-core';
@@ -35,7 +35,7 @@ describe('решение по ссылке, в беседе', () => {
     const decide = async (left: readonly Task[]) => {
       const chat = await start(address);
       expect(chat.text()).toContain('Полей грядку «укроп»');
-      chat.ucs.answer(ExternalAcceptStageUcDef, ok({}));
+      chat.ucs.answer(ExternalAcceptGoalUcDef, ok({}));
       chat.ucs.answer(ExternalListPersonTasksUcDef, ok([...left]));
       await chat.press('Полил');
       expect(chat.text()).toStartWith('Готово, «укроп» полита.');
@@ -61,7 +61,7 @@ describe('решение по ссылке, в беседе', () => {
 
     it('не вышло — остаёмся на ней', async () => {
       const chat = await start(address);
-      chat.ucs.answer(ExternalAcceptStageUcDef, down());
+      chat.ucs.answer(ExternalAcceptGoalUcDef, down());
       await chat.press('Полил');
 
       expect(chat.text()).toContain('Полей грядку «укроп»');
@@ -80,7 +80,7 @@ describe('решение по ссылке, в беседе', () => {
 it('решил, листая список, — остаётся на той же странице', async () => {
   const chat = await start(MyTasksScreenDef.at({ page: 1 }));
   const thyme = appTask('чабрец');
-  chat.ucs.answer(ExternalAcceptStageUcDef, ok({}));
+  chat.ucs.answer(ExternalAcceptGoalUcDef, ok({}));
   chat.ucs.answer(ExternalListPersonTasksUcDef, ok([mint, thyme]));
   await chat.press('Полил');
 

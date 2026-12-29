@@ -50,7 +50,7 @@ beforeEach(() => {
   left = [parsed('a'), parsed('b')];
   confirmed = [];
   projects = new StubFacade(ProjectsModuleDef);
-  projects.answer(GetProjectUcDef, () => ok({ stages: [] }) as never);
+  projects.answer(GetProjectUcDef, () => ok({}) as never);
   artifacts = new StubFacade(ArtifactsModuleDef);
   artifacts.answer(ListParsedWorkUcDef, () => ok(left));
   artifacts.answer(ConfirmRecordedUcDef, ({ sessionId, workId }) => {
@@ -113,31 +113,12 @@ describe('RecordWorkJob', () => {
     expect(left).toEqual([]);
   });
 
-  it('запись ложится в единственную идущую стадию, начатую раньше неё', async () => {
-    const stage = (at: number) => ({
-      stage: 3,
-      state: 'started',
-      started: { at },
-    });
-    projects.answer(
-      GetProjectUcDef,
-      () => ok({ stages: [stage(T0 - 60_001)] }) as never,
-    );
-    expectOk(await run());
-    expect(repo.saved.map((work) => work.stage)).toEqual([3, 3]);
+  it('стадию назвала метка прежнего клиента — запись принята, стадии в ней нет', async () => {
+    left = [{ ...parsed('a'), stage: 2 }];
+    expect(expectOk(await run())).toEqual({ processed: 1, failed: 0 });
+    expect(repo.saved).toHaveLength(1);
+    expect(repo.saved[0]?.stage).toBeUndefined();
     expect(projects.received[0]?.input).toEqual({ projectId: PROJECT });
-  });
-
-  it('стадия, которую назвал агент, важнее идущей; её нет в плане — идущая', async () => {
-    const started = { state: 'started', started: { at: 0 } };
-    const stages = [{ stage: 2 }, { stage: 3, ...started }];
-    projects.answer(GetProjectUcDef, () => ok({ stages }) as never);
-    left = [
-      { ...parsed('a'), stage: 2 },
-      { ...parsed('b'), stage: 7 },
-    ];
-    expectOk(await run());
-    expect(repo.saved.map((work) => work.stage)).toEqual([2, 3]);
   });
 
   it('проект не прочёлся — не записано и не подтверждено; прочёлся — записано', async () => {
@@ -146,7 +127,7 @@ describe('RecordWorkJob', () => {
     );
     expect(expectOk(await run()).failed).toBe(2);
     expect([repo.saved, confirmed]).toEqual([[], []]);
-    projects.answer(GetProjectUcDef, () => ok({ stages: [] }) as never);
+    projects.answer(GetProjectUcDef, () => ok({}) as never);
     expect(expectOk(await run()).failed).toBe(0);
     expect(repo.saved).toHaveLength(2);
   });

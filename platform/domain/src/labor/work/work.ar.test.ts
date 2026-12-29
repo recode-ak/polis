@@ -25,6 +25,7 @@ const input: CreateWork = {
   model: 'm-1',
   text,
   cut: [{ what: 'token', count: 1 }],
+  // У прежнего труда номер стадии остаётся: он лежит в хранилище.
   stage: 3,
 };
 const create = (part: Partial<CreateWork> = {}) =>
@@ -46,7 +47,6 @@ describe('WorkAr', () => {
       workId: input.uuid,
       personId: input.personId,
       agent: 'claude-code',
-      stage: 3,
       startedAt: T0,
       endedAt: T0 + 9 * MINUTE,
       text: shown,

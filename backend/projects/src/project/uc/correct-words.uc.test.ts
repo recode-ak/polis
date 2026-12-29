@@ -7,6 +7,7 @@ import {
   LEADER,
   noText,
   OLEG,
+  OUTER,
   PROJECT,
   ProjectUcStand,
   T0,
@@ -21,10 +22,10 @@ beforeEach(() => {
   uc = new CorrectWordsUc(stand.deps, stand.module);
 });
 
-/** Запись 4 — сдача Веры, 5 — приёмка Нурболата. */
+/** Запись 3 — сдача Веры, 4 — приёмка Нурболата. */
 const VALID = {
   projectId: PROJECT,
-  record: 4,
+  record: 3,
   field: 'ready',
   text: 'Текст\nи цены',
 };
@@ -43,8 +44,24 @@ async function store(project: ProjectAr) {
   await stand.events.put(events);
 }
 
-const seed = (...args: Parameters<ProjectUcStand['seed']>) =>
-  store(stand.seed(...args));
+/** Вложенная цель Веры: начата и сдана, а то и принята. */
+const goal = (state: 'submitted' | 'accepted') => {
+  const outer = { projectId: OUTER, name: 'Портал' };
+  const inside = { goal: outer, order: 1 };
+  const sent = { ready: 'Текст готов', where: 'docs/concept.md' };
+  const yes = { words: 'да', basis: 'own' } as const;
+  return stand.seedOther(
+    { uuid: PROJECT, managerId: VERA, inside },
+    (project) => project.startGoal(VERA, T0),
+    (project) => project.submitGoal(sent, VERA, T0),
+    ...(state === 'accepted'
+      ? [(project: ProjectAr) => project.acceptGoal(yes, {}, LEADER, T0)]
+      : []),
+  );
+};
+
+const seed = (state: 'submitted' | 'accepted' = 'submitted') =>
+  store(goal(state));
 
 describe('CorrectWordsUc', () => {
   it('автор исправил сдачу: своим событием, день — часы; «Полис» не спрошен', async () => {
@@ -52,19 +69,19 @@ describe('CorrectWordsUc', () => {
 
     expect(expectOk(await correct())).toEqual({});
 
-    const said = { record: 4, field: 'ready', text: VALID.text };
+    const said = { record: 3, field: 'ready', text: VALID.text };
     expect(stand.ctx.published).toMatchObject([
       {
         aggregateId: PROJECT,
         name: 'projects.project.wordsCorrected',
         payload: {
-          ...{ no: 6, at: T1, by: VERA, ...said },
+          ...{ no: 5, at: T1, by: VERA, ...said },
           was: { text: 'Текст готов' },
         },
       },
     ]);
     const project = stand.repo.restoredOrThrow(PROJECT);
-    expect(project.details().stages[0]?.submission?.ready).toEqual({
+    expect(project.snapshot().nested?.submission?.ready).toEqual({
       text: VALID.text,
       at: T1,
       previous: [{ text: 'Текст готов', at: T0 }],
@@ -73,7 +90,7 @@ describe('CorrectWordsUc', () => {
   });
 
   it('исправляют снова — от нынешних слов, а не от первых', async () => {
-    await seed('submitted');
+    await seed();
     expectOk(await correct());
     await stand.events.put(stand.ctx.published);
 
@@ -81,21 +98,21 @@ describe('CorrectWordsUc', () => {
     expectOk(await correct(VERA, { text: 'Текст готов' }));
 
     expect(stand.ctx.published.at(-1)).toMatchObject({
-      payload: { no: 6, record: 4, was: { text: VALID.text } },
+      payload: { no: 5, record: 3, was: { text: VALID.text } },
     });
   });
 
   it('руководитель компании исправил свою приёмку: автор записи — он', async () => {
     await seed('accepted');
-    const own = { record: 5, field: 'words', text: 'да, принято' };
+    const own = { record: 4, field: 'words', text: 'да, принято' };
     expectOk(await correct(LEADER, own));
     expect(stand.ctx.published).toMatchObject([
-      { payload: { by: LEADER, record: 5, was: { text: 'да' } } },
+      { payload: { by: LEADER, record: 4, was: { text: 'да' } } },
     ]);
   });
 
   it('вышедший из компании свои слова исправит', async () => {
-    await seed('submitted');
+    await seed();
     stand.members(LEADER, OLEG);
     expectOk(await correct());
   });
@@ -105,7 +122,7 @@ describe('CorrectWordsUc', () => {
     const others = [
       await correct(LEADER),
       await correct(LEADER, { field: 'reason' }),
-      await correct(VERA, { record: 5, field: 'words' }),
+      await correct(VERA, { record: 4, field: 'words' }),
     ];
     for (const res of others) {
       expect(expectErr(res, 'ACCESS_DENIED').payload).toMatchObject({
@@ -116,7 +133,7 @@ describe('CorrectWordsUc', () => {
   });
 
   it('пустой текст — отказ', async () => {
-    await seed('submitted');
+    await seed();
     const rejected = [
       { extra: { text: ' ' }, issue: noText('text') },
       { extra: { text: undefined }, issue: noText('text') },
@@ -131,7 +148,7 @@ describe('CorrectWordsUc', () => {
   });
 
   it('каких слов у записей не бывает или не сказано, какие, — отказ по-русски', async () => {
-    await seed('submitted');
+    await seed();
     const other = await correct(VERA, { field: 'name' });
     expect(expectErr(other, 'INPUT_VALIDATION').payload.issues).toEqual([
       {
@@ -157,7 +174,7 @@ describe('CorrectWordsUc', () => {
   });
 
   it('нет такой записи — PROJECT_RECORD_NOT_FOUND, а не «чужое»', async () => {
-    await seed('submitted');
+    await seed();
     const res = await correct(VERA, { record: 9 });
     expect(expectErr(res, 'PROJECT_RECORD_NOT_FOUND').payload).toEqual({
       record: 9,
@@ -166,26 +183,26 @@ describe('CorrectWordsUc', () => {
   });
 
   it('событие записи потеряно — исправлять нечего: PROJECT_RECORD_NOT_FOUND', async () => {
-    stand.seed('submitted');
+    goal('submitted');
     expectErr(await correct(), 'PROJECT_RECORD_NOT_FOUND');
     stand.expectNothingWritten();
   });
 
   it('причину правки не назвали — позже не добавить; у соседней правки она есть', async () => {
-    const project = stand.seed('next');
-    expectOk(project.changeStage({ stage: 1, name: 'А' }, VERA, T0));
-    const renamed = { stage: 1, name: 'Б', reason: 'опечатка' };
-    expectOk(project.changeStage(renamed, VERA, T0));
+    const project = stand.seed();
+    expectOk(project.changeDetails({ name: 'А' }, VERA, T0));
+    const renamed = { name: 'Б', reason: 'опечатка' };
+    expectOk(project.changeDetails(renamed, VERA, T0));
     await store(project);
     const why = { field: 'reason', text: 'иначе' };
 
-    const absent = await correct(VERA, { ...why, record: 3 });
+    const absent = await correct(VERA, { ...why, record: 2 });
     expectErr(absent, 'PROJECT_WORDS_ABSENT');
     stand.expectNothingWritten();
-    expectOk(await correct(VERA, { ...why, record: 4 }));
+    expectOk(await correct(VERA, { ...why, record: 3 }));
 
     expect(stand.recorded()).toMatchObject([
-      { record: 4, was: { text: 'опечатка' } },
+      { record: 3, was: { text: 'опечатка' } },
     ]);
   });
 
@@ -193,11 +210,12 @@ describe('CorrectWordsUc', () => {
     const closed = (words?: string) => {
       stand = new ProjectUcStand();
       uc = new CorrectWordsUc(stand.deps, stand.module);
-      const project = stand.seed('accepted');
-      expectOk(project.complete(LEADER, T0, words));
+      const project = stand.seed();
+      const done = [words, undefined, undefined, true] as const;
+      expectOk(project.complete(LEADER, T0, ...done));
       return store(project);
     };
-    const own = { record: 6, field: 'words', text: 'Сайт открыт' };
+    const own = { record: 2, field: 'words', text: 'Сайт открыт' };
 
     await closed('Готово');
     expectOk(await correct(LEADER, own));
@@ -212,16 +230,16 @@ describe('CorrectWordsUc', () => {
     await closed();
     const absent = await correct(LEADER, own);
     expect(expectErr(absent, 'PROJECT_WORDS_ABSENT').payload).toEqual({
-      ...{ record: 6, field: 'words' },
+      ...{ record: 2, field: 'words' },
     });
     stand.expectNothingWritten();
   });
 
   it('у записи нет таких слов или они те же — отказ', async () => {
-    await seed('submitted');
+    await seed();
     const absent = await correct(VERA, { field: 'reason' });
     expect(expectErr(absent, 'PROJECT_WORDS_ABSENT').payload).toEqual({
-      record: 4,
+      record: 3,
       field: 'reason',
     });
     const same = await correct(VERA, { text: 'Текст готов' });

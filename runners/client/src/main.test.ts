@@ -137,26 +137,7 @@ describe('команда агента', () => {
   const AT = 1_800_000_000_000;
   const KEY = 'key-7f';
   const ZAVOD = 'Ann Studio/Завод';
-  const OPEN = [
-    {
-      projectId: 'x',
-      address: ZAVOD,
-      stages: [
-        { stage: 2, name: 'Склад', state: 'submitted' },
-        { stage: 5, name: 'Цех', state: 'started' },
-        { stage: 7, name: 'Показ', state: 'next' },
-      ],
-    },
-    {
-      projectId: 'y',
-      address: 'ann/сад',
-      stages: [
-        { stage: 1, name: 'Грядки', state: 'started' },
-        { stage: 4, name: 'Полив', state: 'started' },
-      ],
-    },
-    { projectId: 'z', address: 'ann/дом', stages: [] },
-  ];
+  const OPEN = [ZAVOD, 'ann/сад', 'ann/дом'].map((address) => ({ address }));
   const ALL = `${ZAVOD}, ann/сад, ann/дом`;
   let asked: (string | null)[];
 
@@ -203,11 +184,11 @@ describe('команда агента', () => {
     return { code, said: out.slice(mark ? 1 : 0), err: err.join('\n'), mark };
   }
 
-  it('одна строка — метка и ответ: проект по каталогу, единственная идущая стадия — и в метке', async () => {
+  it('одна строка — метка и ответ: проект по каталогу', async () => {
     expect(await polis('/w/zavod/src', 'work', 'Печь греет.')).toEqual({
       code: 0,
-      mark: { v: 1, at: AT, project: ZAVOD, stage: 5, text: 'Печь греет.' },
-      said: [`записано: ${ZAVOD}, стадия 5 «Цех»`],
+      mark: { v: 1, at: AT, project: ZAVOD, text: 'Печь греет.' },
+      said: [`записано: ${ZAVOD}`],
       err: '',
     });
     expect(asked).toEqual(['GET /projects', `Bearer ${KEY}`]);
@@ -224,10 +205,10 @@ describe('команда агента', () => {
     );
   });
 
-  it('проект, стадия и помеха названы — всё в метке', async () => {
+  it('проект и помеха названы — всё в метке', async () => {
     const said = await polis(
       '/w/zavod',
-      ...['work', '--project', ' ANN/Сад ', 'Полито', '--stage', '4'],
+      ...['work', '--project', ' ANN/Сад ', 'Полито'],
       ...['--blocker', 'Ждём насос'],
     );
 
@@ -238,24 +219,12 @@ describe('команда агента', () => {
         at: AT,
         project: 'ann/сад',
         explicit: true,
-        stage: 4,
         text: 'Полито',
         blocker: 'Ждём насос',
       },
-      said: ['записано: ann/сад, стадия 4 «Полив»'],
+      said: ['записано: ann/сад'],
       err: '',
     });
-  });
-
-  it('стадия не названа, а идёт не одна — записано, и сказано, как назвать', async () => {
-    const several = await polis('/w/zavod/sad', 'work', 'Полито');
-    expect(several.mark).not.toHaveProperty('stage');
-    expect(several.said).toEqual([
-      'записано: ann/сад, без стадии — идут 1 «Грядки», 4 «Полив»: знаешь какая — повтори с --stage',
-    ]);
-
-    const none = await polis('/w', 'work', 'Крыша', '--project', 'ann/дом');
-    expect(none.said).toEqual(['записано: ann/дом, без стадии']);
   });
 
   it('кавычки, переводы строк и обратная черта — метка одной строкой, текст цел', async () => {
@@ -266,26 +235,13 @@ describe('команда агента', () => {
     expect(mark.text).toBe(text);
   });
 
-  it.each([
-    [['--project', 'завод'], `нет проекта «завод»; есть: ${ALL}`],
-    [
-      ['--stage', '9'],
-      `у ${ZAVOD} нет стадии «9»; есть: 2 «Склад», 5 «Цех», 7 «Показ»`,
-    ],
-    [
-      ['--stage', 'Цех'],
-      `у ${ZAVOD} нет стадии «Цех»; есть: 2 «Склад», 5 «Цех», 7 «Показ»`,
-    ],
-    [
-      ['--project', 'ann/дом', '--stage', '1'],
-      'у ann/дом нет стадии «1»; есть: ни одной',
-    ],
-  ])('%j — отказ, что можно, и метки нет', async (args, reason) => {
+  it('проекта нет — отказ, что можно, и метки нет', async () => {
+    const args = ['--project', 'завод'];
     expect(await polis('/w/zavod', 'work', 'Печь', ...args)).toEqual({
       code: 1,
       mark: undefined,
       said: [],
-      err: reason,
+      err: `нет проекта «завод»; есть: ${ALL}`,
     });
   });
 
@@ -305,10 +261,17 @@ describe('команда агента', () => {
       'не разобрал «- печь греет»: такого ключа нет, а текст с «-» не начинай\n\n',
     ],
     [['work', 'Печь', '--blocker', '- насос'], 'не разобрал «- насос»'],
-    [['work', 'Печь', '--stage'], 'у ключа нет значения\n\n'],
-    [['work', 'Печь', '--blocker', '--stage', '5'], 'у ключа нет значения\n\n'],
+    [
+      ['work', 'Печь', '--stage', '5'],
+      'не разобрал «--stage»: такого ключа нет',
+    ],
+    [['work', 'Печь', '--blocker'], 'у ключа нет значения\n\n'],
+    [
+      ['work', 'Печь', '--blocker', '--project', 'x'],
+      'у ключа нет значения\n\n',
+    ],
     [['wrok', 'Печь'], 'не разобрал'],
-    [['--stage', '5'], 'не разобрал'],
+    [['--project', 'x'], 'не разобрал'],
   ])('%j — отказ с подсказкой, polis не спрошен', async (args, reason) => {
     const { code, mark, said, err } = await polis('/w/zavod', ...args);
 
@@ -332,29 +295,26 @@ describe('команда агента', () => {
 
       expect([code, mark.project]).toEqual([0, 'ann studio/завод']);
       expect(said).toEqual([`записано: ann studio/завод — ${later}`]);
-      const args = ['--project', 'ANN/сад', '--stage', '4'];
+      const args = ['--project', 'ANN/сад'];
       const named = await polis('/w/zavod', 'work', 'Печь', ...args);
-      expect(named.mark).toMatchObject({ project: 'ann/сад', stage: 4 });
-      expect(named.said).toEqual([`записано: ann/сад, стадия 4 — ${later}`]);
+      expect(named.mark).toMatchObject({ project: 'ann/сад' });
+      expect(named.said).toEqual([`записано: ann/сад — ${later}`]);
     });
 
     it('проекта нет и в настройке — записано как назван: имя проверит приём', async () => {
-      const args = ['--project', ' ann/баня ', '--stage', '2'];
+      const args = ['--project', ' ann/баня '];
       const { code, mark, said } = await polis('/w', 'work', 'Печь', ...args);
 
-      expect([code, mark.project, mark.stage]).toEqual([0, 'ann/баня', 2]);
-      expect(said).toEqual([`записано: ann/баня, стадия 2 — ${later}`]);
+      expect([code, mark.project]).toEqual([0, 'ann/баня']);
+      expect(said).toEqual([`записано: ann/баня — ${later}`]);
     });
 
-    it.each([
-      [
-        ['--project', ' '],
-        'нет проекта «»; есть: ann studio/завод, ann/сад, ann/старый',
-      ],
-      [['--stage', 'Цех'], 'у ann studio/завод нет стадии «Цех»: нужен номер'],
-    ])('%j — отказ', async (args, reason) => {
+    it('имя пустое — отказ', async () => {
+      const args = ['--project', ' '];
       const { code, mark, err } = await polis('/w/zavod', 'work', 'x', ...args);
 
+      const reason =
+        'нет проекта «»; есть: ann studio/завод, ann/сад, ann/старый';
       expect([code, mark, err]).toEqual([1, undefined, reason]);
     });
   });
@@ -390,11 +350,7 @@ describe('команда агента', () => {
   it('projects — по строке на проект, свой помечен', async () => {
     expect(await polis('/w/zavod/src', 'projects')).toMatchObject({
       code: 0,
-      said: [
-        `${ZAVOD} (этот каталог): 2 «Склад» — сдана, 5 «Цех» — идёт, 7 «Показ» — дальше`,
-        'ann/сад: 1 «Грядки» — идёт, 4 «Полив» — идёт',
-        'ann/дом: непринятых стадий нет',
-      ],
+      said: [`${ZAVOD} (этот каталог)`, 'ann/сад', 'ann/дом'],
       err: '',
     });
 

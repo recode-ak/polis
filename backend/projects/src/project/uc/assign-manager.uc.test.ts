@@ -95,7 +95,7 @@ describe('AssignManagerUc', () => {
   });
 
   it('у проекта свой полис — PROJECT_HAS_OWN_POLIS, кого бы ни назвали; организатору компании — отказ права', async () => {
-    stand.seed('next', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     stand.team();
     for (const managerId of [OLEG, MARAT]) {
       const res = await assign(VERA, { managerId });

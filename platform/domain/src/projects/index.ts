@@ -3,6 +3,7 @@
 export * from './contract';
 export { Acceptors, Company, PolisPeople } from './project/company';
 export { GoalTree } from './project/goal-tree';
+export { NO_PROGRESS, NO_STAGES } from './project/past-stages';
 export { ProjectAr, ProjectArDef } from './project/project.ar';
 export type { InsideGoal } from './project/project.ar.types';
 export { ProjectRules } from './project/project.rules';

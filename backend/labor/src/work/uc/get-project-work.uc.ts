@@ -4,7 +4,6 @@ import {
   goalsInside,
   type LaborModuleDef,
   type Period,
-  ProjectStages,
   ProjectWork,
   type WorkAr,
 } from '@polis/domain/labor';
@@ -24,7 +23,6 @@ type Found = {
   readonly last: WorkAr | undefined;
 };
 type Fetched = Found & {
-  readonly stages: ProjectStages;
   readonly live: OutputOf<typeof GetLiveWorkUcDef>;
   readonly names: PeopleNames;
 };
@@ -71,7 +69,6 @@ export class GetProjectWorkUc extends UseCaseFromDef<
     if (!named.ok) return named;
     return ok({
       ...{ summary, last },
-      stages: new ProjectStages(project.value),
       live: live.value,
       names: named.value.names,
     });
@@ -93,16 +90,15 @@ export class GetProjectWorkUc extends UseCaseFromDef<
 
   protected async execute(
     { nested }: Input,
-    { summary, last, stages, live, names }: Fetched,
+    { summary, last, live, names }: Fetched,
   ) {
     return ok({
       ...summary,
       topics: summary.topics.map(({ works, ...topic }) => ({
         ...topic,
-        works: works.map(({ projectId, stage, ...work }) => ({
+        works: works.map(({ projectId, ...work }) => ({
           ...work,
           ...(nested && { projectId }),
-          stage: stages.named(stage),
         })),
       })),
       people: summary.people.map((personId) => names.person(personId)),

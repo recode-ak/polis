@@ -11,7 +11,7 @@ import {
 import { GetUsersByIdsUcDef } from '../../../user/contract';
 import { WorkArDef } from '../work.ar';
 import { WorkState, WorkWords } from '../work.state';
-import { PeriodFields, WorkSummaryFields, workStage } from '../work-fields';
+import { PeriodFields, WorkSummaryFields } from '../work-fields';
 import { TimeVo } from '../work-time';
 
 const live = GetLiveWorkUcDef.output.entries;
@@ -36,7 +36,6 @@ const TopicVo = v.object({
         ),
         endedAt: WorkSummaryFields.endedAt,
         phrase: WorkWords.phrase,
-        stage: workStage,
       }),
     ),
     v.description('Записи темы, новые сверху; подробности — в самой записи'),

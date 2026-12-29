@@ -16,7 +16,7 @@ import {
   ProjectState,
   ReturnBasis,
   SAID_BY_ALONE,
-  StageInputFields,
+  StepInputFields,
 } from '../project.state';
 import { ProjectNoticeEvents } from '../project-notice.events';
 
@@ -34,9 +34,9 @@ const RETURN_GOAL = {
   input: v.pipe(
     actionInput({
       projectId: ProjectState.entries.uuid,
-      words: StageInputFields.remark,
+      words: StepInputFields.remark,
       basis: ReturnBasis,
-      saidBy: StageInputFields.saidBy,
+      saidBy: StepInputFields.saidBy,
     }),
     v.check((said) => isSaidByCustomer(said), SAID_BY_ALONE),
   ),

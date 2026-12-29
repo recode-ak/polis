@@ -44,19 +44,13 @@ export class ListDealsUc extends UseCaseFromDef<
     return ok(
       deals.map((deal) => {
         const { projectId, name, result, ...rest } = deal.details();
-        const { ownPolisId, due, stages, dropped, progress, closed } = rest;
-        const { accepted, total } = progress;
+        const { ownPolisId, due, closed } = rest;
         const goals = nested.count(projectId);
         return {
           ...{ projectId, name, result, polisId: managing(deal) },
           ...(deal.goalId && { goalId: deal.goalId }),
-          stages: [...stages, ...dropped].map(({ stage, name }) => ({
-            stage,
-            name,
-          })),
           ...(ownPolisId && { ownPolisId }),
           ...(due && { due }),
-          ...(total > 0 && { stageCount: { accepted, total } }),
           ...(goals && { goals }),
           ...(closed && { closed: true as const }),
         };

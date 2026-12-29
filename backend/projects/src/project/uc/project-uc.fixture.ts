@@ -115,9 +115,6 @@ export const polisAnswer = (
     })),
   });
 
-/** Состояния стадии 1, до которых стенд доводит проект. */
-type Reached = 'next' | 'started' | 'submitted' | 'accepted';
-
 /** Шаг, который был до проверяемого; отказ — ошибка стенда. */
 type Act = (project: ProjectAr) => Result<unknown, DomainError>;
 
@@ -246,11 +243,9 @@ export class ProjectUcStand {
     return { ...polis, ownerApp: this.owners[polis.polisId] };
   }
 
-  /** Проект Веры с одной стадией в названном состоянии — записан раньше. */
+  /** Проект Веры — записан раньше. */
   seed(
-    state: Reached = 'next',
     extra: { customer?: string; ownPolisId?: string; current?: true } = {},
-    basis: 'customer' | 'own' = 'own',
   ): ProjectAr {
     const input = {
       uuid: PROJECT,
@@ -261,17 +256,6 @@ export class ProjectUcStand {
       ...extra,
     };
     const project = expectOk(ProjectAr.create(input, LEADER, T0));
-    const stage = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
-    expectOk(project.addStage(stage, VERA, T0));
-    if (state !== 'next') expectOk(project.startStage(1, VERA, T0));
-    if (state === 'submitted' || state === 'accepted') {
-      const done = { stage: 1, ready: 'Текст готов', where: 'docs/concept.md' };
-      expectOk(project.submitStage(done, VERA, T0));
-    }
-    if (state === 'accepted') {
-      const accepted = { stage: 1, words: 'да', basis };
-      expectOk(project.acceptStage(accepted, LEADER, T0));
-    }
     this.repo.seed(project.snapshot());
     return project;
   }

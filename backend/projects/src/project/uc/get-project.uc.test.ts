@@ -3,6 +3,7 @@ import {
   GetParticipantsUcDef,
   GetPolisUcDef,
 } from '@polis/domain/polis/contract';
+import { NO_STAGES } from '@polis/domain/projects';
 import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
 import { CoreErrors, GuestCaller, ok } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
@@ -43,7 +44,7 @@ const oleg = { personId: OLEG, name: 'Олег' };
 
 describe('GetProjectUc', () => {
   it('гость видит проект целиком: люди — с именами, компания — тоже', async () => {
-    stand.seed('accepted', { customer: 'Мастерские' }, 'customer');
+    stand.seed({ customer: 'Мастерские' });
 
     expect(expectOk(await get())).toEqual({
       projectId: PROJECT,
@@ -56,159 +57,16 @@ describe('GetProjectUc', () => {
       managerLeft: false,
       state: 'open',
       dueMoves: 0,
-      progress: {
-        accepted: 1,
-        total: 1,
-        submitted: 0,
-        started: 0,
-        addedAfterStart: 0,
-        removed: 0,
-        split: 0,
-        dueMoves: 0,
-      },
-      lastMoveAt: T0,
-      lastAcceptedAt: T0,
-      stages: [
-        {
-          stage: 1,
-          name: 'Замысел',
-          result: 'Текст',
-          check: 'Прочесть',
-          state: 'accepted',
-          started: { by: vera, at: T0 },
-          submission: {
-            by: vera,
-            at: T0,
-            ready: { text: 'Текст готов', at: T0 },
-            where: { text: 'docs/concept.md', at: T0 },
-          },
-          acceptance: {
-            by: leader,
-            at: T0,
-            words: { text: 'да', at: T0 },
-            basis: 'customer',
-            customer: 'Мастерские',
-          },
-        },
-      ],
-      dropped: [],
+      // Для прежних тегов: всегда пусто.
+      ...NO_STAGES,
     });
   });
 
-  it('убранная стадия — отдельно, с именем убравшего; исправленные слова — с прежними', async () => {
-    const project = stand.seed('submitted');
-    const extra = { name: 'Показ', result: 'Экран', check: 'Открыть' };
-    expectOk(project.addStage(extra, VERA, T0));
-    const removed = { stage: 2, reason: 'Не нужен' };
-    expectOk(project.removeStage(removed, OLEG, T1));
-    const where = {
-      record: 4,
-      field: 'where',
-      was: 'docs/concept.md',
-    } as const;
-    const fixed = { ...where, text: 'docs/a.md' };
-    expectOk(project.correctWords(fixed, VERA, T1));
-    stand.repo.seed(project.snapshot());
-
-    const { stages, dropped } = expectOk(await get());
-
-    expect(dropped).toEqual([
-      {
-        stage: 2,
-        ...extra,
-        state: 'removed',
-        by: oleg,
-        at: T1,
-        reason: { text: 'Не нужен', at: T1 },
-      },
-    ]);
-    expect(stages[0]?.submission?.where).toEqual({
-      text: 'docs/a.md',
-      at: T1,
-      previous: [{ text: 'docs/concept.md', at: T0 }],
-    });
-  });
-
-  it('начал один, вернул другой — имена свои; у ушедшей из плана — тоже', async () => {
-    stand.seed('started');
-    const done = { stage: 1, ready: 'Текст', where: 'docs/a.md' };
-    const back = { stage: 1, words: 'Нет цен' };
-    stand.given(
-      (p) => p.submitStage(done, VERA, T0),
-      (p) => p.returnStage(back, OLEG, T1),
-    );
-    const path = {
-      started: { by: vera, at: T0 },
-      returned: {
-        times: 1,
-        by: oleg,
-        at: T1,
-        words: { text: 'Нет цен', at: T1 },
-      },
-    };
-
-    const [stage] = expectOk(await get()).stages;
-    expect(stage).toMatchObject({ state: 'started', ...path });
-
-    const removed = { stage: 1, reason: 'Не нужна' };
-    stand.given((p) => p.removeStage(removed, LEADER, T1));
-    const [gone] = expectOk(await get()).dropped;
-    expect(gone).toMatchObject({ state: 'removed', by: leader, ...path });
-  });
-
-  it('начал не руководитель проекта, вернул один, принял другой — всё на виду и после приёмки', async () => {
-    stand.seed();
-    const done = { stage: 1, ready: 'Текст', where: 'docs/a.md' };
-    const [stage, reason] = [1, 'так'];
-    const remark = { record: 7, field: 'words', was: 'Нет цен' } as const;
-    const fixed = { ...remark, text: 'Нет сроков' };
-    stand.given(
-      (p) => p.startStage(stage, OLEG, T0 + 1),
-      (p) => p.moveStageDue({ stage, due: '2027-02-15', reason }, VERA, T0 + 2),
-      (p) => p.moveStageDue({ stage, due: '2027-03-01', reason }, VERA, T0 + 3),
-      (p) => p.submitStage(done, VERA, T0 + 4),
-      (p) => p.returnStage({ stage, words: 'Нет цен' }, LEADER, T0 + 5),
-      (p) => p.correctWords(fixed, LEADER, T0 + 6),
-      (p) => p.submitStage(done, OLEG, T0 + 7),
-      (p) => p.acceptStage({ stage, words: 'да', basis: 'own' }, VERA, T0 + 8),
-    );
-
-    const { stages, progress, dueMoves } = expectOk(await get());
-
-    expect(stages[0]).toMatchObject({
-      state: 'accepted',
-      firstDue: '2027-02-15',
-      due: '2027-03-01',
-      submission: { by: oleg, at: T0 + 7 },
-      acceptance: { by: vera, at: T0 + 8 },
-    });
-    expect(stages[0]?.started).toEqual({ by: oleg, at: T0 + 1 });
-    expect(stages[0]?.returned).toEqual({
-      times: 1,
-      by: leader,
-      at: T0 + 5,
-      words: {
-        text: 'Нет сроков',
-        at: T0 + 6,
-        previous: [{ text: 'Нет цен', at: T0 + 5 }],
-      },
-    });
-    // Перенос стадии: у самого проекта срока и не было.
-    expect([progress.dueMoves, dueMoves]).toEqual([1, 0]);
-  });
-
-  it('чего нет, того нет и в ответе: срок, заказчик, ход, сдача', async () => {
+  it('чего нет, того нет и в ответе: срок, заказчик, закрытие', async () => {
     stand.seed();
     const project = JSON.parse(JSON.stringify(expectOk(await get())));
     const own = ['due', 'firstDue', 'customer', 'closed', 'resultChangedAt'];
-    for (const field of [...own, 'lastMoveAt', 'lastAcceptedAt']) {
-      expect(project).not.toHaveProperty(field);
-    }
-    const ofStage = ['due', 'firstDue', 'changedAt', 'splitFrom'];
-    const ofPath = ['started', 'returned', 'submission', 'acceptance'];
-    for (const field of [...ofStage, ...ofPath]) {
-      expect(project.stages[0]).not.toHaveProperty(field);
-    }
+    for (const field of own) expect(project).not.toHaveProperty(field);
   });
 
   it('правленый и остановленный: первый срок, кто закрыл и почему', async () => {
@@ -239,7 +97,7 @@ describe('GetProjectUc', () => {
       reason: { text: 'Дубль', at: T1 },
     });
 
-    stand.seed('accepted');
+    stand.seed();
     stand.given((p) => p.complete(LEADER, T1, 'Сайт открыт'));
     expect(expectOk(await get()).closed).toStrictEqual({
       ...{ by: leader, at: T1, words: { text: 'Сайт открыт', at: T1 } },
@@ -254,8 +112,9 @@ describe('GetProjectUc', () => {
   });
 
   it('соседей спрашивает по разу: о компании проекта, её участниках и о тех, кого назовёт', async () => {
-    stand.seed('accepted');
+    stand.seed();
     name(GULNARA);
+    stand.given((p) => p.stop('так', LEADER, T1));
     stand.participants({ [POLIS]: [GULNARA] });
     const asked: string[] = [];
     stand.users.answer(GetUsersByIdsUcDef, ({ userIds }) => {
@@ -275,24 +134,15 @@ describe('GetProjectUc', () => {
     ]);
   });
 
-  it('принимающий назван — с именем; решил он — видно у возврата и приёмки, и чем вернули', async () => {
-    stand.seed('submitted');
+  it('принимающий назван — с именем', async () => {
+    stand.seed();
     expect(expectOk(await get()).acceptor).toBeUndefined();
-    const said = { stage: 1, words: 'Да', basis: 'own' } as const;
-    const sent = { stage: 1, ready: 'Текст', where: 'docs' };
-    stand.given(
-      (p) => p.assignAcceptor({ acceptorId: GULNARA, reason }, LEADER, T0),
-      (p) => p.returnStage(said, GULNARA, T0),
-      (p) => p.submitStage(sent, VERA, T0),
-      (p) => p.acceptStage(said, GULNARA, T0),
-    );
+    name(GULNARA);
     stand.participants({ [POLIS]: [GULNARA] });
     const gulnara = { personId: GULNARA, name: 'Гульнара' };
-    const { acceptor, stages, ...rest } = expectOk(await get());
+    const { acceptor, ...rest } = expectOk(await get());
     expect(acceptor).toEqual(gulnara);
     expect(rest).not.toHaveProperty('acceptorId');
-    const decided = { by: gulnara, basis: 'own', byAcceptor: true };
-    expect(stages[0]).toMatchObject({ returned: decided, acceptance: decided });
   });
 
   it('нет проекта — PROJECT_NOT_FOUND', async () => {
@@ -302,12 +152,13 @@ describe('GetProjectUc', () => {
   });
 
   it('сервис людей молчит — проект без имён, а не отказ', async () => {
-    stand.seed('accepted');
+    stand.seed();
+    stand.given((p) => p.stop('так', LEADER, T1));
     stand.silence();
-    const { polis, manager, stages } = expectOk(await get());
+    const { polis, manager, closed } = expectOk(await get());
     expect(polis).toEqual({ polisId: POLIS, name: 'u7-dev' });
     expect(manager).toStrictEqual({ personId: VERA });
-    expect(stages[0]?.acceptance?.by).toStrictEqual({ personId: LEADER });
+    expect(closed?.by).toStrictEqual({ personId: LEADER });
   });
 
   it('«Полис» или сервис людей сломался — его отказ как есть', async () => {
@@ -354,7 +205,7 @@ describe('GetProjectUc: на месте ли принимающий', () => {
   });
 
   it('у проекта спрашивают о людях его полиса, а не того, где он стоит', async () => {
-    stand.seed('next', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     stand.team();
     stand.participants({ [POLIS]: [OLEG], [TEAM]: [GULNARA] });
     const seen: unknown[] = [];
@@ -378,7 +229,7 @@ describe('GetProjectUc: на месте ли принимающий', () => {
 
 describe('GetProjectUc: проект со своим полисом', () => {
   it('ведёт его руководитель полиса; полис, где он стоит, — прежним полем', async () => {
-    stand.seed('next', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     stand.team(testUuid('stranger'));
 
     expect(expectOk(await get())).toMatchObject({

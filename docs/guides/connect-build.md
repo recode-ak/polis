@@ -35,12 +35,9 @@ const openPolis: OpenPolisSource = url
           name: 'Сайт',
           result: 'Заказы приходят с сайта',
           manager: boris,
-          stages: [
-            { name: 'Форма заказа', result: 'Заказ приходит письмом', check: 'Отправить пробный', state: 'started' },
-          ],
           work: [
             { workId: '5b2d9f40-3a1c-4e87-b6d5-90c4a7e1f238', person: boris, at: Date.UTC(2027, 0, 11, 9), minutes: 40,
-              topic: 'Форма заказа', phrase: 'Форма отправляет заказ', stage: 1 },
+              topic: 'Форма заказа', phrase: 'Форма отправляет заказ' },
             { workId: '7c6e1a85-d2f4-4b39-8e07-41f5c9b3a062', person: anna, at: Date.UTC(2027, 0, 12, 14), minutes: 10,
               topic: 'Оплата', phrase: 'Выбрали, кто принимает оплату', blocker: 'Нет договора с банком' },
           ],
@@ -57,8 +54,8 @@ const openPolis: OpenPolisSource = url
 Смена источника кода не меняет.
 
 - **У компании обязательны** `polisId`, `name` и `leader`; uuid — настоящие. `since` — день регистрации, без него — день сборки. Руководителя в `members` не пиши: он организатор и с голосом всегда. Остальным организаторам — `organizer: true` и `voice: true`: без голоса — отказ при сборке. Человек без `name` — такой, кого сервис людей не знает. Полис внутри — ещё один `company` ниже родителя, с `kind` и `parentId`. Хозяин — `ownerApp`, имя из `listApps`; назван — назови и `app` источника, иначе менять этот полис нельзя.
-- **У проекта обязательны** `projectId`, `polisId` (компания из `companies`), `name`, `result` и `manager` — `personId` руководителя или члена. По желанию `customer`, `due` (`'2027-06-01'`), `since`; у стадии — `due` и `state`: `next` (по умолчанию), `started`, `submitted`, `accepted`. Проект в примере открыт и без своего полиса: такой заведи действием — [как](./connect-projects.md#проект-со-своим-полисом). [Участников](./connect-actions.md#участники-набор-итог) и [принимающего](./connect-projects.md#принимающий) в примерах тоже нет, их заводят так же, как и [задачи и цели в «Текущих»](./connect-tasks.md), и [отчёты](./connect-reports.md); [день события](./connect-past.md) — тоже действием.
-- **У записи обязательны** `workId`, `person`, `at` (начало, мс), `minutes` — сколько работал агент, `topic`, `phrase`. `blocker` — что мешает, `stage` — номер начатой стадии по порядку (`state` не `next`). Слова — как их запишет сервис: одна строка с одиночными пробелами, `topic` до 60 знаков, `phrase` и `blocker` до 200.
+- **У проекта обязательны** `projectId`, `polisId` (компания из `companies`), `name`, `result` и `manager` — `personId` руководителя или члена. По желанию `customer`, `due` (`'2027-06-01'`), `since`. Проект в примере открыт и без своего полиса: такой заведи действием — [как](./connect-projects.md#проект-со-своим-полисом). [Участников](./connect-actions.md#участники-набор-итог) и [принимающего](./connect-projects.md#принимающий) в примерах тоже нет, их заводят так же, как и [задачи и цели в «Текущих»](./connect-tasks.md), и [отчёты](./connect-reports.md); [день события](./connect-past.md) — тоже действием.
+- **У записи обязательны** `workId`, `person`, `at` (начало, мс), `minutes` — сколько работал агент, `topic`, `phrase`. `blocker` — что мешает. Слова — как их запишет сервис: одна строка с одиночными пробелами, `topic` до 60 знаков, `phrase` и `blocker` до 200.
 - **Действия исполняются и в памяти** — до перезапуска; у модулей одного источника компания общая, и история видит их записи сразу. Принять можно только того, кто назван в примерах, хоть в другой компании. Очереди у памяти нет: два действия разом об одном — и одно ответит `VERSION_CONFLICT`, у сервиса они идут по одному.
 - **Время записи в примере** — как у реплики из разговора, где есть ещё реплики: человеку 15 минут, агентам то, что сверх них. Единственная реплика сессии у сервиса времени человека не даёт; такую запись, как и работу без реплики, в памяти не показать.
 - **Чего в памяти не бывает:** записей без `text`, скрытых (и `hidden` в сводке), `text.details`, вырезанного (`cut` пуст), `waiting` и «идёт» по незаписанному, `time.remote`, проектов, закрытых с самого начала, и работы вложенных целей: пример — верхнее дело, вложенную заводят действием, `addGoal`, а записей ей не дать. `recordedAt` здесь — конец работы, поэтому и `late` не такое, как у сервиса. Эти ветки проверяй на живом.
@@ -76,8 +73,8 @@ const openPolis: OpenPolisSource = url
 const feed = new MemoryFeed({ clock, logger, alive: [polisEvents.name] });
 const feeds = new FeedReader({ ...reader, feed }); // reader — остальное, как в приложении
 await feeds.catchUp(); // подключились: resync прошёл
-const about = { app: 'shop', projectId, polisId, stage: 1 };
-await feed.put(polisEvents.name, testEnvelope(ProjectNoticeEvents.stageAwaits, about), { app: 'shop' });
+const about = { app: 'shop', projectId, polisId, goalId };
+await feed.put(polisEvents.name, testEnvelope(ProjectNoticeEvents.nestedAwaits, about), { app: 'shop' });
 await feeds.catchUp(); // подписчик услышал
 ```
 

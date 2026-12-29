@@ -123,7 +123,6 @@ describe('App: проект со своим полисом', () => {
     const steps = [
       ['changeProject', { projectId, name: 'Витрина' }],
       ['changeProject', { projectId, due: '2027-06-01' }],
-      ['addStage', { projectId, ...plan }],
       ['stopProject', { projectId, reason }],
     ] as const;
 
@@ -200,21 +199,13 @@ describe('App: проект со своим полисом', () => {
 });
 
 describe('App: цель становится проектом', () => {
-  /** Цель Нурболата: стадия принята, вторая начата, принимает он же. */
+  /** Цель Нурболата: срок сдвинут, принимает он же. */
   const grown = async () => {
     const goal = { name: 'Сайт', managerId: LEADER, due: '2027-06-01' };
     const projectId = await create(goal);
-    const stage = { projectId, stage: 1 };
-    const sent = { ...stage, ready: 'Текст', where: 'docs' };
-    const yes = { ...stage, words: 'Да', basis: 'own' };
     for (const [uc, input] of [
       ['assignAcceptor', { projectId, acceptorId: LEADER, reason }],
-      ['addStage', { projectId, ...plan }],
-      ['addStage', { projectId, ...plan, name: 'Показ', due: '2027-05-01' }],
-      ['startStage', stage],
-      ['submitStage', sent],
-      ['acceptStage', yes],
-      ['startStage', { projectId, stage: 2 }],
+      ['changeProject', { projectId, due: '2027-07-01', reason }],
     ] as const) {
       await act(`projects.${uc}`, input);
     }
@@ -222,7 +213,7 @@ describe('App: цель становится проектом', () => {
   };
   const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
 
-  it('id, стадии, сроки и история те же; ведёт руководитель полиса; принимающего, которого там нет, сняли — видно', async () => {
+  it('id, сроки и история те же; ведёт руководитель полиса; принимающего, которого там нет, сняли — видно', async () => {
     const projectId = await grown();
     const [before, past] = [
       plain(await get(projectId)),
@@ -256,19 +247,17 @@ describe('App: цель становится проектом', () => {
     const projectId = await grown();
     const team = await found();
     await act('projects.giveOwnPolis', { projectId, ownPolisId: team, reason });
-    const second = { projectId, stage: 2 };
-    const sent = { ...second, ready: 'Экран', where: 'docs' };
-    expectErr(await send('projects.submitStage', sent), 'ACCESS_DENIED');
-    await act('projects.submitStage', sent, MARAT);
+    const change = { projectId, name: 'Витрина' };
+    expectErr(await send('projects.changeProject', change), 'ACCESS_DENIED');
+    await act('projects.changeProject', change, MARAT);
 
     await act('polis.enterPolis', { polisId: team, basis: 'помогаю' });
-    const yes = { ...second, words: 'Да', basis: 'own' };
-    await act('projects.acceptStage', yes);
-    await act('projects.completeProject', { projectId });
+    const done = { projectId, words: 'Заказ пришёл с сайта' };
+    await act('projects.completeProject', done);
 
     expect(await get(projectId)).toMatchObject({ state: 'completed' });
     expect(await act('polis.getPolis', { polisId: team })).toMatchObject({
-      closed: { basis: 'Проект «Сайт» выполнен' },
+      closed: { basis: 'Проект «Витрина» выполнен' },
     });
   });
 });
@@ -359,7 +348,7 @@ describe('App: приложение на прежнем теге', () => {
     expect(v.parse(OldProject, before)).toMatchObject({ name: 'polis' });
     expect(await Bun.file(file).json()).toEqual([old]);
 
-    await act('projects.addStage', { projectId, ...plan });
+    await act('projects.changeProject', { projectId, due: '2027-06-01' });
     const [row] = await Bun.file(file).json();
     expect(row).toMatchObject({ managerId: LEADER });
     expect(row).not.toHaveProperty('ownPolisId');

@@ -34,7 +34,7 @@ beforeEach(() => {
   stand.seedOther({ uuid: LATE, name: 'Поздняя', current: true, at });
   stand.seedTask({ uuid: SECOND, at: T0 + 2, personIds: [OLEG, GULNARA] });
   // Переместили только что, а заведена раньше: место в порядке — прежнее.
-  stand.seed('started');
+  stand.seed();
   stand.given((p) => p.move(true, LEADER, T0 + 9));
   stand.seedTask({ uuid: FIRST, at: T0 + 1, due: '2027-01-15' });
 });
@@ -61,7 +61,6 @@ describe('GetCurrentUc', () => {
     expect(goals[0]).toMatchObject({
       ...{ name: 'open-polis', current: true, state: 'open' },
       ...{ manager: { personId: VERA, name: 'Вера' }, managerLeft: false },
-      nextDue: undefined,
     });
     const projects = new ListProjectsUc(stand.deps, stand.module);
     const input = { polisId: POLIS };

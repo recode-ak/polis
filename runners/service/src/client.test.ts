@@ -614,21 +614,15 @@ describe('polis work — от команды до «Труда»', () => {
   ];
 
   it.each(formats)(
-    '$agent: проект, стадия и слова агента — в записи, у каждой свои',
+    '$agent: проект и слова агента — в записи, у каждой свои',
     async ({ path, start, call, edit }) => {
       const plan = { polisId, name: 'school', result: 'Есть', managerId: ANN };
       const made = await act('projects', 'createProject', plan);
       const school = made.projectId ?? '';
-      // Идут обе: без слова агента стадию было бы не выбрать.
-      for (const [i, name] of ['Приём', 'Записи'].entries()) {
-        const stage = { name, result: 'Готово', check: 'Посмотреть' };
-        await act('projects', 'addStage', { projectId, ...stage });
-        await act('projects', 'startStage', { projectId, stage: i + 1 });
-      }
       write(CONFIG, JSON.stringify({ url: intake.url, key: KEY, projects }));
       const first = await command(
         2,
-        ...['work', 'Вход чинит себя сам.', '--stage', '2'],
+        ...['work', 'Вход чинит себя сам.'],
         ...['--blocker', 'Ждём ключ'],
       );
       const second = await command(
@@ -652,7 +646,6 @@ describe('polis work — от команды до «Труда»', () => {
         {
           startedAt: START,
           endedAt: START + 2 * MINUTE,
-          stage: { stage: 2, name: 'Записи' },
           text: { phrase: 'Вход чинит себя сам.' },
         },
       ]);
@@ -992,9 +985,6 @@ describe('процессом', () => {
     'работа из каталога внутри проекта — метка, ответ настоящего polis; без сети — тоже запись',
     async () => {
       await configure(JSON.stringify(good()));
-      const stage = { projectId, name: 'Вход', result: 'Есть', check: 'Видно' };
-      await act('projects', 'addStage', stage);
-      await act('projects', 'startStage', { projectId, stage: 1 });
       const cwd = join(repo('polis'), 'src');
       mkdirSync(cwd);
       const text = 'Кнопка "Войти"\nесть';
@@ -1006,8 +996,8 @@ describe('процессом', () => {
       expect(mark).toStartWith('polis-work {"v":1,"at":');
       const { at: when, ...written } = JSON.parse(mark.slice(11));
       expect(Math.abs(Date.now() - when)).toBeLessThan(MINUTE);
-      expect(written).toEqual({ v: 1, project: PROJECT, stage: 1, text });
-      expect(rest).toEqual([`записано: ${PROJECT}, стадия 1 «Вход»`, '']);
+      expect(written).toEqual({ v: 1, project: PROJECT, text });
+      expect(rest).toEqual([`записано: ${PROJECT}`, '']);
 
       const wrong = await run(['work', text, '--project', 'завод'], cwd);
       expect(wrong).toEqual({

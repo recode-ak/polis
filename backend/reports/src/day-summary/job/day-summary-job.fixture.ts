@@ -90,13 +90,16 @@ export class DaySummaryJobStand {
   ];
   readonly deals: Deal[] = [
     {
-      ...{ projectId: SITE_DEAL, name: 'Сайт', polisId: SITE, stages: [] },
+      ...{ projectId: SITE_DEAL, name: 'Сайт', polisId: SITE },
       ...{ ownPolisId: SITE, result: 'Записываются сами', due: '2027-02-01' },
-      stageCount: { accepted: 3, total: 5 },
+      goals: {
+        ...{ accepted: 3, done: 0, submitted: 1, started: 1 },
+        ...{ total: 5, stopped: 0 },
+      },
     },
-    { ...{ projectId: PAY, name: 'Оплата', polisId: SITE, stages: [] } },
+    { ...{ projectId: PAY, name: 'Оплата', polisId: SITE } },
     {
-      ...{ projectId: REFUND, name: 'Возврат', polisId: SITE, stages: [] },
+      ...{ projectId: REFUND, name: 'Возврат', polisId: SITE },
       goalId: PAY,
     },
   ];

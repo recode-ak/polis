@@ -50,8 +50,8 @@ describe('MoveProjectUc', () => {
     }
     const head = { kind: 'changed', at: T1, by: MARAT };
     expect<object[]>(stand.recorded()).toEqual([
-      { ...head, no: 3, current: true, was: { current: false } },
-      { ...head, no: 4, current: false, was: { current: true } },
+      { ...head, no: 2, current: true, was: { current: false } },
+      { ...head, no: 3, current: false, was: { current: true } },
     ]);
   });
 
@@ -93,7 +93,7 @@ describe('MoveProjectUc', () => {
     // Проект, закрытый, под чужим хозяином и уже «там».
     stand.team(VERA, 'project', POLIS, { organizers: [VERA] });
     stand.owners = { [POLIS]: 'u7-dev', [TEAM]: 'u7-dev' };
-    stand.seed('next', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     stand.given((p) => p.stop('так', LEADER, T0));
     // Организатор одного своего полиса: право — по месту, где дело стоит.
     expectErr(await move(false, VERA, other), 'ACCESS_DENIED');

@@ -77,10 +77,6 @@ const project = async () => {
   const made = await act('projects.createProject', { ...input, result: 'Р' });
   return (made as { projectId: string }).projectId;
 };
-const addStage = (projectId: string) => {
-  const plan = { name: 'Показ', result: 'Экран', check: 'Открыть' };
-  return act('projects.addStage', { projectId, ...plan }, VERA);
-};
 const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
 const get = async (projectId: string) =>
   plain(await act('projects.getProject', { projectId }));
@@ -151,7 +147,7 @@ describe('App: отмена', () => {
   });
 });
 
-describe('App: выполнен без стадий', () => {
+describe('App: выполнен, а внутри ничего не было', () => {
   it('принимающая называет, что приняли; без слов — отказ с выходом', async () => {
     const projectId = await project();
     const joined = { polisId: team, personId: GULNARA };
@@ -170,23 +166,6 @@ describe('App: выполнен без стадий', () => {
     expect([state, closed]).toEqual(['completed', said]);
     const last = (await history(projectId)).at(-1);
     expect(last).toEqual({ kind: 'completed', no: 3, ...said });
-  });
-
-  it('непринятую стадию слова не обходят; убрали её — можно', async () => {
-    const projectId = await goal('Сайт');
-    await addStage(projectId);
-    const done = { projectId, words };
-    const early = await send('projects.completeProject', done);
-    const { payload } = expectErr(early, 'PROJECT_STAGES_NOT_ACCEPTED');
-    expect(payload).toEqual({ accepted: 0, total: 1 });
-
-    const gone = { projectId, stage: 1, reason };
-    await act('projects.removeStage', gone);
-    await act('projects.completeProject', done);
-    expect(await get(projectId)).toMatchObject({
-      ...{ state: 'completed', closed: { words: { text: words } } },
-      ...{ progress: { total: 0, removed: 1 } },
-    });
   });
 });
 

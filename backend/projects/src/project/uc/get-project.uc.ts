@@ -6,6 +6,7 @@ import {
   type Acceptors,
   GetProjectUcDef,
   type GoalTree,
+  NO_STAGES,
   type ProjectAr,
   type ProjectsModuleDef,
 } from '@polis/domain/projects';
@@ -17,7 +18,7 @@ import type { ProjectsDeps } from '../../projects.module';
 import { nestedRow, peopleOfNested } from '../nested-view';
 import { acceptorsOf, placedAround } from '../project-access';
 import { managingCompany, ProjectManagers } from '../project-manager';
-import { shownClosing, signed } from '../project-view';
+import { shownClosing } from '../project-view';
 
 type Input = ParsedInputOf<typeof GetProjectUcDef>;
 type Loaded = { readonly project: ProjectAr; readonly tree: GoalTree };
@@ -83,15 +84,8 @@ export class GetProjectUc extends UseCaseFromDef<
     _input: Input,
     { project, tree, polisName, managers, acceptors, names }: Loaded & Fetched,
   ) {
-    const {
-      polisId,
-      managerId,
-      acceptorId,
-      closed,
-      stages,
-      dropped,
-      ...details
-    } = project.details();
+    const { polisId, managerId, acceptorId, closed, ...details } =
+      project.details();
     return ok({
       ...details,
       polis: { polisId, name: polisName },
@@ -99,19 +93,7 @@ export class GetProjectUc extends UseCaseFromDef<
       acceptor: acceptorId ? names.person(acceptorId) : undefined,
       acceptorLeft: acceptorId ? !acceptors.includes(acceptorId) : undefined,
       closed: shownClosing(closed, names),
-      stages: stages.map((stage) => ({
-        ...stage,
-        started: signed(stage.started, names),
-        returned: signed(stage.returned, names),
-        submission: signed(stage.submission, names),
-        acceptance: signed(stage.acceptance, names),
-      })),
-      dropped: dropped.map((stage) => ({
-        ...stage,
-        started: signed(stage.started, names),
-        returned: signed(stage.returned, names),
-        by: names.person(stage.by),
-      })),
+      ...NO_STAGES,
       goals: tree.count(project.uuid),
       nested: nestedRow(project, { tree, managers, acceptors, names }),
     });

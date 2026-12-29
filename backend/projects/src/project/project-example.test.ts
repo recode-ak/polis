@@ -34,14 +34,8 @@ const recorded = (project?: ProjectAr) =>
       ...('no' in payload ? [payload.by, payload.at] : []),
     ]);
 
-const stage = (name: string) => ({
-  name,
-  result: 'Готово',
-  check: 'Открыть и посмотреть',
-});
-
 describe('ProjectExamples: пример → проект', () => {
-  it('только обязательное — открытый проект без стадий, заведён руководителем компании в день сборки', () => {
+  it('только обязательное — открытый проект, заведён руководителем компании в день сборки', () => {
     const [project] = read(minimal).projects;
 
     expect(project?.details()).toMatchObject({
@@ -51,56 +45,24 @@ describe('ProjectExamples: пример → проект', () => {
       managerId: BORIS,
       since: NOW,
       state: 'open',
-      stages: [],
     });
     expect(recorded(project)).toEqual([['created', ANNA, NOW]]);
   });
 
-  it('стадии во всех состояниях: ход — руководителя проекта, приёмка — руководителя компании', () => {
+  it('заказчик, срок и день заведения — названные', () => {
     const [project] = read({
       ...minimal,
       customer: 'Частная клиника',
       due: '2027-06-01',
       since: SINCE,
-      stages: [
-        { ...stage('Замысел'), state: 'accepted' },
-        { ...stage('Макет'), state: 'submitted' },
-        { ...stage('Форма'), state: 'started', due: '2027-03-01' },
-        stage('Запуск'),
-      ],
     }).projects;
 
-    const details = project?.details();
-    expect(details).toMatchObject({
+    expect(project?.details()).toMatchObject({
       since: SINCE,
       customer: 'Частная клиника',
       due: '2027-06-01',
     });
-    expect(
-      details?.stages.map(({ stage, name, state }) => [stage, name, state]),
-    ).toEqual([
-      [1, 'Замысел', 'accepted'],
-      [2, 'Макет', 'submitted'],
-      [3, 'Форма', 'started'],
-      [4, 'Запуск', 'next'],
-    ]);
-    expect(details?.stages[2]?.due).toBe('2027-03-01');
-    expect(details?.progress.addedAfterStart).toBe(0);
-    const by = (person: string, ...kinds: string[]) =>
-      kinds.map((kind) => [kind, person, SINCE]);
-    const added = 'stageAdded';
-    expect(recorded(project)).toEqual([
-      ...by(ANNA, 'created'),
-      ...by(BORIS, added, added, added, added),
-      ...by(BORIS, 'stageStarted', 'stageSubmitted'),
-      ...by(ANNA, 'stageAccepted'),
-      ...by(BORIS, 'stageStarted', 'stageSubmitted', 'stageStarted'),
-    ]);
-    expect(details?.stages[0]?.acceptance).toMatchObject({
-      by: ANNA,
-      words: { text: 'Пример' },
-    });
-    expect(details?.stages[0]?.acceptance?.customer).toBeUndefined();
+    expect(recorded(project)).toEqual([['created', ANNA, SINCE]]);
   });
 
   it('руководитель компании ведёт и сам; разные имена в компании и одно в разных — можно', () => {
@@ -136,16 +98,7 @@ describe('ProjectExamples: пример → проект', () => {
       { result: 'я'.repeat(4001) },
       /result — Слишком длинно: можно до 4000 знаков/,
     ],
-    [
-      'состояния нет',
-      { stages: [{ ...stage('Замысел'), state: 'done' }] },
-      /stages\.0\.state —/,
-    ],
-    [
-      'поле стадии пустое',
-      { stages: [{ ...stage('Замысел'), check: '' }] },
-      /stages\.0\.check —/,
-    ],
+    ['стадии: их больше нет', { stages: [] }, /«Сайт»: stages —/],
     ['компании нет', { polisId: testUuid('nowhere') }, /«Сайт»: polisId —/],
     [
       'руководитель проекта не в компании',

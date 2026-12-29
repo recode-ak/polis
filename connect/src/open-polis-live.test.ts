@@ -185,9 +185,6 @@ describe('polis({ url, app }) — живой сервис', () => {
   it('проекты и работа: заведённые у сервиса и те же в памяти отвечают одинаково', async () => {
     const lead = (uc: string, input: object, module = 'projects') =>
       service.act(ANNA, uc, input, module);
-    /** Руководитель проекта: план и ход стадий — его. */
-    const work = (uc: string, input: object) =>
-      service.act(BORIS, uc, input, 'projects');
     const member = { polisId, personId: BORIS, voice: false, basis: 'Пример' };
     await lead('acceptMember', member, 'polis');
     const plan = {
@@ -199,16 +196,6 @@ describe('polis({ url, app }) — живой сервис', () => {
     };
     const made = await lead('createProject', plan);
     const { projectId } = made as { projectId: string };
-    const stage = { result: 'Готово', check: 'Посмотреть' };
-    for (const name of ['Замысел', 'Форма']) {
-      await work('addStage', { projectId, name, ...stage });
-    }
-    const first = { projectId, stage: 1 };
-    await work('startStage', first);
-    const submitted = { ...first, ready: 'Пример', where: 'Пример' };
-    await work('submitStage', submitted);
-    await lead('acceptStage', { ...first, words: 'Пример', basis: 'own' });
-    await work('startStage', { projectId, stage: 2 });
 
     const minute = (n: number) => TEST_NOW + n * 60_000;
     const row = (at: number, fields: object) =>
@@ -273,10 +260,6 @@ describe('polis({ url, app }) — живой сервис', () => {
           manager: BORIS,
           customer: 'Частная клиника',
           since: TEST_NOW,
-          stages: [
-            { name: 'Замысел', ...stage, state: 'accepted' },
-            { name: 'Форма', ...stage, state: 'started' },
-          ],
           work: [
             {
               workId,
@@ -284,7 +267,6 @@ describe('polis({ url, app }) — живой сервис', () => {
               at: minute(1),
               minutes: 10,
               ...TOLD,
-              stage: 2,
             },
           ],
         }),
@@ -311,7 +293,7 @@ describe('polis({ url, app }) — живой сервис', () => {
 
     const served = await answers(live());
     expect(served[3]).toMatchObject({
-      topics: [{ works: [{ workId, stage: { stage: 2 } }] }],
+      topics: [{ works: [{ workId }] }],
       time: { human: 15 * 60_000 },
     });
     expect(await answers(memory)).toStrictEqual(served);

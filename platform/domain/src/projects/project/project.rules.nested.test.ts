@@ -14,13 +14,10 @@ const {
   nameFree,
   neighbourHere,
   noGoalsInside,
-  onePlan,
   onlyAccepted,
   outerNotSubmitted,
   outerOpen,
 } = ProjectRules.rules;
-
-const stage = { name: 'Замысел', result: 'Текст', check: 'Прочесть' };
 
 describe('ProjectRules.goalNested', () => {
   it('вложенная — можно; верхняя, и закрытая, — PROJECT_NOT_NESTED', () => {
@@ -54,40 +51,6 @@ describe('ProjectRules: куда кладут', () => {
     expectOk(outerNotSubmitted.check({ project }));
     const over = expectErr(outerOpen.check({ project }), 'PROJECT_CLOSED');
     expect(over.payload).toEqual({ state: 'stopped' });
-  });
-});
-
-describe('ProjectRules.onePlan', () => {
-  it('пусто — и стадию, и цель; к целям — ещё цель, стадию — нельзя', () => {
-    const { top, deep, tree } = threeLevels();
-    expectOk(onePlan.check({ project: deep, tree, adds: 'goal' }));
-    expectOk(onePlan.check({ project: deep, tree, adds: 'stage' }));
-    expectOk(onePlan.check({ project: top, tree, adds: 'goal' }));
-    const res = onePlan.check({ project: top, tree, adds: 'stage' });
-    const { payload } = expectErr(res, 'PROJECT_PLAN_BUSY');
-    expect(payload).toEqual({ stages: 0, goals: 1 });
-  });
-
-  it('к стадиям — ещё стадию, цель — нельзя, пока их не уберут', () => {
-    const project = goalOf('Касса');
-    expectOk(project.addStage(stage, VERA, T1));
-    const own = { project, tree: new GoalTree([project]) };
-    expectOk(onePlan.check({ ...own, adds: 'stage' }));
-    const res = onePlan.check({ ...own, adds: 'goal' });
-    const { payload } = expectErr(res, 'PROJECT_PLAN_BUSY');
-    expect(payload).toEqual({ stages: 1, goals: 0 });
-    expectOk(project.removeStage({ stage: 1, reason: 'так' }, VERA, T1));
-    expectOk(onePlan.check({ ...own, adds: 'goal' }));
-  });
-
-  it('цель остановили или у проекта уже свой полис — стадии не мешает', () => {
-    const { top, middle, tree } = threeLevels();
-    const { managerId: _, ...rest } = top.snapshot();
-    const project = ProjectAr.restore({ ...rest, ownPolisId: TEAM });
-    const own = new GoalTree([project, middle]);
-    expectOk(onePlan.check({ project, tree: own, adds: 'stage' }));
-    expectOk(middle.stop('так', LEADER, T1));
-    expectOk(onePlan.check({ project: top, tree, adds: 'stage' }));
   });
 });
 

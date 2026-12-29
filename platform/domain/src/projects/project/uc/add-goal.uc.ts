@@ -11,14 +11,14 @@ import {
   ProjectFields,
   ProjectInputFields,
   ProjectState,
-  StageInputFields,
+  StepInputFields,
 } from '../project.state';
 
 const ADD_GOAL = {
   name: 'addGoal',
   label: 'Завести цель внутри цели',
   description:
-    'Заводит вложенную цель: что будет готово и, если названо, как это проверить. Встаёт последней или перед названной соседней; потом не переставить. Руководителя не назвали — ведёт руководитель внешней. Своего заказчика у вложенной нет: он у верхней. Глубина любая. Внутри цели либо стадии, либо вложенные цели; в закрытую, в сданную и в проект со своим полисом цель не кладут. Имя свободно среди соседних. Id можно дать свой: тогда повтор после обрыва ответит PROJECT_ID_TAKEN, что бы за это время ни стало с внешней, а второй цели не появится. Завели раньше и теперь переносят — happened. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
+    'Заводит вложенную цель: что будет готово и, если названо, как это проверить. Встаёт последней или перед названной соседней; потом не переставить. Руководителя не назвали — ведёт руководитель внешней. Своего заказчика у вложенной нет: он у верхней. Глубина любая. В закрытую, в сданную и в проект со своим полисом цель не кладут. Имя свободно среди соседних. Id можно дать свой: тогда повтор после обрыва ответит PROJECT_ID_TAKEN, что бы за это время ни стало с внешней, а второй цели не появится. Завели раньше и теперь переносят — happened. Слова, день и автор видны всем и остаются в истории: секретов и чужих тайн не писать.',
   type: 'command',
   aggregate: ProjectArDef,
   callers: ['user', 'system'],
@@ -33,7 +33,6 @@ const ADD_GOAL = {
     ProjectRules.rules.noOwnPolis,
     ProjectRules.rules.outerOpen,
     ProjectRules.rules.outerNotSubmitted,
-    ProjectRules.rules.onePlan,
     ProjectRules.rules.neighbourHere,
     ProjectRules.rules.managerIsMember,
     ProjectRules.rules.nameFree,
@@ -50,7 +49,7 @@ const ADD_GOAL = {
     name: ProjectInputFields.name,
     result: ProjectInputFields.result,
     check: v.pipe(
-      v.optional(StageInputFields.check),
+      v.optional(StepInputFields.check),
       v.description('Как проверить, что готово; нет — не сказано'),
     ),
     managerId: v.pipe(
@@ -75,7 +74,6 @@ const ADD_GOAL = {
     ProjectErrors.HAS_OWN_POLIS,
     ProjectErrors.CLOSED,
     ProjectErrors.GOAL_WRONG_STATE,
-    ProjectErrors.PLAN_BUSY,
     ProjectErrors.MANAGER_NOT_MEMBER,
     ProjectErrors.NAME_TAKEN,
   ],

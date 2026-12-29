@@ -72,7 +72,7 @@ describe('CollectDaySummariesJob — день', () => {
     expect(stand.of(COMPANY)[0]?.standing).toBeUndefined();
   });
 
-  it('счёт — вложенных целей, есть они — не стадий; сделанное без приёмки — отдельно', async () => {
+  it('счёт — вложенных целей; сделанное без приёмки — отдельно', async () => {
     const goals = { submitted: 1, started: 0, total: 4, stopped: 2 };
     const counts = [
       { ...goals, accepted: 1, done: 2 },
@@ -80,9 +80,7 @@ describe('CollectDaySummariesJob — день', () => {
     ];
     for (const [at, count] of counts.entries()) {
       const deal = stand.deals.find(({ projectId }) => projectId === PAY);
-      Object.assign(deal ?? {}, {
-        ...{ goals: count, stageCount: { accepted: 5, total: 5 } },
-      });
+      Object.assign(deal ?? {}, { goals: count });
       stand.work(`чек ${at}`, PAY, DAWN + at * DAY);
       await collect(END + at * DAY);
     }
@@ -95,9 +93,7 @@ describe('CollectDaySummariesJob — день', () => {
   it('все вложенные остановлены — счёта нет, как у дела без вложенных', async () => {
     const none = { accepted: 0, done: 0, submitted: 0, started: 0, total: 0 };
     const deal = stand.deals.find(({ projectId }) => projectId === PAY);
-    Object.assign(deal ?? {}, {
-      ...{ goals: { ...none, stopped: 2 }, stageCount: undefined },
-    });
+    Object.assign(deal ?? {}, { goals: { ...none, stopped: 2 } });
     stand.work('чек', PAY, DAWN);
     await collect();
     expect(stand.of(PAY).map(({ standing }) => standing)).toEqual([undefined]);
@@ -110,7 +106,7 @@ describe('CollectDaySummariesJob — день', () => {
       [other, PAY],
     ] as const) {
       stand.deals.push({
-        ...{ projectId, goalId, name: projectId, polisId: SITE, stages: [] },
+        ...{ projectId, goalId, name: projectId, polisId: SITE },
       });
     }
     stand.work('бланк', leaf, DAWN + HOUR);
@@ -197,7 +193,7 @@ describe('CollectDaySummariesJob — день', () => {
   it('вложенная компания собирает свои; в итог внешней они не идут', async () => {
     const goal = testUuid('goal');
     stand.deals.push({
-      ...{ projectId: goal, name: 'Урок', polisId: NESTED, stages: [] },
+      ...{ projectId: goal, name: 'Урок', polisId: NESTED },
     });
     stand.work('урок', goal, DAWN + HOUR);
     await collect();
@@ -357,7 +353,7 @@ describe('CollectDaySummariesJob — сбои', () => {
     for (let i = 0; i < 6; i++) {
       const projectId = testUuid(`goal ${i}`);
       stand.deals.push({
-        ...{ projectId, name: `Цель ${i}`, polisId: SITE, stages: [] },
+        ...{ projectId, name: `Цель ${i}`, polisId: SITE },
       });
       for (const n of [1, 2]) stand.work(`${i}-${n}`, projectId, DAWN + n);
     }

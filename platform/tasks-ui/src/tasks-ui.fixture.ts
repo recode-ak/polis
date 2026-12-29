@@ -6,7 +6,7 @@ import {
   ExternalPolisModuleDef,
 } from '@polis/domain/polis/contract';
 import {
-  ExternalAcceptStageUcDef,
+  ExternalAcceptGoalUcDef,
   type ExternalGetTaskUcDef,
   type ExternalListPersonTasksUcDef,
   ExternalProjectsModuleDef,
@@ -278,7 +278,7 @@ export const WaterPlugDef = PlugDef.define({
       label: 'Полил',
       description: 'Грядка полита.',
       effect: 'грядка полита',
-      uc: ExternalAcceptStageUcDef,
+      uc: ExternalAcceptGoalUcDef,
       done: 'Готово, «{bed}» полита.',
     },
     look: {
@@ -294,7 +294,6 @@ class WaterPlugCode extends PlugCode<typeof WaterPlugDef> {
   override readonly commands: PlugCommands<typeof WaterPlugDef> = {
     accept: () => ({
       projectId: testUuid('project'),
-      stage: 1,
       words: 'Полил',
       basis: 'own' as const,
     }),

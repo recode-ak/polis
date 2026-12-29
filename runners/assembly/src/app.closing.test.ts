@@ -209,16 +209,15 @@ describe('App: проект закрыт — закрыт его полис', ()
     expect(await Bun.file(dir().file('polis.polis.json')).text()).toBe(before);
   });
 
-  it('стадия не принята или закрывает посторонний — полисы прежние', async () => {
-    const stage = { name: 'Показ', result: 'Экран', check: 'Открыть' };
-    await act('projects.addStage', { projectId: deal, ...stage }, VERA);
+  it('не сказано, что приняли, или закрывает посторонний — полисы прежние', async () => {
     const files = ['polis.polis.json', 'projects.project.json', 'events.json'];
     const read = () =>
       Promise.all(files.map((name) => Bun.file(dir().file(name)).text()));
     const before = await read();
 
     const done = { projectId: deal, words };
-    const early = await send('projects.completeProject', done, VERA);
+    const bare = { projectId: deal };
+    const early = await send('projects.completeProject', bare, VERA);
     expectErr(early, 'PROJECT_STAGES_NOT_ACCEPTED');
     const alien = await send('projects.completeProject', done, LEADER);
     expectErr(alien, 'ACCESS_DENIED');

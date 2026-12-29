@@ -4,21 +4,21 @@
 
 Вид: Агрегат (`aggregate`) · id: `polis/projects/project`
 
-Дело компании как сейчас: результат, кто ведёт, стадии и их приёмка, ушедшие из плана, чем закончено. Каждая перемена — ещё и событие: из них — история. Ни проект, ни стадия не удаляются.
+Дело компании как сейчас: результат, кто ведёт и кто принимает, у вложенной цели — её ход, чем закончено. Каждая перемена — ещё и событие: из них — история. Проект не удаляется.
 
 Код: `platform/domain/src/projects/project/project.ar.ts`
 
 ## Связи
 
-- ← Работает с агрегатом: [Принять вложенную цель](acceptGoal.md), [Принять стадию](acceptStage.md), [Завести цель внутри цели](addGoal.md), [Добавить стадию](addStage.md), [Назвать, сменить или снять принимающего](assignAcceptor.md), [Сменить руководителя цели](assignManager.md), [Отменить проект](cancelProject.md), [Сменить вид полиса](changePolisKind.md), [Изменить проект](changeProject.md), [Изменить стадию](changeStage.md), [Закрыть проект выполненным](completeProject.md), [Исправить свои слова](correctWords.md), [Завести проект](createProject.md), [«Текущие» полиса](getCurrent.md), [Проект](getProject.md), [Дать цели свой полис](giveOwnPolis.md), [Вложенные цели, что ждут людей](listAwaitingGoals.md), [Дела под управлением](listDeals.md), [Вложенные цели](listNestedGoals.md), [Открытые проекты](listOpenProjects.md), [Проекты компании](listProjects.md), [Переместить цель](moveProject.md), [Перенести срок стадии](moveStageDue.md), [Убрать стадию](removeStage.md), [Вернуть вложенную цель](returnGoal.md), [Вернуть стадию](returnStage.md), [Разделить стадию](splitStage.md), [Начать вложенную цель](startGoal.md), [Начать стадию](startStage.md), [Остановить проект](stopProject.md), [Сдать вложенную цель](submitGoal.md), [Сдать стадию](submitStage.md), [Передать цель](transferProject.md)
+- ← Работает с агрегатом: [Принять вложенную цель](acceptGoal.md), [Завести цель внутри цели](addGoal.md), [Назвать, сменить или снять принимающего](assignAcceptor.md), [Сменить руководителя цели](assignManager.md), [Отменить проект](cancelProject.md), [Сменить вид полиса](changePolisKind.md), [Изменить проект](changeProject.md), [Закрыть проект выполненным](completeProject.md), [Исправить свои слова](correctWords.md), [Завести проект](createProject.md), [«Текущие» полиса](getCurrent.md), [Проект](getProject.md), [Дать цели свой полис](giveOwnPolis.md), [Вложенные цели, что ждут людей](listAwaitingGoals.md), [Дела под управлением](listDeals.md), [Вложенные цели](listNestedGoals.md), [Открытые проекты](listOpenProjects.md), [Проекты компании](listProjects.md), [Переместить цель](moveProject.md), [Вернуть вложенную цель](returnGoal.md), [Начать вложенную цель](startGoal.md), [Остановить проект](stopProject.md), [Сдать вложенную цель](submitGoal.md), [Передать цель](transferProject.md)
 
 ## Состав
 
 | Вид | Узлов |
 |---|---|
-| Доменное правило | 21 |
-| [Событие](events.md) | 28 |
-| [Ошибка](errors.md) | 25 |
+| Доменное правило | 20 |
+| [Событие](events.md) | 16 |
+| [Ошибка](errors.md) | 22 |
 
 ## Доменное правило
 
@@ -29,7 +29,7 @@
 | <a id="goalNotProject"></a>Названа цель, а не проект `polis/projects/project/goalNotProject` | У проекта свой полис: задачу ставят там, и закрытый проект — не цель. |  | → Отказывает ошибкой: [У проекта свой полис](errors.md#project/PROJECT_HAS_OWN_POLIS)<br>← Проверяет правило: [Поставить задачу](createTask.md), [Переместить задачу](moveTask.md), [Открыть задачу приложения](openAppTask.md) |
 | <a id="goalNotSubmitted"></a>Цель не ждёт приёмки `polis/projects/project/goalNotSubmitted` | В сданную вложенную цель задач не кладут: приёмка встала бы на готовой работе. Сначала её возвращают. |  | → Отказывает ошибкой: [Вложенная цель не в том состоянии](errors.md#project/PROJECT_GOAL_WRONG_STATE)<br>← Проверяет правило: [Поставить задачу](createTask.md), [Переместить задачу](moveTask.md), [Открыть задачу приложения](openAppTask.md) |
 | <a id="goalOpen"></a>Цель открыта `polis/projects/project/goalOpen` | В закрытую цель задач не кладут. |  | → Отказывает ошибкой: [Проект закрыт](errors.md#project/PROJECT_CLOSED)<br>← Проверяет правило: [Поставить задачу](createTask.md), [Переместить задачу](moveTask.md), [Открыть задачу приложения](openAppTask.md) |
-| <a id="goalTop"></a>Цель верхняя `polis/projects/project/goalTop` | Стадии, свой полис, место в «Текущих» и другой полис — только у верхней цели; у вложенной всё это берётся у неё. |  | → Отказывает ошибкой: [Цель вложенная](errors.md#project/PROJECT_INSIDE_GOAL)<br>← Проверяет правило: [Добавить стадию](addStage.md), [Дать цели свой полис](giveOwnPolis.md), [Переместить цель](moveProject.md), [Передать цель](transferProject.md) |
+| <a id="goalTop"></a>Цель верхняя `polis/projects/project/goalTop` | Свой полис, место в «Текущих» и другой полис — только у верхней цели; у вложенной всё это берётся у неё. |  | → Отказывает ошибкой: [Цель вложенная](errors.md#project/PROJECT_INSIDE_GOAL)<br>← Проверяет правило: [Дать цели свой полис](giveOwnPolis.md), [Переместить цель](moveProject.md), [Передать цель](transferProject.md) |
 | <a id="idFree"></a>Id свободен `polis/projects/project/idFree` | С названным id ещё нет ни проекта, ни полиса, ни задачи: история ищет по одному id. |  | → Отказывает ошибкой: [Id занят](errors.md#project/PROJECT_ID_TAKEN)<br>← Проверяет правило: [Завести цель внутри цели](addGoal.md), [Завести проект](createProject.md) |
 | <a id="insideClosed"></a>Внутри дела всё закрыто `polis/projects/project/insideClosed` | У цели закрыты её задачи и вложенные цели; когда её останавливают, вложенные закроются с ней, а задачи закрыты на любой глубине. У проекта — дела, полисы и задачи прямо внутри своего полиса. Закрытое дело внутреннего уже не держит. |  | → Отказывает ошибкой: [Внутри дела ещё открыто](errors.md#project/PROJECT_INSIDE_OPEN)<br>← Проверяет правило: [Принять вложенную цель](acceptGoal.md), [Отменить проект](cancelProject.md), [Закрыть проект выполненным](completeProject.md), [Дать цели свой полис](giveOwnPolis.md), [Остановить проект](stopProject.md), [Сдать вложенную цель](submitGoal.md), [Передать цель](transferProject.md) |
 | <a id="managerIsMember"></a>Руководитель проекта — член полиса `polis/projects/project/managerIsMember` | Вести цель может любой член полиса, с голосом или без; посторонний — нет. |  | → Отказывает ошибкой: [Вести проект может только член полиса](errors.md#project/PROJECT_MANAGER_NOT_MEMBER)<br>← Проверяет правило: [Завести цель внутри цели](addGoal.md), [Сменить руководителя цели](assignManager.md), [Завести проект](createProject.md), [Передать цель](transferProject.md), [Сделать задачу целью](turnIntoGoal.md) |
@@ -37,7 +37,6 @@
 | <a id="neighbourHere"></a>Соседняя стоит в той же цели `polis/projects/project/neighbourHere` | Встать можно только перед вложенной той же внешней цели; перед закрытой — тоже. |  | → Отказывает ошибкой: [Проекта нет](errors.md#project/PROJECT_NOT_FOUND)<br>← Проверяет правило: [Завести цель внутри цели](addGoal.md) |
 | <a id="noGoalsInside"></a>Внутри целей не заводили `polis/projects/project/noGoalsInside` | Цель с вложенными, и закрытыми, другому полису не передают. Закрытая ответит сама. |  | → Отказывает ошибкой: [Внутри цели заводили другие](errors.md#project/PROJECT_HAS_GOALS)<br>← Проверяет правило: [Передать цель](transferProject.md) |
 | <a id="noOwnPolis"></a>Это цель `polis/projects/project/noOwnPolis` | Руководителя меняют, другому полису передают, в «Текущие» и «Дела» перемещают и свой полис дают только цели: проектом со своим полисом руководит тот, кто ведёт этот полис, стоит он там же, где полис, а второй полис ему не нужен. |  | → Отказывает ошибкой: [У проекта свой полис](errors.md#project/PROJECT_HAS_OWN_POLIS)<br>← Проверяет правило: [Завести цель внутри цели](addGoal.md), [Сменить руководителя цели](assignManager.md), [Дать цели свой полис](giveOwnPolis.md), [Переместить цель](moveProject.md), [Передать цель](transferProject.md) |
-| <a id="onePlan"></a>В цели либо стадии, либо вложенные `polis/projects/project/onePlan` | Считают то, что в плане сейчас: убранные и разделённые стадии и остановленные цели не мешают. У проекта со своим полисом вложенные — уже прошлое. |  | → Отказывает ошибкой: [План уже другой](errors.md#project/PROJECT_PLAN_BUSY)<br>← Проверяет правило: [Завести цель внутри цели](addGoal.md), [Добавить стадию](addStage.md) |
 | <a id="onlyAccepted"></a>Вложенную люди принимают `polis/projects/project/onlyAccepted` | Выполненной вложенную закрывает приёмка; без приёмки — только приложение, которое ведёт полис. Закрытая ответит сама: повтор слышит её исход. |  | → Отказывает ошибкой: [Цель вложенная](errors.md#project/PROJECT_INSIDE_GOAL)<br>← Проверяет правило: [Закрыть проект выполненным](completeProject.md) |
 | <a id="outerNotSubmitted"></a>Внешняя цель не ждёт приёмки `polis/projects/project/outerNotSubmitted` | В сданную вложенную цель ничего не кладут: приёмка встала бы на готовой работе. Сначала её возвращают. |  | → Отказывает ошибкой: [Вложенная цель не в том состоянии](errors.md#project/PROJECT_GOAL_WRONG_STATE)<br>← Проверяет правило: [Завести цель внутри цели](addGoal.md) |
 | <a id="outerOpen"></a>Внешняя цель открыта `polis/projects/project/outerOpen` | В закрытую цель новых не кладут. |  | → Отказывает ошибкой: [Проект закрыт](errors.md#project/PROJECT_CLOSED)<br>← Проверяет правило: [Завести цель внутри цели](addGoal.md) |
@@ -72,10 +71,10 @@
 | `dueMoves` | integer | да | Переносы срока проекта; назвать впервые — не перенос |
 | `state` | "open" \| "completed" \| "stopped" | да | Состояние проекта: открыт, выполнен, остановлен; отменён — остановлен с признаком cancelled, полис стал другого вида — с became |
 | `closed` | object (поля — в Def, отпечаток 6395) | нет | Кто и когда закрыл; нет — открыт |
-| `stages` | object[] (поля — в Def, отпечаток 7d94) | да | План: стадии в том порядке, в котором их делают |
-| `dropped` | object[] (поля — в Def, отпечаток 2a38) | да | Убранные и разделённые стадии, в порядке ухода из плана |
-| `stageDueMoves` | integer | да | Переносы срока у всех стадий, и у ушедших |
-| `addedAfterStart` | integer | да | Сколько стадий добавили после начала первой; части разделённых не в счёт |
+| `stages` | object[] (поля — в Def, отпечаток 7d94) | нет | Прежний план по стадиям; нет или пусто — его не было |
+| `dropped` | object[] (поля — в Def, отпечаток 2a38) | нет | Стадии, ушедшие из прежнего плана; нет или пусто — таких не было |
+| `stageDueMoves` | integer | нет | Нет — стадий не было |
+| `addedAfterStart` | integer | нет | Нет — стадий не было |
 | `lastRecord` | integer | да | Номер последней записи в истории |
 | `nested` | object (поля — в Def, отпечаток ef29) | нет | Место внутри другой цели и ход; нет — верхняя |
 

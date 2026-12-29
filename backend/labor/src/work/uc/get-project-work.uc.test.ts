@@ -53,12 +53,7 @@ beforeEach(() => {
   projects = new StubFacade(ProjectsModuleDef);
   projects.answer(
     GetProjectUcDef,
-    () =>
-      ok({
-        polis: { polisId: POLIS },
-        stages: [{ stage: 2, name: 'Часы' }],
-        dropped: [],
-      }) as never,
+    () => ok({ polis: { polisId: POLIS } }) as never,
   );
   users = new StubFacade(UserModuleDef);
   users.answer(
@@ -85,7 +80,7 @@ const ask = (input: object = {}, at?: number) =>
   );
 
 describe('GetProjectWorkUc', () => {
-  it('гость видит сводку: темы со стадией, время — и общее с другим проектом, — людей', async () => {
+  it('гость видит сводку: темы — без прежней стадии, время — и общее с другим проектом, — людей', async () => {
     expect(expectOk(await ask())).toEqual({
       running: false,
       movedAt: T0 + 61 * MINUTE,
@@ -102,7 +97,6 @@ describe('GetProjectWorkUc', () => {
               workId: testUuid('a'),
               endedAt: T0 + MINUTE,
               phrase: 'сделано a',
-              stage: { stage: 2, name: 'Часы' },
             },
           ],
         },
@@ -210,7 +204,6 @@ describe('GetProjectWorkUc', () => {
           [testUuid('a'), PROJECT],
         ],
       );
-      expect(works.at(-1)?.stage).toEqual({ stage: 2, name: 'Часы' });
       expect(res.movedAt).toBe(T0 + 121 * MINUTE);
       // Анна: 0–15, 62–77 и 120–135; Олег: 60–75. В «другом» она в 5–20 и 65–80.
       expect(res.time).toMatchObject({

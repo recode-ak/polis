@@ -275,11 +275,7 @@ describe('сессия становится записью', () => {
     }
   });
 
-  it('запись агента: своя запись «Труда» в названной стадии; слов её нет ни в журнале, ни в логе', async () => {
-    for (const name of ['Приём', 'Записи']) {
-      const stage = { name, result: 'Готово', check: 'Посмотреть' };
-      await act('projects.addStage', { projectId: polis, ...stage });
-    }
+  it('запись агента: своя запись «Труда», и с меткой прежнего клиента — со стадией; слов её нет ни в журнале, ни в логе', async () => {
     const said = 'вход-чинит-себя-сам-4e1';
     const note = (minute: number, fields: object) => {
       const at = START + minute * MINUTE;
@@ -302,8 +298,8 @@ describe('сессия становится записью', () => {
     await jobs();
 
     const listed = await works(polis);
-    const stages = listed.map((work: { stage?: object }) => work.stage);
-    expect(stages).toEqual([undefined, { stage: 2, name: 'Записи' }]);
+    expect(listed).toHaveLength(2);
+    for (const work of listed) expect(work).not.toHaveProperty('stage');
     expect(await works(school)).toEqual([]);
     const [first = ''] = model.asked.map(({ body }) => body);
     expect(first).toContain(`Запись агента: ${said} [вырезано: токен]`);

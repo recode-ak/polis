@@ -2,22 +2,14 @@ import { describe, expect, it } from 'bun:test';
 import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
 import type { ProjectAr } from './project.ar';
 import {
-  allAccepted,
   create,
   expectUntouched,
   LEADER,
   lastRecord,
-  stageOf,
-  submission,
   T1,
   T2,
-  T3,
   T4,
-  VERA,
-  withFirst,
 } from './project.ar.fixture';
-import { ProjectErrors } from './project.errors';
-import { StageState } from './project.state';
 
 const GULNARA = testUuid('gulnara');
 const DANA = testUuid('dana');
@@ -86,127 +78,13 @@ describe('ProjectAr.assignAcceptor', () => {
   });
 });
 
-/** Приёмка и возврат: чем отличаются решение названного и слова заказчика. */
-const said = { stage: 1, words: 'Удобно' };
-const accept = (project: ProjectAr, more = {}, by = LEADER) =>
-  project.acceptStage({ ...said, basis: 'customer', ...more }, by, T3);
-const giveBack = (project: ProjectAr, more = {}, by = LEADER) =>
-  project.returnStage({ ...said, basis: 'customer', ...more }, by, T3);
-const customer = 'Клиника';
-
 describe('ProjectAr: чьё решение', () => {
-  it('со слов заказчика — чьи слова, и в деле, и в записи: у приёмки и у возврата', () => {
-    const decided = { customer, saidBy: 'Гульнара' };
-    const back = withFirst('submitted', { customer });
-    expectOk(giveBack(back, { saidBy: 'Гульнара' }));
-    expect(stageOf(back, 1)?.returned).toEqual({
-      ...{ times: 1, by: LEADER, at: T3, words: { text: 'Удобно', at: T3 } },
-      ...{ basis: 'customer', ...decided },
-    });
-    expect(lastRecord(back)).toEqual({
-      ...{ kind: 'stageReturned', no: 6, at: T3, by: LEADER, ...said },
-      ...decided,
-    });
-
-    const taken = withFirst('submitted', { customer });
-    expectOk(accept(taken, { saidBy: 'Гульнара' }));
-    expect(stageOf(taken, 1)?.acceptance).toEqual({
-      ...{ by: LEADER, at: T3, words: { text: 'Удобно', at: T3 } },
-      ...{ basis: 'customer', ...decided },
-    });
-    expect(lastRecord(taken)).toEqual({
-      ...{ kind: 'stageAccepted', no: 6, at: T3, by: LEADER, ...said },
-      ...decided,
-    });
-  });
-
-  it('возврат без основания — как прежде: ни заказчика, ни основания', () => {
-    const project = withFirst('submitted', { customer });
-    expectOk(giveBack(project, { basis: undefined }));
-    expect(stageOf(project, 1)?.returned).toEqual({
-      ...{ times: 1, by: LEADER, at: T3, words: { text: 'Удобно', at: T3 } },
-    });
-    expect(lastRecord(project)).toEqual({
-      ...{ kind: 'stageReturned', no: 6, at: T3, by: LEADER, ...said },
-    });
-  });
-
-  it('вернули своими — заказчика нет, основание видно', () => {
-    const project = withFirst('submitted', { customer });
-    expectOk(giveBack(project, { basis: 'own' }));
-    const { returned } = stageOf(project, 1) ?? {};
-    expect(returned?.basis).toBe('own');
-    expect(returned?.customer).toBeUndefined();
-  });
-
-  it('возврат со слов заказчика, которого нет, — PROJECT_CUSTOMER_ABSENT', () => {
-    const project = withFirst('submitted');
-    expectErr(giveBack(project), 'PROJECT_CUSTOMER_ABSENT');
-    expectUntouched(project, 5);
-    expect(stageOf(project, 1)?.state).toBe('submitted');
-  });
-
-  it('решил названный — пометка в деле и в записи; сменили — у принятого осталась', () => {
-    const own = { basis: 'own' };
-    const project = named(withFirst('submitted', { customer }));
-    expectOk(giveBack(project, own, GULNARA));
-    expect(stageOf(project, 1)?.returned).toMatchObject({
-      ...{ by: GULNARA, byAcceptor: true },
-    });
-    expect(lastRecord(project)).toMatchObject({
-      ...{ kind: 'stageReturned', by: GULNARA, byAcceptor: true },
-    });
-
-    expectOk(project.submitStage(submission(1), VERA, T3));
-    expectOk(accept(project, own, GULNARA));
-    expect(lastRecord(project)).toMatchObject({
-      ...{ kind: 'stageAccepted', by: GULNARA, byAcceptor: true },
-    });
-    expectOk(assign(project, null));
-    expect(stageOf(project, 1)?.acceptance).toMatchObject({
-      ...{ by: GULNARA, byAcceptor: true },
-    });
-  });
-
-  it('названный говорит сам: со слов заказчика — PROJECT_ACCEPTOR_DECIDES, есть заказчик или нет', () => {
-    for (const extra of [{ customer }, {}]) {
-      const project = named(withFirst('submitted', extra));
-      for (const res of [accept(project), giveBack(project)]) {
-        expectErr(res, 'PROJECT_ACCEPTOR_DECIDES');
-      }
-      expectUntouched(project, 6);
-    }
-  });
-
-  it('стадия не сдана — сначала это, чьё бы решение ни было', () => {
-    const project = named(withFirst('started'));
-    for (const res of [accept(project), giveBack(project)]) {
-      expectErr(res, 'PROJECT_STAGE_WRONG_STATE');
-    }
-  });
-
   it('названный закрыл выполненным — в деле и в записи он', () => {
-    const project = named(allAccepted());
-    expectOk(project.complete(GULNARA, T4));
-    expect(project.details().closed).toEqual({ by: GULNARA, at: T4 });
+    const project = named(create());
+    expectOk(project.complete(GULNARA, T4, 'Да'));
+    expect(project.details().closed).toMatchObject({ by: GULNARA, at: T4 });
     expect(lastRecord(project)).toMatchObject({
       ...{ kind: 'completed', by: GULNARA },
     });
-  });
-});
-
-describe('PROJECT_STAGE_WRONG_STATE', () => {
-  const steps = {
-    next: 'начать',
-    started: 'сдать',
-    submitted: 'принять или вернуть',
-    accepted: 'новая стадия',
-  };
-  it.each(StageState.options)('%s: названы положение и шаг', (state) => {
-    const { description } = ProjectErrors.STAGE_WRONG_STATE;
-    const about = description
-      .split('.')
-      .find((sentence) => sentence.includes(`(${state})`));
-    expect(about).toContain(steps[state]);
   });
 });

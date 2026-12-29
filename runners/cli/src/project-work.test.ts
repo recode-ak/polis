@@ -133,17 +133,9 @@ describe('часы', () => {
 });
 
 describe('сводка', () => {
-  it('темы со стадией и затором, люди, что идёт, ждёт и дописано; пустой промежуток — день движения', async () => {
+  it('темы с затором, люди, что идёт, ждёт и дописано; пустой промежуток — день движения', async () => {
     const one = await world('one');
     const { stand, polis } = one;
-    for (const name of ['Замысел', 'Вход']) {
-      const words = { name, result: 'Готово', check: 'Посмотреть' };
-      await stand.act('projects.addStage', { projectId: polis, ...words });
-    }
-    stand.now = at(-10);
-    await stand.act('projects.startStage', { projectId: polis, stage: 2 });
-    stand.now = NOW;
-
     const early = text([human(-60, 'раз'), agent(-59, 'polis')]);
     await stand.settle('early', early);
     model.answer = () => ({
@@ -169,11 +161,7 @@ describe('сводка', () => {
 
     const [first, second] = [
       await stand.read('labor.listWork', { projectId: polis }),
-    ].flat() as { workId: string; stage?: object }[];
-    expect([first?.stage, second?.stage]).toEqual([
-      { stage: 2, name: 'Вход' },
-      undefined,
-    ]);
+    ].flat() as { workId: string }[];
     const res = await summary(one, polis, { from: at(-60), to: at(60) });
     expect(res).toEqual({
       running: true,
@@ -187,7 +175,6 @@ describe('сводка', () => {
               workId: first?.workId,
               endedAt: at(2),
               phrase: 'Войти можно',
-              stage: { stage: 2, name: 'Вход' },
             },
             { workId: second?.workId, endedAt: at(-59), phrase: 'Работает' },
           ],

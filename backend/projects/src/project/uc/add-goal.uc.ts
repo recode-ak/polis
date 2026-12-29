@@ -26,7 +26,6 @@ type Fetched = {
   readonly recorded: boolean;
   readonly same: ProjectAr | undefined;
   readonly outerId: string;
-  readonly adds: 'goal';
   readonly before?: string;
   readonly managerId?: string;
   readonly name: string;
@@ -76,7 +75,7 @@ export class AddGoalUc extends UseCaseFromDef<
     const past = projectId ? await records.of(projectId) : [];
     return ok({
       ...{ projectId, same, recorded: past.length > 0 },
-      ...{ outerId, adds: 'goal' as const, before, name, happened },
+      ...{ outerId, before, name, happened },
       managerId: input.managerId ?? project.managerId,
       others: await projectRepo.findByPolis(project.polisId),
     });

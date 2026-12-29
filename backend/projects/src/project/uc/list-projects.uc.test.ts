@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import { GetPolisUcDef, PolisErrors } from '@polis/domain/polis/contract';
+import { NO_PROGRESS } from '@polis/domain/projects';
 import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
 import { CoreErrors, GuestCaller, ok } from 'dmg-core';
 import { expectErr, expectOk, TEST_TRACE, testUuid } from 'dmg-core/testing';
@@ -32,29 +33,13 @@ const vera = { personId: VERA, name: 'Вера' };
 const oleg = { personId: OLEG, name: 'Олег' };
 const reason = 'так';
 
-const NO_PROGRESS = {
-  accepted: 0,
-  total: 0,
-  submitted: 0,
-  started: 0,
-  addedAfterStart: 0,
-  removed: 0,
-  split: 0,
-  dueMoves: 0,
-};
-
 describe('ListProjectsUc', () => {
-  it('гость видит открытый и остановленный: ход, срок, кто ведёт и кто закрыл', async () => {
-    stand.seed('started', { customer: 'Мастерские' });
-    // Проект переносят дважды, стадию — раз: счёт у каждого свой.
+  it('гость видит открытый и остановленный: срок, кто ведёт и кто закрыл', async () => {
+    stand.seed({ customer: 'Мастерские' });
     const again = { due: '2028-04-01', reason };
     for (const day of ['02-15', '03-01']) {
-      const moved = { stage: 1, due: `2027-${day}`, reason };
       const changed = { due: `2028-${day}`, reason };
-      stand.given(
-        (p) => p.moveStageDue(moved, VERA, T0),
-        (p) => p.changeDetails(changed, LEADER, T0),
-      );
+      stand.given((p) => p.changeDetails(changed, LEADER, T0));
     }
     stand.given((p) => p.changeDetails(again, LEADER, T0));
     stand.seedOther({ at: T0 + 1 }, (p) => p.stop('Нет денег', LEADER, T1));
@@ -70,14 +55,7 @@ describe('ListProjectsUc', () => {
         due: '2028-04-01',
         firstDue: '2028-02-15',
         dueMoves: 2,
-        progress: { ...NO_PROGRESS, total: 1, started: 1, dueMoves: 1 },
-        nextDue: {
-          stage: 1,
-          name: 'Замысел',
-          due: '2027-03-01',
-          firstDue: '2027-02-15',
-        },
-        lastMoveAt: T0,
+        ...NO_PROGRESS,
       },
       {
         projectId: testUuid('other-project'),
@@ -87,7 +65,7 @@ describe('ListProjectsUc', () => {
         state: 'stopped',
         closed: { by: leader, at: T1, reason: { text: 'Нет денег', at: T1 } },
         dueMoves: 0,
-        progress: NO_PROGRESS,
+        ...NO_PROGRESS,
       },
     ]);
   });
@@ -125,33 +103,6 @@ describe('ListProjectsUc', () => {
       ['stopped', { ...head, reason: { text: 'Нет денег', at: T1 } }],
       ['completed', { ...head, words: { text: 'Сайт открыт', at: T1 } }],
     ]);
-  });
-
-  it('добавил мелочь, убрал трудное, закрыл выполненным — в списке это видно', async () => {
-    stand.seed('submitted');
-    const hard = { name: 'Трудное', result: 'Р', check: 'П' };
-    const accepted = { stage: 1, words: 'да', basis: 'own' } as const;
-    // Заведён, принята, последний ход и закрыт — в разные дни.
-    stand.given(
-      (p) => p.acceptStage(accepted, LEADER, T0 + 1),
-      (p) => p.addStage(hard, VERA, T0 + 1),
-      (p) => p.startStage(2, VERA, T0 + 2),
-      (p) => p.removeStage({ stage: 2, reason }, VERA, T0 + 3),
-      (p) => p.complete(LEADER, T1),
-    );
-
-    const [project] = expectOk(await list());
-
-    expect(project?.closed).toEqual({ by: leader, at: T1 });
-    expect(project?.lastAcceptedAt).toBe(T0 + 1);
-    expect(project?.lastMoveAt).toBe(T0 + 2);
-    expect(project?.progress).toEqual({
-      ...NO_PROGRESS,
-      accepted: 1,
-      total: 1,
-      removed: 1,
-      addedAfterStart: 1,
-    });
   });
 
   it('порядок — по заведению, хоть записали их не по порядку и в первый писали позже', async () => {

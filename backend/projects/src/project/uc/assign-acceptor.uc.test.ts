@@ -101,7 +101,7 @@ describe('AssignAcceptorUc', () => {
   });
 
   it('у проекта управляет его полис: называет его организатор и участника оттуда же', async () => {
-    stand.seed('next', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     stand.team();
     expectErr(await assign(LEADER), 'ACCESS_DENIED');
     expectErr(await assign(VERA), 'PROJECT_ACCEPTOR_NOT_IN_POLIS');

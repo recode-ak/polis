@@ -19,13 +19,11 @@ const project = (work: WorkExample[], projectId = SITE) => ({
   projectId,
   name: 'Сайт',
   people: [ANNA, BORIS],
-  // Первые две начинали, третью — нет.
-  stages: [true, true, false],
   work,
 });
 
 describe('WorkExamples: пример → запись работы', () => {
-  it('только обязательное — один ход с репликой человека, без стадии', () => {
+  it('только обязательное — один ход с репликой человека', () => {
     const [work] = new WorkExamples([project([minimal])]).works;
 
     expect(work?.details()).toMatchObject({
@@ -38,7 +36,6 @@ describe('WorkExamples: пример → запись работы', () => {
       recordedAt: AT + 40 * MINUTE,
       text: { topic: 'Форма заказа', phrase: 'Форма отправляет заказ' },
       cut: [],
-      stage: undefined,
       hiddenAt: undefined,
     });
     expect(work?.replies()).toEqual([
@@ -46,12 +43,11 @@ describe('WorkExamples: пример → запись работы', () => {
     ]);
   });
 
-  it('затор и стадия — как названы; записи нескольких проектов — все', () => {
+  it('затор — как назван; записи нескольких проектов — все', () => {
     const second = {
       ...minimal,
       workId: testUuid('w-2'),
       blocker: 'Нет ключа почты',
-      stage: 2,
     };
     const third = { ...minimal, workId: testUuid('w-3') };
 
@@ -62,7 +58,6 @@ describe('WorkExamples: пример → запись работы', () => {
 
     expect(works.map(({ projectId }) => projectId)).toEqual([SITE, SITE, SHOP]);
     expect(works[1]?.details()).toMatchObject({
-      stage: 2,
       text: { blocker: 'Нет ключа почты' },
     });
   });
@@ -75,13 +70,11 @@ describe('WorkExamples: пример → запись работы', () => {
     ['минуты отрицательные', { minutes: -1 }, /minutes —/],
     ['минуты дробные', { minutes: 0.5 }, /minutes —/],
     ['человек не в компании', { person: testUuid(9) }, /person —/],
-    ['стадии нет в плане', { stage: 4 }, /stage — такой стадии/],
-    ['стадию не начинали', { stage: 3 }, /stage — .*не начинали/],
+    ['стадия: их больше нет', { stage: 1 }, /«Сайт»: stage —/],
     ['тема длиннее, чем у сервиса', { topic: 'т'.repeat(61) }, /topic —/],
     ['фраза длиннее', { phrase: 'ф'.repeat(201) }, /phrase —/],
     ['затор длиннее', { blocker: 'з'.repeat(201) }, /blocker —/],
     ['пробелы двойные', { phrase: 'Форма  отправляет' }, /phrase —/],
-    ['стадия нулевая', { stage: 0 }, /stage —/],
   ])('%s — исключение с именем проекта и полем', (_, broken, message) => {
     const work = { ...minimal, ...broken } as WorkExample;
     const read = () => new WorkExamples([project([work])]);

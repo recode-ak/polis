@@ -54,9 +54,9 @@ const settings = () =>
 
 describe('ChangePolisKindUc', () => {
   it.each(['department', 'company'])(
-    '%s: полису — вид от имени человека, делу — конец с признаком; стадии как были',
+    '%s: полису — вид от имени человека, делу — конец с признаком',
     async (kind) => {
-      const before = stand.seed('submitted', { ownPolisId: TEAM }).snapshot();
+      stand.seed({ ownPolisId: TEAM });
 
       expect(expectOk(await change({ kind }))).toEqual({});
 
@@ -73,7 +73,6 @@ describe('ChangePolisKindUc', () => {
         state: 'stopped',
         closed: { by: MARAT, at: T1, became: kind, reason: { text: basis } },
       });
-      expect(now.stages).toEqual(before.stages);
     },
   );
 
@@ -82,8 +81,8 @@ describe('ChangePolisKindUc', () => {
     [
       'закрыто раньше',
       () => {
-        stand.seed('accepted', { ownPolisId: TEAM });
-        stand.given((p) => p.complete(VERA, T0));
+        stand.seed({ ownPolisId: TEAM });
+        stand.given((p) => p.complete(VERA, T0, 'Сдано'));
       },
     ],
     [
@@ -102,7 +101,7 @@ describe('ChangePolisKindUc', () => {
   });
 
   it('открытое внутри не мешает: ни дело, ни полис не спрашивают', async () => {
-    stand.seed('next', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     stand.seedOther({ polisId: TEAM });
     const shop = { polisId: testUuid('shop'), name: 'Касса' };
     const inside = [{ ...shop, kind: 'project', parentId: TEAM }];
@@ -116,7 +115,7 @@ describe('ChangePolisKindUc', () => {
     expectErr(await change(), 'POLIS_KIND_SAME');
     stand.expectNothingWritten();
 
-    stand.seed('next', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     expectOk(await change());
     expect(stand.recorded()).toMatchObject([{ became: 'department' }]);
     stand.repo.seed(stand.repo.restoredOrThrow(PROJECT).snapshot());
@@ -129,7 +128,7 @@ describe('ChangePolisKindUc', () => {
     PolisErrors.KIND_FINAL,
     PolisErrors.PLACE_FORBIDDEN,
   ])('«Полис» отказал — дело открыто, записи нет: %#', async (error) => {
-    stand.seed('next', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     const refused = error.err();
     stand.polis.answer(SetPolisKindUcDef, () => refused);
     expect(await change()).toMatchObject({ error: refused.error });
@@ -143,7 +142,7 @@ describe('ChangePolisKindUc', () => {
     ['член обоих', OLEG],
     ['посторонний', ALIEN],
   ])('%s — отказ раньше всего, что скажет полис', async (_, by) => {
-    stand.seed('next', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     const res = await change({}, by);
     const { payload } = expectErr(res, 'ACCESS_DENIED');
     expect(payload).toMatchObject({ rule: 'canChangeKind' });
@@ -201,7 +200,7 @@ describe('ChangePolisKindUc: проектом', () => {
     const made = stand.repo.restoredOrThrow(projectId).snapshot();
     expect(made).toMatchObject({
       ...{ polisId: POLIS, ownPolisId: TEAM, name: 'Команда', result },
-      ...{ state: 'open', stages: [], formerNames: [] },
+      ...{ state: 'open', formerNames: [] },
     });
     for (const absent of ['managerId', 'acceptorId', 'customer', 'due']) {
       expect(made[absent as 'due']).toBeUndefined();
@@ -297,7 +296,7 @@ describe('ChangePolisKindUc: проектом', () => {
   });
 
   it('смена вида оборвалась, дело ещё открыто — оно и остаётся, второго нет', async () => {
-    const deal = stand.seed('submitted', { ownPolisId: TEAM });
+    const deal = stand.seed({ ownPolisId: TEAM });
     expect(expectOk(await toProject())).toEqual({ projectId: deal.uuid });
     expect(settings()).toHaveLength(1);
     stand.expectNothingWritten();
@@ -363,7 +362,7 @@ describe('дело, чей полис стал компанией', () => {
     );
 
   it('читается и само, и в списке: кто ведёт полис и кем он стал', async () => {
-    stand.seed('next', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     expectOk(await change({ kind: 'company' }));
     answer();
     const said = {
@@ -384,7 +383,7 @@ describe('открытые задачи виду не мешают', () => {
     const [taskId, text] = [testUuid('task'), 'Позвонить'];
     const input = { uuid: taskId, polisId: TEAM, text, assigneeId: OLEG };
     stand.participants({});
-    stand.seed('next', { ownPolisId: TEAM });
+    stand.seed({ ownPolisId: TEAM });
     stand.tasks.seed(expectOk(TaskAr.create(input, VERA, T0)).snapshot());
 
     expect(expectOk(await change())).toEqual({});

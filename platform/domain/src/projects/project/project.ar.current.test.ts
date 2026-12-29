@@ -3,7 +3,6 @@ import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
 import { Acceptors, Company } from './company';
 import { ProjectAr } from './project.ar';
 import {
-  allAccepted,
   create,
   expectUntouched,
   LEADER,
@@ -17,7 +16,6 @@ import {
   T4,
   TEAM,
   VERA,
-  withFirst,
 } from './project.ar.fixture';
 
 // Место цели: «Дела» или «Текущие» полиса, где она стоит.
@@ -87,7 +85,7 @@ describe('ProjectAr.move', () => {
   });
 
   it('остальное то же: id, полис, имя, люди, срок, план', () => {
-    const goal = withFirst('accepted', { due: '2027-06-01' });
+    const goal = create({ due: '2027-06-01' });
     expectOk(goal.assignAcceptor({ acceptorId: GULNARA, reason }, LEADER, T3));
     const before = goal.snapshot();
 
@@ -111,8 +109,8 @@ describe('ProjectAr.move', () => {
   });
 
   it('закрыта — PROJECT_CLOSED, и туда, где она стоит; место остаётся', () => {
-    const completed = allAccepted({ current: true });
-    expectOk(completed.complete(LEADER, T4));
+    const completed = create({ current: true });
+    expectOk(completed.complete(LEADER, T4, 'Сдано'));
     const cancelled = inCurrent();
     expectOk(cancelled.cancel(reason, LEADER, T2));
     for (const goal of [completed, cancelled]) {

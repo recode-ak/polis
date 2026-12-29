@@ -31,13 +31,10 @@ export function lineUp(polisId: string, all: readonly Polis[]): Polis[] {
 const kindOf = (kind: string): Place['kind'] =>
   kind === 'company' || kind === 'project' ? kind : 'department';
 
-/** Срок и счёт: вложенные цели, а нет их или все остановлены — стадии. */
+/** Срок и счёт: вложенные цели; нет их или все остановлены — счёта нет. */
 function standingOf(deal: Deal | undefined): Place['standing'] {
-  const { due, goals, stageCount } = deal ?? {};
-  const { accepted, total, done } = {
-    done: 0,
-    ...(goals?.total ? goals : stageCount),
-  };
+  const { due, goals } = deal ?? {};
+  const { accepted, total, done = 0 } = goals?.total ? goals : {};
   if (!due && total === undefined) return undefined;
   return { due, accepted, total, ...(done > 0 && { done }) };
 }

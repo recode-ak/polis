@@ -51,15 +51,7 @@ beforeEach(() => {
     workRow('c', 0, { turns: [said(5)], projectId: testUuid('other') }),
   );
   projects = new StubFacade(ProjectsModuleDef);
-  projects.answer(
-    GetProjectUcDef,
-    () =>
-      ok({
-        name: 'Портал',
-        stages: [],
-        dropped: [{ stage: 7, name: 'Прежняя' }],
-      }) as never,
-  );
+  projects.answer(GetProjectUcDef, () => ok({ name: 'Портал' }) as never);
 });
 
 const ask = (workId = ID) => {
@@ -83,13 +75,12 @@ const ask = (workId = ID) => {
 };
 
 describe('GetWorkUc', () => {
-  it('гость видит запись целиком: подробности, время, откуда она', async () => {
+  it('гость видит запись целиком: подробности, время, откуда она; номера прежней стадии нет', async () => {
     expect(expectOk(await ask())).toEqual({
       workId: ID,
       project: { projectId: PROJECT, name: 'Портал' },
       person: { personId: ANN, name: 'Анна' },
       agent: 'claude-code',
-      stage: { stage: 7, name: 'Прежняя' },
       startedAt: T0,
       endedAt: T0 + 40 * MINUTE,
       text,
