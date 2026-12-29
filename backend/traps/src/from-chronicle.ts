@@ -43,6 +43,15 @@ type Moved = {
   cut: string[];
 };
 
+/**
+ * В этих двух решениях очистка приняла бы за пароль команду: «токен…: `команда`».
+ * Просмотрены глазами, секрета нет; двоеточие меняется на точку. Только по
+ * номерам: в другой записи так может стоять и настоящий токен.
+ */
+const REWORDED: readonly string[] = ['K-20261113-80be', 'K-20261207-n8dx'];
+const reworded = ({ id, fix }: Row) =>
+  REWORDED.includes(id) ? fix.replace(/(токен[^\n:`]*):(?= `)/i, '$1.') : fix;
+
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
 
 /** Чужой проект виден из заголовка: отметки «проект» у ловушки нет. */
@@ -70,7 +79,7 @@ export async function moveTraps(
       title: oneLine(titled(row.title, row.project)),
       symptoms: (JSON.parse(row.symptoms) as string[]).map(oneLine),
       cause: row.cause.trim(),
-      fix: row.fix.trim(),
+      fix: reworded(row).trim(),
     });
     const at = Date.parse(row.created_at);
     const used = row.last_used_at ? Date.parse(row.last_used_at) : undefined;

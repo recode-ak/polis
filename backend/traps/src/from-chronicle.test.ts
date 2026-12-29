@@ -15,7 +15,7 @@ type Entry = [id: string, kind: string, project: string | null, title: string];
 
 /** База chronicle: только нужные таблицы и поля. */
 function chronicle(
-  entries: { row: Entry; status?: string; opened?: number }[],
+  entries: { row: Entry; status?: string; opened?: number; fix?: string }[],
 ) {
   const path = dir().file('chronicle.db');
   const db = new Database(path);
@@ -25,10 +25,10 @@ function chronicle(
     title TEXT, symptoms TEXT, cause TEXT, fix TEXT, status TEXT,
     opened INTEGER, last_used_at TEXT, created_at TEXT)`);
   const symptoms = JSON.stringify(['error:  раз\nдва', `ключ ${SECRET}`]);
-  for (const { row, status = 'active', opened = 0 } of entries) {
+  for (const { row, status = 'active', opened = 0, fix = 'что' } of entries) {
     db.run(
-      `INSERT INTO knowledge_entries VALUES (?, ?, ?, ?, ?, ' почему ', 'что', ?, ?, ?, ?)`,
-      [...row, symptoms, status, opened, opened ? USED : null, CREATED],
+      `INSERT INTO knowledge_entries VALUES (?, ?, ?, ?, ?, ' почему ', ?, ?, ?, ?, ?)`,
+      [...row, symptoms, fix, status, opened, opened ? USED : null, CREATED],
     );
   }
   db.close();
@@ -72,4 +72,22 @@ it('действующие ловушки и открытые факты — с 
   const again = await moveTraps(path, dir().path, NUR);
   expect(again).toEqual({ traps: 0, facts: 0, skipped: 4, cut: [] });
   expect(await repo().findActing()).toHaveLength(4);
+});
+
+it('команда после слова «токен» цела только в просмотренных записях', async () => {
+  const fix = 'Узнай, где токен: `run --twice 2`';
+  const path = chronicle([
+    { row: ['K-20261113-80be', 'trap', null, 'Просмотрена'], fix },
+    { row: ['K-20261113-zzzz', 'trap', null, 'Другая'], fix },
+  ]);
+
+  await moveTraps(path, dir().path, NUR);
+
+  const fixOf = async (no: string) => (await repo().findByNo(no))?.whole.fix;
+  expect(await fixOf('K-20261113-80be')).toBe(
+    'Узнай, где токен. `run --twice 2`',
+  );
+  expect(await fixOf('K-20261113-zzzz')).toBe(
+    'Узнай, где токен: [вырезано: пароль]',
+  );
 });
