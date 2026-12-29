@@ -49,4 +49,5 @@ export {
   WeekReportArDef,
 } from './week-report/week-report.ar';
 export type { WeekPlace } from './week-report/week-report.rules';
+export type { Week, WeekRow, WeekStory } from './week-report/week-view';
 // gen:exports
