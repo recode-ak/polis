@@ -312,10 +312,37 @@ describe('В16: приложение-хозяин без человека', () =
     ]);
   });
 
-  it('начать, сдать, принять, вернуть, отменить — ACCESS_DENIED; чужому — всё', async () => {
+  it('начинает: в записи — оно, вести нет; дальше сдаёт и принимает человек', async () => {
+    expectOk(await alone('startGoal', GOALS.next));
+    expect(stand.repo.restoredOrThrow(GOALS.next).step).toBe('started');
+    const [record, ...rest] = stand.recorded();
+    expect(rest).toEqual([]);
+    expect(record).toMatchObject({ kind: 'goalStarted', app: APP });
+    expect(record).not.toMatchObject({ by: expect.anything() });
+    expect(record).not.toMatchObject({ happened: expect.anything() });
+    expect(stand.told()).toEqual([]);
+
+    const { payload } = expectErr(
+      await alone('startGoal', GOALS.next),
+      'PROJECT_GOAL_WRONG_STATE',
+    );
+    expect(payload).toEqual({ step: 'started' });
+    expectErr(await alone('startGoal', OUTER), 'PROJECT_NOT_NESTED');
+    const projectId = GOALS.next;
+    expectOk(await send('submitGoal', { projectId, ...sent }, as(OLEG), APP));
+    const said = { projectId, words: 'Да', basis: 'own' };
+    expectOk(await send('acceptGoal', said, as(VERA), APP));
+  });
+
+  it('начинает только хозяин: полис без хозяина — ACCESS_DENIED', async () => {
+    stand.owners = {};
+    expectErr(await alone('startGoal', GOALS.next), 'ACCESS_DENIED');
+    stand.expectNothingWritten();
+  });
+
+  it('сдать, принять, вернуть, отменить — ACCESS_DENIED; чужому — всё', async () => {
     const said = { words: 'Да', basis: 'own' };
     const steps = [
-      ['startGoal', GOALS.next, {}],
       ['submitGoal', GOALS.started, sent],
       ['acceptGoal', GOALS.submitted, said],
       ['returnGoal', GOALS.submitted, said],
@@ -325,6 +352,7 @@ describe('В16: приложение-хозяин без человека', () =
       expectErr(await alone(uc, id, input), 'ACCESS_DENIED');
     }
     const more = [
+      ['startGoal', GOALS.next, {}],
       ['completeProject', GOALS.next, { words: 'Да' }],
       ['stopProject', GOALS.next, { reason }],
     ] as const;

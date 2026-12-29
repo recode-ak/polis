@@ -44,7 +44,7 @@
 | `correctBasis`, `correctWords` | автор записи | `POLIS_BASIS_SAME`, `PROJECT_NOTHING_CHANGED` |
 | `createProject` | организатор полиса, где дело встанет, или никто: цель | `PROJECT_ID_TAKEN` |
 | `addGoal` | организатор, руководитель внешней или никто | `PROJECT_ID_TAKEN`, даже если внешнюю уже сдали или закрыли |
-| `startGoal`, `submitGoal` | организатор или руководитель вложенной | `PROJECT_GOAL_WRONG_STATE` со `step` — `started`, `submitted` |
+| `startGoal`, `submitGoal` | организатор или руководитель вложенной; `startGoal` — или никто | `PROJECT_GOAL_WRONG_STATE` со `step` — `started`, `submitted` |
 | `acceptGoal` | кто в `acceptors` | `PROJECT_CLOSED` со `state: 'completed'` |
 | `giveOwnPolis` | организатор полиса, где стоит цель | `PROJECT_HAS_OWN_POLIS`, если `ownPolisId` в отказе — твой |
 | `changePolisKind` | организатор полиса и родителя | `POLIS_KIND_SAME`; `projectId` нового дела — в `listProjects` |

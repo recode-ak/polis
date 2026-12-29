@@ -222,7 +222,7 @@ const PROJECT: Record<keyof typeof ProjectEvents, Case> = {
     stored: { stage, words: 'Нет цен' },
     shown: { stage, words: said('Нет цен') },
   },
-  goalStarted: { stored: {} },
+  goalStarted: { stored: { happened: { day: '2026-05-10', imported: true } } },
   goalSubmitted: {
     stored: { ready: 'Макет', where: 'figma' },
     shown: { ready: said('Макет'), where: said('figma') },
