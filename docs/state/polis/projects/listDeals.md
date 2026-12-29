@@ -11,7 +11,7 @@
 ## Связи
 
 - → Работает с агрегатом: [Проект](project.md)
-- ← Вызывает UC: [Что сделано по проекту](../labor/getProjectWork.md), [Собрать итоги дня](../reports/index.md#collectDaySummaries), [Метка отчётности](../reports/getReportingMark.md), [Итоги дней](../reports/listDaySummaries.md), [Что сделал человек за дни](../reports/listPersonReports.md), [Что сделано за дни](../reports/listReports.md), [Записи итога](../reports/listSummaryEntries.md), [Пометить для отчётности](../reports/setReportingMark.md)
+- ← Вызывает UC: [Что сделано по проекту](../labor/getProjectWork.md), [Собрать итоги дня](../reports/index.md#collectDaySummaries), [Метка отчётности](../reports/getReportingMark.md), [Итоги дней](../reports/listDaySummaries.md), [Что сделал человек за дни](../reports/listPersonReports.md), [Что сделано за дни](../reports/listReports.md), [Записи итога](../reports/listSummaryEntries.md), [Недели дела](../reports/listWeeks.md), [Пометить для отчётности](../reports/setReportingMark.md)
 
 ## Свойства
 
@@ -44,3 +44,5 @@
 | `due` | string (date) | нет | Срок, день в виде ГГГГ-ММ-ДД; нет — не назван |
 | `goals` | object (поля — в Def, отпечаток d96b) | нет | Счёт прямых вложенных; нет — внутри их не заводили |
 | `closed` | true | нет | Дело закрыто, чем бы ни кончилось; нет — открыто |
+| `since` | object (поля — в Def, отпечаток 852a) | нет | Когда дело завели |
+| `until` | object (поля — в Def, отпечаток 1abb) | нет | Когда дело закрыли; нет — открыто |

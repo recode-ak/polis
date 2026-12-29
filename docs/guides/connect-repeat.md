@@ -67,12 +67,12 @@
 | `closeAppTask` | никто | не отказ: `closed: false` |
 | `syncAppTasks` | никто | не отказ: `opened: 0`, `closed: 0` |
 | [`recordAppReport`](./connect-reports.md) | никто | не отказ: `recorded: false` |
-| [`recordAppWeek`](./connect-day-summary.md#неделя) | никто | не отказ: `recorded: false` |
+| [`recordAppWeek`](./connect-week.md#прислать) | никто | не отказ: `recorded: false` |
 | `writeReport` | кто пишет | не отказ: `recorded: false` |
 | `reviseReport` | кто записал | `REPORT_NOTHING_CHANGED` |
 | `eraseReport` | кто записал | не отказ: слова уже стёрты |
 | [`setSummaryTime`](./connect-day-summary.md#час) | организатор компании | `COMPANY_DAY_TIME_SAME` |
-| [`setWeekTime`](./connect-day-summary.md#неделя) | организатор компании | `COMPANY_WEEK_TIME_SAME` |
+| [`setWeekTime`](./connect-week.md#расписание) | организатор компании | `COMPANY_WEEK_TIME_SAME` |
 | `setReportingMark` | организатор или никто | не отказ: метка та же |
 
 **Вслепую не повторяй** `returnGoal`: сначала `getProject`. Повтор вернёт и новую сдачу.

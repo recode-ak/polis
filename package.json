@@ -99,6 +99,7 @@
     "docs/guides/connect-reports.md",
     "docs/guides/connect-screens.md",
     "docs/guides/connect-tasks.md",
+    "docs/guides/connect-week.md",
     "CHANGELOG.md",
     "!**/*.test.ts",
     "!**/*.fixture.ts",
