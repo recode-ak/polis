@@ -14,7 +14,7 @@ export const DaySummaryArDef = AggregateDef.define({
   name: 'daySummary',
   label: 'Итог дня',
   description:
-    'Что сделано за день по цели или в полисе: пересказ модели, а запись одна — она сама, прислало приложение — его слова. Один на место и промежуток, собирается раз и не меняется. Помнит, какие записи в него вошли; рядом — что мешает, срок и сколько принято, их считает код. Итог ничего не принимает. Событий нет: в журнал полиса он не идёт.',
+    'Что сделано за день по цели или в полисе: пересказ модели, а запись одна — она сама, прислало приложение — его слова. Один на место и промежуток, собирается раз и не меняется. Помнит, какие записи в него вошли; рядом — что мешает, срок, сколько принято и минуты, их считает код. Итог ничего не принимает. Событий нет: в журнал полиса он не идёт.',
   state: DaySummaryState,
   events: {},
   errors: DaySummaryErrors,
@@ -44,14 +44,14 @@ export class DaySummaryAr extends Aggregate<typeof DaySummaryArDef> {
   ): Result<DaySummaryAr, never> {
     const { polisId, goalId, standing } = place;
     const { from, to, timeZone } = window;
-    const { text, people, blockers, made, alone, entered } = summary;
+    const { text, people, blockers, made, alone, entered, minutes } = summary;
     return ok(
       new DaySummaryAr({
         ...DaySummaryAr.newState(uuid, at),
         ...{ polisId, goalId, day: dayOfSummary(to, window) },
         ...{ from, to, timeZone, standing },
         words: { text, people, blockers },
-        ...{ made, alone, entered },
+        ...{ made, alone, entered, minutes },
         model: made === 'model' ? model : undefined,
       }),
     );
@@ -85,13 +85,13 @@ export class DaySummaryAr extends Aggregate<typeof DaySummaryArDef> {
   /** Для показа: помех — сколько видно и сколько осталось. */
   details() {
     const { uuid, polisId, goalId, day, from, to, timeZone } = this.view();
-    const { words, standing, made, entered } = this.view();
+    const { words, standing, minutes, made, entered } = this.view();
     const { text, people, blockers } = words;
     const shown = blockers.slice(0, goalId ? SHOWN.goal : SHOWN.above);
     const more = blockers.length - shown.length;
     return {
       ...{ summaryId: uuid, polisId, goalId, day, from, to, timeZone },
-      ...{ text, people, blockers: shown, standing, made, entered },
+      ...{ text, people, blockers: shown, standing, minutes, made, entered },
       moreBlockers: more > 0 ? more : undefined,
     };
   }
@@ -115,7 +115,7 @@ export class DaySummaryAr extends Aggregate<typeof DaySummaryArDef> {
 
   /** Для итога уровнем выше. */
   composed(): ComposedSummary {
-    const { words, made, alone, entered } = this.view();
-    return { ...words, made, alone, entered };
+    const { words, made, alone, entered, minutes } = this.view();
+    return { ...words, made, alone, entered, minutes };
   }
 }

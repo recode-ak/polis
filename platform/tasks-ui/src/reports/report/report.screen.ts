@@ -102,8 +102,8 @@ export const ReportScreenDef = ScreenDef.define({
       description: 'polis не ответил на стирание: прошло ли, неизвестно.',
     },
   },
-  // `NOT_SUMMARY` нет: строк о людях форма не шлёт. `SERVICE_REFUSED` — тоже:
-  // форма с написанным остаётся, `words/unread.ts`.
+  // `NOT_SUMMARY` и `NO_MINUTES` нет: ни строк о людях, ни минут форма не шлёт.
+  // `SERVICE_REFUSED` — тоже: форма с написанным остаётся, `words/unread.ts`.
   catches: [
     ReportErrors.NOT_FOUND,
     ReportErrors.ERASED,

@@ -13,6 +13,7 @@ export const ReportFields = {
   text: TextFields.block('Что сделано'),
   personId: F.uuid('человека, чей это труд'),
   line: TextFields.line('Что сделал этот человек'),
+  minutes: F.int('Время людей в минутах, со слов приложения'),
 };
 
 /** Строка общего отчёта: человек и его часть. */
@@ -25,6 +26,13 @@ const EDITION = {
   people: v.pipe(
     v.optional(v.array(lineOf(ReportFields.line))),
     v.description('Строки о людях, в присланном порядке; нет — без них'),
+  ),
+  /** Пределы держит вход: сменённый предел закрыл бы прежние отчёты. */
+  minutes: v.pipe(
+    v.optional(ReportFields.minutes),
+    v.description(
+      'Время людей в минутах, со слов приложения; разных людей — складывается. Нет — не назвали',
+    ),
   ),
   at: F.timestamp('этой редакции'),
 };
@@ -72,7 +80,7 @@ const ReportRow = v.strictObject({
   ),
 });
 
-/** Записал кто-то один; строки людей — у общего; слова либо есть, либо стёрты. */
+/** Записал кто-то один; строки людей — у общего, минуты — у общего от приложения; слова либо есть, либо стёрты. */
 export const ReportState = v.pipe(
   ReportRow,
   v.check(
@@ -85,6 +93,13 @@ export const ReportState = v.pipe(
       (words?.people === undefined &&
         !words?.previous?.some(({ people }) => people !== undefined)),
     'Строки о людях бывают только у общего отчёта',
+  ),
+  v.check(
+    ({ personId, app, words }) =>
+      (app !== undefined && personId === undefined) ||
+      (words?.minutes === undefined &&
+        !words?.previous?.some(({ minutes }) => minutes !== undefined)),
+    'Минуты бывают только у общего отчёта приложения',
   ),
   v.check(
     ({ words, erasedAt }) => (words === undefined) !== (erasedAt === undefined),
@@ -119,6 +134,21 @@ export const ReportInputFields = {
       'Строки о людях в общем отчёте: по одной на человека, до 500 знаков, без переносов и табуляций, порядок сохраняется; состоят ли они в полисе, не проверяется; нет — без строк',
     ),
   ),
+  minutes: v.pipe(
+    v.optional(
+      F.sensitive(
+        v.pipe(
+          ReportFields.minutes,
+          v.minValue(1, 'Нужна хотя бы минута; не знаешь — не присылай'),
+          // Ловит миллисекунды вместо минут и держит сумму числом.
+          v.maxValue(1_000_000, 'Нужно не больше 1 000 000 минут'),
+        ),
+      ),
+    ),
+    v.description(
+      'Время людей в минутах, от 1 до 1 000 000, — в общем отчёте приложения; разных людей складывается: двое по часу — 120. Это слова приложения, их никто не проверяет; нет — времени не знаешь',
+    ),
+  ),
 };
 
 /** Куда и за какой день — одинаково у приложения и у человека. */
@@ -141,9 +171,14 @@ export const AppReportInput = v.pipe(
     ...NewReportInput,
     personId: ReportState.entries.personId,
     people: ReportInputFields.people,
+    minutes: ReportInputFields.minutes,
   }),
   v.check(
     ({ personId, people }) => personId === undefined || people === undefined,
     'Одно из двух: personId — отчёт об одном человеке; people — строки общего отчёта',
+  ),
+  v.check(
+    ({ personId, minutes }) => personId === undefined || minutes === undefined,
+    'Одно из двух: personId — отчёт об одном человеке; minutes — время в общем отчёте',
   ),
 );

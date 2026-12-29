@@ -226,6 +226,29 @@ describe('listDaySummaries', () => {
     expect(entered[0]?.words?.text).toBe('Исправлено');
   });
 
+  it('О102: минуты исправили после сборки — в записи новые, в итоге прежние, и выше', async () => {
+    stand.report('урок', TODAY, DAWN + HOUR, { minutes: 90 });
+    await collect();
+    const report = stand.reportRepo.restoredOrThrow(testUuid('урок'));
+    expectOk(report.revise({ text: 'урок', minutes: 60 }, END));
+    await stand.reportRepo.save(report);
+    for (const polisId of [SITE, COMPANY]) {
+      const [summary] = (await list({ polisId })).summaries;
+      expect(summary?.minutes).toBe(90);
+    }
+    const { entered } = expectOk(await stand.entries(summaryId(SITE)));
+    expect(entered[0]?.words).toMatchObject({
+      ...{ minutes: 60, previous: [{ minutes: 90 }] },
+    });
+  });
+
+  it('минут не назвали — у итога их нет', async () => {
+    stand.report('урок', TODAY, DAWN + HOUR);
+    await collect();
+    const [site] = (await list({ polisId: SITE })).summaries;
+    expect(site?.minutes).toBeUndefined();
+  });
+
   it('под рассказом приложения записи людей не вошли; вложенный полис считает сам', async () => {
     const flow = { polisId: testUuid('flow'), name: 'Поток', kind: 'project' };
     stand.polises.push({ ...flow, parentId: SITE });

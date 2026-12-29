@@ -90,6 +90,15 @@ describe('ReportAr.ensureSame: повтор', () => {
     expectErr(res, 'REPORT_ID_TAKEN');
   });
 
+  it('О94: те же минуты — повтор; другие, без них и появившиеся — REPORT_ID_TAKEN', () => {
+    const timed = { ...summary, minutes: 90 };
+    expectOk(repeat(bySchool(timed), { ...timed }));
+    for (const said of [{ ...timed, minutes: 91 }, summary]) {
+      expectErr(repeat(bySchool(timed), said), 'REPORT_ID_TAKEN');
+    }
+    expectErr(repeat(bySchool(summary), timed), 'REPORT_ID_TAKEN');
+  });
+
   it('записал другой — человек или приложение: REPORT_ID_TAKEN', () => {
     const other = { app: 'u7-dev' };
     expectErr(bySchool().ensureSame(about, other), 'REPORT_ID_TAKEN');
@@ -144,6 +153,41 @@ describe('ReportAr.revise', () => {
       const before = report.snapshot();
       const res = report.revise({ text, people }, T1);
       expectErr(res, 'REPORT_NOTHING_CHANGED');
+      expect(report.snapshot()).toEqual(before);
+    }
+  });
+
+  it('О95: добавили минуты к тем же словам, потом не назвали — прежние редакции целы', () => {
+    const { text, people } = summary;
+    const report = bySchool(summary);
+    expectOk(report.revise({ text, people, minutes: 90 }, T1));
+    expectOk(report.revise({ text, people }, T2));
+    expect(wordsOf(report)).toStrictEqual({
+      ...{ text, people, at: T2 },
+      previous: [
+        { text, people, at: T0 },
+        { text, people, minutes: 90, at: T1 },
+      ],
+    });
+    expectOk(report.erase(T3));
+    expect(JSON.stringify(report.snapshot())).not.toContain('minutes');
+  });
+
+  it('те же слова и минуты — REPORT_NOTHING_CHANGED', () => {
+    const report = bySchool({ ...summary, minutes: 90 });
+    const { text, people } = summary;
+    const res = report.revise({ text, people, minutes: 90 }, T1);
+    expectErr(res, 'REPORT_NOTHING_CHANGED');
+  });
+
+  it('О96: минуты в отчёте о человеке и от человека — REPORT_NO_MINUTES', () => {
+    const mine = expectOk(ReportAr.create(about, VERA, T0));
+    const { personId: _, ...common } = about;
+    const general = expectOk(ReportAr.create(common, VERA, T0));
+    for (const report of [bySchool(), mine, general]) {
+      const before = report.snapshot();
+      const res = report.revise({ text: 'Макет', minutes: 90 }, T1);
+      expectErr(res, 'REPORT_NO_MINUTES');
       expect(report.snapshot()).toEqual(before);
     }
   });

@@ -92,6 +92,20 @@ describe('RecordAppReportUc', () => {
     expect(stand.stored().words?.text).toBe('Сдала макет');
   });
 
+  it('О94: минуты общего записаны; повтор с ними — recorded: false, с другими и без них — REPORT_ID_TAKEN', async () => {
+    const minutes = 90;
+    expectOk(await recordCommon({ minutes }));
+    expect(stand.stored().words).toEqual({
+      ...{ text: 'Сдала макет', minutes, at: T0 },
+    });
+    expect(expectOk(await recordCommon({ minutes }))).toEqual({
+      recorded: false,
+    });
+    expectErr(await recordCommon({ minutes: 60 }), 'REPORT_ID_TAKEN');
+    expectErr(await recordCommon(), 'REPORT_ID_TAKEN');
+    expect(stand.repo.saved).toHaveLength(1);
+  });
+
   it('стёртый повтором не вернуть — REPORT_ERASED', async () => {
     stand.seed({ goalId: GOAL, personId: ALIEN }, (it) => it.erase(T0));
     expectErr(await record(), 'REPORT_ERASED');
@@ -162,6 +176,10 @@ describe('RecordAppReportUc: вход', () => {
     ['строка в две строки', { people: [{ ...line, text: 'а\nб' }] }],
     ['строк ни одной', { people: [] }],
     ['незнакомое поле', { mood: 'ok' }],
+    ['О93: ноль минут', { minutes: 0 }],
+    ['О93: полторы минуты', { minutes: 1.5 }],
+    ['О93: минус пять минут', { minutes: -5 }],
+    ['О93: больше миллиона минут', { minutes: 1_000_001 }],
   ])('%s — INPUT_VALIDATION', async (_, part) => {
     expectErr(await recordCommon(part), 'INPUT_VALIDATION');
     stand.expectNothingWritten();
@@ -170,6 +188,18 @@ describe('RecordAppReportUc: вход', () => {
   it('и человек, и строки о людях — INPUT_VALIDATION', async () => {
     expectErr(await record({ people: [line] }), 'INPUT_VALIDATION');
   });
+
+  it('О93: и человек, и минуты — INPUT_VALIDATION', async () => {
+    expectErr(await record({ minutes: 90 }), 'INPUT_VALIDATION');
+    stand.expectNothingWritten();
+  });
+
+  it.each([1, 1_000_000])(
+    'предел включён: минут %d — можно',
+    async (minutes) => {
+      expectOk(await recordCommon({ minutes }));
+    },
+  );
 
   it('предел включён: 4000 и 500 — можно', async () => {
     const text = 'я'.repeat(4000);

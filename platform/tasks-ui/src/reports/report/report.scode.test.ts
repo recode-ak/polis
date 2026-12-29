@@ -134,7 +134,7 @@ describe('запись', () => {
     expect((await garden.open(address())).look().text).toBe(DOWN);
   });
 
-  it('слова есть у каждого отказа правки и стирания, кроме строк о людях', () => {
+  it('слова есть у каждого отказа правки и стирания, кроме строк о людях и минут', () => {
     const all: readonly AnyErrorDef[] = [
       ...ExternalReviseReportUcDef.errors,
       ...ExternalEraseReportUcDef.errors,
@@ -146,7 +146,7 @@ describe('запись', () => {
       all
         .map(({ code }) => code)
         .filter((code) => ReportView.caught(code) === undefined),
-    ).toEqual([ReportErrors.NOT_SUMMARY.code]);
+    ).toEqual([ReportErrors.NOT_SUMMARY.code, ReportErrors.NO_MINUTES.code]);
   });
 });
 

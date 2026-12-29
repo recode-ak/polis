@@ -103,7 +103,8 @@ export function recordsOf(
     return [
       {
         ...{ kind, id, polisId, goalId: isHere ? goalId : undefined, at },
-        ...{ personId, app, people: words?.people, text },
+        ...{ personId, app, text },
+        ...{ people: words?.people, minutes: words?.minutes },
         ...{ topic: work?.topic, blocker: work?.blocker },
       },
     ];

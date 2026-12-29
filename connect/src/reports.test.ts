@@ -191,6 +191,28 @@ describe.each([
     });
   });
 
+  it('О95: минуты потока — у своей редакции; в отчёте о Вере их не бывает', async () => {
+    const { school } = await open();
+    const { goalId: _, personId: __, ...common } = about;
+    const { text } = common;
+    await act(school, 'reports.recordAppReport', common);
+    const timed = { reportId: REPORT, text, minutes: 90 };
+    await act(school, 'reports.reviseReport', timed);
+    const [entry] = await read(school, { polisId: FLOW });
+    expect(entry?.words).toEqual({
+      ...{ text, minutes: 90, at },
+      previous: [{ text, at }],
+    });
+
+    const reportId = testUuid('о Вере');
+    await act(school, 'reports.recordAppReport', { ...about, reportId });
+    const refused = send(school, 'reports.reviseReport', {
+      ...timed,
+      reportId,
+    });
+    expectErr(await refused, 'REPORT_NO_MINUTES');
+  });
+
   it('О11: поручение — рядом с отчётом человека о себе; труд исполнителя', async () => {
     const { school } = await open();
     const task = { taskId: TASK, polisId: FLOW, goalId: GOAL };
@@ -440,14 +462,17 @@ describe('итог дня', () => {
     await service.collectDays();
     const text = 'Группа разобрала макеты';
     const told = { reportId: REPORT, polisId: FLOW, day: days.from, text };
-    await act(school, 'reports.recordAppReport', told);
+    await act(school, 'reports.recordAppReport', { ...told, minutes: 90 });
     service.setNow(NOON + 24 * HOUR);
     await service.collectDays();
 
     const { summaries, upTo } = await list(school, { polisId: FLOW });
     expect(upTo).toBe(NOON + 17 * HOUR);
     expect(summaries).toMatchObject([
-      { polis, day: days.from, words: { text }, made: 'app', missed: 0 },
+      {
+        ...{ polis, day: days.from, words: { text }, made: 'app', missed: 0 },
+        minutes: 90,
+      },
     ]);
     const about = { summaryId: summaries[0]?.id };
     const said = await act(school, 'reports.listSummaryEntries', about);

@@ -30,6 +30,8 @@ export type DayRecord = EntryRef &
     /** Записало приложение; без `personId` это общий отчёт — готовый итог. */
     readonly app?: string | undefined;
     readonly people?: readonly PersonLine[] | undefined;
+    /** Время людей, со слов приложения; только у общего отчёта. */
+    readonly minutes?: number | undefined;
     readonly topic?: string | undefined;
     readonly text: string;
     readonly blocker?: string | undefined;

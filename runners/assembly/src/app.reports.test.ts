@@ -135,6 +135,32 @@ describe('App: отчёты', () => {
   });
 });
 
+describe('App: дни до появления полиса', () => {
+  it('О104: отчёт за июнь к полису и к цели, заведённым в январе, принят, с минутами', async () => {
+    const goalId = testUuid('goal');
+    const goal = { projectId: goalId, polisId, name: 'Урок', result: 'Сдан' };
+    await act('projects.createProject', { ...goal, managerId: LEADER }, leader);
+    const day = '2026-06-02';
+    const said = { polisId, day, text: 'Занимались двое', minutes: 120 };
+    const reports = [
+      { reportId: testUuid('flow-june'), ...said },
+      { reportId: testUuid('goal-june'), ...said, goalId },
+    ];
+    for (const report of reports) {
+      const res = await act('reports.recordAppReport', report);
+      expect(res).toEqual({ recorded: true });
+    }
+    const asked = { polisId, from: day, to: day, timeZone: 'Asia/Oral' };
+    const { entries } = await act<{ entries: object[] }>(
+      ...(['reports.listReports', asked, new GuestCaller()] as const),
+    );
+    expect(entries).toHaveLength(2);
+    for (const entry of entries) {
+      expect(entry).toMatchObject({ day, words: { minutes: 120 } });
+    }
+  });
+});
+
 describe('App: час итога дня', () => {
   it('назвал руководитель — после перезапуска читает гость, по проекту внутри; в истории его нет', async () => {
     const guest = new GuestCaller();

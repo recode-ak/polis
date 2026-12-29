@@ -94,6 +94,12 @@ export const DaySummaryVo = v.object({
     v.description('Итог словами: текст, люди и помехи'),
   ),
   standing: DaySummaryState.entries.standing,
+  minutes: v.pipe(
+    DaySummaryState.entries.minutes,
+    v.description(
+      'Время людей в минутах, со слов приложений: сумма по их общим отчётам на миг сборки. Назвали не все — сложено названное, и сумма неполная. С часами «Труда» не складывай: те измерены. Нет — времени не назвал никто',
+    ),
+  ),
   made: v.pipe(
     v.string(),
     v.description(

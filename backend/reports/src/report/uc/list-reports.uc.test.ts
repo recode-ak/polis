@@ -96,6 +96,17 @@ describe('ListReportsUc: запись отчёта', () => {
     });
   });
 
+  it('О95: минуты — у своей редакции, и у прежней; не назвали — поля нет', async () => {
+    stand.seed({ minutes: 90 }, (report) =>
+      report.revise({ text: 'Иначе' }, T1),
+    );
+    const [entry] = await read();
+    expect(entry?.words).toEqual({
+      ...{ text: 'Иначе', at: T1 },
+      previous: [{ text: 'Сдала макет', minutes: 90, at: T0 }],
+    });
+  });
+
   it('стёртый остаётся записью: слов нет, есть когда', async () => {
     stand.seed({}, (report) => report.erase(T1));
     const [entry] = await read();
