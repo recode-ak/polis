@@ -1,6 +1,6 @@
 import { ComparedName } from '@polis/kernel';
 import type { Blocker } from './day-summary.state';
-import { type DayRecord, placeIdOf } from './summary-place';
+import { type DayRecord, type PlaceRef, placeIdOf } from './summary-place';
 import { itemsOf } from './summary-text';
 
 /**
@@ -27,14 +27,20 @@ export const openBlockers = (records: readonly DayRecord[]): Blocker[] =>
     ];
   });
 
+/** Помеха дня или недели: чем её пометили, порядку всё равно. */
+type Shown = PlaceRef &
+  Pick<Blocker, 'topic' | 'text' | 'at'> & {
+    readonly maybeCleared?: object | undefined;
+  };
+
 /**
  * Порядок показа: живые раньше «возможно, снятых»; среди тех и других — сперва
  * по одной от каждого места, потом по второй; среди равных — поздняя. Так
  * шумное дело не вытеснит остальные, а поздняя помеха вернее дожила до конца
  * дня. Слово в слово об одной теме места — один раз.
  */
-export function rankedBlockers(blockers: readonly Blocker[]): Blocker[] {
-  const once = new Map<string, Blocker>();
+export function rankedBlockers<B extends Shown>(blockers: readonly B[]): B[] {
+  const once = new Map<string, B>();
   for (const b of blockers.toSorted((a, b) => b.at - a.at)) {
     const key = JSON.stringify([placeIdOf(b), b.topic, b.text]);
     if (!once.has(key)) once.set(key, b);
@@ -46,43 +52,47 @@ export function rankedBlockers(blockers: readonly Blocker[]): Blocker[] {
   ];
 }
 
-const byTurns = (blockers: readonly Blocker[]): Blocker[] =>
+const byTurns = <B extends Shown>(blockers: readonly B[]): B[] =>
   [...Map.groupBy(blockers, placeIdOf).values()]
     .flatMap((same) => same.map((blocker, turn) => ({ blocker, turn })))
     .sort((a, b) => a.turn - b.turn || b.blocker.at - a.blocker.at)
     .map(({ blocker }) => blocker);
 
-/** О чём спросили модель: помехи «П1», «П2»… и записи «З1», «З2»… */
-type Numbered = {
-  readonly blockers: readonly Blocker[];
+/** О чём спросили модель: помехи «П1», «П2»… и доказательства под своей буквой. */
+type Numbered<B, P> = {
+  readonly blockers: readonly B[];
   /** Сколько первых помех ей показали. */
   readonly asked: number;
-  readonly proofs: readonly DayRecord[];
+  readonly proofs: readonly P[];
+};
+type Clearing<B, P> = Numbered<B, P> & {
+  readonly sign: string;
+  /** Помеха с пометкой; доказательство для неё не годится — ничего. */
+  readonly cleared: (blocker: B, by: P) => B | undefined;
 };
 
 /**
- * Помехи без повторов. Модель называет номера, решает код. Запись помеху не
- * прячет, а помечает «возможно, снята» — и лишь помеху своего дела, записанную
- * раньше. Прежнюю пометку, по теме или снизу, её запись сменяет: модель читала
- * смысл. Повторы — одна помеха: видна последняя из живых, а живых нет —
- * последняя. Неверный номер ничего не меняет.
+ * Помехи без повторов. Модель называет номера, решает код: доказательство
+ * помеху не прячет, а помечает «возможно, снята», если для неё годится.
+ * Повторы — одна помеха: видна последняя из живых, а живых нет — последняя.
+ * Неверный номер ничего не меняет.
  */
-export function judgedBlockers(
+export function withoutRepeats<B extends Shown, P>(
   drop: unknown,
-  { blockers, asked, proofs }: Numbered,
-): Blocker[] {
+  { blockers, asked, proofs, sign, cleared }: Clearing<B, P>,
+): B[] {
   const number = (said: unknown, sign: string, count: number) => {
-    const [, digits] = String(said).match(/^([ПЗ]\d+)$/u) ?? [];
-    const at = digits?.startsWith(sign) ? Number(digits.slice(1)) - 1 : -1;
+    const [, letter, digits] = String(said).match(/^(\p{L})(\d+)$/u) ?? [];
+    const at = letter === sign ? Number(digits) - 1 : -1;
     return at >= 0 && at < count ? at : undefined;
   };
   // Помеха → главная среди повторов; кольца не выйдет: сливаем группы целиком.
   const group = blockers.map((_, i) => i);
-  const closed: { readonly of: number; readonly by: DayRecord }[] = [];
+  const closed: { readonly of: number; readonly by: P }[] = [];
   for (const { blocker, by } of itemsOf(drop)) {
     const of = number(blocker, 'П', asked);
     const same = number(by, 'П', asked);
-    const proof = proofs[number(by, 'З', proofs.length) ?? -1];
+    const proof = proofs[number(by, sign, proofs.length) ?? -1];
     if (of === undefined) continue;
     if (proof) closed.push({ of, by: proof });
     if (same === undefined) continue;
@@ -91,22 +101,35 @@ export function judgedBlockers(
       if (g === from && to !== undefined) group[i] = to;
     });
   }
-  // Сняли одну из повторов — помечены и другие, для кого эта запись годится.
-  const marked = blockers.map((blocker, i): Blocker => {
-    const proof = closed.find(
-      ({ of, by }) =>
-        group[of] === group[i] &&
-        placeIdOf(by) === placeIdOf(blocker) &&
-        by.at > blocker.at,
-    )?.by;
-    if (!proof) return blocker;
-    const { kind, id } = proof;
-    return { ...blocker, maybeCleared: { kind, id } };
+  // Сняли одну из повторов — помечены и другие, для кого доказательство годится.
+  const marked = blockers.map((blocker, i): B => {
+    for (const { of, by } of closed) {
+      const found = group[of] === group[i] && cleared(blocker, by);
+      if (found) return found;
+    }
+    return blocker;
   });
-  const lateLiveFirst = (a: Blocker, b: Blocker) =>
+  const lateLiveFirst = (a: B, b: B) =>
     Number(!!a.maybeCleared) - Number(!!b.maybeCleared) || b.at - a.at;
   const groups = Map.groupBy(marked, (_, i) => group[i]).values();
   return rankedBlockers(
     [...groups].flatMap((same) => same.toSorted(lateLiveFirst).slice(0, 1)),
   );
 }
+
+/**
+ * То же за день. Запись «З1», «З2»… помечает лишь помеху своего дела,
+ * записанную раньше, и сменяет прежнюю пометку, по теме или снизу: модель
+ * читала смысл.
+ */
+export const judgedBlockers = (
+  drop: unknown,
+  about: Numbered<Blocker, DayRecord>,
+): Blocker[] =>
+  withoutRepeats(drop, {
+    ...{ ...about, sign: 'З' },
+    cleared: (blocker, by) =>
+      placeIdOf(by) === placeIdOf(blocker) && by.at > blocker.at
+        ? { ...blocker, maybeCleared: { kind: by.kind, id: by.id } }
+        : undefined,
+  });

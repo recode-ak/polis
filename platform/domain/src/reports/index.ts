@@ -49,4 +49,19 @@ export {
   WeekReportArDef,
 } from './week-report/week-report.ar';
 export type { WeekPlace } from './week-report/week-report.rules';
+export {
+  type ComposedWeek,
+  type SentWeek,
+  SummaryWeek,
+  type WeekDraft,
+} from './week-summary/summary-week';
+export type {
+  SummaryOfDay,
+  WeekBlocker,
+  WeekRecord,
+} from './week-summary/week-blockers';
+export {
+  WEEK_INSTRUCTIONS,
+  WEEK_LIMITS,
+} from './week-summary/week-instructions';
 // gen:exports
