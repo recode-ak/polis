@@ -5,3 +5,4 @@ exec(prev.read_text())
 
 sub(f'{domain}/shop/order/uc/split-goal.uc.ts', ' ProjectErrors.PLAN_BUSY,', '')
 sub(f'{backend}/order/uc/show-work.uc.ts', 'GetProjectWorkUcDef, { projectId }', 'GetProjectWorkUcDef, { projectId, nested: true }')
+sub(f'{assembly}/open-polis.test.ts', ', stages: []', '')

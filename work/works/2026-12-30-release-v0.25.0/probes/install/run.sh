@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Запуск из корня репо: bash work/works/2026-12-30-release-v0.25.0/probes/install/run.sh <новый каталог> <репо приложения с экранами> [ветка] < /dev/null
+# Запуск из корня репо: bash work/works/2026-12-30-release-v0.25.0/probes/install/run.sh <новый каталог> [репо приложения с экранами] [ветка] < /dev/null
 # Проба установки: выпуск из HEAD с тегом v0.25.0 в своей копии; чистые single и monorepo и single на наименьшей dmg-core 0.34.2, работа цели — вместе с вложенными; копия приложения с экранами.
 set -euo pipefail
-root=$PWD; here=$root/work/works/2026-12-30-release-v0.25.0/probes/install; out=$1; screens=$2
+root=$PWD; here=$root/work/works/2026-12-30-release-v0.25.0/probes/install; out=$1; screens=${2:-}
 mkdir "$out"; dmg=$root/node_modules/.bin/dmg-core
 git clone -q --no-hardlinks "$root" "$out/pkg"; cd "$out/pkg"
 git config user.name probe; git config user.email probe@example.com
@@ -28,6 +28,7 @@ for app in "single 0.34.4 single" "mono 0.34.4 monorepo" "low 0.34.2 single"; do
   code=0; bunx tsc --noEmit || code=$?; echo "$name, dmg-core $core: tsc $code"
   code=0; bun run check > check.log 2>&1 || code=$?; echo "  check $code"; copies
 done
+[ -n "$screens" ] || exit 0
 git clone -q --no-hardlinks ${3:+--branch "$3"} "$screens" "$out/screens"; cd "$out/screens"
 sed -i "s|git+ssh://git@github.com/recode-ak/polis.git#v[0-9.]*|$pkg|" $(git ls-files '*package.json')
 { bun install; bun run docs:gen; } > setup.log 2>&1
