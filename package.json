@@ -34,7 +34,7 @@
     "typescript": "^7.0.2",
     "@types/bun": "latest"
   },
-  "version": "0.25.1",
+  "version": "0.26.0",
   "type": "module",
   "workspaces": [
     "platform/*",
@@ -99,6 +99,7 @@
     "docs/guides/connect-reports.md",
     "docs/guides/connect-screens.md",
     "docs/guides/connect-tasks.md",
+    "docs/guides/connect-week.md",
     "CHANGELOG.md",
     "!**/*.test.ts",
     "!**/*.fixture.ts",

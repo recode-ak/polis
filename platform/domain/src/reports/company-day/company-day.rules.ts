@@ -18,7 +18,7 @@ const timeSentByOwner = DomainRuleDef.define({
   name: 'timeSentByOwner',
   label: 'Называет приложение-хозяин',
   description:
-    'У полиса назван хозяин — час называют только из этого приложения и командой `polis`; не назван — из любого.',
+    'У полиса назван хозяин — час итога и расписание недели называют только из этого приложения и командой `polis`; не назван — из любого.',
   error: PolisErrors.OWNER_APP_OTHER,
   check: ({ polis: { ownerApp }, app }: SummaryPolisCtx) =>
     ownerApp === undefined || isLedFrom(ownerApp, app)
@@ -38,7 +38,7 @@ const timeOfCompany = DomainRuleDef.define({
 const timeOfOpen = DomainRuleDef.define({
   name: 'timeOfOpen',
   label: 'Компания открыта',
-  description: 'У закрытой компании час не меняют.',
+  description: 'У закрытой компании час итога и расписание недели не меняют.',
   error: PolisErrors.CLOSED,
   check: ({ polis: { closed } }: SummaryPolisCtx) =>
     closed === undefined ? ok() : PolisErrors.CLOSED.err(),

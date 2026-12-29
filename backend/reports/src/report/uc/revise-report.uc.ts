@@ -10,7 +10,7 @@ import {
   UseCaseFromDef,
 } from 'dmg-core/app';
 import type { ReportsDeps } from '../../reports.module';
-import { type Amending, amending, isOwnReport } from '../report-amending';
+import { type Amending, amending, isOwnReport, keep } from '../report-amending';
 import { isAlone } from '../report-writing';
 
 type Input = ParsedInputOf<typeof ReviseReportUcDef>;
@@ -29,7 +29,7 @@ export class ReviseReportUc extends UseCaseFromDef<
     _caller: Caller<Identified>,
     trace: Trace,
   ) {
-    return amending(this.resolve.reportRepo, reportId, trace);
+    return amending(this.resolve, reportId, trace);
   }
 
   /** Без человека — приложение, что записало; человека проверяет право. */
@@ -41,12 +41,12 @@ export class ReviseReportUc extends UseCaseFromDef<
 
   protected async execute(
     { text, people, minutes }: Input,
-    { report }: Amending,
+    loaded: Amending,
     uow: UnitOfWork,
   ) {
-    const res = report.revise({ text, people, minutes }, this.now());
+    const res = loaded.report.revise({ text, people, minutes }, this.now());
     if (!res.ok) return res;
-    uow.register(report, this.resolve.reportRepo);
+    keep(uow, loaded, this.resolve);
     return ok({});
   }
 }

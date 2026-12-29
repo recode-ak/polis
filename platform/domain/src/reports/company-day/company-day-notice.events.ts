@@ -1,5 +1,6 @@
 import { EventDef, F } from 'dmg-core';
 import * as v from 'valibot';
+import { EndingWeekField } from '../week-summary/ending-week';
 
 /**
  * Весть другим приложениям: только id, слова читатель берёт сам. В «Историю»
@@ -18,6 +19,7 @@ export const CompanyDayNoticeEvents = EventDef.define('reports.companyDay', {
       day: F.day('За какой день итог, ГГГГ-ММ-ДД'),
       from: F.timestamp('начала промежутка, включительно'),
       to: F.timestamp('конца промежутка, не включая его'),
+      week: EndingWeekField,
     }),
   },
 });

@@ -31,11 +31,12 @@ open-polis хранит компании, которые живут по при�
 | «Труд», `open-polis/labor` | `getProjectWork` | `{ projectId, from?, to?, nested? }` | сводка за промежуток: сделанное по темам и что мешает, время людей и агентов, кто работал, идёт ли сейчас; с `nested: true` — вместе с работой вложенных целей на любой глубине, у каждой записи — её `projectId` |
 | | `listWork` | `{ projectId, from?, to?, topic? }` | записи работы, новые сверху |
 | | `getWork` | `{ workId }` | запись целиком: подробности и время |
-| «Отчётность», `open-polis/reports` | `listReports` | `{ goalId }` или `{ polisId }`; `from, to, timeZone` | [что сделано за дни](./connect-reports.md#прочесть): отчёты, поручения, закрытые выполненными, и работа с агентом одним списком — `entries` |
+| «Отчётность», `open-polis/reports` | `listReports` | `{ goalId }` или `{ polisId }`; `from, to, timeZone, inside?` | [что сделано за дни](./connect-reports.md#прочесть): отчёты, поручения, закрытые выполненными, и работа с агентом одним списком — `entries`; с `inside: true` — со всем, что внутри |
 | | `listPersonReports` | `{ personId, from, to, timeZone }` | [то же об одном человеке](./connect-reports.md#прочесть-по-человеку), во всех полисах |
 | | `listDaySummaries` | `{ polisId }` или `{ goalId }`; `from, to` | [итоги дней](./connect-day-summary.md): что сделано одним текстом, кем, что мешает, срок |
+| | `listWeeks` | `{ polisId }` или `{ goalId, personId? }`; `from, to, entries?` | [недели](./connect-week.md): отчёт, дни и записи вместе со всем, что внутри |
 | | `listSummaryEntries` | `{ summaryId }` | из каких записей итог и какие в него не вошли |
-| | `getSummaryTime`, `getReportingMark` | `{ polisId }`; у метки и `{ goalId }` | в котором часу итог; собирает ли его polis сам |
+| | `getSummaryTime`, `getWeekTime`, `getReportingMark` | `{ polisId }`; у метки и `{ goalId }` | в котором часу итог; какие дни в неделе; собирает ли итог polis сам |
 | «История», `open-polis/history` | `getHistory` | `{ objectId, personId?, since? }` | записи компании, проекта или задачи по порядку: что, когда, о ком, кто записал, что было раньше и какими словами |
 | «Приложения», `open-polis/apps` | `listApps` | `{}` | `apps`: какие приложения знает polis — `name` для кода, `label` для людей |
 
@@ -54,7 +55,7 @@ open-polis хранит компании, которые живут по при�
 2. Пакет — по тегу, в `dependencies` каждого своего пакета, который его импортирует: домена, сборки и раннера, если источник собирает он (профиль `single` — одна строка). `open-users` ради чтения ставить не нужно; действиям нужен `uuid` человека — [откуда он](./connect-actions.md#откуда-uuid-человека):
 
 ```json
-"open-polis": "git+ssh://git@github.com/recode-ak/polis.git#v0.25.1"
+"open-polis": "git+ssh://git@github.com/recode-ak/polis.git#v0.26.0"
 ```
 
 3. На каждый нужный модуль — файл договора с одной строкой:

@@ -7,27 +7,17 @@ import {
 } from '@polis/domain/reports';
 import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
 import { PeopleAnswer, type PeopleNames } from '@polis/kernel';
-import { type Caller, type Identified, type OutputOf, ok } from 'dmg-core';
+import { type Caller, type Identified, ok } from 'dmg-core';
 import { type ParsedInputOf, type Trace, UseCaseFromDef } from 'dmg-core/app';
+import { companyOf, type Polis } from '../../day-summary/day-places';
 import type { ReportsDeps } from '../../reports.module';
 
 type Input = ParsedInputOf<typeof GetSummaryTimeUcDef>;
-type Polis = OutputOf<typeof ListPolisesUcDef>[number];
 type Fetched = {
   readonly company: Polis;
   readonly day: CompanyDayAr;
   readonly names: PeopleNames;
 };
-
-/** Ближайшая компания вверх, считая сам полис; полиса нет — её тоже. */
-function companyOf(polises: readonly Polis[], polisId: string) {
-  const byId = new Map(polises.map((polis) => [polis.polisId, polis]));
-  let polis = byId.get(polisId);
-  while (polis && polis.kind !== 'company') {
-    polis = byId.get(polis.parentId ?? '');
-  }
-  return polis;
-}
 
 export class GetSummaryTimeUc extends UseCaseFromDef<
   typeof GetSummaryTimeUcDef,
@@ -53,7 +43,7 @@ export class GetSummaryTimeUc extends UseCaseFromDef<
   ) {
     const polises = await this.call(ListPolisesUcDef, {}, caller, trace);
     if (!polises.ok) return polises;
-    const company = companyOf(polises.value, polisId);
+    const company = companyOf(polisId, polises.value);
     if (!company) return PolisErrors.NOT_FOUND.err({ polisId });
     const { companyDayRepo } = this.resolve;
     const known = await companyDayRepo.findById(company.polisId);

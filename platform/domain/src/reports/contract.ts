@@ -18,6 +18,18 @@ export {
   SetSummaryTimeUcDef,
 } from './company-day/uc/set-summary-time.uc';
 /** Кто: транспорт. Зачем: ветвление по коду отказа. */
+export { CompanyWeekErrors } from './company-week/company-week.errors';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: показать, когда складывают отчёт за неделю и какие дни в неё войдут. */
+export {
+  ExternalGetWeekTimeUcDef,
+  GetWeekTimeUcDef,
+} from './company-week/uc/get-week-time.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: назвать день и час отчёта за неделю. */
+export {
+  ExternalSetWeekTimeUcDef,
+  SetWeekTimeUcDef,
+} from './company-week/uc/set-week-time.uc';
+/** Кто: транспорт. Зачем: ветвление по коду отказа. */
 export { DaySummaryErrors } from './day-summary/day-summary.errors';
 /** Кто: сборка приложения. Зачем: собрать итоги дня по команде. */
 export { CollectDaySummariesJobDef } from './day-summary/job/collect-day-summaries.job';
@@ -75,3 +87,13 @@ export {
 } from './reporting-mark/uc/set-reporting-mark.uc';
 /** Кто: сборка приложения; `External…` — пакет `open-polis`. Зачем: паспорт модуля. */
 export { ExternalReportsModuleDef, ReportsModuleDef } from './reports.module';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: показать недели дела и дойти от них до записей. */
+export {
+  ExternalListWeeksUcDef,
+  ListWeeksUcDef,
+} from './week-report/uc/list-weeks.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: положить готовый отчёт за неделю. */
+export {
+  ExternalRecordAppWeekUcDef,
+  RecordAppWeekUcDef,
+} from './week-report/uc/record-app-week.uc';
