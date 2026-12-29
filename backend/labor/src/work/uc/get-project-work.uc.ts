@@ -1,12 +1,16 @@
 import { GetLiveWorkUcDef } from '@polis/domain/artifacts/contract';
 import {
   GetProjectWorkUcDef,
+  goalsInside,
   type LaborModuleDef,
-  ProjectStages,
+  type Period,
   ProjectWork,
   type WorkAr,
 } from '@polis/domain/labor';
-import { GetProjectUcDef } from '@polis/domain/projects/contract';
+import {
+  GetProjectUcDef,
+  ListDealsUcDef,
+} from '@polis/domain/projects/contract';
 import { GetUsersByIdsUcDef } from '@polis/domain/user/contract';
 import { PeopleAnswer, type PeopleNames } from '@polis/kernel';
 import { type Caller, type Identified, type OutputOf, ok } from 'dmg-core';
@@ -14,12 +18,11 @@ import { type ParsedInputOf, type Trace, UseCaseFromDef } from 'dmg-core/app';
 import type { LaborDeps } from '../../labor.module';
 
 type Input = ParsedInputOf<typeof GetProjectWorkUcDef>;
-type Loaded = {
+type Found = {
   readonly summary: ReturnType<ProjectWork['summary']>;
   readonly last: WorkAr | undefined;
 };
-type Fetched = {
-  readonly stages: ProjectStages;
+type Fetched = Found & {
   readonly live: OutputOf<typeof GetLiveWorkUcDef>;
   readonly names: PeopleNames;
 };
@@ -27,7 +30,7 @@ type Fetched = {
 export class GetProjectWorkUc extends UseCaseFromDef<
   typeof GetProjectWorkUcDef,
   LaborDeps,
-  Loaded,
+  object,
   Identified,
   Fetched
 > {
@@ -35,50 +38,67 @@ export class GetProjectWorkUc extends UseCaseFromDef<
     super(GetProjectWorkUcDef, deps, module);
   }
 
-  protected async load({ projectId, ...period }: Input) {
-    const { workRepo } = this.resolve;
-    const works = await workRepo.findTouching(projectId, period);
-    const people = [...new Set(works.map(({ personId }) => personId))];
-    const elsewhere = await workRepo.findElsewhere(projectId, people, period);
-    return ok({
-      summary: new ProjectWork(works, elsewhere, period).summary(),
-      last: await workRepo.findLast(projectId),
-    });
+  /** Чьи записи нужны, говорит дерево целей: оно у «Проектов». */
+  protected async load() {
+    return ok({});
   }
 
   protected override async fetch(
-    { projectId }: Input,
-    { summary }: Loaded,
+    { projectId, nested, ...period }: Input,
+    _loaded: object,
     caller: Caller<Identified>,
     trace: Trace,
   ) {
     const asked = { projectId };
     const project = await this.call(GetProjectUcDef, asked, caller, trace);
     if (!project.ok) return project;
-    const live = await this.call(GetLiveWorkUcDef, asked, caller, trace);
+    const projectIds = [projectId];
+    if (nested) {
+      const { polisId } = project.value.polis;
+      const res = await this.call(ListDealsUcDef, { polisId }, caller, trace);
+      if (!res.ok) return res;
+      projectIds.push(...goalsInside(projectId, res.value));
+    }
+    const { summary, last } = await this.found(projectIds, period);
+    const ours = { projectIds };
+    const live = await this.call(GetLiveWorkUcDef, ours, caller, trace);
     if (!live.ok) return live;
     const userIds = [...summary.people];
     const res = await this.call(GetUsersByIdsUcDef, { userIds }, caller, trace);
     const named = PeopleAnswer.names(res);
     if (!named.ok) return named;
     return ok({
-      stages: new ProjectStages(project.value),
+      ...{ summary, last },
       live: live.value,
       names: named.value.names,
     });
   }
 
+  private async found(
+    projectIds: readonly string[],
+    period: Period,
+  ): Promise<Found> {
+    const { workRepo } = this.resolve;
+    const works = await workRepo.findTouching(projectIds, period);
+    const people = [...new Set(works.map(({ personId }) => personId))];
+    const elsewhere = await workRepo.findElsewhere(projectIds, people, period);
+    return {
+      summary: new ProjectWork(works, elsewhere, period).summary(),
+      last: await workRepo.findLast(projectIds),
+    };
+  }
+
   protected async execute(
-    _input: Input,
-    { summary, last, stages, live, names }: Loaded & Fetched,
+    { nested }: Input,
+    { summary, last, live, names }: Fetched,
   ) {
     return ok({
       ...summary,
       topics: summary.topics.map(({ works, ...topic }) => ({
         ...topic,
-        works: works.map((work) => ({
+        works: works.map(({ projectId, ...work }) => ({
           ...work,
-          stage: stages.named(work.stage),
+          ...(nested && { projectId }),
         })),
       })),
       people: summary.people.map((personId) => names.person(personId)),

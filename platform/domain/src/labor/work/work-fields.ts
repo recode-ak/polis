@@ -1,7 +1,6 @@
 import { PersonVo } from '@polis/kernel';
 import { F } from 'dmg-core';
 import * as v from 'valibot';
-import { StageVo } from './project-stages';
 import { WorkState, WorkWords } from './work.state';
 
 const { agent, cut, hiddenAt } = WorkState.entries;
@@ -22,20 +21,11 @@ export const PeriodFields = {
   ),
 };
 
-/** Стадия с именем — в ответах чтений. */
-export const workStage = v.pipe(
-  v.optional(StageVo),
-  v.description(
-    'Стадия, которую назвал агент, а не назвал — та, что шла, когда работа началась. Нет — «без стадии»: не названа, и не шла ни одна или шло несколько',
-  ),
-);
-
 /** Что о записи говорят и список, и она сама. */
 export const WorkSummaryFields = {
   workId: F.uuid('записи'),
   person: v.pipe(PersonVo, v.description('Кто работал с агентом')),
   agent,
-  stage: workStage,
   startedAt: F.timestamp('начала первого хода'),
   endedAt: F.timestamp('конца последнего хода'),
   text: v.pipe(

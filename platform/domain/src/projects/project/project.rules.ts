@@ -119,7 +119,7 @@ const goalTop = DomainRuleDef.define({
   name: 'goalTop',
   label: 'Цель верхняя',
   description:
-    'Стадии, свой полис, место в «Текущих» и другой полис — только у верхней цели; у вложенной всё это берётся у неё.',
+    'Свой полис, место в «Текущих» и другой полис — только у верхней цели; у вложенной всё это берётся у неё.',
   error: ProjectErrors.INSIDE_GOAL,
   check: ({ project: { goalId } }: Pick<TreeCtx, 'project'>) =>
     goalId === undefined ? ok() : ProjectErrors.INSIDE_GOAL.err({ goalId }),
@@ -171,24 +171,6 @@ const outerNotSubmitted = DomainRuleDef.define({
     project.isSubmitted
       ? ProjectErrors.GOAL_WRONG_STATE.err({ step: 'submitted' })
       : ok(),
-});
-
-/** Что добавляют в план цели. */
-export type PlanCtx = TreeCtx & { readonly adds: 'stage' | 'goal' };
-
-/** Развилка Нурболата: другой ответ — убрать это правило. */
-const onePlan = DomainRuleDef.define({
-  name: 'onePlan',
-  label: 'В цели либо стадии, либо вложенные',
-  description:
-    'Считают то, что в плане сейчас: убранные и разделённые стадии и остановленные цели не мешают. У проекта со своим полисом вложенные — уже прошлое.',
-  error: ProjectErrors.PLAN_BUSY,
-  check: ({ project, tree, adds }: PlanCtx) => {
-    const { uuid, stageCount: stages, ownPolisId } = project;
-    const goals = ownPolisId ? 0 : tree.planned(uuid);
-    const other = adds === 'stage' ? goals : stages;
-    return other > 0 ? ProjectErrors.PLAN_BUSY.err({ stages, goals }) : ok();
-  },
 });
 
 const neighbourHere = DomainRuleDef.define({
@@ -408,7 +390,6 @@ export const ProjectRules = RulesDef.define({
     noGoalsInside,
     outerOpen,
     outerNotSubmitted,
-    onePlan,
     neighbourHere,
     insideClosed,
     managerIsMember,

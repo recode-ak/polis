@@ -8,9 +8,16 @@ import {
 } from '../../../polis/contract';
 import { GetUsersByIdsUcDef } from '../../../user/contract';
 import { TaskDetailFields } from '../../task/task-summary';
+import { PastProgress } from '../past-stages';
 import { ProjectArDef } from '../project.ar';
 import { ProjectState } from '../project.state';
 import { ListedProjectVo } from '../project-summary';
+
+const goalsOf = <G extends v.GenericSchema>(goal: G) =>
+  v.pipe(
+    v.array(goal),
+    v.description('Открытые цели в «Текущих», давние первыми'),
+  );
 
 /** Открыто всем, и гостю, как и сами списки целей и задач. */
 const GET_CURRENT = {
@@ -24,10 +31,7 @@ const GET_CURRENT = {
   policy: allowAll,
   input: actionInput({ polisId: ProjectState.entries.polisId }),
   output: v.object({
-    goals: v.pipe(
-      v.array(ListedProjectVo),
-      v.description('Открытые цели в «Текущих», давние первыми'),
-    ),
+    goals: goalsOf(ListedProjectVo),
     tasks: v.pipe(
       v.array(v.object(TaskDetailFields)),
       v.description('Открытые задачи вне целей, давние первыми'),
@@ -39,6 +43,10 @@ const GET_CURRENT = {
 
 export const GetCurrentUcDef = UseCaseDef.define({
   ...GET_CURRENT,
+  output: v.object({
+    ...GET_CURRENT.output.entries,
+    goals: goalsOf(v.object({ ...ListedProjectVo.entries, ...PastProgress })),
+  }),
   calls: [GetPolisUcDef, GetParticipantsUcDef, GetUsersByIdsUcDef],
 });
 

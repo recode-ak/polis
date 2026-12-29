@@ -76,12 +76,16 @@ export class SessionSqliteRepo
     return this.found('WHERE unrecorded = 1');
   }
 
-  async findInFlight(projectId: string): Promise<SessionAr[]> {
-    return this.found(ofProject('in_flight = 1'), projectId);
+  async findInFlight(projectIds: readonly string[]): Promise<SessionAr[]> {
+    return this.found(ofProjects('in_flight = 1'), JSON.stringify(projectIds));
   }
 
   async findTold(projectId: string, since: Timestamp): Promise<SessionAr[]> {
-    return this.found(ofProject('told_at >= ?'), projectId, since);
+    return this.found(
+      ofProjects('told_at >= ?'),
+      JSON.stringify([projectId]),
+      since,
+    );
   }
 
   protected columns(ar: SessionAr): SqliteColumns {
@@ -115,5 +119,5 @@ export class SessionSqliteRepo
   }
 }
 
-const ofProject = (condition: string) =>
-  `WHERE uuid IN (SELECT session FROM session_project WHERE project = ? AND ${condition})`;
+const ofProjects = (condition: string) =>
+  `WHERE uuid IN (SELECT session FROM session_project WHERE project IN (SELECT value FROM json_each(?)) AND ${condition})`;

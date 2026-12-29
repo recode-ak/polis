@@ -1,10 +1,4 @@
-import {
-  type Author,
-  type Happened,
-  nextRecord,
-  reworded,
-  type Words,
-} from '@polis/kernel';
+import { type Author, nextRecord, reworded, type Words } from '@polis/kernel';
 import {
   Aggregate,
   AggregateDef,
@@ -97,8 +91,6 @@ export type AppTask = {
 export type OpenAppTask = AppTask & {
   readonly uuid: string;
   readonly since?: Timestamp;
-  /** Временно, 270: день начала перенесённой; вестей о ней нет. */
-  readonly happened?: Happened;
 };
 
 /** Та же задача, названная снова; `wasGoal` — где лежит сейчас, с именем. */
@@ -230,7 +222,6 @@ const closeAs = (
   more: {
     readonly reason?: string;
     readonly projectId?: string;
-    readonly happened?: Happened;
     readonly words?: Words;
   } = {},
 ): Result<ReturnType<typeof nextRecord>, ClosedError> => {
@@ -299,13 +290,11 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
     name: string,
     at: Timestamp,
   ): Result<TaskAr, never> {
-    const { goal, personIds: named, quiet, happened, ...content } = said;
-    const past = happened && { happened };
+    const { goal, personIds: named, quiet, ...content } = said;
     const personIds = [...new Set(named)];
     const times = { since, expiresAt };
     const state: TaskState = {
       ...TaskAr.newState(uuid, at),
-      ...past,
       ...content,
       ...(goal && { goalId: goal.projectId }),
       app: { name, kind, key, refs, ...times },
@@ -316,12 +305,11 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
     const opened = {
       ...nextRecord(state, { app: name }, at),
       ...{ taskKind: kind, key, refs, goal, ...content, ...times, personIds },
-      ...past,
     };
     return ok(
       new TaskAr(state, [
         TaskEvents.appOpened.make(opened),
-        ...(quiet || past ? [] : openedTo(personIds, state, name)),
+        ...(quiet ? [] : openedTo(personIds, state, name)),
       ]),
     );
   }
@@ -687,19 +675,12 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
   }
 
   /** Приложение закрывает свою задачу. */
-  close(
-    outcome: Outcome,
-    at: Timestamp,
-    /** Временно, 270: день конца перенесённой; вести о ней нет. */
-    happened?: Happened,
-  ): Result<void, ClosedError> {
-    const past = happened && { happened };
+  close(outcome: Outcome, at: Timestamp): Result<void, ClosedError> {
     return this.change(at, (draft, emit) => {
       const { name } = appOf(draft);
-      const said = closeAs(draft, outcome, { app: name }, at, past);
+      const said = closeAs(draft, outcome, { app: name }, at);
       if (!said.ok) return said;
-      emit(TaskEvents.appClosed.make({ ...said.value, outcome, ...past }));
-      if (past) return ok();
+      emit(TaskEvents.appClosed.make({ ...said.value, outcome }));
       for (const notice of settledOf(draft, name)) emit(notice);
       return ok();
     });

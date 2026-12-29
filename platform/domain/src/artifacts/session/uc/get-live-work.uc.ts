@@ -14,12 +14,17 @@ export const GetLiveWorkUcDef = UseCaseDef.define({
   name: 'getLiveWork',
   label: 'Что идёт и ждёт',
   description:
-    'Работа проекта, которой в «Труде» ещё нет: идёт ли она сейчас, когда двигалась и сколько сессий ждёт. Чей незаконченный ход, ещё неизвестно: он показан у проекта предыдущего хода, а первый — у проекта, в чьём каталоге сессию запустили.',
+    'Работа названных проектов, которой в «Труде» ещё нет: идёт ли она сейчас, когда двигалась и сколько сессий ждёт. Чей незаконченный ход, ещё неизвестно: он показан у проекта предыдущего хода, а первый — у проекта, в чьём каталоге сессию запустили.',
   type: 'query',
   aggregate: SessionArDef,
   callers: ['system'],
   policy: allowAll,
-  input: actionInput({ projectId: WorkFields.projectId }),
+  input: actionInput({
+    projectIds: v.pipe(
+      v.array(WorkFields.projectId),
+      v.description('О каких проектах спрашивают; ответ один на всех'),
+    ),
+  }),
   output: v.object({
     running: F.boolean(
       'Идёт ли работа сейчас: последнее движение не старше 15 минут',

@@ -2,15 +2,15 @@ import { actionInput } from '@polis/kernel';
 import { allowAll, F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { ProjectArDef } from '../project.ar';
-import { ProjectFields, ProjectState, StageFields } from '../project.state';
+import { ProjectFields, ProjectState } from '../project.state';
 import { GoalCountVo } from '../project-summary';
 
-/** Для «Отчётности»: чьё дело сейчас, что оно обещало, как зовут его стадии, сколько их и вложенных целей принято и закрыто ли оно. */
+/** Для «Отчётности» и «Труда»: чьё дело сейчас, что оно обещало, сколько вложенных целей принято и закрыто ли оно. */
 export const ListDealsUcDef = UseCaseDef.define({
   name: 'listDeals',
   label: 'Дела под управлением',
   description:
-    'Дела с их нынешним именем, обещанным результатом, управляющим полисом и именами стадий, ушедших из плана тоже. Полиса, polisId, — все, которыми управляет он: открытые, закрытые и закрытые сменой его вида; проекты со своим полисом, стоящие в нём, — не его. Незнакомых дел и полиса в ответе просто нет.',
+    'Дела с их нынешним именем, обещанным результатом и управляющим полисом. Полиса, polisId, — все, которыми управляет он: открытые, закрытые и закрытые сменой его вида; проекты со своим полисом, стоящие в нём, — не его. Незнакомых дел и полиса в ответе просто нет.',
   type: 'query',
   aggregate: ProjectArDef,
   callers: ['system'],
@@ -58,10 +58,6 @@ export const ListDealsUcDef = UseCaseDef.define({
         v.optional(F.uuid('внешней цели')),
         v.description('Цель, внутри которой прямо стоит эта; нет — верхняя'),
       ),
-      stages: v.pipe(
-        v.array(v.object({ stage: StageFields.stage, name: StageFields.name })),
-        v.description('Стадии плана по порядку, затем ушедшие из него'),
-      ),
       ownPolisId: v.pipe(
         v.optional(F.uuid('своего полиса')),
         v.description(
@@ -69,15 +65,6 @@ export const ListDealsUcDef = UseCaseDef.define({
         ),
       ),
       due: ProjectFields.due,
-      stageCount: v.pipe(
-        v.optional(
-          v.object({
-            accepted: F.int('Принятых стадий'),
-            total: F.int('Стадий в плане; ушедшие из него не входят'),
-          }),
-        ),
-        v.description('Сколько стадий принято; нет — стадий в плане нет'),
-      ),
       goals: v.pipe(
         v.optional(GoalCountVo),
         v.description('Счёт прямых вложенных; нет — внутри их не заводили'),

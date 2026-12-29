@@ -25,16 +25,13 @@ export function examplesOf(
   const plans = projects.map(({ work: _, ...plan }) => plan);
   const made = new ProjectExamples(plans, companies, now);
   const { works } = new WorkExamples(
-    projects.map(({ projectId, polisId, name, stages, work = [] }) => {
+    projects.map(({ projectId, polisId, name, work = [] }) => {
       // Компания есть: проект без неё не прошёл бы строкой выше.
       const members = companies
         .filter((company) => company.polisId === polisId)
         .flatMap(({ leader, members = [] }) => [leader, ...members])
         .map(({ personId }) => personId);
-      const started = (stages ?? []).map(
-        ({ state }) => state !== undefined && state !== 'next',
-      );
-      return { projectId, name, people: members, stages: started, work };
+      return { projectId, name, people: members, work };
     }),
   );
   // Записи примера — события, как если бы их оставили действия.

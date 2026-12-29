@@ -16,7 +16,7 @@ const LIST_AWAITING_GOALS = {
   name: 'listAwaitingGoals',
   label: 'Вложенные цели, что ждут людей',
   description:
-    'Открытые вложенные цели полиса на любой глубине, по которым нужен чей-то ход: сданные — ждут приёмки, step: submitted, и возвращённые, ещё не сданные снова, — step: started с returned. В порядке заведения; строка та же, что в listNestedGoals: кто вправе принять — acceptors, где стоит — within. Закрытых нет: остановили после сдачи — решать уже нечего. Стадии — не здесь, а в getProject.',
+    'Открытые вложенные цели полиса на любой глубине, по которым нужен чей-то ход: сданные — ждут приёмки, step: submitted, и возвращённые, ещё не сданные снова, — step: started с returned. В порядке заведения; строка та же, что в listNestedGoals: кто вправе принять — acceptors, где стоит — within. Закрытых нет: остановили после сдачи — решать уже нечего.',
   type: 'query',
   aggregate: ProjectArDef,
   callers: ['guest', 'user', 'system'],

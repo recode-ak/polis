@@ -1,4 +1,4 @@
-import { actionInput, HappenedField, PersonVo, wordsVo } from '@polis/kernel';
+import { actionInput, HappenedField } from '@polis/kernel';
 import { allowAll, F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import {
@@ -8,70 +8,18 @@ import {
 } from '../../../polis/contract';
 import { GetUsersByIdsUcDef } from '../../../user/contract';
 import { NestedGoalVo } from '../nested-goal';
+import { PastStages } from '../past-stages';
 import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
-import {
-  ProjectFields,
-  ProjectState,
-  StageFields,
-  StagePromise,
-  StageState,
-} from '../project.state';
-import { AcceptanceVo, ReturnVo, SubmissionVo } from '../project-said';
+import { ProjectFields, ProjectState } from '../project.state';
 import { ProjectSummaryFields } from '../project-summary';
-
-const StartVo = v.object({
-  by: v.pipe(PersonVo, v.description('Кто начал')),
-  at: F.timestamp('начала'),
-});
-
-/** Кто начал и что вернули: и у той, что в плане, и у ушедшей. */
-const path = {
-  started: v.pipe(
-    v.optional(StartVo),
-    v.description(
-      'Кто и когда начал стадию; нет — не начинали. Возврат этого дня не меняет',
-    ),
-  ),
-  returned: v.pipe(
-    v.optional(ReturnVo),
-    v.description(
-      'Последний возврат: кто, когда и что доделать; times — сколько раз возвращали. Остаётся и после новой сдачи и приёмки; нет — не возвращали',
-    ),
-  ),
-};
-
-const StageVo = v.object({
-  ...StagePromise,
-  ...path,
-  state: StageState,
-  submission: v.pipe(
-    v.optional(SubmissionVo),
-    v.description(
-      'Кто сдал, когда и что; нет — не сдана или возвращена: прежняя сдача — в истории',
-    ),
-  ),
-  acceptance: v.pipe(
-    v.optional(AcceptanceVo),
-    v.description('Кто принял, когда и с какими словами; нет — не принята'),
-  ),
-});
-
-const DroppedVo = v.object({
-  ...StagePromise,
-  ...path,
-  state: F.picklist(['removed', 'split'], 'Убрана или разделена на части'),
-  by: v.pipe(PersonVo, v.description('Кто убрал или разделил')),
-  at: F.timestamp('ухода из плана'),
-  reason: wordsVo(StageFields.reason, 'Причина'),
-});
 
 /** Открыто всем, и гостю: ход проектов не скрывается. */
 const GET_PROJECT = {
   name: 'getProject',
   label: 'Проект',
   description:
-    'Проект сейчас: результат, кто ведёт, заказчик, срок, открыт или чем закончен, стадии по порядку и сколько из них принято; рядом — сколько стадий добавили после начала, убрали и разделили и сколько раз переносили сроки стадий и самого проекта. Сдана и принята — разное: принимает `acceptor`, а нет его — организатор полиса, который управляет делом: у проекта со своим полисом это `ownPolisId`, у цели — `polis`. Цель, стоящая внутри другой, — с `nested`: её ход, сдача и кто вправе принять — там. Процента готовности нет. Прошёл ли срок, решает клиент: день у каждого свой.',
+    'Проект сейчас: результат, кто ведёт, заказчик, срок, открыт или чем закончен и сколько раз переносили срок; рядом — счёт целей, стоящих прямо внутри, goals: сами они — в listNestedGoals. Выполненным его закрывает `acceptor`, а нет его — организатор полиса, который управляет делом: у проекта со своим полисом это `ownPolisId`, у цели — `polis`. Цель, стоящая внутри другой, — с `nested`: её ход, сдача и кто вправе принять — там. Процента готовности нет. Прошёл ли срок, решает клиент: день у каждого свой.',
   type: 'query',
   aggregate: ProjectArDef,
   callers: ['guest', 'user', 'system'],
@@ -101,16 +49,6 @@ const GET_PROJECT = {
     ),
     since: F.timestamp('заведения проекта'),
     happened: HappenedField,
-    stages: v.pipe(
-      v.array(StageVo),
-      v.description('Стадии в том порядке, в котором их делают'),
-    ),
-    dropped: v.pipe(
-      v.array(DroppedVo),
-      v.description(
-        'Убранные и разделённые стадии в том порядке, в котором они ушли из плана',
-      ),
-    ),
     nested: v.pipe(
       v.optional(NestedGoalVo),
       v.description(
@@ -124,6 +62,7 @@ const GET_PROJECT = {
 
 export const GetProjectUcDef = UseCaseDef.define({
   ...GET_PROJECT,
+  output: v.object({ ...GET_PROJECT.output.entries, ...PastStages }),
   calls: [GetPolisUcDef, GetParticipantsUcDef, GetUsersByIdsUcDef],
 });
 

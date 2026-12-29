@@ -39,9 +39,6 @@ const goal = (label: string) =>
 const newCheck = (label: string) =>
   v.pipe(v.optional(v.nullable(StageFields.check)), v.description(label));
 
-/** Запись о стадии: о какой. */
-const AboutStageFields = { ...RecordFields, stage: StageFields.stage };
-
 /**
  * Каждая запись истории — событие с её содержанием; имя — вид записи. Слова в
  * нём первые: их исправление — своё событие.
@@ -50,7 +47,7 @@ export const ProjectEvents = EventDef.define('projects.project', {
   created: {
     label: 'Проект заведён',
     description:
-      'Организатор полиса завёл в нём проект и назвал, кто его ведёт; у проекта со своим полисом это руководитель полиса в день заведения. Стадий в нём ещё нет.',
+      'Организатор полиса завёл в нём проект и назвал, кто его ведёт; у проекта со своим полисом это руководитель полиса в день заведения.',
     payload: v.object({
       ...RecordFields,
       name: ProjectFields.name,
@@ -157,7 +154,7 @@ export const ProjectEvents = EventDef.define('projects.project', {
   ownPolisGiven: {
     label: 'Цель стала проектом',
     description:
-      'У дела появился свой полис: дальше управляют им организаторы этого полиса, а ведёт его руководитель. Стадии, приёмки, сроки и история — те же. Свой полис у дела насовсем, второй такой записи не будет.',
+      'У дела появился свой полис: дальше управляют им организаторы этого полиса, а ведёт его руководитель. Вложенные цели, сроки и история — те же. Свой полис у дела насовсем, второй такой записи не будет.',
     payload: v.object({
       ...RecordFields,
       ownPolis: v.pipe(
@@ -199,7 +196,7 @@ export const ProjectEvents = EventDef.define('projects.project', {
   acceptorAssigned: {
     label: 'Назван, сменён или снят принимающий',
     description:
-      'Принимать, возвращать и закрывать выполненным теперь будет названный; сняли — снова любой организатор управляющего полиса.',
+      'Принимать, возвращать и закрывать выполненным теперь будет названный; сняли — снова любой организатор управляющего полиса, а у вложенной — принимающий внешней, не назван и там — её руководитель.',
     payload: v.object({
       ...RecordFields,
       acceptorId: v.pipe(
@@ -213,105 +210,6 @@ export const ProjectEvents = EventDef.define('projects.project', {
           v.description('Кто принимал раньше; null — не был назван'),
         ),
       }),
-    }),
-  },
-  stageAdded: {
-    label: 'Стадия добавлена',
-    description:
-      'В плане новая стадия. Часть разделённой называет, из какой она выделена.',
-    payload: v.object({
-      ...AboutStageFields,
-      name: StageFields.name,
-      result: StageFields.result,
-      check: StageFields.check,
-      due: StageFields.due,
-      before: StageFields.before,
-      splitFrom: StageFields.splitFrom,
-    }),
-  },
-  stageChanged: {
-    label: 'Стадия изменена',
-    description:
-      'У стадии новое имя, обещанное или способ проверки; названо только то, что изменилось.',
-    payload: v.object({
-      ...AboutStageFields,
-      name: StageFields.newName,
-      result: StageFields.newResult,
-      check: StageFields.newCheck,
-      reason: StageFields.changeReason,
-      was: was({
-        name: v.pipe(
-          StageFields.newName,
-          v.description('Прежнее имя; нет — имя не меняли'),
-        ),
-        result: v.pipe(
-          StageFields.newResult,
-          v.description('Что обещали раньше; нет — не меняли'),
-        ),
-        check: v.pipe(
-          StageFields.newCheck,
-          v.description('Как хотели проверить раньше; нет — не меняли'),
-        ),
-      }),
-    }),
-  },
-  stageDueMoved: {
-    label: 'Срок стадии изменён',
-    description: 'Срок стадии назвали, перенесли или сняли.',
-    payload: v.object({
-      ...AboutStageFields,
-      due: StageFields.newDue,
-      reason: StageFields.dueReason,
-      was: was({
-        due: v.pipe(
-          StageFields.newDue,
-          v.description('Прежний срок; null — не был назван'),
-        ),
-      }),
-    }),
-  },
-  stageSplit: {
-    label: 'Стадия разделена',
-    description:
-      'Стадия ушла из плана; её части — следом, событиями о новых стадиях.',
-    payload: v.object({ ...AboutStageFields, reason: StageFields.reason }),
-  },
-  stageRemoved: {
-    label: 'Стадия убрана',
-    description: 'Стадия ушла из плана; номер её другой не достаётся.',
-    payload: v.object({ ...AboutStageFields, reason: StageFields.reason }),
-  },
-  stageStarted: {
-    label: 'Стадия начата',
-    description: 'Стадию взяли в работу; идти могут несколько сразу.',
-    payload: v.object(AboutStageFields),
-  },
-  stageSubmitted: {
-    label: 'Стадия сдана',
-    description: 'Стадия готова, по мнению сдавшего, и ждёт приёмки.',
-    payload: v.object({
-      ...AboutStageFields,
-      ready: StageFields.ready,
-      where: StageFields.where,
-    }),
-  },
-  stageAccepted: {
-    label: 'Стадия принята',
-    description:
-      'Сданную стадию принял названный принимающий, а не назван — организатор управляющего полиса. Приёмка не откатывается: второй раз о той же стадии события не будет.',
-    payload: v.object({
-      ...AboutStageFields,
-      words: StageFields.words,
-      ...DecisionFields,
-    }),
-  },
-  stageReturned: {
-    label: 'Стадия возвращена',
-    description: 'Сдача не годится: стадия снова идёт.',
-    payload: v.object({
-      ...AboutStageFields,
-      words: StageFields.remark,
-      ...DecisionFields,
     }),
   },
   goalStarted: {
@@ -340,7 +238,7 @@ export const ProjectEvents = EventDef.define('projects.project', {
   completed: {
     label: 'Проект выполнен',
     description:
-      'Проект закрыл названный принимающий, а не назван — организатор управляющего полиса: приняты все стадии плана, а если их нет — названо, что приняли. Закрытый не открывается.',
+      'Проект закрыл названный принимающий, а не назван — организатор управляющего полиса; без слов, что приняли, — только когда внутри что-то уже принято или сделано. Закрытый не открывается.',
     payload: v.object({
       ...RecordFields,
       words: v.pipe(

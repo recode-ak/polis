@@ -22,7 +22,6 @@ const Example = v.strictObject(
     topic: TextFields.line('Тема'),
     phrase: TextFields.line('Что изменилось'),
     blocker: v.optional(TextFields.line('Что мешает')),
-    stage: v.optional(F.int('Номер стадии')),
   },
   EXTRA,
 );
@@ -41,8 +40,6 @@ export type WorkExample = {
   readonly topic: string;
   readonly phrase: string;
   readonly blocker?: string;
-  /** Номер стадии проекта; нет — «без стадии». */
-  readonly stage?: number;
 };
 
 /** Проект с записями — то, что записям нужно о нём знать. */
@@ -51,8 +48,6 @@ export type ProjectWorkExamples = {
   readonly name: string;
   /** Кто мог работать: руководитель и члены компании. */
   readonly people: readonly string[];
-  /** Стадии плана по порядку: начинали ли её. */
-  readonly stages: readonly boolean[];
   readonly work: readonly WorkExample[];
 };
 
@@ -87,22 +82,15 @@ export class WorkExamples {
 
   private static check(
     example: Example,
-    { name, people, stages }: ProjectWorkExamples,
+    { name, people }: ProjectWorkExamples,
     works: readonly WorkAr[],
   ): void {
-    const { workId, person, stage } = example;
+    const { workId, person } = example;
     if (works.some((work) => work.uuid === workId)) {
       throw badExample(name, 'workId — уже у другой записи');
     }
     if (!people.includes(person)) {
       throw badExample(name, 'person — не член компании');
-    }
-    if (stage !== undefined) {
-      const started = stages[stage - 1];
-      if (started === undefined) {
-        throw badExample(name, 'stage — такой стадии в плане нет');
-      }
-      if (!started) throw badExample(name, 'stage — эту стадию не начинали');
     }
     WorkExamples.checkWords(example, name);
   }
@@ -128,7 +116,7 @@ export class WorkExamples {
    * Когда разобрано и записано — в момент конца работы.
    */
   private static record(example: Example, projectId: string): WorkAr {
-    const { workId, person, at, minutes, stage, ...text } = example;
+    const { workId, person, at, minutes, ...text } = example;
     const endedAt = at + minutes * MINUTE;
     const created = WorkAr.create(
       {
@@ -142,7 +130,6 @@ export class WorkExamples {
         model: 'пример',
         text,
         cut: [],
-        stage,
       },
       endedAt,
     );

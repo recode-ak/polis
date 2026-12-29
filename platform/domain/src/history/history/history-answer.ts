@@ -1,7 +1,11 @@
 import { PersonVo, wordsVo } from '@polis/kernel';
 import * as v from 'valibot';
 import { PolisEvents } from '../../polis/contract';
-import { ProjectEvents, TaskEvents } from '../../projects/contract';
+import {
+  PastStagesEvents,
+  ProjectEvents,
+  TaskEvents,
+} from '../../projects/contract';
 import { kindVo, type RecordedEvent } from './history.state';
 
 const person = (label: string) => v.pipe(PersonVo, v.description(label));
@@ -124,7 +128,7 @@ const changeReason = ifSaid(reason, 'Причина; нет — причину �
 /** Что было до правки или передачи; о принимающем — человек, а не uuid. */
 const { acceptorId: _, ...changedWas } =
   ProjectEvents.changed.payload.entries.was.entries;
-const { ready, where } = ProjectEvents.stageSubmitted.payload.entries;
+const { ready, where } = PastStagesEvents.stageSubmitted.payload.entries;
 
 /** Записи проекта. */
 const ProjectRecordVo = v.variant('kind', [
@@ -173,27 +177,29 @@ const ProjectRecordVo = v.variant('kind', [
       ),
     }),
   }),
-  record('stageAdded', ProjectEvents.stageAdded, {}),
-  record('stageChanged', ProjectEvents.stageChanged, { reason: changeReason }),
-  record('stageDueMoved', ProjectEvents.stageDueMoved, {
+  record('stageAdded', PastStagesEvents.stageAdded, {}),
+  record('stageChanged', PastStagesEvents.stageChanged, {
     reason: changeReason,
   }),
-  record('stageSplit', ProjectEvents.stageSplit, { reason }),
-  record('stageRemoved', ProjectEvents.stageRemoved, { reason }),
-  record('stageStarted', ProjectEvents.stageStarted, {}),
-  record('stageSubmitted', ProjectEvents.stageSubmitted, {
+  record('stageDueMoved', PastStagesEvents.stageDueMoved, {
+    reason: changeReason,
+  }),
+  record('stageSplit', PastStagesEvents.stageSplit, { reason }),
+  record('stageRemoved', PastStagesEvents.stageRemoved, { reason }),
+  record('stageStarted', PastStagesEvents.stageStarted, {}),
+  record('stageSubmitted', PastStagesEvents.stageSubmitted, {
     ready: wordsVo(ready, 'Что готово'),
     where: wordsVo(where, 'Где посмотреть'),
   }),
-  record('stageAccepted', ProjectEvents.stageAccepted, {
+  record('stageAccepted', PastStagesEvents.stageAccepted, {
     words: wordsVo(
-      ProjectEvents.stageAccepted.payload.entries.words,
+      PastStagesEvents.stageAccepted.payload.entries.words,
       'Слова приёмки',
     ),
   }),
-  record('stageReturned', ProjectEvents.stageReturned, {
+  record('stageReturned', PastStagesEvents.stageReturned, {
     words: wordsVo(
-      ProjectEvents.stageReturned.payload.entries.words,
+      PastStagesEvents.stageReturned.payload.entries.words,
       'Что доделать',
     ),
   }),

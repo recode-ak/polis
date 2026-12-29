@@ -1,7 +1,6 @@
 import {
   type LaborModuleDef,
   ListWorkUcDef,
-  ProjectStages,
   type WorkAr,
 } from '@polis/domain/labor';
 import { GetProjectUcDef } from '@polis/domain/projects/contract';
@@ -13,10 +12,7 @@ import type { LaborDeps } from '../../labor.module';
 
 type Input = ParsedInputOf<typeof ListWorkUcDef>;
 type Loaded = { readonly works: readonly ReturnType<WorkAr['summary']>[] };
-type Fetched = {
-  readonly names: PeopleNames;
-  readonly stages: ProjectStages;
-};
+type Fetched = { readonly names: PeopleNames };
 
 export class ListWorkUc extends UseCaseFromDef<
   typeof ListWorkUcDef,
@@ -37,7 +33,7 @@ export class ListWorkUc extends UseCaseFromDef<
     return ok({ works: works.map((work) => work.summary()) });
   }
 
-  /** Проект — ради имён стадий и отказа: опечатка в номере — не «пусто». */
+  /** Проект — ради отказа: опечатка в номере — не «пусто». */
   protected override async fetch(
     { projectId }: Input,
     { works }: Loaded,
@@ -51,20 +47,13 @@ export class ListWorkUc extends UseCaseFromDef<
     const res = await this.call(GetUsersByIdsUcDef, { userIds }, caller, trace);
     const named = PeopleAnswer.names(res);
     if (!named.ok) return named;
-    return ok({
-      names: named.value.names,
-      stages: new ProjectStages(project.value),
-    });
+    return ok({ names: named.value.names });
   }
 
-  protected async execute(
-    _input: Input,
-    { works, names, stages }: Loaded & Fetched,
-  ) {
+  protected async execute(_input: Input, { works, names }: Loaded & Fetched) {
     return ok(
-      works.map(({ personId, stage, ...work }) => ({
+      works.map(({ personId, ...work }) => ({
         ...work,
-        stage: stages.named(stage),
         person: names.person(personId),
       })),
     );

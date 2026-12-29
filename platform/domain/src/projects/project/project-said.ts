@@ -8,7 +8,7 @@ import {
   StageFields,
 } from './project.state';
 
-/* Сдача, приёмка и возврат в ответах: у стадии и у вложенной цели — одни. */
+/* Сдача, приёмка и возврат вложенной цели в ответах. */
 
 export const SubmissionVo = v.object({
   by: v.pipe(PersonVo, v.description('Кто сдал')),

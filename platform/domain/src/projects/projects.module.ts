@@ -6,15 +6,7 @@ import {
   AcceptGoalUcDef,
   ExternalAcceptGoalUcDef,
 } from './project/uc/accept-goal.uc';
-import {
-  AcceptStageUcDef,
-  ExternalAcceptStageUcDef,
-} from './project/uc/accept-stage.uc';
 import { AddGoalUcDef, ExternalAddGoalUcDef } from './project/uc/add-goal.uc';
-import {
-  AddStageUcDef,
-  ExternalAddStageUcDef,
-} from './project/uc/add-stage.uc';
 import {
   AssignAcceptorUcDef,
   ExternalAssignAcceptorUcDef,
@@ -35,10 +27,6 @@ import {
   ChangeProjectUcDef,
   ExternalChangeProjectUcDef,
 } from './project/uc/change-project.uc';
-import {
-  ChangeStageUcDef,
-  ExternalChangeStageUcDef,
-} from './project/uc/change-stage.uc';
 import {
   CompleteProjectUcDef,
   ExternalCompleteProjectUcDef,
@@ -61,10 +49,6 @@ import {
   GiveOwnPolisUcDef,
 } from './project/uc/give-own-polis.uc';
 import {
-  ExternalImportGoalUcDef,
-  ImportGoalUcDef,
-} from './project/uc/import-goal.uc';
-import {
   ExternalListAwaitingGoalsUcDef,
   ListAwaitingGoalsUcDef,
 } from './project/uc/list-awaiting-goals.uc';
@@ -83,33 +67,13 @@ import {
   MoveProjectUcDef,
 } from './project/uc/move-project.uc';
 import {
-  ExternalMoveStageDueUcDef,
-  MoveStageDueUcDef,
-} from './project/uc/move-stage-due.uc';
-import {
-  ExternalRemoveStageUcDef,
-  RemoveStageUcDef,
-} from './project/uc/remove-stage.uc';
-import {
   ExternalReturnGoalUcDef,
   ReturnGoalUcDef,
 } from './project/uc/return-goal.uc';
 import {
-  ExternalReturnStageUcDef,
-  ReturnStageUcDef,
-} from './project/uc/return-stage.uc';
-import {
-  ExternalSplitStageUcDef,
-  SplitStageUcDef,
-} from './project/uc/split-stage.uc';
-import {
   ExternalStartGoalUcDef,
   StartGoalUcDef,
 } from './project/uc/start-goal.uc';
-import {
-  ExternalStartStageUcDef,
-  StartStageUcDef,
-} from './project/uc/start-stage.uc';
 import {
   ExternalStopProjectUcDef,
   StopProjectUcDef,
@@ -118,10 +82,6 @@ import {
   ExternalSubmitGoalUcDef,
   SubmitGoalUcDef,
 } from './project/uc/submit-goal.uc';
-import {
-  ExternalSubmitStageUcDef,
-  SubmitStageUcDef,
-} from './project/uc/submit-stage.uc';
 import { TransferProjectUcDef } from './project/uc/transfer-project.uc';
 import { TaskArDef } from './task/task.ar';
 import {
@@ -198,7 +158,7 @@ export const ProjectsModuleDef = ModuleDef.define({
   name: 'projects',
   label: 'Проекты',
   description:
-    'Проекты компании, их стадии и приёмка; цели и задачи людям в «Текущих» полиса, задачи — и в целях. Каждая перемена остаётся событием, которое нельзя подчистить: прочесть их — в «Истории». Кто организатор и кто член компании, спрашивает у «Полиса»; состава людей не хранит.',
+    'Проекты компании, вложенные цели и их приёмка; цели и задачи людям в «Текущих» полиса, задачи — и в целях. Каждая перемена остаётся событием, которое нельзя подчистить: прочесть их — в «Истории». Кто организатор и кто член компании, спрашивает у «Полиса»; состава людей не хранит.',
   dependsOn: [
     UserModuleDef,
     PolisModuleDef,
@@ -220,15 +180,6 @@ export const ProjectsModuleDef = ModuleDef.define({
     CompleteProjectUcDef,
     StopProjectUcDef,
     CancelProjectUcDef,
-    AddStageUcDef,
-    StartStageUcDef,
-    SubmitStageUcDef,
-    AcceptStageUcDef,
-    ReturnStageUcDef,
-    ChangeStageUcDef,
-    MoveStageDueUcDef,
-    SplitStageUcDef,
-    RemoveStageUcDef,
     CorrectWordsUcDef,
     ListProjectsUcDef,
     GetProjectUcDef,
@@ -256,7 +207,6 @@ export const ProjectsModuleDef = ModuleDef.define({
     MoveProjectUcDef,
     GetCurrentUcDef,
     TurnIntoGoalUcDef,
-    ImportGoalUcDef,
     AddGoalUcDef,
     StartGoalUcDef,
     SubmitGoalUcDef,
@@ -282,7 +232,7 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
   name: ProjectsModuleDef.name,
   label: 'Проекты (open-polis)',
   description:
-    'Проекты компании, их стадии и приёмка: прочитать и изменить от имени человека, право проверяет open-polis. Дело с `ownPolisId` — проект: им управляют организаторы его полиса. Без него — цель: ею управляют организаторы полиса, где она стоит, свою правит и её руководитель; дали ей свой полис — она проект. Стоит цель в «Делах» полиса или в «Текущих» — перемещает организатор. Назван принимающий — принимает, возвращает и закрывает выполненным только он. Задача — поручение человеку в «Текущих» полиса или в его цели: ставит её любой член — исполнителю или списку, из которого берут сами; выполняет исполнитель или отмечает организатор; правит, поручает другим, перемещает и отменяет автор или организатор; целью в «Текущих» её делает организатор. Задачу приложения открывает, меняет и закрывает само приложение, которое ведёт полис, без человека; люди её видят, а дело делают в нём.',
+    'Проекты компании, вложенные цели и их приёмка: прочитать и изменить от имени человека, право проверяет open-polis. Дело с `ownPolisId` — проект: им управляют организаторы его полиса. Без него — цель: ею управляют организаторы полиса, где она стоит, свою правит и её руководитель; дали ей свой полис — она проект. Стоит цель в «Делах» полиса или в «Текущих» — перемещает организатор. Назван принимающий — принимает, возвращает и закрывает выполненным только он. Задача — поручение человеку в «Текущих» полиса или в его цели: ставит её любой член — исполнителю или списку, из которого берут сами; выполняет исполнитель или отмечает организатор; правит, поручает другим, перемещает и отменяет автор или организатор; целью в «Текущих» её делает организатор. Задачу приложения открывает, меняет и закрывает само приложение, которое ведёт полис, без человека; люди её видят, а дело делают в нём.',
   external: true,
   dependsOn: [ExternalPolisModuleDef],
   aggregates: [ProjectArDef, TaskArDef],
@@ -296,15 +246,6 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
     ExternalCompleteProjectUcDef,
     ExternalStopProjectUcDef,
     ExternalCancelProjectUcDef,
-    ExternalAddStageUcDef,
-    ExternalStartStageUcDef,
-    ExternalSubmitStageUcDef,
-    ExternalAcceptStageUcDef,
-    ExternalReturnStageUcDef,
-    ExternalChangeStageUcDef,
-    ExternalMoveStageDueUcDef,
-    ExternalSplitStageUcDef,
-    ExternalRemoveStageUcDef,
     CorrectWordsUcDef,
     ExternalGetProjectUcDef,
     ExternalListProjectsUcDef,
@@ -329,7 +270,6 @@ export const ExternalProjectsModuleDef = ModuleDef.define({
     ExternalMoveProjectUcDef,
     ExternalGetCurrentUcDef,
     ExternalTurnIntoGoalUcDef,
-    ExternalImportGoalUcDef,
     ExternalAddGoalUcDef,
     ExternalStartGoalUcDef,
     ExternalSubmitGoalUcDef,

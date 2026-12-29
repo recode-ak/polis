@@ -6,14 +6,14 @@ import { WorkState } from '../work.state';
 import { WorkSummaryFields } from '../work-fields';
 
 const { workId, endedAt, text, recordedAt, hiddenAt } = WorkSummaryFields;
-const { projectId, personId, stage } = WorkState.entries;
+const { projectId, personId } = WorkState.entries;
 
-/** Для «Отчётности»: имена людей, дел и стадий она ставит сама. */
+/** Для «Отчётности»: имена людей и дел она ставит сама. */
 export const ListDoneWorkUcDef = UseCaseDef.define({
   name: 'listDoneWork',
   label: 'Сделанная работа',
   description:
-    'Записи работы, которая кончилась в промежутке, — по названным делам или одного человека, по всем делам, — или записи по id, тогда и без промежутка: чья, когда кончилась и записана, стадия номером и что сделано словами модели. Скрытая автором — без слов, с hiddenAt. Работы без слов, которую не скрывали, здесь нет: о сделанном она не говорит. Часов нет. Порядок не обещан.',
+    'Записи работы, которая кончилась в промежутке, — по названным делам или одного человека, по всем делам, — или записи по id, тогда и без промежутка: чья, когда кончилась и записана и что сделано словами модели. Скрытая автором — без слов, с hiddenAt. Работы без слов, которую не скрывали, здесь нет: о сделанном она не говорит. Часов нет. Порядок не обещан.',
   type: 'query',
   aggregate: WorkArDef,
   callers: ['system'],
@@ -64,7 +64,7 @@ export const ListDoneWorkUcDef = UseCaseDef.define({
   ),
   output: v.array(
     v.object({
-      ...{ workId, projectId, personId, stage, endedAt, recordedAt },
+      ...{ workId, projectId, personId, endedAt, recordedAt },
       text: F.sensitive(text),
       hiddenAt,
     }),

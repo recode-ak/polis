@@ -36,21 +36,6 @@ const ClosingVo = v.object({
   happened: HappenedField,
 });
 
-const ProgressVo = v.object({
-  accepted: F.int('Сколько стадий принято'),
-  total: F.int('Сколько стадий в плане'),
-  submitted: F.int('Сколько сдано и ждёт приёмки'),
-  started: F.int('Сколько идёт'),
-  addedAfterStart: F.int(
-    'Сколько стадий добавили после начала первой, считая убранные; части разделённых не в счёт',
-  ),
-  removed: F.int('Сколько стадий убрали из плана'),
-  split: F.int('Сколько стадий разделили на части'),
-  dueMoves: F.int(
-    'Сколько раз переносили или снимали срок у всех стадий, и у ушедших; назвать впервые — не перенос; срок самого проекта — отдельно',
-  ),
-});
-
 /** Счёт прямых вложенных. */
 export const GoalCountVo = v.object({
   accepted: F.int('Сколько принял человек'),
@@ -77,7 +62,7 @@ export const ProjectSummaryFields = {
   acceptor: v.pipe(
     v.optional(PersonVo),
     v.description(
-      'Кто принимает, возвращает и закрывает выполненным; нет — не назван: любой организатор управляющего полиса',
+      'Кто принимает, возвращает и закрывает выполненным; нет — не назван: любой организатор управляющего полиса, а у вложенной — принимающий внешней, не назван и там — её руководитель',
     ),
   ),
   managerLeft: F.boolean(
@@ -98,45 +83,13 @@ export const ProjectSummaryFields = {
   dueMoves: F.int(
     'Сколько раз переносили или снимали срок самого проекта; назвать впервые — не перенос. Кто и почему — в истории',
   ),
-  progress: v.pipe(
-    ProgressVo,
-    v.description('Счёт стадий: принято из скольких — и перемен плана'),
-  ),
-  lastMoveAt: v.pipe(
-    v.optional(F.timestamp('последнего хода')),
-    v.description(
-      'Когда последний раз начали, сдали, вернули или приняли стадию; нет — хода не было. Правка плана не в счёт, работу внутри стадии не показывает',
-    ),
-  ),
-  lastAcceptedAt: v.pipe(
-    v.optional(F.timestamp('последней приёмки')),
-    v.description('Когда последний раз приняли стадию; нет — не принимали'),
-  ),
   goals: v.pipe(
     v.optional(GoalCountVo),
     v.description(
-      'Счёт целей, стоящих прямо внутри; нет — внутри ничего не заводили. Счёт стадий, ближайший срок, последний ход и приёмка — только о стадиях, и у цели с вложенными они пусты: сроки вложенных — в listNestedGoals',
+      'Счёт целей, стоящих прямо внутри; нет — внутри ничего не заводили. Их ход и сроки — в listNestedGoals',
     ),
   ),
 };
 
-const NextDueVo = v.object({
-  stage: StageFields.stage,
-  name: StageFields.name,
-  due: v.pipe(StageFields.due, v.description('Срок стадии, день')),
-  firstDue: v.pipe(
-    StageFields.due,
-    v.description('Первый срок этой стадии: не тот же — переносили'),
-  ),
-});
-
 /** Дело в списке: `listProjects` и `getCurrent`. */
-export const ListedProjectVo = v.object({
-  ...ProjectSummaryFields,
-  nextDue: v.pipe(
-    v.optional(NextDueVo),
-    v.description(
-      'Стадия с самым ранним сроком среди непринятых, и с прошедшим; нет — сроков не называли, всё принято или проект закрыт',
-    ),
-  ),
-});
+export const ListedProjectVo = v.object(ProjectSummaryFields);

@@ -19,6 +19,9 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS work_person_ended ON work (person, ended_at);
 `;
 
+/** Список id одним параметром. */
+const NAMED = '(SELECT value FROM json_each(?))';
+
 const TOUCHES = 'busy_to >= ? AND busy_from < ?';
 
 const bounds = ({ from = 0, to = Number.MAX_SAFE_INTEGER }: Period) =>
@@ -43,8 +46,7 @@ export class WorkSqliteRepo
     projectIds: readonly string[],
     period: Period,
   ): Promise<WorkAr[]> {
-    const where =
-      'WHERE project IN (SELECT value FROM json_each(?)) AND ended_at >= ? AND ended_at < ?';
+    const where = `WHERE project IN ${NAMED} AND ended_at >= ? AND ended_at < ?`;
     return this.found(where, JSON.stringify(projectIds), ...bounds(period));
   }
 
@@ -54,29 +56,32 @@ export class WorkSqliteRepo
   }
 
   async findByIds(uuids: readonly string[], period: Period): Promise<WorkAr[]> {
-    const where =
-      'WHERE uuid IN (SELECT value FROM json_each(?)) AND ended_at >= ? AND ended_at < ?';
+    const where = `WHERE uuid IN ${NAMED} AND ended_at >= ? AND ended_at < ?`;
     return this.found(where, JSON.stringify(uuids), ...bounds(period));
   }
 
-  async findTouching(projectId: string, period: Period): Promise<WorkAr[]> {
-    const where = `WHERE project = ? AND ${TOUCHES} ORDER BY ended_at DESC`;
-    return this.found(where, projectId, ...bounds(period));
+  async findTouching(
+    projectIds: readonly string[],
+    period: Period,
+  ): Promise<WorkAr[]> {
+    const where = `WHERE project IN ${NAMED} AND ${TOUCHES} ORDER BY ended_at DESC`;
+    return this.found(where, JSON.stringify(projectIds), ...bounds(period));
   }
 
   async findElsewhere(
-    projectId: string,
+    projectIds: readonly string[],
     people: readonly string[],
     period: Period,
   ): Promise<WorkAr[]> {
-    const where = `WHERE person IN (SELECT value FROM json_each(?)) AND project <> ? AND ${TOUCHES}`;
+    const where = `WHERE person IN ${NAMED} AND project NOT IN ${NAMED} AND ${TOUCHES}`;
     const named = JSON.stringify(people);
-    return this.found(where, named, projectId, ...bounds(period));
+    const own = JSON.stringify(projectIds);
+    return this.found(where, named, own, ...bounds(period));
   }
 
-  async findLast(projectId: string): Promise<WorkAr | undefined> {
-    const where = 'WHERE project = ? ORDER BY ended_at DESC LIMIT 1';
-    return this.found(where, projectId)[0];
+  async findLast(projectIds: readonly string[]): Promise<WorkAr | undefined> {
+    const where = `WHERE project IN ${NAMED} ORDER BY ended_at DESC LIMIT 1`;
+    return this.found(where, JSON.stringify(projectIds))[0];
   }
 
   protected columns(ar: WorkAr): SqliteColumns {
