@@ -10,6 +10,7 @@ export {
   type SummaryWindow,
 } from './company-day/summary-time';
 export {
+  type AwaitedWeek,
   CompanyWeekAr,
   CompanyWeekArDef,
   type GatheredWeek,

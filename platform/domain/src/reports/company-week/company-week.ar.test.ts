@@ -6,6 +6,7 @@ import { CompanyWeekAr, CompanyWeekArDef } from './company-week.ar';
 const [COMPANY, ANNA, BORIS] = ['company', 'anna', 'boris'].map((name) =>
   testUuid(name),
 ) as [string, string, string];
+const HOUR = 3_600_000;
 const day = { hour: 5, timeZone: 'Asia/Oral' };
 const at = (moment: string) => Date.parse(`${moment}+05:00`);
 // 11 января 2027 — понедельник; завели в среду, прошлая неделя уже кончилась.
@@ -282,4 +283,83 @@ it.each([
   const row = create().snapshot();
   const wrong = { ...row, named: { ...time, by: ANNA, at: WEDNESDAY } };
   expect(v.is(CompanyWeekArDef.state, wrong)).toBe(false);
+});
+
+describe('чего ждать от недели дня', () => {
+  /** Срок ждать — через три с половиной часа после сборки. */
+  const waited = (from: string, to: string, gatherAt: string) => {
+    const week = span(from, to, gatherAt);
+    return { ...week, waitUntil: week.gatherAt + 3.5 * HOUR };
+  };
+  const days = (from: string, to: string) => ({
+    ...{ from: `2027-01-${from}`, to: `2027-01-${to}` },
+  });
+  const lastOfJanuary = {
+    ...{ ...days('25', '31'), gatherAt: at('2027-02-01T09:00') },
+    waitUntil: at('2027-02-01T12:30'),
+  };
+  const seen = (week: CompanyWeekAr, on: string, now: number) =>
+    week.gatheringOf(`2027-01-${on}`, now, day);
+
+  it('обработанная — только дни; ближайшая и дальняя — ещё и миги', () => {
+    const week = create();
+    expect(seen(week, '10', WEDNESDAY)).toEqual(days('04', '10'));
+    expect(seen(week, '11', WEDNESDAY)).toEqual(waited('11', '17', '18T09:00'));
+    expect(seen(week, '17', WEDNESDAY)).toEqual(waited('11', '17', '18T09:00'));
+    expect(seen(week, '27', WEDNESDAY)).toEqual(lastOfJanuary);
+    gather(week, MONDAY);
+    expect(seen(week, '17', MONDAY)).toEqual(days('11', '17'));
+  });
+
+  it('начатая — со своими мигами, пока её не кончили', () => {
+    const week = create();
+    expectOk(week.begin(MONDAY, day));
+    const now = MONDAY + 2 * HOUR;
+    expect(seen(week, '14', now)).toEqual(waited('11', '17', '18T09:00'));
+    expectOk(week.finish(now));
+    expect(seen(week, '14', now)).toEqual(days('11', '17'));
+  });
+
+  it('О161: стоял две недели — пропущенной мигов нет, последней есть', () => {
+    const week = create();
+    const late = at('2027-01-25T10:00');
+    expect(seen(week, '15', late)).toEqual(days('11', '17'));
+    expect(seen(week, '20', late)).toEqual(waited('18', '24', '25T09:00'));
+  });
+
+  it('О161: начатая до простоя дособирается, пропущена та, что между', () => {
+    const week = create();
+    expectOk(week.begin(MONDAY, day));
+    const late = MONDAY + 14 * 24 * HOUR;
+    expect(seen(week, '15', late)).toEqual(waited('11', '17', '18T09:00'));
+    expect(seen(week, '20', late)).toEqual(days('18', '24'));
+    expect(seen(week, '27', late)).toEqual(lastOfJanuary);
+  });
+
+  it('сменили день недели — короткая, и следующая встык', () => {
+    const week = create();
+    expectOk(week.setTime(FRIDAY_9, ANNA, WEDNESDAY, day));
+    expect(seen(week, '12', WEDNESDAY)).toEqual(waited('11', '14', '15T09:00'));
+    expect(seen(week, '15', WEDNESDAY)).toEqual(waited('15', '21', '22T09:00'));
+  });
+
+  it('О148: сменили час у начатой — её миги прежние, у следующей новые', () => {
+    const week = create();
+    expectOk(week.begin(MONDAY, day));
+    const evening = { weekday: 1, hour: 18 };
+    expectOk(week.setTime(evening, ANNA, MONDAY + 1, day));
+    const now = MONDAY + 2;
+    expect(seen(week, '17', now)).toEqual(waited('11', '17', '18T09:00'));
+    expect(seen(week, '18', now)).toEqual(waited('18', '24', '25T18:00'));
+  });
+
+  it('О145: терпения — на три прогона раз в час от начала; не начата — ждать нечего', () => {
+    const week = create();
+    expect(week.isOutOfPatience(MONDAY + 9 * HOUR)).toBe(false);
+    expectOk(week.begin(MONDAY, day));
+    expect(week.isOutOfPatience(MONDAY + 2 * HOUR)).toBe(false);
+    expect(week.isOutOfPatience(MONDAY + 3 * HOUR - 50)).toBe(true);
+    expectOk(week.finish(MONDAY + 3 * HOUR));
+    expect(week.isOutOfPatience(MONDAY + 9 * HOUR)).toBe(false);
+  });
 });
