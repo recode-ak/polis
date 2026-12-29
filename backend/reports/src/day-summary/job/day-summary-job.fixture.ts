@@ -16,13 +16,16 @@ import {
   type CreateReport,
   type CreateWeekReport,
   DEFAULT_SUMMARY_TIME,
+  daysAfter,
   type ListDaySummariesUcDef,
   type ListReportsUcDef,
   type ListWeeksUcDef,
   ReportAr,
   ReportingMarkAr,
   ReportsModuleDef,
+  type WeekBlocker,
   WeekReportAr,
+  WeekSummaryAr,
 } from '@polis/domain/reports';
 import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
 import {
@@ -49,6 +52,7 @@ import { ReportingMarkRepoFake } from '../../reporting-mark/reporting-mark.repo.
 import type { ReportsDeps } from '../../reports.module';
 import { ListWeeksUc } from '../../week-report/uc/list-weeks.uc';
 import { WeekReportRepoFake } from '../../week-report/week-report.repo.fake';
+import { weekIdOf } from '../../week-summary/week-id';
 import { WeekSummaryRepoFake } from '../../week-summary/week-summary.repo.fake';
 import { DaySummaryRepoFake } from '../day-summary.repo.fake';
 import { ListDaySummariesUc } from '../uc/list-day-summaries.uc';
@@ -350,6 +354,51 @@ export class DaySummaryJobStand {
     return this.weekRepo.saved
       .filter(({ goalId, polisId }) => (goalId ?? polisId) === place)
       .toSorted((a, b) => a.to.localeCompare(b.to));
+  }
+
+  /** Собранная неделя 4–10 января: о цели, а не названа — о проекте. */
+  gathered(
+    text: string,
+    {
+      polisId = SITE,
+      goalId,
+      to = '2027-01-10',
+      blockers = [],
+      days = [],
+      made = 'model',
+      at = DAWN + 4 * HOUR,
+    }: {
+      polisId?: string;
+      goalId?: string;
+      to?: string;
+      blockers?: readonly (Partial<WeekBlocker> & { text: string })[];
+      days?: readonly string[];
+      made?: 'model' | 'day' | 'list';
+      at?: number;
+    } = {},
+  ): WeekSummaryAr {
+    const place = { polisId, goalId };
+    const end = Date.parse(to) + DAY;
+    const about = { ...place, day: to, at: end - HOUR };
+    const week = WeekSummaryAr.create(
+      {
+        uuid: weekIdOf(place, to),
+        place: {
+          ...{ ...place, name: text, kind: goalId ? 'goal' : 'project' },
+          standing: { due: '2027-03-01', accepted: 1, total: 4 },
+        },
+        week: { from: daysAfter(to, -6), to },
+        period: { from: end - 7 * DAY, to: end, timeZone: 'Asia/Oral' },
+        report: {
+          ...{ text, made, days, weeks: [] },
+          blockers: blockers.map((one) => ({ ...about, ...one })),
+        },
+        model: 'поддельная',
+      },
+      at,
+    );
+    this.weekRepo.seed(expectOk(week).snapshot());
+    return expectOk(week);
   }
 
   /** По какой день обработаны недели. */

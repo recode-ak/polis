@@ -6,7 +6,6 @@ import {
   type Place,
   placeIdOf,
   SUMMARY_LIMITS,
-  type SummaryOfDay,
   SummaryWeek,
   WEEK_INSTRUCTIONS,
   type WeekDays,
@@ -26,6 +25,7 @@ import {
 import type { Ask } from '../day-summary/day-entries';
 import { type Polis, recordsOf } from '../day-summary/day-places';
 import type { ReportsDeps } from '../reports.module';
+import { summaryOfDay } from './summary-of-day';
 import { weekIdOf } from './week-id';
 
 /** Чем собирают: прогон задания, соседи от его имени и часы. */
@@ -49,11 +49,6 @@ type Gathering = {
 
 const { atOnce: AT_ONCE } = SUMMARY_LIMITS;
 const isQuestion = (draft: WeekDraft): draft is Question => 'question' in draft;
-const summaryOfDay = (ar: DaySummaryAr): SummaryOfDay => {
-  const { text, made, blockers, entered } = ar.composed();
-  const about = { id: ar.uuid, ...ar.place, day: ar.day, to: ar.to };
-  return { ...about, text, made, blockers, entered };
-};
 const unique = <T extends { readonly uuid: string }>(all: readonly T[]) => [
   ...new Map(all.map((one) => [one.uuid, one])).values(),
 ];

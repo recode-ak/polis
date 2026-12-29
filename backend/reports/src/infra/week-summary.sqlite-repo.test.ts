@@ -102,6 +102,32 @@ describe.each([
   });
 });
 
+it.each([
+  ['настоящий', () => new WeekSummarySqliteRepo(file())],
+  ['фейк', () => new WeekSummaryRepoFake()],
+] as const)(
+  'последняя неделя каждого места до этого дня: %s',
+  async (_name, make) => {
+    const repo: WeekSummaryRepo = make();
+    const [older, last, next] = ['2027-01-10', '2027-01-17', '2027-01-24'];
+    for (const week of [
+      ...[create(GOAL, older), create(GOAL, last), create(GOAL, next)],
+      ...[create(undefined, older), create(FAR, older, OTHER)],
+    ]) {
+      await repo.save(week);
+    }
+    const latest = async (...about: Parameters<typeof repo.findLatest>) =>
+      (await repo.findLatest(...about))
+        .map(({ place, to }) => [place.goalId ?? place.polisId, to].join(' '))
+        .toSorted();
+    expect(await latest([POLIS, OTHER], [GOAL, FAR], next)).toEqual(
+      [`${GOAL} ${last}`, `${POLIS} ${older}`, `${FAR} ${older}`].toSorted(),
+    );
+    expect(await latest([POLIS], [], next)).toEqual([`${POLIS} ${older}`]);
+    expect(await latest([POLIS], [GOAL], older)).toEqual([]);
+  },
+);
+
 it('рядом с итогами дня, в одном файле: каждый читает своё', async () => {
   await new WeekSummarySqliteRepo(file()).save(create());
   expect(await new WeekSummarySqliteRepo(file()).checkRecords()).toBe(1);

@@ -8,12 +8,15 @@ import type { BareEntry, Deal, PlaceNames } from '../report/report-entries';
 import { type Ask, entriesIn, type Period, type Sources } from './day-entries';
 import { type Polis, placesOf, polisesOf, recordsOf } from './day-places';
 
+/** Собранное: итог дня или неделя, которой назвали вошедшие записи. */
+export type Gathered = Pick<DaySummaryAr, 'place' | 'period' | 'missed'>;
+
 /** Что стоит в местах итогов сейчас. */
 export type StandingNow = {
   readonly deals: readonly Deal[];
   readonly entries: readonly BareEntry[];
   /** Записи того же промежутка, что стоят там же, а в итог не вошли. */
-  readonly missed: (summary: DaySummaryAr) => DayRecord[];
+  readonly missed: (summary: Gathered) => DayRecord[];
 };
 
 /** Дела с этими id; не названо ни одного — соседа не спрашиваем. */
@@ -39,7 +42,7 @@ export const dealsOf = (ask: Ask, polises: readonly Polis[]) =>
  */
 export function standingAround(
   { polises, deals }: World,
-  summaries: readonly DaySummaryAr[],
+  summaries: readonly Pick<Gathered, 'place'>[],
 ) {
   const goals = new Map(deals.map((deal) => [deal.projectId, deal]));
   /** Цель с тех пор стала проектом — её место занял его полис. */

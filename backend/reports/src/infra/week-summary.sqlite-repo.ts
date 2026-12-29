@@ -50,6 +50,26 @@ export class WeekSummarySqliteRepo
     return this.found(`WHERE goal ${AMONG} AND ${DAYS}`, ids, from, to);
   }
 
+  async findLatest(
+    polisIds: readonly string[],
+    goalIds: readonly string[],
+    before: string,
+  ): Promise<WeekSummaryAr[]> {
+    // Рядом с MAX в SQLite прочие столбцы — из той же, последней строки.
+    return this.found(
+      `WHERE uuid IN (
+        SELECT uuid FROM (
+          SELECT uuid, MAX(day) FROM weekSummary
+          WHERE goal ${AMONG} AND day < ? GROUP BY goal
+          UNION ALL
+          SELECT uuid, MAX(day) FROM weekSummary
+          WHERE goal IS NULL AND polis ${AMONG} AND day < ? GROUP BY polis
+        )
+      )`,
+      ...[JSON.stringify(goalIds), before, JSON.stringify(polisIds), before],
+    );
+  }
+
   protected columns({ place, to }: WeekSummaryAr): SqliteColumns {
     const { polisId, goalId } = place;
     return { polis: polisId, goal: goalId ?? null, day: to };

@@ -28,6 +28,21 @@ export class WeekSummaryRepoFake
   findByGoals = async (goalIds: readonly string[], from: string, to: string) =>
     this.within(({ goalId }) => goalIds.includes(goalId ?? ''), from, to);
 
+  findLatest = async (
+    polisIds: readonly string[],
+    goalIds: readonly string[],
+    before: string,
+  ) => {
+    const own = this.where(({ polisId, goalId }) =>
+      goalId ? goalIds.includes(goalId) : polisIds.includes(polisId),
+    ).filter(({ to }) => to < before);
+    const byPlace = Map.groupBy(
+      own.toSorted((a, b) => a.to.localeCompare(b.to)),
+      ({ place }) => place.goalId ?? place.polisId,
+    );
+    return [...byPlace.values()].flatMap((weeks) => weeks.at(-1) ?? []);
+  };
+
   private within(
     own: (row: Row) => boolean,
     from: string,

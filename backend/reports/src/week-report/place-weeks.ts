@@ -1,5 +1,11 @@
-import type { PlaceRef, WeekReportAr, WeekStory } from '@polis/domain/reports';
-import type { Inside } from '../report/place-inside';
+import type {
+  PlaceRef,
+  WeekReportAr,
+  WeekStory,
+  WeekSummaryAr,
+} from '@polis/domain/reports';
+import { type Inside, whoseInside } from '../report/place-inside';
+import type { WeekSummaryRepo } from '../week-summary/week-summary.repo';
 import type { WeekReportRepo } from './week-report.repo';
 
 type Words = NonNullable<WeekStory['words']>;
@@ -21,22 +27,41 @@ export type PlaceWeek = PlaceRef &
     readonly moreBlockers?: number | undefined;
   };
 
-/**
- * Отчёты всех мест внутри, чей последний день среди этих, — в порядке показа:
- * присланные, поздний раньше. Здесь же, следом за ними, встанут собранные: и
- * отчёт места, и строки над ним берут первый.
- */
-export async function placeWeeksIn(
+type Span = { readonly from: string; readonly to: string };
+type Finder<A> = {
+  findByPolises(ids: readonly string[], from: string, to: string): Promise<A[]>;
+  findByGoals(ids: readonly string[], from: string, to: string): Promise<A[]>;
+};
+
+/** Недели полисов и целей внутри, каждая один раз. */
+async function weeksInside<A extends { readonly uuid: string }>(
+  repo: Finder<A>,
+  inside: Inside,
+  { from, to }: Span,
+): Promise<A[]> {
+  const { polisIds, goalIds } = whoseInside(inside);
+  const found = [
+    ...(await repo.findByPolises(polisIds, from, to)),
+    ...(await repo.findByGoals(goalIds, from, to)),
+  ];
+  return [...new Map(found.map((one) => [one.uuid, one])).values()];
+}
+
+/** Собранные недели всех мест внутри, чей последний день среди этих. */
+export const gatheredWeeksIn = (
+  { weekSummaryRepo }: { readonly weekSummaryRepo: WeekSummaryRepo },
+  inside: Inside,
+  span: Span,
+): Promise<WeekSummaryAr[]> => weeksInside(weekSummaryRepo, inside, span);
+
+/** То же о присланных, поздняя раньше. */
+export async function sentWeeksIn(
   { weekReportRepo }: { readonly weekReportRepo: WeekReportRepo },
   inside: Inside,
-  { from, to }: { readonly from: string; readonly to: string },
+  span: Span,
 ): Promise<PlaceWeek[]> {
-  const polisIds = inside.polises.map(({ polisId }) => polisId);
-  const goalIds = inside.deals.map(({ projectId }) => projectId);
-  const inPolises = await weekReportRepo.findByPolises(polisIds, from, to);
-  const ofGoals = await weekReportRepo.findByGoals(goalIds, from, to);
-  const known = new Set(polisIds);
-  return [...inPolises, ...ofGoals.filter((week) => !known.has(week.polisId))]
+  const found = await weeksInside(weekReportRepo, inside, span);
+  return found
     .toSorted(
       (a, b) =>
         b.at - a.at || Number(a.uuid > b.uuid) - Number(a.uuid < b.uuid),
@@ -58,5 +83,19 @@ function sentWeek(week: WeekReportAr, due: string | undefined): PlaceWeek {
   return {
     ...{ id, made: 'app', personId, ...said },
     standing: due && !personId ? { due } : undefined,
+  };
+}
+
+/** `missed` — сколько записей недели в отчёт не вошло; о месте внутри — нет. */
+export function gatheredWeek(
+  week: WeekSummaryAr,
+  missed: number | undefined,
+): PlaceWeek {
+  const { text, blockers, ...about } = week.details();
+  return {
+    ...about,
+    words: { text, at: about.at },
+    blockers: blockers.map(({ at: _at, ...blocker }) => blocker),
+    missed,
   };
 }

@@ -64,7 +64,11 @@ export {
   SummaryWeek,
   type WeekDraft,
 } from './week-summary/summary-week';
-export type { SummaryOfDay, WeekRecord } from './week-summary/week-blockers';
+export {
+  type SummaryOfDay,
+  type WeekRecord,
+  weekBlockers,
+} from './week-summary/week-blockers';
 export {
   WEEK_INSTRUCTIONS,
   WEEK_LIMITS,

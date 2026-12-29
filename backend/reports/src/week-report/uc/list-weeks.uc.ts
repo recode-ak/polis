@@ -8,8 +8,10 @@ import {
   ListWeeksUcDef,
   NearestMark,
   type PlaceRef,
+  placeIdOf,
   type ReportsModuleDef,
   type Week,
+  type WeekSummaryAr,
 } from '@polis/domain/reports';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import { type ParsedInputOf, type Trace, UseCaseFromDef } from 'dmg-core/app';
@@ -17,6 +19,7 @@ import { knownWeek } from '../../company-week/known-week';
 import { type Ask, readEntries } from '../../day-summary/day-entries';
 import { companyOf } from '../../day-summary/day-places';
 import {
+  type Gathered,
   peopleNames,
   type StandingNow,
   standingAround,
@@ -43,8 +46,15 @@ import {
 } from '../../report/report-entries';
 import type { ReportsDeps } from '../../reports.module';
 import { endingWeekOf } from '../../week-summary/ending-week';
-import { type PlaceWeek, placeWeeksIn } from '../place-weeks';
-import { isTold, rowsStory, storyView } from '../week-stories';
+import { summaryOfDay } from '../../week-summary/summary-of-day';
+import { carriedInto } from '../carried';
+import {
+  gatheredWeek,
+  gatheredWeeksIn,
+  type PlaceWeek,
+  sentWeeksIn,
+} from '../place-weeks';
+import { blockersView, isTold, rowsStory, storyView } from '../week-stories';
 
 type Input = ParsedInputOf<typeof ListWeeksUcDef>;
 /** Когда дело было: пустые недели — только в эти дни. */
@@ -55,10 +65,12 @@ type Fetched = {
   readonly weeks: readonly AwaitedWeek[];
   /** Отчёты всех мест внутри. */
   readonly told: readonly PlaceWeek[];
+  /** Собранные недели мест внутри и последняя до них: из неё — помехи. */
+  readonly gathered: readonly WeekSummaryAr[];
   readonly summaries: readonly DaySummaryAr[];
   readonly missed: StandingNow['missed'];
   readonly entries: readonly BareEntry[];
-  readonly isMarked: boolean;
+  readonly isMarked: (place: PlaceRef) => boolean;
   readonly names: Names;
 };
 
@@ -106,9 +118,18 @@ export class ListWeeksUc extends UseCaseFromDef<
       to: weeks.at(-1)?.to ?? input.to,
     };
 
-    const told = await placeWeeksIn(this.resolve, inside, span);
-    const summaries = input.personId ? [] : await this.summaries(inside, span);
-    const standing = standingAround(world, summaries);
+    const { personId } = input;
+    const sent = await sentWeeksIn(this.resolve, inside, span);
+    const summaries = personId ? [] : await this.summaries(inside, span);
+    const gathered = personId
+      ? []
+      : await gatheredWeeksIn(this.resolve, inside, span);
+    const isOwn = ownIn(inside);
+    const own = gathered.filter(({ place }) => isOwn(place));
+    const standing = standingAround(world, [...summaries, ...own]);
+    const [since = span.from] = [
+      ...[span.from, ...own.map((week) => week.details().from)],
+    ].toSorted();
     const whose = whoseInside(inside);
     const read = await readEntries(
       { ask, reportRepo: this.resolve.reportRepo },
@@ -119,30 +140,47 @@ export class ListWeeksUc extends UseCaseFromDef<
       },
       {
         // Промежуток итога шире своего дня: он кончается наутро.
-        days: { from: daysAfter(span.from, -1), to: daysAfter(span.to, 1) },
-        moments: around(span.from, span.to),
+        // А неделя цели, что пришла из другой компании, бывает и раньше.
+        days: { from: daysAfter(since, -1), to: daysAfter(span.to, 1) },
+        moments: around(since, span.to),
         timeZone,
       },
     );
     if (!read.ok) return read;
     const holds = holderOf(inside);
-    const { personId } = input;
     const entries = read.value.filter(
       (entry) => holds(entry) && (!personId || entry.personId === personId),
     );
 
     const people = await peopleNames(ask, [
-      ...told.flatMap((one) => one.personId ?? []),
+      ...sent.flatMap((one) => one.personId ?? []),
       ...summaries.flatMap(peopleOf),
       ...(input.entries ? entries.flatMap(peopleIn) : []),
     ]);
     if (!people.ok) return people;
     const marks = await this.resolve.reportingMarkRepo.findAll();
     const nearest = new NearestMark(world.polises, world.deals, marks);
+    const missed = standing.missedFrom(read.value);
+    const enteredOf = await this.enteredIn(own);
+    const earlier = personId ? [] : await this.earlier(inside, span.from);
     return ok<Fetched>({
-      ...{ timeZone, inside, weeks, told, summaries, entries },
-      missed: standing.missedFrom(read.value),
-      isMarked: nearest.of(placeOf(inside)) !== undefined,
+      ...{ timeZone, inside, weeks, summaries, entries, missed },
+      told: [
+        ...sent,
+        ...gathered.map((week) => {
+          if (!isOwn(week.place)) return gatheredWeek(week, undefined);
+          const { place, period } = week;
+          const entered = enteredOf(week);
+          const about: Gathered = {
+            ...{ place, period },
+            missed: (records, tree, at) =>
+              week.missed(records, entered, tree, at),
+          };
+          return gatheredWeek(week, missed(about).length);
+        }),
+      ],
+      gathered: [...earlier, ...gathered],
+      isMarked: (place) => nearest.of(place) !== undefined,
       names: { places: namesOf(world), names: people.value.names },
     });
   }
@@ -167,6 +205,26 @@ export class ListWeeksUc extends UseCaseFromDef<
     ].toSorted(bySummaryDay);
   }
 
+  /** Последние собранные недели мест внутри до этого дня. */
+  private earlier(inside: Inside, before: string): Promise<WeekSummaryAr[]> {
+    const { polisIds, goalIds } = whoseInside(inside);
+    const own = inside.goal ? [] : [inside.polis.polisId];
+    return this.resolve.weekSummaryRepo.findLatest(
+      ...[[...new Set([...own, ...polisIds])], goalIds, before],
+    );
+  }
+
+  /** Какие записи вошли в неделю: их помнят итоги её дней. */
+  private async enteredIn(weeks: readonly WeekSummaryAr[]) {
+    const ids = weeks.flatMap(({ days }) => days);
+    const days = await this.resolve.daySummaryRepo.findByIds(ids);
+    const byId = new Map(
+      days.map((day) => [day.uuid, day.composed().entered] as const),
+    );
+    return (week: WeekSummaryAr) =>
+      week.days.flatMap((id) => byId.get(id) ?? []);
+  }
+
   protected async execute(input: Input, fetched: Fetched) {
     const { timeZone, weeks, entries, summaries } = fetched;
     const entriesOn = Map.groupBy(entries.toSorted(byDay), ({ day }) => day);
@@ -188,6 +246,7 @@ export class ListWeeksUc extends UseCaseFromDef<
             reports,
             pending: isPending(about, fetched) || undefined,
             days,
+            carried: carriedOf(about, fetched),
           },
         ];
       }),
@@ -236,13 +295,17 @@ const daysBetween = ({ from, to }: AwaitedWeek): string[] => {
 
 /** Отчёты самого места за эту неделю; о проекте — и те, что о прежней цели. */
 function ownWeeks({ input, week }: About, { told, inside }: Fetched) {
-  const { goal, own, polis } = inside;
-  const goalIds = new Set(own.map(({ projectId }) => projectId));
+  const isOwn = ownIn(inside);
   return weeksOf(week, told).filter(
-    ({ polisId, goalId, personId }) =>
-      (goalId ? goalIds.has(goalId) : !goal && polisId === polis.polisId) &&
-      (!input.personId || personId === input.personId),
+    (one) => isOwn(one) && (!input.personId || one.personId === input.personId),
   );
+}
+
+/** Само ли это место; проект, который был целью, — он же. */
+function ownIn({ goal, own, polis }: Inside) {
+  const goalIds = new Set(own.map(({ projectId }) => projectId));
+  return ({ polisId, goalId }: PlaceRef): boolean =>
+    goalId ? goalIds.has(goalId) : !goal && polisId === polis.polisId;
 }
 
 /** Неделя отчёта — та, где его последний день. */
@@ -251,7 +314,7 @@ const weeksOf = ({ from, to }: AwaitedWeek, told: readonly PlaceWeek[]) =>
 
 function reportsOf(about: About, fetched: Fetched) {
   const { inside, told, names } = fetched;
-  const { input, week, entriesOn } = about;
+  const { input, week, summariesOn } = about;
   const own = ownWeeks(about, fetched).map((one) => storyView(one, names));
   if (!hasRows(inside) || week.gatherAt || input.personId) return own;
   const { from, to } = week;
@@ -259,19 +322,47 @@ function reportsOf(about: About, fetched: Fetched) {
     { place: placeOf(inside), from, to },
     {
       weeks: weeksOf(week, told),
-      entries: daysBetween(week).flatMap((day) => entriesOn.get(day) ?? []),
-      inside: new InsidePlaces(inside.polises, inside.world.deals),
+      entries: entriesIn(about),
+      days: daysBetween(week)
+        .flatMap((day) => summariesOn.get(day) ?? [])
+        .map(summaryOfDay),
+      inside: placesIn(inside),
     },
     names,
   );
   return rows ? [...own, rows] : own;
 }
 
+const entriesIn = ({ week, entriesOn }: About): BareEntry[] =>
+  daysBetween(week).flatMap((day) => entriesOn.get(day) ?? []);
+
+const placesIn = ({ polises, world }: Inside) =>
+  new InsidePlaces(polises, world.deals);
+
+/** Что осталось мешать там, где неделя прошла без дел. */
+function carriedOf(about: About, fetched: Fetched): Week['carried'] {
+  const { input, week } = about;
+  if (week.gatherAt || input.personId) return undefined;
+  const { inside, told, names, timeZone, isMarked } = fetched;
+  const isAbove = hasRows(inside);
+  const reports = isAbove ? weeksOf(week, told) : ownWeeks(about, fetched);
+  const blockers = carriedInto(
+    week,
+    [...entriesIn(about), ...reports],
+    { ...fetched, isMarked, closedOn: closedOn(inside, timeZone) },
+    isAbove ? placesIn(inside) : undefined,
+  );
+  return blockers.length > 0 ? blockersView(blockers, names) : undefined;
+}
+
 /** Ждать ли отчёта polis: наполовину строки не показываем. */
 function isPending(about: About, fetched: Fetched): boolean {
   if (!about.week.gatherAt || about.input.personId) return false;
   if (hasRows(fetched.inside)) return true;
-  return !fetched.isMarked && !ownWeeks(about, fetched).some(isTold);
+  return (
+    !fetched.isMarked(placeOf(fetched.inside)) &&
+    !ownWeeks(about, fetched).some(isTold)
+  );
 }
 
 function daysOf(
@@ -303,10 +394,25 @@ function daysOf(
 
 /** Со дня, когда дело завели, до закрытия; перенесли — по названным дням. */
 function lifetimeOf({ goal, own, polis }: Inside, timeZone: string): Lifetime {
-  const dayOf = (act: { at: number; happened?: { day: string } | undefined }) =>
-    act.happened?.day ?? dayAt(act.at, timeZone);
+  const dayOf = dayIn(timeZone);
   const begun = own.flatMap(({ since }) => (since ? [dayOf(since)] : []));
   if (!goal) begun.push(dayAt(polis.since, timeZone));
   const end = goal ? goal.until : polis.closed;
   return { from: begun.toSorted()[0] ?? '', to: end && dayOf(end) };
+}
+
+type Act = { at: number; happened?: { day: string } | undefined };
+const dayIn = (timeZone: string) => (act: Act) =>
+  act.happened?.day ?? dayAt(act.at, timeZone);
+
+/** Каким днём закрыли цель или полис; открыты — ничего. */
+function closedOn({ world }: Inside, timeZone: string) {
+  const until = new Map<string, Act | undefined>([
+    ...world.deals.map(({ projectId, until }) => [projectId, until] as const),
+    ...world.polises.map(({ polisId, closed }) => [polisId, closed] as const),
+  ]);
+  return (place: PlaceRef) => {
+    const act = until.get(placeIdOf(place));
+    return act && dayIn(timeZone)(act);
+  };
 }
