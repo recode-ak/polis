@@ -15,7 +15,7 @@ import { PeopleAnswer, type PeopleNames } from '@polis/kernel';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import { type ParsedInputOf, type Trace, UseCaseFromDef } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
-import { nestedRow, peopleOfNested } from '../nested-view';
+import { nestedRow, peopleOfNested, submittedByAgent } from '../nested-view';
 import { acceptorsOf, placedAround } from '../project-access';
 import { managingCompany, ProjectManagers } from '../project-manager';
 import { shownClosing } from '../project-view';
@@ -27,6 +27,7 @@ type Fetched = {
   readonly managers: ProjectManagers;
   readonly acceptors: Acceptors;
   readonly names: PeopleNames;
+  readonly byAgent: ReadonlySet<string>;
 };
 
 export class GetProjectUc extends UseCaseFromDef<
@@ -77,13 +78,15 @@ export class GetProjectUc extends UseCaseFromDef<
       managers,
       acceptors: acceptors.value,
       names,
+      byAgent: await submittedByAgent(this.resolve.records, [project]),
     });
   }
 
   protected async execute(
     _input: Input,
-    { project, tree, polisName, managers, acceptors, names }: Loaded & Fetched,
+    { project, tree, polisName, ...around }: Loaded & Fetched,
   ) {
+    const { managers, acceptors, names } = around;
     const { polisId, managerId, acceptorId, closed, ...details } =
       project.details();
     return ok({
@@ -95,7 +98,7 @@ export class GetProjectUc extends UseCaseFromDef<
       closed: shownClosing(closed, names),
       ...NO_STAGES,
       goals: tree.count(project.uuid),
-      nested: nestedRow(project, { tree, managers, acceptors, names }),
+      nested: nestedRow(project, { tree, ...around }),
     });
   }
 }

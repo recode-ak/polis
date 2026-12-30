@@ -33,7 +33,7 @@ describe('Вложенная цель: остановлена вместе с в
     submit(middle);
     said(middle);
     expectOk(top.cancel('Передумали', LEADER, T2, past, 'u7-dev'));
-    expectOk(middle.stopWith(top));
+    expectOk(middle.stopWith(top, LEADER));
 
     const { closed, state, nested } = middle.snapshot();
     expect(state).toBe('stopped');
@@ -54,7 +54,7 @@ describe('Вложенная цель: остановлена вместе с в
   it('остановило приложение — оно автор и у вложенной', () => {
     const { top, middle } = threeLevels();
     expectOk(top.stop('Ушёл', APP, T2));
-    expectOk(middle.stopWith(top));
+    expectOk(middle.stopWith(top, APP));
     const { closed } = middle.snapshot();
     expect(closed).toMatchObject({ app: 'open-school', at: T2 });
     expect(closed).not.toContainAnyKeys(['by', 'cancelled', 'happened']);
@@ -66,7 +66,7 @@ describe('Вложенная цель: остановлена вместе с в
     expectOk(middle.stop('Раньше', OLEG, T1));
     expectOk(top.stop('Потом', LEADER, T2));
     expectUntouched(middle, () => {
-      expectErr(middle.stopWith(top), 'PROJECT_CLOSED');
+      expectErr(middle.stopWith(top, LEADER), 'PROJECT_CLOSED');
     });
   });
 });

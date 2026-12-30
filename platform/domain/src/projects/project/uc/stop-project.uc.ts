@@ -26,6 +26,7 @@ const STOP_PROJECT = {
   visible: true,
   policy: ProjectPolicy.rules.canOrganize,
   rules: [
+    ProjectRules.rules.byPerson,
     ProjectRules.rules.sentByPolisOwner,
     ProjectRules.rules.polisOwnerNamed,
     ProjectRules.rules.insideClosed,
@@ -39,6 +40,7 @@ const STOP_PROJECT = {
   errors: [
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
+    ProjectErrors.BY_PERSON_ONLY,
     PolisErrors.OWNER_APP_OTHER,
     PolisErrors.OWNER_APP_ABSENT,
     ProjectErrors.INSIDE_OPEN,

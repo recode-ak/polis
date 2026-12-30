@@ -7,9 +7,29 @@ type Numbered = { lastRecord: number };
 /** Автор записи: id человека или приложение, которое сделало это само. */
 export type Author = string | { readonly app: string };
 
-/** Автор, каким его хранят: у человека — `by`, у приложения — `app`. */
-export const authorFields = (by: Author): { by: string } | { app: string } =>
-  typeof by === 'string' ? { by } : { app: by.app };
+/** Человек: его id, а записал по его поручению агент — ещё и отметка. */
+export type PersonAuthor =
+  | string
+  | { readonly by: string; readonly agent: true };
+
+/** Автор записи о деле: ещё и агент, действующий за человека. */
+export type RecordAuthor = Author | PersonAuthor;
+
+/** Id человека, кто бы за него ни записал. */
+export const personOf = (by: PersonAuthor): string =>
+  typeof by === 'string' ? by : by.by;
+
+/**
+ * Автор, каким его хранят в состоянии: у человека — `by`, у приложения — `app`.
+ * Отметка агента — только в записи истории: в состоянии прежняя версия её не
+ * прочтёт.
+ */
+export const authorFields = (
+  by: RecordAuthor,
+): { by: string } | { app: string } =>
+  typeof by === 'object' && 'app' in by
+    ? { app: by.app }
+    : { by: personOf(by) };
 
 /**
  * Номер, миг и автор следующей записи объекта. `object` — черновик его
@@ -18,9 +38,10 @@ export const authorFields = (by: Author): { by: string } | { app: string } =>
  */
 export function nextRecord(
   object: Numbered,
-  by: Author,
+  by: RecordAuthor,
   at: Timestamp,
-): Pick<ObjectRecord, 'no' | 'at' | 'by' | 'app'> {
+): Pick<ObjectRecord, 'no' | 'at' | 'by' | 'app' | 'agent'> {
   object.lastRecord += 1;
-  return { no: object.lastRecord, at, ...authorFields(by) };
+  const mark = typeof by === 'object' && 'agent' in by && { agent: by.agent };
+  return { no: object.lastRecord, at, ...authorFields(by), ...mark };
 }

@@ -11,9 +11,9 @@
 ## Связи
 
 - → Вызывает UC: [Полис](../polis/getPolis.md), [Записать новый вид полиса](../polis/setPolisKind.md)
-- → Проверяет правило: [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner), [Имя свободно в полисе](project.md#nameFree), [У своего полиса ещё нет проекта](project.md#ownPolisFree)
+- → Проверяет правило: [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner), [Делает человек, а не агент](project.md#byPerson), [Имя свободно в полисе](project.md#nameFree), [У своего полиса ещё нет проекта](project.md#ownPolisFree)
 - → Публикует: [Проект закрыт](events.md#project/closed), [Проект заведён](events.md#project/created), [Проект остановлен или отменён](events.md#project/stopped)
-- → Отказывает ошибкой: [Полис закрыт](../polis/errors.md#polis/POLIS_CLOSED), [Внутри стоит то, чему в новом виде не место](../polis/errors.md#polis/POLIS_INSIDE_FORBIDDEN), [Компания остаётся компанией](../polis/errors.md#polis/POLIS_KIND_FINAL), [Вид уже такой](../polis/errors.md#polis/POLIS_KIND_SAME), [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Полис стоит сам](../polis/errors.md#polis/POLIS_PARENT_ABSENT), [Здесь такому полису не место](../polis/errors.md#polis/POLIS_PLACE_FORBIDDEN), [Имя занято](errors.md#project/PROJECT_NAME_TAKEN), [У полиса уже есть проект](errors.md#project/PROJECT_OWN_POLIS_BUSY)
+- → Отказывает ошибкой: [Полис закрыт](../polis/errors.md#polis/POLIS_CLOSED), [Внутри стоит то, чему в новом виде не место](../polis/errors.md#polis/POLIS_INSIDE_FORBIDDEN), [Компания остаётся компанией](../polis/errors.md#polis/POLIS_KIND_FINAL), [Вид уже такой](../polis/errors.md#polis/POLIS_KIND_SAME), [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Полис стоит сам](../polis/errors.md#polis/POLIS_PARENT_ABSENT), [Здесь такому полису не место](../polis/errors.md#polis/POLIS_PLACE_FORBIDDEN), [Это делает человек](errors.md#project/PROJECT_BY_PERSON_ONLY), [Имя занято](errors.md#project/PROJECT_NAME_TAKEN), [У полиса уже есть проект](errors.md#project/PROJECT_OWN_POLIS_BUSY)
 - → Работает с агрегатом: [Проект](project.md)
 
 ## Свойства

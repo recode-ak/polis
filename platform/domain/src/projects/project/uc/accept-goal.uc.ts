@@ -31,6 +31,7 @@ const ACCEPT_GOAL = {
   visible: true,
   policy: ProjectPolicy.rules.canAccept,
   rules: [
+    ProjectRules.rules.byPerson,
     ProjectRules.rules.sentByPolisOwner,
     ProjectRules.rules.goalNested,
     ProjectRules.rules.insideClosed,
@@ -48,6 +49,7 @@ const ACCEPT_GOAL = {
   errors: [
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
+    ProjectErrors.BY_PERSON_ONLY,
     PolisErrors.OWNER_APP_OTHER,
     ProjectErrors.NOT_NESTED,
     ProjectErrors.INSIDE_OPEN,

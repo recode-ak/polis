@@ -10,6 +10,8 @@ const VERA = testUuid('vera');
 const OLEG = testUuid('oleg');
 const MARAT = testUuid('marat');
 const {
+  agentInNested,
+  byPerson,
   acceptorIsHere,
   idFree,
   insideClosed,
@@ -20,6 +22,7 @@ const {
   ownPolisHere,
   ownPolisIsProject,
   polisOpen,
+  sentByOwnerOrAgent,
   sentByPolisOwner,
 } = ProjectRules.rules;
 
@@ -451,5 +454,50 @@ describe('ProjectRules.sentByPolisOwner', () => {
         ownerApp,
       });
     }
+  });
+});
+
+describe('Канал agent: дела ведёт агент по поручению человека', () => {
+  const ownerApp = 'u7-dev';
+  const agent = { app: 'agent' };
+
+  it('sentByOwnerOrAgent: пускает и его, прочим — как sentByPolisOwner', () => {
+    for (const app of [ownerApp, 'cli', 'agent']) {
+      expectOk(sentByOwnerOrAgent.check({ sender: { ownerApp, app } }));
+    }
+    expectOk(sentByOwnerOrAgent.check({ sender: agent }));
+    for (const sender of [{ ownerApp, app: 'shop' }, { ownerApp }]) {
+      const res = sentByOwnerOrAgent.check({ sender });
+      expectErr(res, 'POLIS_OWNER_APP_OTHER');
+    }
+  });
+
+  it('byPerson: агенту — отказ, назван хозяин или нет; прочим молчит', () => {
+    for (const sender of [agent, { ...agent, ownerApp }]) {
+      expectErr(byPerson.check({ sender }), 'PROJECT_BY_PERSON_ONLY');
+    }
+    for (const sender of [{}, { app: 'cli' }, { app: 'shop' }]) {
+      expectOk(byPerson.check({ sender }));
+    }
+  });
+
+  it('agentInNested: вложенную — можно, верхнюю — только человек', () => {
+    const top = project('Портал');
+    const goal = { projectId: top.uuid, name: 'Портал' };
+    const nested = expectOk(
+      ProjectAr.create(
+        {
+          ...{ uuid: testUuid('menu'), polisId: testUuid('polis') },
+          ...{ name: 'Меню', result: 'Работает', managerId: VERA },
+          inside: { goal, order: 1 },
+        },
+        VERA,
+        0,
+      ),
+    );
+    expectOk(agentInNested.check({ sender: agent, project: nested }));
+    const res = agentInNested.check({ sender: agent, project: top });
+    expectErr(res, 'PROJECT_BY_PERSON_ONLY');
+    expectOk(agentInNested.check({ sender: {}, project: top }));
   });
 });

@@ -1,6 +1,6 @@
 /** Вход kernel приложения (D-53, D-106): типы и поля, общие для модулей и приложения. */
 export { actionInput } from './action-input';
-export { APPS, AppName, isLedFrom, POLIS_APP } from './app-name';
+export { AGENT, APPS, AppName, isLedFrom, POLIS_APP } from './app-name';
 export type { AppUser } from './app-user';
 export { ComparedName } from './compared-name';
 export {
@@ -13,7 +13,14 @@ export {
   LateOrImportedInput,
 } from './happened';
 export { InvisibleChars } from './invisible-chars';
-export { type Author, authorFields, nextRecord } from './next-record';
+export {
+  type Author,
+  authorFields,
+  nextRecord,
+  type PersonAuthor,
+  personOf,
+  type RecordAuthor,
+} from './next-record';
 export { PeopleAnswer } from './people-answer';
 export { PeopleNames } from './people-names';
 export { PersonVo } from './person';

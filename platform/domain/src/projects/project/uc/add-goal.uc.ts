@@ -27,7 +27,7 @@ const ADD_GOAL = {
   rules: [
     // Первым: повтор узнают по нему, даже если внешнюю уже сдали или закрыли.
     ProjectRules.rules.idFree,
-    ProjectRules.rules.sentByPolisOwner,
+    ProjectRules.rules.sentByOwnerOrAgent,
     ProjectRules.rules.polisOwnerNamed,
     ProjectRules.rules.polisOpen,
     ProjectRules.rules.noOwnPolis,

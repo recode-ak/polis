@@ -1,6 +1,8 @@
 import { actionInput } from '@polis/kernel';
 import { UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
+import { ProjectErrors } from '../../project/project.errors';
+import { ProjectRules } from '../../project/project.rules';
 import { TaskArDef } from '../task.ar';
 import { TaskErrors } from '../task.errors';
 import { TaskPolicy } from '../task.policy';
@@ -16,9 +18,14 @@ const ERASE_TASK_WORDS = {
   callers: ['user', 'system'],
   visible: true,
   policy: TaskPolicy.rules.canReword,
+  rules: [ProjectRules.rules.byPerson],
   input: actionInput({ taskId: TaskState.entries.uuid }),
   output: v.object({}),
-  errors: [TaskErrors.NOT_FOUND, TaskErrors.NOT_DONE],
+  errors: [
+    TaskErrors.NOT_FOUND,
+    ProjectErrors.BY_PERSON_ONLY,
+    TaskErrors.NOT_DONE,
+  ],
   emits: [],
 } as const;
 

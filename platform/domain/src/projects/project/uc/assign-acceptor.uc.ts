@@ -25,6 +25,7 @@ const ASSIGN_ACCEPTOR = {
   visible: true,
   policy: ProjectPolicy.rules.canOrganize,
   rules: [
+    ProjectRules.rules.byPerson,
     ProjectRules.rules.sentByPolisOwner,
     ProjectRules.rules.acceptorIsHere,
   ],
@@ -37,6 +38,7 @@ const ASSIGN_ACCEPTOR = {
   errors: [
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
+    ProjectErrors.BY_PERSON_ONLY,
     PolisErrors.OWNER_APP_OTHER,
     ProjectErrors.ACCEPTOR_NOT_IN_POLIS,
     ProjectErrors.CLOSED,

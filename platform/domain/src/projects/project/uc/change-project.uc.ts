@@ -24,7 +24,11 @@ const CHANGE_PROJECT = {
   callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canManage,
-  rules: [ProjectRules.rules.sentByPolisOwner, ProjectRules.rules.nameFree],
+  rules: [
+    ProjectRules.rules.sentByOwnerOrAgent,
+    ProjectRules.rules.agentInNested,
+    ProjectRules.rules.nameFree,
+  ],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     name: ProjectInputFields.newName,
@@ -44,6 +48,7 @@ const CHANGE_PROJECT = {
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
     PolisErrors.OWNER_APP_OTHER,
+    ProjectErrors.BY_PERSON_ONLY,
     ProjectErrors.CLOSED,
     ProjectErrors.NOT_NESTED,
     ProjectErrors.GOAL_WRONG_STATE,

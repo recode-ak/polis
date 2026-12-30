@@ -1,5 +1,5 @@
 import { PolisErrors } from '@polis/domain/polis/contract';
-import { TaskErrors } from '@polis/domain/projects/contract';
+import { ProjectErrors, TaskErrors } from '@polis/domain/projects/contract';
 import { CoreErrors, type DomainError } from 'dmg-core';
 import { UnreadErrors } from './unread';
 
@@ -19,6 +19,8 @@ export const LATE = {
   declined: 'От этой задачи уже был отказ.',
   elsewhere: 'Эту задачу ведут в другом приложении.',
   ofApp: 'Эту задачу закроет само приложение.',
+  /** На экране не бывает: агент ходит мимо него. */
+  byPerson: 'Это делает человек, а не агент.',
   notYours:
     'Тебе её уже не изменить: задачу передали другим или ты там больше не состоишь.',
   notDone: 'У этой задачи отчёта нет.',
@@ -78,6 +80,7 @@ export const TaskRefusals = {
     [TaskErrors.ALREADY_DECLINED.code]: LATE.declined,
     [PolisErrors.OWNER_APP_OTHER.code]: LATE.elsewhere,
     [TaskErrors.OF_APP.code]: LATE.ofApp,
+    [ProjectErrors.BY_PERSON_ONLY.code]: LATE.byPerson,
     [CoreErrors.ACCESS_DENIED.code]: LATE.notYours,
     [TaskErrors.NOT_DONE.code]: LATE.notDone,
     [TaskErrors.NOTHING_CHANGED.code]: LATE.same,

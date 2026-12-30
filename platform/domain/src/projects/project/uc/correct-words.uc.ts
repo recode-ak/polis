@@ -5,6 +5,7 @@ import { ProjectArDef } from '../project.ar';
 import { ProjectErrors } from '../project.errors';
 import { ProjectEvents } from '../project.events';
 import { ProjectPolicy } from '../project.policy';
+import { ProjectRules } from '../project.rules';
 import { ProjectState, WordsFields, WordsInputFields } from '../project.state';
 
 /** День исправления — часы. */
@@ -18,6 +19,7 @@ export const CorrectWordsUcDef = UseCaseDef.define({
   callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canCorrect,
+  rules: [ProjectRules.rules.byPerson],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
     record: WordsFields.record,
@@ -27,6 +29,7 @@ export const CorrectWordsUcDef = UseCaseDef.define({
   output: v.object({}),
   errors: [
     ProjectErrors.NOT_FOUND,
+    ProjectErrors.BY_PERSON_ONLY,
     ProjectErrors.RECORD_NOT_FOUND,
     ProjectErrors.WORDS_ABSENT,
     ProjectErrors.NOTHING_CHANGED,

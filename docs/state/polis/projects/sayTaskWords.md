@@ -10,7 +10,8 @@
 
 ## Связи
 
-- → Отказывает ошибкой: [Ничего не изменилось](errors.md#task/TASK_NOTHING_CHANGED), [Задача не выполнена человеком](errors.md#task/TASK_NOT_DONE), [Задачи нет](errors.md#task/TASK_NOT_FOUND)
+- → Проверяет правило: [Делает человек, а не агент](project.md#byPerson)
+- → Отказывает ошибкой: [Это делает человек](errors.md#project/PROJECT_BY_PERSON_ONLY), [Ничего не изменилось](errors.md#task/TASK_NOTHING_CHANGED), [Задача не выполнена человеком](errors.md#task/TASK_NOT_DONE), [Задачи нет](errors.md#task/TASK_NOT_FOUND)
 - → Работает с агрегатом: [Задача](task.md)
 
 ## Свойства

@@ -11,9 +11,9 @@
 ## Связи
 
 - → Вызывает UC: [Участники полиса](../polis/getParticipants.md), [Полис](../polis/getPolis.md)
-- → Проверяет правило: [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner), [Цель вложенная](project.md#goalNested)
+- → Проверяет правило: [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner), [Делает человек, а не агент](project.md#byPerson), [Цель вложенная](project.md#goalNested)
 - → Публикует: [Вложенная цель возвращена](events.md#project/goalReturned), [Вложенную цель вернули](events.md#project/nestedBack)
-- → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Принимающий говорит сам](errors.md#project/PROJECT_ACCEPTOR_DECIDES), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [У проекта нет заказчика](errors.md#project/PROJECT_CUSTOMER_ABSENT), [Вложенная цель не в том состоянии](errors.md#project/PROJECT_GOAL_WRONG_STATE), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Цель верхняя](errors.md#project/PROJECT_NOT_NESTED)
+- → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Принимающий говорит сам](errors.md#project/PROJECT_ACCEPTOR_DECIDES), [Это делает человек](errors.md#project/PROJECT_BY_PERSON_ONLY), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [У проекта нет заказчика](errors.md#project/PROJECT_CUSTOMER_ABSENT), [Вложенная цель не в том состоянии](errors.md#project/PROJECT_GOAL_WRONG_STATE), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Цель верхняя](errors.md#project/PROJECT_NOT_NESTED)
 - → Работает с агрегатом: [Проект](project.md)
 
 ## Свойства

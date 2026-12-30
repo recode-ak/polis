@@ -28,6 +28,7 @@ export const TransferProjectUcDef = UseCaseDef.define({
   rules: [
     ProjectRules.rules.noOwnPolis,
     ProjectRules.rules.goalTop,
+    ProjectRules.rules.byPerson,
     ProjectRules.rules.sentByPolisOwner,
     // Раньше поправимых: иначе человека зря введут в тот полис.
     ProjectRules.rules.noGoalsInside,
@@ -45,6 +46,7 @@ export const TransferProjectUcDef = UseCaseDef.define({
   errors: [
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
+    ProjectErrors.BY_PERSON_ONLY,
     PolisErrors.OWNER_APP_OTHER,
     ProjectErrors.HAS_OWN_POLIS,
     ProjectErrors.INSIDE_GOAL,

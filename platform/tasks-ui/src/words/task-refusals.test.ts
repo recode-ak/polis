@@ -9,6 +9,7 @@ import {
   ExternalGetTaskUcDef,
   ExternalSayTaskWordsUcDef,
   ExternalTakeTaskUcDef,
+  ProjectErrors,
   TaskErrors,
 } from '@polis/domain/projects/contract';
 import { type AnyErrorDef, CoreErrors } from 'dmg-core';
@@ -65,6 +66,7 @@ describe('Слова отказов', () => {
       [TaskErrors.TAKEN.code]: 'Задачу уже делают.',
       [TaskErrors.ALREADY_DECLINED.code]: 'От этой задачи уже был отказ.',
       [TaskErrors.OF_APP.code]: 'Эту задачу закроет само приложение.',
+      [ProjectErrors.BY_PERSON_ONLY.code]: 'Это делает человек, а не агент.',
       [TaskErrors.NOT_DONE.code]: 'У этой задачи отчёта нет.',
       [TaskErrors.NOTHING_CHANGED.code]: 'Отчёт уже такой.',
     });

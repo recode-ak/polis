@@ -55,6 +55,7 @@ export class ListNestedGoalsUc extends UseCaseFromDef<
   ) {
     return nestedView(
       asked,
+      this.resolve.records,
       (input) => this.call(GetPolisUcDef, input, caller, trace),
       (input) => this.call(GetParticipantsUcDef, input, caller, trace),
       (input) => this.call(GetUsersByIdsUcDef, input, caller, trace),

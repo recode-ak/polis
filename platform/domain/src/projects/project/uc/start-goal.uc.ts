@@ -19,7 +19,7 @@ const START_GOAL = {
   callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canManage,
-  rules: [ProjectRules.rules.sentByPolisOwner, ProjectRules.rules.goalNested],
+  rules: [ProjectRules.rules.sentByOwnerOrAgent, ProjectRules.rules.goalNested],
   input: actionInput({
     projectId: ProjectState.entries.uuid,
   }),

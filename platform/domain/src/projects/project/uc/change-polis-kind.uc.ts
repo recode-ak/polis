@@ -31,6 +31,7 @@ const CHANGE_POLIS_KIND = {
   visible: true,
   policy: ProjectPolicy.rules.canChangeKind,
   rules: [
+    ProjectRules.rules.byPerson,
     ProjectRules.rules.sentByPolisOwner,
     ProjectRules.rules.ownPolisFree,
     ProjectRules.rules.nameFree,
@@ -64,6 +65,7 @@ const CHANGE_POLIS_KIND = {
   errors: [
     PolisErrors.NOT_FOUND,
     PolisErrors.PARENT_ABSENT,
+    ProjectErrors.BY_PERSON_ONLY,
     PolisErrors.OWNER_APP_OTHER,
     PolisErrors.CLOSED,
     PolisErrors.KIND_SAME,

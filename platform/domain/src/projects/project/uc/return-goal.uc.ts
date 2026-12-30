@@ -30,7 +30,11 @@ const RETURN_GOAL = {
   callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canAccept,
-  rules: [ProjectRules.rules.sentByPolisOwner, ProjectRules.rules.goalNested],
+  rules: [
+    ProjectRules.rules.byPerson,
+    ProjectRules.rules.sentByPolisOwner,
+    ProjectRules.rules.goalNested,
+  ],
   input: v.pipe(
     actionInput({
       projectId: ProjectState.entries.uuid,
@@ -44,6 +48,7 @@ const RETURN_GOAL = {
   errors: [
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
+    ProjectErrors.BY_PERSON_ONLY,
     PolisErrors.OWNER_APP_OTHER,
     ProjectErrors.NOT_NESTED,
     ProjectErrors.CLOSED,

@@ -27,6 +27,7 @@ const COMPLETE_PROJECT = {
   visible: true,
   policy: ProjectPolicy.rules.canAccept,
   rules: [
+    ProjectRules.rules.byPerson,
     ProjectRules.rules.sentByPolisOwner,
     ProjectRules.rules.polisOwnerNamed,
     ProjectRules.rules.onlyAccepted,
@@ -46,6 +47,7 @@ const COMPLETE_PROJECT = {
   errors: [
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
+    ProjectErrors.BY_PERSON_ONLY,
     PolisErrors.OWNER_APP_OTHER,
     PolisErrors.OWNER_APP_ABSENT,
     ProjectErrors.INSIDE_GOAL,

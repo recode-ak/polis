@@ -16,15 +16,17 @@
 
 | Вид | Узлов |
 |---|---|
-| Доменное правило | 20 |
+| Доменное правило | 22 |
 | [Событие](events.md) | 16 |
-| [Ошибка](errors.md) | 22 |
+| [Ошибка](errors.md) | 23 |
 
 ## Доменное правило
 
 | Узел | Описание | Свойства | Связи |
 |---|---|---|---|
 | <a id="acceptorIsHere"></a>Принимающий — организатор или участник полиса `polis/projects/project/acceptorIsHere` | Принимать может организатор или нынешний участник полиса, который управляет делом; член без этого, ушедший и посторонний — нет. |  | → Отказывает ошибкой: [Принимающий не из этого полиса](errors.md#project/PROJECT_ACCEPTOR_NOT_IN_POLIS)<br>← Проверяет правило: [Назвать, сменить или снять принимающего](assignAcceptor.md) |
+| <a id="agentInNested"></a>Агент — только вложенную цель `polis/projects/project/agentInNested` | Сам проект, верхнюю цель, меняет и отменяет человек; агенту — только вложенные. |  | → Отказывает ошибкой: [Это делает человек](errors.md#project/PROJECT_BY_PERSON_ONLY)<br>← Проверяет правило: [Отменить проект](cancelProject.md), [Изменить проект](changeProject.md) |
+| <a id="byPerson"></a>Делает человек, а не агент `polis/projects/project/byPerson` | Агенту по поручению человека это нельзя, назван у полиса хозяин или нет. |  | → Отказывает ошибкой: [Это делает человек](errors.md#project/PROJECT_BY_PERSON_ONLY)<br>← Проверяет правило: [Принять вложенную цель](acceptGoal.md), [Назвать, сменить или снять принимающего](assignAcceptor.md), [Сменить руководителя цели](assignManager.md), [Поручить задачу другим](assignTask.md), [Сменить вид полиса](changePolisKind.md), [Закрыть проект выполненным](completeProject.md), [Исправить свои слова](correctWords.md), [Завести проект](createProject.md), [Отказаться от задачи](declineTask.md), [Стереть слова о сделанном](eraseTaskWords.md), [Дать цели свой полис](giveOwnPolis.md), [Переместить цель](moveProject.md), [Переместить задачу](moveTask.md), [Вернуть вложенную цель](returnGoal.md), [Сказать, что сделано](sayTaskWords.md), [Остановить проект](stopProject.md), [Взять задачу](takeTask.md), [Передать цель](transferProject.md), [Сделать задачу целью](turnIntoGoal.md) |
 | <a id="goalNested"></a>Цель вложенная `polis/projects/project/goalNested` | Начинают, сдают, принимают и возвращают только цель, что стоит внутри другой; верхнюю, и закрытую, — нет. |  | → Отказывает ошибкой: [Цель верхняя](errors.md#project/PROJECT_NOT_NESTED)<br>← Проверяет правило: [Принять вложенную цель](acceptGoal.md), [Вернуть вложенную цель](returnGoal.md), [Начать вложенную цель](startGoal.md), [Сдать вложенную цель](submitGoal.md) |
 | <a id="goalNotProject"></a>Названа цель, а не проект `polis/projects/project/goalNotProject` | У проекта свой полис: задачу ставят там, и закрытый проект — не цель. |  | → Отказывает ошибкой: [У проекта свой полис](errors.md#project/PROJECT_HAS_OWN_POLIS)<br>← Проверяет правило: [Поставить задачу](createTask.md), [Переместить задачу](moveTask.md), [Открыть задачу приложения](openAppTask.md) |
 | <a id="goalNotSubmitted"></a>Цель не ждёт приёмки `polis/projects/project/goalNotSubmitted` | В сданную вложенную цель задач не кладут: приёмка встала бы на готовой работе. Сначала её возвращают. |  | → Отказывает ошибкой: [Вложенная цель не в том состоянии](errors.md#project/PROJECT_GOAL_WRONG_STATE)<br>← Проверяет правило: [Поставить задачу](createTask.md), [Переместить задачу](moveTask.md), [Открыть задачу приложения](openAppTask.md) |

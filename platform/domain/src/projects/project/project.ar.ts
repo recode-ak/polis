@@ -4,6 +4,9 @@ import {
   ComparedName,
   type Happened,
   nextRecord,
+  type PersonAuthor,
+  personOf,
+  type RecordAuthor,
   reworded,
   type Words,
 } from '@polis/kernel';
@@ -250,7 +253,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
 
   static create(
     input: CreateProject,
-    by: Author,
+    by: RecordAuthor,
     at: Timestamp,
   ): Result<ProjectAr, never> {
     const { uuid, polisId, ownPolisId, fromTask, inside, ...content } = input;
@@ -396,7 +399,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
    */
   changeDetails(
     { reason, ...said }: ChangeProject,
-    by: string,
+    by: PersonAuthor,
     at: Timestamp,
   ): Result<void, EditError | SameError | ReasonError> {
     return this.change(at, (draft, emit) => {
@@ -623,7 +626,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   /** Отменён — остановлен с признаком: прежний тег четвёртого состояния не знает. */
   cancel(
     reason: string,
-    by: string,
+    by: PersonAuthor,
     at: Timestamp,
     happened?: Happened,
     ownerApp?: string,
@@ -634,12 +637,12 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
 
   /**
    * Остановлена вместе с внешней: исход, день, автор и причина — её, на чём
-   * стояла сама — видно. Внешняя уже закрыта; весть — одна, о ней.
+   * стояла сама — видно. Внешняя уже закрыта; весть — одна, о ней. Агента
+   * называет `by`: в состоянии внешней отметки нет.
    */
-  stopWith(outer: ProjectAr): Result<void, ClosedError> {
+  stopWith(outer: ProjectAr, by: RecordAuthor): Result<void, ClosedError> {
     const { uuid, closed } = outer.state;
-    const by = closed?.app === undefined ? closed?.by : { app: closed.app };
-    if (!closed?.reason || by === undefined) {
+    if (!closed?.reason) {
       // biome-ignore lint/plugin: ERR-01: недостижимо — операция сначала останавливает внешнюю
       throw new Error('open-polis: внешняя цель ещё не остановлена');
     }
@@ -674,13 +677,14 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
    * Вложенную цель взяли в работу; внешняя сама от этого не начинается. Начало
    * от приложения — только в записи: поля для него прежние версии не прочтут.
    */
-  startGoal(by: Author, at: Timestamp): Result<void, StepError> {
+  startGoal(by: RecordAuthor, at: Timestamp): Result<void, StepError> {
     return this.change(at, (draft, emit) => {
       const found = nestedOf(draft, 'next');
       if (!found.ok) return found;
+      const said = nextRecord(draft, by, at);
       found.value.step = 'started';
-      if (typeof by === 'string') found.value.started = { by, at };
-      emit(ProjectEvents.goalStarted.make(nextRecord(draft, by, at)));
+      if (said.by) found.value.started = { by: said.by, at };
+      emit(ProjectEvents.goalStarted.make(said));
       return ok();
     });
   }
@@ -688,7 +692,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   /** Вложенная готова, по мнению сдающего. Закрыто ли внутри — в правилах. */
   submitGoal(
     { ready, where }: SubmitGoal,
-    by: string,
+    by: PersonAuthor,
     at: Timestamp,
     ownerApp?: string,
   ): Result<void, StepError> {
@@ -698,7 +702,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       const said = nextRecord(draft, by, at);
       found.value.step = 'submitted';
       found.value.submission = {
-        ...{ record: said.no, by, at },
+        ...{ record: said.no, by: personOf(by), at },
         ready: { text: ready, at },
         where: { text: where, at },
       };
@@ -844,6 +848,11 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     };
   }
 
+  /** Номер записи о последней сдаче; нет — не сдавали или цель верхняя. */
+  get submissionRecord(): number | undefined {
+    return this.state.nested?.submission?.record;
+  }
+
   /** Все, кого называет проект сейчас; повторы возможны. */
   peopleIds(): readonly string[] {
     const { managerId, acceptorId, closed, nested } = this.state;
@@ -855,7 +864,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   /** Закрыт с причиной, а не выполнен; отменённого и переведённого отличает признак. */
   private halt(
     reason: string,
-    by: Author,
+    by: RecordAuthor,
     at: Timestamp,
     mark: HaltMark,
     ownerApp: string | undefined,
