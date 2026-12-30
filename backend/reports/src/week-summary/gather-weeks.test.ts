@@ -684,7 +684,9 @@ describe('неделя и сбои', () => {
     expect((await run(GATHER)).failed).toBeGreaterThan(0);
     expect(near()).toEqual([END, before + 2, 1]);
     expect(stand.upTo()).toBe(END);
-    expect(logged()).toContain('TypeError');
+    expect(logged()).toContain(
+      `Весть компании ${COMPANY} без недели: TypeError`,
+    );
     expect(logged()).not.toContain(SAID);
     stand.companyWeekRepo.findById = findById;
     await run(GATHER + HOUR);
