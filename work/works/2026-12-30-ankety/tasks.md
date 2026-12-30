@@ -4,20 +4,21 @@
 
 ## План
 
-- [ ] Заключительный круг плана отдельной комнатой; итог — в «Вердикты» (служебная)
+- [x] Заключительный круг плана отдельной комнатой; итог — в «Вердикты» (служебная)
 - [x] Расхождения внесены в spec — координатор (служебная)
-- [ ] Договор прочла школа, возражения сняты; u7-dev извещён (служебная)
-- [ ] Школа и сервер назвали день переноса или порядок для открытых окон (US-9)
+- [x] Договор прочла школа, возражения сняты; u7-dev извещён (служебная)
+- [x] Школа и сервер назвали день переноса или порядок для открытых окон (US-9)
 
 ## Фаза 1. Круг насквозь
 
-- **Файлы:** `platform/domain/src/questionnaires/**`; `backend/questionnaires/**`; `platform/domain/src/polis.app.ts`; `backend/app/src/split-outbox.ts`; `runners/assembly/src/app.ts`; `runners/service/src/polis-server.ts`; `connect/src/{questionnaires,index,open-polis,polis-events,companies-transport,live-service.fixture}.ts`; корневой `package.json`; `scripts/{backup,deploy}.sh`.
+- **Файлы:** `platform/domain/src/questionnaires/**`; `backend/questionnaires/**`; `platform/domain/src/polis.app.ts`; `runners/assembly/src/app.ts`; `runners/service/src/polis-server.ts`; `connect/src/{questionnaires,index,open-polis,polis-events,companies-transport,live-service.fixture}.ts`; корневой `package.json`; `scripts/{backup,deploy}.sh`.
 - **Листы:** новый `platform/domain/docs/questionnaires.md`; `docs/guides/{deploy,restore,deploy-events}.md`; `docs/decisions.md`, D-PL-44; `docs/invariants/README.md`; `docs/glossary.md`; `docs/engines/{questionnaires,evaluation}.md`.
 
 - [ ] Бриф (служебная)
 - [ ] Красные тесты: круг, ответ, операции, порядок записей, повтор после сбоя (US-3, US-7)
 - [ ] Домен: круг, лист, ответ, путь без веток, весть (US-3)
-- [ ] База с исходящими; `SplitOutbox` и `FeedSender` о ней знают; весть одна и не в `events.json` (US-3)
+- [ ] База с исходящими, создаётся при запуске; `FeedSender` о ней знает; весть одна и не в `events.json` (US-3)
+- [ ] Слов нет в журнале операций и во всём каталоге данных, кроме базы (служебная)
 - [ ] `openRound` с задачами и повтором; замер на 30 спрошенных (US-3, US-7)
 - [ ] `saveAnswer`, `finishAnswer`, `getMyAnswer`, `getRound` (US-2, US-3, US-7)
 - [ ] Вход `open-polis/questionnaires`, по сети и в памяти (US-3, US-7)
@@ -36,7 +37,7 @@
 
 - [ ] Бриф (служебная)
 - [ ] Красные тесты: три формы, лист ушедшего, анкета курса школы (US-1, US-2, US-7)
-- [ ] `showIf`, `min` и `max`, уточнение, пропуск, `whole` (US-2, US-7)
+- [ ] `showIf`, `min` и `max`, уточнение, пропуск, `required` (US-2, US-7)
 - [ ] `pick`, `canAdd`, `markPeople` (US-2, US-5)
 - [ ] Ход ответа и `left` (US-7)
 - [ ] Сдача: `docs:gen`, `check`, раздел «Сдача» брифа
@@ -50,7 +51,7 @@
 
 - [ ] Бриф (служебная)
 - [ ] Красные тесты: срок и последний ответ в один миг, задание без модели, обрыв прогона (US-1, US-3)
-- [ ] Срок при чтении и в командах; `closeDueRounds` под замком, свой планировщик (US-1)
+- [ ] Срок при чтении и в командах; `closeDueRounds` под замком с паузой, доделка отставших задач, свой планировщик; прогон в памяти (US-1)
 - [ ] `closeRound` с причиной (US-1, US-3, US-7)
 - [ ] `listRoundProgress` (US-3)
 - [ ] «Со слов» (US-4)
@@ -104,5 +105,5 @@
 
 - [ ] Знание оседает: [documentalist](../../../node_modules/dmg-core/docs/product/people/documentalist.md) (служебная)
 - [ ] Журнал выпусков, «Готовится»: что получили приложения, что увидят люди на старом, что потеряет откат (служебная)
-- [ ] Итог, `summary.md`; туда же — удалить скрипт после переноса (служебная)
+- [ ] Итог, `summary.md`; туда же — удалить скрипт после закрытия релиза (служебная)
 - [ ] Фасилитация (служебная)
