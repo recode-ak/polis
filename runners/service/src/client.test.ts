@@ -832,6 +832,52 @@ describe('имена сменили, настройка прежняя', () => {
   );
 });
 
+it('сервис прежний, имён в списке не отдаёт — projects, work и deeds работают', async () => {
+  const old = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: async (request) => {
+      const { pathname } = new URL(request.url);
+      const answered = await fetch(`${intake.url}${pathname}`, {
+        method: request.method,
+        headers: request.headers,
+        body: request.method === 'GET' ? undefined : await request.bytes(),
+      });
+      if (pathname !== '/projects') return answered;
+      const { ok, value } = (await answered.json()) as {
+        ok: boolean;
+        value: { names?: unknown }[];
+      };
+      return Response.json({ ok, value: value.map(({ names, ...it }) => it) });
+    },
+  });
+  await act('projects', 'changeProject', { projectId, name: 'Полис' });
+  const access = { url: old.url.origin, key: KEY };
+  const say = async (project: string, ...args: string[]) => {
+    const projects = { [repo('polis')]: project };
+    await Bun.write(at(CONFIG), JSON.stringify({ ...access, projects }));
+    const out: string[] = [];
+    const code = await runClient(args, {
+      ...{ home: home().path, cwd: repo('polis'), now: () => 0 },
+      log: (line) => out.push(line),
+      fail: (line) => out.push(line),
+      stdin: async () => '',
+    });
+    return [code, ...out.join('\n').split('\n')];
+  };
+
+  expect(await say('u7/Полис', 'projects')).toContain(
+    'u7/Полис (этот каталог)',
+  );
+  expect((await say('u7/Полис', 'work', 'Готово')).at(-1)).toBe(
+    'записано: u7/Полис',
+  );
+  expect((await say('u7/Полис', 'deeds')).slice(0, 2)).toEqual([0, 'u7/Полис']);
+  // Прежнего имени такой сервис не знает — как и до обновления клиента.
+  expect((await say(PROJECT, 'work', 'Готово'))[0]).toBe(1);
+  await old.stop(true);
+});
+
 it('проект передали другой компании — старый адрес неизвестен', async () => {
   await pass();
   const { polisId: other = '' } = await act('polis', 'registerPolis', {
