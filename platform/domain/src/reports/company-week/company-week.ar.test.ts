@@ -331,7 +331,10 @@ describe('чего ждать от недели дня', () => {
     const week = create();
     expectOk(week.begin(MONDAY, day));
     const now = MONDAY + 2 * HOUR;
-    expect(seen(week, '14', now)).toEqual(waited('11', '17', '18T09:00'));
+    for (const on of ['11', '14', '17']) {
+      expect(seen(week, on, now)).toEqual(waited('11', '17', '18T09:00'));
+    }
+    expect(seen(week, '10', now)).toEqual(days('04', '10'));
     expectOk(week.finish(now));
     expect(seen(week, '14', now)).toEqual(days('11', '17'));
   });
