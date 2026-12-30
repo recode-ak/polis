@@ -23,6 +23,12 @@ export const ListOpenProjectsUcDef = UseCaseDef.define({
       address: F.string(
         'Как назвать проект: «компания/проект», вложенную цель — с именами всех внешних: «компания/проект/цель»',
       ),
+      names: v.pipe(
+        v.optional(v.array(v.array(v.string()))),
+        v.description(
+          'Как звали: по уровням address — компания, внешние, сама цель, — в каждом нынешнее имя, за ним прежние. Нет — имён не меняли ни на одном уровне',
+        ),
+      ),
       goalId: v.pipe(
         v.optional(ProjectState.entries.uuid),
         v.description('Прямая внешняя цель вложенной; нет — цель верхняя'),

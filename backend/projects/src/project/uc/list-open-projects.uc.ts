@@ -57,11 +57,17 @@ export class ListOpenProjectsUc extends UseCaseFromDef<
           .map((project) => {
             const { uuid: projectId, goalId } = project;
             const aloneSince = tree.aloneSince(project);
+            const { name, formerNames = [] } = polis;
+            const goals = [...tree.outside(project), project];
+            const names = [
+              [name, ...formerNames],
+              ...goals.map((goal) => [...goal.names]),
+            ];
+            const isRenamed = names.some((held) => held.length > 1);
             return {
               projectId,
-              address: [polis, ...tree.outside(project), project]
-                .map(({ name }) => name)
-                .join('/'),
+              address: names.map(([now]) => now).join('/'),
+              ...(isRenamed && { names }),
               ...(goalId && { goalId }),
               ...(aloneSince !== undefined && { aloneSince }),
               stages: NO_STAGES.stages,

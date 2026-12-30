@@ -8,6 +8,8 @@ type NamedDir = { readonly dir: string; readonly project: string };
 type OpenProject = {
   readonly projectId: string;
   readonly address: string;
+  /** По уровням адреса — нынешнее имя и прежние; нет — имён не меняли. */
+  readonly names?: readonly (readonly string[])[];
   /** Прямая внешняя вложенной. */
   readonly goalId?: string;
   /** С какого мига вложенная идёт одна; рядом идёт другая — нет. */
@@ -16,6 +18,23 @@ type OpenProject = {
 
 /** Проект по имени; `exact` — нашлось само имя, а не внешняя вместо него. */
 type Found = { readonly projectId: string; readonly exact: boolean };
+
+/**
+ * Что в адресе остаётся после этих имён, по одному с уровня; пусто — адрес
+ * кончился. Имя бывает и с «/», поэтому адрес не режут, а ведут по именам.
+ */
+function restsAfter(
+  path: string,
+  [names, ...inner]: readonly (readonly string[])[],
+): readonly string[] {
+  if (!names) return [path];
+  return names.flatMap((name) => {
+    const { key } = new ComparedName(name);
+    const rest = path.slice(key.length + 1);
+    const isHere = path.startsWith(`/${key}`) && /^(?:\/|$)/.test(rest);
+    return isHere ? restsAfter(rest, inner) : [];
+  });
+}
 
 /** Место всей чужой работы: где она шла, polis не знает и не хранит. */
 const ALIEN = 'чужое';
@@ -70,15 +89,15 @@ export class ProjectDirs {
     return this.ownerOf(this.found(name), at);
   }
 
-  /** Имена каталогов, которых среди открытых проектов нет: их пора поправить. */
+  /** Имена каталогов, по которым открытый проект не узнать: их пора поправить. */
   unknown(): readonly string[] {
     const names = new Set(this.dirs.map(({ project }) => project));
     return [...names].filter((name) => !this.isKnown(name));
   }
 
-  /** Есть ли открытый проект ровно с этим именем. */
+  /** Узнаётся ли по этому имени открытый проект, а не внешняя вместо него. */
   isKnown(name: string): boolean {
-    return this.exactly(name) !== undefined;
+    return this.found(name)?.exact === true;
   }
 
   private ownerOf(found: Found | undefined, at: Timestamp): string | undefined {
@@ -95,17 +114,28 @@ export class ProjectDirs {
     return only ? this.runningIn(only.projectId, at) : projectId;
   }
 
+  /**
+   * Проект с этим именем, а нет его — самая глубокая из внешних. Нынешнее имя
+   * сильнее прежнего; подошли по прежним двое — не угадываем.
+   */
   private found(name: string): Found | undefined {
-    const projectId = this.exactly(name);
-    if (projectId) return { projectId, exact: true };
-    const parts = name.split('/');
-    if (parts.length <= 2) return undefined;
-    const outer = this.found(parts.slice(0, -1).join('/'));
-    return outer && { ...outer, exact: false };
-  }
-
-  private exactly(name: string): string | undefined {
-    const wanted = new ComparedName(name);
-    return this.open.find(({ address }) => wanted.isSame(address))?.projectId;
+    const path = `/${new ComparedName(name).key}`;
+    const fits = this.open.flatMap(({ projectId, address, names = [] }) => {
+      const now = restsAfter(path, [[address]]);
+      const former = names.length > 0 ? restsAfter(path, names) : [];
+      return [
+        ...now.map((rest) => ({ projectId, rest, isNow: true })),
+        ...former.map((rest) => ({ projectId, rest, isNow: false })),
+      ];
+    });
+    const left = Math.min(...fits.map(({ rest }) => rest.length));
+    const nearest = fits.filter(({ rest }) => rest.length === left);
+    const now = nearest.find(({ isNow }) => isNow);
+    const ids = new Set(nearest.map(({ projectId }) => projectId));
+    const [only] = ids;
+    const projectId = now?.projectId ?? (ids.size === 1 ? only : undefined);
+    return projectId === undefined
+      ? undefined
+      : { projectId, exact: left === 0 };
   }
 }
