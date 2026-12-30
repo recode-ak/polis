@@ -1,0 +1,108 @@
+# Задачи: «Анкеты»
+
+**Назначение:** шаги [плана](./plan.md) с отметками. В скобках — [истории](./spec.md#истории); «служебная» — без истории. Состав и приёмка фаз — в плане.
+
+## План
+
+- [ ] Заключительный круг плана отдельной комнатой; итог — в «Вердикты» (служебная)
+- [x] Расхождения внесены в spec — координатор (служебная)
+- [ ] Договор прочла школа, возражения сняты; u7-dev извещён (служебная)
+- [ ] Школа и сервер назвали день переноса или порядок для открытых окон (US-9)
+
+## Фаза 1. Круг насквозь
+
+- **Файлы:** `platform/domain/src/questionnaires/**`; `backend/questionnaires/**`; `platform/domain/src/polis.app.ts`; `backend/app/src/split-outbox.ts`; `runners/assembly/src/app.ts`; `runners/service/src/polis-server.ts`; `connect/src/{questionnaires,index,open-polis,polis-events,companies-transport,live-service.fixture}.ts`; корневой `package.json`; `scripts/{backup,deploy}.sh`.
+- **Листы:** новый `platform/domain/docs/questionnaires.md`; `docs/guides/{deploy,restore,deploy-events}.md`; `docs/decisions.md`, D-PL-44; `docs/invariants/README.md`; `docs/glossary.md`; `docs/engines/{questionnaires,evaluation}.md`.
+
+- [ ] Бриф (служебная)
+- [ ] Красные тесты: круг, ответ, операции, порядок записей, повтор после сбоя (US-3, US-7)
+- [ ] Домен: круг, лист, ответ, путь без веток, весть (US-3)
+- [ ] База с исходящими; `SplitOutbox` и `FeedSender` о ней знают; весть одна и не в `events.json` (US-3)
+- [ ] `openRound` с задачами и повтором; замер на 30 спрошенных (US-3, US-7)
+- [ ] `saveAnswer`, `finishAnswer`, `getMyAnswer`, `getRound` (US-2, US-3, US-7)
+- [ ] Вход `open-polis/questionnaires`, по сети и в памяти (US-3, US-7)
+- [ ] Клиент `v0.26.0` с новым сервисом (служебная)
+- [ ] Шину отключили и вернули: круги целы, весть ушла (служебная)
+- [ ] Снимок, проверка при выкатке, восстановление на временном каталоге (служебная)
+- [ ] Сдача: `docs:gen`, `check`, раздел «Сдача» брифа
+- [ ] Ревью другой комнатой
+- [ ] spec, план и листы приведены к сдаче
+- [ ] Коммит назван школе, она подключила вход у себя (служебная)
+
+## Фаза 2. Путь по листу
+
+- **Файлы:** `platform/domain/src/questionnaires/{round,answer}/**`, `backend/questionnaires/src/answer/**`, `connect/src/questionnaires.test.ts`.
+- **Листы:** `platform/domain/docs/questionnaires.md`.
+
+- [ ] Бриф (служебная)
+- [ ] Красные тесты: три формы, лист ушедшего, анкета курса школы (US-1, US-2, US-7)
+- [ ] `showIf`, `min` и `max`, уточнение, пропуск, `whole` (US-2, US-7)
+- [ ] `pick`, `canAdd`, `markPeople` (US-2, US-5)
+- [ ] Ход ответа и `left` (US-7)
+- [ ] Сдача: `docs:gen`, `check`, раздел «Сдача» брифа
+- [ ] Ревью другой комнатой
+- [ ] spec, план и листы приведены к сдаче
+
+## Фаза 3. Конец круга
+
+- **Файлы:** `platform/domain/src/questionnaires/round/**`, `backend/questionnaires/src/round/**`, `runners/assembly/src/app.ts`, `runners/service/src/main.ts`.
+- **Листы:** `docs/decisions.md`, D-PL-45; `platform/domain/docs/questionnaires.md`; `docs/guides/deploy.md`.
+
+- [ ] Бриф (служебная)
+- [ ] Красные тесты: срок и последний ответ в один миг, задание без модели, обрыв прогона (US-1, US-3)
+- [ ] Срок при чтении и в командах; `closeDueRounds` под замком, свой планировщик (US-1)
+- [ ] `closeRound` с причиной (US-1, US-3, US-7)
+- [ ] `listRoundProgress` (US-3)
+- [ ] «Со слов» (US-4)
+- [ ] Сдача: `docs:gen`, `check`, раздел «Сдача» брифа
+- [ ] Ревью другой комнатой
+- [ ] spec, план и листы приведены к сдаче
+
+## Фаза 4. Чтения списком
+
+- **Файлы:** `platform/domain/src/questionnaires/**/uc/list-*.uc.ts`, `backend/questionnaires/**`, `connect/src/questionnaires.test.ts`.
+- **Листы:** `platform/domain/docs/questionnaires.md`; соглашение о страницах — в `docs/guides/connect-answers.md`.
+
+- [ ] Бриф (служебная)
+- [ ] Красные тесты: каждая строка «Экранов школы», обход страниц, предельный размер (US-1, US-8)
+- [ ] `listPersonAnswers` (US-1, US-8)
+- [ ] `listRounds` (US-7, US-8)
+- [ ] Сдача: `docs:gen`, `check`, раздел «Сдача» брифа
+- [ ] Ревью другой комнатой
+- [ ] spec, план и листы приведены к сдаче
+
+## Фаза 5. Правка и своё слово
+
+- **Файлы:** `platform/domain/src/questionnaires/**`, `backend/questionnaires/**`.
+- **Листы:** `platform/domain/docs/questionnaires.md`.
+
+- [ ] Бриф (служебная)
+- [ ] Красные тесты: стёртого нет во всём каталоге данных, прежнее видно, закрытый полис, повтор (US-6)
+- [ ] `reviseAnswer`, `eraseAnswer` (US-6)
+- [ ] `sayOwnWord`, `eraseOwnWord` (US-6)
+- [ ] Сдача: `docs:gen`, `check`, раздел «Сдача» брифа
+- [ ] Ревью другой комнатой
+- [ ] spec, план и листы приведены к сдаче
+
+## Фаза 6. Перенос и репетиция
+
+- **Файлы:** `backend/questionnaires/src/from-school.ts` с тестом; `connect/src/questionnaires.test.ts`.
+- **Листы:** лист переноса рядом с планом; новый `docs/guides/connect-questionnaires.md`, строка в `docs/guides/connect.md` и `docs/index.md`.
+
+- [ ] Бриф (служебная)
+- [ ] Красные тесты: перенос, повтор, расхождение, отмена, отмена после первого ответа (US-9)
+- [ ] Скрипт переноса, сверки и отмены (US-9)
+- [ ] SC-4 на сборке: цель u7-dev, люди вне списка, «со слов» (US-2, US-4, US-5)
+- [ ] Гайд для приложений (служебная)
+- [ ] Лист переноса, команды проверены на копии (US-9)
+- [ ] Репетиция на копии данных с файлом школы, числа сошлись (US-9)
+- [ ] Сдача: `docs:gen`, `check`, раздел «Сдача» брифа
+- [ ] Полный аудит и ревью другой комнатой
+- [ ] spec, план и листы приведены к сдаче
+
+## Закрытие работы
+
+- [ ] Знание оседает: [documentalist](../../../node_modules/dmg-core/docs/product/people/documentalist.md) (служебная)
+- [ ] Журнал выпусков, «Готовится»: что получили приложения, что увидят люди на старом, что потеряет откат (служебная)
+- [ ] Итог, `summary.md`; туда же — удалить скрипт после переноса (служебная)
+- [ ] Фасилитация (служебная)
