@@ -235,7 +235,13 @@ describe('Перенос: что видно после', () => {
         },
       ],
     });
+    // Двоим — в разные дни: свой день у того, чей не «Готово».
+    const said = (await roundOf(ALL)).answers?.[1]?.said;
+    expect(said?.[0]).not.toHaveProperty('at');
+    expect(said?.[1]).toHaveProperty('at', day(2));
     const { items } = expectOk(await stand.about({ personIds: [SECOND] }));
+    expect(items[0]?.said[0]).not.toHaveProperty('at');
+    expect(items[1]?.said).toMatchObject([{ at: day(2) }]);
     expect(items).toMatchObject([
       {
         ...{ roundId: id(LATE), author: { personId: STUDENT }, asked: 1 },
@@ -258,6 +264,7 @@ describe('Перенос: что видно после', () => {
       {
         ...{ part: 'wish', question: 'why' },
         said: { options: ['job'], clarify: { job: 'Хочу\nв команду' } },
+        at: day(6),
       },
       { part: 'wish', question: 'where', said: { words: 'Тестировщиком' } },
     ]);
@@ -280,6 +287,23 @@ describe('Перенос: что видно после', () => {
         ...{ roundId: id(GOING), openedAt: day(9), imported: true },
         asked: [{ state: 'started', lastSavedAt: day(10), left: 1 }],
       },
+    ]);
+  });
+
+  it('идущая: перенесённое после «Готово» — своим днём, дописанное — днём «Готово»', async () => {
+    const askedId = id('going-w');
+    const time = { ...{ askedId, part: 'wish', question: 'time' } };
+    const save = { ...time, said: { words: 'Вечера' } };
+    expectOk(await stand.save(save, as(STUDENT)));
+    expectOk(await stand.finish(askedId, as(STUDENT)));
+    const [answer] = (await roundOf(GOING)).answers ?? [];
+    expect(answer?.finishedAt).toBe(T0);
+    expect(answer?.said).toEqual([
+      {
+        ...{ part: 'wish', question: 'why', at: day(10) },
+        said: { options: ['fun'] },
+      },
+      { part: 'wish', question: 'time', said: { words: 'Вечера' } },
     ]);
   });
 
@@ -404,8 +428,11 @@ describe('Перенос: повтор и числа', () => {
 
   const { answers } = rounds[DONE] as { answers: { said: object[] }[] };
   const [{ said, ...answer }] = answers as [{ said: object[] }];
+  const [why, ...rest] = said;
+  const later = [{ ...why, at: day(6, 10) }, ...rest];
   it.each([
     ['слово', { answers: [{ ...answer, said: said.slice(0, 2) }] }],
+    ['день слова', { answers: [{ ...answer, said: later }] }],
     ['день конца', { closed: { by: 'all', at: day(8) } }],
     ['refs', { refs: { courseId: 'c2' } }],
     ['ответа нет', { answers: [] }],

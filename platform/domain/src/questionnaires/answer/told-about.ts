@@ -5,7 +5,13 @@ import { GoneFields } from '../gone';
 import type { AskedSheet } from '../round/round.ar';
 import { optionOf, type Question, traitOf } from '../round/round-sheet';
 import type { AnswerAr } from './answer.ar';
-import type { AnswerState, Place, PreviousAt, SaidAt } from './answer.state';
+import {
+  type AnswerState,
+  type Place,
+  type PreviousAt,
+  type SaidAt,
+  SaidDayField,
+} from './answer.state';
 import { isAt } from './answer-course';
 import { isAnswer, type Said } from './said';
 
@@ -30,6 +36,7 @@ const AnsweredFields = {
     v.optional(F.string('Ответ словами')),
     v.description('Ответ словами; нет — выбирали или ответ сняли'),
   ),
+  at: SaidDayField,
 };
 
 /** Сказанное на один вопрос — вместе с тем, о чём спросили. */
@@ -68,8 +75,17 @@ export function shownOf(
   };
 }
 
+/** Сказанное и его день, если он не «Готово». */
+const answerTo = (
+  asks: Question,
+  { said, at }: Pick<SaidAt, 'said' | 'at'>,
+) => ({
+  ...wordsOf(asks, said),
+  ...(at !== undefined && { at }),
+});
+
 /** Выбранное — по порядку вариантов в вопросе. */
-function answerTo({ options = [] }: Question, said: Said) {
+function wordsOf({ options = [] }: Question, said: Said) {
   if ('words' in said) return { words: said.words };
   if (!('options' in said)) return {};
   const { options: chosen, clarify = {} } = said;
@@ -102,12 +118,12 @@ export function toldAbout(
       const now = said.find((at) => isAt(at, place));
       const before = previous
         .filter((at) => isAt(at, place))
-        .map(({ said, until }) => ({ ...answerTo(asks, said), until }));
+        .map((was) => ({ ...answerTo(asks, was), until: was.until }));
       if (!now && before.length === 0) return [];
       return [
         {
           ...{ part, question, text, trait },
-          ...(now && answerTo(asks, now.said)),
+          ...(now && answerTo(asks, now)),
           ...(before.length > 0 && { previous: before }),
         },
       ];

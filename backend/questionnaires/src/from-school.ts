@@ -14,7 +14,9 @@ import { join } from 'node:path';
 import {
   AnswerAr,
   AnswerArDef,
+  isAt,
   OpenRoundUcDef,
+  type Place,
   RoundAr,
   RoundArDef,
   SaveAnswerUcDef,
@@ -243,6 +245,11 @@ export class FromSchool {
     if (until > end || days.some((at) => at < openedAt || at > until))
       throw new Unfit(`${askedId}: дни не по порядку`);
     const lastSavedAt = Math.max(...days, 0) || (finishedAt ?? openedAt);
+    const placed: (Place & { readonly at: number })[] = [];
+    const dayOf = (place: Place) => {
+      const at = placed.find((each) => isAt(each, place))?.at;
+      return at !== finishedAt && { at };
+    };
     const answer = made(
       AnswerAr.create({ askedId, roundId: round.uuid }, lastSavedAt),
     );
@@ -253,6 +260,7 @@ export class FromSchool {
     for (const { at, ...each } of said) {
       const input = parse(SaveAnswerUcDef.input, { ...each, askedId });
       const { askedId: _, said: words, ...place } = input;
+      placed.push({ ...place, at });
       const told = answer.say(questions, { place, said: words }, at);
       if (!told.ok)
         throw new Unfit(`${askedId}: ${place.question} — ${told.error.code}`);
@@ -261,11 +269,12 @@ export class FromSchool {
       throw new Unfit(`${askedId}: сказанное не сохранилось целиком`);
     if (finishedAt !== undefined) round.finish(askedId, answer, finishedAt);
     if (answer.version === 0) return [];
+    const { said: kept, ...state } = answer.view();
     return [
       AnswerAr.restore({
-        ...answer.view(),
-        ...Fresh.base(askedId, this.now),
-        lastSavedAt,
+        ...state,
+        ...{ ...Fresh.base(askedId, this.now), lastSavedAt },
+        said: kept.map((each) => ({ ...each, ...dayOf(each) })),
       }),
     ];
   }

@@ -187,7 +187,7 @@ describe.each(sources)('%s: экраны', (_name, open) => {
           ...{ revisedAt: LATER, ownWord: word },
           said: [
             {
-              options: [{ code: 'never' }],
+              ...{ options: [{ code: 'never' }], at: LATER },
               previous: [{ options: [{ code: 'always' }], until: LATER }],
             },
           ],
@@ -210,7 +210,7 @@ describe.each(sources)('%s: экраны', (_name, open) => {
           ...{ said: [], revisedAt: LATER, erasedAt: LATER },
           previous: [
             { ...place, said: always, until: LATER },
-            { ...place, said: never, ...erased },
+            { ...place, said: never, at: LATER, ...erased },
             { ...aboutWeek, ...erased },
           ],
         },

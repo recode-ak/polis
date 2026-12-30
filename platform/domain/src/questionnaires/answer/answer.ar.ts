@@ -120,7 +120,7 @@ export class AnswerAr extends Aggregate<typeof AnswerArDef> {
     return this.put(questions, saying, { at, finished: false });
   }
 
-  /** Правка законченного: сменённое остаётся рядом, с днём, а обязательный не снять. */
+  /** Правка законченного: сменённое остаётся рядом, новое — со своим днём, а обязательный не снять. */
   revise(
     questions: Questions,
     saying: Saying,
@@ -154,7 +154,10 @@ export class AnswerAr extends Aggregate<typeof AnswerArDef> {
     if (isSame(before?.said ?? null, next)) return ok({ changed: false });
     return this.change(at, (draft) => {
       const others = draft.said.filter((each) => !isAt(each, place));
-      const told = next ? [...others, { ...place, said: next }] : others;
+      // У черновика дня нет: его слова — днём «Готово».
+      const day = finished && { at };
+      const fresh = next && { ...place, said: next, ...day };
+      const told = fresh ? [...others, fresh] : others;
       const now = saidOnPath(questions, { ...draft, said: told });
       if (finished) {
         const gone = toldIn(this.said).filter(

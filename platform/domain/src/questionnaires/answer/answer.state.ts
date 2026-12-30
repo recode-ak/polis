@@ -25,7 +25,18 @@ export const PickedVo = v.pipe(
   ),
 );
 
-export const SaidAtVo = v.strictObject({ ...PlaceFields, said: SaidVo });
+/** День одного слова: «Готово» — один на ответ, а сказано бывает и в другой. */
+export const SaidDayField = v.pipe(
+  v.optional(F.timestamp('слова')),
+  v.description(
+    'Когда сказано, если не в день «Готово»: сказал правкой или слово перенесено с прежним днём; нет — считай от finishedAt',
+  ),
+);
+
+export const SaidAtVo = v.strictObject({
+  ...{ ...PlaceFields, said: SaidVo },
+  at: SaidDayField,
+});
 
 export const PreviousAtVo = v.strictObject({
   ...SaidAtVo.entries,
@@ -71,7 +82,7 @@ export type AnswerState = v.InferOutput<typeof AnswerState>;
 export type SaidAt = AnswerState['said'][number];
 export type PreviousAt = AnswerState['previous'][number];
 /** Место в ответе: один вопрос об одном человеке. */
-export type Place = Omit<SaidAt, 'said'>;
+export type Place = Omit<SaidAt, 'said' | 'at'>;
 /** Что человек уже решил: сказанное и отмеченные. */
 export type Told = {
   readonly said: readonly SaidAt[];

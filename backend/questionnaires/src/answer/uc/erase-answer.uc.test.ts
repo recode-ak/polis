@@ -54,7 +54,7 @@ describe('EraseAnswerUc', () => {
     expect([answer?.revisedAt, answer?.erasedAt]).toEqual([T1, T2]);
     expect(answer?.previous).toEqual([
       { ...steps, said: always, until: T1 },
-      { ...steps, said: never, until: T2, erased: true },
+      { ...steps, said: never, at: T1, until: T2, erased: true },
     ] as never);
     const page = expectOk(await stand.about({ personIds }));
     expect(page.total).toBe(1);

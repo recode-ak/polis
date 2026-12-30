@@ -221,30 +221,36 @@ describe('AnswerAr.revise', () => {
     const answer = blank();
     expectOk(say(answer, inWeek, { words: 'Раз' }));
     expectOk(say(answer, inWeek, { words: 'Два' }));
+    expect(answer.said).toEqual([{ ...inWeek, said: { words: 'Два' } }]);
     expect(answer.previous).toEqual([]);
     expect(answer.revisedAt).toBeUndefined();
   });
 
-  it('прежнее — с днём правки, по порядку; то же самое — ничего', () => {
+  it('прежнее — с днём правки, новое — со своим; то же самое — ничего', () => {
     const answer = blank();
     expectOk(say(answer, inWeek, { words: 'Раз' }));
     const first = revise(answer, inWeek, { words: 'Два' });
     expect(expectOk(first)).toEqual({ changed: true });
-    expect(answer.said).toEqual([{ ...inWeek, said: { words: 'Два' } }]);
+    const now = [{ ...inWeek, said: { words: 'Два' }, at: T2 }];
+    expect(answer.said).toEqual(now);
     expect(answer.lastSavedAt).toBe(T2);
     const { version } = answer;
     const again = revise(answer, inWeek, { words: 'Два' }, T2 + 1);
     expect(expectOk(again)).toEqual({ changed: false });
     expect(answer.version).toBe(version);
     expect(answer.revisedAt).toBe(T2);
+    expect(answer.said).toEqual(now);
 
     expectOk(revise(answer, inWeek, null, T2 + 2));
     expect(answer.said).toEqual([]);
     expect(answer.previous).toEqual([
       { ...inWeek, said: { words: 'Раз' }, until: T2 },
-      { ...inWeek, said: { words: 'Два' }, until: T2 + 2 },
+      { ...inWeek, said: { words: 'Два' }, at: T2, until: T2 + 2 },
     ]);
     expect(answer.revisedAt).toBe(T2 + 2);
+    // Снял и сказал снова: день начала — новый, а не до снятия.
+    expectOk(revise(answer, inWeek, { words: 'Три' }, T2 + 3));
+    expect(answer.said).toMatchObject([{ at: T2 + 3 }]);
   });
 
   it('тот же выбор в другом порядке — не правка', () => {
@@ -274,8 +280,8 @@ describe('AnswerAr.revise', () => {
     // О ком сказано — и нынешним, и прежним.
     expectOk(revise(answer, about(STUDENT, 'steps'), null));
     expect(answer.everTold.said).toEqual([
-      { ...inWeek, said: { words: 'Раз' } },
-      { ...about(STUDENT, 'steps'), said: always, until: T2 },
+      { ...inWeek, said: { words: 'Раз' }, at: T2 },
+      { ...about(STUDENT, 'steps'), said: always, at: T2, until: T2 },
     ] as never);
   });
 
@@ -294,7 +300,7 @@ describe('AnswerAr.revise', () => {
       { ...why, said: because, until: T2 },
     ]);
     expectOk(put(late, both));
-    expect(answer.said).toEqual([{ ...late, said: both }]);
+    expect(answer.said).toEqual([{ ...late, said: both, at: T2 }]);
     expect(expectOk(put(why, null))).toEqual({ changed: false });
   });
 
@@ -330,7 +336,7 @@ describe('AnswerAr.revise', () => {
     const last = res[11];
     if (!last) throw new Error('ответа нет');
     expectErr(last, 'ANSWER_TOO_LONG');
-    expect(answer.said).toEqual([{ ...inWeek, said: long('л') }]);
+    expect(answer.said).toEqual([{ ...inWeek, said: long('л'), at: T2 }]);
     expect(answer.previous).toHaveLength(11);
   });
 });
@@ -349,7 +355,13 @@ describe('AnswerAr.erase', () => {
     expect(answer.said).toEqual([]);
     expect(answer.previous).toEqual([
       { ...inWeek, said: { words: 'Раз' }, until: T2 },
-      { ...inWeek, said: { words: 'Два' }, until: T2 + 1, erased: true },
+      {
+        ...inWeek,
+        said: { words: 'Два' },
+        at: T2,
+        until: T2 + 1,
+        erased: true,
+      },
     ]);
     expect([answer.revisedAt, answer.erasedAt]).toEqual([T2, T2 + 1]);
   });

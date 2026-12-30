@@ -31,6 +31,7 @@ beforeEach(async () => {
 });
 
 const { askedId: _, said: __, ...steps } = mentorSays;
+const T3 = T2 + 60_000;
 const always = { options: ['always'] };
 const never = { options: ['never'] };
 const other = { ...mentorSays, said: never };
@@ -59,16 +60,17 @@ describe('ReviseAnswerUc', () => {
     await done(BY_STUDENT, STUDENT);
     expect((await answersIn())?.[0]).toMatchObject({
       ...{ finishedAt: T1, answered: true, revisedAt: T2 },
-      said: [{ ...steps, said: never }],
+      said: [{ ...steps, said: never, at: T2 }],
       previous: [{ ...steps, said: always, until: T2 }],
     });
+    expect((await answersIn())?.[0]?.previous?.[0]).not.toHaveProperty('at');
     const { items } = await listed();
     expect(items).toMatchObject([
       {
         revisedAt: T2,
         said: [
           {
-            options: [{ code: 'never', label: 'Никогда' }],
+            ...{ options: [{ code: 'never', label: 'Никогда' }], at: T2 },
             previous: [
               { options: [{ code: 'always', label: 'Всегда' }], until: T2 },
             ],
@@ -76,6 +78,18 @@ describe('ReviseAnswerUc', () => {
         ],
       },
     ]);
+    expect(items[0]?.said[0]?.previous?.[0]).not.toHaveProperty('at');
+
+    // Вторая правка: прежнее уходит со своим днём.
+    stand.ctx.setNow(T3);
+    expectOk(await stand.revise(mentorSays, as(MENTOR)));
+    expect((await answersIn())?.[0]?.previous?.[1]).toEqual({
+      ...{ ...steps, said: never, at: T2, until: T3 },
+    } as never);
+    const [told] = (await listed()).items[0]?.said ?? [];
+    expect(told).toMatchObject({
+      ...{ at: T3, previous: [{ until: T2 }, { at: T2, until: T3 }] },
+    });
   });
 
   it('повтор — changed: false, о ком и кто те же, записи нет', async () => {
@@ -116,6 +130,8 @@ describe('ReviseAnswerUc', () => {
       { askedId: BY_MENTOR, asked: 1, answered: 0, revisedAt: T2 },
       { askedId: BY_STUDENT, self: true, revisedAt: T2 },
     ]);
+    // Впервые сказал правкой: с какого дня — видно.
+    expect(page.items[0]?.said).toMatchObject([{ at: T2 }]);
     expect(page.items[0]?.said[0]).not.toHaveProperty('previous');
     expect((await answersIn())?.[0]).toMatchObject({ answered: false });
   });
@@ -133,6 +149,7 @@ describe('ReviseAnswerUc', () => {
     const [told] = items[0]?.said ?? [];
     expect(told).toMatchObject({ question: 'steps', previous: [{}] });
     expect(told).not.toHaveProperty('options');
+    expect(told).not.toHaveProperty('at');
     expect((await answersIn())?.[0]?.said).toEqual([]);
   });
 
