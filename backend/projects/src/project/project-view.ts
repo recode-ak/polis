@@ -24,11 +24,17 @@ export const byAge = (
   b: Pick<ProjectAr, 'createdAt'>,
 ): number => a.createdAt - b.createdAt;
 
-/** Сдача, возврат, приёмка: автор — по имени. */
+/** Сдача, возврат, приёмка: автор — по имени; `agent` — записал агент по его поручению. */
 export const signed = <T extends { readonly by: string }>(
   record: T | undefined,
   names: PeopleNames,
-) => record && { ...record, by: names.person(record.by) };
+  agent = false,
+) =>
+  record && {
+    ...record,
+    by: names.person(record.by),
+    ...(agent && { agent: true as const }),
+  };
 
 /** Чем кончилось дело; закрыло приложение — человека нет. */
 export const shownClosing = (closed: Row['closed'], names: PeopleNames) =>

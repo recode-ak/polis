@@ -26,7 +26,8 @@ const CANCEL_PROJECT = {
   visible: true,
   policy: ProjectPolicy.rules.canOrganize,
   rules: [
-    ProjectRules.rules.sentByPolisOwner,
+    ProjectRules.rules.sentByOwnerOrAgent,
+    ProjectRules.rules.agentInNested,
     ProjectRules.rules.polisOwnerNamed,
     ProjectRules.rules.insideClosed,
   ],
@@ -40,6 +41,7 @@ const CANCEL_PROJECT = {
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
     PolisErrors.OWNER_APP_OTHER,
+    ProjectErrors.BY_PERSON_ONLY,
     PolisErrors.OWNER_APP_ABSENT,
     ProjectErrors.INSIDE_OPEN,
     ProjectErrors.CLOSED,

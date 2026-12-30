@@ -22,6 +22,7 @@ const MOVE_PROJECT = {
   rules: [
     ProjectRules.rules.noOwnPolis,
     ProjectRules.rules.goalTop,
+    ProjectRules.rules.byPerson,
     ProjectRules.rules.sentByPolisOwner,
   ],
   input: actionInput({
@@ -37,6 +38,7 @@ const MOVE_PROJECT = {
     PolisErrors.NOT_FOUND,
     ProjectErrors.HAS_OWN_POLIS,
     ProjectErrors.INSIDE_GOAL,
+    ProjectErrors.BY_PERSON_ONLY,
     PolisErrors.OWNER_APP_OTHER,
     ProjectErrors.CLOSED,
     ProjectErrors.NOTHING_CHANGED,

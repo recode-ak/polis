@@ -40,7 +40,8 @@ export class ListAuthoredTasksUc extends UseCaseFromDef<
 
   protected async load({ personId }: Input) {
     const tasks = await this.resolve.taskRepo.findByAuthor(personId);
-    return ok({ tasks });
+    // Задачу агента человек никому не поручал.
+    return ok({ tasks: tasks.filter((task) => !task.isOfAgent) });
   }
 
   protected override async fetch(

@@ -9,7 +9,11 @@ import {
 } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
 import { authorAlone, checkGoalAlone, isAlone } from '../goal-alone';
-import { type ProjectAccess, projectAccess } from '../project-access';
+import {
+  type ProjectAccess,
+  personAuthor,
+  projectAccess,
+} from '../project-access';
 
 type Input = ParsedInputOf<typeof StartGoalUcDef>;
 
@@ -50,7 +54,9 @@ export class StartGoalUc extends UseCaseFromDef<
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
-    const by = authorAlone({ sender }, caller) ?? this.subject(caller).uuid;
+    const by =
+      authorAlone({ sender }, caller) ??
+      personAuthor(sender, this.subject(caller).uuid);
     const res = project.startGoal(by, this.now());
     if (!res.ok) return res;
     uow.register(project, this.resolve.projectRepo);

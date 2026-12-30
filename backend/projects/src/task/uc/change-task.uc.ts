@@ -10,6 +10,7 @@ import {
   type UnitOfWork,
   UseCaseFromDef,
 } from 'dmg-core/app';
+import { personAuthor } from '../../project/project-access';
 import type { ProjectsDeps } from '../../projects.module';
 import { type TaskAccess, taskAccess } from '../task-access';
 
@@ -40,13 +41,13 @@ export class ChangeTaskUc extends UseCaseFromDef<
 
   protected async execute(
     { text, due }: Input,
-    { task }: TaskAccess,
+    { task, sender }: TaskAccess,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
     const res = task.changeDetails(
       { text, due },
-      this.subject(caller).uuid,
+      personAuthor(sender, this.subject(caller).uuid),
       this.now(),
     );
     if (!res.ok) return res;

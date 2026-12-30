@@ -5,6 +5,7 @@ import {
 import { ok } from 'dmg-core';
 import {
   type ParsedInputOf,
+  type Trace,
   type UnitOfWork,
   UseCaseFromDef,
 } from 'dmg-core/app';
@@ -22,8 +23,8 @@ export class SayTaskWordsUc extends UseCaseFromDef<
     super(SayTaskWordsUcDef, deps, module);
   }
 
-  protected async load({ taskId }: Input) {
-    return doneTask(this.resolve.taskRepo, taskId);
+  protected async load({ taskId }: Input, _: unknown, trace: Trace) {
+    return doneTask(this.resolve.taskRepo, taskId, trace);
   }
 
   protected async execute(

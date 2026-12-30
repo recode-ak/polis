@@ -9,6 +9,7 @@ import {
   type ProjectAr,
   ProjectErrors,
 } from '@polis/domain/projects';
+import { AGENT, type PersonAuthor } from '@polis/kernel';
 import { type OutputOf, ok, type Result } from 'dmg-core';
 import type { Trace } from 'dmg-core/app';
 import type { ProjectRepo } from './project.repo';
@@ -28,6 +29,10 @@ export const senderOf = (
   { ownerApp }: Pick<OutputOf<typeof GetPolisUcDef>, 'ownerApp'>,
   trace: Trace,
 ): Sender => ({ ownerApp, app: trace.channel?.name });
+
+/** Кого записать автором: агент действует за человека, и запись это помнит. */
+export const personAuthor = ({ app }: Sender, uuid: string): PersonAuthor =>
+  app === AGENT ? { by: uuid, agent: true } : uuid;
 
 /** Контекст прав команды над проектом: `canOrganize` и `canManage`. */
 export type ProjectAccess = {

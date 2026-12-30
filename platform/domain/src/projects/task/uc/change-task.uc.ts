@@ -2,11 +2,13 @@ import { actionInput } from '@polis/kernel';
 import { UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
 import { GetPolisUcDef, PolisErrors } from '../../../polis/contract';
+import { ProjectErrors } from '../../project/project.errors';
 import { ProjectRules } from '../../project/project.rules';
 import { TaskArDef } from '../task.ar';
 import { TaskErrors } from '../task.errors';
 import { TaskEvents } from '../task.events';
 import { TaskPolicy } from '../task.policy';
+import { TaskRules } from '../task.rules';
 import { TaskFields, TaskInputFields, TaskState } from '../task.state';
 
 const CHANGE_TASK = {
@@ -19,7 +21,7 @@ const CHANGE_TASK = {
   callers: ['user', 'system'],
   visible: true,
   policy: TaskPolicy.rules.canChange,
-  rules: [ProjectRules.rules.sentByPolisOwner],
+  rules: [ProjectRules.rules.sentByOwnerOrAgent, TaskRules.rules.agentTask],
   input: actionInput({
     taskId: TaskState.entries.uuid,
     text: v.pipe(
@@ -34,6 +36,7 @@ const CHANGE_TASK = {
     TaskErrors.OF_APP,
     PolisErrors.NOT_FOUND,
     PolisErrors.OWNER_APP_OTHER,
+    ProjectErrors.BY_PERSON_ONLY,
     TaskErrors.CLOSED,
     TaskErrors.NOTHING_CHANGED,
   ],

@@ -14,7 +14,7 @@ import {
 } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
 import { authorAlone, checkGoalAlone, isAlone } from '../goal-alone';
-import { type PlaceAccess, placeAccess } from '../project-access';
+import { type PlaceAccess, personAuthor, placeAccess } from '../project-access';
 import { leaderOf } from '../project-manager';
 
 type Input = ParsedInputOf<typeof AddGoalUcDef>;
@@ -101,7 +101,8 @@ export class AddGoalUc extends UseCaseFromDef<
           before: next && { projectId: next.uuid, name: next.name },
         },
       },
-      authorAlone({ sender }, caller) ?? this.subject(caller).uuid,
+      authorAlone({ sender }, caller) ??
+        personAuthor(sender, this.subject(caller).uuid),
       this.now(),
     );
     if (!created.ok) return created;

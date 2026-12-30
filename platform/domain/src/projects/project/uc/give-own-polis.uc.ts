@@ -29,6 +29,7 @@ const GIVE_OWN_POLIS = {
   rules: [
     ProjectRules.rules.noOwnPolis,
     ProjectRules.rules.goalTop,
+    ProjectRules.rules.byPerson,
     ProjectRules.rules.sentByPolisOwner,
     ProjectRules.rules.ownPolisHere,
     ProjectRules.rules.ownPolisIsProject,
@@ -46,6 +47,7 @@ const GIVE_OWN_POLIS = {
     PolisErrors.NOT_FOUND,
     ProjectErrors.HAS_OWN_POLIS,
     ProjectErrors.INSIDE_GOAL,
+    ProjectErrors.BY_PERSON_ONLY,
     PolisErrors.OWNER_APP_OTHER,
     ProjectErrors.OWN_POLIS_WRONG_PLACE,
     ProjectErrors.OWN_POLIS_WRONG_KIND,

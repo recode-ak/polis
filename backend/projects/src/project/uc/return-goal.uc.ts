@@ -14,7 +14,11 @@ import {
   UseCaseFromDef,
 } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
-import { type AcceptanceAccess, acceptanceAccess } from '../project-access';
+import {
+  type AcceptanceAccess,
+  acceptanceAccess,
+  personAuthor,
+} from '../project-access';
 
 type Input = ParsedInputOf<typeof ReturnGoalUcDef>;
 
@@ -49,7 +53,7 @@ export class ReturnGoalUc extends UseCaseFromDef<
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
-    const by = this.subject(caller).uuid;
+    const by = personAuthor(sender, this.subject(caller).uuid);
     const res = project.returnGoal(
       said,
       tree.decidersOf(project),

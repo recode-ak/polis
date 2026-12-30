@@ -10,6 +10,7 @@ import {
   ExternalGetTaskUcDef,
   ExternalSayTaskWordsUcDef,
   ExternalTakeTaskUcDef,
+  ProjectErrors,
   TaskErrors,
 } from '@polis/domain/projects/contract';
 import { CoreErrors, F } from 'dmg-core';
@@ -165,6 +166,10 @@ export const TaskScreenDef = ScreenDef.define({
       label: LATE.ofApp,
       description: 'Задачу открыло приложение: люди её не меняют.',
     },
+    byPerson: {
+      label: LATE.byPerson,
+      description: 'Отказ агенту; с экрана его не бывает.',
+    },
     notYours: {
       label: LATE.notYours,
       description: 'Права на действие у человека больше нет.',
@@ -197,6 +202,7 @@ export const TaskScreenDef = ScreenDef.define({
     TaskErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
     TaskErrors.OF_APP,
+    ProjectErrors.BY_PERSON_ONLY,
     TaskErrors.CLOSED,
     TaskErrors.TAKEN,
     TaskErrors.ALREADY_DECLINED,

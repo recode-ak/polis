@@ -14,7 +14,7 @@ import { TaskEvents } from '../task.events';
 import { TaskPolicy } from '../task.policy';
 import { TaskRules } from '../task.rules';
 import {
-  onlyOneWay,
+  notBothWays,
   TaskFields,
   TaskInputFields,
   TaskPeopleInput,
@@ -26,7 +26,7 @@ const CREATE_TASK = {
   name: 'createTask',
   label: 'Поставить задачу',
   description:
-    'Ставит задачу в «Текущие» полиса или в его открытую цель, goalId, — но не в сданную, — и говорит, кому её делать: assigneeId — назначает исполнителя сразу; personIds — называет список, и задача ждёт, кто из него возьмёт сам, takeTask. Назвать можно члена полиса, его участника и себя; нужно ровно одно из двух. Ставит любой член полиса. Срок можно назвать и прошедший, нет — не назван. Id можно дать свой: тогда повтор после обрыва ответит TASK_ID_TAKEN, а второй задачи не появится. Прав руководителю цели её задачи не дают, в проценте и приёмке цели не участвуют, но с открытой её не закрыть. Закрытый полис задач не берёт. Всё видно всем и остаётся в истории: секретов и чужих тайн не писать.',
+    'Ставит задачу в «Текущие» полиса или в его открытую цель, goalId, — но не в сданную, — и говорит, кому её делать: assigneeId — назначает исполнителя сразу; personIds — называет список, и задача ждёт, кто из него возьмёт сам, takeTask. Назвать можно члена полиса, его участника и себя; нужно ровно одно из двух. Не назвать никого может только агент по поручению человека: такую задачу ведёт он сам; остальным — TASK_PEOPLE_ABSENT. Ставит любой член полиса. Срок можно назвать и прошедший, нет — не назван. Id можно дать свой: тогда повтор после обрыва ответит TASK_ID_TAKEN, а второй задачи не появится. Прав руководителю цели её задачи не дают, в проценте и приёмке цели не участвуют, но с открытой её не закрыть. Закрытый полис задач не берёт. Всё видно всем и остаётся в истории: секретов и чужих тайн не писать.',
   type: 'command',
   aggregate: TaskArDef,
   callers: ['user', 'system'],
@@ -34,7 +34,9 @@ const CREATE_TASK = {
   policy: TaskPolicy.rules.canCreate,
   rules: [
     TaskRules.rules.idFree,
-    ProjectRules.rules.sentByPolisOwner,
+    ProjectRules.rules.sentByOwnerOrAgent,
+    TaskRules.rules.agentAlone,
+    TaskRules.rules.peopleNamed,
     ProjectRules.rules.polisOpen,
     TaskRules.rules.goalNotProject,
     TaskRules.rules.goalIsHere,
@@ -57,7 +59,7 @@ const CREATE_TASK = {
       due: TaskFields.due,
       ...TaskPeopleInput,
     }),
-    onlyOneWay(),
+    notBothWays(),
   ),
   output: v.object({ taskId: TaskState.entries.uuid }),
   errors: [
@@ -65,6 +67,8 @@ const CREATE_TASK = {
     ProjectErrors.NOT_FOUND,
     TaskErrors.ID_TAKEN,
     PolisErrors.OWNER_APP_OTHER,
+    ProjectErrors.BY_PERSON_ONLY,
+    TaskErrors.PEOPLE_ABSENT,
     PolisErrors.CLOSED,
     ProjectErrors.HAS_OWN_POLIS,
     TaskErrors.GOAL_ELSEWHERE,

@@ -8,6 +8,7 @@ import { type ObjectRecord, RecordWords } from '@polis/kernel';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import {
   type ParsedInputOf,
+  type Trace,
   type UnitOfWork,
   UseCaseFromDef,
 } from 'dmg-core/app';
@@ -20,6 +21,8 @@ type Loaded = {
   readonly project: ProjectAr;
   readonly record: ObjectRecord;
   readonly was: string | undefined;
+  /** Откуда запрос — правилу `byPerson`. */
+  readonly sender: { readonly app: string | undefined };
 };
 
 export class CorrectWordsUc extends UseCaseFromDef<
@@ -32,13 +35,20 @@ export class CorrectWordsUc extends UseCaseFromDef<
   }
 
   /** Нет такой записи — отказ до права: иначе опечатка звучала бы как «чужое». */
-  protected async load({ projectId, record: no, field }: Input) {
+  protected async load(
+    { projectId, record: no, field }: Input,
+    _: unknown,
+    trace: Trace,
+  ) {
     const project = await this.resolve.projectRepo.findById(projectId);
     if (!project) return ProjectErrors.NOT_FOUND.err({ projectId });
     const said = new RecordWords(await this.resolve.records.of(projectId));
     const record = said.record(no);
     return record
-      ? ok({ project, record, was: said.find(no, field)?.text })
+      ? ok({
+          ...{ project, record, was: said.find(no, field)?.text },
+          sender: { app: trace.channel?.name },
+        })
       : ProjectErrors.RECORD_NOT_FOUND.err({ record: no });
   }
 

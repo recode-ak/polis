@@ -1,4 +1,4 @@
-import type { RecordLog } from '@polis/be-app';
+import type { RecordFile, RecordLog } from '@polis/be-app';
 import { ProjectsModuleDef } from '@polis/domain/projects';
 import type { Identified } from 'dmg-core';
 import { type ModuleDeps, ModuleFromDef, type ModuleMap } from 'dmg-core/app';
@@ -53,7 +53,7 @@ import { TurnIntoGoalUc } from './task/uc/turn-into-goal.uc';
 /** Резолвер модуля: зависимости фреймворка (`ModuleDeps`), репозитории и события. */
 export type ProjectsDeps = ModuleDeps & {
   readonly projectRepo: ProjectRepo;
-  readonly records: RecordLog;
+  readonly records: RecordLog & RecordFile;
   readonly taskRepo: TaskRepo;
   // gen:deps
 };

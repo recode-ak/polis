@@ -11,7 +11,11 @@ import {
   UseCaseFromDef,
 } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
-import { type ProjectAccess, projectAccess } from '../project-access';
+import {
+  type ProjectAccess,
+  personAuthor,
+  projectAccess,
+} from '../project-access';
 import {
   closeOwnPolis,
   type StopsWithin,
@@ -55,7 +59,7 @@ export class CancelProjectUc extends UseCaseFromDef<
     caller: Caller<Identified>,
     trace: Trace,
   ) {
-    const by = this.subject(caller).uuid;
+    const by = personAuthor(sender, this.subject(caller).uuid);
     const res = project.cancel(
       reason,
       by,
@@ -64,8 +68,7 @@ export class CancelProjectUc extends UseCaseFromDef<
       sender.ownerApp,
     );
     if (!res.ok) return res;
-    const { projectRepo } = this.resolve;
-    const stopped = stopWithin(project, within, projectRepo, uow);
+    const stopped = stopWithin(project, within, by, this.resolve, uow);
     if (!stopped.ok) return stopped;
     return closeOwnPolis(project, (input) =>
       this.call(ClosePolisUcDef, input, caller, trace),
