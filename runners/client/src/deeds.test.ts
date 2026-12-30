@@ -96,7 +96,7 @@ describe('исход неизвестен', () => {
     const id = asked[0]?.input.taskId;
     expect(asked.map(({ input }) => input.taskId)).toEqual([id, id, id]);
     expect(said).toBe(
-      `исход неизвестен, повтори так: polis task add 'Проверить '\\''всё'\\''' --due 2027-01-15 --id ${id}`,
+      `исход неизвестен, повтори так: polis task add 'Проверить '\\''всё'\\''' --due 2027-01-15 --id ${id} --project 'ann/дом'`,
     );
 
     // Та же строка: дело уже есть — успех, второго не завели.
@@ -117,7 +117,8 @@ describe('исход неизвестен', () => {
       const { code, err } = await polis(['goal', 'start', '3f2a']);
       expect([code, err]).toEqual([
         1,
-        'исход неизвестен, повтори так: polis goal start 3f2a',
+        `исход неизвестен, сначала посмотри: polis deeds 3f2a91c0 --project 'ann/дом'
+не сделано — повтори так: polis goal start 3f2a --project 'ann/дом'`,
       ]);
     });
     expect(spy.mock.calls.flat().slice(-3)).toEqual([10_000, 10_000, 10_000]);

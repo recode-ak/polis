@@ -273,3 +273,21 @@ describe('остальное агенту нельзя', () => {
     },
   );
 });
+
+describe('день события называет хозяин, а не агент', () => {
+  const happened = { day: '2026-12-01', imported: true };
+  const goal = { goalId: OUTER, projectId: NEW, name: 'Смета', result: 'Есть' };
+  const stop = { projectId: GOALS.started, reason };
+
+  it.each([
+    ['хозяин назван', { [POLIS]: OWNER }, 'POLIS_OWNER_APP_OTHER'],
+    ['хозяина нет', {}, 'POLIS_OWNER_APP_ABSENT'],
+  ] as const)('%s — отказ и новой цели, и отмене', async (_, owners, code) => {
+    stand.owners = owners;
+    expectErr(await act('addGoal', { ...goal, happened }), code);
+    expectErr(await act('cancelProject', { ...stop, happened }), code);
+    // Хозяину можно, агенту без дня — тоже.
+    expectOk(await act('addGoal', goal));
+    expectOk(await act('cancelProject', stop));
+  });
+});

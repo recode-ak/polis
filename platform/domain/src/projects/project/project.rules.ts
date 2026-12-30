@@ -360,10 +360,12 @@ const sentByOwnerOrAgent = DomainRuleDef.define({
   name: 'sentByOwnerOrAgent',
   label: 'Меняет приложение-хозяин или агент',
   description:
-    'То же, что `sentByPolisOwner`, но пускает и агента, который действует по поручению человека: дела он ведёт и там, где хозяин назван.',
+    'То же, что `sentByPolisOwner`, но пускает и агента, который действует по поручению человека: дела он ведёт и там, где хозяин назван. День события, `happened`, агент не называет: его знает хозяин.',
   error: PolisErrors.OWNER_APP_OTHER,
-  check: (ctx: SenderCtx) =>
-    ctx.sender.app === AGENT ? ok() : sentByPolisOwner.check(ctx),
+  check: (ctx: SenderCtx & { readonly happened?: Happened }) =>
+    ctx.sender.app === AGENT && ctx.happened === undefined
+      ? ok()
+      : sentByPolisOwner.check(ctx),
 });
 
 const byPerson = DomainRuleDef.define({

@@ -73,8 +73,8 @@ polis deeds.
 --why — его слова. Так же с задачей, которую делает он сам: отметь по его слову.
 Только человек: изменить и закрыть сам проект, вести прочие задачи людей. Пиши
 словами для человека, видят все: ключей и личного не пиши.
-Нет ответа — команда повторит сама. Сказала «исход неизвестен» — повтори строку,
-которую она напечатала: второго дела не будет.`;
+Нет ответа — команда повторит сама. Сказала «исход неизвестен» — сделай, что она
+напечатала: повтор add второго дела не заведёт.`;
 
 const TRAP_HELP = `polis trap — ошибки, на которые агенты уже налетали: симптом, причина, решение
 
@@ -643,6 +643,22 @@ type Act = {
   readonly input: (said: DeedWords) => object;
   /** Отказ на свой повтор, который значит «уже сделано». */
   readonly isDone: (refusal: DeedRefusal) => boolean;
+  /** Так было и до команды: тогда «уже сделано» — не о ней. */
+  readonly was: (deed: Deed, said: DeedWords) => boolean;
+};
+const wasAt = (step: string) => (deed: Deed) =>
+  'goal' in deed && deed.goal.state === 'open' && deed.goal.step === step;
+const wasEnded = (state: string) => (deed: Deed) =>
+  'goal' in deed ? deed.goal.state === state : deed.task.state === state;
+/** Всё названное совпадает с тем, что есть. */
+const wasSame = (deed: Deed, { name, result, check, due, text }: DeedWords) => {
+  const now = 'goal' in deed ? deed.goal : deed.task;
+  const has = Object.entries(now);
+  return Object.entries({ name, result, check, due, text }).every(
+    ([key, value]) =>
+      value === undefined ||
+      has.some(([field, is]) => field === key && is === value.trim()),
+  );
 };
 const isAt =
   (step: string) =>
@@ -654,24 +670,29 @@ const isEnded =
   ({ code, payload }: DeedRefusal) =>
     code === 'TASK_CLOSED' && payload?.state === state;
 const ACTS: Readonly<Record<string, Act>> = {
-  'goal start': { did: 'начата', input: () => ({}), isDone: isAt('started') },
+  'goal start': {
+    did: 'начата',
+    input: () => ({}),
+    ...{ isDone: isAt('started'), was: wasAt('started') },
+  },
   'goal change': {
     did: 'изменена',
     input: ({ name, result, check, due, why }) => ({
       ...{ name, result, check, due, reason: why },
     }),
-    isDone: isSameAs,
+    ...{ isDone: isSameAs, was: wasSame },
   },
   'goal submit': {
     did: 'сдана',
     input: ({ ready, where }) => ({ ready, where }),
-    isDone: isAt('submitted'),
+    ...{ isDone: isAt('submitted'), was: wasAt('submitted') },
   },
   'goal cancel': {
     did: 'отменена',
     input: ({ why }) => ({ reason: why }),
     isDone: ({ code, payload }) =>
       code === 'PROJECT_CLOSED' && payload?.cancelled === true,
+    was: (deed) => 'goal' in deed && deed.goal.closed?.cancelled === true,
   },
   // Система слов не проверяет: чьи они, говорит `--help`.
   'goal accept': {
@@ -679,26 +700,27 @@ const ACTS: Readonly<Record<string, Act>> = {
     input: ({ words }) => ({ words, basis: 'own' }),
     isDone: ({ code, payload }) =>
       code === 'PROJECT_CLOSED' && payload?.state === 'completed',
+    was: wasEnded('completed'),
   },
   'goal return': {
     did: 'возвращена',
     input: ({ why }) => ({ words: why, basis: 'own' }),
-    isDone: isAt('started'),
+    ...{ isDone: isAt('started'), was: wasAt('started') },
   },
   'task change': {
     did: 'изменена',
     input: ({ text, due }) => ({ text, due }),
-    isDone: isSameAs,
+    ...{ isDone: isSameAs, was: wasSame },
   },
   'task done': {
     did: 'выполнена',
     input: ({ words }) => ({ words }),
-    isDone: isEnded('done'),
+    ...{ isDone: isEnded('done'), was: wasEnded('done') },
   },
   'task cancel': {
     did: 'отменена',
     input: ({ why }) => ({ reason: why }),
-    isDone: isEnded('cancelled'),
+    ...{ isDone: isEnded('cancelled'), was: wasEnded('cancelled') },
   },
 };
 
@@ -723,13 +745,15 @@ class DeedDesk extends Desk {
     }
     const doing = ACTS[`${word} ${act}`];
     if (!doing) return this.refuse('не разобрал команду');
-    const { did, input, isDone } = doing;
+    const { did, input, was } = doing;
+    const isDone = was(deed, said) ? () => false : doing.isDone;
     const whose = isGoal ? { projectId: deed.id } : { taskId: deed.id };
     const who =
       act === 'submit' && isGoal ? `, примет ${acceptorsOf(deed.goal)}` : '';
-    return this.send(command, {
+    return this.send(command, deeds.address, {
       input: { ...whose, ...input(said) },
       ...{ did, isDone, done: `${did}: ${short(deed.id)}${who}` },
+      look: short(deed.id),
     });
   }
 
@@ -756,15 +780,22 @@ class DeedDesk extends Desk {
     const isDone = ({ code }: DeedRefusal) => code.endsWith('_ID_TAKEN');
     const args = said.id ? command.args : [...command.args, '--id', id];
     const done = `${did}: ${short(id)}`;
-    return this.send({ ...command, args }, { input, did, isDone, done });
+    const todo = { input, did, isDone, done };
+    return this.send({ ...command, args }, deeds.address, todo);
   }
 
   /** Исход неизвестен — повторяет то же: сделанное ответит «уже так». */
   private async send(
     { word, act, said, args }: DeedCommand,
-    todo: { input: object; done: string } & Pick<Act, 'did' | 'isDone'>,
+    address: string,
+    todo: {
+      readonly input: object;
+      readonly done: string;
+      /** Дело, что уже есть: сделано ли, видно по нему. */
+      readonly look?: string;
+    } & Pick<Act, 'did' | 'isDone'>,
   ): Promise<number> {
-    const { input, did, done, isDone } = todo;
+    const { input, did, done, isDone, look } = todo;
     const path = `/deeds/${word}/${act}`;
     for (let sent = 0; sent < DEED_TRIES; sent++) {
       // Прежняя попытка ещё могла стоять у сервиса в очереди.
@@ -783,8 +814,16 @@ class DeedDesk extends Desk {
       }
       return this.refuse(`не ${did}: ${deedWhy(status, error)}`);
     }
-    const again = ['polis', ...args.map(quoted)].join(' ');
-    return this.refuse(`исход неизвестен, повтори так: ${again}`);
+    // Повторить могут из другого каталога: проект — словом.
+    const place = ['--project', address];
+    const line = (words: readonly string[]) =>
+      ['polis', ...words].map(quoted).join(' ');
+    const again = line(said.project ? args : [...args, ...place]);
+    return this.refuse(
+      look
+        ? `исход неизвестен, сначала посмотри: ${line(['deeds', look, ...place])}\nне сделано — повтори так: ${again}`
+        : `исход неизвестен, повтори так: ${again}`,
+    );
   }
 
   private other(deed: Deed): string {

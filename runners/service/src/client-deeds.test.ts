@@ -110,6 +110,20 @@ const goal = (name: string, ...more: string[]) =>
   add(['goal', 'add', name, '--result', 'Работает', ...more]);
 const sent = ['--ready', 'Готово', '--where', 'v0.27.0'];
 
+/** Первая запись до сервиса не дошла: он перезапускался. */
+function failFirst() {
+  const real = globalThis.fetch;
+  spyOn(Bun, 'sleep').mockResolvedValue(undefined);
+  let isFailed = false;
+  const failing = async (...args: Parameters<typeof fetch>) => {
+    if (isFailed || !/\/deeds\/(goal|task)\//.test(String(args[0])))
+      return real(...args);
+    isFailed = true;
+    return new Response('', { status: 503 });
+  };
+  spyOn(globalThis, 'fetch').mockImplementation(failing as typeof fetch);
+}
+
 /** Сервис дело сделал, а ответ до клиента не дошёл — один раз. */
 function loseReply() {
   const real = globalThis.fetch;
@@ -344,5 +358,67 @@ describe('ответ потерян, команда повторила', () => {
       jest.restoreAllMocks();
     }
     expect(await done(['deeds'])).toEndWith('закрыто: целей 2, задач 2');
+  });
+
+  it('так было и до команды — не успех и на повторе: слова не записаны', async () => {
+    const begun = await goal('Начатая');
+    await done(['goal', 'start', begun]);
+    const given = await goal('Сданная');
+    await done(['goal', 'start', given]);
+    await done(['goal', 'submit', given, ...sent]);
+    const taken = await goal('Принятая');
+    await done(['goal', 'start', taken]);
+    await done(['goal', 'submit', taken, ...sent]);
+    await done(['goal', 'accept', taken, '--words', 'Годится']);
+    const gone = await goal('Отменённая');
+    await done(['goal', 'cancel', gone, '--why', 'не нужна']);
+    const did = await add(['task', 'add', 'Сделанный']);
+    await done(['task', 'done', did, '--words', 'Есть']);
+    const left = await add(['task', 'add', 'Лишний']);
+    await done(['task', 'cancel', left, '--why', 'не нужен']);
+    const step = await add(['task', 'add', 'Шаг', '--due', '2027-01-15']);
+
+    const again = ['--ready', 'Новое', '--where', 'там'];
+    for (const [args, why] of [
+      [['goal', 'start', begun], 'не начата: цель уже в работе'],
+      [
+        ['goal', 'return', begun, '--why', 'Мало'],
+        'не возвращена: цель уже в работе',
+      ],
+      [
+        ['goal', 'change', begun, '--name', ' Начатая '],
+        'не изменена: менять нечего, всё уже так',
+      ],
+      [
+        ['goal', 'submit', given, ...again],
+        'не сдана: цель сдана и ждёт приёмки',
+      ],
+      [
+        ['goal', 'accept', taken, '--words', 'Да'],
+        'не принята: цель уже закрыта: выполнена',
+      ],
+      [
+        ['goal', 'cancel', gone, '--why', 'Другое'],
+        'не отменена: цель уже закрыта: отменена',
+      ],
+      [
+        ['task', 'done', did, '--words', 'Другое'],
+        'не выполнена: задача уже закрыта: выполнена',
+      ],
+      [
+        ['task', 'cancel', left, '--why', 'Другое'],
+        'не отменена: задача уже закрыта: отменена',
+      ],
+      [
+        ['task', 'change', step, '--text', 'Шаг', '--due', '2027-01-15'],
+        'не изменена: менять нечего, всё уже так',
+      ],
+    ] as const) {
+      failFirst();
+      expect(await refused(args)).toBe(why);
+      jest.restoreAllMocks();
+    }
+    expect(await done(['deeds', given])).toContain('готово: Готово');
+    expect(await done(['deeds', begun])).not.toContain('вернули');
   });
 });
