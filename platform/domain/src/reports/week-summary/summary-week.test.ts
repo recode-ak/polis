@@ -332,6 +332,17 @@ describe('SummaryWeek — модель и перечень', () => {
     expect(reports.get('pay')?.text).toBe('Вышло.\n16 января: Не вышло.');
   });
 
+  it('строка впритык — целиком, на знак длиннее — с многоточием', () => {
+    const lineOf = (length: number) => {
+      const text = `${'б'.repeat(length - 1)}.`;
+      const days = [dayOf(PAY, 6, 'Начали.'), dayOf(PAY, 7, text)];
+      const { reports } = gather({ days, isRetold: false });
+      return reports.get('pay')?.text.split('\n')[0];
+    };
+    expect(lineOf(200)).toBe(`${'б'.repeat(199)}.`);
+    expect(lineOf(201)).toEndWith('…');
+  });
+
   it('перечень — целыми предложениями, пока влезают', () => {
     const two = `${'Вышла касса. '.repeat(10)}${'Чек '.repeat(40)}готов.`;
     const days = [dayOf(PAY, 1, 'Начали.'), dayOf(PAY, 2, two)];
