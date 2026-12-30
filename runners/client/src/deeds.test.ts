@@ -135,6 +135,49 @@ describe('исход неизвестен', () => {
   });
 });
 
+describe('чтение перед командой', () => {
+  /** Первые `lost` запросов по каждому адресу теряются в сети. */
+  const losing = async (lost: number, args: string[]) => {
+    const real = globalThis.fetch;
+    const tries: Record<string, number> = {};
+    const lose = (...[url, init]: Parameters<typeof fetch>) => {
+      const path = new URL(String(url)).pathname;
+      tries[path] = (tries[path] ?? 0) + 1;
+      if (tries[path] <= lost) throw new Error('потерян');
+      return real(url, init);
+    };
+    const spy = spyOn(globalThis, 'fetch').mockImplementation(
+      Object.assign(lose, { preconnect: real.preconnect }),
+    );
+    const sleep = spyOn(Bun, 'sleep').mockResolvedValue(undefined);
+    const said = await polis(args);
+    spy.mockRestore();
+    sleep.mockRestore();
+    return { ...said, tries };
+  };
+
+  it.each([
+    [['projects']],
+    [['deeds']],
+    [['deeds', '3f2a']],
+    [['goal', 'start', '3f2a']],
+  ])('одна потеря на каждом чтении команду не роняет: %p', async (args) => {
+    const whole = await losing(0, args);
+    const { tries, ...said } = await losing(1, args);
+
+    expect(whole.code).toBe(0);
+    expect(tries['/projects']).toBe(2);
+    expect(said).toMatchObject({ code: 0, out: whole.out, err: '' });
+  });
+
+  it('связи нет — две попытки и отказ', async () => {
+    const { code, err, tries } = await losing(9, ['deeds']);
+
+    expect([code, err]).toEqual([1, 'polis не ответил']);
+    expect(tries).toEqual({ '/projects': 2 });
+  });
+});
+
 describe('что уходит', () => {
   it('приёмка и возврат — слова и own', async () => {
     await polis(['goal', 'accept', '3f2a', '--words', 'Годится']);

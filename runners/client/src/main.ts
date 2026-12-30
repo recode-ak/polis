@@ -17,6 +17,8 @@ const IDLE_MS = 20 * 60_000;
 const TIMEOUT_MS = 60_000;
 /** Агент ждать не должен: запись дойдёт и без ответа. */
 const ASK_MS = 5000;
+/** Чтение, без которого команде нечего делать: одна потеря в сети — не отказ. */
+const READ_TRIES = 2;
 /** Правка дела: столько ждём ответа и столько же — перед повтором. */
 const DEED_MS = 10_000;
 const DEED_TRIES = 3;
@@ -365,7 +367,7 @@ type Asked = { open: Project[]; why?: never } | { open?: never; why: string };
 class Desk {
   constructor(protected readonly spec: Machine & { readonly config: Config }) {}
 
-  protected async openProjects(): Promise<Asked> {
+  protected async openProjects(tries = READ_TRIES): Promise<Asked> {
     const { url, key } = this.spec.config;
     try {
       const response = await fetch(`${url}/projects`, {
@@ -378,6 +380,7 @@ class Desk {
       const { value } = (await response.json()) as { value?: Project[] };
       return value ? { open: value } : { why: 'polis ответил не списком' };
     } catch {
+      if (tries > 1) return this.openProjects(tries - 1);
       return { why: 'polis не ответил' };
     }
   }
@@ -411,7 +414,7 @@ class AgentDesk extends Desk {
     blocker?: string;
   }): Promise<number> {
     const { now, log } = this.spec;
-    const { open, why } = await this.openProjects();
+    const { open, why } = await this.openProjects(1);
     const known = open?.map(({ address }) => address) ?? this.configured();
     const has = `есть: ${known.join(', ') || 'ни одного'}`;
     const wanted = said.project?.trim() ?? (await this.here());
@@ -937,9 +940,14 @@ class DeedDesk extends Desk {
     return { ...{ address, projectId, polisId, rootId }, all, self };
   }
 
-  private async read<T>(what: string, input: object): Promise<T | string> {
+  private async read<T>(
+    what: string,
+    input: object,
+    tries = READ_TRIES,
+  ): Promise<T | string> {
     const { config } = this.spec;
     const reply = await post<T>(config, `/deeds/${what}`, input, ASK_MS);
+    if (!reply && tries > 1) return this.read(what, input, tries - 1);
     if (!reply) return 'нет связи с polis, ничего не сделано';
     const { status, value, error } = reply;
     return value ?? deedWhy(status, error);
