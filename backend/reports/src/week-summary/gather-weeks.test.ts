@@ -706,6 +706,7 @@ describe('неделя и сбои', () => {
     expect((await run(GATHER)).failed).toBe(1);
     expect(near()).toEqual([END, before + 1, 1]);
     expect([stand.upTo(), stand.weeksUpTo()]).toEqual([END, '2027-01-10']);
+    expect(logged()).toContain(`Неделя компании ${COMPANY} не идёт: TypeError`);
     expect(logged()).not.toContain(SAID);
     stand.sentRepo.findByPolises = findByPolises;
     await run(GATHER + HOUR);
