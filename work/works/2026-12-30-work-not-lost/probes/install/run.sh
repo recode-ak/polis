@@ -7,6 +7,10 @@ wire=$root/work/works/2026-12-30-release-v0.27.0/probes/install/wire.py
 mkdir "$out"; dmg=$root/node_modules/.bin/dmg-core
 git clone -q --no-hardlinks "$root" "$out/pkg"; cd "$out/pkg"
 git config user.name probe; git config user.email probe@example.com
+# Раздел версии в журнале и номер ставит выпуск; здесь — в копии.
+sed -i 's/"version": "0.27.0"/"version": "0.28.0"/' package.json
+sed -i '0,/^## Готовится$/s//## Готовится\n\n## [0.28.0] — 2026-12-30/' CHANGELOG.md
+git commit -qam 'выпуск для пробы'
 git branch -f release v0.27.0
 bun "$dmg" release-tree --branch release HEAD | tail -1
 bun "$dmg" release-tree --verify release; echo "  из $(git rev-parse HEAD), verify $?"
