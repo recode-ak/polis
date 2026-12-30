@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import { GuestCaller } from 'dmg-core';
-import { expectErr, expectOk } from 'dmg-core/testing';
+import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
 import {
   ALIEN,
   as,
@@ -18,6 +18,7 @@ import {
   studentSays,
   T0,
   T1,
+  T2,
   thanks,
   thanksInput,
 } from '../../questionnaires.fixture';
@@ -104,25 +105,65 @@ describe('GetRoundUc', () => {
     expect(JSON.stringify(answers)).not.toContain('skipped');
   });
 
-  it('закрыт без него: черновик не раскрыт', async () => {
-    expectOk(await stand.save(studentSays, as(STUDENT)));
-    const round = await stand.roundRepo.findById(ROUND);
-    if (!round) throw new Error('круга нет');
-    // Досрочно и по сроку круг закрывают с фазы 3: пока — прямо в базе.
-    const state = { ...round.snapshot(), closed: { by: 'expired', at: T1 } };
-    await stand.store.commit(
-      [
-        (db) =>
-          db.query('UPDATE round SET state = ?').run(JSON.stringify(state)),
-      ],
-      [],
-    );
-    const seen = expectOk(await stand.round(GUEST));
-    expect(seen.answers?.[1]).toEqual({
-      ...{ askedId: BY_STUDENT, personId: STUDENT, sheet: 'student' },
-      ...{ answered: false, said: [] },
+  it.each([
+    ['до прогона', false],
+    ['после прогона', true],
+  ])(
+    'срок вышел, %s: закрыт мигом срока, черновик не раскрыт',
+    async (_name, isSettled) => {
+      stand = new QuestionnairesStand();
+      expectOk(await stand.open({ ...openInput, expiresAt: T1 }));
+      expectOk(await stand.save(studentSays, as(STUDENT)));
+      expectOk(await stand.save(mentorSays, as(MENTOR)));
+      expectOk(await stand.finish(BY_MENTOR, as(MENTOR)));
+      stand.ctx.setNow(T1 - 1);
+      const open = { ...always, expiresAt: T1, asked: 2, answered: 1 };
+      expect(expectOk(await stand.round(GUEST))).toEqual(open as never);
+
+      stand.ctx.setNow(T2);
+      if (isSettled) await stand.settle();
+      const seen = expectOk(await stand.round(GUEST));
+      expect(seen).toEqual({
+        ...{ ...open, closed: { by: 'expired', at: T1 }, ownWords: [] },
+        answers: [
+          { ...mentorRow, finishedAt: T0, answered: true, said: [mentorSaid] },
+          {
+            ...{ askedId: BY_STUDENT, personId: STUDENT, sheet: 'student' },
+            ...{ answered: false, said: [] },
+          },
+        ],
+      } as never);
+      const mine = expectOk(await stand.mine(BY_STUDENT, as(STUDENT)));
+      expect(mine.round.closed).toEqual({ by: 'expired', at: T1 });
+    },
+  );
+
+  it('ведущая записала слова двоих: виден автор; счёт — по тому, чьи слова', async () => {
+    const [mentor, student] = openInput.asked;
+    if (!mentor || !student) throw new Error('строк нет');
+    const byHand = (name: string, personId?: string) => ({
+      ...{ ...student, askedId: testUuid(name), personId: MENTOR },
+      wordsOf: { name, ...(personId && { personId }) },
     });
-    expect(JSON.stringify(seen)).not.toContain('Трудная');
+    const told = [byHand('Гульнара'), byHand('Асель', STUDENT)];
+    stand = new QuestionnairesStand();
+    expectOk(await stand.open({ ...openInput, asked: [...told, student] }));
+    const { askedId: _, ...said } = studentSays;
+    for (const { askedId } of told) {
+      expectOk(await stand.save({ ...said, askedId }, as(MENTOR)));
+      const mine = expectOk(await stand.mine(askedId, as(MENTOR)));
+      const by = told.find((each) => each.askedId === askedId);
+      expect(mine.wordsOf).toEqual(by?.wordsOf);
+      expectOk(await stand.finish(askedId, as(MENTOR)));
+    }
+    expectOk(await stand.finish(BY_STUDENT, as(STUDENT)));
+    const seen = expectOk(await stand.round(GUEST));
+    // Асель — она же студент: человек один, хотя строк две.
+    expect(seen).toMatchObject({ asked: 2, answered: 2 });
+    expect(seen.answers?.map(({ wordsOf }) => wordsOf)).toEqual([
+      ...told.map(({ wordsOf }) => wordsOf),
+      undefined,
+    ]);
   });
 
   it('круга нет — ROUND_NOT_FOUND', async () => {

@@ -181,9 +181,27 @@ describe('App: анкеты', () => {
     db.close();
   });
 
-  it('чьи слова записывают, не остаётся и от отказа', async () => {
-    const name = 'Гульнара-со-слов';
-    await expect(opened({ wordsOf: { name } })).rejects.toThrow();
+  it('чьи слова записывают — только в базе: ни в журнале, ни в прошлом', async () => {
+    const [name, refused] = ['Гульнара-со-слов', 'Асель-со-слов'];
+    await opened({ wordsOf: { name, personId: MARK } });
+    const mine = { askedId: BY_LEADER };
+    const row = await act('questionnaires.getMyAnswer', mine, as(LEADER));
+    expect(JSON.stringify(row)).toContain(name);
+    await act('questionnaires.listRoundProgress', {}, alone);
+    await finish();
+    const round = { roundId: ROUND };
+    const read = await act('questionnaires.getRound', round, as(VERA));
+    expect(JSON.stringify(read)).toContain(name);
+    expect(filesWith(name)).toEqual(['questionnaires.db']);
+    const rows = logged('openRound', 'getMyAnswer', 'listRoundProgress');
+    expect(rows.length).toBeGreaterThan(3);
+    expect(rows.filter((line) => line.includes(MARK))).toEqual([]);
+  });
+
+  it('и отказ открыть круг чужого имени не оставляет нигде', async () => {
+    const name = 'Асель-со-слов';
+    const wrong = { wordsOf: { name }, sheet: 'нет такого' };
+    await expect(opened(wrong)).rejects.toThrow();
     expect(logged('openRound')).not.toEqual([]);
     expect(filesWith(name)).toEqual([]);
   });

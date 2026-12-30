@@ -14,6 +14,7 @@ import {
   createQuestionnairesModule,
   questionnairesStore,
   RoundSqliteRepo,
+  unlocked,
 } from '@polis/be-questionnaires';
 import {
   CompanyDaySqliteRepo,
@@ -31,7 +32,10 @@ import { HistoryModuleDef } from '@polis/domain/history/contract';
 import { LaborModuleDef } from '@polis/domain/labor/contract';
 import { PolisModuleDef } from '@polis/domain/polis/contract';
 import { ProjectsModuleDef } from '@polis/domain/projects/contract';
-import { QuestionnairesModuleDef } from '@polis/domain/questionnaires/contract';
+import {
+  CloseDueRoundsJobDef,
+  QuestionnairesModuleDef,
+} from '@polis/domain/questionnaires/contract';
 import { ReportsModuleDef } from '@polis/domain/reports/contract';
 import {
   type Caller,
@@ -57,7 +61,7 @@ import type { CompaniesSource } from './open-polis';
 /** Журнал операций ведёт сервис; в журнале приложения им не место. */
 const NO_LOG = { append: async () => {} };
 
-/** Заданий в памяти нет: модель звать некому. */
+/** Расписания в памяти нет: модель звать некому. */
 const NO_MODEL: LanguageModel = {
   name: '',
   askJson: async () => err('модели нет'),
@@ -83,6 +87,12 @@ export class CompaniesTransport implements CommandTransport<Identified> {
     Map<CompaniesSource, CompaniesTransport>
   >();
 
+  /** Сервисы источника: он у теста в руках, а контекст приложения — не всегда. */
+  private static readonly bySource = new WeakMap<
+    CompaniesSource,
+    CompaniesTransport[]
+  >();
+
   private readonly service: ApiApp<Identified>;
   /** Записи кладутся в хранилище до первого ответа. */
   private readonly seeded: Promise<unknown>;
@@ -95,9 +105,28 @@ export class CompaniesTransport implements CommandTransport<Identified> {
   static of(source: CompaniesSource, app: AppContext): CompaniesTransport {
     const mine = CompaniesTransport.opened.get(app) ?? new Map();
     CompaniesTransport.opened.set(app, mine);
-    const known = mine.get(source) ?? new CompaniesTransport(source, app);
-    mine.set(source, known);
-    return known;
+    const known = mine.get(source);
+    if (known) return known;
+    const made = new CompaniesTransport(source, app);
+    mine.set(source, made);
+    const { bySource } = CompaniesTransport;
+    bySource.set(source, [...(bySource.get(source) ?? []), made]);
+    return made;
+  }
+
+  /** Один прогон задания у каждого приложения с этим источником. */
+  static async closeDueRounds(source: CompaniesSource): Promise<void> {
+    const known = CompaniesTransport.bySource.get(source);
+    if (!known) {
+      throw new Error('open-polis: с этим источником ничего не подключено');
+    }
+    const def = CloseDueRoundsJobDef;
+    for (const { service, seeded } of known) {
+      await seeded;
+      const trace = Trace.forJob(def);
+      const res = await service.runJob(QuestionnairesModuleDef, def, trace);
+      if (!res.ok) throw new Error(`closeDueRounds: ${res.error.code}`);
+    }
   }
 
   private constructor(
@@ -190,6 +219,7 @@ export class CompaniesTransport implements CommandTransport<Identified> {
             ...deps,
             roundRepo: new RoundSqliteRepo(questionnaires),
             answerRepo: new AnswerSqliteRepo(questionnaires),
+            exclusive: unlocked,
           }),
       },
       {

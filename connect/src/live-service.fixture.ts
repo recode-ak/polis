@@ -19,6 +19,7 @@ import {
   createQuestionnairesModule,
   questionnairesStore,
   RoundSqliteRepo,
+  unlocked,
 } from '@polis/be-questionnaires';
 import {
   CompanyDaySqliteRepo,
@@ -58,6 +59,7 @@ import {
   TaskNoticeEvents,
 } from '@polis/domain/projects/contract';
 import {
+  CloseDueRoundsJobDef,
   ExternalQuestionnairesModuleDef,
   QuestionnairesModuleDef,
 } from '@polis/domain/questionnaires/contract';
@@ -203,6 +205,7 @@ export class LiveService {
             ...deps,
             roundRepo: new RoundSqliteRepo(questionnaires),
             answerRepo: new AnswerSqliteRepo(questionnaires),
+            exclusive: unlocked,
           }),
       },
       {
@@ -273,6 +276,13 @@ export class LiveService {
   async collectDays(): Promise<void> {
     const def = CollectDaySummariesJobDef;
     expectOk(await this.api.runJob(ReportsModuleDef, def, Trace.forJob(def)));
+  }
+
+  /** Закончить круги, которым пора: сервис делает это раз в минуту. */
+  async closeDueRounds(): Promise<void> {
+    const def = CloseDueRoundsJobDef;
+    const trace = Trace.forJob(def);
+    expectOk(await this.api.runJob(QuestionnairesModuleDef, def, trace));
   }
 
   async down(): Promise<void> {

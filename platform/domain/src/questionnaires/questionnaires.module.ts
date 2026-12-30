@@ -15,12 +15,21 @@ import {
   ExternalSaveAnswerUcDef,
   SaveAnswerUcDef,
 } from './answer/uc/save-answer.uc';
+import { CloseDueRoundsJobDef } from './round/job/close-due-rounds.job';
 import { RoundArDef } from './round/round.ar';
+import {
+  CloseRoundUcDef,
+  ExternalCloseRoundUcDef,
+} from './round/uc/close-round.uc';
 import {
   ExternalFinishAnswerUcDef,
   FinishAnswerUcDef,
 } from './round/uc/finish-answer.uc';
 import { ExternalGetRoundUcDef, GetRoundUcDef } from './round/uc/get-round.uc';
+import {
+  ExternalListRoundProgressUcDef,
+  ListRoundProgressUcDef,
+} from './round/uc/list-round-progress.uc';
 import {
   ExternalOpenRoundUcDef,
   OpenRoundUcDef,
@@ -31,7 +40,7 @@ export const QuestionnairesModuleDef = ModuleDef.define({
   name: 'questionnaires',
   label: 'Анкеты',
   description:
-    'Приложение спрашивает нескольких людей об одном поводе — круг — и сразу открывает каждому задачу. Человек отвечает по одному вопросу и нажимает «Готово»; последнее «Готово» закрывает круг, и приложению уходит весть. До конца круга слова видит только тот, кто их сказал, после — все. Что ответ значит, решает приложение: здесь он прав и голосов не меняет.',
+    'Приложение спрашивает нескольких людей об одном поводе — круг — и сразу открывает каждому задачу. Человек отвечает по одному вопросу и нажимает «Готово». Круг кончается последним «Готово», по сроку или по просьбе приложения, и ему уходит весть. До конца круга слова видит только тот, кто их сказал, после — все. Что ответ значит, решает приложение: здесь он прав и голосов не меняет.',
   dependsOn: [
     PolisModuleDef,
     ProjectsModuleDef,
@@ -48,14 +57,17 @@ export const QuestionnairesModuleDef = ModuleDef.define({
     MarkPeopleUcDef,
     SaveAnswerUcDef,
     FinishAnswerUcDef,
+    CloseRoundUcDef,
     GetMyAnswerUcDef,
     GetRoundUcDef,
+    ListRoundProgressUcDef,
     // gen:defs:useCases
   ],
   reactions: [
     // gen:defs:reactions
   ],
   jobs: [
+    CloseDueRoundsJobDef,
     // gen:defs:jobs
   ],
 });
@@ -65,7 +77,7 @@ export const ExternalQuestionnairesModuleDef = ModuleDef.define({
   name: QuestionnairesModuleDef.name,
   label: 'Анкеты (open-polis)',
   description:
-    'Спросить нескольких людей об одном поводе: приложение, которое ведёт полис, открывает круг, люди отвечают из него же, последнее «Готово» закрывает круг и шлёт весть. Задачи людям открывает и закрывает polis. До конца круга слова видит только сказавший, после — все.',
+    'Спросить нескольких людей об одном поводе: приложение, которое ведёт полис, открывает круг, люди отвечают из него же. Круг кончается последним «Готово», по сроку или по closeRound; тогда приходит весть. Задачи людям открывает и закрывает polis. До конца круга слова видит только сказавший, после — все.',
   external: true,
   dependsOn: [ExternalPolisModuleDef],
   aggregates: [RoundArDef, AnswerArDef],
@@ -74,8 +86,10 @@ export const ExternalQuestionnairesModuleDef = ModuleDef.define({
     ExternalMarkPeopleUcDef,
     ExternalSaveAnswerUcDef,
     ExternalFinishAnswerUcDef,
+    ExternalCloseRoundUcDef,
     ExternalGetMyAnswerUcDef,
     ExternalGetRoundUcDef,
+    ExternalListRoundProgressUcDef,
   ],
   reactions: [],
   jobs: [],

@@ -83,6 +83,8 @@ const askedOf = (line: Text) => ({
   wordsOf: wordsOfOf(line),
 });
 
+const CLOSE_REASON = 'Почему закрыло приложение';
+
 const ClosedVo = v.strictObject({
   by: F.picklist(
     ['all', 'expired', 'app'],
@@ -90,7 +92,7 @@ const ClosedVo = v.strictObject({
   ),
   at: F.timestamp('конца'),
   reason: v.pipe(
-    v.optional(TextFields.line('Почему закрыло приложение')),
+    v.optional(TextFields.line(CLOSE_REASON)),
     v.description('Слова приложения; нет — закрылся сам'),
   ),
 });
@@ -107,7 +109,7 @@ export const RoundFields = {
   openedAt: F.timestamp('открытия'),
   expiresAt: v.pipe(
     v.optional(F.timestamp('срока')),
-    v.description('До какого мига отвечают; нет — без срока'),
+    v.description('Миг, с которого больше не отвечают; нет — без срока'),
   ),
   closedBy: ClosedVo.entries.by,
   closedAt: ClosedVo.entries.at,
@@ -158,11 +160,15 @@ export const RoundState = v.strictObject({
 
 export type RoundState = v.InferOutput<typeof RoundState>;
 export type Asked = RoundState['asked'][number];
+export type Closed = v.InferOutput<typeof ClosedVo>;
 export type Occasion = RoundState['occasion'];
 /** Люди по частям листа. */
 export type AskedPeople = NonNullable<Asked['people']>;
 
 const line = (label: string) => TextLimits.line(TextFields.line(label));
+
+/** Слова приложения о том, почему круг закрыт: их увидят все. */
+export const CloseReason = line(CLOSE_REASON);
 
 const AskedInput = v.pipe(
   v.strictObject({
@@ -180,10 +186,6 @@ const AskedInput = v.pipe(
       line('Текст задачи'),
     ),
   }),
-  v.check(
-    ({ wordsOf }) => wordsOf === undefined,
-    'Ещё не работает: wordsOf. Пришли строку без него',
-  ),
   v.check(
     ({ people = {} }) =>
       Object.values(people).every((list) =>
@@ -219,13 +221,7 @@ export const OpenRoundInput = v.pipe(
     polisId: RoundFields.polisId,
     occasion: occasionOf(line),
     refs: RoundFields.refs,
-    expiresAt: v.pipe(
-      RoundFields.expiresAt,
-      v.check(
-        (at) => at === undefined,
-        'Ещё не работает: expiresAt. Пришли круг без срока',
-      ),
-    ),
+    expiresAt: RoundFields.expiresAt,
     sheets: SheetsInput,
     asked: v.pipe(
       v.array(AskedInput),

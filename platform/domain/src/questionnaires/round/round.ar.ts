@@ -7,7 +7,12 @@ import {
   type Timestamp,
 } from 'dmg-core';
 import { RoundErrors } from './round.errors';
-import { type Asked, type Occasion, RoundState } from './round.state';
+import {
+  type Asked,
+  type Closed,
+  type Occasion,
+  RoundState,
+} from './round.state';
 import { RoundNoticeEvents } from './round-notice.events';
 import type { Sheet } from './round-sheet';
 
@@ -38,6 +43,12 @@ type Identity = {
 
 /** Спрошенный вместе с листом, на который отвечает. */
 export type AskedSheet = { readonly asked: Asked; readonly sheet: Sheet };
+
+/** Чья задача больше не нужна и чем её закрыть. */
+export type TaskClosing = {
+  readonly asked: Asked;
+  readonly outcome: 'done' | 'expired' | 'cancelled';
+};
 
 /** Чьи это слова. Имя без id — всегда другой человек, хотя бы и тёзка. */
 const authorOf = ({ askedId, personId, wordsOf }: Asked): string =>
@@ -79,17 +90,34 @@ export class RoundAr extends Aggregate<typeof RoundArDef> {
     return this.state.asked;
   }
 
-  get closed(): RoundState['closed'] {
-    return this.state.closed;
+  get expiresAt(): Timestamp | undefined {
+    return this.state.expiresAt;
+  }
+
+  /** Когда записан конец; срок мог выйти и раньше — спроси `ended`. */
+  get closedAt(): Timestamp | undefined {
+    return this.state.closed?.at;
+  }
+
+  /**
+   * Чем круг кончился к этому мигу. Вышедший срок кончает его сам: записал ли
+   * это уже прогон, ответу не важно.
+   */
+  ended(at: Timestamp): Closed | undefined {
+    const { closed, expiresAt } = this.state;
+    if (closed) return closed;
+    return expiresAt !== undefined && at >= expiresAt
+      ? { by: 'expired', at: expiresAt }
+      : undefined;
   }
 
   /** Круг без спрошенных и задач — для ответов. */
-  details() {
+  details(at: Timestamp) {
     const { uuid, app, polisId, occasion, refs } = this.state;
-    const { openedAt, expiresAt, closed } = this.state;
+    const { openedAt, expiresAt } = this.state;
     return {
       ...{ roundId: uuid, app, polisId, occasion, refs },
-      ...{ openedAt, expiresAt, closed },
+      ...{ openedAt, expiresAt, closed: this.ended(at) },
     };
   }
 
@@ -130,10 +158,10 @@ export class RoundAr extends Aggregate<typeof RoundArDef> {
     };
   }
 
-  ensureOpen(): Result<void, ErrorOf<typeof RoundErrors.CLOSED>> {
-    const { closed } = this.state;
-    return closed
-      ? RoundErrors.CLOSED.err({ by: closed.by, closedAt: closed.at })
+  ensureOpen(at: Timestamp): Result<void, ErrorOf<typeof RoundErrors.CLOSED>> {
+    const ended = this.ended(at);
+    return ended
+      ? RoundErrors.CLOSED.err({ by: ended.by, closedAt: ended.at })
       : ok();
   }
 
@@ -147,34 +175,73 @@ export class RoundAr extends Aggregate<typeof RoundArDef> {
     at: Timestamp,
   ): Result<void, ErrorOf<typeof RoundErrors.CLOSED>> {
     if (this.askedAt(askedId)?.asked.finished) return ok();
-    const open = this.ensureOpen();
+    const open = this.ensureOpen(at);
     if (!open.ok) return open;
-    return this.change(at, (draft, emit) => {
+    const marked = this.change(at, (draft) => {
       for (const each of draft.asked) {
         if (each.askedId === askedId) each.finished = { at, answered };
       }
-      if (draft.asked.every(({ finished }) => finished)) {
-        const { uuid: roundId, app, polisId } = draft;
-        draft.closed = { by: 'all', at };
-        emit(RoundNoticeEvents.closed.make({ app, roundId, polisId }));
-      }
+      return ok();
+    });
+    const isLast = this.asked.every(({ finished }) => finished);
+    return marked.ok && isLast ? this.end({ by: 'all', at }, at) : marked;
+  }
+
+  /** Закрыло приложение; `false` — круг уже кончился, причина не читается. */
+  close(
+    reason: string,
+    at: Timestamp,
+  ): Result<{ readonly closed: boolean }, never> {
+    if (this.ended(at)) return ok({ closed: false });
+    const ended = this.end({ by: 'app', at, reason }, at);
+    return ended.ok ? ok({ closed: true }) : ended;
+  }
+
+  /** Записывает конец по сроку, если он вышел, — мигом срока, а не записи. */
+  expire(at: Timestamp): Result<void, never> {
+    const ended = this.ended(at);
+    return ended && !this.state.closed ? this.end(ended, at) : ok();
+  }
+
+  /** Конец у круга один, и весть о нём одна. */
+  private end(closed: Closed, at: Timestamp): Result<void, never> {
+    return this.change(at, (draft, emit) => {
+      const { uuid: roundId, app, polisId } = draft;
+      draft.closed = closed;
+      emit(RoundNoticeEvents.closed.make({ app, roundId, polisId }));
       return ok();
     });
   }
 
   /** Кому задачу ещё не открыли, а отвечать надо. */
-  tasksToOpen(): readonly Asked[] {
-    if (this.closed) return [];
+  tasksToOpen(at: Timestamp): readonly Asked[] {
+    return this.ended(at) ? [] : this.unopened;
+  }
+
+  private get unopened(): readonly Asked[] {
     return this.asked.filter(
       ({ taskState, finished }) => taskState === 'waiting' && !finished,
     );
   }
 
-  /** Чья задача больше не нужна: и та, об открытии которой круг не узнал. */
-  tasksToClose(): readonly Asked[] {
-    return this.asked.filter(
-      ({ taskState, finished }) => taskState !== 'closed' && finished,
-    );
+  /**
+   * Чья задача больше не нужна: и та, об открытии которой круг не узнал.
+   * Закончивший — done, чем бы круг ни кончился.
+   */
+  tasksToClose(): readonly TaskClosing[] {
+    const { closed } = this.state;
+    const others = closed?.by === 'expired' ? 'expired' : 'cancelled';
+    return this.asked
+      .filter(
+        ({ taskState, finished }) =>
+          taskState !== 'closed' && (finished || closed),
+      )
+      .map((asked) => ({ asked, outcome: asked.finished ? 'done' : others }));
+  }
+
+  /** Есть ли задача, которую ещё не открыли или не закрыли. */
+  get isLagging(): boolean {
+    return this.unopened.length > 0 || this.tasksToClose().length > 0;
   }
 
   /** Задачи этих спрошенных теперь такие. */

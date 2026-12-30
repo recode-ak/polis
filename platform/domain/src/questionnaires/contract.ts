@@ -26,10 +26,17 @@ export {
   ExternalQuestionnairesModuleDef,
   QuestionnairesModuleDef,
 } from './questionnaires.module';
+/** Кто: расписание сборки. Зачем: Def задания, которое кончает круги. */
+export { CloseDueRoundsJobDef } from './round/job/close-due-rounds.job';
 /** Кто: транспорт. Зачем: ветвление по коду отказа. */
 export { RoundErrors } from './round/round.errors';
 /** Кто: база модуля и пакет `open-polis`. Зачем: весть, что круг закрыт. */
 export { RoundNoticeEvents } from './round/round-notice.events';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: закрыть круг раньше. */
+export {
+  CloseRoundUcDef,
+  ExternalCloseRoundUcDef,
+} from './round/uc/close-round.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: закончить ответ. */
 export {
   ExternalFinishAnswerUcDef,
@@ -37,6 +44,11 @@ export {
 } from './round/uc/finish-answer.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: прочесть круг и ответы. */
 export { ExternalGetRoundUcDef, GetRoundUcDef } from './round/uc/get-round.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: узнать, кому напомнить. */
+export {
+  ExternalListRoundProgressUcDef,
+  ListRoundProgressUcDef,
+} from './round/uc/list-round-progress.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: спросить людей. */
 export {
   ExternalOpenRoundUcDef,

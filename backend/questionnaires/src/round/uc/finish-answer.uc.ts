@@ -64,14 +64,14 @@ export class FinishAnswerUc extends UseCaseFromDef<
     trace: Trace,
   ) {
     // Своё «Готово» отвечает прежним; остальному — круг, потом полнота.
+    const at = this.now();
     if (!asked.finished) {
-      const open = round.ensureOpen();
+      const open = round.ensureOpen(at);
       if (!open.ok) return open;
       const questions = { sheet, people: asked.people };
       const whole = checkWhole(questions, answer ?? NOTHING);
       if (!whole.ok) return whole;
     }
-    const at = this.now();
     const said = { answered: answer?.isAnswered ?? false };
     const finished = round.finish(askedId, said, at);
     if (!finished.ok) return finished;
@@ -80,20 +80,14 @@ export class FinishAnswerUc extends UseCaseFromDef<
     const saved = await uow.commit();
     if (!saved.ok) return saved;
 
-    const settled = await settleTasks(
-      { round, uow },
-      {
-        close: ({ askedId: key, task: { kind } }) => {
-          const close = { kind, key, outcome: 'done' as const };
-          return this.call(CloseAppTaskUcDef, close, caller, trace);
-        },
-      },
+    await settleTasks(
+      { round, logger: this.resolve.app.logger },
+      { close: (input) => this.call(CloseAppTaskUcDef, input, caller, trace) },
       at,
     );
-    if (!settled.ok) return settled;
     const mine = round.askedAt(askedId)?.asked.finished;
     return ok({
-      roundClosed: round.closed !== undefined,
+      roundClosed: round.ended(at) !== undefined,
       answered: mine?.answered ?? said.answered,
     });
   }

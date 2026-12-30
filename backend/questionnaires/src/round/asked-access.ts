@@ -32,12 +32,15 @@ export const checkAsked = (
     ? ok()
     : AnswerErrors.NOT_ASKED.err();
 
-/** Из другого приложения «Готово» не нашло бы задачу. */
-export const checkRoundApp = ({ round }: AskedAccess, trace: Trace) =>
+/** Команды круга — из его приложения: из другого не нашлась бы задача. */
+export const checkRoundApp = (
+  { round }: Pick<AskedAccess, 'round'>,
+  trace: Trace,
+) =>
   trace.channel?.name === round.app
     ? ok()
     : CoreErrors.ACCESS_DENIED.err({
         rule: 'roundApp',
         denyMessage:
-          'Отвечают из того приложения, которое открыло круг: сделай это из него, с его подписью.',
+          'Отвечают и закрывают круг из того приложения, которое его открыло: сделай это из него, с его подписью.',
       });

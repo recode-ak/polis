@@ -100,6 +100,46 @@ describe('база анкет', () => {
     ]);
   });
 
+  it('прогону — просроченный и отставший; приложению — его открытые, от ранних', async () => {
+    const { store, roundRepo } = opened();
+    /** Круг, где задачи уже на месте. */
+    const settled = (name: string, more: Partial<OpenRound> = {}) => {
+      const asked = openInput.asked.map((each) => ({
+        ...{ ...each, askedId: testUuid(`${name}-${each.askedId}`) },
+      }));
+      const made = round(testUuid(name), { asked, ...more } as never);
+      const ids = made.asked.map(({ askedId }) => askedId);
+      expectOk(made.markTasks(ids, 'open', T0));
+      return made;
+    };
+    const [calm, due, alien] = [
+      settled('calm'),
+      settled('due', { expiresAt: T1 }),
+      settled('alien', { app: 'u7-dev', expiresAt: T1 + 1 }),
+    ];
+    const lagging = round();
+    const closed = settled('closed', { expiresAt: T1 });
+    expectOk(closed.close('Вернулся', T0));
+    const rows = closed.asked.map(({ askedId }) => askedId);
+    expectOk(closed.markTasks(rows, 'closed', T0));
+    const all = [calm, due, alien, lagging, closed];
+    await store.commit(
+      all.map((each) => roundRepo.writeOf(each)),
+      [],
+    );
+    const again = opened().roundRepo;
+    const ids = (found: RoundAr[]) => found.map(({ uuid }) => uuid).sort();
+    const { uuid: late } = due;
+    expect(ids(await again.findUnsettled(T1 - 1))).toEqual([ROUND]);
+    expect(ids(await again.findUnsettled(T1))).toEqual([ROUND, late].sort());
+
+    const open = async (app: string, at: number) =>
+      (await again.findOpenOf(app, at)).map(({ uuid }) => uuid);
+    expect(await open(SCHOOL, T1 - 1)).toEqual([calm.uuid, late, ROUND]);
+    expect(await open(SCHOOL, T1)).toEqual([calm.uuid, ROUND]);
+    expect(await open('u7-dev', T1)).toEqual([alien.uuid]);
+  });
+
   it('askedId другого круга — вся запись не прошла, соседи целы', async () => {
     const { store, roundRepo } = opened();
     await store.commit([roundRepo.writeOf(round())], []);

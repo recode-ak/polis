@@ -131,6 +131,28 @@ describe('MarkPeopleUc', () => {
     expectErr(await stand.mark(marks(), as(STUDENT)), 'ANSWER_NOT_ASKED');
   });
 
+  it('отказы — по порядку: строка, приложение, человек, круг, «Готово», место, список, сервис', async () => {
+    const [far, stranger] = ['u7-dev', as(STUDENT)];
+    const off = { ...marks(LOST), part: 'week' };
+    const lost = { ...off, askedId: ROUND };
+    expectErr(await stand.mark(lost, stranger, far), 'ANSWER_NOT_ASKED');
+    expectErr(await stand.mark(off, stranger, far), 'ACCESS_DENIED');
+    expectErr(await stand.mark(off, stranger), 'ANSWER_NOT_ASKED');
+    expectErr(await stand.mark(off, as(MENTOR)), 'ANSWER_OFF_PATH');
+    expectErr(
+      await stand.mark(marks(LOST), as(MENTOR)),
+      'ANSWER_PERSON_UNKNOWN',
+    );
+
+    expectOk(await stand.mark(marks(), as(MENTOR)));
+    expectOk(await stand.finish(BY_MENTOR, as(MENTOR)));
+    expectErr(await stand.mark(off, as(MENTOR)), 'ANSWER_FINISHED');
+    expectOk(await stand.close());
+    expectErr(await stand.mark(off, as(MENTOR)), 'ROUND_CLOSED');
+    expectErr(await stand.mark(off, stranger), 'ANSWER_NOT_ASKED');
+    expectErr(await stand.mark(off, stranger, far), 'ACCESS_DENIED');
+  });
+
   it('не из приложения круга, без человека, гость — нельзя', async () => {
     for (const app of ['u7-dev', 'cli', null]) {
       const res = await stand.mark(marks(), as(MENTOR), app);

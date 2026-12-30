@@ -1,14 +1,23 @@
 import type { Database } from 'bun:sqlite';
 import { RoundAr, RoundArDef } from '@polis/domain/questionnaires';
+import type { Timestamp } from 'dmg-core';
 import { SqliteRepository, type SqliteStore } from 'dmg-core/app/sqlite';
 import type { RoundRepo } from '../round/round.repo';
 
-/** `asked` — спрошенные: строка ищет свой круг и бывает только в одном. */
+/**
+ * `closed` — записанный конец, `lagging` — отстала ли задача: по ним и по
+ * сроку прогон находит свои круги. `asked` — спрошенные: строка ищет свой круг
+ * и бывает только в одном.
+ */
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS "round" (
   uuid TEXT PRIMARY KEY,
   version INTEGER NOT NULL,
   polis TEXT NOT NULL,
+  app TEXT NOT NULL,
+  expires INTEGER,
+  closed INTEGER,
+  lagging INTEGER NOT NULL,
   state TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS asked (
@@ -36,8 +45,26 @@ export class RoundSqliteRepo
     return round;
   }
 
-  protected columns({ polisId }: RoundAr) {
-    return { polis: polisId };
+  findUnsettled(at: Timestamp): Promise<RoundAr[]> {
+    return this.found(
+      'WHERE lagging = 1 OR (closed IS NULL AND expires <= ?)',
+      at,
+    );
+  }
+
+  findOpenOf(app: string, at: Timestamp): Promise<RoundAr[]> {
+    return this.found(
+      'WHERE app = ? AND closed IS NULL AND (expires IS NULL OR expires > ?) ORDER BY rowid',
+      ...[app, at],
+    );
+  }
+
+  protected columns(round: RoundAr) {
+    const { polisId: polis, app, expiresAt, closedAt, isLagging } = round;
+    return {
+      ...{ polis, app, expires: expiresAt ?? null, closed: closedAt ?? null },
+      lagging: isLagging ? 1 : 0,
+    };
   }
 
   /** Занятый другим кругом `askedId` — исключение: его сверяет операция. */

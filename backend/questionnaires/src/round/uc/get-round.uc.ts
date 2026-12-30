@@ -7,13 +7,15 @@ import {
   type RoundAr,
   RoundErrors,
 } from '@polis/domain/questionnaires';
-import { ok } from 'dmg-core';
+import { ok, type Timestamp } from 'dmg-core';
 import { type ParsedInputOf, UseCaseFromDef } from 'dmg-core/app';
 import type { QuestionnairesDeps } from '../../questionnaires.module';
 
 type Input = ParsedInputOf<typeof GetRoundUcDef>;
 type Loaded = {
   readonly round: RoundAr;
+  /** Один миг на весь ответ: срок не должен выйти посередине. */
+  readonly at: Timestamp;
   /** Пока круг открыт, их не читаем: показать нечего. */
   readonly answers: readonly AnswerAr[];
 };
@@ -34,16 +36,19 @@ export class GetRoundUc extends UseCaseFromDef<
     const { roundRepo, answerRepo } = this.resolve;
     const round = await roundRepo.findById(roundId);
     if (!round) return RoundErrors.NOT_FOUND.err({ roundId });
-    const answers = round.closed ? await answerRepo.findByRound(roundId) : [];
-    return ok({ round, answers });
+    const at = this.now();
+    const isOpen = round.ended(at) === undefined;
+    const answers = isOpen ? [] : await answerRepo.findByRound(roundId);
+    return ok({ round, at, answers });
   }
 
-  protected async execute(_input: Input, { round, answers }: Loaded) {
+  protected async execute(_input: Input, { round, at, answers }: Loaded) {
+    const details = round.details(at);
     return ok({
-      ...round.details(),
+      ...details,
       sheets: [...round.sheets],
       ...round.count(),
-      ...(round.closed && {
+      ...(details.closed && {
         answers: round.rows.map((row) =>
           answerView(
             row,

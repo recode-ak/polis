@@ -12,13 +12,20 @@ import {
   expectErr,
   expectOk,
   MemoryLogger,
+  TEST_NOW,
   testAppContext,
   testUuid,
   useTempDir,
 } from 'dmg-core/testing';
 import { person } from 'open-users/connect';
 import { consumer } from './consumer.fixture';
-import { polis, polisEvents, projects, questionnaires } from './index';
+import {
+  closeDueRounds,
+  polis,
+  polisEvents,
+  projects,
+  questionnaires,
+} from './index';
 import { LiveService } from './live-service.fixture';
 import { RoundNoticeEvents } from './questionnaires';
 
@@ -55,14 +62,23 @@ const live = async (feed?: MemoryFeed) => {
 };
 const onService = async () => {
   const { polisId, url } = await live();
-  return { polisId, school: consumer({ url, app: SCHOOL }) };
+  const { setNow, closeDueRounds } = service as LiveService;
+  return {
+    ...{ polisId, school: consumer({ url, app: SCHOOL }), setNow },
+    settle: closeDueRounds.bind(service),
+  };
 };
 const inMemory = async () => {
   const [leader, vera] = NAMES as [(typeof NAMES)[0], (typeof NAMES)[0]];
   const about = { polisId: POLIS, name: 'Школа', ownerApp: SCHOOL };
   const members = [{ ...vera, voice: false }];
   const companies = [{ ...about, leader, members }];
-  return { polisId: POLIS, school: consumer({ companies, app: SCHOOL }) };
+  const source = { companies, app: SCHOOL };
+  const school = consumer(source);
+  return {
+    ...{ polisId: POLIS, school, setNow: school.setNow },
+    settle: () => closeDueRounds(source),
+  };
 };
 
 const words = { code: 'case', text: 'Как неделя?', kind: 'words' };
@@ -223,16 +239,64 @@ describe.each([
     expect(expectOk(read)).toMatchObject({ answers: [{ said: [never] }] });
   });
 
-  it('непостроенное не принимает: INPUT_VALIDATION, круга нет', async () => {
-    const { polisId, school } = await open();
-    const input = { ...roundIn(polisId), expiresAt: Date.now() + 1000 };
-    const res = await school.alone(M, 'openRound', input);
-    expectErr(res, 'INPUT_VALIDATION');
-    const read = await school.ask(M, 'getRound', { roundId: ROUND });
-    expect(expectErr(read, 'ROUND_NOT_FOUND').payload).toEqual({
-      roundId: ROUND,
+  it('срок: ход виден приложению; вышел — круг закрыт при чтении, задачи снимает прогон', async () => {
+    const { polisId, school, setNow, settle } = await open();
+    const expiresAt = TEST_NOW + 1000;
+    const round = { ...roundIn(polisId), expiresAt };
+    expectOk(await school.alone(M, 'openRound', round));
+    const said = { askedId: BY_VERA, ...aboutAnna };
+    expectOk(await school.ask(M, 'saveAnswer', said, VERA));
+    const progress = async () =>
+      expectOk(await school.alone(M, 'listRoundProgress', {}));
+    expect(await progress()).toEqual({
+      items: [
+        {
+          ...{ roundId: ROUND, polisId, occasion: round.occasion },
+          ...{ refs: round.refs, openedAt: TEST_NOW, expiresAt },
+          asked: [
+            {
+              ...{ askedId: BY_VERA, personId: VERA, state: 'started' },
+              ...{ lastSavedAt: TEST_NOW, left: 1 },
+            },
+            { askedId: BY_ANNA, personId: ANNA, state: 'new', left: 1 },
+          ],
+        },
+      ],
     });
+    await settle();
+    expect(await tasksOf(school, VERA)).toHaveLength(1);
+
+    setNow(expiresAt);
+    const input = { roundId: ROUND };
+    const closed = { by: 'expired', at: expiresAt };
+    const seen = await school.ask(M, 'getRound', input);
+    expect(expectOk(seen)).toMatchObject({ closed, answered: 0 });
+    const late = { askedId: BY_VERA };
+    const res = await school.ask(M, 'finishAnswer', late, VERA);
+    expect(expectErr(res, 'ROUND_CLOSED').payload).toEqual({
+      ...{ by: 'expired', closedAt: expiresAt },
+    });
+    expect(await progress()).toEqual({ items: [] });
+    await settle();
+    expect(await tasksOf(school, VERA)).toEqual([]);
+    expect(await tasksOf(school, ANNA)).toEqual([]);
   });
+
+  it('приложение закрыло круг раньше: причина видна, задачи сняты', async () => {
+    const { polisId, school } = await open();
+    expectOk(await school.alone(M, 'openRound', roundIn(polisId)));
+    const input = { roundId: ROUND, reason: 'Занятия отменены' };
+    const res = await school.alone(M, 'closeRound', input);
+    expect(expectOk(res)).toEqual({ closed: true });
+    const read = await school.ask(M, 'getRound', { roundId: ROUND });
+    const closed = { by: 'app', reason: 'Занятия отменены' };
+    expect(expectOk(read)).toMatchObject({ closed });
+    expect(await tasksOf(school, ANNA)).toEqual([]);
+  });
+});
+
+it('прогнать задания у источника, который никуда не отдан, — ошибка теста', () => {
+  expect(closeDueRounds({ companies: [] })).rejects.toThrow('источником');
 });
 
 it('по сети: весть о конце круга приходит приложению, и ровно одна', async () => {

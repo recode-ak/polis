@@ -54,7 +54,7 @@ export class GetMyAnswerUc extends UseCaseFromDef<
     const told = { said, picked, lastSavedAt: answer?.lastSavedAt, finished };
     return ok({
       askedId,
-      round: round.details(),
+      round: round.details(this.now()),
       ...{ sheet, people, wordsOf },
       answer: courseOf({ sheet, people }, told),
     });

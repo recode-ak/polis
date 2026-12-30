@@ -14,6 +14,7 @@ export {
   type OpenRound,
   RoundAr,
   RoundArDef,
+  type TaskClosing,
 } from './round/round.ar';
 export type { Asked } from './round/round.state';
 // gen:exports

@@ -17,7 +17,7 @@ import {
   UseCaseFromDef,
 } from 'dmg-core/app';
 import type { QuestionnairesDeps } from '../../questionnaires.module';
-import { settleTasks } from '../round-tasks';
+import { settleTasks, warnLagging } from '../round-tasks';
 
 type Input = ParsedInputOf<typeof OpenRoundUcDef>;
 type Loaded = {
@@ -56,10 +56,12 @@ export class OpenRoundUc extends UseCaseFromDef<
     // biome-ignore lint/plugin: API-07 — какое приложение ведёт полис, нужно праву
     const polis = await this.call(GetPolisUcDef, { polisId }, caller, trace);
     if (!polis.ok) {
-      // Полис пропал, а круг есть — повтор узнаётся и без него. Не прочесть —
-      // отказ: «уже открыт» остановило бы приложение, а задач ещё нет.
-      const isLost = polis.error.code === 'POLIS_NOT_FOUND';
-      if (!known || !isLost) return polis;
+      if (!known) return polis;
+      // Круг записан, и отказ сказал бы обратное. Полис пропал — задач не
+      // примут; не прочесть его сейчас — недостающие откроет прогон.
+      if (known.isLagging && polis.error.code !== 'POLIS_NOT_FOUND') {
+        warnLagging(this.resolve.app.logger, known, polis.error);
+      }
       return ok({ app, known, isOwner: false, isClosed: true });
     }
     const { ownerApp, closed } = polis.value;
@@ -109,25 +111,18 @@ export class OpenRoundUc extends UseCaseFromDef<
     const saved = await uow.commit();
     if (!saved.ok) return saved;
 
-    const { polisId } = round;
-    const settled = await settleTasks(
-      { round, uow },
+    await settleTasks(
+      { round, logger: this.resolve.app.logger },
       {
         // Не ведёт или закрыт — задачу не примут, сколько ни повторяй.
         open:
           isOwner && !isClosed
-            ? ({ askedId: key, personId, task }) => {
-                const said = { ...task, key, polisId, personIds: [personId] };
-                return this.call(OpenAppTaskUcDef, said, caller, trace);
-              }
+            ? (task) => this.call(OpenAppTaskUcDef, task, caller, trace)
             : undefined,
-        close: ({ askedId: key, task: { kind } }) => {
-          const said = { kind, key, outcome: 'done' as const };
-          return this.call(CloseAppTaskUcDef, said, caller, trace);
-        },
+        close: (task) => this.call(CloseAppTaskUcDef, task, caller, trace),
       },
       at,
     );
-    return settled.ok ? ok({ opened: !known }) : settled;
+    return ok({ opened: !known });
   }
 }

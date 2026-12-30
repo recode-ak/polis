@@ -27,7 +27,7 @@ async function start(): Promise<void> {
   const unsubscribe = app.start();
   const stop = async () => {
     await Promise.all([server.stop(), intake?.stop()]);
-    await stopJobs?.();
+    await stopJobs();
     // Ждёт только начатую партию вестей: остальные уйдут после запуска.
     await stopSending?.();
     unsubscribe();
@@ -41,8 +41,8 @@ async function start(): Promise<void> {
       `приём сессий: ${intake.url}, ключей — ${spec.keys.size}, ведут дела — ${spec.keys.leadingSize}`,
     );
   } else logger.warn('intake', INTAKE_OFF);
-  const stopJobs = app.hasModel ? app.startJobs() : undefined;
-  if (!stopJobs) logger.warn('jobs', MODEL_OFF);
+  const stopJobs = app.startJobs();
+  if (!app.hasModel) logger.warn('jobs', MODEL_OFF);
   const stopSending = app.startSending();
   if (!stopSending) logger.warn('feed', FEED_OFF);
 }

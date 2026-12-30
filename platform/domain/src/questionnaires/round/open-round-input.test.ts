@@ -104,13 +104,12 @@ describe('вход openRound', () => {
     expect(issuesOf(ask({ min: 2 })).join()).toContain('назови max');
   });
 
-  it('wordsOf и expiresAt ещё не работают', () => {
+  it('срок и чьи слова — проходят; у того, чьи слова, имя обязательно', () => {
     const wordsOf = { name: 'Гульнара' };
     const said = withAsked(byMentor, { ...byStudent, wordsOf });
-    expect(issuesOf(said).join()).toContain('wordsOf');
-    expect(issuesOf({ ...roundInput, expiresAt: 1 }).join()).toContain(
-      'expiresAt',
-    );
+    expect(issuesOf({ ...said, expiresAt: 1 })).toEqual([]);
+    const nameless = { ...byStudent, wordsOf: { personId: STUDENT } };
+    expect(issuesOf(withAsked(nameless))).toHaveLength(1);
   });
 
   it.each([

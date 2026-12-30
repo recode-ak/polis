@@ -52,7 +52,10 @@ import {
   ProjectsModuleDef,
   TaskNoticeEvents,
 } from '@polis/domain/projects/contract';
-import { QuestionnairesModuleDef } from '@polis/domain/questionnaires/contract';
+import {
+  CloseDueRoundsJobDef,
+  QuestionnairesModuleDef,
+} from '@polis/domain/questionnaires/contract';
 import {
   CollectDaySummariesJobDef,
   CompanyDayNoticeEvents,
@@ -102,7 +105,7 @@ import { type DataBusy, DataErrors, DataLock } from './data-lock';
 
 // gen:imports
 
-/** Модели нет: заданий тогда не запускают, поэтому её и не спросят. */
+/** Модели нет: заданий с ней тогда не запускают, поэтому её и не спросят. */
 const NO_MODEL: LanguageModel = {
   name: '',
   askJson: async () => err('модель не названа'),
@@ -113,6 +116,12 @@ const NO_MODEL: LanguageModel = {
  * уложился бы в срок.
  */
 const SUMMARY_MODEL = { effort: 'low', timeoutMs: 120_000 } as const;
+
+/**
+ * Сколько задание не трогает каталог, отпустив его, мс. Очереди у замка нет:
+ * ждущая команда пробует раз в 10 мс и без паузы не успела бы ни разу.
+ */
+const YIELD_MS = 30;
 
 /** Все вести: каждая уходит приложению, которое в ней названо. */
 const NOTICES = [
@@ -265,6 +274,7 @@ export class App {
             ...deps,
             roundRepo: new RoundSqliteRepo(store),
             answerRepo: new AnswerSqliteRepo(store),
+            exclusive: (work) => this.yielding(work),
             // gen:repos:questionnaires
           }),
       },
@@ -365,39 +375,48 @@ export class App {
     return def.emits.some(({ exposed }) => exposed);
   }
 
-  /** Названа ли модель разбора; нет — заданий не запускают. */
+  /** Названа ли модель; нет — заданий, которым она нужна, не запускают. */
   get hasModel(): boolean {
     return this.env.model !== undefined;
   }
 
   /**
-   * Запускает задания по расписанию; возвращает остановку. Разбор, запись и
-   * итог дня — в разных планировщиках: прогоны одного идут по очереди, и
-   * запись ждала бы модель. Замок каталога заданиям не нужен (D-PL-30).
-   * Остановка ждёт только запись: модель отвечает до двух минут, а прерванный
-   * вызов повторит следующий запуск — кусок и место итога так и ждут.
+   * Запускает задания по расписанию; возвращает остановку. Каждое — в своём
+   * планировщике: прогоны одного идут по очереди, и запись с концом кругов
+   * ждали бы модель. Нет модели — идёт только конец кругов. Замок каталога
+   * берёт он один (D-PL-30, D-PL-45). Остановка ждёт запись и круги: модель
+   * отвечает до двух минут, а прерванный вызов повторит следующий запуск —
+   * кусок и место итога так и ждут.
    */
   startJobs(): () => Promise<void> {
+    const start = (module: AnyModuleDef) => {
+      const scheduler = this.scheduler(module);
+      scheduler.start();
+      return scheduler;
+    };
+    const closing = start(QuestionnairesModuleDef);
+    if (!this.hasModel) return () => closing.stop();
     const [parsing, recording, summing] = [
-      this.scheduler(ArtifactsModuleDef),
-      this.scheduler(LaborModuleDef),
-      this.scheduler(ReportsModuleDef),
+      start(ArtifactsModuleDef),
+      start(LaborModuleDef),
+      start(ReportsModuleDef),
     ];
-    parsing.start();
-    recording.start();
-    summing.start();
-    return () => {
+    return async () => {
       void parsing.stop();
       void summing.stop();
-      return recording.stop();
+      await Promise.all([recording.stop(), closing.stop()]);
     };
   }
 
-  /** Задания по одному разу, по порядку: разобрать, записать, подвести итог. */
+  /**
+   * Задания по одному разу, по порядку: разобрать, записать, подвести итог,
+   * закончить круги.
+   */
   async runJobs() {
     const parse = ParseQuietSessionsJobDef;
     const record = RecordWorkJobDef;
     const collect = CollectDaySummariesJobDef;
+    const close = CloseDueRoundsJobDef;
     return {
       [parse.name]: await this.api.runJob(
         ArtifactsModuleDef,
@@ -414,7 +433,25 @@ export class App {
         collect,
         Trace.forJob(collect),
       ),
+      [close.name]: await this.api.runJob(
+        QuestionnairesModuleDef,
+        close,
+        Trace.forJob(close),
+      ),
     };
+  }
+
+  /** Дело задания под замком каталога, а за ним — время людям (D-PL-45). */
+  private async yielding<T, E extends DomainError>(
+    work: () => Promise<Result<T, E>>,
+  ): Promise<Result<T, E | DataBusy>> {
+    const { name } = CloseDueRoundsJobDef;
+    const res = await this.locked(
+      `${QuestionnairesModuleDef.name}.${name}`,
+      work,
+    );
+    await Bun.sleep(YIELD_MS);
+    return res;
   }
 
   /** Не дождалось — строка в логе: звать мог и не человек (D-PL-31). */

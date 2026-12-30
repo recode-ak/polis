@@ -93,17 +93,7 @@ describe('FinishAnswerUc', () => {
   });
 
   it('круг закрыт, а этот не закончил — ROUND_CLOSED', async () => {
-    const round = await stand.roundRepo.findById(ROUND);
-    if (!round) throw new Error('круга нет');
-    // Досрочно и по сроку круг закрывают с фазы 3: пока — прямо в базе.
-    const state = { ...round.snapshot(), closed: { by: 'app', at: T1 } };
-    await stand.store.commit(
-      [
-        (db) =>
-          db.query('UPDATE round SET state = ?').run(JSON.stringify(state)),
-      ],
-      [],
-    );
+    expectOk(await stand.close());
     const res = await stand.finish(BY_MENTOR, as(MENTOR));
     expect(expectErr(res, 'ROUND_CLOSED').payload).toEqual({
       ...{ by: 'app', closedAt: T1 },
@@ -115,6 +105,7 @@ describe('FinishAnswerUc: полнота', () => {
   beforeEach(async () => {
     stand = new QuestionnairesStand();
     expectOk(await stand.open(thanksInput));
+    stand.ctx.setNow(T1);
   });
   const lack = async () => {
     const res = await stand.finish(BY_MENTOR, as(MENTOR));
@@ -144,52 +135,105 @@ describe('FinishAnswerUc: полнота', () => {
   });
 
   it('круг закрыт — ROUND_CLOSED, а не «не полон»', async () => {
-    const round = await stand.roundRepo.findById(ROUND);
-    if (!round) throw new Error('круга нет');
-    const state = { ...round.snapshot(), closed: { by: 'app', at: T1 } };
-    await stand.store.commit(
-      [
-        (db) =>
-          db.query('UPDATE round SET state = ?').run(JSON.stringify(state)),
-      ],
-      [],
-    );
+    expectOk(await stand.close());
     expectErr(await stand.finish(BY_MENTOR, as(MENTOR)), 'ROUND_CLOSED');
+  });
+});
+
+describe('FinishAnswerUc: срок', () => {
+  const due = async () => {
+    stand = new QuestionnairesStand();
+    expectOk(await stand.open({ ...openInput, expiresAt: T1 }));
+    expectOk(await stand.finish(BY_MENTOR, as(MENTOR)));
+  };
+  const expired = { by: 'expired', closedAt: T1 } as const;
+
+  it.each([
+    ['до прогона', false],
+    ['после прогона', true],
+  ])(
+    'последнее «Готово» в самый миг срока, %s — ROUND_CLOSED; весть одна',
+    async (_name, isSettled) => {
+      await due();
+      stand.ctx.setNow(T1);
+      if (isSettled) await stand.settle();
+      const late = await stand.finish(BY_STUDENT, as(STUDENT));
+      expect(expectErr(late, 'ROUND_CLOSED').payload).toEqual(expired);
+      await stand.settle();
+      expect(await stand.notices()).toEqual([closed]);
+      expect(stand.outcomes).toEqual(['done', 'expired']);
+      const { closed: end, answered } = expectOk(await stand.round(ALONE));
+      expect(end).toEqual({ by: 'expired', at: T1 });
+      expect(answered).toBe(0);
+    },
+  );
+
+  it('мигом раньше — засчитано, круг закончили все; срок ничего не добавляет', async () => {
+    await due();
+    stand.ctx.setNow(T1 - 1);
+    const last = await stand.finish(BY_STUDENT, as(STUDENT));
+    expect(expectOk(last).roundClosed).toBe(true);
+    stand.ctx.setNow(T1);
+    expect(await stand.settle()).toEqual({ processed: 0, failed: 0 });
+    const { closed: end } = expectOk(await stand.round(ALONE));
+    expect(end).toEqual({ by: 'all', at: T1 - 1 });
+    expect(await stand.notices()).toEqual([closed]);
+  });
+
+  it('повтор своего «Готово» после срока — то же, круг закрыт и до прогона', async () => {
+    await due();
+    stand.ctx.setNow(T1);
+    const again = await stand.finish(BY_MENTOR, as(MENTOR));
+    expect(expectOk(again)).toEqual({ roundClosed: true, answered: false });
   });
 });
 
 describe('FinishAnswerUc: обрыв', () => {
   it.each(['before', 'after'] as const)(
-    'на задаче, %s — «Готово» и весть уже записаны, повтор доводит',
+    'на задаче, %s — успех, «Готово» и весть записаны; причина в журнале, доводит прогон',
     async (when) => {
       expectOk(await stand.finish(BY_MENTOR, as(MENTOR)));
       stand.breaks = { left: 1, when };
-      const lost = await stand.finish(BY_STUDENT, as(STUDENT));
-      expectErr(lost, 'SERVICE_UNAVAILABLE');
+      const answer = { roundClosed: true, answered: false };
+      const last = await stand.finish(BY_STUDENT, as(STUDENT));
+      expect(expectOk(last)).toEqual(answer);
       expect(await stand.notices()).toEqual([closed]);
       expect(await stand.taskStates()).toEqual(['closed', 'open']);
+      expect(stand.lags()).toEqual([
+        `Задачи круга ${ROUND} отстали: SERVER_INTERNAL`,
+      ]);
 
-      expect(expectOk(await stand.finish(BY_STUDENT, as(STUDENT)))).toEqual({
-        ...{ roundClosed: true, answered: false },
-      });
+      expect(await stand.settle()).toEqual({ processed: 1, failed: 0 });
       expect(stand.tasks.size).toBe(0);
+      expect(stand.outcomes).toEqual(['done', 'done']);
       expect(await stand.taskStates()).toEqual(['closed', 'closed']);
       expect(await stand.notices()).toEqual([closed]);
+      const again = await stand.finish(BY_STUDENT, as(STUDENT));
+      expect(expectOk(again)).toEqual(answer);
     },
   );
+
+  it('повтор «Готово» доводит и сам', async () => {
+    stand.breaks = { left: 1, when: 'before' };
+    expectOk(await stand.finish(BY_MENTOR, as(MENTOR)));
+    expect(await stand.taskStates()).toEqual(['open', 'open']);
+    expectOk(await stand.finish(BY_MENTOR, as(MENTOR)));
+    expect(await stand.taskStates()).toEqual(['closed', 'open']);
+  });
 
   it('чужую отставшую доводит, а неоткрытых не открывает', async () => {
     stand = new QuestionnairesStand();
     stand.breaks = { left: 2, when: 'before' };
-    expectErr(await stand.open(), 'SERVICE_UNAVAILABLE');
+    expectOk(await stand.open());
     expect(await stand.taskStates()).toEqual(['open', 'waiting']);
+    stand.breaks = { left: 1, when: 'before' };
     expectOk(await stand.finish(BY_MENTOR, as(MENTOR)));
-    expect(await stand.taskStates()).toEqual(['closed', 'waiting']);
-    // Круг задачи не дождался, а человек ответил: повтор её не заводит.
+    expect(await stand.taskStates()).toEqual(['open', 'waiting']);
+    // Круг задачи не дождался, а человек ответил: её уже не заводят.
     expectOk(await stand.finish(BY_STUDENT, as(STUDENT)));
+    expect(await stand.taskStates()).toEqual(['closed', 'closed']);
     expect(expectOk(await stand.open(openInput))).toEqual({ opened: false });
     expect(stand.tasks.size).toBe(0);
-    expect(await stand.taskStates()).toEqual(['closed', 'closed']);
   });
 
   it('запись не удалась — задачи целы, вести нет', async () => {

@@ -63,10 +63,10 @@ export class MarkPeopleUc extends UseCaseFromDef<
     caller: Caller<Identified>,
     trace: Trace,
   ) {
-    const open = round.ensureOpen();
+    const at = this.now();
+    const open = round.ensureOpen(at);
     if (!open.ok) return open;
     if (asked.finished) return AnswerErrors.FINISHED.err();
-    const at = this.now();
     const row = { askedId, roundId: round.uuid };
     const found = known ? ok(known) : AnswerAr.create(row, at);
     if (!found.ok) return found;

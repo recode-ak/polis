@@ -2,9 +2,11 @@
 export { PolisErrors } from '@polis/domain/polis/contract';
 export {
   AnswerErrors,
+  ExternalCloseRoundUcDef as CloseRoundUcDef,
   ExternalFinishAnswerUcDef as FinishAnswerUcDef,
   ExternalGetMyAnswerUcDef as GetMyAnswerUcDef,
   ExternalGetRoundUcDef as GetRoundUcDef,
+  ExternalListRoundProgressUcDef as ListRoundProgressUcDef,
   ExternalMarkPeopleUcDef as MarkPeopleUcDef,
   ExternalOpenRoundUcDef as OpenRoundUcDef,
   ExternalQuestionnairesModuleDef as QuestionnairesModuleDef,

@@ -8,5 +8,6 @@ export {
   createQuestionnairesModule,
   type QuestionnairesDeps,
 } from './questionnaires.module';
+export { type Exclusive, unlocked } from './round/job/exclusive';
 export type { RoundRepo } from './round/round.repo';
 // gen:exports

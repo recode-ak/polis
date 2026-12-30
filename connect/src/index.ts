@@ -4,6 +4,7 @@ export type { CompanyExample, PersonExample } from '@polis/be-polis';
 export {
   apps,
   type CompaniesSource,
+  closeDueRounds,
   company,
   history,
   labor,

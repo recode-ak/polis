@@ -96,6 +96,16 @@ export function questionnaires<U extends Identified>(
   return external(ExternalQuestionnairesModuleDef, source);
 }
 
+/**
+ * В памяти расписания нет: конец срока видно при чтении, а задачи снимает этот
+ * вызов — то же, что живой сервис делает раз в минуту сам. Для тестов
+ * приложения; время — по его часам. Источник — тот же объект, что отдан
+ * модулям.
+ */
+export function closeDueRounds(source: CompaniesSource): Promise<void> {
+  return CompaniesTransport.closeDueRounds(source);
+}
+
 /** Модуль «История» — так же: что менялось в компании, проекте или задаче. */
 export function history<U extends Identified>(
   source: OpenPolisSource,

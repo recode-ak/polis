@@ -34,7 +34,7 @@ describe('OpenRoundUc', () => {
   it('круг записан, у каждого — своя задача с ключом askedId, без цели', async () => {
     expect(expectOk(await stand.open())).toEqual({ opened: true });
     const round = await stand.roundRepo.findById(ROUND);
-    expect(round?.details()).toMatchObject({ app: SCHOOL, openedAt: T0 });
+    expect(round?.details(T0)).toMatchObject({ app: SCHOOL, openedAt: T0 });
     expect([...stand.tasks.values()]).toEqual([
       {
         ...{ kind: 'round.mentor', key: BY_MENTOR, text: 'О студентах' },
@@ -128,10 +128,30 @@ describe('OpenRoundUc', () => {
     await expectNothing();
   });
 
-  it('непостроенное — INPUT_VALIDATION, ничего не записано', async () => {
-    const res = await stand.open({ ...openInput, expiresAt: T1 });
-    expectErr(res, 'INPUT_VALIDATION');
-    await expectNothing();
+  it('срок уходит и в задачи; уже прошёл — круг записан и закрыт, задач нет', async () => {
+    expectOk(await stand.open({ ...openInput, expiresAt: T1 }));
+    const until = [...stand.tasks.values()].map(({ expiresAt }) => expiresAt);
+    expect(until).toEqual([T1, T1]);
+
+    stand = new QuestionnairesStand();
+    const late = await stand.open({ ...openInput, expiresAt: T0 });
+    expect(expectOk(late)).toEqual({ opened: true });
+    expect(stand.projects.received).toEqual([]);
+    const { closed } = expectOk(await stand.round(ALONE));
+    expect(closed).toEqual({ by: 'expired', at: T0 });
+    expect(await stand.settle()).toEqual({ processed: 1, failed: 0 });
+    expect(await stand.notices()).toHaveLength(1);
+    // Прогону больше нечего делать.
+    expect(await stand.settle()).toEqual({ processed: 0, failed: 0 });
+  });
+
+  it('повтор после срока — тот же круг, новый срок не читается', async () => {
+    expectOk(await stand.open({ ...openInput, expiresAt: T1 }));
+    stand.ctx.setNow(T1);
+    const again = await stand.open({ ...openInput, expiresAt: T1 * 2 });
+    expect(expectOk(again)).toEqual({ opened: false });
+    const { expiresAt } = expectOk(await stand.round(ALONE));
+    expect(expiresAt).toBe(T1);
   });
 });
 
@@ -140,18 +160,26 @@ describe('OpenRoundUc: обрыв', () => {
     { left, when: 'before' as const },
     { left, when: 'after' as const },
   ]);
+  const lag = `Задачи круга ${ROUND} отстали: SERVER_INTERNAL`;
 
-  it.each(points)(
-    'на задаче $left, $when — круг записан, повтор доводит без вторых задач',
-    async (point) => {
+  it.each(
+    points.flatMap((point) => [
+      { ...point, by: 'прогон' },
+      { ...point, by: 'повтор' },
+    ]),
+  )(
+    'на задаче $left, $when — успех, причина в журнале; доводит $by, вторых задач нет',
+    async ({ by, ...point }) => {
       stand.breaks = { ...point };
-      const { payload } = expectErr(await stand.open(), 'SERVICE_UNAVAILABLE');
-      expect(payload).toEqual({ service: 'projects' });
+      expect(expectOk(await stand.open())).toEqual({ opened: true });
+      expect(stand.lags()).toEqual([lag]);
       // Сделанное до обрыва отмечено, сорвавшееся — нет.
       const marked = ['open', 'open'].fill('waiting', point.left - 1);
       expect(await stand.taskStates()).toEqual(marked);
 
-      expect(expectOk(await stand.open())).toEqual({ opened: false });
+      if (by === 'прогон')
+        expect(await stand.settle()).toEqual({ processed: 1, failed: 0 });
+      else expect(expectOk(await stand.open())).toEqual({ opened: false });
       expect(await stand.taskStates()).toEqual(['open', 'open']);
       expect([...stand.tasks.keys()]).toEqual([BY_MENTOR, BY_STUDENT]);
     },
@@ -165,24 +193,33 @@ describe('OpenRoundUc: обрыв', () => {
     'полис тем временем %s — повтор отвечает, задач не просит',
     async (_name, happen) => {
       stand.breaks = { left: 1, when: 'before' };
-      expectErr(await stand.open(), 'SERVICE_UNAVAILABLE');
+      expectOk(await stand.open());
       const { length } = stand.projects.received;
       happen();
       expect(expectOk(await stand.open())).toEqual({ opened: false });
       expect(stand.projects.received).toHaveLength(length);
       expect(await stand.taskStates()).toEqual(['waiting', 'waiting']);
+      expect(stand.lags()).toEqual([lag]);
     },
   );
 
-  it('полис не прочесть — отказ, а не «уже открыт»; следующий повтор доводит', async () => {
-    stand.breaks = { left: 1, when: 'before' };
-    expectErr(await stand.open(), 'SERVICE_UNAVAILABLE');
+  it('полис не прочесть: круга нет — отказ; есть — «уже открыт», задачи за прогоном', async () => {
     stand.polisBroken = true;
     expectErr(await stand.open(), 'SERVER_INTERNAL');
-    expect(await stand.taskStates()).toEqual(['waiting', 'waiting']);
+    await expectNothing();
     stand.polisBroken = false;
+    stand.breaks = { left: 1, when: 'before' };
+    expectOk(await stand.open());
+    stand.polisBroken = true;
     expect(expectOk(await stand.open())).toEqual({ opened: false });
+    expect(stand.lags()).toEqual([lag, lag]);
+    stand.polisBroken = false;
+    await stand.settle();
     expect([...stand.tasks.keys()]).toEqual([BY_MENTOR, BY_STUDENT]);
+    // Задачи на месте — и жаловаться не на что.
+    stand.polisBroken = true;
+    expectOk(await stand.open());
+    expect(stand.lags()).toEqual([lag, lag]);
   });
 
   it('два открытия разом: круг один, проигравший задач не просит', async () => {
@@ -195,7 +232,7 @@ describe('OpenRoundUc: обрыв', () => {
   it('повтор закрывает и задачу закончившего', async () => {
     expectOk(await stand.open());
     stand.breaks = { left: 1, when: 'before' };
-    expectErr(await stand.finish(BY_MENTOR, as(MENTOR)), 'SERVICE_UNAVAILABLE');
+    expectOk(await stand.finish(BY_MENTOR, as(MENTOR)));
     expect([...stand.tasks.keys()]).toContain(BY_MENTOR);
     expectOk(await stand.open());
     expect([...stand.tasks.keys()]).toEqual([BY_STUDENT]);

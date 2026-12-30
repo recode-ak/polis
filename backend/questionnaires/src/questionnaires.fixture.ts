@@ -9,6 +9,7 @@ import {
   ProjectsModuleDef,
 } from '@polis/domain/projects/contract';
 import {
+  CloseDueRoundsJobDef,
   type MarkPeopleUcDef,
   type OpenRoundUcDef,
   QuestionnairesModuleDef,
@@ -26,7 +27,12 @@ import {
   UserCaller,
 } from 'dmg-core';
 import { ModuleFacades } from 'dmg-core/app';
-import { StubFacade, testAppContext, testUuid } from 'dmg-core/testing';
+import {
+  expectOk,
+  StubFacade,
+  testAppContext,
+  testUuid,
+} from 'dmg-core/testing';
 import { GetMyAnswerUc } from './answer/uc/get-my-answer.uc';
 import { MarkPeopleUc } from './answer/uc/mark-people.uc';
 import { SaveAnswerUc } from './answer/uc/save-answer.uc';
@@ -34,8 +40,12 @@ import { AnswerSqliteRepo } from './infra/answer.sqlite-repo';
 import { questionnairesStore } from './infra/questionnaires.store';
 import { RoundSqliteRepo } from './infra/round.sqlite-repo';
 import type { QuestionnairesDeps } from './questionnaires.module';
+import { CloseDueRoundsJob } from './round/job/close-due-rounds.job';
+import { unlocked } from './round/job/exclusive';
+import { CloseRoundUc } from './round/uc/close-round.uc';
 import { FinishAnswerUc } from './round/uc/finish-answer.uc';
 import { GetRoundUc } from './round/uc/get-round.uc';
+import { ListRoundProgressUc } from './round/uc/list-round-progress.uc';
 import { OpenRoundUc } from './round/uc/open-round.uc';
 
 export const SCHOOL = 'open-school';
@@ -207,6 +217,7 @@ export class QuestionnairesStand {
     facades: new ModuleFacades([this.polis, this.projects, this.users]),
     roundRepo: this.roundRepo,
     answerRepo: this.answerRepo,
+    exclusive: unlocked,
   };
   ownerApp: string | undefined = SCHOOL;
   polisClosed = false;
@@ -310,6 +321,26 @@ export class QuestionnairesStand {
     );
   }
 
+  close(
+    reason = 'Вернулся',
+    app: string | null = SCHOOL,
+    caller: Caller<Identified> = ALONE,
+  ) {
+    const input = { roundId: ROUND, reason };
+    return new CloseRoundUc(this.deps, DEF).handle(input, caller, fromApp(app));
+  }
+
+  progress(app: string | null = SCHOOL, caller: Caller<Identified> = ALONE) {
+    const uc = new ListRoundProgressUc(this.deps, DEF);
+    return uc.handle({}, caller, fromApp(app));
+  }
+
+  /** Один прогон задания: сколько кругов доведено и сколько нет. */
+  async settle(deps: Partial<QuestionnairesDeps> = {}) {
+    const job = new CloseDueRoundsJob({ ...this.deps, ...deps }, DEF);
+    return expectOk(await job.handle(Trace.forJob(CloseDueRoundsJobDef)));
+  }
+
   mine(askedId: string, caller: Caller<Identified>) {
     const input = { askedId };
     return new GetMyAnswerUc(this.deps, DEF).handle(
@@ -328,6 +359,13 @@ export class QuestionnairesStand {
   async notices(): Promise<unknown[]> {
     const waiting = await this.store.pending(100);
     return waiting.map(({ name, payload }) => ({ name, payload }));
+  }
+
+  /** Что журнал сервиса сказал об отставших задачах. */
+  lags(): string[] {
+    return this.ctx.logs
+      .filter(({ level }) => level === 'warn')
+      .map(({ message }) => message);
   }
 
   /** Состояния задач в круге. */
