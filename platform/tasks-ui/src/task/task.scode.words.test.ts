@@ -245,19 +245,18 @@ describe.each([
     expect(chat.text()).not.toContain(RECORDED);
   });
 
-  // Так сейчас, а не так надо: «Отмена» экран не перечитывает (dmg-ui).
-  it('прошло, ответ потерян, «Отмена» — карточка пока прежняя', async () => {
+  it('прошло, ответ потерян, ввод закрыт — карточка свежая', async () => {
     const { chat, now, buttons, tell } = await write();
-    const before = chat.text();
-    const had = buttons();
     chat.loseAnswer(uc, () => now(told));
     await tell();
     await chat.press('❌ Отмена');
-    await chat.press('Отменить');
+    await chat.press('Закрыть ввод');
 
-    expect(chat.text()).toEndWith(before);
-    expect(chat.text()).not.toContain(REPORT);
-    expect(buttons()).toEqual(had);
+    expect(chat.text()).toStartWith(
+      'Ввод закрыт. Записалось ли, неизвестно.\n\nа\nВыполнена\n',
+    );
+    expect(chat.text()).toEndWith(`Сделано: ${REPORT}`);
+    expect(buttons()).toEqual(['Исправить отчёт', 'Стереть отчёт']);
   });
 });
 
@@ -371,8 +370,11 @@ describe('связь оборвалась, писать было нечего: �
       .answer(ExternalListPolisesUcDef, down());
     await chat.press('Беру');
 
-    expect(chat.text()).toBe(`${LOST}\n\n${DOWN}`);
-    expect(chat.labels()).toEqual(['Повторить', 'В начало']);
+    expect(chat.text()).toStartWith(
+      `${LOST}\n\nДанные могли устареть. Нажми кнопку действия — покажу, как сейчас.\n\nа\nЖдёт, кто возьмёт\n`,
+    );
+    expect(chat.text()).not.toContain(DOWN);
+    expect(chat.labels()).toEqual(['Беру', 'Отказаться', 'В начало']);
   });
 
   it('стирая', async () => {
