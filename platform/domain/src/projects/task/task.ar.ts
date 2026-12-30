@@ -1,4 +1,11 @@
-import { type Author, nextRecord, reworded, type Words } from '@polis/kernel';
+import {
+  nextRecord,
+  type PersonAuthor,
+  personOf,
+  type RecordAuthor,
+  reworded,
+  type Words,
+} from '@polis/kernel';
 import {
   Aggregate,
   AggregateDef,
@@ -39,7 +46,7 @@ export type TaskGoal = { readonly projectId: string; readonly name: string };
 
 /**
  * Кого называют: `assigneeId` — назначают; иначе — список `personIds`, из него
- * берут сами. Что названо одно из двух, сверил вход операции.
+ * берут сами. Не названо ни то ни другое — людей нет, задачу ведёт агент.
  */
 export type NamedPeople = {
   readonly assigneeId?: string;
@@ -217,7 +224,7 @@ const settledOf = (task: TaskState, app: string | undefined) => {
 const closeAs = (
   draft: TaskState,
   state: Exclude<TaskState['state'], OpenState>,
-  by: Author,
+  by: RecordAuthor,
   at: Timestamp,
   more: {
     readonly reason?: string;
@@ -229,7 +236,7 @@ const closeAs = (
   if (!open.ok) return open;
   const said = nextRecord(draft, by, at);
   draft.state = state;
-  const person = typeof by === 'string' && { by };
+  const person = said.by !== undefined && { by: said.by };
   draft.closed = { record: said.no, ...person, at, ...more };
   return ok(said);
 };
@@ -256,7 +263,7 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
   /** `ownerApp`, здесь и дальше, — кому вести: хозяин полиса; нет — их нет. */
   static create(
     { uuid, assigneeId, personIds, goal, ...content }: CreateTask,
-    by: string,
+    by: PersonAuthor,
     at: Timestamp,
     ownerApp?: string,
   ): Result<TaskAr, never> {
@@ -265,7 +272,7 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
       ...TaskAr.newState(uuid, at),
       ...content,
       ...(goal && { goalId: goal.projectId }),
-      authorId: by,
+      authorId: personOf(by),
       ...standing(named, at),
       lastRecord: 0,
     };
@@ -275,7 +282,7 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
       ...(goal && { goal }),
       ...named,
     };
-    const called = namedIn(named).filter((personId) => personId !== by);
+    const called = namedIn(named).filter((id) => id !== personOf(by));
     return ok(
       new TaskAr(state, [
         TaskEvents.created.make(created),
@@ -341,6 +348,24 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
   /** Нет — открыло приложение. */
   get authorId(): string | undefined {
     return this.state.authorId;
+  }
+
+  /**
+   * Ведёт ли агент: поручение, где людей нет. Поручили людям — уже нет; у
+   * закрытой ответ тот же, что был у открытой.
+   */
+  get isOfAgent(): boolean {
+    const { app, assignee, people } = this.state;
+    return app === undefined && !assignee && people?.length === 0;
+  }
+
+  /** Он исполнитель, и больше задача не называет никого, и из отказавшихся. */
+  isOnlyOn(personId: string): boolean {
+    const { assignee, people = [] } = this.state;
+    return (
+      assignee?.personId === personId &&
+      people.every((one) => one.personId === personId)
+    );
   }
 
   /** С какого мига ждёт: по нему задача стоит в списках. */
@@ -422,7 +447,7 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
   /** Что сделать и срок; в событие — только новое. */
   changeDetails(
     said: ChangeTask,
-    by: string,
+    by: PersonAuthor,
     at: Timestamp,
   ): Result<void, ClosedError | SameError> {
     return this.change(at, (draft, emit) => {
@@ -495,7 +520,7 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
 
   /** `words` — что сделано; в событие не идут: оттуда их было бы не стереть. */
   complete(
-    by: string,
+    by: PersonAuthor,
     at: Timestamp,
     ownerApp?: string,
     words?: string,
@@ -593,7 +618,7 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
 
   cancel(
     reason: string,
-    by: string,
+    by: PersonAuthor,
     at: Timestamp,
     ownerApp?: string,
   ): Result<void, ClosedError> {

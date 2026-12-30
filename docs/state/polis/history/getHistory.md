@@ -37,18 +37,18 @@
 | Поле | Тип | Обязательное | Описание |
 |---|---|---|---|
 | `object` | "polis" | да | История компании |
-| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток 333a) | да | Записи по порядку; номера — из полной истории |
+| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток 34eb) | да | Записи по порядку; номера — из полной истории |
 
 Вариант 2:
 
 | Поле | Тип | Обязательное | Описание |
 |---|---|---|---|
 | `object` | "project" | да | История проекта |
-| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток 3e9c) | да | Записи по порядку; номера — из полной истории |
+| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток 06e9) | да | Записи по порядку; номера — из полной истории |
 
 Вариант 3:
 
 | Поле | Тип | Обязательное | Описание |
 |---|---|---|---|
 | `object` | "task" | да | История задачи |
-| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток fc3f) | да | Записи по порядку; номера — из полной истории |
+| `records` | object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object \| object[] (поля — в Def, отпечаток 84eb) | да | Записи по порядку; номера — из полной истории |

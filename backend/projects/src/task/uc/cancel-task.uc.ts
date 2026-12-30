@@ -10,6 +10,7 @@ import {
   type UnitOfWork,
   UseCaseFromDef,
 } from 'dmg-core/app';
+import { personAuthor } from '../../project/project-access';
 import type { ProjectsDeps } from '../../projects.module';
 import { type TaskAccess, taskAccess } from '../task-access';
 
@@ -44,7 +45,7 @@ export class CancelTaskUc extends UseCaseFromDef<
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
-    const by = this.subject(caller).uuid;
+    const by = personAuthor(sender, this.subject(caller).uuid);
     const res = task.cancel(reason, by, this.now(), sender.ownerApp);
     if (!res.ok) return res;
     uow.register(task, this.resolve.taskRepo);

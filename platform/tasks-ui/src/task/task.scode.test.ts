@@ -101,6 +101,17 @@ describe('поручение', () => {
     expect(look().text).toContain('Делать некому.');
   });
 
+  it('людей нет — «Ведёт агент», и отменить её может автор', async () => {
+    const { look } = await open(
+      offered('Команда', { people: [], agent: true }),
+      VERA,
+    );
+
+    expect(look()).toMatchObject({ labels: ['Отменить', 'В начало'] });
+    expect(look().text).toContain('Ведёт агент');
+    expect(look().text).not.toMatch(/Предложено|некому|возьмёт/);
+  });
+
   it('кнопки — по роли', async () => {
     expect(await buttons(errand('а'))).toEqual(['Выполнено', 'Отказаться']);
     expect(await buttons(errand('а'), PETR)).toEqual([]);

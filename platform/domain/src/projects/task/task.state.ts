@@ -154,6 +154,13 @@ type PeopleInput = {
   readonly personIds?: readonly string[] | undefined;
 };
 
+/** Проверка входа целиком: исполнитель и список вместе не названы. */
+export const notBothWays = <T extends PeopleInput>() =>
+  v.check<T, string>(
+    ({ assigneeId, personIds }) => !assigneeId || !personIds,
+    'Нужно одно из двух: assigneeId — назначить этого человека; personIds — ждать, кто из списка возьмёт',
+  );
+
 /** Проверка входа целиком: назван исполнитель или список, но не оба. */
 export const onlyOneWay = <T extends PeopleInput>() =>
   v.check<T, string>(
@@ -216,7 +223,7 @@ const TaskRow = v.strictObject({
       ),
     ),
     v.description(
-      'Список, кому предложили; остаётся у взятой и у закрытой; нет — назначили без списка',
+      'Список, кому предложили; остаётся у взятой и у закрытой; пустой у поручения — людей нет, ведёт агент; нет — назначили без списка',
     ),
   ),
   state: TaskStanding,

@@ -12,6 +12,10 @@ import {
 
 export const SubmissionVo = v.object({
   by: v.pipe(PersonVo, v.description('Кто сдал')),
+  agent: v.pipe(
+    v.optional(v.literal(true)),
+    v.description('Сдал агент по поручению by; нет — человек сам'),
+  ),
   at: F.timestamp('сдачи'),
   ready: wordsVo(StageFields.ready, 'Что готово'),
   where: wordsVo(StageFields.where, 'Где посмотреть'),

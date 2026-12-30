@@ -68,7 +68,8 @@ export function taskDetails(
       ...shown(personId),
       ...(declinedAt !== undefined && { declinedAt }),
     })),
-    vacant: task.isOpen && !task.doerIds.some(isHere),
+    vacant: task.isOpen && !task.isOfAgent && !task.doerIds.some(isHere),
+    ...(task.isOfAgent && { agent: true as const }),
     closed: closed && {
       ...closed,
       by: closed.by === undefined ? undefined : names.person(closed.by),

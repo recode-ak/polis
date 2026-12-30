@@ -1,3 +1,4 @@
+import type { RecordFile } from '@polis/be-app';
 import type {
   GetParticipantsUcDef,
   GetPolisUcDef,
@@ -29,6 +30,8 @@ export type NestedView = {
   readonly managers: ProjectManagers;
   readonly acceptors: Acceptors;
   readonly names: PeopleNames;
+  /** Цели, которые последним сдал агент. */
+  readonly byAgent: ReadonlySet<string>;
 };
 
 /** О каких вложенных спросили, где они стоят и что вокруг. */
@@ -38,10 +41,32 @@ export type NestedGoals = {
   readonly tree: GoalTree;
 };
 
+/**
+ * Какие из целей последним сдал агент. Отметка — только в записи истории, и
+ * файл читают, когда среди целей есть сданные, — один раз на все.
+ */
+export async function submittedByAgent(
+  records: RecordFile,
+  goals: readonly Goal[],
+): Promise<ReadonlySet<string>> {
+  const sent = goals.filter((goal) => goal.submissionRecord !== undefined);
+  if (sent.length === 0) return new Set();
+  const log = await records.all();
+  const found = await Promise.all(
+    sent.map(async ({ uuid, submissionRecord }) => {
+      const said = await log.of(uuid);
+      return said.some(({ no, agent }) => no === submissionRecord && agent)
+        ? [uuid]
+        : [];
+    }),
+  );
+  return new Set(found.flat());
+}
+
 /** Вложенная цель в ответе: одна и та же во всех чтениях; у верхней её нет. */
 export function nestedRow(
   goal: Goal,
-  { tree, managers, acceptors, names }: NestedView,
+  { tree, managers, acceptors, names, byAgent }: NestedView,
 ) {
   const said = goal.nestedDetails();
   if (!said) return undefined;
@@ -51,7 +76,7 @@ export function nestedRow(
     ...row,
     ...managers.of({ managerId }),
     customer: tree.customerOf(goal),
-    submission: signed(submission, names),
+    submission: signed(submission, names, byAgent.has(goal.uuid)),
     returned: signed(returned, names),
     acceptance: signed(acceptance, names),
     closed: shownClosing(closed, names),
@@ -88,6 +113,7 @@ export const peopleOfNested = (
  */
 export async function nestedView<E, P, U extends DomainError>(
   { polisId, goals, tree }: NestedGoals,
+  records: RecordFile,
   askPolis: Ask<OutputOf<typeof GetPolisUcDef>, E>,
   askParticipants: Ask<OutputOf<typeof GetParticipantsUcDef>, P>,
   askPeople: (input: {
@@ -112,7 +138,8 @@ export async function nestedView<E, P, U extends DomainError>(
   if (!res.ok) return res;
   const { names } = res.value;
   const managers = new ProjectManagers(polis.value, names);
-  return ok({ view: { ...around, managers, names } });
+  const byAgent = await submittedByAgent(records, goals);
+  return ok({ view: { ...around, managers, names, byAgent } });
 }
 
 /** Строки в порядке, в котором цели нашлись. */

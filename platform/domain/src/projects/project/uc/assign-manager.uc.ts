@@ -24,6 +24,7 @@ const ASSIGN_MANAGER = {
   visible: true,
   policy: ProjectPolicy.rules.canOrganize,
   rules: [
+    ProjectRules.rules.byPerson,
     ProjectRules.rules.sentByPolisOwner,
     ProjectRules.rules.noOwnPolis,
     ProjectRules.rules.managerIsMember,
@@ -37,6 +38,7 @@ const ASSIGN_MANAGER = {
   errors: [
     ProjectErrors.NOT_FOUND,
     PolisErrors.NOT_FOUND,
+    ProjectErrors.BY_PERSON_ONLY,
     PolisErrors.OWNER_APP_OTHER,
     ProjectErrors.HAS_OWN_POLIS,
     ProjectErrors.CLOSED,

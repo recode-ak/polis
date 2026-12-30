@@ -4,6 +4,7 @@ import {
 } from '@polis/domain/polis/contract';
 import {
   ExternalGetTaskUcDef,
+  ProjectErrors,
   TaskErrors,
 } from '@polis/domain/projects/contract';
 import { CoreErrors, type DomainError, err, ok, type Result } from 'dmg-core';
@@ -37,6 +38,7 @@ const LATE: Readonly<Record<string, ScreenNote>> = {
   [TaskErrors.ALREADY_DECLINED.code]: notes.declined,
   [PolisErrors.OWNER_APP_OTHER.code]: notes.elsewhere,
   [TaskErrors.OF_APP.code]: notes.ofApp,
+  [ProjectErrors.BY_PERSON_ONLY.code]: notes.byPerson,
   [CoreErrors.ACCESS_DENIED.code]: notes.notYours,
   [TaskErrors.NOT_DONE.code]: notes.notDone,
   [TaskErrors.NOTHING_CHANGED.code]: notes.same,

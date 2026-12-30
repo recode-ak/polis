@@ -2,8 +2,8 @@
 /**
  * polis на машине человека. Без слова — один проход: отдаёт новое из файлов
  * сессий Claude Code и pi; смысла строк не знает, чистит и разбирает polis.
- * `work`, `projects` и `trap` — команды агента. Пакетов не берёт: только Bun и
- * `node:*`. `process` — только здесь (ARC-09).
+ * `work`, `projects`, `deeds`, `goal`, `task` и `trap` — команды агента. Пакетов
+ * не берёт: только Bun и `node:*`. `process` — только здесь (ARC-09).
  * @see docs/guides/client.md
  */
 import { rename, stat } from 'node:fs/promises';
@@ -17,6 +17,9 @@ const IDLE_MS = 20 * 60_000;
 const TIMEOUT_MS = 60_000;
 /** Агент ждать не должен: запись дойдёт и без ответа. */
 const ASK_MS = 5000;
+/** Правка дела: столько ждём ответа и столько же — перед повтором. */
+const DEED_MS = 10_000;
+const DEED_TRIES = 3;
 /** Подсказку не просили: каждую упавшую команду она держит не дольше. */
 const HINT_MS = 1500;
 /** Отказ этой части: другие файлы он не держит. */
@@ -32,6 +35,8 @@ const HELP = `polis — запись о работе для заказчика
       --blocker "Ждём доступ"     что мешает
   polis projects
       Открытые проекты.
+  polis deeds --help
+      Дела проекта: посмотреть, завести цель или задачу, сдать, закрыть.
   polis trap --help
       Ошибки, на которые уже налетали: найти решение, записать своё.
 
@@ -40,6 +45,36 @@ const HELP = `polis — запись о работе для заказчика
 Запись — сам вывод команды: зови её отдельно и вывод не обрезай (| tail).
 Ошибся — повтори сразу: в споре верна последняя. Не тот проект — повтори тот же
 текст с верным --project.`;
+
+const DEEDS_HELP = `polis deeds, goal, task — дела проекта: цели и задачи
+
+  polis deeds [3f2a91c0]
+      Открытые дела проекта; с id — одно целиком, и закрытое в нём.
+  polis goal add 'Имя' --result 'что будет готово'
+      Завести цель; ещё --check 'как проверить', --due 2027-01-15
+      --in 3f2a91c0               внутри этой цели; нет — в самом проекте
+  polis goal start 3f2a91c0
+  polis goal change 3f2a91c0 --name, --result, --check, --due
+      --why 'почему сдвинули срок'
+  polis goal submit 3f2a91c0 --ready 'что готово' --where 'где посмотреть'
+  polis goal cancel 3f2a91c0 --why 'почему не нужна'
+  polis goal accept 3f2a91c0 --words 'что сказал человек'
+  polis goal return 3f2a91c0 --why 'что не годится'
+  polis task add 'Что сделать'    ещё --in 3f2a91c0, --due 2027-01-15
+  polis task change 81bc02d4 --text, --due
+  polis task done 81bc02d4 --words 'что сделано'
+  polis task cancel 81bc02d4 --why 'почему не нужна'
+
+Проект — по каталогу, другой — --project компания/проект. Id — первые знаки из
+polis deeds.
+Цель — результат, его принимают: завести, начать, сдать; перед сдачей всё внутри
+закрыто. Задача — твой шаг к ней: закрываешь сам, без приёмки.
+Приёмку и возврат записывай по слову человека о показанном результате, в --words и
+--why — его слова. Так же с задачей, которую делает он сам: отметь по его слову.
+Только человек: изменить и закрыть сам проект, вести прочие задачи людей. Пиши
+словами для человека, видят все: ключей и личного не пиши.
+Нет ответа — команда повторит сама. Сказала «исход неизвестен» — сделай, что она
+напечатала: повтор add второго дела не заведёт.`;
 
 const TRAP_HELP = `polis trap — ошибки, на которые агенты уже налетали: симптом, причина, решение
 
@@ -309,33 +344,68 @@ export type Machine = {
   readonly stdin: () => Promise<string>;
 };
 
-type Project = { readonly address: string };
+type Project = { readonly projectId: string; readonly address: string };
 
 /** Открытые проекты или почему их списка нет. */
 type Asked = { open: Project[]; why?: never } | { open?: never; why: string };
 
-/**
- * Команды агента. Своей доставки у записи нет: метка в выводе ложится в файл
- * сессии, а его уносит проход.
- */
-class AgentDesk {
-  constructor(private readonly spec: Machine & { readonly config: Config }) {}
+/** Команда агента: настройка, проекты и отказ. */
+class Desk {
+  constructor(protected readonly spec: Machine & { readonly config: Config }) {}
 
+  protected async openProjects(): Promise<Asked> {
+    const { url, key } = this.spec.config;
+    try {
+      const response = await fetch(`${url}/projects`, {
+        headers: { authorization: `Bearer ${key}` },
+        redirect: 'manual',
+        signal: AbortSignal.timeout(ASK_MS),
+      });
+      const { status } = response;
+      if (status !== 200) return { why: `polis ответил ${status}` };
+      const { value } = (await response.json()) as { value?: Project[] };
+      return value ? { open: value } : { why: 'polis ответил не списком' };
+    } catch {
+      return { why: 'polis не ответил' };
+    }
+  }
+
+  /** Проект ближайшего внешнего каталога. */
+  protected here(): string | undefined {
+    const { config, cwd } = this.spec;
+    const [nearest] = Object.entries(config.projects)
+      .filter(([dir]) => cwd === dir || cwd.startsWith(`${dir}/`))
+      .sort(([a], [b]) => b.length - a.length);
+    return nearest?.[1];
+  }
+
+  protected notHere(has: string): string {
+    const { cwd } = this.spec;
+    return `каталог ${cwd} не записан за проектом: назови --project; ${has}`;
+  }
+
+  protected refuse(reason: string): number {
+    this.spec.fail(reason);
+    return 1;
+  }
+}
+
+/**
+ * Запись о работе и список проектов. Своей доставки у записи нет: метка в
+ * выводе ложится в файл сессии, а его уносит проход.
+ */
+class AgentDesk extends Desk {
   async work(said: {
     text: string;
     project?: string;
     blocker?: string;
   }): Promise<number> {
-    const { cwd, now, log } = this.spec;
-    const { open, why } = await this.ask();
+    const { now, log } = this.spec;
+    const { open, why } = await this.openProjects();
     const known = open?.map(({ address }) => address) ?? this.configured();
     const has = `есть: ${known.join(', ') || 'ни одного'}`;
     const wanted = said.project?.trim() ?? this.here();
-    if (wanted === undefined) {
-      return this.refuse(
-        `каталог ${cwd} не записан за проектом: назови --project; ${has}`,
-      );
-    }
+    if (wanted === undefined) return this.refuse(this.notHere(has));
     // Без ответа polis имя проверит приём: слова терять незачем.
     const project =
       known.find((name) => isSame(name, wanted)) ?? (open ? '' : wanted);
@@ -354,7 +424,7 @@ class AgentDesk {
   }
 
   async projects(): Promise<number> {
-    const { open, why } = await this.ask();
+    const { open, why } = await this.openProjects();
     if (!open) {
       const names = this.configured().join(', ') || 'ни одного';
       return this.refuse(`${why}; в настройке: ${names}`);
@@ -367,40 +437,564 @@ class AgentDesk {
     return 0;
   }
 
-  private async ask(): Promise<Asked> {
-    const { url, key } = this.spec.config;
-    try {
-      const response = await fetch(`${url}/projects`, {
-        headers: { authorization: `Bearer ${key}` },
-        redirect: 'manual',
-        signal: AbortSignal.timeout(ASK_MS),
-      });
-      const { status } = response;
-      if (status !== 200) return { why: `polis ответил ${status}` };
-      const { value } = (await response.json()) as { value?: Project[] };
-      return value ? { open: value } : { why: 'polis ответил не списком' };
-    } catch {
-      return { why: 'polis не ответил' };
-    }
-  }
-
-  /** Проект ближайшего внешнего каталога. */
-  private here(): string | undefined {
-    const { config, cwd } = this.spec;
-    const [nearest] = Object.entries(config.projects)
-      .filter(([dir]) => cwd === dir || cwd.startsWith(`${dir}/`))
-      .sort(([a], [b]) => b.length - a.length);
-    return nearest?.[1];
-  }
-
   private configured(): string[] {
     return [...new Set(Object.values(this.spec.config.projects))];
   }
+}
 
-  private refuse(reason: string): number {
-    this.spec.fail(reason);
-    return 1;
+type Issue = { readonly path?: string; readonly message: string };
+/** Отказ polis: код и что к нему приложено. */
+type Refusal<P = object> = {
+  readonly code: string;
+  readonly payload?: P & { readonly issues?: readonly Issue[] };
+};
+/** Не JSON — отказ входа или страница nginx: только статус. */
+type Said<T, P> = {
+  readonly status: number;
+  readonly value?: T;
+  readonly error?: Refusal<P>;
+};
+
+/** Запрос под ключом, тело сжато; нет ответа — `undefined`. */
+async function post<T, P = object>(
+  { url, key }: Config,
+  path: string,
+  input: object,
+  ms: number,
+): Promise<Said<T, P> | undefined> {
+  let status: number;
+  let said: string;
+  try {
+    const response = await fetch(`${url}${path}`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${key}`,
+        'content-encoding': 'gzip',
+      },
+      body: Bun.gzipSync(JSON.stringify(input)),
+      redirect: 'manual',
+      signal: AbortSignal.timeout(ms),
+    });
+    status = response.status;
+    said = await response.text();
+  } catch {
+    return undefined;
   }
+  try {
+    const { value, error } = JSON.parse(said);
+    return { status, value, error };
+  } catch {
+    return { status };
+  }
+}
+
+/** Что не так в полях; не о полях — пусто. */
+const issuesOf = (payload?: { readonly issues?: readonly Issue[] }): string =>
+  (payload?.issues ?? [])
+    .map(({ path, message }) => (path ? `${path} — ${message}` : message))
+    .join('; ');
+
+type Person = { readonly name?: string };
+type Words = { readonly text: string };
+/** Цель; без `step` — верхняя в проекте со своим полисом. */
+type Goal = {
+  readonly projectId: string;
+  readonly goalId?: string;
+  readonly name: string;
+  readonly result?: string;
+  readonly check?: string;
+  readonly due?: string;
+  readonly manager: Person;
+  readonly state: string;
+  readonly step?: string;
+  readonly submission?: { readonly ready: Words; readonly where: Words };
+  readonly returned?: { readonly words: Words };
+  readonly closed?: { readonly cancelled?: boolean };
+  readonly within?: readonly { readonly projectId: string }[];
+  readonly acceptors?: readonly Person[];
+};
+type Task = {
+  readonly taskId: string;
+  readonly goal?: { readonly projectId: string };
+  readonly text: string;
+  readonly due?: string;
+  readonly state: string;
+  readonly agent?: true;
+  readonly app?: { readonly name: string };
+  readonly assignee?: { readonly person: Person };
+  /** Кому предложили; отказались — `declinedAt`. */
+  readonly people?: readonly {
+    readonly person: Person;
+    readonly declinedAt?: number;
+  }[];
+  readonly closed?: { readonly words?: Words; readonly reason?: Words };
+};
+type GoalDeed = { readonly id: string; readonly goal: Goal };
+type TaskDeed = { readonly id: string; readonly task: Task };
+type Deed = GoalDeed | TaskDeed;
+type OpenProject = Goal & {
+  readonly polis: { readonly polisId: string };
+  readonly ownPolisId?: string;
+  readonly nested?: Goal;
+};
+/** Проект и всё, что в нём, на любой глубине. */
+type Deeds = {
+  readonly address: string;
+  /** Полис, где лежат его дела. */
+  readonly polisId: string;
+  /** Внешняя всем; у проекта со своим полисом дела лежат прямо в полисе. */
+  readonly rootId?: string;
+  readonly projectId: string;
+  readonly all: readonly Deed[];
+  /** Каталог записан за вложенной целью — она сама. */
+  readonly self?: GoalDeed;
+};
+type DeedPayload = {
+  readonly step?: string;
+  readonly state?: string;
+  readonly cancelled?: boolean;
+  readonly denyMessage?: string;
+  readonly name?: string;
+  readonly projects?: readonly {
+    readonly projectId: string;
+    readonly name: string;
+  }[];
+  readonly tasks?: readonly {
+    readonly taskId: string;
+    readonly text: string;
+    readonly personIds?: readonly string[];
+    readonly app?: { readonly name: string };
+  }[];
+};
+type DeedRefusal = Refusal<DeedPayload>;
+
+const short = (id: string) => id.slice(0, 8);
+const nameOf = ({ name }: Person) => name ?? 'имя неизвестно';
+/** Кто примет: пусто — решающий ушёл. */
+const acceptorsOf = ({ acceptors = [] }: Goal) =>
+  acceptors.map(nameOf).join(' или ') || 'тот, кого назовёт человек';
+/** В строке списка — начало; целиком — по id. */
+const brief = (text: string) => {
+  const line = text.replace(/\s+/g, ' ').trim();
+  return line.length > 80 ? `${line.slice(0, 80)}…` : line;
+};
+
+const goalEnd = (state: string, cancelled?: boolean) => {
+  if (state === 'completed') return 'выполнена';
+  return cancelled ? 'отменена' : 'остановлена';
+};
+function goalState(goal: Goal): string {
+  const { state, step, returned, closed } = goal;
+  if (state !== 'open') return goalEnd(state, closed?.cancelled);
+  if (step === 'next') return 'не начата';
+  if (step === 'submitted') return `сдана, примет ${acceptorsOf(goal)}`;
+  if (step !== 'started') return 'открыта';
+  return returned ? `вернули: ${brief(returned.words.text)}` : 'в работе';
+}
+
+const TASK_ENDS: Readonly<Record<string, string>> = {
+  done: 'выполнена',
+  cancelled: 'отменена',
+  declined: 'отказались',
+  expired: 'истекла',
+  became: 'стала целью',
+};
+function taskState(task: Task): string {
+  const { state, closed, agent, app, assignee, people = [] } = task;
+  if (closed) return TASK_ENDS[state] ?? state;
+  if (agent) return 'ведёт агент';
+  if (app) return `закроет приложение ${app.name}`;
+  if (assignee) return `делает ${nameOf(assignee.person)}`;
+  const free = people.filter(({ declinedAt }) => declinedAt === undefined);
+  const names = free.map(({ person }) => nameOf(person)).join(', ');
+  return names ? `ждёт, кто возьмёт: ${names}` : 'делать некому';
+}
+
+function rowOf(deed: Deed): string {
+  const till = ({ due }: { due?: string }) => (due ? ` · до ${due}` : '');
+  const no = short(deed.id);
+  if ('goal' in deed) {
+    const { goal } = deed;
+    return `${no}  цель    ${goalState(goal)}  ${goal.name}${till(goal)}`;
+  }
+  const { task } = deed;
+  return `${no}  задача  ${taskState(task)}  ${task.text}${till(task)}`;
+}
+
+const isOpen = (deed: Deed) =>
+  'goal' in deed ? deed.goal.state === 'open' : !deed.task.closed;
+const outerOf = (deed: Deed) =>
+  'goal' in deed ? deed.goal.goalId : deed.task.goal?.projectId;
+
+/** Дело по первым знакам id или почему его не назвать. */
+function find({ all, self, address }: Deeds, start: string): Deed | string {
+  const own = self ? [self, ...all] : all;
+  const found = own.filter(({ id }) => id.startsWith(start.toLowerCase()));
+  const [deed, ...others] = found;
+  if (!deed) return `в проекте «${address}» нет дела ${start}: polis deeds`;
+  if (others.length === 0) return deed;
+  const ids = found.map(({ id }) => id).join(', ');
+  return `${start} подходит нескольким, назови длиннее: ${ids}`;
+}
+
+/** Что делает действие с названным делом. */
+type Act = {
+  readonly did: string;
+  readonly input: (said: DeedWords) => object;
+  /** Отказ на свой повтор, который значит «уже сделано». */
+  readonly isDone: (refusal: DeedRefusal) => boolean;
+  /** Так было и до команды: тогда «уже сделано» — не о ней. */
+  readonly was: (deed: Deed, said: DeedWords) => boolean;
+};
+const wasAt = (step: string) => (deed: Deed) =>
+  'goal' in deed && deed.goal.state === 'open' && deed.goal.step === step;
+const wasEnded = (state: string) => (deed: Deed) =>
+  'goal' in deed ? deed.goal.state === state : deed.task.state === state;
+/** Всё названное совпадает с тем, что есть. */
+const wasSame = (deed: Deed, { name, result, check, due, text }: DeedWords) => {
+  const now = 'goal' in deed ? deed.goal : deed.task;
+  const has = Object.entries(now);
+  return Object.entries({ name, result, check, due, text }).every(
+    ([key, value]) =>
+      value === undefined ||
+      has.some(([field, is]) => field === key && is === value.trim()),
+  );
+};
+const isAt =
+  (step: string) =>
+  ({ code, payload }: DeedRefusal) =>
+    code === 'PROJECT_GOAL_WRONG_STATE' && payload?.step === step;
+const isSameAs = ({ code }: DeedRefusal) => code.endsWith('_NOTHING_CHANGED');
+const isEnded =
+  (state: string) =>
+  ({ code, payload }: DeedRefusal) =>
+    code === 'TASK_CLOSED' && payload?.state === state;
+const ACTS: Readonly<Record<string, Act>> = {
+  'goal start': {
+    did: 'начата',
+    input: () => ({}),
+    ...{ isDone: isAt('started'), was: wasAt('started') },
+  },
+  'goal change': {
+    did: 'изменена',
+    input: ({ name, result, check, due, why }) => ({
+      ...{ name, result, check, due, reason: why },
+    }),
+    ...{ isDone: isSameAs, was: wasSame },
+  },
+  'goal submit': {
+    did: 'сдана',
+    input: ({ ready, where }) => ({ ready, where }),
+    ...{ isDone: isAt('submitted'), was: wasAt('submitted') },
+  },
+  'goal cancel': {
+    did: 'отменена',
+    input: ({ why }) => ({ reason: why }),
+    isDone: ({ code, payload }) =>
+      code === 'PROJECT_CLOSED' && payload?.cancelled === true,
+    was: (deed) => 'goal' in deed && deed.goal.closed?.cancelled === true,
+  },
+  // Система слов не проверяет: чьи они, говорит `--help`.
+  'goal accept': {
+    did: 'принята',
+    input: ({ words }) => ({ words, basis: 'own' }),
+    isDone: ({ code, payload }) =>
+      code === 'PROJECT_CLOSED' && payload?.state === 'completed',
+    was: wasEnded('completed'),
+  },
+  'goal return': {
+    did: 'возвращена',
+    input: ({ why }) => ({ words: why, basis: 'own' }),
+    ...{ isDone: isAt('started'), was: wasAt('started') },
+  },
+  'task change': {
+    did: 'изменена',
+    input: ({ text, due }) => ({ text, due }),
+    ...{ isDone: isSameAs, was: wasSame },
+  },
+  'task done': {
+    did: 'выполнена',
+    input: ({ words }) => ({ words }),
+    ...{ isDone: isEnded('done'), was: wasEnded('done') },
+  },
+  'task cancel': {
+    did: 'отменена',
+    input: ({ why }) => ({ reason: why }),
+    ...{ isDone: isEnded('cancelled'), was: wasEnded('cancelled') },
+  },
+};
+
+/** Аргумент, каким его примет оболочка. */
+const quoted = (arg: string) =>
+  /^[\w./:=@-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", `'\\''`)}'`;
+
+/** Дела проекта: `polis deeds`, `goal` и `task`. */
+class DeedDesk extends Desk {
+  async run(command: DeedCommand): Promise<number> {
+    const { word, act, first, said } = command;
+    const deeds = await this.deeds(said.project);
+    if (typeof deeds === 'string') return this.refuse(deeds);
+    if (word === 'deeds') return this.show(deeds, first);
+    if (act === 'add') return this.add(command, deeds);
+    const deed = find(deeds, first);
+    if (typeof deed === 'string') return this.refuse(deed);
+    const isGoal = 'goal' in deed;
+    if (isGoal !== (word === 'goal')) return this.refuse(this.other(deed));
+    if (act === 'done' && !said.words && !isGoal && !deed.task.agent) {
+      return this.refuse('задача человека: нужен --words — его слова');
+    }
+    const doing = ACTS[`${word} ${act}`];
+    if (!doing) return this.refuse('не разобрал команду');
+    const { did, input, was } = doing;
+    const isDone = was(deed, said) ? () => false : doing.isDone;
+    const whose = isGoal ? { projectId: deed.id } : { taskId: deed.id };
+    const who =
+      act === 'submit' && isGoal ? `, примет ${acceptorsOf(deed.goal)}` : '';
+    return this.send(command, deeds.address, {
+      input: { ...whose, ...input(said) },
+      ...{ did, isDone, done: `${did}: ${short(deed.id)}${who}` },
+      look: short(deed.id),
+    });
+  }
+
+  private async add(command: DeedCommand, deeds: Deeds): Promise<number> {
+    const { word, first, said } = command;
+    const { result, check, due } = said;
+    // Id придуман до отправки: повтор узнает по нему своё.
+    const id = said.id ?? crypto.randomUUID();
+    const inside = said.in === undefined ? undefined : find(deeds, said.in);
+    if (typeof inside === 'string') return this.refuse(inside);
+    if (inside && !('goal' in inside)) return this.refuse(this.other(inside));
+    const { polisId, rootId, projectId } = deeds;
+    const input =
+      word === 'goal'
+        ? {
+            ...{ goalId: inside?.id ?? projectId, projectId: id },
+            ...{ name: first, result, check, due },
+          }
+        : {
+            ...{ polisId, goalId: inside?.id ?? rootId, taskId: id },
+            ...{ text: first, due },
+          };
+    const did = 'заведена';
+    const isDone = ({ code }: DeedRefusal) => code.endsWith('_ID_TAKEN');
+    const args = said.id ? command.args : [...command.args, '--id', id];
+    const done = `${did}: ${short(id)}`;
+    const todo = { input, did, isDone, done };
+    return this.send({ ...command, args }, deeds.address, todo);
+  }
+
+  /** Исход неизвестен — повторяет то же: сделанное ответит «уже так». */
+  private async send(
+    { word, act, said, args }: DeedCommand,
+    address: string,
+    todo: {
+      readonly input: object;
+      readonly done: string;
+      /** Дело, что уже есть: сделано ли, видно по нему. */
+      readonly look?: string;
+    } & Pick<Act, 'did' | 'isDone'>,
+  ): Promise<number> {
+    const { input, did, done, isDone, look } = todo;
+    const path = `/deeds/${word}/${act}`;
+    for (let sent = 0; sent < DEED_TRIES; sent++) {
+      // Прежняя попытка ещё могла стоять у сервиса в очереди.
+      if (sent > 0) await Bun.sleep(DEED_MS);
+      const { config } = this.spec;
+      const reply = await post<object, DeedPayload>(
+        ...([config, path, input, DEED_MS] as const),
+      );
+      if (!reply || reply.status >= 500) continue;
+      const { status, value, error } = reply;
+      // С готовым id и первый раз — повтор: строку дала сама команда.
+      const isRepeat = sent > 0 || said.id !== undefined;
+      if (value || (isRepeat && error && isDone(error))) {
+        this.spec.log(done);
+        return 0;
+      }
+      return this.refuse(`не ${did}: ${deedWhy(status, error)}`);
+    }
+    // Повторить могут из другого каталога: проект — словом.
+    const place = ['--project', address];
+    const line = (words: readonly string[]) =>
+      ['polis', ...words].map(quoted).join(' ');
+    const again = line(said.project ? args : [...args, ...place]);
+    return this.refuse(
+      look
+        ? `исход неизвестен, сначала посмотри: ${line(['deeds', look, ...place])}\nне сделано — повтори так: ${again}`
+        : `исход неизвестен, повтори так: ${again}`,
+    );
+  }
+
+  private other(deed: Deed): string {
+    return 'goal' in deed
+      ? `${short(deed.id)} — цель, а не задача: ${deed.goal.name}`
+      : `${short(deed.id)} — задача, а не цель: ${deed.task.text}`;
+  }
+
+  private show(deeds: Deeds, start: string): number {
+    const { log } = this.spec;
+    if (!start) {
+      const { address, all, rootId, self } = deeds;
+      const rows = self ? [rowOf(self)] : [];
+      const lines = [...rows, ...this.tree(all.filter(isOpen), rootId)];
+      const closed = all.filter((deed) => !isOpen(deed));
+      const goals = closed.filter((deed) => 'goal' in deed).length;
+      log(
+        [
+          ...[address, ...(lines.length > 0 ? lines : ['открытых дел нет'])],
+          `закрыто: целей ${goals}, задач ${closed.length - goals}`,
+        ].join('\n'),
+      );
+      return 0;
+    }
+    const deed = find(deeds, start);
+    if (typeof deed === 'string') return this.refuse(deed);
+    const inside = 'goal' in deed ? this.tree(deeds.all, deed.id, '  ') : [];
+    log([deed.id, rowOf(deed), ...factsOf(deed), ...inside].join('\n'));
+    return 0;
+  }
+
+  /** Строки дел внутри `outer`, глубже — с отступом. */
+  private tree(all: readonly Deed[], outer?: string, pad = ''): string[] {
+    return all
+      .filter((deed) => outerOf(deed) === outer)
+      .flatMap((deed) => [
+        `${pad}${rowOf(deed)}`,
+        ...('goal' in deed ? this.tree(all, deed.id, `${pad}  `) : []),
+      ]);
+  }
+
+  private async deeds(named?: string): Promise<Deeds | string> {
+    const { open, why } = await this.openProjects();
+    if (!open) return why;
+    const has = `есть: ${open.map((one) => one.address).join(', ') || 'ни одного'}`;
+    const wanted = named?.trim() ?? this.here();
+    if (wanted === undefined) return this.notHere(has);
+    const project = open.find(({ address }) => isSame(address, wanted));
+    if (!project) return `нет проекта «${wanted}»; ${has}`;
+    const { address, projectId } = project;
+    const read = await this.read<OpenProject>('project', { projectId });
+    if (typeof read === 'string') return read;
+    const { ownPolisId, polis, nested } = read;
+    const polisId = ownPolisId ?? polis.polisId;
+    const lists = await Promise.all([
+      this.read<Goal[]>('goals', { polisId }),
+      this.read<Task[]>('tasks', { polisId }),
+      ownPolisId ? this.read<Goal[]>('projects', { polisId }) : [],
+    ]);
+    const [goals, tasks, tops] = lists;
+    if (typeof goals === 'string') return goals;
+    if (typeof tasks === 'string') return tasks;
+    if (typeof tops === 'string') return tops;
+    const inside = goals.filter(
+      ({ within = [] }) =>
+        ownPolisId || within.some((outer) => outer.projectId === projectId),
+    );
+    const own = [...tops, ...inside];
+    const ids = new Set([projectId, ...own.map((goal) => goal.projectId)]);
+    const all: Deed[] = [
+      ...tasks
+        .filter(({ goal }) => (goal ? ids.has(goal.projectId) : ownPolisId))
+        .map((task) => ({ id: task.taskId, task })),
+      ...own.map((goal) => ({ id: goal.projectId, goal })),
+    ];
+    const self = nested && { id: projectId, goal: nested };
+    const rootId = ownPolisId ? undefined : projectId;
+    return { ...{ address, projectId, polisId, rootId }, all, self };
+  }
+
+  private async read<T>(what: string, input: object): Promise<T | string> {
+    const { config } = this.spec;
+    const reply = await post<T>(config, `/deeds/${what}`, input, ASK_MS);
+    if (!reply) return 'нет связи с polis, ничего не сделано';
+    const { status, value, error } = reply;
+    return value ?? deedWhy(status, error);
+  }
+}
+
+/** Дело целиком: что под строкой. */
+function factsOf(deed: Deed): string[] {
+  const fact = (label: string, text?: string) =>
+    text ? [`  ${label}: ${text.replaceAll('\n', '\n    ')}`] : [];
+  if ('task' in deed) {
+    const { closed } = deed.task;
+    return [
+      ...fact('сделано', closed?.words?.text),
+      ...fact('почему', closed?.reason?.text),
+    ];
+  }
+  const { result, check, manager, submission, returned } = deed.goal;
+  return [
+    ...fact('результат', result),
+    ...fact('как проверить', check),
+    ...fact('ведёт', nameOf(manager)),
+    ...fact('готово', submission?.ready.text),
+    ...fact('где посмотреть', submission?.where.text),
+    ...fact('вернули', returned?.words.text),
+  ];
+}
+
+const STEPS: Readonly<Record<string, string>> = {
+  next: 'цель ещё не начата: polis goal start',
+  started: 'цель уже в работе',
+  submitted: 'цель сдана и ждёт приёмки',
+};
+const DEED_WHY: Readonly<Record<string, string>> = {
+  PROJECT_BY_PERSON_ONLY: 'это делает человек в своём приложении',
+  PROJECT_INSIDE_GOAL: 'это делает человек в своём приложении',
+  PROJECT_NOT_NESTED: 'это верхняя цель, её ведёт человек',
+  PROJECT_HAS_OWN_POLIS:
+    'у проекта свой полис, цель прямо в нём заводит человек; внутри его цели — назови --in',
+  PROJECT_NAME_TAKEN: 'имя занято: такая цель здесь есть или была',
+  PROJECT_REASON_REQUIRED: 'срок сдвигают с причиной: добавь --why',
+  PROJECT_NOTHING_CHANGED: 'менять нечего, всё уже так',
+  PROJECT_MANAGER_NOT_MEMBER:
+    'руководитель внешней цели ушёл: пусть человек назовёт нового',
+  TASK_NOTHING_CHANGED: 'менять нечего, всё уже так',
+  POLIS_CLOSED: 'полис закрыт',
+};
+
+/** Отказ словами: что делать дальше; незнакомый — кодом. */
+function deedWhy(status: number, error?: DeedRefusal): string {
+  if (!error) {
+    if (status === 403) {
+      return 'этому ключу дела вести не дали: право даёт тот, кто держит сервис';
+    }
+    return `polis ответил ${status}`;
+  }
+  const { code, payload } = error;
+  if (code === 'PROJECT_INSIDE_OPEN') return insideOpen(payload);
+  if (code === 'ACCESS_DENIED') return `нет права: ${payload?.denyMessage}`;
+  if (code === 'PROJECT_CLOSED') {
+    const { state = '', cancelled } = payload ?? {};
+    return `цель уже закрыта: ${goalEnd(state, cancelled)}`;
+  }
+  if (code === 'TASK_CLOSED') {
+    return `задача уже закрыта: ${TASK_ENDS[payload?.state ?? '']}`;
+  }
+  const step = STEPS[payload?.step ?? ''];
+  if (code === 'PROJECT_GOAL_WRONG_STATE' && step) return step;
+  return (
+    DEED_WHY[code] ?? (issuesOf(payload) || `polis ответил ${status} ${code}`)
+  );
+}
+
+/** Что внутри открыто и кто это закроет. */
+function insideOpen({ tasks = [], projects = [] }: DeedPayload = {}): string {
+  const rows = [
+    ...tasks.map(({ taskId, text, personIds, app }) => {
+      const no = short(taskId);
+      const isMine = !app && personIds?.length === 0;
+      const how = isMine ? `закрой: polis task done ${no}` : 'закроют люди';
+      return `${no}  задача  ${text} — ${how}`;
+    }),
+    ...projects.map(({ projectId, name }) => {
+      const no = short(projectId);
+      return `${no}  цель    ${name} — ещё не принята: polis deeds ${no}`;
+    }),
+  ];
+  return ['внутри открыто:', ...rows].join('\n');
 }
 
 type Found = {
@@ -421,16 +1015,7 @@ type Cut = {
   readonly what: 'key' | 'token' | 'password';
   readonly count: number;
 };
-type TrapError = {
-  readonly code: string;
-  readonly payload?: {
-    readonly similar?: readonly Found[];
-    readonly issues?: readonly {
-      readonly path?: string;
-      readonly message: string;
-    }[];
-  };
-};
+type TrapError = Refusal<{ readonly similar?: readonly Found[] }>;
 /** Ответ polis или почему его нет. */
 type Heard<T> =
   | { readonly value: T }
@@ -449,9 +1034,7 @@ type Failure = {
 };
 
 /** Общая база ошибок: `polis trap`. */
-class TrapDesk {
-  constructor(private readonly spec: Machine & { readonly config: Config }) {}
-
+class TrapDesk extends Desk {
   async run(command: TrapCommand): Promise<number> {
     switch (command.word) {
       case 'find':
@@ -566,32 +1149,12 @@ class TrapDesk {
     input: object,
     ms = ASK_MS,
   ): Promise<Heard<T>> {
-    const { url, key } = this.spec.config;
-    let status: number;
-    let said: string;
-    try {
-      const response = await fetch(`${url}/traps/${action}`, {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${key}`,
-          'content-encoding': 'gzip',
-        },
-        body: Bun.gzipSync(JSON.stringify(input)),
-        redirect: 'manual',
-        signal: AbortSignal.timeout(ms),
-      });
-      status = response.status;
-      said = await response.text();
-    } catch {
-      return { why: 'нет связи с polis' };
-    }
-    try {
-      const { ok, value, error } = JSON.parse(said);
-      if (ok === true) return { value };
-      if (error) return { why: whyOf(status, error), error };
-    } catch {
-      // Не JSON: отказ входа или страница nginx.
-    }
+    const { config } = this.spec;
+    const reply = await post<T>(config, `/traps/${action}`, input, ms);
+    if (!reply) return { why: 'нет связи с polis' };
+    const { status, value, error } = reply;
+    if (value !== undefined) return { value };
+    if (error) return { why: whyOf(status, error), error };
     return { why: `polis ответил ${status}` };
   }
 
@@ -605,11 +1168,6 @@ class TrapDesk {
   /** Повтор безвреден: дошедшая запись ответит «похожая уже есть». */
   private notDone({ why, error }: { why: string; error?: TrapError }): number {
     return this.refuse(`${why}: не записано${error ? '' : ', повтори позже'}`);
-  }
-
-  private refuse(reason: string): number {
-    this.spec.fail(reason);
-    return 1;
   }
 }
 
@@ -652,10 +1210,8 @@ function whyOf(status: number, { code, payload }: TrapError): string {
   if (code === 'TRAP_TOO_MANY_SYMPTOMS') {
     return 'симптомов стало бы больше десяти';
   }
-  const issues = (payload?.issues ?? []).map(({ path, message }) =>
-    path ? `${path} — ${message}` : message,
-  );
-  if (issues.length > 0) return `${issues.join('; ')} (${LIMITS})`;
+  const issues = issuesOf(payload);
+  if (issues) return `${issues} (${LIMITS})`;
   return `polis ответил ${status} ${code}`;
 }
 
@@ -744,8 +1300,21 @@ type TrapCommand =
   | { word: 'stale'; no: string; why: string }
   | { word: 'hint' };
 
+/** Слова команды: ключ → значение. */
+type DeedWords = Partial<Record<DeedKey, string>>;
+type DeedCommand = {
+  readonly word: 'deeds' | 'goal' | 'task';
+  readonly act: string;
+  /** Имя, текст или id; у `deeds` бывает пусто. */
+  readonly first: string;
+  readonly said: DeedWords;
+  /** Как набрали: строка для повтора. */
+  readonly args: readonly string[];
+};
+
 type Command =
   | { word: 'help'; text: string }
+  | { word: 'deed'; deed: DeedCommand }
   | { word: 'pass' | 'projects' }
   | { word: 'trap'; trap: TrapCommand }
   | { word: 'work'; said: Parameters<AgentDesk['work']>[0] };
@@ -764,27 +1333,18 @@ const KEYS_OF: Readonly<Record<string, readonly TrapKey[]>> = {
 };
 
 /**
- * Слова `polis trap` или причина отказа. Разбор свой: `parseArgs` не берёт
- * значение с «-» впереди, а с него начинается и `-bash: …`.
+ * Ключи со значениями и слова между ними, или причина отказа. Разбор свой:
+ * `parseArgs` не берёт значение с «-» впереди, а с него начинается и `-bash: …`.
  */
-function readTrap([word, ...args]: readonly string[]): TrapCommand | string {
-  // Весь остаток — текст ошибки: ключей у поиска нет.
-  if (word === 'find') {
-    const text = args.join(' ').trim();
-    return text ? { word, text } : 'нужен текст ошибки';
-  }
-  if (word === 'hint') return { word };
-  const keys = KEYS_OF[word ?? ''];
-  if (!keys) return 'не разобрал команду';
-  const said: Partial<Record<TrapKey, string[]>> = {};
+function readKeys<K extends string>(
+  args: readonly string[],
+  keys: readonly K[],
+  known: readonly string[],
+): { said: Partial<Record<K, string[]>>; words: string[] } | string {
+  const said: Partial<Record<K, string[]>> = {};
   const words: string[] = [];
-  let another: true | undefined;
   const queue = [...args];
   for (let arg = queue.shift(); arg !== undefined; arg = queue.shift()) {
-    if (arg === '--another' && word === 'add') {
-      another = true;
-      continue;
-    }
     const key = keys.find((one) => arg?.split('=')[0] === `--${one}`);
     if (!key) {
       if (arg.startsWith('--'))
@@ -795,12 +1355,32 @@ function readTrap([word, ...args]: readonly string[]): TrapCommand | string {
     const value = arg.includes('=')
       ? arg.slice(arg.indexOf('=') + 1)
       : queue.shift();
-    const isKey = TRAP_KEYS.some((one) => value === `--${one}`);
+    const isKey = known.some((one) => value === `--${one}`);
     if (!value?.trim() || isKey) return `у --${key} нет значения`;
     said[key] = [...(said[key] ?? []), value];
   }
-  const [first, ...rest] = words;
-  if (rest.length > 0) return `не разобрал «${rest[0]}»: слова — в кавычках`;
+  const [, extra] = words;
+  if (extra !== undefined) return `не разобрал «${extra}»: слова — в кавычках`;
+  return { said, words };
+}
+
+/** Слова `polis trap` или причина отказа. */
+function readTrap([word, ...args]: readonly string[]): TrapCommand | string {
+  // Весь остаток — текст ошибки: ключей у поиска нет.
+  if (word === 'find') {
+    const text = args.join(' ').trim();
+    return text ? { word, text } : 'нужен текст ошибки';
+  }
+  if (word === 'hint') return { word };
+  const keys = KEYS_OF[word ?? ''];
+  if (!keys) return 'не разобрал команду';
+  const isAnother = word === 'add' && args.includes('--another');
+  const another = isAnother || undefined;
+  const rest = isAnother ? args.filter((arg) => arg !== '--another') : args;
+  const read = readKeys(rest, keys, TRAP_KEYS);
+  if (typeof read === 'string') return read;
+  const { said, words } = read;
+  const [first] = words;
   const { symptom: symptoms } = said;
   const [title, cause, fix, why] = (
     ['title', 'cause', 'fix', 'why'] as const
@@ -825,16 +1405,82 @@ function readTrap([word, ...args]: readonly string[]): TrapCommand | string {
     : 'нужно --why: почему больше не верна';
 }
 
+const DEED_KEYS = [
+  ...(['project', 'in', 'id', 'name', 'text', 'result', 'check'] as const),
+  ...(['due', 'why', 'ready', 'where', 'words'] as const),
+];
+type DeedKey = (typeof DEED_KEYS)[number];
+type DeedForm = {
+  readonly keys: readonly DeedKey[];
+  readonly needs?: readonly DeedKey[];
+};
+/** Ключи каждой команды; `--project` есть у всех. */
+const DEED_FORMS: Readonly<Record<string, DeedForm>> = {
+  deeds: { keys: [] },
+  'goal add': {
+    keys: ['result', 'check', 'due', 'in', 'id'],
+    needs: ['result'],
+  },
+  'goal start': { keys: [] },
+  'goal change': { keys: ['name', 'result', 'check', 'due', 'why'] },
+  'goal submit': { keys: ['ready', 'where'], needs: ['ready', 'where'] },
+  'goal cancel': { keys: ['why'], needs: ['why'] },
+  'goal accept': { keys: ['words'], needs: ['words'] },
+  'goal return': { keys: ['why'], needs: ['why'] },
+  'task add': { keys: ['in', 'due', 'id'] },
+  'task change': { keys: ['text', 'due'] },
+  'task done': { keys: ['words'] },
+  'task cancel': { keys: ['why'], needs: ['why'] },
+};
+
+/** Команда о делах или причина отказа. */
+function readDeed(
+  word: DeedCommand['word'],
+  args: readonly string[],
+): DeedCommand | string {
+  const [act = '', ...others] = word === 'deeds' ? ['', ...args] : args;
+  const form = DEED_FORMS[`${word} ${act}`.trim()];
+  if (!form) return 'не разобрал команду';
+  const keys = [...form.keys, 'project' as const];
+  const read = readKeys(others, keys, DEED_KEYS);
+  if (typeof read === 'string') return read;
+  const first = read.words[0]?.trim() ?? '';
+  if (act === 'add' && !first) {
+    return word === 'goal' ? 'нужно имя цели' : 'нужен текст: что сделать';
+  }
+  if ((act !== 'add' && word !== 'deeds') || first) {
+    const isId = act === 'add' || /^[0-9a-f-]{4,36}$/i.test(first);
+    if (!isId) return 'нужен id, как 3f2a91c0: его покажет polis deeds';
+  }
+  const absent = form.needs?.find((key) => !read.said[key]);
+  if (absent) return `нужен --${absent}`;
+  const said = Object.fromEntries(
+    Object.entries(read.said).map(([key, values]) => [key, values.at(-1)]),
+  );
+  return { word, act, first, said, args: [word, ...args] };
+}
+
 /** Что просят или отказ: причина и подсказка. */
 function readCommand(args: readonly string[]): Command | string {
+  const [word] = args;
+  const isHelp = ['--help', '-h'].includes(args.at(-1) ?? '');
+  if (word === 'deeds' || word === 'goal' || word === 'task') {
+    const isBare = word !== 'deeds' && args.length === 1;
+    if (isHelp || isBare || args[1] === 'help') {
+      return { word: 'help', text: DEEDS_HELP };
+    }
+    const deed = readDeed(word, args.slice(1));
+    return typeof deed === 'string'
+      ? `${deed}\n\n${DEEDS_HELP}`
+      : { word: 'deed', deed };
+  }
   if (args[0] !== 'trap') {
     const command = readWork(args);
     return typeof command === 'string' ? `${command}\n\n${HELP}` : command;
   }
-  const isHelp =
-    [undefined, 'help'].includes(args[1]) ||
-    ['--help', '-h'].includes(args.at(-1) ?? '');
-  if (isHelp) return { word: 'help', text: TRAP_HELP };
+  if (isHelp || [undefined, 'help'].includes(args[1])) {
+    return { word: 'help', text: TRAP_HELP };
+  }
   const trap = readTrap(args.slice(1));
   return typeof trap === 'string'
     ? `${trap}\n\n${TRAP_HELP}`
@@ -899,6 +1545,9 @@ export async function run(
   }
   if (command.word === 'trap') {
     return new TrapDesk({ ...machine, config }).run(command.trap);
+  }
+  if (command.word === 'deed') {
+    return new DeedDesk({ ...machine, config }).run(command.deed);
   }
   const desk = new AgentDesk({ ...machine, config });
   if (command.word === 'work') return desk.work(command.said);

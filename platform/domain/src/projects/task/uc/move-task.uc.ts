@@ -22,6 +22,7 @@ const MOVE_TASK = {
   visible: true,
   policy: TaskPolicy.rules.canMove,
   rules: [
+    ProjectRules.rules.byPerson,
     ProjectRules.rules.sentByPolisOwner,
     TaskRules.rules.goalNotProject,
     TaskRules.rules.goalIsHere,
@@ -41,6 +42,7 @@ const MOVE_TASK = {
     TaskErrors.OF_APP,
     PolisErrors.NOT_FOUND,
     ProjectErrors.NOT_FOUND,
+    ProjectErrors.BY_PERSON_ONLY,
     PolisErrors.OWNER_APP_OTHER,
     ProjectErrors.HAS_OWN_POLIS,
     TaskErrors.GOAL_ELSEWHERE,

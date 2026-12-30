@@ -21,7 +21,7 @@ const SUBMIT_GOAL = {
   visible: true,
   policy: ProjectPolicy.rules.canManage,
   rules: [
-    ProjectRules.rules.sentByPolisOwner,
+    ProjectRules.rules.sentByOwnerOrAgent,
     ProjectRules.rules.goalNested,
     ProjectRules.rules.insideClosed,
   ],

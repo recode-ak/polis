@@ -1,4 +1,4 @@
-import { type Happened, isLedFrom } from '@polis/kernel';
+import { AGENT, type Happened, isLedFrom } from '@polis/kernel';
 import { DomainRuleDef, ok, type ReadonlyAr, RulesDef } from 'dmg-core';
 import { PolisErrors } from '../../polis/contract';
 import type { TaskAr } from '../task/task.ar';
@@ -356,6 +356,43 @@ const sentByPolisOwner = DomainRuleDef.define({
       : PolisErrors.OWNER_APP_OTHER.err({ ownerApp }),
 });
 
+const sentByOwnerOrAgent = DomainRuleDef.define({
+  name: 'sentByOwnerOrAgent',
+  label: 'Меняет приложение-хозяин или агент',
+  description:
+    'То же, что `sentByPolisOwner`, но пускает и агента, который действует по поручению человека: дела он ведёт и там, где хозяин назван. День события, `happened`, агент не называет: его знает хозяин.',
+  error: PolisErrors.OWNER_APP_OTHER,
+  check: (ctx: SenderCtx & { readonly happened?: Happened }) =>
+    ctx.sender.app === AGENT && ctx.happened === undefined
+      ? ok()
+      : sentByPolisOwner.check(ctx),
+});
+
+const byPerson = DomainRuleDef.define({
+  name: 'byPerson',
+  label: 'Делает человек, а не агент',
+  description:
+    'Агенту по поручению человека это нельзя, назван у полиса хозяин или нет.',
+  error: ProjectErrors.BY_PERSON_ONLY,
+  check: ({ sender }: { readonly sender: Pick<SenderCtx['sender'], 'app'> }) =>
+    sender.app === AGENT ? ProjectErrors.BY_PERSON_ONLY.err() : ok(),
+});
+
+const agentInNested = DomainRuleDef.define({
+  name: 'agentInNested',
+  label: 'Агент — только вложенную цель',
+  description:
+    'Сам проект, верхнюю цель, меняет и отменяет человек; агенту — только вложенные.',
+  error: ProjectErrors.BY_PERSON_ONLY,
+  check: ({
+    sender: { app },
+    project,
+  }: SenderCtx & { readonly project: ReadonlyAr<ProjectAr> }) =>
+    app === AGENT && project.goalId === undefined
+      ? ProjectErrors.BY_PERSON_ONLY.err()
+      : ok(),
+});
+
 const polisOwnerNamed = DomainRuleDef.define({
   name: 'polisOwnerNamed',
   label: 'День события называет хозяин',
@@ -378,6 +415,9 @@ export const ProjectRules = RulesDef.define({
   rules: {
     idFree,
     sentByPolisOwner,
+    sentByOwnerOrAgent,
+    byPerson,
+    agentInNested,
     polisOwnerNamed,
     ownPolisHere,
     ownPolisIsProject,

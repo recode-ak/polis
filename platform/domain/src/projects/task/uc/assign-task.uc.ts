@@ -6,6 +6,7 @@ import {
   GetPolisUcDef,
   PolisErrors,
 } from '../../../polis/contract';
+import { ProjectErrors } from '../../project/project.errors';
 import { ProjectRules } from '../../project/project.rules';
 import { TaskArDef } from '../task.ar';
 import { TaskErrors } from '../task.errors';
@@ -30,7 +31,11 @@ const ASSIGN_TASK = {
   callers: ['user', 'system'],
   visible: true,
   policy: TaskPolicy.rules.canAssign,
-  rules: [ProjectRules.rules.sentByPolisOwner, TaskRules.rules.assigneeIsHere],
+  rules: [
+    ProjectRules.rules.byPerson,
+    ProjectRules.rules.sentByPolisOwner,
+    TaskRules.rules.assigneeIsHere,
+  ],
   input: v.pipe(
     actionInput({
       taskId: TaskState.entries.uuid,
@@ -44,6 +49,7 @@ const ASSIGN_TASK = {
     TaskErrors.NOT_FOUND,
     TaskErrors.OF_APP,
     PolisErrors.NOT_FOUND,
+    ProjectErrors.BY_PERSON_ONLY,
     PolisErrors.OWNER_APP_OTHER,
     TaskErrors.PERSON_NOT_HERE,
     TaskErrors.CLOSED,

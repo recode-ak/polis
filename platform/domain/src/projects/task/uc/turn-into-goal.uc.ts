@@ -31,6 +31,7 @@ const TURN_INTO_GOAL = {
   // `canGrow` раньше правил цели: повтор должен услышать о ней самой, а не о
   // занятом ею имени.
   rules: [
+    ProjectRules.rules.byPerson,
     ProjectRules.rules.sentByPolisOwner,
     TaskRules.rules.canGrow,
     TaskRules.rules.notInGoal,
@@ -56,6 +57,7 @@ const TURN_INTO_GOAL = {
     TaskErrors.NOT_FOUND,
     TaskErrors.OF_APP,
     PolisErrors.NOT_FOUND,
+    ProjectErrors.BY_PERSON_ONLY,
     PolisErrors.OWNER_APP_OTHER,
     TaskErrors.CLOSED,
     TaskErrors.INSIDE_GOAL,

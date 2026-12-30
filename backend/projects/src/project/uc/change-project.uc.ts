@@ -12,7 +12,11 @@ import {
   UseCaseFromDef,
 } from 'dmg-core/app';
 import type { ProjectsDeps } from '../../projects.module';
-import { type ProjectAccess, projectAccess } from '../project-access';
+import {
+  type ProjectAccess,
+  personAuthor,
+  projectAccess,
+} from '../project-access';
 
 type Input = ParsedInputOf<typeof ChangeProjectUcDef>;
 
@@ -58,11 +62,11 @@ export class ChangeProjectUc extends UseCaseFromDef<
 
   protected async execute(
     { projectId: _, ...input }: Input,
-    { project }: ProjectAccess & Fetched,
+    { project, sender }: ProjectAccess & Fetched,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
-    const by = this.subject(caller).uuid;
+    const by = personAuthor(sender, this.subject(caller).uuid);
     const res = project.changeDetails(input, by, this.now());
     if (!res.ok) return res;
     uow.register(project, this.resolve.projectRepo);

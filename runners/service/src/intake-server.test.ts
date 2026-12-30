@@ -46,11 +46,13 @@ let logger: MemoryLogger;
 let app: App;
 let server: IntakeServer;
 
-function start(users: UsersSource = { people }) {
+/** `leads` — кому из ключей вести дела. */
+function start(users: UsersSource = { people }, leads = ANN_KEY) {
   const env = { mode: 'test' as const, dataDir: dir().path, users };
   app = new App(env, { logger });
   const keys = IntakeKeys.parse(
     `${ANN_KEY}:${ANN},${OLEG_KEY}:${OLEG},${STRANGER_KEY}:${STRANGER}`,
+    leads,
   );
   server = IntakeServer.start(app, { port: 0, keys }, logger);
 }
@@ -188,19 +190,20 @@ describe('часть по ключу', () => {
   });
 });
 
+/** Команда Анны помимо приёма. */
+const act = async (module: string, uc: string, input: object) => {
+  const ann = new UserCaller({ uuid: ANN ?? '' });
+  const command = { uc, input };
+  const res = await app.dispatchByName(module, command, ann, testTrace());
+  return expectOk(res) as Record<string, string>;
+};
+
 describe('открытые проекты по ключу', () => {
   const ask = async (key?: string) => {
     const headers = key ? { authorization: `Bearer ${key}` } : undefined;
     const res = await fetch(`${server.url}/projects`, { headers });
     return { status: res.status, said: await res.text() };
   };
-  const act = async (module: string, uc: string, input: object) => {
-    const ann = new UserCaller({ uuid: ANN ?? '' });
-    const command = { uc, input };
-    const res = await app.dispatchByName(module, command, ann, testTrace());
-    return expectOk(res) as Record<string, string>;
-  };
-
   it('ответ операции: имя — любому, у кого ключ', async () => {
     const { polisId } = await act('polis', 'registerPolis', {
       name: 'u7',
@@ -276,6 +279,81 @@ describe('ловушки по ключу', () => {
     expect(await ask('record', said)).toMatchObject({ status: 422 });
     expect(leftovers()).toContain('recordTrap');
     expect(leftovers()).not.toContain(WORDS);
+  });
+});
+
+describe('дела по ключу', () => {
+  let polisId: string;
+  let projectId: string;
+  beforeEach(async () => {
+    const about = { name: 'u7', leaderId: ANN, basis: 'так решили' };
+    ({ polisId = '' } = await act('polis', 'registerPolis', about));
+    const plan = { polisId, name: 'завод', result: 'Есть', managerId: ANN };
+    ({ projectId = '' } = await act('projects', 'createProject', plan));
+  });
+  const ask = async (what: string, input: object, key = ANN_KEY) => {
+    const body = gzip(JSON.stringify(input));
+    const { status, said } = await post(body, { key, path: `/deeds/${what}` });
+    return { status, said };
+  };
+  const add = (key?: string, extra: object = {}) => {
+    const input = { goalId: projectId, name: 'Цех', result: 'Есть', ...extra };
+    return ask('goal/add', input, key);
+  };
+  const LEAD = [
+    ...['add', 'start', 'change', 'submit', 'cancel', 'accept', 'return'].map(
+      (word) => `goal/${word}`,
+    ),
+    ...['add', 'change', 'done', 'cancel'].map((word) => `task/${word}`),
+  ];
+  const LOOK = ['project', 'projects', 'goals', 'tasks'];
+  const denied = { status: 403, said: 'этому ключу дела вести не дали' };
+
+  it('что записал агент, говорит адрес: тело отметку не ставит, не снимает и человека не меняет', async () => {
+    const goalId = testUuid('goal');
+    expect((await add(ANN_KEY, { projectId: goalId })).status).toBe(200);
+    for (const field of ['agent', 'channel', 'by']) {
+      const more = { projectId: goalId, [field]: OLEG };
+      await ask('goal/start', more);
+    }
+    await ask('goal/start', { projectId: goalId });
+    const { records } = await act('history', 'getHistory', {
+      objectId: goalId,
+    });
+    const mark = { by: { personId: ANN }, agent: true };
+    expect(records as unknown).toMatchObject([
+      { kind: 'created', ...mark },
+      { kind: 'goalStarted', ...mark },
+    ]);
+  });
+
+  it('ключу без права — 403 на каждую запись, до тела; чтения и прочее работают', async () => {
+    for (const what of LEAD) {
+      const path = `/deeds/${what}`;
+      const said = await post(Buffer.from('не gzip'), { key: OLEG_KEY, path });
+      expect([what, said]).toEqual([what, denied]);
+    }
+    for (const what of LOOK) {
+      const { status } = await ask(what, { polisId, projectId }, OLEG_KEY);
+      expect([what, status]).not.toEqual([what, 403]);
+    }
+    expect((await ask('goals', { polisId }, OLEG_KEY)).status).toBe(200);
+    expect(await send({}, { key: OLEG_KEY })).toMatchObject({ status: 200 });
+  });
+
+  it('с правом каждая запись доходит до операции', async () => {
+    for (const what of LEAD) {
+      const { status, said } = await ask(what, {});
+      expect([what, status]).toEqual([what, 422]);
+      expect(said).toContain('INPUT_VALIDATION');
+    }
+  });
+
+  it('INTAKE_DEED_KEYS не задан — дел не ведёт никто', async () => {
+    await server.stop();
+    start(undefined, '');
+    expect(await add()).toEqual(denied);
+    expect((await ask('goals', { polisId })).status).toBe(200);
   });
 });
 

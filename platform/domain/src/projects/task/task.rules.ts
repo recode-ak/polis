@@ -1,3 +1,4 @@
+import { AGENT } from '@polis/kernel';
 import { DomainRuleDef, ok, type ReadonlyAr, RulesDef } from 'dmg-core';
 import type { PolisPeople } from '../project/company';
 import type { ProjectAr } from '../project/project.ar';
@@ -94,6 +95,65 @@ const assigneeIsHere = DomainRuleDef.define({
   },
 });
 
+/** Откуда запрос: агент или приложение человека. */
+type SentCtx = { readonly sender: { readonly app: string | undefined } };
+
+const agentAlone = DomainRuleDef.define({
+  name: 'agentAlone',
+  label: 'Агент людей не зовёт',
+  description:
+    'Агент ставит задачу только себе, без людей: поручает людям человек.',
+  error: ProjectErrors.BY_PERSON_ONLY,
+  check: ({ sender, named }: SentCtx & Pick<AssigneeCtx, 'named'>) =>
+    sender.app === AGENT && named.length > 0
+      ? ProjectErrors.BY_PERSON_ONLY.err()
+      : ok(),
+});
+
+const peopleNamed = DomainRuleDef.define({
+  name: 'peopleNamed',
+  label: 'Сказано, кому поручить',
+  description: 'Без людей задачу ставит только агент.',
+  error: TaskErrors.PEOPLE_ABSENT,
+  check: ({ sender, named }: SentCtx & Pick<AssigneeCtx, 'named'>) =>
+    sender.app !== AGENT && named.length === 0
+      ? TaskErrors.PEOPLE_ABSENT.err()
+      : ok(),
+});
+
+const agentTask = DomainRuleDef.define({
+  name: 'agentTask',
+  label: 'Агент ведёт только задачи без людей',
+  description:
+    'Порученную людям меняет и отменяет человек. Поручили людям задачу агента — агент её больше не ведёт.',
+  error: ProjectErrors.BY_PERSON_ONLY,
+  check: ({ sender, task }: SentCtx & { readonly task: ReadonlyAr<TaskAr> }) =>
+    sender.app === AGENT && !task.isOfAgent
+      ? ProjectErrors.BY_PERSON_ONLY.err()
+      : ok(),
+});
+
+/** Кто выполняет: агент действует за него. */
+export type CompleteCtx = SentCtx & {
+  readonly task: ReadonlyAr<TaskAr>;
+  /** Нет — зовёт приложение, без человека. */
+  readonly by: string | undefined;
+};
+
+const agentCompletes = DomainRuleDef.define({
+  name: 'agentCompletes',
+  label: 'Агент выполняет свою задачу или задачу поручившего',
+  description:
+    'Без людей — или ту, где исполнитель — человек, за которого он действует, и больше никто не назван. Остальные закрывают люди.',
+  error: ProjectErrors.BY_PERSON_ONLY,
+  check: ({ sender, task, by }: CompleteCtx) =>
+    sender.app !== AGENT ||
+    task.isOfAgent ||
+    (by !== undefined && task.isOnlyOn(by))
+      ? ok()
+      : ProjectErrors.BY_PERSON_ONLY.err(),
+});
+
 /** Задача, из которой делают цель; `grown` — цель, которой она уже стала. */
 export type GrowCtx = {
   readonly task: ReadonlyAr<TaskAr>;
@@ -127,10 +187,11 @@ export const TaskRules = RulesDef.define({
   name: 'task',
   label: 'Правила задач',
   description:
-    'Кому поручают, куда кладут, какой id можно дать и из какой задачи делают цель.',
+    'Кому поручают, что ведёт агент, куда кладут, какой id можно дать и из какой задачи делают цель.',
   rules: {
     ...{ idFree, goalNotProject, goalIsHere, goalOpen },
     ...{ goalNotSubmitted, assigneeIsHere },
+    ...{ agentAlone, peopleNamed, agentTask, agentCompletes },
     ...{ canGrow, notInGoal },
   },
 });

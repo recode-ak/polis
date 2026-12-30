@@ -6,6 +6,7 @@ import {
   GetPolisUcDef,
   PolisErrors,
 } from '../../../polis/contract';
+import { ProjectErrors } from '../../project/project.errors';
 import { ProjectRules } from '../../project/project.rules';
 import { TaskArDef } from '../task.ar';
 import { TaskErrors } from '../task.errors';
@@ -23,13 +24,14 @@ const TAKE_TASK = {
   callers: ['user', 'system'],
   visible: true,
   policy: TaskPolicy.rules.canTake,
-  rules: [ProjectRules.rules.sentByPolisOwner],
+  rules: [ProjectRules.rules.byPerson, ProjectRules.rules.sentByPolisOwner],
   input: actionInput({ taskId: TaskState.entries.uuid }),
   output: v.object({}),
   errors: [
     TaskErrors.NOT_FOUND,
     TaskErrors.OF_APP,
     PolisErrors.NOT_FOUND,
+    ProjectErrors.BY_PERSON_ONLY,
     PolisErrors.OWNER_APP_OTHER,
     TaskErrors.CLOSED,
     TaskErrors.ALREADY_DECLINED,

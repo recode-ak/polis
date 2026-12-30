@@ -70,8 +70,7 @@ export class StopProjectUc extends UseCaseFromDef<
     const by = authorAlone({ sender }, caller) ?? this.subject(caller).uuid;
     const res = project.stop(reason, by, this.now(), happened, sender.ownerApp);
     if (!res.ok) return res;
-    const { projectRepo } = this.resolve;
-    const stopped = stopWithin(project, within, projectRepo, uow);
+    const stopped = stopWithin(project, within, by, this.resolve, uow);
     if (!stopped.ok) return stopped;
     return closeOwnPolis(project, (input) =>
       this.call(ClosePolisUcDef, input, caller, trace),

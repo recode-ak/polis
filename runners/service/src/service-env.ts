@@ -26,13 +26,13 @@ export class ServiceEnv {
 
   /** Приём из сети; `INTAKE_PORT` не назван — выключен. */
   intake(): IntakeSpec | undefined {
-    const { INTAKE_PORT, INTAKE_KEYS } = this.vars;
+    const { INTAKE_PORT, INTAKE_KEYS, INTAKE_DEED_KEYS } = this.vars;
     if (!INTAKE_PORT) return undefined;
     const port = this.portOf('INTAKE_PORT');
     if (!INTAKE_KEYS) {
       throw new Error('INTAKE_KEYS: не заданы, а INTAKE_PORT назван');
     }
-    return { port, keys: IntakeKeys.parse(INTAKE_KEYS) };
+    return { port, keys: IntakeKeys.parse(INTAKE_KEYS, INTAKE_DEED_KEYS) };
   }
 
   private portOf(name: string): number {

@@ -11,9 +11,9 @@
 ## Связи
 
 - → Вызывает UC: [Закрыть полис вслед за проектом](../polis/closePolis.md), [Полис](../polis/getPolis.md)
-- → Проверяет правило: [День события называет хозяин](../polis/polis.md#polisOwnerNamed), [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner), [Внутри дела всё закрыто](project.md#insideClosed)
+- → Проверяет правило: [День события называет хозяин](../polis/polis.md#polisOwnerNamed), [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner), [Делает человек, а не агент](project.md#byPerson), [Внутри дела всё закрыто](project.md#insideClosed)
 - → Публикует: [Проект закрыт](events.md#project/closed), [Вложенная цель закрыта](events.md#project/nestedClosed), [Проект остановлен или отменён](events.md#project/stopped)
-- → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Хозяин полиса не назван](../polis/errors.md#polis/POLIS_OWNER_APP_ABSENT), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [Внутри дела ещё открыто](errors.md#project/PROJECT_INSIDE_OPEN), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND)
+- → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Хозяин полиса не назван](../polis/errors.md#polis/POLIS_OWNER_APP_ABSENT), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Это делает человек](errors.md#project/PROJECT_BY_PERSON_ONLY), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [Внутри дела ещё открыто](errors.md#project/PROJECT_INSIDE_OPEN), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND)
 - → Работает с агрегатом: [Проект](project.md)
 
 ## Свойства

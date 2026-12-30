@@ -101,9 +101,10 @@ export class TaskWords {
   }
 
   /** Состояние одним-двумя словами: «В работе», «Выполнена». */
-  state({ state, closed, assignee, app }: Task): string {
+  state({ state, closed, assignee, app, agent }: Task): string {
     if (closed !== undefined) return CLOSED[state] ?? 'Закрыта';
     if (app !== undefined) return 'Открыта';
+    if (agent) return 'Ведёт агент';
     return assignee === undefined ? 'Ждёт, кто возьмёт' : 'В работе';
   }
 

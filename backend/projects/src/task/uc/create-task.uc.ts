@@ -18,7 +18,7 @@ import {
   type UnitOfWork,
   UseCaseFromDef,
 } from 'dmg-core/app';
-import { senderOf } from '../../project/project-access';
+import { personAuthor, senderOf } from '../../project/project-access';
 import type { ProjectsDeps } from '../../projects.module';
 import { namedIn, type TaskAccess } from '../task-access';
 
@@ -96,7 +96,7 @@ export class CreateTaskUc extends UseCaseFromDef<
         ...(due && { due }),
         ...(goal && { goal: { projectId: goal.uuid, name: goal.name } }),
       },
-      this.subject(caller).uuid,
+      personAuthor(sender, this.subject(caller).uuid),
       this.now(),
       sender.ownerApp,
     );

@@ -7,7 +7,8 @@
   },
   "dependencies": {
     "@polis/assembly": "workspace:*",
-    "@polis/domain": "workspace:*"
+    "@polis/domain": "workspace:*",
+    "@polis/kernel": "workspace:*"
   },
   "peerDependencies": {
     "dmg-core": "*",

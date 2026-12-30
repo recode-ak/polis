@@ -21,9 +21,9 @@
 | Агрегат | 16 |
 | UC | 112 |
 | Задание | 3 |
-| Доменное правило | 44 |
+| Доменное правило | 51 |
 | Событие | 57 |
-| Ошибка | 95 |
+| Ошибка | 97 |
 | Процесс | 2 |
 | Этап процесса | 6 |
 
@@ -56,7 +56,7 @@
 | [История](polis/history/index.md) | [errors.md](polis/history/errors.md) 1 |
 | [Труд](polis/labor/index.md) | [errors.md](polis/labor/errors.md) 1 |
 | [Полис](polis/polis/index.md) | [events.md](polis/polis/events.md) 25 · [errors.md](polis/polis/errors.md) 39 |
-| [Проекты](polis/projects/index.md) | [events.md](polis/projects/events.md) 31 · [errors.md](polis/projects/errors.md) 33 |
+| [Проекты](polis/projects/index.md) | [events.md](polis/projects/events.md) 31 · [errors.md](polis/projects/errors.md) 35 |
 | [Отчётность](polis/reports/index.md) | [events.md](polis/reports/events.md) 1 · [errors.md](polis/reports/errors.md) 14 |
 | [Ловушки](polis/traps/index.md) | [errors.md](polis/traps/errors.md) 3 |
 | [Пользователи](polis/user/index.md) (внешний модуль) | [errors.md](polis/user/errors.md) 2 |

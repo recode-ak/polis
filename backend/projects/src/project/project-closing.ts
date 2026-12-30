@@ -1,6 +1,6 @@
 import type { ClosePolisUcDef } from '@polis/domain/polis/contract';
 import type { ProjectAr, TaskAr } from '@polis/domain/projects';
-import type { Happened } from '@polis/kernel';
+import type { Happened, RecordAuthor } from '@polis/kernel';
 import {
   type InputOf,
   type OutputOf,
@@ -60,17 +60,19 @@ export async function withinOf(
 
 /**
  * Останавливает открытые вложенные вместе с целью и готовит их к записи: все
- * разом или ни одной (281). У проекта со своим полисом внутри уже закрыто.
+ * разом или ни одной (281), и автор у всех один. У проекта со своим полисом
+ * внутри уже закрыто.
  */
 export function stopWithin(
   project: ProjectAr,
   within: readonly ProjectAr[],
-  repo: ProjectRepo,
+  by: RecordAuthor,
+  { projectRepo: repo }: { readonly projectRepo: ProjectRepo },
   uow: UnitOfWork,
 ) {
   const inner = project.ownPolisId ? [] : within.filter((goal) => goal.isOpen);
   for (const goal of inner) {
-    const res = goal.stopWith(project);
+    const res = goal.stopWith(project, by);
     if (!res.ok) return res;
   }
   const all = [project, ...inner];

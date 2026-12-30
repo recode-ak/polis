@@ -30,7 +30,7 @@ const RETURN_GOAL = {
   callers: ['user', 'system'],
   visible: true,
   policy: ProjectPolicy.rules.canAccept,
-  rules: [ProjectRules.rules.sentByPolisOwner, ProjectRules.rules.goalNested],
+  rules: [ProjectRules.rules.sentByOwnerOrAgent, ProjectRules.rules.goalNested],
   input: v.pipe(
     actionInput({
       projectId: ProjectState.entries.uuid,

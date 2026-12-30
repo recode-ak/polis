@@ -45,6 +45,35 @@ describe('IntakeKeys', () => {
     expect(parse).not.toThrow(/sss|lll/);
   });
 
+  it('вести дела — только названным; не назван никто — никому', () => {
+    const pairs = `${LAPTOP}:${ANN},${DESKTOP}:${ANN}`;
+    const keys = IntakeKeys.parse(pairs, LAPTOP);
+    expect(keys.leadingSize).toBe(1);
+    expect(keys.leadsDeeds(`Bearer ${LAPTOP}`)).toBe(true);
+    for (const said of [`Bearer ${DESKTOP}`, LAPTOP ?? '', null]) {
+      expect(keys.leadsDeeds(said)).toBe(false);
+    }
+    for (const none of [undefined, '']) {
+      const all = IntakeKeys.parse(pairs, none);
+      expect(all.leadsDeeds(`Bearer ${LAPTOP}`)).toBe(false);
+    }
+  });
+
+  it.each([
+    ['первой', `${OTHER},${LAPTOP}`, 1],
+    ['второй', `${LAPTOP},${OTHER}`, 2],
+  ])(
+    'вести дали незнакомому ключу, %s записью, — отказ с номером, без ключа',
+    (_, deeds, no) => {
+      const parse = () => IntakeKeys.parse(`${LAPTOP}:${ANN}`, deeds);
+      expect(parse).toThrow(
+        new RegExp(
+          `^INTAKE_DEED_KEYS: запись ${no} — такого ключа нет в INTAKE_KEYS$`,
+        ),
+      );
+    },
+  );
+
   it('ключ назван дважды — отказ: чей он, не понять', () => {
     const parse = () => IntakeKeys.parse(`${LAPTOP}:${ANN},${LAPTOP}:${OLEG}`);
 
