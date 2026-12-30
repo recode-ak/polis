@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { mkdirSync, realpathSync } from 'node:fs';
+import { join } from 'node:path';
 import { useTempDir } from 'dmg-core/testing';
 import { PolisClient, run } from './main';
 
@@ -51,21 +52,26 @@ const placed = (projects: Projects): Projects =>
     Object.entries(projects).map(([name, project]) => [at(name), project]),
   );
 
-/** Какие каталоги проход отдал приёму. */
-async function given(projects: Projects) {
+/** Проход с новым файлом сессии; `own` — где домашний каталог. */
+async function pass(projects: Projects, own: string) {
   sent = [];
   // Каждому проходу — свой файл: отданный раньше он пропустит.
   await Bun.write(
-    at(`.claude/projects/-p/${crypto.randomUUID()}.jsonl`),
+    at(`${own}/.claude/projects/-p/${crypto.randomUUID()}.jsonl`),
     'раз\n',
   );
   const said: string[] = [];
-  await new PolisClient({
+  const isDone = await new PolisClient({
     config: { url: server.url.origin, key: 'k', projects: placed(projects) },
-    home: home().path,
+    home: join(home().path, own),
     now: () => 0,
     log: (line) => said.push(line),
   }).pass();
+  return { isDone, said };
+}
+/** Какие каталоги проход отдал приёму. */
+async function given(projects: Projects, own = '.') {
+  const { said } = await pass(projects, own);
   expect(said).toEqual(['отдано: файлов 1, частей 1']);
   const pairs = sent[0]?.projects.map(({ dir, project }) => [dir, project]);
   return Object.fromEntries(pairs ?? []);
@@ -133,6 +139,64 @@ describe('копия ветки', () => {
     expect(await given({ dom: 'ann/дом' })).toEqual(placed({ dom: 'ann/дом' }));
     const { code } = await polis('server', { dom: 'ann/дом' }, 'work', 'Да');
     expect(code).toBe(1);
+  });
+
+  it('домашний каталог и всё, что его содержит, копией не станет', async () => {
+    const recorded = { 'trees/dot': 'ann/дом' };
+    repo('.', 'trees/dot', 'trees/b');
+    mkdirSync(at('users/ann'), { recursive: true });
+
+    const all = placed({ ...recorded, 'trees/b': 'ann/дом' });
+    expect(await given(recorded)).toEqual(all);
+    expect(await given(recorded, 'users/ann')).toEqual(all);
+    const { out } = await polis('server', recorded, 'projects');
+    expect(out.at(-1)).toStartWith('этот каталог ничей');
+  });
+
+  it('часть репозитория записана за другим проектом — новая копия ничья', async () => {
+    repo('mono', 'tree');
+    mkdirSync(at('mono/pkg'));
+    const other = { mono: 'ann/дом', 'mono/pkg': 'ann/сад' };
+
+    expect(await given(other)).toEqual(placed(other));
+    const { out } = await polis('tree/pkg', other, 'projects');
+    expect(out.at(-1)).toStartWith('этот каталог ничей');
+    const same = { mono: 'ann/дом', 'mono/pkg': 'ann/дом' };
+    expect(await given(same)).toEqual(placed({ ...same, tree: 'ann/дом' }));
+  });
+
+  it('внутри лежит чужая копия или свой репозиторий — это не часть', async () => {
+    repo('mono', 'mono/.trees/a', 'tree');
+    repo('mono/lib');
+    const inner = { 'mono/.trees/a': 'ann/сад', 'mono/lib': 'ann/сад' };
+    const projects = { mono: 'ann/дом', ...inner };
+
+    expect(await given(projects)).toEqual(
+      placed({ ...projects, tree: 'ann/дом' }),
+    );
+  });
+
+  it('git не ответил — ничего не отдаём, и команда говорит об этом', async () => {
+    repo('dom', 'a');
+    const { spawn } = Bun;
+    const spy = spyOn(Bun, 'spawn').mockImplementation(((
+      _: string[],
+      options: object,
+    ) => spawn(['sleep', '9'], options)) as unknown as typeof spawn);
+
+    const [{ isDone, said }, list] = await Promise.all([
+      pass({ dom: 'ann/дом' }, '.'),
+      polis('a', { dom: 'ann/дом' }, 'projects'),
+    ]);
+    spy.mockRestore();
+
+    expect(isDone).toBe(false);
+    expect(said).toEqual(['git не ответил — проход прерван']);
+    expect(sent).toEqual([]);
+    expect(list).toEqual({ code: 1, out: ['git не ответил: повтори команду'] });
+    // Следующий проход отдаёт и тот файл, уже с копией.
+    await pass({ dom: 'ann/дом' }, '.');
+    expect(sent.map(({ projects }) => projects.length)).toEqual([2, 2]);
   });
 
   it('git нет — по настройке', async () => {

@@ -6,8 +6,15 @@
  * не берёт: только Bun и `node:*`. `process` — только здесь (ARC-09).
  * @see docs/guides/client.md
  */
-import { rename, stat } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { realpath, rename, stat } from 'node:fs/promises';
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+} from 'node:path';
 import { parseArgs } from 'node:util';
 
 /** Строк в одной части, байт. */
@@ -24,7 +31,7 @@ const DEED_MS = 10_000;
 const DEED_TRIES = 3;
 /** Подсказку не просили: каждую упавшую команду она держит не дольше. */
 const HINT_MS = 1500;
-/** Git на своей машине отвечает за миллисекунды; завис — работаем без него. */
+/** Git на своей машине отвечает за миллисекунды. */
 const GIT_MS = 2000;
 /** Отказ этой части: другие файлы он не держит. */
 const SKIPPED = new Set([400, 413, 422, 500]);
@@ -172,7 +179,14 @@ export class PolisClient {
   async pass(): Promise<boolean> {
     const marks = await this.load();
     await this.checkDirs();
-    this.projects = await withCopies(this.spec.config.projects);
+    const { config, home, log } = this.spec;
+    const projects = await withCopies(config.projects, home);
+    if (!projects) {
+      // Отдать без копий — их работа стала бы чужой, а отметка ушла бы вперёд.
+      log('git не ответил — проход прерван');
+      return false;
+    }
+    this.projects = projects;
     let files = 0;
     let parts = 0;
     let done = true;
@@ -363,6 +377,9 @@ type Project = {
 /** Открытые проекты или почему их списка нет. */
 type Asked = { open: Project[]; why?: never } | { open?: never; why: string };
 
+/** Чей каталог, не узнать: сказать «ничей» было бы неправдой. */
+class GitSilent extends Error {}
+
 /** Команда агента: настройка, проекты и отказ. */
 class Desk {
   constructor(protected readonly spec: Machine & { readonly config: Config }) {}
@@ -387,9 +404,12 @@ class Desk {
 
   /** Проект этого каталога: по настройке, а нет — по копии ветки. */
   protected async here(): Promise<string | undefined> {
-    const { config, cwd } = this.spec;
+    const { config, cwd, home } = this.spec;
     const recorded = projectAt(config.projects, cwd);
-    return recorded ?? projectAt(await withCopies(config.projects), cwd);
+    if (recorded !== undefined) return recorded;
+    const projects = await withCopies(config.projects, home);
+    if (!projects) throw new GitSilent();
+    return projectAt(projects, cwd);
   }
 
   protected notHere(has: string): string {
@@ -1292,18 +1312,25 @@ function projectAt(
   return nearest?.[1];
 }
 
+/** Лежит ли путь в каталоге; сам каталог — тоже. */
+const isIn = (dir: string, path: string) =>
+  !relative(dir, path).startsWith('..');
+
 /**
  * Рабочие копии репозитория, чей корень — этот каталог, главная первой. Каталог
  * внутри репозитория не в счёт: иначе весь дом под git стал бы одним проектом.
+ * Git не ответил в срок — `undefined`.
  */
-async function copiesOf(dir: string): Promise<readonly string[]> {
+async function copiesOf(dir: string): Promise<readonly string[] | undefined> {
   try {
     const git = Bun.spawn(
       ['git', '-C', dir, 'worktree', 'list', '--porcelain'],
       { stdin: 'ignore', stderr: 'ignore', timeout: GIT_MS },
     );
     const said = await new Response(git.stdout).text();
-    if ((await git.exited) !== 0) return [];
+    const code = await git.exited;
+    if (git.signalCode) return undefined;
+    if (code !== 0) return [];
     const key = 'worktree ';
     const dirs = said
       .split('\n')
@@ -1319,20 +1346,38 @@ async function copiesOf(dir: string): Promise<readonly string[]> {
 /**
  * Каталоги настройки и копии веток тех же репозиториев. Записанное сильнее:
  * копия в записанном каталоге остаётся за ним. Записаны разные проекты — новая
- * копия у того, чья главная; не записана и она — ничья.
+ * копия у того, чья главная; не записана и она — ничья. Ничья и тогда, когда за
+ * другим проектом записана часть репозитория: чья работа в копии, не сказать.
+ * Домашний каталог и те, в которых он лежит, не добавляются: своим стало бы всё.
+ * Git не ответил — `undefined`.
  */
 async function withCopies(
   projects: Config['projects'],
-): Promise<Config['projects']> {
-  const repos = await Promise.all(Object.keys(projects).map(copiesOf));
+  home: string,
+): Promise<Config['projects'] | undefined> {
+  const recorded = Object.entries(projects);
+  const repos: (readonly string[])[] = [];
+  for (const dirs of await Promise.all(
+    recorded.map(([dir]) => copiesOf(dir)),
+  )) {
+    if (!dirs) return undefined;
+    repos.push(dirs);
+  }
+  // Git называет настоящие пути.
+  const own = await realpath(home);
+  // Записанное, что не корень рабочей копии, — часть чьего-то репозитория.
+  const parts = recorded.filter((_, i) => repos[i]?.length === 0);
   const copies = repos.flatMap((dirs) => {
     const [main = ''] = dirs;
     const names = new Set(dirs.flatMap((dir) => projects[dir] ?? []));
     const [only] = names;
     const project = projects[main] ?? (names.size === 1 ? only : undefined);
-    if (project === undefined) return [];
+    const isShared = parts.some(
+      ([part, name]) => name !== project && dirs.some((dir) => isIn(dir, part)),
+    );
+    if (project === undefined || isShared) return [];
     return dirs
-      .filter((dir) => projectAt(projects, dir) === undefined)
+      .filter((dir) => !isIn(dir, own) && !projectAt(projects, dir))
       .map((dir) => [dir, project] as const);
   });
   return { ...projects, ...Object.fromEntries(copies) };
@@ -1679,12 +1724,18 @@ export async function run(
   if (command.word === 'trap') {
     return new TrapDesk({ ...machine, config }).run(command.trap);
   }
-  if (command.word === 'deed') {
-    return new DeedDesk({ ...machine, config }).run(command.deed);
+  try {
+    if (command.word === 'deed') {
+      return await new DeedDesk({ ...machine, config }).run(command.deed);
+    }
+    const desk = new AgentDesk({ ...machine, config });
+    if (command.word === 'work') return await desk.work(command.said);
+    if (command.word === 'projects') return await desk.projects();
+  } catch (error) {
+    if (!(error instanceof GitSilent)) throw error;
+    fail('git не ответил: повтори команду');
+    return 1;
   }
-  const desk = new AgentDesk({ ...machine, config });
-  if (command.word === 'work') return desk.work(command.said);
-  if (command.word === 'projects') return desk.projects();
   try {
     const client = new PolisClient({ config, home, now, log });
     return (await client.pass()) ? 0 : 1;
