@@ -50,8 +50,8 @@ export class ListPersonAnswersUc extends UseCaseFromDef<
   }
 
   protected async execute(input: Input, loaded: Loaded) {
-    const { at, total, found, answers } = loaded;
-    const items = found.flatMap((each) => recordOf(each, answers, at));
+    const { total, found } = loaded;
+    const items = found.flatMap((each) => recordOf(each, loaded, input));
     return ok(pageOf(items, input, total));
   }
 }
@@ -59,8 +59,8 @@ export class ListPersonAnswersUc extends UseCaseFromDef<
 /** Запись об одном человеке. Нечего показать — случай невозможный, и её нет. */
 function recordOf(
   { round, mention }: Found,
-  answers: readonly AnswerAr[],
-  at: Timestamp,
+  { answers, at }: Pick<Loaded, 'answers' | 'at'>,
+  { asCodes }: Pick<Input, 'asCodes'>,
 ) {
   const { askedId, personId, as } = mention;
   const { roundId, polisId, occasion, refs, closed } = round.details(at);
@@ -77,7 +77,8 @@ function recordOf(
       ...(self && { self: true as const }),
       author,
       ...(asked.wordsOf && { recordedBy: asked.personId }),
-      said: toldAbout(row, answer?.said, { personId, self }),
+      // Названы метки — слов из части о себе нет.
+      said: toldAbout(row, answer?.said, { personId, self: self && !asCodes }),
       finishedAt: row.asked.finished.at,
       asked: count?.asked ?? 0,
       answered: count?.answered ?? 0,

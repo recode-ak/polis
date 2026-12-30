@@ -263,16 +263,23 @@ describe('ListPersonAnswersUc', () => {
     await say('me', 'Я о себе');
     expectOk(await stand.finish(BY_MENTOR, as(MENTOR)));
     const personIds = [STUDENT, MENTOR];
-    const page = expectOk(await stand.about({ personIds, asCodes: ['first'] }));
-    expect(
-      page.items.map(({ personId, self, said }) => [
+    const wordsIn = async (asCodes?: string[]) => {
+      const res = await stand.about({ personIds, asCodes });
+      return expectOk(res).items.map(({ personId, self, said }) => [
         personId,
         self,
         said.map((each) => each.words),
-      ]),
-    ).toEqual([
+      ]);
+    };
+    const aboutStudent = [STUDENT, undefined, ['Раз', 'Два']];
+    expect(await wordsIn()).toEqual([
       [MENTOR, true, ['Я в списке', 'Я о себе']],
-      [STUDENT, undefined, ['Раз', 'Два']],
+      aboutStudent,
+    ]);
+    // Названы метки — сказанного в части о себе нет.
+    expect(await wordsIn(['first'])).toEqual([
+      [MENTOR, true, ['Я в списке']],
+      aboutStudent,
     ]);
     // Метка записи — первой части: по второй её не найти.
     expect(await listed({ personIds, asCodes: ['second'] })).toEqual(NONE);
