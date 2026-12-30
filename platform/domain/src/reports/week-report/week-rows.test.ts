@@ -15,6 +15,7 @@ const deals = [
   { projectId: 'office', polisId: 'company' },
   { projectId: 'away', polisId: 'elsewhere' },
   { projectId: 'came', polisId: 'team' },
+  { projectId: 'left', polisId: 'elsewhere', ownPolisId: 'elsewhere' },
 ];
 const places = new InsidePlaces(polises, deals);
 const ids = (polisId: string, goalId?: string, now = false) =>
@@ -40,6 +41,7 @@ describe('InsidePlaces', () => {
     expect(ids('team', 'away')).toEqual(['away', 'team']);
     expect(ids('elsewhere', 'away')).toBeUndefined();
     expect(ids('elsewhere', 'came')).toBeUndefined();
+    expect(ids('team', 'left')).toEqual(['left', 'team']);
     expect(ids('team', 'unknown')).toEqual(['unknown', 'team']);
   });
 
@@ -104,6 +106,12 @@ describe('weekRows', () => {
     ).toEqual(['мешает раньше', 'мешает', 'раньше', 'позже', 'а', 'б']);
   });
 
+  it('О158: срок и помехи равны — по имени, в каком бы порядке ни пришли', () => {
+    const weeks = ['в', 'а', 'г', 'б'].map((name) => week('company', name));
+    expect(shown(...weeks)).toEqual(['а', 'б', 'в', 'г']);
+    expect(shown(...weeks.toReversed())).toEqual(['а', 'б', 'в', 'г']);
+  });
+
   it('О158: тридцать строк, остальные числом; под строкой — и непоместившиеся', () => {
     const many = Array.from({ length: 35 }, (_, no) =>
       week('company', `цель ${String(no).padStart(2, '0')}`),
@@ -148,6 +156,13 @@ describe('briefOf', () => {
     const brief = briefOf({ text: 'слово '.repeat(50), made: 'app' });
     expect([...brief].length).toBeLessThanOrEqual(200);
     expect(brief).toEndWith('слово…');
+  });
+
+  it('О157: ровно двести — целиком, на знак длиннее — короче', () => {
+    const text = `${'а'.repeat(99)}. ${'Б'.repeat(98)}.`;
+    expect(briefOf({ text, made: 'app' })).toBe(text);
+    const longer = `${'а'.repeat(99)}. ${'Б'.repeat(99)}.`;
+    expect(briefOf({ text: longer, made: 'app' })).toBe(`${'а'.repeat(99)}.`);
   });
 
   it('О157: у перечня — первая строка', () => {

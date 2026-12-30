@@ -208,6 +208,7 @@ describe('listWeeks: чьи записи', () => {
 describe('listReports с inside', () => {
   it('О129: без него прежний ответ; порядок по дням, чужих дней и часов нет', async () => {
     stand.work('поздно', FEE, SUNDAY + DAY);
+    stand.work('накануне', FEE, Date.parse(PAST.from) - 12 * HOUR);
     stand.work('работа', FEE, SUNDAY);
     stand.report('отчёт', '2027-01-09', SUNDAY, { goalId: PAY });
     const about = { polisId: COMPANY, ...PAST, timeZone: 'Asia/Oral' };
@@ -348,6 +349,20 @@ describe('listWeeks: дни', () => {
     }
   });
 
+  it('последний день недели: ссылка на неё — у итога компании, а не её цели', async () => {
+    stand.collectedUpTo(DAWN - DAY);
+    stand.work('реклама', ADS, SUNDAY);
+    expectOk(await stand.run(DAWN));
+    const about = { ...PAST, polisId: COMPANY };
+    const { summaries } = expectOk(await stand.list(about));
+    expect(summaries.map(({ goal, week }) => [goal?.name, week?.to])).toEqual([
+      ...[
+        [undefined, PAST.to],
+        ['Реклама', undefined],
+      ],
+    ]);
+  });
+
   it('проект, бывший целью: итоги и той поры, по обоим входам одинаково', async () => {
     stand.collectedUpTo(DAWN - 2 * DAY);
     stand.report('цель', '2027-01-09', SUNDAY - DAY, { goalId: PAY });
@@ -395,6 +410,25 @@ describe('listWeeks: присланное', () => {
         standing: { due: '2027-03-01' },
       },
     ]);
+  });
+
+  it('пришли разом — по id, а не как легли', async () => {
+    const names = ['раз', 'два', 'три', 'четыре'].toSorted((a, b) =>
+      testUuid(b).localeCompare(testUuid(a)),
+    );
+    for (const name of names) stand.week(name, { goalId: PAY });
+    const { reports } = await past({ goalId: PAY });
+    expect(reports.map(({ words }) => words?.text)).toEqual(names.toReversed());
+  });
+
+  it('у проекта два дела — срок живого, а не закрытого', async () => {
+    stand.deals.push({
+      ...{ projectId: testUuid('прежнее'), name: 'Прежнее', polisId: SITE },
+      ...{ ownPolisId: SITE, closed: true, due: '2026-02-01' },
+    });
+    stand.week('сайт');
+    const { reports } = await past({ polisId: SITE });
+    expect(reports[0]?.standing).toEqual({ due: '2027-02-01' });
   });
 
   it('О134: о человеке — только у его цели, без срока; внешняя её не видит', async () => {
@@ -779,6 +813,13 @@ describe('listWeeks: помехи недели без дел', () => {
     expect(both.map((week) => week.carried?.length)).toEqual([undefined, 1, 1]);
   });
 
+  it('О150: дела пошли неделей позже — в пустой до них помеха стоит', async () => {
+    stand.gathered('Стоим', { goalId: PAY, blockers: [live] });
+    stand.work('дело', PAY, DAWN + 8 * DAY);
+    const both = await read({ goalId: PAY }, { ...NEXT, to: LATER.to });
+    expect(both.map((week) => week.carried?.length)).toEqual([1, undefined]);
+  });
+
   it('О150: последний отчёт без помех — нести нечего; пометили — нет', async () => {
     stand.gathered('Стоим', { goalId: PAY, blockers: [live] });
     await stand.mark(PAY);
@@ -821,6 +862,8 @@ describe('listWeeks: помехи недели без дел', () => {
     expect((await carried({ polisId: COMPANY }))?.toSorted()).toEqual(names);
     change(REFUND, { until: { at: DAWN + 3 * DAY } });
     expect(await carried({ polisId: COMPANY })).toEqual(['Нет ключа: Сайт']);
+    change(REFUND, { until: { at: DAWN + 6 * DAY } });
+    expect(await carried({ polisId: COMPANY })).toHaveLength(1);
     change(REFUND, { until: { at: DAWN + 9 * DAY } });
     expect(await carried({ polisId: COMPANY })).toHaveLength(2);
     expect(await carried({ polisId: COMPANY }, LATER)).toHaveLength(1);
