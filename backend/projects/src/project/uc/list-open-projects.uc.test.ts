@@ -113,6 +113,31 @@ describe('ListOpenProjectsUc', () => {
     );
   });
 
+  it('имя меняли — имена по уровням адреса, нынешнее первым; не меняли — их нет', async () => {
+    stand.seedGoals();
+    const namesOf = async (projectId: string) =>
+      expectOk(await list()).find((row) => row.projectId === projectId)?.names;
+    expect(await namesOf(GOALS.started)).toBeUndefined();
+
+    stand.givenGoal(OUTER, (goal) =>
+      goal.changeDetails({ name: 'Витрина' }, LEADER, T1),
+    );
+    const outer = ['Витрина', 'Портал'];
+    expect(await namesOf(OUTER)).toEqual([['u7-dev'], outer]);
+    expect(await namesOf(GOALS.started)).toEqual([
+      ...[['u7-dev'], outer],
+      ['Каталог'],
+    ]);
+
+    const about = { kind: 'company', since: T0, withVoice: 1, withoutVoice: 0 };
+    const leader = { personId: LEADER };
+    const named = { name: 'u8', formerNames: ['u7-dev', 'u7'] };
+    stand.polis.answer(ListPolisesUcDef, () =>
+      ok([{ polisId: POLIS, ...named, leader, ...about }]),
+    );
+    expect(await namesOf(OUTER)).toEqual([['u8', 'u7-dev', 'u7'], outer]);
+  });
+
   it('гостю не отвечает', async () => {
     expectErr(await list(new GuestCaller()), 'UNAUTHORIZED');
   });

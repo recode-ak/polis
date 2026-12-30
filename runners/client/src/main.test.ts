@@ -350,7 +350,10 @@ describe('команда агента', () => {
   it('projects — по строке на проект, свой помечен', async () => {
     expect(await polis('/w/zavod/src', 'projects')).toMatchObject({
       code: 0,
-      said: [`${ZAVOD} (этот каталог)`, 'ann/сад', 'ann/дом'],
+      said: [
+        ...[`${ZAVOD} (этот каталог)`, 'ann/сад', 'ann/дом'],
+        expect.stringContaining('нет открытого проекта «ann/старый»'),
+      ],
       err: '',
     });
 

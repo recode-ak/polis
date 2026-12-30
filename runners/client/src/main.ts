@@ -6,8 +6,15 @@
  * не берёт: только Bun и `node:*`. `process` — только здесь (ARC-09).
  * @see docs/guides/client.md
  */
-import { rename, stat } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { realpath, rename, stat } from 'node:fs/promises';
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+} from 'node:path';
 import { parseArgs } from 'node:util';
 
 /** Строк в одной части, байт. */
@@ -17,14 +24,19 @@ const IDLE_MS = 20 * 60_000;
 const TIMEOUT_MS = 60_000;
 /** Агент ждать не должен: запись дойдёт и без ответа. */
 const ASK_MS = 5000;
+/** Чтение, без которого команде нечего делать: одна потеря в сети — не отказ. */
+const READ_TRIES = 2;
 /** Правка дела: столько ждём ответа и столько же — перед повтором. */
 const DEED_MS = 10_000;
 const DEED_TRIES = 3;
 /** Подсказку не просили: каждую упавшую команду она держит не дольше. */
 const HINT_MS = 1500;
+/** Git на своей машине отвечает за миллисекунды. */
+const GIT_MS = 2000;
 /** Отказ этой части: другие файлы он не держит. */
 const SKIPPED = new Set([400, 413, 422, 500]);
 const EXIT_CONFIG = 3;
+const CONFIG_FILE = '.config/polis-client/config.json';
 
 const HELP = `polis — запись о работе для заказчика
 
@@ -149,6 +161,8 @@ export class PolisClient {
   private readonly marksPath: string;
   /** О каких именах уже сказано: раз за проход. */
   private readonly unknown = new Set<string>();
+  /** Каталоги настройки и копии веток, что есть сейчас. */
+  private projects: Config['projects'] = {};
 
   constructor(
     private readonly spec: {
@@ -165,6 +179,14 @@ export class PolisClient {
   async pass(): Promise<boolean> {
     const marks = await this.load();
     await this.checkDirs();
+    const { config, home, log } = this.spec;
+    const projects = await withCopies(config.projects, home);
+    if (!projects) {
+      // Отдать без копий — их работа стала бы чужой, а отметка ушла бы вперёд.
+      log('git не ответил — проход прерван');
+      return false;
+    }
+    this.projects = projects;
     let files = 0;
     let parts = 0;
     let done = true;
@@ -249,9 +271,10 @@ export class PolisClient {
     text: string,
   ): Promise<Reply | undefined> {
     const { url, key } = this.spec.config;
-    const projects = Object.entries(this.spec.config.projects).map(
-      ([dir, project]) => ({ dir, project }),
-    );
+    const projects = Object.entries(this.projects).map(([dir, project]) => ({
+      dir,
+      project,
+    }));
     // У pi каталог запуска и начало сессии — только в первой строке файла.
     const head =
       agent === 'pi' ? (await linesFrom(path, 0))?.split('\n')[0] : undefined;
@@ -311,8 +334,7 @@ export class PolisClient {
   /** Опечатка в пути молчала бы, а работа ушла бы как чужая. */
   private async checkDirs(): Promise<void> {
     for (const dir of Object.keys(this.spec.config.projects)) {
-      const found = await stat(dir).catch(() => undefined);
-      if (!found?.isDirectory()) {
+      if (!(await isDirectory(dir))) {
         this.spec.log(`нет каталога ${dir}: поправь настройку`);
       }
     }
@@ -344,16 +366,24 @@ export type Machine = {
   readonly stdin: () => Promise<string>;
 };
 
-type Project = { readonly projectId: string; readonly address: string };
+type Project = {
+  readonly projectId: string;
+  readonly address: string;
+  /** По уровням адреса — нынешнее имя и прежние; нет — имён не меняли. */
+  readonly names?: readonly (readonly string[])[];
+};
 
 /** Открытые проекты или почему их списка нет. */
 type Asked = { open: Project[]; why?: never } | { open?: never; why: string };
+
+/** Чей каталог, не узнать: сказать «ничей» было бы неправдой. */
+class GitSilent extends Error {}
 
 /** Команда агента: настройка, проекты и отказ. */
 class Desk {
   constructor(protected readonly spec: Machine & { readonly config: Config }) {}
 
-  protected async openProjects(): Promise<Asked> {
+  protected async openProjects(tries = READ_TRIES): Promise<Asked> {
     const { url, key } = this.spec.config;
     try {
       const response = await fetch(`${url}/projects`, {
@@ -366,17 +396,19 @@ class Desk {
       const { value } = (await response.json()) as { value?: Project[] };
       return value ? { open: value } : { why: 'polis ответил не списком' };
     } catch {
+      if (tries > 1) return this.openProjects(tries - 1);
       return { why: 'polis не ответил' };
     }
   }
 
-  /** Проект ближайшего внешнего каталога. */
-  protected here(): string | undefined {
-    const { config, cwd } = this.spec;
-    const [nearest] = Object.entries(config.projects)
-      .filter(([dir]) => cwd === dir || cwd.startsWith(`${dir}/`))
-      .sort(([a], [b]) => b.length - a.length);
-    return nearest?.[1];
+  /** Проект этого каталога: по настройке, а нет — по копии ветки. */
+  protected async here(): Promise<string | undefined> {
+    const { config, cwd, home } = this.spec;
+    const recorded = projectAt(config.projects, cwd);
+    if (recorded !== undefined) return recorded;
+    const projects = await withCopies(config.projects, home);
+    if (!projects) throw new GitSilent();
+    return projectAt(projects, cwd);
   }
 
   protected notHere(has: string): string {
@@ -401,14 +433,15 @@ class AgentDesk extends Desk {
     blocker?: string;
   }): Promise<number> {
     const { now, log } = this.spec;
-    const { open, why } = await this.openProjects();
+    const { open, why } = await this.openProjects(1);
     const known = open?.map(({ address }) => address) ?? this.configured();
     const has = `есть: ${known.join(', ') || 'ни одного'}`;
-    const wanted = said.project?.trim() ?? this.here();
+    const wanted = said.project?.trim() ?? (await this.here());
     if (wanted === undefined) return this.refuse(this.notHere(has));
     // Без ответа polis имя проверит приём: слова терять незачем.
-    const project =
-      known.find((name) => isSame(name, wanted)) ?? (open ? '' : wanted);
+    const project = open
+      ? projectNamed(open, wanted)?.address
+      : (known.find((name) => isSame(name, wanted)) ?? wanted);
     if (!project) return this.refuse(`нет проекта «${wanted}»; ${has}`);
     const mark = {
       v: 1,
@@ -429,12 +462,34 @@ class AgentDesk extends Desk {
       const names = this.configured().join(', ') || 'ни одного';
       return this.refuse(`${why}; в настройке: ${names}`);
     }
-    const here = this.here();
-    for (const { address } of open) {
-      const own = here && isSame(here, address) ? ' (этот каталог)' : '';
-      this.spec.log(`${address}${own}`);
+    const here = await this.here();
+    const own = here === undefined ? undefined : projectNamed(open, here);
+    for (const project of open) {
+      const mark = project === own ? ' (этот каталог)' : '';
+      this.spec.log(`${project.address}${mark}`);
     }
+    this.advise(open, here);
     return 0;
+  }
+
+  /** Чья работа до polis не дойдёт и где это поправить. */
+  private advise(open: readonly Project[], here: string | undefined): void {
+    const { config, home, log } = this.spec;
+    const file = join(home, CONFIG_FILE);
+    if (here === undefined) {
+      log(
+        `этот каталог ничей, его работа в polis не попадёт: запиши его за проектом в ${file}`,
+      );
+    }
+    for (const name of this.configured()) {
+      if (projectNamed(open, name)) continue;
+      const dirs = Object.entries(config.projects)
+        .filter(([, project]) => project === name)
+        .map(([dir]) => dir);
+      log(
+        `нет открытого проекта «${name}», за ним записаны ${dirs.join(', ')}: поправь имя в ${file}`,
+      );
+    }
   }
 
   private configured(): string[] {
@@ -869,9 +924,9 @@ class DeedDesk extends Desk {
     const { open, why } = await this.openProjects();
     if (!open) return why;
     const has = `есть: ${open.map((one) => one.address).join(', ') || 'ни одного'}`;
-    const wanted = named?.trim() ?? this.here();
+    const wanted = named?.trim() ?? (await this.here());
     if (wanted === undefined) return this.notHere(has);
-    const project = open.find(({ address }) => isSame(address, wanted));
+    const project = projectNamed(open, wanted);
     if (!project) return `нет проекта «${wanted}»; ${has}`;
     const { address, projectId } = project;
     const read = await this.read<OpenProject>('project', { projectId });
@@ -904,9 +959,14 @@ class DeedDesk extends Desk {
     return { ...{ address, projectId, polisId, rootId }, all, self };
   }
 
-  private async read<T>(what: string, input: object): Promise<T | string> {
+  private async read<T>(
+    what: string,
+    input: object,
+    tries = READ_TRIES,
+  ): Promise<T | string> {
     const { config } = this.spec;
     const reply = await post<T>(config, `/deeds/${what}`, input, ASK_MS);
+    if (!reply && tries > 1) return this.read(what, input, tries - 1);
     if (!reply) return 'нет связи с polis, ничего не сделано';
     const { status, value, error } = reply;
     return value ?? deedWhy(status, error);
@@ -1240,11 +1300,135 @@ function errorLines(output: string): string[] {
   return [...new Set(lines)].slice(0, 5);
 }
 
-/** Регистр и лишние пробелы имён не различают. */
-function isSame(a: string, b: string): boolean {
-  const key = (name: string) =>
-    name.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
-  return key(a) === key(b);
+/** Проект ближайшего внешнего каталога. */
+function projectAt(
+  projects: Config['projects'],
+  path: string,
+): string | undefined {
+  const [nearest] = Object.entries(projects)
+    .filter(([dir]) => path === dir || path.startsWith(`${dir}/`))
+    .sort(([a], [b]) => b.length - a.length);
+  return nearest?.[1];
+}
+
+const isDirectory = async (path: string) =>
+  (await stat(path).catch(() => undefined))?.isDirectory() ?? false;
+
+/** Лежит ли путь в каталоге; сам каталог — тоже. */
+const isIn = (dir: string, path: string) =>
+  !relative(dir, path).startsWith('..');
+
+/**
+ * Рабочие копии репозитория, чей корень — этот каталог, главная первой. Каталог
+ * внутри репозитория не в счёт: иначе весь дом под git стал бы одним проектом.
+ * Git не ответил в срок — `undefined`.
+ */
+async function copiesOf(dir: string): Promise<readonly string[] | undefined> {
+  try {
+    const git = Bun.spawn(
+      ['git', '-C', dir, 'worktree', 'list', '--porcelain'],
+      { stdin: 'ignore', stderr: 'ignore', timeout: GIT_MS },
+    );
+    const said = await new Response(git.stdout).text();
+    const code = await git.exited;
+    if (git.signalCode) return undefined;
+    if (code !== 0) return [];
+    const key = 'worktree ';
+    const dirs = said
+      .split('\n')
+      .filter((line) => line.startsWith(key))
+      .map((line) => line.slice(key.length));
+    return dirs.includes(dir) ? dirs : [];
+  } catch {
+    // Git не стоит: копий не узнать, настройка работает и без них.
+    return [];
+  }
+}
+
+/**
+ * Каталоги настройки и копии веток тех же репозиториев. Записанное сильнее:
+ * копия в записанном каталоге остаётся за ним. Записаны разные проекты — новая
+ * копия у того, чья главная; не записана и она — ничья. Ничья и тогда, когда за
+ * другим проектом записана часть репозитория: чья работа в копии, не сказать.
+ * Домашний каталог и те, в которых он лежит, не добавляются: своим стало бы всё.
+ * Git не ответил — `undefined`.
+ */
+async function withCopies(
+  projects: Config['projects'],
+  home: string,
+): Promise<Config['projects'] | undefined> {
+  const recorded = Object.entries(projects);
+  const repos: (readonly string[])[] = [];
+  for (const dirs of await Promise.all(
+    recorded.map(([dir]) => copiesOf(dir)),
+  )) {
+    if (!dirs) return undefined;
+    repos.push(dirs);
+  }
+  // Git называет настоящие пути.
+  const own = await realpath(home);
+  // Записанное, что не корень рабочей копии, — часть чьего-то репозитория.
+  // Удалённая копия корнем тоже не названа, но частью не была.
+  const isThere = await Promise.all(recorded.map(([dir]) => isDirectory(dir)));
+  const parts = recorded.filter((_, i) => isThere[i] && !repos[i]?.length);
+  const copies = repos.flatMap((dirs) => {
+    const [main = ''] = dirs;
+    const names = new Set(dirs.flatMap((dir) => projects[dir] ?? []));
+    const [only] = names;
+    const project = projects[main] ?? (names.size === 1 ? only : undefined);
+    const isShared = parts.some(
+      ([part, name]) => name !== project && dirs.some((dir) => isIn(dir, part)),
+    );
+    if (project === undefined || isShared) return [];
+    return dirs
+      .filter((dir) => !isIn(dir, own) && !projectAt(projects, dir))
+      .map((dir) => [dir, project] as const);
+  });
+  return { ...projects, ...Object.fromEntries(copies) };
+}
+
+/** Знаки, которые рисуются пустым местом, и те, что не рисуются вовсе. */
+const BLANK = /[\u115f\u1160\u2800\u3164\uffa0]/gu;
+const INVISIBLE = /\p{Default_Ignorable_Code_Point}/gu;
+
+/** Регистр, лишние пробелы и невидимые знаки имён не различают. */
+const keyOf = (name: string) =>
+  name
+    .replace(BLANK, ' ')
+    .replace(INVISIBLE, '')
+    .normalize('NFKC')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+const isSame = (a: string, b: string) => keyOf(a) === keyOf(b);
+
+/** Складывается ли адрес из этих имён, по одному с уровня; «/» бывает и в имени. */
+function isMadeOf(
+  path: string,
+  [names, ...inner]: readonly (readonly string[])[],
+): boolean {
+  if (!names) return path === '';
+  return names.some((name) => {
+    const start = `/${keyOf(name)}`;
+    return path.startsWith(start) && isMadeOf(path.slice(start.length), inner);
+  });
+}
+
+/**
+ * Проект с этим именем, как его узнаёт и приём: нынешнее сильнее прежнего;
+ * подошли по прежним двое — никакой.
+ */
+function projectNamed(
+  open: readonly Project[],
+  name: string,
+): Project | undefined {
+  const now = open.find(({ address }) => isSame(address, name));
+  if (now) return now;
+  const path = `/${keyOf(name)}`;
+  const [former, ...others] = open.filter(
+    ({ names }) => names && isMadeOf(path, names),
+  );
+  return others.length > 0 ? undefined : former;
 }
 
 /**
@@ -1534,9 +1718,7 @@ export async function run(
     log(command.text);
     return 0;
   }
-  const config = await readConfig(
-    join(home, '.config/polis-client/config.json'),
-  );
+  const config = await readConfig(join(home, CONFIG_FILE));
   if (typeof config === 'string') {
     // Хук молчит при любой беде: иначе агент видел бы её после каждой ошибки.
     if (command.word === 'trap' && command.trap.word === 'hint') return 0;
@@ -1546,12 +1728,18 @@ export async function run(
   if (command.word === 'trap') {
     return new TrapDesk({ ...machine, config }).run(command.trap);
   }
-  if (command.word === 'deed') {
-    return new DeedDesk({ ...machine, config }).run(command.deed);
+  try {
+    if (command.word === 'deed') {
+      return await new DeedDesk({ ...machine, config }).run(command.deed);
+    }
+    const desk = new AgentDesk({ ...machine, config });
+    if (command.word === 'work') return await desk.work(command.said);
+    if (command.word === 'projects') return await desk.projects();
+  } catch (error) {
+    if (!(error instanceof GitSilent)) throw error;
+    fail('git не ответил: повтори команду');
+    return 1;
   }
-  const desk = new AgentDesk({ ...machine, config });
-  if (command.word === 'work') return desk.work(command.said);
-  if (command.word === 'projects') return desk.projects();
   try {
     const client = new PolisClient({ config, home, now, log });
     return (await client.pass()) ? 0 : 1;

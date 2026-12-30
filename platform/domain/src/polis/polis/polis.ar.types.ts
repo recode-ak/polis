@@ -174,6 +174,8 @@ type PolisHeading = {
 
 /** Полис в списке. */
 export type PolisSummary = PolisHeading & {
+  /** Нет — имени не меняли. */
+  readonly formerNames?: string[];
   readonly enrollmentOpen?: boolean;
   readonly since: Timestamp;
   readonly leaderId: string;
