@@ -22,9 +22,12 @@ const DEED_MS = 10_000;
 const DEED_TRIES = 3;
 /** Подсказку не просили: каждую упавшую команду она держит не дольше. */
 const HINT_MS = 1500;
+/** Git на своей машине отвечает за миллисекунды; завис — работаем без него. */
+const GIT_MS = 2000;
 /** Отказ этой части: другие файлы он не держит. */
 const SKIPPED = new Set([400, 413, 422, 500]);
 const EXIT_CONFIG = 3;
+const CONFIG_FILE = '.config/polis-client/config.json';
 
 const HELP = `polis — запись о работе для заказчика
 
@@ -149,6 +152,8 @@ export class PolisClient {
   private readonly marksPath: string;
   /** О каких именах уже сказано: раз за проход. */
   private readonly unknown = new Set<string>();
+  /** Каталоги настройки и копии веток, что есть сейчас. */
+  private projects: Config['projects'] = {};
 
   constructor(
     private readonly spec: {
@@ -165,6 +170,7 @@ export class PolisClient {
   async pass(): Promise<boolean> {
     const marks = await this.load();
     await this.checkDirs();
+    this.projects = await withCopies(this.spec.config.projects);
     let files = 0;
     let parts = 0;
     let done = true;
@@ -249,9 +255,10 @@ export class PolisClient {
     text: string,
   ): Promise<Reply | undefined> {
     const { url, key } = this.spec.config;
-    const projects = Object.entries(this.spec.config.projects).map(
-      ([dir, project]) => ({ dir, project }),
-    );
+    const projects = Object.entries(this.projects).map(([dir, project]) => ({
+      dir,
+      project,
+    }));
     // У pi каталог запуска и начало сессии — только в первой строке файла.
     const head =
       agent === 'pi' ? (await linesFrom(path, 0))?.split('\n')[0] : undefined;
@@ -375,13 +382,11 @@ class Desk {
     }
   }
 
-  /** Проект ближайшего внешнего каталога. */
-  protected here(): string | undefined {
+  /** Проект этого каталога: по настройке, а нет — по копии ветки. */
+  protected async here(): Promise<string | undefined> {
     const { config, cwd } = this.spec;
-    const [nearest] = Object.entries(config.projects)
-      .filter(([dir]) => cwd === dir || cwd.startsWith(`${dir}/`))
-      .sort(([a], [b]) => b.length - a.length);
-    return nearest?.[1];
+    const recorded = projectAt(config.projects, cwd);
+    return recorded ?? projectAt(await withCopies(config.projects), cwd);
   }
 
   protected notHere(has: string): string {
@@ -409,7 +414,7 @@ class AgentDesk extends Desk {
     const { open, why } = await this.openProjects();
     const known = open?.map(({ address }) => address) ?? this.configured();
     const has = `есть: ${known.join(', ') || 'ни одного'}`;
-    const wanted = said.project?.trim() ?? this.here();
+    const wanted = said.project?.trim() ?? (await this.here());
     if (wanted === undefined) return this.refuse(this.notHere(has));
     // Без ответа polis имя проверит приём: слова терять незачем.
     const project = open
@@ -435,13 +440,34 @@ class AgentDesk extends Desk {
       const names = this.configured().join(', ') || 'ни одного';
       return this.refuse(`${why}; в настройке: ${names}`);
     }
-    const here = this.here();
+    const here = await this.here();
     const own = here === undefined ? undefined : projectNamed(open, here);
     for (const project of open) {
       const mark = project === own ? ' (этот каталог)' : '';
       this.spec.log(`${project.address}${mark}`);
     }
+    this.advise(open, here);
     return 0;
+  }
+
+  /** Чья работа до polis не дойдёт и где это поправить. */
+  private advise(open: readonly Project[], here: string | undefined): void {
+    const { config, home, log } = this.spec;
+    const file = join(home, CONFIG_FILE);
+    if (here === undefined) {
+      log(
+        `этот каталог ничей, его работа в polis не попадёт: запиши его за проектом в ${file}`,
+      );
+    }
+    for (const name of this.configured()) {
+      if (projectNamed(open, name)) continue;
+      const dirs = Object.entries(config.projects)
+        .filter(([, project]) => project === name)
+        .map(([dir]) => dir);
+      log(
+        `нет открытого проекта «${name}», за ним записаны ${dirs.join(', ')}: поправь имя в ${file}`,
+      );
+    }
   }
 
   private configured(): string[] {
@@ -876,7 +902,7 @@ class DeedDesk extends Desk {
     const { open, why } = await this.openProjects();
     if (!open) return why;
     const has = `есть: ${open.map((one) => one.address).join(', ') || 'ни одного'}`;
-    const wanted = named?.trim() ?? this.here();
+    const wanted = named?.trim() ?? (await this.here());
     if (wanted === undefined) return this.notHere(has);
     const project = projectNamed(open, wanted);
     if (!project) return `нет проекта «${wanted}»; ${has}`;
@@ -1247,6 +1273,63 @@ function errorLines(output: string): string[] {
   return [...new Set(lines)].slice(0, 5);
 }
 
+/** Проект ближайшего внешнего каталога. */
+function projectAt(
+  projects: Config['projects'],
+  path: string,
+): string | undefined {
+  const [nearest] = Object.entries(projects)
+    .filter(([dir]) => path === dir || path.startsWith(`${dir}/`))
+    .sort(([a], [b]) => b.length - a.length);
+  return nearest?.[1];
+}
+
+/**
+ * Рабочие копии репозитория, чей корень — этот каталог, главная первой. Каталог
+ * внутри репозитория не в счёт: иначе весь дом под git стал бы одним проектом.
+ */
+async function copiesOf(dir: string): Promise<readonly string[]> {
+  try {
+    const git = Bun.spawn(
+      ['git', '-C', dir, 'worktree', 'list', '--porcelain'],
+      { stdin: 'ignore', stderr: 'ignore', timeout: GIT_MS },
+    );
+    const said = await new Response(git.stdout).text();
+    if ((await git.exited) !== 0) return [];
+    const key = 'worktree ';
+    const dirs = said
+      .split('\n')
+      .filter((line) => line.startsWith(key))
+      .map((line) => line.slice(key.length));
+    return dirs.includes(dir) ? dirs : [];
+  } catch {
+    // Git не стоит: копий не узнать, настройка работает и без них.
+    return [];
+  }
+}
+
+/**
+ * Каталоги настройки и копии веток тех же репозиториев. Записанное сильнее:
+ * копия в записанном каталоге остаётся за ним. Записаны разные проекты — новая
+ * копия у того, чья главная; не записана и она — ничья.
+ */
+async function withCopies(
+  projects: Config['projects'],
+): Promise<Config['projects']> {
+  const repos = await Promise.all(Object.keys(projects).map(copiesOf));
+  const copies = repos.flatMap((dirs) => {
+    const [main = ''] = dirs;
+    const names = new Set(dirs.flatMap((dir) => projects[dir] ?? []));
+    const [only] = names;
+    const project = projects[main] ?? (names.size === 1 ? only : undefined);
+    if (project === undefined) return [];
+    return dirs
+      .filter((dir) => projectAt(projects, dir) === undefined)
+      .map((dir) => [dir, project] as const);
+  });
+  return { ...projects, ...Object.fromEntries(copies) };
+}
+
 /** Знаки, которые рисуются пустым местом, и те, что не рисуются вовсе. */
 const BLANK = /[\u115f\u1160\u2800\u3164\uffa0]/gu;
 const INVISIBLE = /\p{Default_Ignorable_Code_Point}/gu;
@@ -1578,9 +1661,7 @@ export async function run(
     log(command.text);
     return 0;
   }
-  const config = await readConfig(
-    join(home, '.config/polis-client/config.json'),
-  );
+  const config = await readConfig(join(home, CONFIG_FILE));
   if (typeof config === 'string') {
     // Хук молчит при любой беде: иначе агент видел бы её после каждой ошибки.
     if (command.word === 'trap' && command.trap.word === 'hint') return 0;

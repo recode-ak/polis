@@ -1,0 +1,173 @@
+import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import { mkdirSync, realpathSync } from 'node:fs';
+import { useTempDir } from 'dmg-core/testing';
+import { PolisClient, run } from './main';
+
+// Чей каталог: записанный в настройке, копия ветки или ничей. Git настоящий,
+// вместо polis — заглушка.
+
+const home = useTempDir('client-copies-');
+const at = (name: string) => `${realpathSync(home().path)}/${name}`;
+const config = () => at('.config/polis-client/config.json');
+
+let sent: { projects: { dir: string; project: string }[] }[];
+let server: Bun.Server<undefined>;
+beforeEach(() => {
+  sent = [];
+  const open = ['ann/дом', 'ann/сад'].map((address) => ({ address }));
+  server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: async (request) => {
+      if (request.method === 'GET') {
+        return Response.json({ ok: true, value: open });
+      }
+      const packed = new Uint8Array(await request.arrayBuffer());
+      sent.push(JSON.parse(new TextDecoder().decode(Bun.gunzipSync(packed))));
+      return Response.json({ ok: true, value: { kept: 7, next: 7 } });
+    },
+  });
+});
+afterEach(() => server.stop(true));
+
+function git(dir: string, ...args: string[]): void {
+  const who = ['-c', 'user.name=ann', '-c', 'user.email=ann@h.test'];
+  const done = Bun.spawnSync(['git', '-C', dir, ...who, ...args]);
+  if (!done.success) throw new Error(done.stderr.toString());
+}
+/** Репозиторий и его копии веток. */
+function repo(name: string, ...copies: string[]): void {
+  mkdirSync(at(name), { recursive: true });
+  git(at(name), 'init', '-q');
+  git(at(name), 'commit', '-q', '--allow-empty', '-m', 'раз');
+  for (const copy of copies) {
+    git(at(name), 'worktree', 'add', '-q', '--detach', at(copy));
+  }
+}
+
+type Projects = Record<string, string>;
+const placed = (projects: Projects): Projects =>
+  Object.fromEntries(
+    Object.entries(projects).map(([name, project]) => [at(name), project]),
+  );
+
+/** Какие каталоги проход отдал приёму. */
+async function given(projects: Projects) {
+  sent = [];
+  // Каждому проходу — свой файл: отданный раньше он пропустит.
+  await Bun.write(
+    at(`.claude/projects/-p/${crypto.randomUUID()}.jsonl`),
+    'раз\n',
+  );
+  const said: string[] = [];
+  await new PolisClient({
+    config: { url: server.url.origin, key: 'k', projects: placed(projects) },
+    home: home().path,
+    now: () => 0,
+    log: (line) => said.push(line),
+  }).pass();
+  expect(said).toEqual(['отдано: файлов 1, частей 1']);
+  const pairs = sent[0]?.projects.map(({ dir, project }) => [dir, project]);
+  return Object.fromEntries(pairs ?? []);
+}
+
+/** Команда из каталога: код и всё напечатанное. */
+async function polis(cwd: string, projects: Projects, ...args: string[]) {
+  const url = server.url.origin;
+  const said = { url, key: 'k', projects: placed(projects) };
+  await Bun.write(config(), JSON.stringify(said));
+  const out: string[] = [];
+  const code = await run(args, {
+    ...{ home: realpathSync(home().path), cwd: at(cwd), now: () => 0 },
+    log: (line) => out.push(line),
+    fail: (line) => out.push(line),
+    stdin: async () => '',
+  });
+  return { code, out };
+}
+
+describe('копия ветки', () => {
+  it('вне записанных каталогов — у проекта своего репозитория', async () => {
+    repo('dom', 'trees/dom/a', 'trees/dom/b');
+
+    const all = { dom: 'ann/дом', 'trees/dom/a': 'ann/дом' };
+    expect(await given({ dom: 'ann/дом' })).toEqual(
+      placed({ ...all, 'trees/dom/b': 'ann/дом' }),
+    );
+    const cwd = 'trees/dom/b/src';
+    const work = await polis(cwd, { dom: 'ann/дом' }, 'work', 'Готово');
+    expect(work.out.at(-1)).toBe('записано: ann/дом');
+    const list = await polis(cwd, { dom: 'ann/дом' }, 'projects');
+    expect(list.out).toEqual(['ann/дом (этот каталог)', 'ann/сад']);
+  });
+
+  it('записана сама копия, а не главная — остальные того же проекта', async () => {
+    repo('dom', 'a', 'b');
+
+    expect(await given({ a: 'ann/дом' })).toEqual(
+      placed({ a: 'ann/дом', b: 'ann/дом', dom: 'ann/дом' }),
+    );
+  });
+
+  it('записанное сильнее: сама копия и каталог, в котором она лежит', async () => {
+    repo('dom', 'a', 'sad/b');
+    const projects = { sad: 'ann/сад', a: 'ann/сад', dom: 'ann/дом' };
+
+    expect(await given(projects)).toEqual(placed(projects));
+  });
+
+  it('записаны разные проекты — по главной; она не записана — ничья', async () => {
+    repo('dom', 'a', 'b', 'c');
+    const copies = { a: 'ann/сад', b: 'ann/дом' };
+
+    expect(await given(copies)).toEqual(placed(copies));
+    const all = { ...copies, dom: 'ann/дом' };
+    expect(await given(all)).toEqual(placed({ ...all, c: 'ann/дом' }));
+  });
+
+  it('записана часть репозитория — остальное чужое', async () => {
+    repo('.', 'a');
+    mkdirSync(at('server'));
+    mkdirSync(at('dom'));
+
+    expect(await given({ dom: 'ann/дом' })).toEqual(placed({ dom: 'ann/дом' }));
+    const { code } = await polis('server', { dom: 'ann/дом' }, 'work', 'Да');
+    expect(code).toBe(1);
+  });
+
+  it('git нет — по настройке', async () => {
+    repo('dom', 'a');
+    const spy = spyOn(Bun, 'spawn').mockImplementation(() => {
+      throw new Error('ENOENT');
+    });
+
+    const projects = await given({ dom: 'ann/дом' });
+    spy.mockRestore();
+
+    expect(projects).toEqual(placed({ dom: 'ann/дом' }));
+  });
+});
+
+describe('polis projects говорит, что поправить', () => {
+  it('каталог ничей', async () => {
+    const { code, out } = await polis('server', { dom: 'ann/дом' }, 'projects');
+
+    expect(code).toBe(0);
+    expect(out).toEqual([
+      ...['ann/дом', 'ann/сад'],
+      `этот каталог ничей, его работа в polis не попадёт: запиши его за проектом в ${config()}`,
+    ]);
+  });
+
+  it('имени нет среди открытых: каждое раз, со всеми каталогами', async () => {
+    const projects = { a: 'ann/баня', b: 'ann/баня', dom: 'ann/дом' };
+
+    const { code, out } = await polis('a', projects, 'projects');
+
+    expect(code).toBe(0);
+    expect(out).toEqual([
+      ...['ann/дом', 'ann/сад'],
+      `нет открытого проекта «ann/баня», за ним записаны ${at('a')}, ${at('b')}: поправь имя в ${config()}`,
+    ]);
+  });
+});
