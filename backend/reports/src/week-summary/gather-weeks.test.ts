@@ -303,6 +303,18 @@ describe('когда собирать неделю', () => {
     expect(await run(GATHER + HOUR)).toEqual({ processed: 0, failed: 0 });
   });
 
+  it('начатая ждёт модель — следующий прогон расписания не переписывает', async () => {
+    twoDays(PAY);
+    await days();
+    stand.answerWeek = async () => err('нет ответа');
+    await run(GATHER);
+    const begun = stand.companyWeekRepo.restoredOrThrow(COMPANY).snapshot();
+    await run(GATHER + HOUR);
+    expect(stand.companyWeekRepo.restoredOrThrow(COMPANY).snapshot()).toEqual(
+      begun,
+    );
+  });
+
   it('О144: день и неделя в один час — одним прогоном, день первым', async () => {
     stand.setWeek(1, 5, DAWN + HOUR);
     twoDays(PAY);
@@ -581,6 +593,12 @@ describe('неделя и сбои', () => {
     expect(causeOf('слова')).toBe('не ошибка');
   });
 
+  it('в журнал — причина строкой; вложенная ошибка со словами — нет', () => {
+    const because = (cause: unknown) => causeOf(new Error('нет', { cause }));
+    expect(because('timeout')).toMatch(/^Error timeout at /);
+    expect(because(new Error('слова человека'))).toMatch(/^Error at /);
+  });
+
   it('отчёт не записался — неделя ждёт', async () => {
     twoDays(PAY);
     await days();
@@ -588,6 +606,27 @@ describe('неделя и сбои', () => {
     stand.weekRepo.failOn(id);
     expect((await run(GATHER)).failed).toBe(1);
     expect(stand.weeksUpTo()).toBe('2027-01-10');
+  });
+
+  it('неделя не закрылась — сбой в отчёте прогона, закроет следующий, не спрашивая', async () => {
+    twoDays(PAY);
+    await days();
+    const { answerWeek } = stand;
+    stand.answerWeek = async () => err('нет ответа');
+    await run(GATHER);
+    stand.answerWeek = answerWeek;
+    stand.askedWeeks.length = 0;
+    const { save } = stand.companyWeekRepo;
+    stand.companyWeekRepo.save = async () => {
+      throw new Error('нет места');
+    };
+    expect((await run(GATHER + HOUR)).failed).toBe(1);
+    expect(stand.weeksUpTo()).toBe('2027-01-10');
+    expect(asked()).toEqual(['Оплата', 'Сайт']);
+    stand.companyWeekRepo.save = save;
+    expect((await run(GATHER + 2 * HOUR)).failed).toBe(0);
+    expect(stand.weeksUpTo()).toBe(SUNDAY);
+    expect(asked()).toHaveLength(2);
   });
 
   it('последний день не собран — неделя ждёт его', async () => {
@@ -645,7 +684,9 @@ describe('неделя и сбои', () => {
     expect((await run(GATHER)).failed).toBeGreaterThan(0);
     expect(near()).toEqual([END, before + 2, 1]);
     expect(stand.upTo()).toBe(END);
-    expect(logged()).toContain('TypeError');
+    expect(logged()).toContain(
+      `Весть компании ${COMPANY} без недели: TypeError`,
+    );
     expect(logged()).not.toContain(SAID);
     stand.companyWeekRepo.findById = findById;
     await run(GATHER + HOUR);
@@ -665,6 +706,7 @@ describe('неделя и сбои', () => {
     expect((await run(GATHER)).failed).toBe(1);
     expect(near()).toEqual([END, before + 1, 1]);
     expect([stand.upTo(), stand.weeksUpTo()]).toEqual([END, '2027-01-10']);
+    expect(logged()).toContain(`Неделя компании ${COMPANY} не идёт: TypeError`);
     expect(logged()).not.toContain(SAID);
     stand.sentRepo.findByPolises = findByPolises;
     await run(GATHER + HOUR);

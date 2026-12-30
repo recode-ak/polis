@@ -56,6 +56,7 @@ describe.each([
     const repo: WeekSummaryRepo = make();
     const week = create(GOAL);
     await repo.save(week);
+    await repo.save(create(FAR));
     const [read, ...more] = await repo.findByIds([week.uuid, testUuid('нет')]);
     expect(read?.snapshot()).toEqual(week.snapshot());
     expect(more).toEqual([]);
@@ -113,6 +114,7 @@ it.each([
     for (const week of [
       ...[create(GOAL, older), create(GOAL, last), create(GOAL, next)],
       ...[create(undefined, older), create(FAR, older, OTHER)],
+      ...[create(undefined, older, OTHER), create(undefined, last, OTHER)],
     ]) {
       await repo.save(week);
     }
@@ -121,7 +123,10 @@ it.each([
         .map(({ place, to }) => [place.goalId ?? place.polisId, to].join(' '))
         .toSorted();
     expect(await latest([POLIS, OTHER], [GOAL, FAR], next)).toEqual(
-      [`${GOAL} ${last}`, `${POLIS} ${older}`, `${FAR} ${older}`].toSorted(),
+      [
+        ...[`${GOAL} ${last}`, `${FAR} ${older}`],
+        ...[`${POLIS} ${older}`, `${OTHER} ${last}`],
+      ].toSorted(),
     );
     expect(await latest([POLIS], [], next)).toEqual([`${POLIS} ${older}`]);
     expect(await latest([POLIS], [GOAL], older)).toEqual([]);

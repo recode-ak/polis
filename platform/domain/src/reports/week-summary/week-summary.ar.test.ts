@@ -102,4 +102,17 @@ describe('WeekSummaryAr', () => {
     expect(missed(created(), pay)).toEqual(['поздняя']);
     expect(missed(created({}, site), site)).toEqual(['поздняя', 'своя']);
   });
+
+  it('у проекта не вошло и записанное в полисе внутри него', () => {
+    const [stream, late] = [testUuid('stream'), testUuid('late')];
+    const inner: Place = {
+      ...{ polisId: stream, parentId: SITE, kind: 'project', name: 'Поток' },
+    };
+    const record: DayRecord = {
+      ...{ kind: 'work', id: late, polisId: stream, at: START, text: 'Чек' },
+    };
+    const tree = new PlaceTree([site, inner]);
+    const missed = created({}, site).missed([record], [], tree, site);
+    expect(missed.map(({ id }) => id)).toEqual([late]);
+  });
 });

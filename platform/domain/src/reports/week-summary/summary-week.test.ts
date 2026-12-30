@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { err, ok } from 'dmg-core';
+import { SummaryWeek } from './summary-week';
 import {
   CO,
   DEP,
@@ -8,7 +9,7 @@ import {
   gather,
   goal,
   PAY,
-  type PLACES,
+  PLACES,
   polis,
   REFUND,
   retell,
@@ -114,6 +115,12 @@ describe('SummaryWeek — что за отчёт у места', () => {
       ...{ days: twoDays(PAY), markedLater: ['pay'] },
     });
     expect([raw.length, reports.size]).toEqual([1, 0]);
+  });
+
+  it('меток ещё не назвали — отчёт наш', () => {
+    const days = [dayOf(PAY, 1, 'Чек.')];
+    const week = new SummaryWeek({ places: PLACES, days, until: '2027-01-17' });
+    expect(week.draft(PAY)).toMatchObject({ report: { text: 'Чек.' } });
   });
 
   it('О141: дни цели, что стала проектом, и дни, пока она была целью, — один отчёт', () => {
@@ -323,6 +330,17 @@ describe('SummaryWeek — модель и перечень', () => {
     const days = [dayOf(PAY, 6, 'Не вышло.'), dayOf(PAY, 7, 'Вышло.')];
     const { reports } = gather({ days, ask: silent });
     expect(reports.get('pay')?.text).toBe('Вышло.\n16 января: Не вышло.');
+  });
+
+  it('строка впритык — целиком, на знак длиннее — с многоточием', () => {
+    const lineOf = (length: number) => {
+      const text = `${'б'.repeat(length - 1)}.`;
+      const days = [dayOf(PAY, 6, 'Начали.'), dayOf(PAY, 7, text)];
+      const { reports } = gather({ days, isRetold: false });
+      return reports.get('pay')?.text.split('\n')[0];
+    };
+    expect(lineOf(200)).toBe(`${'б'.repeat(199)}.`);
+    expect(lineOf(201)).toEndWith('…');
   });
 
   it('перечень — целыми предложениями, пока влезают', () => {
