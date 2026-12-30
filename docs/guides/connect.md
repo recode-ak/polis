@@ -33,11 +33,11 @@ open-polis хранит компании, которые живут по при�
 | | `getWork` | `{ workId }` | запись целиком: подробности и время |
 | «Отчётность», `open-polis/reports` | `listReports` | `{ goalId }` или `{ polisId }`; `from, to, timeZone, inside?` | [что сделано за дни](./connect-reports.md#прочесть): отчёты, поручения, закрытые выполненными, и работа с агентом одним списком — `entries`; с `inside: true` — со всем, что внутри |
 | | `listPersonReports` | `{ personId, from, to, timeZone }` | [то же об одном человеке](./connect-reports.md#прочесть-по-человеку), во всех полисах |
-| «Анкеты», `open-polis/questionnaires` | `getRound`, `listRounds`, `listPersonAnswers` | `{ roundId }`; отбор и страница | [спросить людей и собрать ответы](./connect-questionnaires.md): круг целиком, круги без слов, что сказали о людях. Там же — открыть круг, вести человека по листу, править и стирать |
 | | `listDaySummaries` | `{ polisId }` или `{ goalId }`; `from, to` | [итоги дней](./connect-day-summary.md): что сделано одним текстом, кем, что мешает, срок |
 | | `listWeeks` | `{ polisId }` или `{ goalId, personId? }`; `from, to, entries?` | [недели](./connect-week.md): отчёт, дни и записи вместе со всем, что внутри |
 | | `listSummaryEntries` | `{ summaryId }` | из каких записей итог и какие в него не вошли |
 | | `getSummaryTime`, `getWeekTime`, `getReportingMark` | `{ polisId }`; у метки и `{ goalId }` | в котором часу итог; какие дни в неделе; собирает ли итог polis сам |
+| «Анкеты», `open-polis/questionnaires` | `getRound`, `listRounds`, `listPersonAnswers` | `{ roundId }`; отбор и страница | [спросить людей и собрать ответы](./connect-questionnaires.md): круг целиком, круги без слов, что сказали о людях. Там же — открыть круг, вести человека по листу, править и стирать |
 | «История», `open-polis/history` | `getHistory` | `{ objectId, personId?, since? }` | записи компании, проекта или задачи по порядку: что, когда, о ком, кто записал, что было раньше и какими словами |
 | «Приложения», `open-polis/apps` | `listApps` | `{}` | `apps`: какие приложения знает polis — `name` для кода, `label` для людей |
 
