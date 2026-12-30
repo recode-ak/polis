@@ -182,3 +182,187 @@ describe('courseOf', () => {
     expect(done).toMatchObject({ state: 'finished', finishedAt: T2, left: 3 });
   });
 });
+
+/** Выбор открывает обязательный вопрос словами. */
+const BRANCHED: Questions = {
+  sheet: {
+    code: 'mentor',
+    parts: [
+      {
+        ...{ code: 'week', about: 'occasion' },
+        questions: [
+          {
+            ...{ code: 'late', text: 'Опоздания?', kind: 'choice' },
+            ...{ required: true, min: 2, max: 2 },
+            options: [
+              { code: 'yes', label: 'Да' },
+              { code: 'no', label: 'Нет' },
+              { code: 'some', label: 'Бывало' },
+            ],
+          },
+          {
+            ...{ code: 'why', text: 'Почему?', kind: 'words' },
+            ...{ required: true },
+            showIf: [{ question: 'late', options: ['yes'] }],
+          },
+        ],
+      },
+    ],
+  } as Questions['sheet'],
+};
+const late: Place = { part: 'week', question: 'late' };
+const why: Place = { part: 'week', question: 'why' };
+
+describe('AnswerAr.revise', () => {
+  const revise = (answer: AnswerAr, place: Place, said: Said | null, at = T2) =>
+    answer.revise(MENTOR_ASKS, { place, said }, at);
+
+  it('черновик — не редакция: до «Готово» прежнего и дня правки нет', () => {
+    const answer = blank();
+    expectOk(say(answer, inWeek, { words: 'Раз' }));
+    expectOk(say(answer, inWeek, { words: 'Два' }));
+    expect(answer.previous).toEqual([]);
+    expect(answer.revisedAt).toBeUndefined();
+  });
+
+  it('прежнее — с днём правки, по порядку; то же самое — ничего', () => {
+    const answer = blank();
+    expectOk(say(answer, inWeek, { words: 'Раз' }));
+    const first = revise(answer, inWeek, { words: 'Два' });
+    expect(expectOk(first)).toEqual({ changed: true });
+    expect(answer.said).toEqual([{ ...inWeek, said: { words: 'Два' } }]);
+    expect(answer.lastSavedAt).toBe(T2);
+    const { version } = answer;
+    const again = revise(answer, inWeek, { words: 'Два' }, T2 + 1);
+    expect(expectOk(again)).toEqual({ changed: false });
+    expect(answer.version).toBe(version);
+    expect(answer.revisedAt).toBe(T2);
+
+    expectOk(revise(answer, inWeek, null, T2 + 2));
+    expect(answer.said).toEqual([]);
+    expect(answer.previous).toEqual([
+      { ...inWeek, said: { words: 'Раз' }, until: T2 },
+      { ...inWeek, said: { words: 'Два' }, until: T2 + 2 },
+    ]);
+    expect(answer.revisedAt).toBe(T2 + 2);
+  });
+
+  it('не сказал или пропустил — прежнего нет, а день правки есть', () => {
+    const answer = blank();
+    expectOk(say(answer, inWeek, { skipped: true }));
+    expectOk(revise(answer, inWeek, { words: 'Раз' }));
+    expectOk(revise(answer, about(STUDENT, 'steps'), always));
+    expect(answer.previous).toEqual([]);
+    expect(answer.revisedAt).toBe(T2);
+    // О ком сказано — и нынешним, и прежним.
+    expectOk(revise(answer, about(STUDENT, 'steps'), null));
+    expect(answer.everTold.said).toEqual([
+      { ...inWeek, said: { words: 'Раз' } },
+      { ...about(STUDENT, 'steps'), said: always, until: T2 },
+    ] as never);
+  });
+
+  it('ветка погасла — её слова среди прежних; открыла обязательный — не держит', () => {
+    const answer = blank();
+    const both: Said = { options: ['yes', 'some'] };
+    const put = (place: Place, said: Said | null) =>
+      answer.revise(BRANCHED, { place, said }, T2);
+    expectOk(answer.say(BRANCHED, { place: late, said: both }, T1));
+    const because: Said = { words: 'Пробки' };
+    expectOk(answer.say(BRANCHED, { place: why, said: because }, T1));
+    expectOk(put(late, { options: ['no', 'some'] }));
+    expect(answer.said).toHaveLength(1);
+    expect(answer.previous).toEqual([
+      { ...late, said: both, until: T2 },
+      { ...why, said: because, until: T2 },
+    ]);
+    expectOk(put(late, both));
+    expect(answer.said).toEqual([{ ...late, said: both }]);
+    expect(expectOk(put(why, null))).toEqual({ changed: false });
+  });
+
+  it('обязательный не снимают и не пропускают; недобрать можно', () => {
+    const answer = blank();
+    const both: Said = { options: ['yes', 'some'] };
+    expectOk(answer.say(BRANCHED, { place: late, said: both }, T1));
+    const put = (said: Said | null) =>
+      answer.revise(BRANCHED, { place: late, said }, T2);
+    for (const said of [null, { options: [] }, { skipped: true as const }]) {
+      expectErr(put(said), 'ANSWER_REQUIRED');
+    }
+    expect(answer.said).toEqual([{ ...late, said: both }]);
+    expectOk(put({ options: ['yes'] }));
+    // Черновик снимают свободно.
+    expectOk(answer.say(BRANCHED, { place: late, said: null }, T2));
+  });
+
+  it('не к месту — тем же отказом, что у черновика', () => {
+    const answer = blank();
+    const lost = revise(answer, about(ROUND, 'steps'), always);
+    expectErr(lost, 'ANSWER_OFF_PATH');
+    expectErr(revise(answer, inWeek, always), 'ANSWER_DOES_NOT_FIT');
+  });
+
+  it('предел — на ответ со всеми редакциями', () => {
+    const answer = blank();
+    const long = (letter: string) => ({ words: letter.repeat(4000) });
+    const letters = [...'абвгдежзиклм'];
+    expectOk(say(answer, inWeek, long('я')));
+    const res = letters.map((letter) => revise(answer, inWeek, long(letter)));
+    expect(res.slice(0, 11).every(({ ok }) => ok)).toBe(true);
+    const last = res[11];
+    if (!last) throw new Error('ответа нет');
+    expectErr(last, 'ANSWER_TOO_LONG');
+    expect(answer.said).toEqual([{ ...inWeek, said: long('л') }]);
+    expect(answer.previous).toHaveLength(11);
+  });
+});
+
+describe('AnswerAr.erase', () => {
+  it('сказанное уходит в прежние; остаются дни стирания и правки', () => {
+    const answer = blank();
+    expectOk(say(answer, inWeek, { words: 'Раз' }));
+    expectOk(say(answer, about(STUDENT, 'steps'), { skipped: true }));
+    const next = { place: inWeek, said: { words: 'Два' } };
+    expectOk(answer.revise(MENTOR_ASKS, next, T2));
+    expectOk(answer.erase(T2 + 1));
+    const { version } = answer;
+    expectOk(answer.erase(T2 + 2));
+    expect(answer.version).toBe(version);
+    expect(answer.said).toEqual([]);
+    expect(answer.previous).toEqual([
+      { ...inWeek, said: { words: 'Раз' }, until: T2 },
+      { ...inWeek, said: { words: 'Два' }, until: T2 + 1, erased: true },
+    ]);
+    expect([answer.revisedAt, answer.erasedAt]).toEqual([T2, T2 + 1]);
+  });
+
+  it('стёртое не дописывают', () => {
+    const answer = blank();
+    expectOk(answer.erase(T1));
+    const said = { place: inWeek, said: { words: 'Раз' } };
+    const res = answer.revise(MENTOR_ASKS, said, T2);
+    expect(expectErr(res, 'ANSWER_ERASED').payload).toEqual({ erasedAt: T1 });
+  });
+
+  it('стереть предел не мешает', () => {
+    const answer = blank();
+    const long = (letter: string) => ({ words: letter.repeat(4000) });
+    expectOk(say(answer, inWeek, long('я')));
+    for (const letter of 'абвгдежзикл') {
+      const next = { place: inWeek, said: long(letter) };
+      expectOk(answer.revise(MENTOR_ASKS, next, T2));
+    }
+    expectOk(answer.erase(T2));
+    expect(answer.previous).toHaveLength(12);
+  });
+
+  it('ход говорит, когда стёр; ничего не осталось сказанным', () => {
+    const answer = blank();
+    expectOk(say(answer, inWeek, { words: 'Раз' }));
+    expectOk(answer.erase(T2));
+    const course = courseOf(MENTOR_ASKS, answer);
+    expect(course.erasedAt).toBe(T2);
+    expect(course.steps.some((step) => step.said)).toBe(false);
+  });
+});

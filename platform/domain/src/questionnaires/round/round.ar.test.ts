@@ -98,7 +98,7 @@ describe('RoundAr.finish', () => {
     expect(round.version).toBe(version);
     expect(round.pullEvents()).toEqual([]);
     const silent = byMentor.people?.students?.map((each) => ({
-      ...{ ...each, answered: false },
+      ...{ ...each, answered: false, told: false },
     }));
     expect(round.askedAt(BY_MENTOR)?.asked.finished).toEqual({
       ...{ at: T1, answered: true, people: silent as never, self: false },
@@ -131,6 +131,7 @@ describe('RoundAr.finish', () => {
 
 describe('RoundAr: о ком', () => {
   const as = { code: 'student', label: 'студент' };
+  const spoke = { answered: true, told: true };
   const [own, gulnara, alien] = ['own', 'gulnara', 'alien'].map((name) =>
     testUuid(name),
   ) as [string, string, string];
@@ -168,15 +169,15 @@ describe('RoundAr: о ком', () => {
   it('упомянутые — построчно; о себе — без метки и только сказавший', () => {
     const round = openedRound();
     const silent = [STUDENT, SECOND].map((personId) => ({
-      ...{ askedId: BY_MENTOR, personId, as, answered: false },
+      ...{ askedId: BY_MENTOR, personId, as, answered: false, told: false },
     }));
     expect(round.mentions).toEqual(silent);
     expectOk(round.finish(BY_MENTOR, told(SECOND), T1));
     expectOk(round.finish(BY_STUDENT, aboutSelf, T1));
     expect(round.mentions).toEqual([
       silent[0] as (typeof silent)[0],
-      { askedId: BY_MENTOR, personId: SECOND, as, answered: true },
-      { askedId: BY_STUDENT, personId: STUDENT, answered: true },
+      { askedId: BY_MENTOR, personId: SECOND, as, ...spoke },
+      { askedId: BY_STUDENT, personId: STUDENT, ...spoke },
     ]);
   });
 
@@ -210,7 +211,7 @@ describe('RoundAr: о ком', () => {
     expectOk(round.finish(BY_STUDENT, aboutSelf, T1));
     expectOk(round.finish(gulnara, aboutSelf, T1));
     expect(round.mentions).toEqual([
-      { askedId: BY_STUDENT, personId: alien, answered: true },
+      { askedId: BY_STUDENT, personId: alien, ...spoke },
     ]);
   });
 
@@ -230,11 +231,11 @@ describe('RoundAr: о ком', () => {
     const row = { askedId: BY_MENTOR, personId: STUDENT };
     expect(
       mentions({ ...NOTHING, said: [...told(STUDENT).said, ...said] }),
-    ).toEqual([{ ...row, as, answered: true }]);
+    ).toEqual([{ ...row, as, ...spoke }]);
     // В списке промолчал: метки у записи о себе нет.
     expect(mentions(aboutSelf)).toEqual([
-      { ...row, as, answered: false },
-      { ...row, answered: true },
+      { ...row, as, answered: false, told: false },
+      { ...row, ...spoke },
     ]);
   });
 });
@@ -394,5 +395,205 @@ describe('RoundAr: задачи', () => {
     expect(found?.asked.personId).toBe(STUDENT);
     expect(found?.sheet.code).toBe('student');
     expect(round.askedAt(ROUND)).toBeUndefined();
+  });
+});
+
+const selfSaid: Told = {
+  ...NOTHING,
+  said: [{ part: 'me', question: 'steps', said: { options: ['always'] } }],
+};
+const markOf = (code: string) => ({ code, label: 'студент' });
+
+describe('RoundAr: правка ответа', () => {
+  const both = { personIds: [STUDENT, SECOND] };
+
+  it('сказал правкой — запись есть, а счёт прежний', () => {
+    const round = openedRound();
+    expectOk(round.finish(BY_MENTOR, no, T1));
+    expectOk(round.finish(BY_STUDENT, no, T1));
+    const counts = () => [round.count(), round.countAbout()];
+    const before = counts();
+    expect(round.saidAbout(both)).toEqual([]);
+    expectOk(round.reviseAbout(BY_MENTOR, told(STUDENT), T2));
+    expectOk(round.reviseAbout(BY_STUDENT, selfSaid, T2));
+    expect(
+      round.saidAbout(both).map(({ askedId, personId }) => [askedId, personId]),
+    ).toEqual([
+      [BY_MENTOR, STUDENT],
+      [BY_STUDENT, STUDENT],
+    ]);
+    expect(counts()).toEqual(before);
+    expect(round.askedAt(BY_MENTOR)?.asked.finished).toMatchObject({
+      ...{ at: T1, answered: false },
+    });
+  });
+
+  it('снял до конца — записи нет, а «ответил» остаётся', () => {
+    const round = openedRound();
+    expectOk(round.finish(BY_MENTOR, told(STUDENT), T1));
+    expectOk(round.reviseAbout(BY_MENTOR, yes, T2));
+    expect(round.saidAbout(both)).toEqual([]);
+    expect(round.countAbout()[0]).toMatchObject({ asked: 1, answered: 1 });
+  });
+
+  it('о ком не изменилось или «Готово» не нажато — писать нечего', () => {
+    const round = openedRound();
+    expectOk(round.finish(BY_MENTOR, told(STUDENT), T1));
+    const { version } = round;
+    expectOk(round.reviseAbout(BY_MENTOR, told(STUDENT), T2));
+    expectOk(round.reviseAbout(BY_STUDENT, selfSaid, T2));
+    expect(round.version).toBe(version);
+  });
+
+  it('метка — той части, где теперь сказано', () => {
+    const [part] = roundInput.sheets[0]?.parts ?? [];
+    if (!part) throw new Error('части нет');
+    const sheets = [
+      { code: 'mentor', parts: [part, { ...part, code: 'second' }] },
+    ];
+    const people = Object.fromEntries(
+      ['students', 'second'].map((code) => [
+        code,
+        [{ personId: STUDENT, as: markOf(code) }],
+      ]),
+    );
+    const asked = [{ ...byMentor, people }];
+    const round = openedRound({ sheets, asked } as Partial<OpenRound>);
+    expectOk(round.finish(BY_MENTOR, no, T1));
+    const [said] = told(STUDENT).said;
+    if (!said) throw new Error('ответа нет');
+    const inSecond = { ...NOTHING, said: [{ ...said, part: 'second' }] };
+    expectOk(round.reviseAbout(BY_MENTOR, inSecond, T2));
+    expect(round.saidAbout(both).map(({ as }) => as?.code)).toEqual(['second']);
+  });
+
+  it('сказал в списке о другом, а в своей части о себе — оба; две строки — автор один', () => {
+    const [part, about] = [roundInput.sheets[0], roundInput.sheets[1]];
+    const parts = [...(part?.parts ?? []), ...(about?.parts ?? [])];
+    const sheets = [{ code: 'mentor', parts }];
+    const again = { ...byMentor, askedId: BY_STUDENT };
+    const asked = [byMentor, again];
+    const round = openedRound({ sheets, asked } as Partial<OpenRound>);
+    const all = { ...NOTHING, said: [...told(STUDENT).said, ...selfSaid.said] };
+    expectOk(round.finish(BY_MENTOR, all, T1));
+    expectOk(round.finish(BY_STUDENT, told(STUDENT), T1));
+    expect(round.whoseAnswer(BY_MENTOR).about).toEqual([STUDENT, MENTOR]);
+    expect(round.whoseWord(STUDENT).authorIds).toEqual([MENTOR]);
+  });
+
+  it('о ком ответ и чей: со сказанным, и о себе; автор — чьи слова', () => {
+    const round = openedRound();
+    expect(round.whoseAnswer(BY_MENTOR)).toEqual({
+      ...{ roundId: ROUND, polisId: POLIS, about: [], authorIds: [MENTOR] },
+    });
+    expectOk(round.finish(BY_MENTOR, told(SECOND), T1));
+    expectOk(round.finish(BY_STUDENT, selfSaid, T1));
+    expect(round.whoseAnswer(BY_MENTOR).about).toEqual([SECOND]);
+    expect(round.whoseAnswer(BY_STUDENT)).toMatchObject({
+      ...{ about: [STUDENT], authorIds: [STUDENT] },
+    });
+    const by = (wordsOf: object) =>
+      openedRound({ asked: [{ ...byMentor, wordsOf }] as never }).whoseAnswer(
+        BY_MENTOR,
+      ).authorIds;
+    expect(by({ name: 'Гульнара' })).toEqual([]);
+    expect(by({ name: 'Гульнара', personId: SECOND })).toEqual([SECOND]);
+  });
+});
+
+describe('RoundAr: своё слово', () => {
+  /** Ментор сказал о студенте, студент — о себе; о втором — ничего. */
+  const closed = () => {
+    const round = openedRound();
+    expectOk(round.finish(BY_MENTOR, told(STUDENT), T1));
+    expectOk(round.finish(BY_STUDENT, selfSaid, T1));
+    return round;
+  };
+  const say = (round: RoundAr, text: string, at = T2, personId = STUDENT) =>
+    round.sayOwnWord({ personId, text }, at);
+
+  it('одно на человека: повтор — ничего, новое — прежнее с днём', () => {
+    const round = closed();
+    expect(round.ownWords).toEqual([]);
+    expect(expectOk(say(round, 'Приходил'))).toEqual({ changed: true });
+    const { version } = round;
+    expect(expectOk(say(round, 'Приходил', T2 + 1))).toEqual({
+      changed: false,
+    });
+    expect(round.version).toBe(version);
+    const first = { personId: STUDENT, text: 'Приходил', at: T2 };
+    expect(round.ownWords).toEqual([first]);
+    expectOk(say(round, 'Приходил всегда', T2 + 2));
+    expect(round.ownWords).toEqual([
+      {
+        ...{ personId: STUDENT, text: 'Приходил всегда', at: T2 + 2 },
+        previous: [{ text: 'Приходил', until: T2 + 2 }],
+      },
+    ]);
+  });
+
+  it('пока круг идёт — ROUND_STILL_OPEN; срок вышел — уже можно', () => {
+    const round = openedRound({ expiresAt: T2 });
+    expectOk(round.finish(BY_MENTOR, told(STUDENT), T1));
+    expectErr(say(round, 'Нет', T2 - 1), 'ROUND_STILL_OPEN');
+    expectOk(say(round, 'Нет', T2));
+  });
+
+  it('о ком не сказали или сказал только он сам — ROUND_NOTHING_ABOUT_YOU', () => {
+    const code = 'ROUND_NOTHING_ABOUT_YOU';
+    const round = closed();
+    expectErr(say(round, 'Нет', T2, SECOND), code);
+    expectErr(say(round, 'Нет', T2, MENTOR), code);
+    const alone = openedRound();
+    expectOk(alone.finish(BY_MENTOR, no, T1));
+    expectOk(alone.finish(BY_STUDENT, selfSaid, T1));
+    expectErr(say(alone, 'Нет'), code);
+    // Слова записал он сам, а сказала Гульнара.
+    const asked = [
+      { ...byMentor, personId: STUDENT, wordsOf: { name: 'Гульнара' } },
+    ] as OpenRound['asked'];
+    const recorded = openedRound({ asked });
+    expectOk(recorded.finish(BY_MENTOR, told(STUDENT), T1));
+    expectOk(say(recorded, 'Да'));
+    expect(recorded.whoseWord(STUDENT).authorIds).toEqual([]);
+  });
+
+  it('о ком и кто — он сам и сказавшие о нём, каждый раз', () => {
+    const round = closed();
+    expect(round.whoseWord(STUDENT)).toEqual({
+      ...{ roundId: ROUND, polisId: POLIS },
+      ...{ about: [STUDENT], authorIds: [MENTOR] },
+    });
+  });
+
+  it('больше 20 КБ со всеми редакциями — ANSWER_TOO_LONG, прежнее цело', () => {
+    const round = closed();
+    const long = (letter: string) => letter.repeat(4000);
+    expectOk(say(round, long('а')));
+    expectOk(say(round, long('б')));
+    expectErr(say(round, long('в')), 'ANSWER_TOO_LONG');
+    expect(round.ownWords[0]?.text).toBe(long('б'));
+  });
+
+  it('стёр — день и прежнее; повтор безвреден, сказать можно заново', () => {
+    const round = closed();
+    expectErr(round.eraseOwnWord(STUDENT, T2), 'ROUND_NO_OWN_WORD');
+    expectOk(say(round, 'Раз'));
+    expectOk(say(round, 'Два', T2 + 1));
+    expectOk(round.eraseOwnWord(STUDENT, T2 + 2));
+    const previous = [
+      { text: 'Раз', until: T2 + 1 },
+      { text: 'Два', until: T2 + 2, erased: true as const },
+    ];
+    const erased = { personId: STUDENT, at: T2 + 1, erasedAt: T2 + 2 };
+    expect(round.ownWords).toEqual([{ ...erased, previous }]);
+    const { version } = round;
+    expectOk(round.eraseOwnWord(STUDENT, T2 + 3));
+    expect(round.version).toBe(version);
+    expectErr(round.eraseOwnWord(SECOND, T2), 'ROUND_NO_OWN_WORD');
+    expect(expectOk(say(round, 'Два', T2 + 4))).toEqual({ changed: true });
+    expect(round.ownWords).toEqual([
+      { personId: STUDENT, text: 'Два', at: T2 + 4, previous },
+    ]);
   });
 });

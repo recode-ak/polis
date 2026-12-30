@@ -9,7 +9,6 @@ import {
   type OpenInput,
   openInput,
   QuestionnairesStand,
-  STUDENT,
 } from '../../questionnaires.fixture';
 
 // Больше четырёх мегабайт одна сторона другой не передаст: предел тела —
@@ -20,9 +19,8 @@ const sizeOf = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 
 type Page = OutputOf<typeof ListPersonAnswersUcDef>;
 type Question = OpenInput['sheets'][number]['parts'][number]['questions'];
-/** По двенадцать ответов в 4000 знаков и один короче — сто килобайт. */
-const lengths = [...Array.from({ length: 12 }, () => 4000), 2000];
-const asks: Question = lengths.map((_, at) => ({
+/** По шесть ответов в 4000 знаков; с прежними, такими же, — сто килобайт. */
+const asks: Question = Array.from({ length: 6 }, (_, at) => ({
   ...{ code: `q${at}`, text: 'Расскажи', kind: 'words' },
 }));
 /** Листы — до двухсот килобайт. */
@@ -30,6 +28,8 @@ const filler: Question = Array.from({ length: 460 }, (_, at) => ({
   ...{ code: `q${at}`, text: 'я'.repeat(200), kind: 'words' },
 }));
 const rows = Array.from({ length: 30 }, (_, at) => testUuid(`row-${at}`));
+/** Каждый говорит о своём человеке: своих слов — тоже тридцать. */
+const persons = rows.map((_, at) => testUuid(`person-${at}`));
 const largest = {
   ...openInput,
   sheets: [
@@ -42,31 +42,56 @@ const largest = {
       parts: [{ code: 'week', about: 'occasion', questions: filler }],
     },
   ],
-  asked: rows.map((askedId) => ({ ...openInput.asked[0], askedId })),
+  asked: rows.map((askedId, at) => ({
+    ...{ ...openInput.asked[0], askedId },
+    people: {
+      students: [
+        { personId: persons[at], as: { code: 'student', label: 'студент' } },
+      ],
+    },
+  })),
 } as OpenInput;
 
-it('предельный круг — меньше четырёх мегабайт, сказанное — страницами по мегабайту', async () => {
+it('предельный круг с прежними и своими словами — меньше четырёх мегабайт, сказанное — страницами по мегабайту', async () => {
   const stand = new QuestionnairesStand();
   expect(sizeOf(largest.sheets)).toBeGreaterThan(195 * KB);
   expectOk(await stand.open(largest));
-  for (const askedId of rows) {
-    for (const [at, length] of lengths.entries()) {
-      const place = { part: 'students', personId: STUDENT, question: `q${at}` };
-      const said = { words: 'я'.repeat(length) };
-      expectOk(await stand.save({ askedId, ...place, said }, as(MENTOR)));
+  /** Все ответы одной строки: этой буквой, до предела. */
+  const inputs = (at: number, letter: string) =>
+    asks.map(({ code: question }) => ({
+      ...{ askedId: rows[at] ?? '', part: 'students', question },
+      ...{ personId: persons[at], said: { words: letter.repeat(4000) } },
+    }));
+  for (const [at, askedId] of rows.entries()) {
+    for (const input of inputs(at, 'я')) {
+      expectOk(await stand.save(input, as(MENTOR)));
     }
     expectOk(await stand.finish(askedId, as(MENTOR)));
   }
+  for (const [at, askedId] of rows.entries()) {
+    for (const input of inputs(at, 'ю')) {
+      expectOk(await stand.revise(input, as(MENTOR)));
+    }
+    if (at % 2) expectOk(await stand.erase(askedId, as(MENTOR)));
+  }
+  for (const personId of persons) {
+    for (const text of ['а'.repeat(4000), 'б'.repeat(4000), 'в'.repeat(2000)]) {
+      expectOk(await stand.sayOwn(text, as(personId)));
+    }
+  }
   const whole = expectOk(await stand.round(GUEST));
-  const said = whole.answers?.map((each) => each.said) ?? [];
-  expect(said.map(({ length }) => length)).toEqual(rows.map(() => 13));
-  expect(sizeOf(said[0])).toBeGreaterThan(98 * KB);
+  for (const { said, previous, erasedAt } of whole.answers ?? []) {
+    expect(said).toHaveLength(erasedAt ? 0 : 6);
+    expect(previous).toHaveLength(erasedAt ? 12 : 6);
+    expect(sizeOf([said, previous])).toBeGreaterThan(95 * KB);
+  }
+  expect(sizeOf(whole.ownWords)).toBeGreaterThan(30 * 19 * KB);
   expect(sizeOf(whole)).toBeLessThan(MAX_BODY);
 
   const seen: string[] = [];
   const sizes: number[] = [];
   for (let offset: number | undefined = 0; offset !== undefined; ) {
-    const input = { personIds: [STUDENT], limit: 50, offset };
+    const input = { personIds: persons, limit: 50, offset };
     const page: Page = expectOk(await stand.about(input));
     const { items, total } = page;
     expect(total).toBe(30);

@@ -6,6 +6,7 @@ import {
   type Result,
   type Timestamp,
 } from 'dmg-core';
+import { AnswerErrors } from '../answer/answer.errors';
 import { NOTHING, type Told } from '../answer/answer.state';
 import { isAnswered, whomOf } from '../answer/answer-people';
 import { RoundErrors } from './round.errors';
@@ -13,17 +14,18 @@ import {
   type Asked,
   type Closed,
   type Occasion,
+  OWN_WORD_BYTES,
   RoundState,
   type Whom,
 } from './round.state';
 import { RoundNoticeEvents } from './round-notice.events';
-import type { Sheet } from './round-sheet';
+import { bytesOf, type Sheet } from './round-sheet';
 
 export const RoundArDef = AggregateDef.define({
   name: 'round',
   label: 'Круг',
   description:
-    'Приложение спросило нескольких людей об одном поводе: листы вопросов, кого спросили и о ком, кто закончил и что с задачей каждого. Id даёт приложение, и повтор второго круга не заводит. Слов здесь нет — они в ответах. Кончается один раз; наружу об этом уходит весть. Записей в «Историю» нет.',
+    'Приложение спросило нескольких людей об одном поводе: листы вопросов, кого спросили и о ком, кто закончил и что с задачей каждого. Id даёт приложение, и повтор второго круга не заводит. Сказанное лежит в ответах, здесь — только свои слова тех, о ком сказали. Кончается один раз; наружу об этом уходит весть. Записей в «Историю» нет.',
   state: RoundState,
   events: RoundNoticeEvents,
   errors: RoundErrors,
@@ -56,6 +58,8 @@ export type TaskClosing = {
 /** Один человек в ответе одного спрошенного; метки нет — сказал о себе. */
 export type Mention = Pick<Whom, 'personId' | 'answered'> & {
   readonly askedId: string;
+  /** Есть ли что показать: `answered` — для счёта, и правка его не меняет. */
+  readonly told: boolean;
   readonly as?: Whom['as'];
 };
 
@@ -63,6 +67,16 @@ export type Mention = Pick<Whom, 'personId' | 'answered'> & {
 export type WhoseAnswers = {
   readonly personIds: readonly string[];
   readonly asCodes?: readonly string[] | undefined;
+};
+
+type OwnWord = RoundState['ownWords'][number];
+
+/** Кого касаются слова: сообщение им пишет приложение. */
+export type Touched = {
+  readonly roundId: string;
+  readonly polisId: string;
+  readonly about: string[];
+  readonly authorIds: string[];
 };
 
 /** Чьи это слова: имя — у записанных со слов, id — если он известен. */
@@ -88,6 +102,7 @@ export class RoundAr extends Aggregate<typeof RoundArDef> {
         ...RoundAr.newState(uuid, at),
         ...round,
         openedAt: at,
+        ownWords: [],
         asked: asked.map((each) => ({ ...each, taskState: 'waiting' })),
       }),
     );
@@ -193,13 +208,15 @@ export class RoundAr extends Aggregate<typeof RoundArDef> {
     return this.rows.flatMap(({ asked, sheet }): Mention[] => {
       const { askedId, finished } = asked;
       const whom = finished ?? whomOf({ sheet, people: asked.people }, NOTHING);
-      const people = whom.people.map((each) => ({ askedId, ...each }));
+      const people = whom.people.map((each) => ({
+        ...{ askedId, told: false, ...each },
+      }));
       const { personId } = speakerOf(asked);
       const isKnown = people.some(
-        (each) => each.personId === personId && each.answered,
+        (each) => each.personId === personId && each.told,
       );
       return whom.self && personId !== undefined && !isKnown
-        ? [...people, { askedId, personId, answered: true }]
+        ? [...people, { askedId, personId, answered: true, told: true }]
         : people;
     });
   }
@@ -207,11 +224,41 @@ export class RoundAr extends Aggregate<typeof RoundArDef> {
   /** Что из сказанного — об этих людях; названы метки — кем приходятся. */
   saidAbout({ personIds, asCodes }: WhoseAnswers): readonly Mention[] {
     return this.mentions.filter(
-      ({ personId, as, answered }) =>
-        answered &&
+      ({ personId, as, told }) =>
+        told &&
         personIds.includes(personId) &&
         (!asCodes || (as && asCodes.includes(as.code))),
     );
+  }
+
+  /** О ком этот ответ и чей он: о ком есть что показать, и о себе. */
+  whoseAnswer(askedId: string): Touched {
+    const about = this.mentions
+      .filter((each) => each.told && each.askedId === askedId)
+      .map(({ personId }) => personId);
+    return this.touched(about, [askedId]);
+  }
+
+  /** О ком и кто у своего слова: он сам и другие, кто о нём сказал. */
+  whoseWord(personId: string): Touched {
+    return this.touched([personId], this.spokeAbout(personId));
+  }
+
+  private touched(about: string[], askedIds: readonly string[]): Touched {
+    const { uuid: roundId, polisId } = this.state;
+    const authorIds = this.asked
+      .filter(({ askedId }) => askedIds.includes(askedId))
+      .flatMap((asked) => speakerOf(asked).personId ?? []);
+    return { roundId, polisId, about, authorIds: [...new Set(authorIds)] };
+  }
+
+  /** Строки, где о человеке сказал кто-то другой. */
+  private spokeAbout(personId: string): string[] {
+    return this.saidAbout({ personIds: [personId] }).flatMap(({ askedId }) => {
+      const row = this.askedAt(askedId);
+      const isOther = row && speakerOf(row.asked).personId !== personId;
+      return isOther ? [askedId] : [];
+    });
   }
 
   /** О каждом: сколько авторов спросили и сколько сказало; о себе — не в счёт. */
@@ -242,7 +289,7 @@ export class RoundAr extends Aggregate<typeof RoundArDef> {
 
   /**
    * «Готово» одного спрошенного; последнее кончает круг. О ком он сказал,
-   * запоминается здесь и дальше не меняется. Второе ничего не меняет, и когда
+   * запоминается здесь, и счёт дальше не меняется. Второе ничего не меняет, и когда
    * круг уже закрыт: ответ мог потеряться.
    */
   finish(
@@ -259,12 +306,99 @@ export class RoundAr extends Aggregate<typeof RoundArDef> {
       for (const each of draft.asked) {
         if (each.askedId !== askedId || !row) continue;
         const questions = { sheet: row.sheet, people: each.people };
-        each.finished = { at, answered, ...whomOf(questions, told) };
+        const { people, self } = whomOf(questions, told);
+        const known = people.map((who) => ({ ...who, told: who.answered }));
+        each.finished = { at, answered, people: known, self };
       }
       return ok();
     });
     const isLast = this.asked.every(({ finished }) => finished);
     return marked.ok && isLast ? this.end({ by: 'all', at }, at) : marked;
+  }
+
+  /**
+   * Ответ поправили: о ком в нём теперь есть что показать. «Ответил» остаётся
+   * каким был в «Готово»: по нему считают.
+   */
+  reviseAbout(askedId: string, told: Told, at: Timestamp): Result<void, never> {
+    const row = this.askedAt(askedId);
+    const finished = row?.asked.finished;
+    if (!row || !finished) return ok();
+    const questions = { sheet: row.sheet, people: row.asked.people };
+    const { people, self } = whomOf(questions, told);
+    const next = finished.people.map((each) => {
+      const now = people.find(({ personId }) => personId === each.personId);
+      return { ...each, ...(now && { as: now.as, told: now.answered }) };
+    });
+    if (self === finished.self && Bun.deepEquals(next, finished.people))
+      return ok();
+    return this.change(at, (draft) => {
+      for (const each of draft.asked) {
+        if (each.askedId !== askedId || !each.finished) continue;
+        each.finished.people = next;
+        each.finished.self = self;
+      }
+      return ok();
+    });
+  }
+
+  /** Свои слова тех, о ком сказали; стёртое — с днём и прежним. */
+  get ownWords(): readonly OwnWord[] {
+    return this.state.ownWords;
+  }
+
+  /** Своё слово рядом с чужими: одно на человека, прежние остаются. */
+  sayOwnWord(
+    { personId, text }: { readonly personId: string; readonly text: string },
+    at: Timestamp,
+  ): Result<
+    { readonly changed: boolean },
+    | ErrorOf<typeof RoundErrors.STILL_OPEN>
+    | ErrorOf<typeof RoundErrors.NOTHING_ABOUT_YOU>
+    | ErrorOf<typeof AnswerErrors.TOO_LONG>
+  > {
+    if (!this.ended(at)) return RoundErrors.STILL_OPEN.err();
+    if (this.spokeAbout(personId).length === 0)
+      return RoundErrors.NOTHING_ABOUT_YOU.err();
+    const known = this.ownWordOf(personId);
+    if (known?.text === text) return ok({ changed: false });
+    const gone =
+      known?.text === undefined ? [] : [{ text: known.text, until: at }];
+    const previous = [...(known?.previous ?? []), ...gone];
+    const before = previous.length > 0 && { previous };
+    const next = { personId, text, at, ...before };
+    if (bytesOf(next) > OWN_WORD_BYTES) return AnswerErrors.TOO_LONG.err();
+    return this.change(at, (draft) => {
+      const others = draft.ownWords.filter(
+        (each) => each.personId !== personId,
+      );
+      draft.ownWords = [...others, next];
+      return ok({ changed: true });
+    });
+  }
+
+  /** Стирание ставит день, а слово уходит в прежние; второй раз — ничего. */
+  eraseOwnWord(
+    personId: string,
+    at: Timestamp,
+  ): Result<void, ErrorOf<typeof RoundErrors.NO_OWN_WORD>> {
+    const known = this.ownWordOf(personId);
+    if (!known) return RoundErrors.NO_OWN_WORD.err();
+    if (known.text === undefined) return ok();
+    return this.change(at, (draft) => {
+      for (const each of draft.ownWords) {
+        if (each.personId !== personId || each.text === undefined) continue;
+        const { text, previous = [] } = each;
+        each.previous = [...previous, { text, until: at, erased: true }];
+        each.erasedAt = at;
+        delete each.text;
+      }
+      return ok();
+    });
+  }
+
+  private ownWordOf(personId: string): OwnWord | undefined {
+    return this.ownWords.find((each) => each.personId === personId);
   }
 
   /** Закрыло приложение; `false` — круг уже кончился, причина не читается. */

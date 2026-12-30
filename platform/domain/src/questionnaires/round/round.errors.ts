@@ -26,4 +26,21 @@ export const RoundErrors = ErrorDef.define('ROUND', {
       closedAt: RoundFields.closedAt,
     }),
   },
+  STILL_OPEN: {
+    kind: 'conflict',
+    label: 'Круг ещё идёт',
+    description:
+      'Своё слово говорят, когда круг закрыт: до того не видно, что сказали. Ничего не записано.',
+  },
+  NOTHING_ABOUT_YOU: {
+    kind: 'conflict',
+    label: 'О тебе здесь не говорили',
+    description:
+      'Никто другой в этом круге о человеке не сказал: своё слово рядом поставить не с чем. Ничего не записано.',
+  },
+  NO_OWN_WORD: {
+    kind: 'not_found',
+    label: 'Своего слова нет',
+    description: 'Человек в этом круге своего слова не говорил.',
+  },
 });

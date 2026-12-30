@@ -51,7 +51,8 @@ export class GetMyAnswerUc extends UseCaseFromDef<
   ) {
     const { people, wordsOf, finished } = asked;
     const { said, picked } = answer ?? NOTHING;
-    const told = { said, picked, lastSavedAt: answer?.lastSavedAt, finished };
+    const { lastSavedAt, erasedAt } = answer ?? {};
+    const told = { said, picked, lastSavedAt, finished, erasedAt };
     return ok({
       askedId,
       round: round.details(this.now()),

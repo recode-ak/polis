@@ -80,11 +80,11 @@
 - **Файлы:** `platform/domain/src/questionnaires/**`, `backend/questionnaires/**`.
 - **Листы:** `platform/domain/docs/questionnaires.md`.
 
-- [ ] Бриф (служебная)
-- [ ] Красные тесты: стёртого нет во всём каталоге данных, прежнее видно, закрытый полис, повтор (US-6)
-- [ ] `reviseAnswer`, `eraseAnswer`; `revisedAt`, `erasedAt` в `getRound` (US-6)
-- [ ] `sayOwnWord`, `eraseOwnWord` (US-6)
-- [ ] Сдача: `docs:gen`, `check`, раздел «Сдача» брифа
+- [x] Бриф (служебная)
+- [x] Красные тесты: исправленное и стёртое видны с днём и только после конца круга, закрытый полис, повтор (US-6)
+- [x] `reviseAnswer`, `eraseAnswer`; `revisedAt`, `erasedAt` в `getRound` (US-6)
+- [x] `sayOwnWord`, `eraseOwnWord` (US-6)
+- [x] Сдача: `docs:gen`, `check`, раздел «Сдача» брифа
 - [ ] Ревью другой комнатой
 - [ ] spec, план и листы приведены к сдаче
 

@@ -6,6 +6,7 @@ import {
   pageOf,
   type QuestionnairesModuleDef,
   type RoundAr,
+  shownOf,
   speakerOf,
   toldAbout,
 } from '@polis/domain/questionnaires';
@@ -69,7 +70,14 @@ function recordOf(
   const { asked } = row;
   const author = speakerOf(asked);
   const self = author.personId === personId;
-  const answer = answers.find(({ uuid }) => uuid === askedId);
+  const shown = shownOf(
+    asked,
+    answers.find(({ uuid }) => uuid === askedId),
+  );
+  const { revisedAt, erasedAt } = shown;
+  const [ownWord] = round.ownWords
+    .filter((each) => each.personId === personId)
+    .map(({ personId: _, ...word }) => word);
   const count = round.countAbout().find((each) => each.personId === personId);
   return [
     {
@@ -78,8 +86,9 @@ function recordOf(
       author,
       ...(asked.wordsOf && { recordedBy: asked.personId }),
       // Названы метки — слов из части о себе нет.
-      said: toldAbout(row, answer?.said, { personId, self: self && !asCodes }),
+      said: toldAbout(row, shown, { personId, self: self && !asCodes }),
       finishedAt: row.asked.finished.at,
+      ...{ revisedAt, erasedAt, ownWord },
       asked: count?.asked ?? 0,
       answered: count?.answered ?? 0,
       closedAt: closed.at,

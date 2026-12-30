@@ -7,7 +7,7 @@ import type { AboutFilter, RoundFilter, RoundRepo } from '../round/round.repo';
 /**
  * `closed` — записанный конец, `lagging` — отстала ли задача: по ним и по
  * сроку прогон находит свои круги. `asked` — спрошенные: строка ищет свой круг
- * и бывает только в одном. `about` — о ком спросили эту строку и сказано ли;
+ * и бывает только в одном. `about` — о ком спросили эту строку и есть ли что показать;
  * `code` — метка, у сказанного о себе её нет.
  */
 const SCHEMA = `
@@ -159,8 +159,8 @@ export class RoundSqliteRepo
     const mention = db.query(
       'INSERT INTO about (round, person, code, said) VALUES (?, ?, ?, ?)',
     );
-    for (const { personId, as, answered } of mentions) {
-      mention.run(uuid, personId, as?.code ?? null, answered ? 1 : 0);
+    for (const { personId, as, told } of mentions) {
+      mention.run(uuid, personId, as?.code ?? null, told ? 1 : 0);
     }
   }
 }

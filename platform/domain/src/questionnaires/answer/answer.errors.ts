@@ -16,7 +16,20 @@ export const AnswerErrors = ErrorDef.define('ANSWER', {
     kind: 'conflict',
     label: 'Ответ закончен',
     description:
-      '«Готово» уже нажато: так ответ не меняют. Ничего не записано.',
+      '«Готово» уже нажато: дальше правят через reviseAnswer. Ничего не записано.',
+  },
+  NOT_FINISHED: {
+    kind: 'conflict',
+    label: 'Ответ не закончен',
+    description:
+      '«Готово» не нажато. Править — saveAnswer; стереть черновик можно, когда круг закроется. Ничего не записано.',
+  },
+  ERASED: {
+    kind: 'conflict',
+    label: 'Ответ стёрт',
+    description:
+      'Человек стёр ответ: дальше его не меняют. Ничего не записано.',
+    payload: v.object({ erasedAt: F.timestamp('стирания') }),
   },
   OFF_PATH: {
     kind: 'conflict',
@@ -66,7 +79,7 @@ export const AnswerErrors = ErrorDef.define('ANSWER', {
     kind: 'conflict',
     label: 'Вопрос обязательный',
     description:
-      'Обязательный вопрос не пропускают. Ничего не записано. Бывает только у вопросов с required.',
+      'Обязательный вопрос не пропускают, а в законченном ответе и не снимают. Ничего не записано. Бывает только у вопросов с required.',
   },
   CANNOT_ADD: {
     kind: 'conflict',
@@ -84,7 +97,8 @@ export const AnswerErrors = ErrorDef.define('ANSWER', {
   },
   TOO_LONG: {
     kind: 'conflict',
-    label: 'Ответ слишком велик',
-    description: 'Весь ответ больше 100 КБ. Ничего не записано. Сократи слова.',
+    label: 'Слишком много слов',
+    description:
+      'Ответ больше 100 КБ или своё слово больше 20 КБ — со всеми прежними редакциями. Ничего не записано. Сократи слова.',
   },
 });

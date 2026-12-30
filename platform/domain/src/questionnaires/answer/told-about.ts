@@ -1,19 +1,17 @@
 import { TextFields } from '@polis/kernel';
 import { F } from 'dmg-core';
 import * as v from 'valibot';
+import { GoneFields } from '../gone';
 import type { AskedSheet } from '../round/round.ar';
 import { optionOf, type Question, traitOf } from '../round/round-sheet';
-import type { SaidAt } from './answer.state';
+import type { AnswerAr } from './answer.ar';
+import type { AnswerState, Place, PreviousAt, SaidAt } from './answer.state';
+import { isAt } from './answer-course';
 import { isAnswer, type Said } from './said';
 
 const { clarify: _, ...optionFields } = optionOf(TextFields.line).entries;
 
-/** Сказанное на один вопрос — вместе с тем, о чём спросили. */
-export const ToldVo = v.object({
-  part: F.string('Код части'),
-  question: F.string('Код вопроса'),
-  text: F.string('Вопрос, как его видел отвечающий'),
-  trait: traitOf(TextFields.line),
+const AnsweredFields = {
   options: v.pipe(
     v.optional(
       v.array(
@@ -26,21 +24,49 @@ export const ToldVo = v.object({
         }),
       ),
     ),
-    v.description('Выбранное; нет — отвечали словами'),
+    v.description('Выбранное; нет — отвечали словами или ответ сняли'),
   ),
   words: v.pipe(
     v.optional(F.string('Ответ словами')),
-    v.description('Ответ словами; нет — выбирали'),
+    v.description('Ответ словами; нет — выбирали или ответ сняли'),
+  ),
+};
+
+/** Сказанное на один вопрос — вместе с тем, о чём спросили. */
+export const ToldVo = v.object({
+  part: F.string('Код части'),
+  question: F.string('Код вопроса'),
+  text: F.string('Вопрос, как его видел отвечающий'),
+  trait: traitOf(TextFields.line),
+  ...AnsweredFields,
+  previous: v.pipe(
+    v.optional(v.array(v.object({ ...AnsweredFields, ...GoneFields }))),
+    v.description('Что говорил прежде, по дням; нет — не правил'),
   ),
 });
 
 export type ToldAbout = v.InferOutput<typeof ToldVo>;
 
-/** Что видно в закрытом круге: черновик и пропуски не раскрываются никогда. */
-export const shownOf = (
+/** Что от ответа видно в закрытом круге. */
+export type Shown = Pick<AnswerState, 'revisedAt' | 'erasedAt'> & {
+  readonly said: SaidAt[];
+  readonly previous?: PreviousAt[];
+};
+
+/** Черновик не раскрывается никогда, и стёртый тоже; пропуски — тоже. */
+export function shownOf(
   { finished }: AskedSheet['asked'],
-  said: readonly SaidAt[] = [],
-): SaidAt[] => (finished ? said.filter((at) => isAnswer(at.said)) : []);
+  answer: AnswerAr | undefined,
+): Shown {
+  if (!finished || !answer) return { said: [] };
+  const { previous, revisedAt, erasedAt } = answer;
+  return {
+    said: answer.said.filter((at) => isAnswer(at.said)),
+    ...(previous.length > 0 && { previous: [...previous] }),
+    ...(revisedAt !== undefined && { revisedAt }),
+    ...(erasedAt !== undefined && { erasedAt }),
+  };
+}
 
 /** Выбранное — по порядку вариантов в вопросе. */
 function answerTo({ options = [] }: Question, said: Said) {
@@ -57,19 +83,34 @@ function answerTo({ options = [] }: Question, said: Said) {
   };
 }
 
-/** Сказанное об этом человеке; `self` — и то, что спрошенный сказал о себе. */
+/**
+ * Сказанное об этом человеке, по порядку листа; `self` — и то, что спрошенный
+ * сказал о себе. У стёртого пусто: прежнее отдаёт круг.
+ */
 export function toldAbout(
-  { asked, sheet }: AskedSheet,
-  said: readonly SaidAt[] | undefined,
+  { sheet }: AskedSheet,
+  { said, previous = [], erasedAt }: Shown,
   { personId, self }: { readonly personId: string; readonly self: boolean },
 ): ToldAbout[] {
-  return shownOf(asked, said).flatMap((at) => {
-    const part = sheet.parts.find(({ code }) => code === at.part);
-    const asks = part?.questions.find(({ code }) => code === at.question);
-    const isAbout = part?.about === 'self' ? self : at.personId === personId;
-    if (!asks || !isAbout) return [];
-    const { text, trait } = asks;
-    const { part: code, question } = at;
-    return [{ part: code, question, text, trait, ...answerTo(asks, at.said) }];
+  if (erasedAt !== undefined) return [];
+  return sheet.parts.flatMap(({ code: part, about, questions }) => {
+    if (about === 'occasion' || (about === 'self' && !self)) return [];
+    const whom = about === 'people' ? { personId } : {};
+    return questions.flatMap((asks) => {
+      const { code: question, text, trait } = asks;
+      const place: Place = { part, ...whom, question };
+      const now = said.find((at) => isAt(at, place));
+      const before = previous
+        .filter((at) => isAt(at, place))
+        .map(({ said, until }) => ({ ...answerTo(asks, said), until }));
+      if (!now && before.length === 0) return [];
+      return [
+        {
+          ...{ part, question, text, trait },
+          ...(now && answerTo(asks, now.said)),
+          ...(before.length > 0 && { previous: before }),
+        },
+      ];
+    });
   });
 }

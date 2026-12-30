@@ -2,8 +2,6 @@ import { CloseAppTaskUcDef } from '@polis/domain/projects/contract';
 import {
   CloseRoundUcDef,
   type QuestionnairesModuleDef,
-  type RoundAr,
-  RoundErrors,
 } from '@polis/domain/questionnaires';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import {
@@ -13,16 +11,15 @@ import {
   UseCaseFromDef,
 } from 'dmg-core/app';
 import type { QuestionnairesDeps } from '../../questionnaires.module';
-import { checkRoundApp } from '../asked-access';
+import { type RoundAccess, roundAccess } from '../asked-access';
 import { settleTasks } from '../round-tasks';
 
 type Input = ParsedInputOf<typeof CloseRoundUcDef>;
-type Loaded = { readonly round: RoundAr };
 
 export class CloseRoundUc extends UseCaseFromDef<
   typeof CloseRoundUcDef,
   QuestionnairesDeps,
-  Loaded,
+  RoundAccess,
   Identified
 > {
   constructor(
@@ -37,15 +34,12 @@ export class CloseRoundUc extends UseCaseFromDef<
     _caller: Caller<Identified>,
     trace: Trace,
   ) {
-    const round = await this.resolve.roundRepo.findById(roundId);
-    if (!round) return RoundErrors.NOT_FOUND.err({ roundId });
-    const fromHere = checkRoundApp({ round }, trace);
-    return fromHere.ok ? ok({ round }) : fromHere;
+    return roundAccess(this.resolve.roundRepo, roundId, trace);
   }
 
   protected async execute(
     { reason }: Input,
-    { round }: Loaded,
+    { round }: RoundAccess,
     uow: UnitOfWork,
     caller: Caller<Identified>,
     trace: Trace,

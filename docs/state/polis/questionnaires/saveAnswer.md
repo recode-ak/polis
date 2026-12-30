@@ -4,13 +4,13 @@
 
 Вид: UC (`useCase`) · id: `polis/questionnaires/saveAnswer` · открыт человеку
 
-Человек отвечает на один вопрос круга, где его спросили, из приложения, которое круг открыло; из другого — ACCESS_DENIED. Вызов несёт весь ответ на этот вопрос, поэтому сохранять можно после каждого нажатия, а повтор безвреден. Место называют part и question, а в части о людях ещё personId: шаги, которые спрашивают сейчас, — в steps. Меньше min — сохраняется, но вопрос не закрыт. Ответ открывает и скрывает вопросы с showIf; скрылся вопрос — его ответ снят. До конца круга сказанное видит только он сам. Ответ — ход: что сказано и сколько осталось. Закончить — finishAnswer; после него этим не меняют.
+Человек отвечает на один вопрос круга, где его спросили, из приложения, которое круг открыло; из другого — ACCESS_DENIED. Вызов несёт весь ответ на этот вопрос, поэтому сохранять можно после каждого нажатия, а повтор безвреден. Место называют part и question, а в части о людях ещё personId: шаги, которые спрашивают сейчас, — в steps. Меньше min — сохраняется, но вопрос не закрыт. Ответ открывает и скрывает вопросы с showIf; скрылся вопрос — его ответ снят. До конца круга сказанное видит только он сам. Ответ — ход: что сказано и сколько осталось. Закончить — finishAnswer; после него правят через reviseAnswer.
 
 Код: `platform/domain/src/questionnaires/answer/uc/save-answer.uc.ts`, `backend/questionnaires/src/answer/uc/save-answer.uc.ts`
 
 ## Связи
 
-- → Отказывает ошибкой: [Ответ не того вида](errors.md#answer/ANSWER_DOES_NOT_FIT), [Ответ закончен](errors.md#answer/ANSWER_FINISHED), [Об этом не спрашивали](errors.md#answer/ANSWER_NOT_ASKED), [Такого варианта нет](errors.md#answer/ANSWER_NO_SUCH_OPTION), [Этого вопроса сейчас нет](errors.md#answer/ANSWER_OFF_PATH), [Вопрос обязательный](errors.md#answer/ANSWER_REQUIRED), [Ответ слишком велик](errors.md#answer/ANSWER_TOO_LONG), [Круг закрыт](errors.md#round/ROUND_CLOSED)
+- → Отказывает ошибкой: [Ответ не того вида](errors.md#answer/ANSWER_DOES_NOT_FIT), [Ответ закончен](errors.md#answer/ANSWER_FINISHED), [Об этом не спрашивали](errors.md#answer/ANSWER_NOT_ASKED), [Такого варианта нет](errors.md#answer/ANSWER_NO_SUCH_OPTION), [Этого вопроса сейчас нет](errors.md#answer/ANSWER_OFF_PATH), [Вопрос обязательный](errors.md#answer/ANSWER_REQUIRED), [Слишком много слов](errors.md#answer/ANSWER_TOO_LONG), [Круг закрыт](errors.md#round/ROUND_CLOSED)
 - → Работает с агрегатом: [Ответ](answer.md)
 
 ## Свойства

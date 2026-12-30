@@ -1,9 +1,10 @@
 import { BaseEntityFields, F } from 'dmg-core';
 import * as v from 'valibot';
+import { GoneFields } from '../gone';
 import { RoundFields } from '../round/round.state';
 import { SaidVo } from './said';
 
-/** Ответ целиком — до стольких байт. */
+/** Ответ целиком, со всеми редакциями, — до стольких байт. */
 export const ANSWER_BYTES = 100 * 1024;
 
 /** Где сказано: часть, вопрос и, в части о людях, о ком. */
@@ -26,10 +27,23 @@ export const PickedVo = v.pipe(
 
 export const SaidAtVo = v.strictObject({ ...PlaceFields, said: SaidVo });
 
+export const PreviousAtVo = v.strictObject({
+  ...SaidAtVo.entries,
+  ...GoneFields,
+});
+
 export const AnswerFields = {
   askedId: RoundFields.asked.askedId,
   ...PlaceFields,
   lastSavedAt: F.timestamp('последнего сохранения'),
+  revisedAt: v.pipe(
+    v.optional(F.timestamp('правки')),
+    v.description('Когда правил после «Готово»; нет — не правил'),
+  ),
+  erasedAt: v.pipe(
+    v.optional(F.timestamp('стирания')),
+    v.description('Когда стёр ответ; нет — не стирал'),
+  ),
 };
 
 /** Схема строгая: незнакомое поле останавливает чтение, а не стирается. */
@@ -41,12 +55,21 @@ export const AnswerState = v.strictObject({
     F.sensitive(v.array(SaidAtVo)),
     v.description('Что сказано, по вопросам'),
   ),
+  previous: v.pipe(
+    F.sensitive(v.array(PreviousAtVo)),
+    v.description(
+      'Сказанное после «Готово» прежде, по дням: исправленное и стёртое',
+    ),
+  ),
   picked: PickedVo,
   lastSavedAt: AnswerFields.lastSavedAt,
+  revisedAt: AnswerFields.revisedAt,
+  erasedAt: AnswerFields.erasedAt,
 });
 
 export type AnswerState = v.InferOutput<typeof AnswerState>;
 export type SaidAt = AnswerState['said'][number];
+export type PreviousAt = AnswerState['previous'][number];
 /** Место в ответе: один вопрос об одном человеке. */
 export type Place = Omit<SaidAt, 'said'>;
 /** Что человек уже решил: сказанное и отмеченные. */

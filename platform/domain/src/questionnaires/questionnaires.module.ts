@@ -4,6 +4,10 @@ import { ProjectsModuleDef } from '../projects/contract';
 import { UserModuleDef } from '../user/contract';
 import { AnswerArDef } from './answer/answer.ar';
 import {
+  EraseAnswerUcDef,
+  ExternalEraseAnswerUcDef,
+} from './answer/uc/erase-answer.uc';
+import {
   ExternalGetMyAnswerUcDef,
   GetMyAnswerUcDef,
 } from './answer/uc/get-my-answer.uc';
@@ -16,6 +20,10 @@ import {
   MarkPeopleUcDef,
 } from './answer/uc/mark-people.uc';
 import {
+  ExternalReviseAnswerUcDef,
+  ReviseAnswerUcDef,
+} from './answer/uc/revise-answer.uc';
+import {
   ExternalSaveAnswerUcDef,
   SaveAnswerUcDef,
 } from './answer/uc/save-answer.uc';
@@ -25,6 +33,10 @@ import {
   CloseRoundUcDef,
   ExternalCloseRoundUcDef,
 } from './round/uc/close-round.uc';
+import {
+  EraseOwnWordUcDef,
+  ExternalEraseOwnWordUcDef,
+} from './round/uc/erase-own-word.uc';
 import {
   ExternalFinishAnswerUcDef,
   FinishAnswerUcDef,
@@ -42,13 +54,17 @@ import {
   ExternalOpenRoundUcDef,
   OpenRoundUcDef,
 } from './round/uc/open-round.uc';
+import {
+  ExternalSayOwnWordUcDef,
+  SayOwnWordUcDef,
+} from './round/uc/say-own-word.uc';
 // gen:defs:imports
 
 export const QuestionnairesModuleDef = ModuleDef.define({
   name: 'questionnaires',
   label: 'Анкеты',
   description:
-    'Приложение спрашивает нескольких людей об одном поводе — круг — и сразу открывает каждому задачу. Человек отвечает по одному вопросу и нажимает «Готово». Круг кончается последним «Готово», по сроку или по просьбе приложения, и ему уходит весть. До конца круга слова видит только тот, кто их сказал, после — все. Что ответ значит, решает приложение: здесь он прав и голосов не меняет.',
+    'Приложение спрашивает нескольких людей об одном поводе — круг — и сразу открывает каждому задачу. Человек отвечает по одному вопросу и нажимает «Готово». Круг кончается последним «Готово», по сроку или по просьбе приложения, и ему уходит весть. До конца круга слова видит только тот, кто их сказал, после — все. Дальше автор свои слова правит и стирает, а тот, о ком сказали, ставит рядом своё; прежнее видно всегда. Что ответ значит, решает приложение: здесь он прав и голосов не меняет.',
   dependsOn: [
     PolisModuleDef,
     ProjectsModuleDef,
@@ -66,6 +82,10 @@ export const QuestionnairesModuleDef = ModuleDef.define({
     SaveAnswerUcDef,
     FinishAnswerUcDef,
     CloseRoundUcDef,
+    ReviseAnswerUcDef,
+    EraseAnswerUcDef,
+    SayOwnWordUcDef,
+    EraseOwnWordUcDef,
     GetMyAnswerUcDef,
     GetRoundUcDef,
     ListRoundProgressUcDef,
@@ -87,7 +107,7 @@ export const ExternalQuestionnairesModuleDef = ModuleDef.define({
   name: QuestionnairesModuleDef.name,
   label: 'Анкеты (open-polis)',
   description:
-    'Спросить нескольких людей об одном поводе: приложение, которое ведёт полис, открывает круг, люди отвечают из него же. Круг кончается последним «Готово», по сроку или по closeRound; тогда приходит весть. Задачи людям открывает и закрывает polis. До конца круга слова видит только сказавший, после — все.',
+    'Спросить нескольких людей об одном поводе: приложение, которое ведёт полис, открывает круг, люди отвечают из него же. Круг кончается последним «Готово», по сроку или по closeRound; тогда приходит весть. Задачи людям открывает и закрывает polis. До конца круга слова видит только сказавший, после — все. Дальше автор свои слова правит, reviseAnswer, или стирает, eraseAnswer, а тот, о ком сказали, ставит рядом своё, sayOwnWord; прежнее видно всегда.',
   external: true,
   dependsOn: [ExternalPolisModuleDef],
   aggregates: [RoundArDef, AnswerArDef],
@@ -97,6 +117,10 @@ export const ExternalQuestionnairesModuleDef = ModuleDef.define({
     ExternalSaveAnswerUcDef,
     ExternalFinishAnswerUcDef,
     ExternalCloseRoundUcDef,
+    ExternalReviseAnswerUcDef,
+    ExternalEraseAnswerUcDef,
+    ExternalSayOwnWordUcDef,
+    ExternalEraseOwnWordUcDef,
     ExternalGetMyAnswerUcDef,
     ExternalGetRoundUcDef,
     ExternalListRoundProgressUcDef,

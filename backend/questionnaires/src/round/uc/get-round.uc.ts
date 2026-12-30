@@ -55,7 +55,7 @@ export class GetRoundUc extends UseCaseFromDef<
             answers.find(({ uuid }) => uuid === row.asked.askedId),
           ),
         ),
-        ownWords: [],
+        ownWords: [...round.ownWords],
       }),
     });
   }
@@ -68,6 +68,6 @@ function answerView({ asked }: AskedSheet, answer: AnswerAr | undefined) {
     ...{ askedId, personId, sheet: asked.sheet, people, wordsOf },
     finishedAt: finished?.at,
     answered: finished?.answered ?? false,
-    said: shownOf(asked, answer?.said),
+    ...shownOf(asked, answer),
   };
 }

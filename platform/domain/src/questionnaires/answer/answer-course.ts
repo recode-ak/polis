@@ -112,30 +112,32 @@ export type Unfit =
   | ErrorOf<typeof AnswerErrors.DOES_NOT_FIT>
   | ErrorOf<typeof AnswerErrors.REQUIRED>;
 
-/** Спрашивают ли это место и годится ли ответ; `null` — снять, годится всегда. */
+/** Спрашивают ли это место и годится ли ответ; `null` — снять, годится всегда. Отдаёт сам вопрос. */
 export function checkSaid(
   questions: Questions,
   told: Told,
   { place, said }: { readonly place: Place; readonly said: Said | null },
-): Result<void, Unfit> {
+): Result<Question, Unfit> {
   const step = pathOf(questions, told)
     .filter(isAsk)
     .find((each) => isAt(each, place));
   if (!step) return AnswerErrors.OFF_PATH.err();
-  if (said === null) return ok();
-  const { kind, required } = step.asks;
-  if ('skipped' in said) return required ? AnswerErrors.REQUIRED.err() : ok();
+  const { asks } = step;
+  if (said === null) return ok(asks);
+  const { kind, required } = asks;
+  if ('skipped' in said)
+    return required ? AnswerErrors.REQUIRED.err() : ok(asks);
   if (kind === 'words') {
-    return 'words' in said ? ok() : AnswerErrors.DOES_NOT_FIT.err({ kind });
+    return 'words' in said ? ok(asks) : AnswerErrors.DOES_NOT_FIT.err({ kind });
   }
   if (!('options' in said)) return AnswerErrors.DOES_NOT_FIT.err({ kind });
-  return checkChoice(step.asks, said);
+  return checkChoice(asks, said);
 }
 
 function checkChoice(
   asks: Question,
   { options: chosen, clarify = {} }: Extract<Said, { options: string[] }>,
-): Result<void, Unfit> {
+): Result<Question, Unfit> {
   const { kind, options = [] } = asks;
   const clarified = Object.keys(clarify);
   const option = [...chosen, ...clarified].find(
@@ -148,7 +150,7 @@ function checkChoice(
     chosen.includes(code) &&
     options.some((known) => known.code === code && known.clarify);
   return clarified.every(isAsked)
-    ? ok()
+    ? ok(asks)
     : AnswerErrors.DOES_NOT_FIT.err({ kind });
 }
 
@@ -188,10 +190,7 @@ export const CourseVo = v.object({
     v.optional(F.timestamp('«Готово»')),
     v.description('Когда закончил; нет — не закончил'),
   ),
-  erasedAt: v.pipe(
-    v.optional(F.timestamp('стирания')),
-    v.description('Когда стёр ответ; нет — не стирал'),
-  ),
+  erasedAt: AnswerFields.erasedAt,
   picked: PickedVo,
   steps: v.pipe(
     F.sensitive(
@@ -225,6 +224,7 @@ export type Course = v.InferOutput<typeof CourseVo>;
 type Progress = Told & {
   readonly lastSavedAt?: Timestamp | undefined;
   readonly finished?: { readonly at: Timestamp } | undefined;
+  readonly erasedAt?: Timestamp | undefined;
 };
 
 type StepState = Course['steps'][number]['state'];
@@ -240,7 +240,7 @@ function stateOf(step: Step, { said, picked }: Told): StepState {
 }
 
 export function courseOf(questions: Questions, told: Progress): Course {
-  const { said, picked, lastSavedAt, finished } = told;
+  const { said, picked, lastSavedAt, finished, erasedAt } = told;
   const steps = pathOf(questions, told).map((step) => {
     const { part, personId, question } = step;
     const found = said.find((at) => isAt(at, step));
@@ -259,6 +259,7 @@ export function courseOf(questions: Questions, told: Progress): Course {
     state: finished ? 'finished' : begun,
     ...(lastSavedAt !== undefined && { lastSavedAt }),
     ...(finished && { finishedAt: finished.at }),
+    ...(erasedAt !== undefined && { erasedAt }),
     ...{ picked, steps },
     left: steps.filter(isOpen).length,
   };

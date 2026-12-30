@@ -149,6 +149,85 @@ describe.each(sources)('%s: экраны', (_name, open) => {
     });
   });
 
+  it('прочёл о себе: слово рядом, автор поправил и стёр — прежнее видно с днём', async () => {
+    const { polisId, school, act, read } = await groupIn(open);
+    const send = (uc: string, input: object, uuid: string) =>
+      school.ask(M, uc, input, uuid);
+    // Правка ответа в идущем круге не видна: ни новое, ни прежнее.
+    const inOpen = { askedId: OPEN_VERA, ...aboutAnna };
+    const running = await read('getRound', { roundId: OPEN });
+    await act('reviseAnswer', inOpen, VERA);
+    await act('eraseAnswer', { askedId: OPEN_VERA }, VERA);
+    expect(await read('getRound', { roundId: OPEN })).toEqual(running);
+
+    const round = { roundId: ROUND };
+    const touched = { ...round, polisId, about: [ANNA], authorIds: [VERA] };
+    const none = await send('eraseOwnWord', round, ANNA);
+    expectErr(none, 'ROUND_NO_OWN_WORD');
+    const early = await send('sayOwnWord', { roundId: OPEN, text: 'Я' }, ANNA);
+    expectErr(early, 'ROUND_STILL_OPEN');
+    const said = { ...round, text: 'Держу' };
+    for (const changed of [true, false]) {
+      expect(await act('sayOwnWord', said, ANNA)).toEqual({
+        ...{ ...touched, changed },
+      });
+    }
+    const never = { options: ['never'] };
+    const revised = { askedId: BY_VERA, ...aboutAnna, said: never };
+    for (const changed of [true, false]) {
+      expect(await act('reviseAnswer', revised, VERA)).toEqual({
+        ...{ ...touched, changed },
+      });
+    }
+    const about = { personIds: [ANNA], asCodes: ['student'] };
+    const word = { text: 'Держу', at: LATER };
+    expect(await read('listPersonAnswers', about)).toMatchObject({
+      items: [
+        {
+          ...{ revisedAt: LATER, ownWord: word },
+          said: [
+            {
+              options: [{ code: 'never' }],
+              previous: [{ options: [{ code: 'always' }], until: LATER }],
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(await act('eraseAnswer', { askedId: BY_VERA }, VERA)).toEqual(
+      touched,
+    );
+    expect(await act('eraseOwnWord', round, ANNA)).toEqual(touched);
+    const late = await send('reviseAnswer', revised, VERA);
+    expectErr(late, 'ANSWER_ERASED');
+    const erased = { until: LATER, erased: true };
+    const { said: always, ...place } = aboutAnna;
+    const seen = await read('getRound', round);
+    expect(seen).toMatchObject({
+      answers: [
+        {
+          ...{ said: [], revisedAt: LATER, erasedAt: LATER },
+          previous: [
+            { ...place, said: always, until: LATER },
+            { ...place, said: never, ...erased },
+            { ...aboutWeek, ...erased },
+          ],
+        },
+        {},
+      ],
+    });
+    expect(seen).toHaveProperty('ownWords', [
+      {
+        ...{ personId: ANNA, at: LATER, erasedAt: LATER },
+        previous: [{ text: 'Держу', ...erased }],
+      },
+    ]);
+    expect(await read('listPersonAnswers', about)).toMatchObject({
+      ...{ items: [{ said: [], erasedAt: LATER }], total: 1 },
+    });
+  });
+
   it('отзывы о школе: обо всех менторах сразу', async () => {
     const { read } = await groupIn(open);
     const input = { personIds: [VERA, ANNA], asCodes: ['mentor'] };

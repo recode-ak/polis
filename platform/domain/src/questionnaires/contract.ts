@@ -6,6 +6,11 @@
 
 /** Кто: транспорт. Зачем: ветвление по коду отказа. */
 export { AnswerErrors } from './answer/answer.errors';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: стереть ответ. */
+export {
+  EraseAnswerUcDef,
+  ExternalEraseAnswerUcDef,
+} from './answer/uc/erase-answer.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: показать человеку его ответ. */
 export {
   ExternalGetMyAnswerUcDef,
@@ -21,6 +26,11 @@ export {
   ExternalMarkPeopleUcDef,
   MarkPeopleUcDef,
 } from './answer/uc/mark-people.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: поправить законченный ответ. */
+export {
+  ExternalReviseAnswerUcDef,
+  ReviseAnswerUcDef,
+} from './answer/uc/revise-answer.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: сохранить ответ на вопрос. */
 export {
   ExternalSaveAnswerUcDef,
@@ -42,6 +52,11 @@ export {
   CloseRoundUcDef,
   ExternalCloseRoundUcDef,
 } from './round/uc/close-round.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: стереть своё слово. */
+export {
+  EraseOwnWordUcDef,
+  ExternalEraseOwnWordUcDef,
+} from './round/uc/erase-own-word.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: закончить ответ. */
 export {
   ExternalFinishAnswerUcDef,
@@ -64,4 +79,9 @@ export {
   ExternalOpenRoundUcDef,
   OpenRoundUcDef,
 } from './round/uc/open-round.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: ответить на сказанное о себе. */
+export {
+  ExternalSayOwnWordUcDef,
+  SayOwnWordUcDef,
+} from './round/uc/say-own-word.uc';
 // gen:exports

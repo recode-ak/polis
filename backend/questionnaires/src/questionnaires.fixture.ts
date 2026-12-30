@@ -36,9 +36,11 @@ import {
   testAppContext,
   testUuid,
 } from 'dmg-core/testing';
+import { EraseAnswerUc } from './answer/uc/erase-answer.uc';
 import { GetMyAnswerUc } from './answer/uc/get-my-answer.uc';
 import { ListPersonAnswersUc } from './answer/uc/list-person-answers.uc';
 import { MarkPeopleUc } from './answer/uc/mark-people.uc';
+import { ReviseAnswerUc } from './answer/uc/revise-answer.uc';
 import { SaveAnswerUc } from './answer/uc/save-answer.uc';
 import { AnswerSqliteRepo } from './infra/answer.sqlite-repo';
 import { questionnairesStore } from './infra/questionnaires.store';
@@ -47,11 +49,13 @@ import type { QuestionnairesDeps } from './questionnaires.module';
 import { CloseDueRoundsJob } from './round/job/close-due-rounds.job';
 import { unlocked } from './round/job/exclusive';
 import { CloseRoundUc } from './round/uc/close-round.uc';
+import { EraseOwnWordUc } from './round/uc/erase-own-word.uc';
 import { FinishAnswerUc } from './round/uc/finish-answer.uc';
 import { GetRoundUc } from './round/uc/get-round.uc';
 import { ListRoundProgressUc } from './round/uc/list-round-progress.uc';
 import { ListRoundsUc } from './round/uc/list-rounds.uc';
 import { OpenRoundUc } from './round/uc/open-round.uc';
+import { SayOwnWordUc } from './round/uc/say-own-word.uc';
 
 export const SCHOOL = 'open-school';
 export const ROUND = testUuid('round');
@@ -325,6 +329,43 @@ export class QuestionnairesStand {
       caller,
       fromApp(app),
     );
+  }
+
+  revise(
+    input: SaveInput,
+    caller: Caller<Identified>,
+    app: string | null = SCHOOL,
+  ) {
+    const uc = new ReviseAnswerUc(this.deps, DEF);
+    return uc.handle(input, caller, fromApp(app));
+  }
+
+  erase(
+    askedId: string,
+    caller: Caller<Identified>,
+    app: string | null = SCHOOL,
+  ) {
+    const uc = new EraseAnswerUc(this.deps, DEF);
+    return uc.handle({ askedId }, caller, fromApp(app));
+  }
+
+  sayOwn(
+    text: string,
+    caller: Caller<Identified>,
+    app: string | null = SCHOOL,
+    roundId: string = ROUND,
+  ) {
+    const uc = new SayOwnWordUc(this.deps, DEF);
+    return uc.handle({ roundId, text }, caller, fromApp(app));
+  }
+
+  eraseOwn(
+    caller: Caller<Identified>,
+    app: string | null = SCHOOL,
+    roundId: string = ROUND,
+  ) {
+    const uc = new EraseOwnWordUc(this.deps, DEF);
+    return uc.handle({ roundId }, caller, fromApp(app));
   }
 
   close(

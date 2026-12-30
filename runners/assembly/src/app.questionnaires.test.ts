@@ -313,6 +313,45 @@ describe('App: анкеты', () => {
     expect(rows.filter((line) => /secret-|skipped/.test(line))).toEqual([]);
   });
 
+  it('исправленное, стёртое и свои слова — тоже только в базе', async () => {
+    await opened();
+    const uc = (name: string) => `questionnaires.${name}`;
+    const place = { ...said, question: 'case' };
+    const wordsOf = (words: string) => ({ ...place, said: { words } });
+    await act(uc('saveAnswer'), wordsOf('Слово-первое'), as(VERA));
+    await finish();
+    const [revise, say] = [uc('reviseAnswer'), uc('sayOwnWord')];
+    await act(revise, wordsOf('Слово-второе'), as(VERA));
+    const wrong = { ...wordsOf('Слово-лишнее'), question: 'steps' };
+    expectErr(await send(revise, wrong, as(VERA)), 'ANSWER_DOES_NOT_FIT');
+    const mine = (text: string) => ({ roundId: ROUND, text });
+    await act(say, mine('Моё-первое'), as(MARK));
+    await act(say, mine('Моё-второе'), as(MARK));
+    const nobody = await send(say, mine('Моё-лишнее'), as(LEADER));
+    expectErr(nobody, 'ROUND_NOTHING_ABOUT_YOU');
+    await act(uc('eraseAnswer'), { askedId: BY_VERA }, as(VERA));
+    await act(uc('eraseOwnWord'), { roundId: ROUND }, as(MARK));
+
+    const read = await act(uc('getRound'), { roundId: ROUND }, as(LEADER));
+    const about = { personIds: [MARK] };
+    await act(uc('listPersonAnswers'), about, as(LEADER));
+    const kept = ['Слово-первое', 'Слово-второе', 'Моё-первое', 'Моё-второе'];
+    for (const text of kept) {
+      expect(JSON.stringify(read)).toContain(text);
+      expect(filesWith(text)).toEqual(['questionnaires.db']);
+    }
+    for (const text of ['Слово-лишнее', 'Моё-лишнее']) {
+      expect(filesWith(text)).toEqual([]);
+    }
+    // О ком ответ и кто сказал о человеке, журнал не знает.
+    const answers = logged('reviseAnswer', 'eraseAnswer');
+    expect(answers.length).toBeGreaterThan(2);
+    expect(answers.filter((line) => line.includes(MARK))).toEqual([]);
+    const own = logged('sayOwnWord', 'eraseOwnWord');
+    expect(own.length).toBeGreaterThan(3);
+    expect(own.filter((line) => line.includes(VERA))).toEqual([]);
+  });
+
   it('добавленного знает и журнал: о нём спросили сервис людей', async () => {
     const thanks = {
       ...{ code: 'thanks', about: 'people', pick: true },

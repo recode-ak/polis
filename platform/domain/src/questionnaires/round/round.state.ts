@@ -1,6 +1,7 @@
 import { actionInput, TextFields, TextLimits } from '@polis/kernel';
 import { BaseEntityFields, F } from 'dmg-core';
 import * as v from 'valibot';
+import { GoneFields } from '../gone';
 import {
   areUnique,
   markOf,
@@ -128,7 +129,37 @@ export const RoundFields = {
 
 const WhomVo = v.strictObject({
   ...personOf(TextFields.line).entries,
-  answered: F.boolean('Сказано ли о нём хоть что-то'),
+  answered: F.boolean('Сказано ли о нём к «Готово»: по этому считают'),
+  told: F.boolean('Есть ли что о нём показать: меняется с правкой'),
+});
+
+/** Своё слово со всеми редакциями — до стольких байт. */
+export const OWN_WORD_BYTES = 20 * 1024;
+
+export const OwnWordVo = v.strictObject({
+  personId: F.uuid('того, о ком сказали'),
+  text: v.pipe(
+    v.optional(TextFields.block('Своё слово')),
+    v.description('Его слово; нет — стёр'),
+  ),
+  at: F.timestamp('слова'),
+  erasedAt: v.pipe(
+    v.optional(F.timestamp('стирания')),
+    v.description('Когда стёр; нет — слово на месте'),
+  ),
+  previous: v.pipe(
+    v.optional(
+      v.array(
+        v.strictObject({
+          text: TextFields.block('Прежнее слово'),
+          ...GoneFields,
+        }),
+      ),
+    ),
+    v.description(
+      'Что говорил прежде, по дням: исправленное и стёртое; нет — не менял',
+    ),
+  ),
 });
 
 const AskedVo = v.strictObject({
@@ -148,7 +179,7 @@ const AskedVo = v.strictObject({
           F.sensitive(v.array(WhomVo)),
           v.description('О ком спросили в итоге и о ком он сказал'),
         ),
-        self: F.boolean('Сказал ли о себе'),
+        self: F.boolean('Есть ли что показать о себе: меняется с правкой'),
       }),
     ),
     v.description('Когда закончил; нет — ещё нет'),
@@ -167,12 +198,16 @@ export const RoundState = v.strictObject({
   sheets: RoundFields.sheets,
   asked: v.pipe(v.array(AskedVo), v.description('Кого спросили')),
   closed: RoundFields.closed,
+  ownWords: v.pipe(
+    F.sensitive(v.array(OwnWordVo)),
+    v.description('Что сказали о круге те, о ком в нём говорили'),
+  ),
 });
 
 export type RoundState = v.InferOutput<typeof RoundState>;
 export type Asked = RoundState['asked'][number];
 /** О ком спросили одного: кем приходится и сказано ли. */
-export type Whom = v.InferOutput<typeof WhomVo>;
+export type Whom = Omit<v.InferOutput<typeof WhomVo>, 'told'>;
 export type Closed = v.InferOutput<typeof ClosedVo>;
 export type Occasion = RoundState['occasion'];
 /** Люди по частям листа. */

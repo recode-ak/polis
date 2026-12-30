@@ -1,17 +1,21 @@
 import { actionInput } from '@polis/kernel';
 import { allowAll, F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
-import { SaidAtVo } from '../../answer/answer.state';
+import {
+  AnswerFields,
+  PreviousAtVo,
+  SaidAtVo,
+} from '../../answer/answer.state';
 import { RoundArDef } from '../round.ar';
 import { RoundErrors } from '../round.errors';
-import { RoundFields } from '../round.state';
+import { OwnWordVo, RoundFields } from '../round.state';
 
 /** Открыто всем, и гостю: ответ от читателя не зависит. */
 const GET_ROUND = {
   name: 'getRound',
   label: 'Круг целиком',
   description:
-    'Один круг: повод, листы вопросов, сколько людей спросили и сколько сказало хоть что-то. Пока круг открыт, больше ничего: ни слов, ни кого спросили, ни кто закончил. Закрыт — ещё чем и когда кончился, каждый спрошенный и его ответы. Не закончил — его слов нет: черновик не открывается; пропуски не показываются. Отвечает всем одинаково, и гостю.',
+    'Один круг: повод, листы вопросов, сколько людей спросили и сколько сказало хоть что-то. Пока круг открыт, больше ничего: ни слов, ни кого спросили, ни кто закончил. Закрыт — ещё чем и когда кончился, каждый спрошенный и его ответы. Исправленное и стёртое после «Готово» остаётся рядом, в previous, с днём; дни правки и стирания — revisedAt, erasedAt; стёр — said пуст. Свои слова тех, о ком сказали, — ownWords, тоже с прежними. Не закончил — его слов нет: черновик не открывается; пропуски не показываются. Отвечает всем одинаково, и гостю.',
   type: 'query',
   aggregate: RoundArDef,
   callers: ['guest', 'user', 'system'],
@@ -39,28 +43,30 @@ const GET_ROUND = {
               v.optional(F.timestamp('«Готово»')),
               v.description('Когда закончил; нет — не закончил'),
             ),
-            answered: F.boolean('Сказал ли хоть что-то'),
+            answered: F.boolean(
+              'Сказал ли хоть что-то к «Готово»: правка и стирание этого не меняют',
+            ),
             said: v.pipe(
               F.sensitive(v.array(SaidAtVo)),
               v.description('Что сказано, в порядке вопросов'),
             ),
+            previous: v.pipe(
+              F.sensitive(v.optional(v.array(PreviousAtVo))),
+              v.description(
+                'Что говорил прежде, по дням: исправленное и стёртое; нет — не менял',
+              ),
+            ),
+            revisedAt: AnswerFields.revisedAt,
+            erasedAt: AnswerFields.erasedAt,
           }),
         ),
       ),
       v.description('Каждый спрошенный и его ответ; нет — круг открыт'),
     ),
     ownWords: v.pipe(
-      v.optional(
-        v.array(
-          v.object({
-            personId: F.uuid('того, о ком спрашивали'),
-            text: F.sensitive(F.string('Его слово')),
-            at: F.timestamp('слова'),
-          }),
-        ),
-      ),
+      v.optional(F.sensitive(v.array(OwnWordVo))),
       v.description(
-        'Что сказали о круге те, о ком спрашивали; пока не работает и всегда пусто. Нет — круг открыт',
+        'Что сказали о круге те, о ком в нём говорили. Нет — круг открыт',
       ),
     ),
     imported: v.pipe(
