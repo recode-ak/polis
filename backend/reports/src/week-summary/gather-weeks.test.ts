@@ -608,6 +608,27 @@ describe('неделя и сбои', () => {
     expect(stand.weeksUpTo()).toBe('2027-01-10');
   });
 
+  it('неделя не закрылась — сбой в отчёте прогона, закроет следующий, не спрашивая', async () => {
+    twoDays(PAY);
+    await days();
+    const { answerWeek } = stand;
+    stand.answerWeek = async () => err('нет ответа');
+    await run(GATHER);
+    stand.answerWeek = answerWeek;
+    stand.askedWeeks.length = 0;
+    const { save } = stand.companyWeekRepo;
+    stand.companyWeekRepo.save = async () => {
+      throw new Error('нет места');
+    };
+    expect((await run(GATHER + HOUR)).failed).toBe(1);
+    expect(stand.weeksUpTo()).toBe('2027-01-10');
+    expect(asked()).toEqual(['Оплата', 'Сайт']);
+    stand.companyWeekRepo.save = save;
+    expect((await run(GATHER + 2 * HOUR)).failed).toBe(0);
+    expect(stand.weeksUpTo()).toBe(SUNDAY);
+    expect(asked()).toHaveLength(2);
+  });
+
   it('последний день не собран — неделя ждёт его', async () => {
     twoDays(PAY);
     for (const name of ['а', 'б']) {
