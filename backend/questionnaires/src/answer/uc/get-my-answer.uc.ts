@@ -2,6 +2,7 @@ import {
   type AnswerAr,
   courseOf,
   GetMyAnswerUcDef,
+  NOTHING,
   type QuestionnairesModuleDef,
 } from '@polis/domain/questionnaires';
 import { type Caller, type Identified, ok } from 'dmg-core';
@@ -49,15 +50,13 @@ export class GetMyAnswerUc extends UseCaseFromDef<
     { round, asked, sheet, answer }: AskedAccess & Fetched,
   ) {
     const { people, wordsOf, finished } = asked;
-    const said = {
-      ...{ said: answer?.said ?? [], lastSavedAt: answer?.lastSavedAt },
-      finished,
-    };
+    const { said, picked } = answer ?? NOTHING;
+    const told = { said, picked, lastSavedAt: answer?.lastSavedAt, finished };
     return ok({
       askedId,
       round: round.details(),
       ...{ sheet, people, wordsOf },
-      answer: courseOf({ sheet, people }, said),
+      answer: courseOf({ sheet, people }, told),
     });
   }
 }

@@ -19,11 +19,11 @@
 |---|---|
 | Модуль | 10 |
 | Агрегат | 18 |
-| UC | 117 |
+| UC | 118 |
 | Задание | 3 |
 | Доменное правило | 51 |
 | Событие | 58 |
-| Ошибка | 108 |
+| Ошибка | 110 |
 | Процесс | 2 |
 | Этап процесса | 6 |
 
@@ -58,7 +58,7 @@
 | [Труд](polis/labor/index.md) | [errors.md](polis/labor/errors.md) 1 |
 | [Полис](polis/polis/index.md) | [events.md](polis/polis/events.md) 25 · [errors.md](polis/polis/errors.md) 39 |
 | [Проекты](polis/projects/index.md) | [events.md](polis/projects/events.md) 31 · [errors.md](polis/projects/errors.md) 35 |
-| [Анкеты](polis/questionnaires/index.md) | [events.md](polis/questionnaires/events.md) 1 · [errors.md](polis/questionnaires/errors.md) 11 |
+| [Анкеты](polis/questionnaires/index.md) | [events.md](polis/questionnaires/events.md) 1 · [errors.md](polis/questionnaires/errors.md) 13 |
 | [Отчётность](polis/reports/index.md) | [events.md](polis/reports/events.md) 1 · [errors.md](polis/reports/errors.md) 14 |
 | [Ловушки](polis/traps/index.md) | [errors.md](polis/traps/errors.md) 3 |
 | [Пользователи](polis/user/index.md) (внешний модуль) | [errors.md](polis/user/errors.md) 2 |

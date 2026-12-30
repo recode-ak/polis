@@ -35,13 +35,13 @@
 - **Файлы:** `platform/domain/src/questionnaires/{round,answer}/**`, `backend/questionnaires/src/answer/**`, `connect/src/questionnaires.test.ts`.
 - **Листы:** `platform/domain/docs/questionnaires.md`.
 
-- [ ] Бриф (служебная)
-- [ ] Красные тесты: три формы, лист ушедшего, анкета курса школы (US-1, US-2, US-7)
-- [ ] `showIf`, `min` и `max`, уточнение, пропуск, `required` (US-2, US-7)
-- [ ] `pick`, `canAdd`, `markPeople` (US-2, US-5)
-- [ ] Ход ответа и `left` (US-7)
-- [ ] Тест сборки «слова только в базе» видит снятую пометку `F.sensitive` у `picked` (`answer-course.ts`) и у `personId` в `ANSWER_NOT_WHOLE` (`answer.errors.ts`): заработают с `markPeople` и `required` (служебная)
-- [ ] Сдача: `docs:gen`, `check`, раздел «Сдача» брифа
+- [x] Бриф (служебная)
+- [x] Красные тесты: три формы, лист ушедшего, анкета курса школы (US-1, US-2, US-7)
+- [x] `showIf`, `min` и `max`, уточнение, пропуск, `required` (US-2, US-7)
+- [x] `pick`, `canAdd`, `markPeople` (US-2, US-5)
+- [x] Ход ответа и `left` (US-7)
+- [x] Тест сборки «слова только в базе» видит снятую пометку `F.sensitive` у `picked` (`answer-course.ts`) и у `personId` в `ANSWER_NOT_WHOLE` (`answer.errors.ts`): заработают с `markPeople` и `required` (служебная)
+- [x] Сдача: `docs:gen`, `check`, раздел «Сдача» брифа
 - [ ] Ревью другой комнатой
 - [ ] spec, план и листы приведены к сдаче
 

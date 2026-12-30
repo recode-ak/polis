@@ -9,10 +9,12 @@ import {
   ProjectsModuleDef,
 } from '@polis/domain/projects/contract';
 import {
+  type MarkPeopleUcDef,
   type OpenRoundUcDef,
   QuestionnairesModuleDef,
   type SaveAnswerUcDef,
 } from '@polis/domain/questionnaires/contract';
+import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
 import {
   type Caller,
   CoreErrors,
@@ -26,6 +28,7 @@ import {
 import { ModuleFacades } from 'dmg-core/app';
 import { StubFacade, testAppContext, testUuid } from 'dmg-core/testing';
 import { GetMyAnswerUc } from './answer/uc/get-my-answer.uc';
+import { MarkPeopleUc } from './answer/uc/mark-people.uc';
 import { SaveAnswerUc } from './answer/uc/save-answer.uc';
 import { AnswerSqliteRepo } from './infra/answer.sqlite-repo';
 import { questionnairesStore } from './infra/questionnaires.store';
@@ -40,6 +43,8 @@ export const ROUND = testUuid('round');
 export const POLIS = testUuid('polis');
 export const STUDENT = testUuid('student');
 export const MENTOR = testUuid('mentor');
+export const SECOND = testUuid('second');
+/** О нём не спрашивали; сервис людей его знает. */
 export const ALIEN = testUuid('alien');
 export const BY_MENTOR = testUuid('by-mentor');
 export const BY_STUDENT = testUuid('by-student');
@@ -64,6 +69,7 @@ export const fromApp = (name: string | null) =>
 
 export type OpenInput = InputOf<typeof OpenRoundUcDef>;
 type SaveInput = InputOf<typeof SaveAnswerUcDef>;
+type MarkInput = InputOf<typeof MarkPeopleUcDef>;
 
 export const openInput: OpenInput = {
   ...{ roundId: ROUND, polisId: POLIS, refs: { group: 'g1' } },
@@ -126,6 +132,59 @@ export const studentSays: SaveInput = {
   said: { words: 'Трудная неделя' },
 };
 
+/** Круг, где ментор сам отмечает, кому спасибо: из двоих или кого захочет. */
+export const thanksInput: OpenInput = {
+  ...openInput,
+  sheets: [
+    {
+      code: 'mentor',
+      parts: [
+        {
+          ...{ code: 'thanks', about: 'people', pick: true },
+          canAdd: { as: { code: 'other', label: 'из школы' } },
+          questions: [
+            { code: 'for', text: 'За что?', kind: 'words', required: true },
+          ],
+        },
+        {
+          ...{ code: 'week', about: 'occasion' },
+          questions: [
+            { code: 'case', text: 'Как неделя?', kind: 'words' },
+            {
+              ...{ code: 'late', text: 'Опоздания были?', kind: 'choice' },
+              options: [
+                { code: 'yes', label: 'Да', clarify: true },
+                { code: 'no', label: 'Нет' },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    ...openInput.sheets.slice(1),
+  ],
+  asked: openInput.asked.map((each) =>
+    each.askedId === BY_MENTOR
+      ? {
+          ...each,
+          people: {
+            thanks: [STUDENT, SECOND].map((personId) => ({
+              ...{ personId, as: { code: 'student', label: 'студент' } },
+            })),
+          },
+        }
+      : each,
+  ),
+};
+/** Ментор отметил этих. */
+export const marks = (...personIds: string[]): MarkInput => ({
+  ...{ askedId: BY_MENTOR, part: 'thanks', personIds },
+});
+export const thanks = (personId: string, words: string): SaveInput => ({
+  ...{ askedId: BY_MENTOR, part: 'thanks', personId, question: 'for' },
+  said: { words },
+});
+
 const DEF = QuestionnairesModuleDef;
 
 /** Чем кончилась просьба об одной задаче. */
@@ -135,6 +194,7 @@ type Break = 'before' | 'after';
 export class QuestionnairesStand {
   readonly polis = new StubFacade(PolisModuleDef);
   readonly projects = new StubFacade(ProjectsModuleDef);
+  readonly users = new StubFacade(UserModuleDef);
   readonly ctx = testAppContext({ at: T0 });
   readonly store = questionnairesStore({
     path: ':memory:',
@@ -144,7 +204,7 @@ export class QuestionnairesStand {
   readonly answerRepo = new AnswerSqliteRepo(this.store);
   readonly deps: QuestionnairesDeps = {
     app: this.ctx.app,
-    facades: new ModuleFacades([this.polis, this.projects]),
+    facades: new ModuleFacades([this.polis, this.projects, this.users]),
     roundRepo: this.roundRepo,
     answerRepo: this.answerRepo,
   };
@@ -153,6 +213,8 @@ export class QuestionnairesStand {
   /** Полис не прочесть: сломан сервис, а не полис пропал. */
   polisBroken = false;
   polisLost = false;
+  /** Кого знает сервис людей; `undefined` — он молчит. */
+  known: readonly string[] | undefined = [ALIEN];
   /** Открытые задачи: ключ — вход. */
   readonly tasks = new Map<string, InputOf<typeof OpenAppTaskUcDef>>();
   /** Исходы закрытых. */
@@ -169,6 +231,14 @@ export class QuestionnairesStand {
       return ok({
         ...{ polisId, name: 'Группа', ownerApp: this.ownerApp },
         ...(this.polisClosed && { closed: { at: T0, basis: 'Окончен' } }),
+      }) as never;
+    });
+    this.users.answer(GetUsersByIdsUcDef, ({ userIds }) => {
+      const { known } = this;
+      const users = userIds.filter((uuid) => known?.includes(uuid));
+      return ok({
+        users: users.map((uuid) => ({ uuid, name: 'Человек' })),
+        unavailable: known ? [] : userIds,
       }) as never;
     });
     this.projects.answer(OpenAppTaskUcDef, (input) =>
@@ -217,6 +287,14 @@ export class QuestionnairesStand {
     app: string | null = SCHOOL,
   ) {
     return new SaveAnswerUc(this.deps, DEF).handle(input, caller, fromApp(app));
+  }
+
+  mark(
+    input: MarkInput,
+    caller: Caller<Identified>,
+    app: string | null = SCHOOL,
+  ) {
+    return new MarkPeopleUc(this.deps, DEF).handle(input, caller, fromApp(app));
   }
 
   finish(

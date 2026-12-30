@@ -1,7 +1,12 @@
 // API домена модуля questionnaires для своего пакета реализации (включая контракт).
 
 export { AnswerAr, AnswerArDef } from './answer/answer.ar';
-export { courseOf, type Questions, saidInOrder } from './answer/answer-course';
+export { NOTHING } from './answer/answer.state';
+export {
+  checkWhole,
+  courseOf,
+  type Questions,
+} from './answer/answer-course';
 export { isAnswer } from './answer/said';
 export * from './contract';
 export {

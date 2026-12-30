@@ -11,6 +11,11 @@ export {
   ExternalGetMyAnswerUcDef,
   GetMyAnswerUcDef,
 } from './answer/uc/get-my-answer.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: отметить, о ком скажут. */
+export {
+  ExternalMarkPeopleUcDef,
+  MarkPeopleUcDef,
+} from './answer/uc/mark-people.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: сохранить ответ на вопрос. */
 export {
   ExternalSaveAnswerUcDef,

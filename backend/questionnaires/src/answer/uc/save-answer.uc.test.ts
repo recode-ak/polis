@@ -9,6 +9,7 @@ import {
   BY_STUDENT,
   behind,
   MENTOR,
+  marks,
   mentorSays,
   openInput,
   QuestionnairesStand,
@@ -19,6 +20,8 @@ import {
   T0,
   T1,
   T2,
+  thanks,
+  thanksInput,
 } from '../../questionnaires.fixture';
 
 let stand: QuestionnairesStand;
@@ -104,16 +107,31 @@ describe('SaveAnswerUc', () => {
     expectErr(alien, 'ANSWER_NO_SUCH_OPTION');
     expectErr(await said({ said: { words: 'Да' } }), 'ANSWER_DOES_NOT_FIT');
     for (const later of [
-      { skipped: true },
-      { options: ['always'], clarify: { always: 'да' } },
+      { skipped: false },
+      { options: ['always'], clarify: { always: ' ' } },
       { options: ['always', 'always'] },
       { words: 'я'.repeat(4001) },
       { words: ' ' },
     ]) {
       expectErr(await said({ said: later }), 'INPUT_VALIDATION');
     }
+    const unasked = { options: ['always'], clarify: { always: 'да' } };
+    expectErr(await said({ said: unasked }), 'ANSWER_DOES_NOT_FIT');
     const answer = await stand.answerRepo.findById(BY_MENTOR);
     expect(answer?.said).toHaveLength(1);
+  });
+
+  it('пропуск сохраняется и виден автору; обязательный — ANSWER_REQUIRED', async () => {
+    const skipped = { skipped: true } as const;
+    const res = await stand.save({ ...mentorSays, said: skipped }, as(MENTOR));
+    expect(expectOk(res)).toMatchObject({
+      ...{ left: 1, steps: [{ state: 'skipped', said: skipped }, {}] },
+    });
+    stand = new QuestionnairesStand();
+    expectOk(await stand.open(thanksInput));
+    expectOk(await stand.mark(marks(STUDENT), as(MENTOR)));
+    const must = { ...thanks(STUDENT, ''), said: skipped };
+    expectErr(await stand.save(must, as(MENTOR)), 'ANSWER_REQUIRED');
   });
 });
 

@@ -2,6 +2,9 @@ import { ErrorDef, F } from 'dmg-core';
 import * as v from 'valibot';
 import { AnswerFields } from './answer.state';
 
+const strangerOf = (what: string) =>
+  v.pipe(F.sensitive(F.uuid('человека')), v.description(what));
+
 export const AnswerErrors = ErrorDef.define('ANSWER', {
   NOT_ASKED: {
     kind: 'not_found',
@@ -19,7 +22,7 @@ export const AnswerErrors = ErrorDef.define('ANSWER', {
     kind: 'conflict',
     label: 'Этого вопроса сейчас нет',
     description:
-      'Такого вопроса или части в листе нет, либо о таком человеке здесь не спрашивают. Ничего не записано. Что спрашивают сейчас, скажут steps в getMyAnswer.',
+      'Такого вопроса или части в листе нет, условие вопроса не выполнено, о таком человеке здесь не спрашивают или его ещё не отметили, либо в части никого не отмечают. Ничего не записано. Что спрашивают сейчас, скажут steps в getMyAnswer.',
   },
   NO_SUCH_OPTION: {
     kind: 'conflict',
@@ -33,7 +36,7 @@ export const AnswerErrors = ErrorDef.define('ANSWER', {
     kind: 'conflict',
     label: 'Ответ не того вида',
     description:
-      'Слова вместо выбора или наоборот, либо выбрано больше max. Ничего не записано.',
+      'Слова вместо выбора или наоборот, выбрано больше max, либо уточнение не к выбранному варианту или к тому, который его не просит. Ничего не записано.',
     payload: v.object({
       kind: F.picklist(
         ['words', 'choice'],
@@ -64,6 +67,20 @@ export const AnswerErrors = ErrorDef.define('ANSWER', {
     label: 'Вопрос обязательный',
     description:
       'Обязательный вопрос не пропускают. Ничего не записано. Бывает только у вопросов с required.',
+  },
+  CANNOT_ADD: {
+    kind: 'conflict',
+    label: 'Этого человека не добавить',
+    description:
+      'Человека personId в списке части нет, а добавлять она не разрешает. Ничего не записано.',
+    payload: v.object({ personId: strangerOf('Кого нет в списке') }),
+  },
+  PERSON_UNKNOWN: {
+    kind: 'not_found',
+    label: 'Человек не найден',
+    description:
+      'Добавленного человека personId сервис людей не знает. Ничего не записано.',
+    payload: v.object({ personId: strangerOf('Кого не знают') }),
   },
   TOO_LONG: {
     kind: 'conflict',

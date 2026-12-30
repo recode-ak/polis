@@ -121,6 +121,7 @@
       "name": "@polis/be-questionnaires",
       "dependencies": {
         "@polis/domain": "workspace:*",
+        "@polis/kernel": "workspace:*",
       },
       "peerDependencies": {
         "dmg-core": "*",

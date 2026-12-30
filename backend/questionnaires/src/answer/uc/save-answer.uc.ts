@@ -2,6 +2,7 @@ import {
   AnswerAr,
   AnswerErrors,
   courseOf,
+  NOTHING,
   type QuestionnairesModuleDef,
   SaveAnswerUcDef,
 } from '@polis/domain/questionnaires';
@@ -72,6 +73,6 @@ export class SaveAnswerUc extends UseCaseFromDef<
     if (!res.ok) return res;
     const { changed } = res.value;
     if (changed) uow.register(answer, this.resolve.answerRepo);
-    return ok(courseOf(questions, known || changed ? answer : { said: [] }));
+    return ok(courseOf(questions, known || changed ? answer : NOTHING));
   }
 }

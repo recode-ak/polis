@@ -9,7 +9,8 @@
     "test": "bun test --pass-with-no-tests"
   },
   "dependencies": {
-    "@polis/domain": "workspace:*"
+    "@polis/domain": "workspace:*",
+    "@polis/kernel": "workspace:*"
   },
   "peerDependencies": {
     "dmg-core": "*"

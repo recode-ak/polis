@@ -8,25 +8,28 @@ const OptionsField = v.pipe(
   v.description('Коды выбранных вариантов'),
 );
 
+const clarifyOf = (text: v.GenericSchema<string>) =>
+  v.pipe(
+    v.optional(v.record(v.string(), text)),
+    v.description('Уточнения: код варианта — слова; нет — без них'),
+  );
+
 const wordsOf = (text: v.GenericSchema<string>) =>
   v.strictObject({ words: text });
+
+const SkippedVo = v.strictObject({
+  skipped: v.pipe(v.literal(true), v.description('Вопрос пропущен')),
+});
 
 /** Сказанное на один вопрос, как оно хранится. */
 export const SaidVo = v.pipe(
   v.union([
     v.strictObject({
       options: OptionsField,
-      clarify: v.pipe(
-        v.optional(
-          v.record(v.string(), TextFields.block('Уточнение к варианту')),
-        ),
-        v.description('Уточнения: код варианта — слова; нет — без них'),
-      ),
+      clarify: clarifyOf(TextFields.block('Уточнение к варианту')),
     }),
     wordsOf(TextFields.block('Ответ словами')),
-    v.strictObject({
-      skipped: v.pipe(v.literal(true), v.description('Вопрос пропущен')),
-    }),
+    SkippedVo,
   ]),
   v.description('Ответ на один вопрос: выбранное, слова или «пропустил»'),
 );
@@ -43,15 +46,30 @@ export const SaidInput = v.pipe(
             OptionsField,
             v.check((codes) => areUnique(codes), 'Вариант в ответе — один раз'),
           ),
+          clarify: clarifyOf(
+            TextLimits.block(TextFields.block('Уточнение к варианту')),
+          ),
         }),
         wordsOf(TextLimits.block(TextFields.block('Ответ словами'))),
+        SkippedVo,
       ]),
     ),
   ),
   v.description(
-    'Весь ответ на один вопрос: { options: [код] } — выбор, { words } — слова до 4000 знаков, null или пустой выбор — снять. Пока не работают и отвечают отказом: clarify и { skipped: true }',
+    'Весь ответ на один вопрос: { options: [код], clarify?: { код: слова } } — выбор и уточнения к выбранному, { words } — слова, { skipped: true } — пропустить, null или пустой выбор — снять. Слова — до 4000 знаков',
   ),
 );
+
+/**
+ * Как это хранится: пустой выбор — ничего, пустой список уточнений — то же,
+ * что без него.
+ */
+export function toStore(said: Said | null): Said | null {
+  if (!said || !('options' in said)) return said;
+  const { options, clarify = {} } = said;
+  if (options.length === 0) return null;
+  return Object.keys(clarify).length > 0 ? said : { options };
+}
 
 /** Сказал что-то, а не пропустил. */
 export const isAnswer = (said: Said): boolean => !('skipped' in said);

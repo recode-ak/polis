@@ -1,11 +1,16 @@
 import { ModuleDef } from 'dmg-core';
 import { ExternalPolisModuleDef, PolisModuleDef } from '../polis/contract';
 import { ProjectsModuleDef } from '../projects/contract';
+import { UserModuleDef } from '../user/contract';
 import { AnswerArDef } from './answer/answer.ar';
 import {
   ExternalGetMyAnswerUcDef,
   GetMyAnswerUcDef,
 } from './answer/uc/get-my-answer.uc';
+import {
+  ExternalMarkPeopleUcDef,
+  MarkPeopleUcDef,
+} from './answer/uc/mark-people.uc';
 import {
   ExternalSaveAnswerUcDef,
   SaveAnswerUcDef,
@@ -30,6 +35,7 @@ export const QuestionnairesModuleDef = ModuleDef.define({
   dependsOn: [
     PolisModuleDef,
     ProjectsModuleDef,
+    UserModuleDef,
     // gen:defs:dependsOn
   ],
   aggregates: [
@@ -39,6 +45,7 @@ export const QuestionnairesModuleDef = ModuleDef.define({
   ],
   useCases: [
     OpenRoundUcDef,
+    MarkPeopleUcDef,
     SaveAnswerUcDef,
     FinishAnswerUcDef,
     GetMyAnswerUcDef,
@@ -64,6 +71,7 @@ export const ExternalQuestionnairesModuleDef = ModuleDef.define({
   aggregates: [RoundArDef, AnswerArDef],
   useCases: [
     ExternalOpenRoundUcDef,
+    ExternalMarkPeopleUcDef,
     ExternalSaveAnswerUcDef,
     ExternalFinishAnswerUcDef,
     ExternalGetMyAnswerUcDef,

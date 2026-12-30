@@ -16,6 +16,14 @@ const PlaceFields = {
   question: F.string('Код вопроса'),
 };
 
+/** О ком решил говорить: код части — люди. */
+export const PickedVo = v.pipe(
+  F.sensitive(v.record(v.string(), v.array(F.uuid('человека')))),
+  v.description(
+    'О ком решил говорить: код части — люди. Только части, где отвечающий отмечает сам; части нет — ещё не решил',
+  ),
+);
+
 export const SaidAtVo = v.strictObject({ ...PlaceFields, said: SaidVo });
 
 export const AnswerFields = {
@@ -33,6 +41,7 @@ export const AnswerState = v.strictObject({
     F.sensitive(v.array(SaidAtVo)),
     v.description('Что сказано, по вопросам'),
   ),
+  picked: PickedVo,
   lastSavedAt: AnswerFields.lastSavedAt,
 });
 
@@ -40,3 +49,10 @@ export type AnswerState = v.InferOutput<typeof AnswerState>;
 export type SaidAt = AnswerState['said'][number];
 /** Место в ответе: один вопрос об одном человеке. */
 export type Place = Omit<SaidAt, 'said'>;
+/** Что человек уже решил: сказанное и отмеченные. */
+export type Told = {
+  readonly said: readonly SaidAt[];
+  readonly picked: AnswerState['picked'];
+};
+/** Ещё ничего. */
+export const NOTHING: Told = { said: [], picked: {} };

@@ -1,7 +1,9 @@
 import { CloseAppTaskUcDef } from '@polis/domain/projects/contract';
 import {
   type AnswerAr,
+  checkWhole,
   FinishAnswerUcDef,
+  NOTHING,
   type QuestionnairesModuleDef,
 } from '@polis/domain/questionnaires';
 import { type Caller, type Identified, ok } from 'dmg-core';
@@ -56,11 +58,19 @@ export class FinishAnswerUc extends UseCaseFromDef<
 
   protected async execute(
     { askedId }: Input,
-    { round, answer }: AskedAccess & Fetched,
+    { round, asked, sheet, answer }: AskedAccess & Fetched,
     uow: UnitOfWork,
     caller: Caller<Identified>,
     trace: Trace,
   ) {
+    // Своё «Готово» отвечает прежним; остальному — круг, потом полнота.
+    if (!asked.finished) {
+      const open = round.ensureOpen();
+      if (!open.ok) return open;
+      const questions = { sheet, people: asked.people };
+      const whole = checkWhole(questions, answer ?? NOTHING);
+      if (!whole.ok) return whole;
+    }
     const at = this.now();
     const said = { answered: answer?.isAnswered ?? false };
     const finished = round.finish(askedId, said, at);

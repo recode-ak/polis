@@ -80,8 +80,11 @@ const question = {
 const said = { askedId: BY_VERA, part: 'people', personId: MARK };
 const WORDS = 'Марк-ни-разу-не-пришёл';
 
-/** Полис школы и круг: Вера — о Марке, руководитель — о неделе. */
-async function opened(more: object = {}): Promise<string> {
+/** Полис школы и круг: Вера — о Марке, руководитель — о неделе и `extra`. */
+async function opened(
+  more: object = {},
+  extra: readonly object[] = [],
+): Promise<string> {
   const about = { name: 'Школа', leaderId: LEADER, basis: 'так решили' };
   const own = { ...about, ownerApp: SCHOOL };
   const made = await act('polis.registerPolis', own, as(LEADER));
@@ -101,7 +104,10 @@ async function opened(more: object = {}): Promise<string> {
         },
         {
           code: 'leader',
-          parts: [{ code: 'week', about: 'occasion', questions: [words] }],
+          parts: [
+            { code: 'week', about: 'occasion', questions: [words] },
+            ...extra,
+          ],
         },
       ],
       asked: [
@@ -224,6 +230,82 @@ describe('App: анкеты', () => {
     // Коды вариантов законно лежат в листе круга, выбранный — нигде.
     const answers = logged('saveAnswer', 'getMyAnswer', 'finishAnswer');
     expect(answers.filter((line) => /secret-/.test(line))).toEqual([]);
+  });
+
+  it('отмеченные, уточнения и пропуски — тоже только в базе, и в отказах', async () => {
+    const thanks = {
+      ...{ code: 'thanks', about: 'people', pick: true },
+      questions: [
+        { ...question, required: true },
+        {
+          ...{ ...question, code: 'more' },
+          options: [{ code: 'secret-yes', label: 'Да', clarify: true }],
+        },
+      ],
+    };
+    const people = {
+      thanks: [{ personId: MARK, as: { code: 'one', label: 'соученик' } }],
+    };
+    await opened({ people }, [thanks]);
+    const place = { askedId: BY_LEADER, part: 'thanks' };
+    const save = 'questionnaires.saveAnswer';
+    const mark = 'questionnaires.markPeople';
+    const finishing = 'questionnaires.finishAnswer';
+    const mine = { askedId: BY_LEADER };
+    // Добавлять нельзя: отказ называет человека — ему, а не журналу.
+    const alien = testUuid('alien');
+    const extra = { ...place, personIds: [alien] };
+    const refused = await send(mark, extra, as(LEADER));
+    expect(expectErr(refused, 'ANSWER_CANNOT_ADD').payload).toEqual({
+      personId: alien,
+    });
+    const marked = { ...place, personIds: [MARK] };
+    expect(await act(mark, marked, as(LEADER))).toMatchObject({
+      picked: { thanks: [MARK] },
+    });
+    const about = { ...place, personId: MARK };
+    const lack = await send(finishing, mine, as(LEADER));
+    expect(expectErr(lack, 'ANSWER_NOT_WHOLE').payload).toEqual({
+      ...{ part: 'thanks', personId: MARK, question: 'steps' },
+    });
+    const said = { options: ['secret-yes'] };
+    const skip = { ...about, question: 'steps', said: { skipped: true } };
+    expectErr(await send(save, skip, as(LEADER)), 'ANSWER_REQUIRED');
+    await act(save, { ...about, question: 'steps', said }, as(LEADER));
+    const clarify = { 'secret-yes': WORDS };
+    const more = { ...about, question: 'more', said: { ...said, clarify } };
+    await act(save, more, as(LEADER));
+    await finish();
+
+    expect(filesWith(WORDS)).toEqual(['questionnaires.db']);
+    expect(filesWith(alien)).toEqual([]);
+    const rows = logged('markPeople', 'saveAnswer', 'finishAnswer');
+    expect(rows.length).toBeGreaterThan(6);
+    expect(rows.filter((line) => line.includes(MARK))).toEqual([]);
+    expect(rows.filter((line) => /secret-|skipped/.test(line))).toEqual([]);
+  });
+
+  it('добавленного знает и журнал: о нём спросили сервис людей', async () => {
+    const thanks = {
+      ...{ code: 'thanks', about: 'people', pick: true },
+      ...{ canAdd: { as: { code: 'other', label: 'другой' } } },
+      questions: [question],
+    };
+    await opened({}, [thanks]);
+    const place = { askedId: BY_LEADER, part: 'thanks' };
+    const mark = 'questionnaires.markPeople';
+    const lost = testUuid('lost');
+    const unknown = { ...place, personIds: [lost] };
+    const res = await send(mark, unknown, as(LEADER));
+    expect(expectErr(res, 'ANSWER_PERSON_UNKNOWN').payload).toEqual({
+      personId: lost,
+    });
+    await act(mark, { ...place, personIds: [MARK] }, as(LEADER));
+    const operations = (text: string) =>
+      logged(text).map((line) => JSON.parse(line).op);
+    // Договор `open-users` вход не прячет: других строк о нём быть не должно.
+    expect(operations(MARK)).toEqual(['getUsersByIds']);
+    expect(operations(lost)).toEqual(['getUsersByIds']);
   });
 
   it('весть — из своей базы, одна; прежние не потеряны и не удвоены; в прошлом её нет', async () => {

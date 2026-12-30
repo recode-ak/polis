@@ -56,7 +56,9 @@ const questionOf = <O extends v.GenericSchema>(
     text: block('Вопрос'),
     required: v.pipe(
       yes(),
-      v.description('Без ответа не закончить; нет — можно оставить'),
+      v.description(
+        'Не пропустить, и без ответа не закончить; нет — можно оставить',
+      ),
     ),
     kind: F.picklist(['words', 'choice'], 'Как отвечают: словами или выбором'),
     options: v.pipe(
@@ -65,7 +67,9 @@ const questionOf = <O extends v.GenericSchema>(
     ),
     min: v.pipe(
       v.optional(F.int('Меньше не выбирают')),
-      v.description('Сколько выбрать самое малое; нет — один'),
+      v.description(
+        'Сколько выбрать самое малое; нет — один. Меньше — сохраняется, но вопрос не закрыт',
+      ),
     ),
     max: v.pipe(
       v.optional(F.int('Больше не выбирают')),
@@ -85,7 +89,7 @@ const questionOf = <O extends v.GenericSchema>(
         ),
       ),
       v.description(
-        'Когда показан: выполнено хотя бы одно условие; нет — всегда',
+        'Когда показан: выполнено хотя бы одно условие; нет — всегда. Ответ, чей вопрос скрылся, снимается',
       ),
     ),
   });
@@ -103,7 +107,9 @@ const partOf = <Q extends v.GenericSchema>(line: Text, question: Q) =>
     ),
     pick: v.pipe(
       yes(),
-      v.description('Отвечающий сам отмечает, о ком скажет; нет — обо всех'),
+      v.description(
+        'Отвечающий сам отмечает, о ком скажет: markPeople; нет — обо всех. Только у части о людях',
+      ),
     ),
     canAdd: v.pipe(
       v.optional(
@@ -112,7 +118,7 @@ const partOf = <Q extends v.GenericSchema>(line: Text, question: Q) =>
         }),
       ),
       v.description(
-        'Можно добавить человека не из списка, с этой меткой; нет — нельзя',
+        'Вместе с pick: можно отметить и человека не из списка, с этой меткой; нет — нельзя',
       ),
     ),
     questions: v.pipe(v.array(question), v.description('Вопросы по порядку')),
@@ -144,27 +150,23 @@ export const areUnique = (codes: readonly string[]): boolean =>
 const codesOf = (list: readonly { readonly code: string }[]) =>
   list.map(({ code }) => code);
 
-/** Ни одного из этих полей не назвали. */
-const unnamed = (...fields: readonly unknown[]) =>
-  fields.every((field) => field === undefined);
-
 const line = (label: string) => TextLimits.line(TextFields.line(label));
 const block = (label: string) => TextLimits.block(TextFields.block(label));
 
-const OptionInput = v.pipe(
-  optionOf(line),
-  v.check(
-    ({ clarify }) => unnamed(clarify),
-    'Ещё не работает: clarify. Пришли вариант без него',
-  ),
-);
+/** Сколько выбирают, если вопрос не сказал. */
+const ONE = 1;
+
+/** От скольких и до скольких вариантов выбирают. */
+export const limitsOf = ({
+  min = ONE,
+  max = ONE,
+}: Pick<Question, 'min' | 'max'>) => ({
+  min,
+  max,
+});
 
 const QuestionInput = v.pipe(
-  questionOf(line, block, OptionInput),
-  v.check(
-    ({ required, min, max, showIf }) => unnamed(required, min, max, showIf),
-    'Ещё не работает: required, min, max, showIf. Пришли вопрос без них',
-  ),
+  questionOf(line, block, optionOf(line)),
   v.check(
     ({ kind, options }) =>
       kind === 'choice' ? !!options?.length : options === undefined,
@@ -174,18 +176,54 @@ const QuestionInput = v.pipe(
     ({ options = [] }) => areUnique(codesOf(options)),
     'Коды вариантов в вопросе — разные',
   ),
+  v.check(
+    ({ kind, min, max }) =>
+      kind === 'choice' || (min === undefined && max === undefined),
+    'min и max — только у выбора',
+  ),
+  v.check(({ kind, options = [], ...asks }) => {
+    const { min, max } = limitsOf(asks);
+    const fits = min >= 1 && min <= max && min <= options.length;
+    return kind === 'words' || fits;
+  }, 'min — от одного, не больше max и числа вариантов. Не назван max — выбирают один: назови max, чтобы можно было больше'),
 );
+
+type QuestionIn = v.InferOutput<typeof QuestionInput>;
+
+/** Условия смотрят на варианты вопроса-выбора, который стоит выше. */
+const looksUp = (
+  { showIf }: QuestionIn,
+  above: readonly QuestionIn[],
+): boolean =>
+  showIf === undefined ||
+  (showIf.length > 0 &&
+    showIf.every(({ question, options }) => {
+      const known = above.find(({ code }) => code === question)?.options ?? [];
+      const codes = codesOf(known);
+      return (
+        options.length > 0 && options.every((code) => codes.includes(code))
+      );
+    }));
 
 const PartInput = v.pipe(
   partOf(line, QuestionInput),
   v.check(
-    ({ pick, canAdd }) => unnamed(pick, canAdd),
-    'Ещё не работает: pick, canAdd. Пришли часть без них: спросят обо всех названных',
+    ({ about, pick }) => !pick || about === 'people',
+    'pick — только у части с about: people',
+  ),
+  v.check(
+    ({ pick, canAdd }) => !canAdd || !!pick,
+    'canAdd — только вместе с pick',
   ),
   v.check(({ questions }) => questions.length > 0, 'Нужен хотя бы один вопрос'),
   v.check(
     ({ questions }) => areUnique(codesOf(questions)),
     'Коды вопросов в части — разные',
+  ),
+  v.check(
+    ({ questions }) =>
+      questions.every((each, at) => looksUp(each, questions.slice(0, at))),
+    'showIf — хотя бы одно условие; каждое называет вопрос с выбором выше в той же части и его варианты',
   ),
 );
 
@@ -202,12 +240,10 @@ const SheetInput = v.pipe(
 export const bytesOf = (value: unknown): number =>
   new TextEncoder().encode(JSON.stringify(value)).length;
 
-/** Листы на входе: с пределами и без того, что ещё не построено. */
+/** Листы на входе: с пределами и правилами. */
 export const SheetsInput = v.pipe(
   v.array(SheetInput),
-  v.description(
-    'Листы вопросов, все вместе — до 200 КБ. Пока не работают и отвечают отказом: pick, canAdd, required, min, max, showIf, clarify',
-  ),
+  v.description('Листы вопросов, все вместе — до 200 КБ'),
   v.minLength(1, 'Нужен хотя бы один лист'),
   v.check((sheets) => areUnique(codesOf(sheets)), 'Коды листов — разные'),
   v.check(

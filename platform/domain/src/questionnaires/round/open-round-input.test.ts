@@ -33,29 +33,78 @@ describe('вход openRound', () => {
     expect(issuesOf(roundInput)).toEqual([]);
   });
 
+  const part = (more: object) => ({
+    ...{ code: 'me', about: 'people', questions: [words], ...more },
+  });
+  const canAdd = { as: { code: 'a', label: 'а' } };
+  const ask = (more: object) => withQuestions({ ...choice, ...more });
+  const shown = (showIf: unknown, ...above: unknown[]) =>
+    withQuestions(...above, { ...words, code: 'why', showIf });
+  const onSteps = [{ question: 'steps', options: ['always', 'never'] }];
+
   it.each([
-    ['pick', { pick: true }],
-    ['canAdd', { canAdd: { as: { code: 'a', label: 'а' } } }],
-  ])('часть с ещё не построенным %s — отказ', (name, field) => {
-    const part = { code: 'me', about: 'self', questions: [words], ...field };
-    expect(issuesOf(withParts(part)).join()).toContain(name);
+    ['отметить самому', withParts(part({ pick: true }))],
+    ['и добавить', withParts(part({ pick: true, canAdd }))],
+    ['обязательный', ask({ required: true })],
+    ['столько же, сколько вариантов', ask({ min: 2, max: 2 })],
+    ['от одного', ask({ min: 1 })],
+    ['до двух', ask({ max: 2 })],
+    ['условие на выбор выше', shown(onSteps, choice)],
+    [
+      'вариант просит уточнение',
+      ask({ options: [{ code: 'a', label: 'А', clarify: true }] }),
+    ],
+  ])('%s — проходит', (_name, input) => {
+    expect(issuesOf(input)).toEqual([]);
   });
 
   it.each([
-    ['required', { required: true }],
-    ['min', { min: 1 }],
-    ['max', { max: 2 }],
-    ['showIf', { showIf: [{ question: 'case', options: ['always'] }] }],
-  ])('вопрос с ещё не построенным %s — отказ', (name, field) => {
-    const text = issuesOf(withQuestions(words, { ...choice, ...field })).join();
-    expect(text).toContain('Ещё не работает');
-    expect(text).toContain(name);
+    ['pick не у части о людях', withParts(part({ about: 'self', pick: true }))],
+    ['canAdd без pick', withParts(part({ canAdd }))],
+    ['min у слов', withQuestions({ ...words, min: 1 })],
+    ['max у слов', withQuestions({ ...words, max: 1 })],
+    ['min меньше одного', ask({ min: 0, max: 2 })],
+    ['max меньше одного', ask({ max: 0 })],
+    ['min больше max', ask({ min: 2, max: 1 })],
+    ['min больше вариантов', ask({ min: 3, max: 3 })],
+    ['условий нет', shown([], choice)],
+    [
+      'условие без вариантов',
+      shown([{ question: 'steps', options: [] }], choice),
+    ],
+    [
+      'условие на вопрос ниже',
+      withQuestions({ ...words, showIf: onSteps }, choice),
+    ],
+    ['условие на себя', ask({ showIf: onSteps })],
+    [
+      'условие на вопрос словами',
+      shown([{ question: 'case', options: ['always'] }], words),
+    ],
+    [
+      'условие на незнакомый вариант',
+      shown([{ question: 'steps', options: ['always', 'x'] }], choice),
+    ],
+    [
+      'условие на вопрос другой части',
+      withParts(
+        { code: 'one', about: 'self', questions: [choice] },
+        {
+          code: 'two',
+          about: 'self',
+          questions: [{ ...words, showIf: onSteps }],
+        },
+      ),
+    ],
+  ])('%s — отказ', (_name, input) => {
+    expect(issuesOf(input)).toHaveLength(1);
   });
 
-  it('clarify, wordsOf и expiresAt — тоже отказ', () => {
-    const option = { code: 'a', label: 'А', clarify: true };
-    const clarified = withQuestions({ ...choice, options: [option] });
-    expect(issuesOf(clarified).join()).toContain('clarify');
+  it('min без max — подсказка назвать max: без него выбирают один', () => {
+    expect(issuesOf(ask({ min: 2 })).join()).toContain('назови max');
+  });
+
+  it('wordsOf и expiresAt ещё не работают', () => {
     const wordsOf = { name: 'Гульнара' };
     const said = withAsked(byMentor, { ...byStudent, wordsOf });
     expect(issuesOf(said).join()).toContain('wordsOf');

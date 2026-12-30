@@ -3,6 +3,7 @@ import type { Identified } from 'dmg-core';
 import { type ModuleDeps, ModuleFromDef, type ModuleMap } from 'dmg-core/app';
 import type { AnswerRepo } from './answer/answer.repo';
 import { GetMyAnswerUc } from './answer/uc/get-my-answer.uc';
+import { MarkPeopleUc } from './answer/uc/mark-people.uc';
 import { SaveAnswerUc } from './answer/uc/save-answer.uc';
 import type { RoundRepo } from './round/round.repo';
 import { FinishAnswerUc } from './round/uc/finish-answer.uc';
@@ -21,6 +22,7 @@ export type QuestionnairesDeps = ModuleDeps & {
 export const questionnairesMap = {
   useCases: {
     openRound: OpenRoundUc,
+    markPeople: MarkPeopleUc,
     saveAnswer: SaveAnswerUc,
     finishAnswer: FinishAnswerUc,
     getMyAnswer: GetMyAnswerUc,

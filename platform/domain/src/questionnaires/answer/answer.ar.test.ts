@@ -13,7 +13,7 @@ import {
 } from '../round/round.fixture';
 import { AnswerAr } from './answer.ar';
 import type { Place } from './answer.state';
-import { courseOf, type Questions, saidInOrder } from './answer-course';
+import { courseOf, type Questions } from './answer-course';
 import type { Said } from './said';
 
 function questionsAt(askedId: string): Questions {
@@ -22,6 +22,7 @@ function questionsAt(askedId: string): Questions {
   return { sheet: found.sheet, people: found.asked.people };
 }
 const MENTOR_ASKS = questionsAt(BY_MENTOR);
+const picked = {};
 const always: Said = { options: ['always'] };
 const inWeek: Place = { part: 'week', question: 'case' };
 const about = (personId: string, question: string): Place => ({
@@ -139,7 +140,7 @@ describe('AnswerAr.say', () => {
 
 describe('courseOf', () => {
   it('шаги — по порядку листа, в части о людях — человек за человеком', () => {
-    const course = courseOf(MENTOR_ASKS, { said: [] });
+    const course = courseOf(MENTOR_ASKS, { said: [], picked });
     expect(course).toEqual({
       ...{ state: 'new', picked: {}, left: 5 },
       steps: [
@@ -153,11 +154,11 @@ describe('courseOf', () => {
   });
 
   it('часть о себе — без человека; людей не назвали — часть о людях пуста', () => {
-    expect(courseOf(questionsAt(BY_STUDENT), { said: [] }).steps).toEqual([
-      { part: 'me', question: 'steps', state: 'empty' },
-    ]);
+    expect(
+      courseOf(questionsAt(BY_STUDENT), { said: [], picked }).steps,
+    ).toEqual([{ part: 'me', question: 'steps', state: 'empty' }]);
     const { sheet } = MENTOR_ASKS;
-    expect(courseOf({ sheet }, { said: [] }).steps).toEqual([
+    expect(courseOf({ sheet }, { said: [], picked }).steps).toEqual([
       { ...inWeek, state: 'empty' },
     ]);
   });
@@ -167,15 +168,16 @@ describe('courseOf', () => {
       { ...inWeek, said: { words: 'Раз' } },
       { ...about(SECOND, 'steps'), said: always },
     ];
-    const started = courseOf(MENTOR_ASKS, { said, lastSavedAt: T1 });
+    const started = courseOf(MENTOR_ASKS, { said, picked, lastSavedAt: T1 });
     expect(started).toMatchObject({ state: 'started', lastSavedAt: T1 });
     expect(started.left).toBe(3);
     expect(started.steps[2]).toEqual({
       ...{ ...about(SECOND, 'steps'), state: 'answered', said: always },
     });
     const finished = { at: T2, answered: true };
-    const done = courseOf(MENTOR_ASKS, { said, lastSavedAt: T1, finished });
+    const done = courseOf(MENTOR_ASKS, {
+      ...{ said, picked, lastSavedAt: T1, finished },
+    });
     expect(done).toMatchObject({ state: 'finished', finishedAt: T2, left: 3 });
-    expect(saidInOrder(MENTOR_ASKS, said)).toEqual(said.toReversed());
   });
 });

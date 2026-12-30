@@ -2,10 +2,12 @@ import { beforeEach, describe, expect, it } from 'bun:test';
 import { GuestCaller } from 'dmg-core';
 import { expectErr, expectOk } from 'dmg-core/testing';
 import {
+  ALIEN,
   as,
   BY_MENTOR,
   BY_STUDENT,
   MENTOR,
+  marks,
   mentorSays,
   openInput,
   POLIS,
@@ -16,6 +18,8 @@ import {
   studentSays,
   T0,
   T1,
+  thanks,
+  thanksInput,
 } from '../../questionnaires.fixture';
 
 const GUEST = new GuestCaller();
@@ -69,6 +73,35 @@ describe('GetRoundUc', () => {
         ownWords: [],
       } as never);
     }
+  });
+
+  it('закрыт: видно сказанное об отмеченных, и добавленных тоже; пропусков нет', async () => {
+    stand = new QuestionnairesStand();
+    expectOk(await stand.open(thanksInput));
+    expectOk(await stand.mark(marks(ALIEN, STUDENT), as(MENTOR)));
+    const week = { askedId: BY_MENTOR, part: 'week' };
+    const late = {
+      ...{ ...week, question: 'late' },
+      said: { options: ['yes'], clarify: { yes: 'Дважды' } },
+    };
+    const skipped = { skipped: true } as const;
+    for (const each of [
+      thanks(STUDENT, 'За чай'),
+      thanks(ALIEN, 'За ключи'),
+      { ...week, question: 'case', said: skipped },
+      late,
+    ]) {
+      expectOk(await stand.save(each, as(MENTOR)));
+    }
+    expectOk(await stand.finish(BY_MENTOR, as(MENTOR)));
+    expectOk(await stand.finish(BY_STUDENT, as(STUDENT)));
+    const { answers } = expectOk(await stand.round(GUEST));
+    expect(answers?.[0]?.said).toEqual(
+      [thanks(ALIEN, 'За ключи'), thanks(STUDENT, 'За чай'), late].map(
+        ({ askedId: _, ...said }) => said,
+      ) as never,
+    );
+    expect(JSON.stringify(answers)).not.toContain('skipped');
   });
 
   it('закрыт без него: черновик не раскрыт', async () => {

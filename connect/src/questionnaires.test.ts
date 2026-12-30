@@ -174,6 +174,55 @@ describe.each([
     expect(school.published).toEqual([]);
   });
 
+  it('лист с отметкой, веткой и обязательным: путь ведёт polis', async () => {
+    const { polisId, school } = await open();
+    const base = roundIn(polisId);
+    const part = {
+      ...{ code: 'thanks', about: 'people', pick: true },
+      canAdd: { as: { code: 'other', label: 'другой' } },
+      questions: [
+        { ...steps, required: true },
+        { ...words, showIf: [{ question: 'steps', options: ['never'] }] },
+      ],
+    };
+    const alone = {
+      ...base,
+      sheets: [{ code: 'mentor', parts: [part] }],
+      asked: base.asked.slice(0, 1).map((each) => ({ ...each, people: {} })),
+    };
+    expectOk(await school.alone(M, 'openRound', alone));
+    const mine = { askedId: BY_VERA };
+    const act = (uc: string, input: object = {}) =>
+      school.ask(M, uc, { ...mine, ...input }, VERA);
+
+    const lost = { part: 'thanks', personIds: [ROUND] };
+    const unknown = await act('markPeople', lost);
+    expect(expectErr(unknown, 'ANSWER_PERSON_UNKNOWN').payload).toEqual({
+      personId: ROUND,
+    });
+    expectErr(await act('finishAnswer'), 'ANSWER_NOT_WHOLE');
+    const marked = await act('markPeople', { ...lost, personIds: [ANNA] });
+    expect(expectOk(marked)).toMatchObject({
+      ...{ picked: { thanks: [ANNA] }, left: 1 },
+    });
+    const place = { part: 'thanks', personId: ANNA };
+    const never = {
+      ...{ ...place, question: 'steps', said: { options: ['never'] } },
+    };
+    const saved = await act('saveAnswer', never);
+    expect(expectOk(saved)).toMatchObject({ left: 1 });
+    const why = { ...place, question: 'case' };
+    const skipped = { ...why, said: { skipped: true } };
+    expect(expectOk(await act('saveAnswer', skipped))).toMatchObject({
+      left: 0,
+    });
+    expect(expectOk(await act('finishAnswer'))).toEqual({
+      ...{ roundClosed: true, answered: true },
+    });
+    const read = await school.ask(M, 'getRound', { roundId: ROUND });
+    expect(expectOk(read)).toMatchObject({ answers: [{ said: [never] }] });
+  });
+
   it('непостроенное не принимает: INPUT_VALIDATION, круга нет', async () => {
     const { polisId, school } = await open();
     const input = { ...roundIn(polisId), expiresAt: Date.now() + 1000 };

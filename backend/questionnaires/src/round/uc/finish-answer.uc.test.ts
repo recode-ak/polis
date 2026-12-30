@@ -8,15 +8,19 @@ import {
   BY_STUDENT,
   behind,
   MENTOR,
+  marks,
   mentorSays,
   openInput,
   POLIS,
   QuestionnairesStand,
   ROUND,
   SCHOOL,
+  SECOND,
   STUDENT,
   T1,
   T2,
+  thanks,
+  thanksInput,
 } from '../../questionnaires.fixture';
 
 let stand: QuestionnairesStand;
@@ -104,6 +108,53 @@ describe('FinishAnswerUc', () => {
     expect(expectErr(res, 'ROUND_CLOSED').payload).toEqual({
       ...{ by: 'app', closedAt: T1 },
     });
+  });
+});
+
+describe('FinishAnswerUc: полнота', () => {
+  beforeEach(async () => {
+    stand = new QuestionnairesStand();
+    expectOk(await stand.open(thanksInput));
+  });
+  const lack = async () => {
+    const res = await stand.finish(BY_MENTOR, as(MENTOR));
+    return expectErr(res, 'ANSWER_NOT_WHOLE').payload as unknown;
+  };
+
+  it('не решил, о ком, или не сказал обязательное — назван первый', async () => {
+    expect(await lack()).toEqual({ part: 'thanks' });
+    expectOk(await stand.mark(marks(STUDENT, SECOND), as(MENTOR)));
+    expectOk(await stand.save(thanks(STUDENT, 'За чай'), as(MENTOR)));
+    expect(await lack()).toEqual({
+      ...{ part: 'thanks', personId: SECOND, question: 'for' },
+    });
+    // Ничего не записано: задачи и круг на месте.
+    expect(stand.tasks.size).toBe(2);
+    expectOk(await stand.save(thanks(SECOND, 'За шутки'), as(MENTOR)));
+    expect(expectOk(await stand.finish(BY_MENTOR, as(MENTOR)))).toEqual({
+      ...{ roundClosed: false, answered: true },
+    });
+  });
+
+  it('«никого» — можно, и ответом это не считается', async () => {
+    expectOk(await stand.mark(marks(), as(MENTOR)));
+    expect(expectOk(await stand.finish(BY_MENTOR, as(MENTOR)))).toEqual({
+      ...{ roundClosed: false, answered: false },
+    });
+  });
+
+  it('круг закрыт — ROUND_CLOSED, а не «не полон»', async () => {
+    const round = await stand.roundRepo.findById(ROUND);
+    if (!round) throw new Error('круга нет');
+    const state = { ...round.snapshot(), closed: { by: 'app', at: T1 } };
+    await stand.store.commit(
+      [
+        (db) =>
+          db.query('UPDATE round SET state = ?').run(JSON.stringify(state)),
+      ],
+      [],
+    );
+    expectErr(await stand.finish(BY_MENTOR, as(MENTOR)), 'ROUND_CLOSED');
   });
 });
 
