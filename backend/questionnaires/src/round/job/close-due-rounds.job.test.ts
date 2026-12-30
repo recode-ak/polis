@@ -229,6 +229,23 @@ describe('CloseDueRoundsJob: недостающие задачи', () => {
     },
   );
 
+  it('задачу открыли, а круг не узнал, и полис закрыт — с концом круга она снята', async () => {
+    stand.breaks = { left: 1, when: 'after' };
+    expectOk(await stand.open(due));
+    expect(await stand.taskStates()).toEqual(['waiting', 'waiting']);
+    expect([...stand.tasks.keys()]).toEqual([BY_MENTOR]);
+    stand.polisClosed = true;
+    expect(await stand.settle()).toEqual(DONE);
+    expect(await stand.settle()).toEqual(IDLE);
+
+    stand.ctx.setNow(T1);
+    expect(await stand.settle()).toEqual(DONE);
+    expect(stand.tasks.size).toBe(0);
+    // Второй задачи и не было: «Проекты» отвечают closed: false, это не сбой.
+    expect(await stand.taskStates()).toEqual(['closed', 'closed']);
+    expect(await stand.settle()).toEqual(IDLE);
+  });
+
   it('полис не прочесть — закрывает, что может, открытие ждёт следующего раза', async () => {
     stand.breaks = { left: 2, when: 'before' };
     expectOk(await stand.open());

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, jest } from 'bun:test';
 import {
   type Caller,
   type Identified,
+  ok,
   SystemCaller,
   Trace,
   UserCaller,
@@ -16,6 +17,7 @@ import {
 } from 'dmg-core/testing';
 import { person } from 'open-users/connect';
 import { App } from './app';
+import { DataLock } from './data-lock';
 
 // Конец кругов в приложении целиком: настоящие «Проекты», настоящий замок
 // каталога, модели нет. Что делает сам прогон, проверяют тесты задания.
@@ -126,8 +128,24 @@ describe('App: конец кругов', () => {
     jest.advanceTimersByTime(MINUTE);
     jest.useRealTimers();
     await until(() => closedRounds() === 1);
-    // Остановка ждёт начатый круг: задача снята, а не отстала.
+    // Остановка ждёт начатый прогон: задача снята, а не отстала.
     await stop();
+    expect(await tasks(app)).toEqual([]);
+  });
+
+  it('каталог занят — круг не закрыт; отпущен — закрыт', async () => {
+    const app = await withRounds(1);
+    now = T0 + MINUTE;
+    const held = await new DataLock(dir().path).run(async () => {
+      const run = app.runJobs();
+      await Bun.sleep(300);
+      return ok({ run, closed: closedRounds() });
+    });
+    const { run, closed } = expectOk(held);
+    expect(closed).toBe(0);
+    const { closeDueRounds } = await run;
+    expect(expectOk(closeDueRounds)).toEqual({ processed: 1, failed: 0 });
+    expect(closedRounds()).toBe(1);
     expect(await tasks(app)).toEqual([]);
   });
 

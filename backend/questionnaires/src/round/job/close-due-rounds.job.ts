@@ -72,8 +72,10 @@ export class CloseDueRoundsJob extends JobFromDef<
     const trace = signed(jobTrace, round.app);
     const opening = await this.openingOf(round, trace, at);
     if (opening === 'never') {
+      // Не «закрыта»: открыть её могли, а ответ потерялся. С концом круга
+      // снимется и такая, а которой нет — «Проекты» ответят closed: false.
       const ids = round.tasksToOpen(at).map(({ askedId }) => askedId);
-      round.markTasks(ids, 'closed', at);
+      round.markTasks(ids, 'open', at);
     }
     const isSettled = await settleTasks(
       { round, logger: app.logger },
