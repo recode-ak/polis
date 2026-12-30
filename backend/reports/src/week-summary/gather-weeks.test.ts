@@ -303,6 +303,18 @@ describe('когда собирать неделю', () => {
     expect(await run(GATHER + HOUR)).toEqual({ processed: 0, failed: 0 });
   });
 
+  it('начатая ждёт модель — следующий прогон расписания не переписывает', async () => {
+    twoDays(PAY);
+    await days();
+    stand.answerWeek = async () => err('нет ответа');
+    await run(GATHER);
+    const begun = stand.companyWeekRepo.restoredOrThrow(COMPANY).snapshot();
+    await run(GATHER + HOUR);
+    expect(stand.companyWeekRepo.restoredOrThrow(COMPANY).snapshot()).toEqual(
+      begun,
+    );
+  });
+
   it('О144: день и неделя в один час — одним прогоном, день первым', async () => {
     stand.setWeek(1, 5, DAWN + HOUR);
     twoDays(PAY);
@@ -579,6 +591,12 @@ describe('неделя и сбои', () => {
     expect(said).toMatch(/^TypeError at /);
     expect(said).not.toContain('слова');
     expect(causeOf('слова')).toBe('не ошибка');
+  });
+
+  it('в журнал — причина строкой; вложенная ошибка со словами — нет', () => {
+    const because = (cause: unknown) => causeOf(new Error('нет', { cause }));
+    expect(because('timeout')).toMatch(/^Error timeout at /);
+    expect(because(new Error('слова человека'))).toMatch(/^Error at /);
   });
 
   it('отчёт не записался — неделя ждёт', async () => {
