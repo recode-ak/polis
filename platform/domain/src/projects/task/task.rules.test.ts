@@ -147,6 +147,7 @@ describe('TaskRules: цель как место', () => {
         'agentAlone',
         'peopleNamed',
         'agentTask',
+        'agentCompletes',
         'canGrow',
         'notInGoal',
       ],

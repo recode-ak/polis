@@ -33,10 +33,15 @@ beforeEach(() => {
   stand.owners = { [POLIS]: OWNER };
 });
 
-const act = (uc: string, input: object, app: string | undefined = 'agent') =>
+const act = (
+  uc: string,
+  input: object,
+  app: string | undefined = 'agent',
+  personId = MARAT,
+) =>
   createProjectsModule(stand.deps).dispatch(
     { uc, input } as never,
-    as(MARAT),
+    as(personId),
     fromApp(app),
   );
 
@@ -151,6 +156,45 @@ describe('агент ведёт вложенную цель', () => {
   );
 });
 
+describe('агент записывает приёмку и возврат', () => {
+  const own = { projectId: GOALS.submitted, basis: 'own' };
+  const about = { app: OWNER, projectId: GOALS.submitted, goalId: OUTER };
+  const DECISIONS = [
+    ...[['acceptGoal', 'completed', 'Годится', 'nestedClosed'] as const],
+    ...[['returnGoal', 'goalReturned', 'Нет цен', 'nestedBack'] as const],
+  ];
+
+  it.each(DECISIONS)(
+    '%s: в записи слова, человек и agent, хозяину одна весть; в состоянии отметки нет',
+    async (uc, kind, words, notice) => {
+      expectOk(await act(uc, { ...own, words }));
+      expect(stand.recorded()).toMatchObject([{ kind, words, ...mark }]);
+      expect(stand.told()).toEqual([
+        expect.objectContaining({ kind: notice, ...about }),
+      ]);
+      const goal = stand.repo.restoredOrThrow(GOALS.submitted).snapshot();
+      expect(JSON.stringify(goal)).not.toContain('agent');
+      const said = kind === 'completed' ? goal.closed : goal.nested?.returned;
+      expect(said).toMatchObject({ by: MARAT, words: { text: words } });
+    },
+  );
+
+  it.each(DECISIONS)('%s: хозяина нет — то же', async (uc, kind, words) => {
+    stand.owners = {};
+    expectOk(await act(uc, { ...own, words }));
+    expect(stand.recorded()).toMatchObject([{ kind, words, ...mark }]);
+  });
+
+  it.each(DECISIONS)(
+    '%s: человек ключа не принимающий — прежний отказ, ничего не записано',
+    async (uc, _kind, words) => {
+      const input = { ...own, words };
+      expectErr(await act(uc, input, 'agent', VERA), 'ACCESS_DENIED');
+      stand.expectNothingWritten();
+    },
+  );
+});
+
 describe('остальное агенту нельзя', () => {
   /** Сам проект: верхняя цель. */
   const TOP: Readonly<Record<string, object>> = {
@@ -170,8 +214,6 @@ describe('остальное агенту нельзя', () => {
     assignAcceptor: { projectId: PROJECT, acceptorId: MARAT, reason },
     completeProject: { projectId: PROJECT, words: 'Сдано' },
     stopProject: { projectId: PROJECT, reason },
-    acceptGoal: { projectId: GOALS.submitted, words: 'Да', basis: 'own' },
-    returnGoal: { projectId: GOALS.submitted, words: 'Нет цен' },
     correctWords: {
       ...{ projectId: PROJECT, record: 2, field: 'reason', text: 'Иначе' },
     },
@@ -186,7 +228,7 @@ describe('остальное агенту нельзя', () => {
   const LED = [
     ...['addGoal', 'startGoal', 'changeProject', 'submitGoal'],
     ...['cancelProject', 'createTask', 'changeTask', 'completeTask'],
-    'cancelTask',
+    ...['cancelTask', 'acceptGoal', 'returnGoal'],
   ];
   /** Их зовёт само приложение, без человека: сюда агент не доходит. */
   const OF_APPS = ['openAppTask', 'closeAppTask', 'syncAppTasks'];

@@ -45,6 +45,28 @@ describe('IntakeKeys', () => {
     expect(parse).not.toThrow(/sss|lll/);
   });
 
+  it('вести дела — только названным; не назван никто — никому', () => {
+    const pairs = `${LAPTOP}:${ANN},${DESKTOP}:${ANN}`;
+    const keys = IntakeKeys.parse(pairs, LAPTOP);
+    expect(keys.leadingSize).toBe(1);
+    expect(keys.leadsDeeds(`Bearer ${LAPTOP}`)).toBe(true);
+    for (const said of [`Bearer ${DESKTOP}`, LAPTOP ?? '', null]) {
+      expect(keys.leadsDeeds(said)).toBe(false);
+    }
+    for (const none of [undefined, '']) {
+      const all = IntakeKeys.parse(pairs, none);
+      expect(all.leadsDeeds(`Bearer ${LAPTOP}`)).toBe(false);
+    }
+  });
+
+  it('вести дали незнакомому ключу — отказ с номером, без ключа', () => {
+    const parse = () =>
+      IntakeKeys.parse(`${LAPTOP}:${ANN}`, `${LAPTOP},${OTHER}`);
+    expect(parse).toThrow(
+      /^INTAKE_DEED_KEYS: запись 2 — такого ключа нет в INTAKE_KEYS$/,
+    );
+  });
+
   it('ключ назван дважды — отказ: чей он, не понять', () => {
     const parse = () => IntakeKeys.parse(`${LAPTOP}:${ANN},${LAPTOP}:${OLEG}`);
 

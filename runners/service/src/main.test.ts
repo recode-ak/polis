@@ -80,7 +80,8 @@ async function intakeUrl(proc: Bun.Subprocess<'ignore', 'pipe', 'pipe'>) {
   let out = '';
   for await (const text of proc.stdout.pipeThrough(new TextDecoderStream())) {
     out += text;
-    const said = /^приём сессий: (http:\S+\d), ключей — 1$/m.exec(out);
+    const said =
+      /^приём сессий: (http:\S+\d), ключей — 1, ведут дела — 0$/m.exec(out);
     if (said?.[1]) return said[1];
   }
   throw new Error(`приём не поднялся: ${out}`);

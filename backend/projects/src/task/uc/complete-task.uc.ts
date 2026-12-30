@@ -19,10 +19,15 @@ import { type AssigneeAccess, assigneeAccess } from '../task-access';
 
 type Input = ParsedInputOf<typeof CompleteTaskUcDef>;
 
+/** Кто закрывает — правилу: агент действует за него. */
+type CompleteAccess = AssigneeAccess & {
+  readonly by: string | undefined;
+};
+
 export class CompleteTaskUc extends UseCaseFromDef<
   typeof CompleteTaskUcDef,
   ProjectsDeps,
-  AssigneeAccess
+  CompleteAccess
 > {
   constructor(deps: ProjectsDeps, module: typeof ProjectsModuleDef) {
     super(CompleteTaskUcDef, deps, module);
@@ -33,7 +38,7 @@ export class CompleteTaskUc extends UseCaseFromDef<
     caller: Caller<Identified>,
     trace: Trace,
   ) {
-    return assigneeAccess(
+    const access = await assigneeAccess(
       this.resolve.taskRepo,
       taskId,
       trace,
@@ -42,11 +47,13 @@ export class CompleteTaskUc extends UseCaseFromDef<
       // biome-ignore lint/plugin: API-07 — здесь ли участник, нужно праву
       (input) => this.call(GetParticipantsUcDef, input, caller, trace),
     );
+    if (!access.ok) return access;
+    return ok({ ...access.value, by: caller.subject()?.uuid });
   }
 
   protected async execute(
     { words }: Input,
-    { task, sender }: AssigneeAccess,
+    { task, sender }: CompleteAccess,
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {

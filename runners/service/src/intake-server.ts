@@ -6,8 +6,23 @@ import {
   ArtifactsModuleDef,
 } from '@polis/domain/artifacts/contract';
 import {
+  AcceptGoalUcDef,
+  AddGoalUcDef,
+  CancelProjectUcDef,
+  CancelTaskUcDef,
+  ChangeProjectUcDef,
+  ChangeTaskUcDef,
+  CompleteTaskUcDef,
+  CreateTaskUcDef,
+  GetProjectUcDef,
+  ListNestedGoalsUcDef,
   ListOpenProjectsUcDef,
+  ListProjectsUcDef,
+  ListTasksUcDef,
   ProjectsModuleDef,
+  ReturnGoalUcDef,
+  StartGoalUcDef,
+  SubmitGoalUcDef,
 } from '@polis/domain/projects/contract';
 import {
   EditTrapUcDef,
@@ -17,6 +32,7 @@ import {
   RecordTrapUcDef,
   TrapsModuleDef,
 } from '@polis/domain/traps/contract';
+import { AGENT } from '@polis/kernel';
 import {
   CoreErrors,
   type DomainError,
@@ -58,7 +74,12 @@ export type IntakeSpec = {
 };
 
 type Named = { readonly name: string };
-type Route = readonly [module: Named, uc: Named];
+/** Дела: `look` — любому ключу, `lead` — кому дали их вести. */
+type Deeds = 'look' | 'lead';
+type Route = readonly [module: Named, uc: Named, deeds?: Deeds];
+
+const deed = (address: string, uc: Named, deeds: Deeds) =>
+  [`POST /deeds/${address}`, [ProjectsModuleDef, uc, deeds]] as const;
 
 /** Всё, что можно по ключу: адрес → операция. */
 const ROUTES = new Map<string, Route>([
@@ -69,12 +90,28 @@ const ROUTES = new Map<string, Route>([
   ['POST /traps/record', [TrapsModuleDef, RecordTrapUcDef]],
   ['POST /traps/edit', [TrapsModuleDef, EditTrapUcDef]],
   ['POST /traps/outdate', [TrapsModuleDef, OutdateTrapUcDef]],
+  deed('project', GetProjectUcDef, 'look'),
+  deed('projects', ListProjectsUcDef, 'look'),
+  deed('goals', ListNestedGoalsUcDef, 'look'),
+  deed('tasks', ListTasksUcDef, 'look'),
+  deed('goal/add', AddGoalUcDef, 'lead'),
+  deed('goal/start', StartGoalUcDef, 'lead'),
+  deed('goal/change', ChangeProjectUcDef, 'lead'),
+  deed('goal/submit', SubmitGoalUcDef, 'lead'),
+  deed('goal/cancel', CancelProjectUcDef, 'lead'),
+  deed('goal/accept', AcceptGoalUcDef, 'lead'),
+  deed('goal/return', ReturnGoalUcDef, 'lead'),
+  deed('task/add', CreateTaskUcDef, 'lead'),
+  deed('task/change', ChangeTaskUcDef, 'lead'),
+  deed('task/done', CompleteTaskUcDef, 'lead'),
+  deed('task/cancel', CancelTaskUcDef, 'lead'),
 ]);
 
 /**
  * Приём сессий из сети (D-PL-31), список открытых проектов — агент на машине
- * называет их словами — и общие ловушки. Кто спрашивает, говорит ключ, а не тело или заголовок;
- * без ключа тело не читается. Причина отказа — без ключа и без слов части: они
+ * называет их словами, — общие ловушки и дела проекта (D-PL-40). Кто спрашивает,
+ * говорит ключ, а что это агент — адрес, а не тело или заголовок; без ключа
+ * тело не читается. Причина отказа — без ключа и без слов части: они
  * осели бы в логе.
  * @see docs/guides/sessions.md
  */
@@ -114,15 +151,22 @@ export class IntakeServer {
     const route = ROUTES.get(address);
     if (!route) return new Response('нет такого адреса', { status: 404 });
     const { keys } = this.spec;
-    const personId = keys.personOf(request.headers.get('authorization'));
+    const authorization = request.headers.get('authorization');
+    const personId = keys.personOf(authorization);
     if (!personId) return this.refuse(401, 'ключ неизвестен');
+    const [module, uc, deeds] = route;
+    if (deeds === 'lead' && !keys.leadsDeeds(authorization)) {
+      return this.refuse(403, 'этому ключу дела вести не дали');
+    }
     const body =
       request.method === 'GET' ? { input: {} } : await unpacked(request);
     if ('status' in body) return this.refuse(body.status, body.reason);
-    const [module, uc] = route;
     try {
       const command = { uc: uc.name, input: body.input };
-      return respond(await this.dispatch(personId, module.name, command));
+      const channel = deeds ? AGENT : 'intake';
+      return respond(
+        await this.dispatch(personId, channel, module.name, command),
+      );
     } catch (error) {
       this.logger.error('intake', 'Непредвиденный сбой', serializeError(error));
       return respond(CoreErrors.SERVER_INTERNAL.err());
@@ -131,11 +175,12 @@ export class IntakeServer {
 
   private async dispatch(
     personId: string,
+    channel: string,
     module: string,
     command: { uc: string; input: unknown },
   ): Promise<Result<unknown, DomainError>> {
     // Без id клиента: команду с ним отсев повторов держал бы в памяти сутки.
-    const trace = Trace.fromRequest({ channel: { name: 'intake' } }, () => {});
+    const trace = Trace.fromRequest({ channel: { name: channel } }, () => {});
     const who = await this.app.callers.resolve(personId, trace);
     if (!who.ok) return who;
     return this.app.dispatchByName(module, command, who.value, trace);

@@ -129,7 +129,6 @@ describe('с людьми агент задач не ведёт', () => {
 
   it.each([
     ['changeTask', { text: 'Иначе' }],
-    ['completeTask', {}],
     ['cancelTask', { reason }],
   ])('%s чужой, с исполнителем — отказ', async (uc, more) => {
     stand.seedTask({ assigneeId: VERA });
@@ -150,10 +149,49 @@ describe('с людьми агент задач не ведёт', () => {
     const input = { taskId: TASK };
     const late = { ...input, text: 'Иначе' };
     expectErr(await act('changeTask', late), 'PROJECT_BY_PERSON_ONLY');
-    const mine = await act('completeTask', input, 'agent', OLEG);
-    expectErr(mine, 'PROJECT_BY_PERSON_ONLY');
     // Автором закрывают только ту, где людей нет.
     expectErr(await act('completeTask', input, OWNER), 'ACCESS_DENIED');
     expectOk(await act('completeTask', input, OWNER, OLEG));
+  });
+});
+
+describe('задачу человека агент только выполняет — если она на нём одном', () => {
+  const done = { taskId: TASK, words: 'Позвонил, ждут макет' };
+
+  it('он исполнитель — выполнена: в записи человек и agent, слова его', async () => {
+    stand.seedTask({ assigneeId: VERA });
+    expectOk(await act('completeTask', done));
+    expect(stand.recorded()).toMatchObject([
+      { kind: 'projects.task.completed', by: VERA, agent: true },
+    ]);
+    const task = await get();
+    expect(task).toMatchObject({
+      ...{ state: 'done', assignee: { person: { personId: VERA } } },
+      closed: { by: { personId: VERA }, words: { text: done.words } },
+    });
+    expect(task).not.toHaveProperty('agent');
+  });
+
+  it('взял сам из списка, где был один, — тоже', async () => {
+    stand.seedTask({ personIds: [VERA] }, (task) => task.take(VERA, 0));
+    expectOk(await act('completeTask', done));
+  });
+
+  it.each([
+    ['на другом', { assigneeId: OLEG }, VERA],
+    ['на другом, а он организатор', { assigneeId: OLEG }, MARAT],
+    ['ещё не взята', { personIds: [MARAT] }, MARAT],
+  ])('%s — отказ', async (_, people, by) => {
+    stand.seedTask(people);
+    const res = await act('completeTask', done, 'agent', by);
+    expect(res.ok).toBe(false);
+    stand.expectNothingWritten();
+  });
+
+  it('взял из списка, где есть ещё кто-то, — отказ; из приложения — можно', async () => {
+    stand.seedTask({ personIds: [VERA, OLEG] }, (task) => task.take(VERA, 0));
+    expectErr(await act('completeTask', done), 'PROJECT_BY_PERSON_ONLY');
+    stand.expectNothingWritten();
+    expectOk(await act('completeTask', done, OWNER));
   });
 });

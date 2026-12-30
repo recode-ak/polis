@@ -189,6 +189,26 @@ describe('App: итог дня на вложенных целях', () => {
     }
   });
 
+  it('Д17: задачу человека отметил агент — она и в отчётах цели, и в личном', async () => {
+    const taskId = testUuid('task');
+    const task = { taskId, polisId: company, goalId: leaf, text: 'Собрать' };
+    await act('projects.createTask', { ...task, assigneeId: LEADER });
+    const words = 'Собрал сам';
+    await act('projects.completeTask', { taskId, words }, 'agent');
+
+    const days = { from: TODAY, to: TODAY, timeZone: 'Asia/Oral' };
+    for (const [uc, whose] of [
+      ['listReports', { goalId: leaf }],
+      ['listPersonReports', { personId: LEADER }],
+    ] as const) {
+      const { entries } = await act<{ entries: readonly object[] }>(
+        `reports.${uc}`,
+        { ...whose, ...days },
+      );
+      expect(entries).toContainEqual(expect.objectContaining({ kind: 'task' }));
+    }
+  });
+
   it('О84: метка внешней действует на вложенных; модель не зовут, записей людей нет', async () => {
     await act('reports.setReportingMark', { goalId: outer, mark: 'auto' });
     for (const goalId of [leaf, middle, outer]) {

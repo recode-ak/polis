@@ -36,7 +36,9 @@ async function start(): Promise<void> {
   process.once('SIGINT', stop);
   console.log(`open-polis: ${server.url}, компаний — ${companies}`);
   if (intake) {
-    console.log(`приём сессий: ${intake.url}, ключей — ${spec.keys.size}`);
+    console.log(
+      `приём сессий: ${intake.url}, ключей — ${spec.keys.size}, ведут дела — ${spec.keys.leadingSize}`,
+    );
   } else logger.warn('intake', INTAKE_OFF);
   const stopJobs = app.hasModel ? app.startJobs() : undefined;
   if (!stopJobs) logger.warn('jobs', MODEL_OFF);

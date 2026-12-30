@@ -720,7 +720,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   acceptGoal(
     { words, basis, saidBy }: AcceptGoal,
     deciders: Deciders,
-    by: string,
+    by: PersonAuthor,
     at: Timestamp,
     ownerApp?: string,
   ): Result<void, StepError | DecisionError> {
@@ -732,7 +732,12 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       const said = nextRecord(draft, by, at);
       const acceptance = { basis, ...whose.value };
       draft.state = 'completed';
-      draft.closed = { record: said.no, at, by, words: { text: words, at } };
+      draft.closed = {
+        record: said.no,
+        at,
+        by: personOf(by),
+        words: { text: words, at },
+      };
       found.value.acceptance = acceptance;
       emit(ProjectEvents.completed.make({ ...said, words, acceptance }));
       const notice = closedNotice(draft, ownerApp, 'completed');
@@ -745,7 +750,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
   returnGoal(
     { words, basis, saidBy }: ReturnGoal,
     deciders: Deciders,
-    by: string,
+    by: PersonAuthor,
     at: Timestamp,
     ownerApp?: string,
   ): Result<void, StepError | DecisionError> {
@@ -758,7 +763,7 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
       const times = (found.value.returned?.times ?? 0) + 1;
       found.value.step = 'started';
       found.value.returned = {
-        ...{ record: said.no, times, by, at },
+        ...{ record: said.no, times, by: personOf(by), at },
         ...{ words: { text: words, at }, basis, ...whose.value },
       };
       emit(ProjectEvents.goalReturned.make({ ...said, words, ...whose.value }));

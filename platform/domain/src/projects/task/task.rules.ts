@@ -125,12 +125,33 @@ const agentTask = DomainRuleDef.define({
   name: 'agentTask',
   label: 'Агент ведёт только задачи без людей',
   description:
-    'Порученную людям меняет и закрывает человек. Поручили людям задачу агента — агент её больше не ведёт.',
+    'Порученную людям меняет и отменяет человек. Поручили людям задачу агента — агент её больше не ведёт.',
   error: ProjectErrors.BY_PERSON_ONLY,
   check: ({ sender, task }: SentCtx & { readonly task: ReadonlyAr<TaskAr> }) =>
     sender.app === AGENT && !task.isOfAgent
       ? ProjectErrors.BY_PERSON_ONLY.err()
       : ok(),
+});
+
+/** Кто выполняет: агент действует за него. */
+export type CompleteCtx = SentCtx & {
+  readonly task: ReadonlyAr<TaskAr>;
+  /** Нет — зовёт приложение, без человека. */
+  readonly by: string | undefined;
+};
+
+const agentCompletes = DomainRuleDef.define({
+  name: 'agentCompletes',
+  label: 'Агент выполняет свою задачу или задачу поручившего',
+  description:
+    'Без людей — или ту, где исполнитель — человек, за которого он действует, и больше никто не назван. Остальные закрывают люди.',
+  error: ProjectErrors.BY_PERSON_ONLY,
+  check: ({ sender, task, by }: CompleteCtx) =>
+    sender.app !== AGENT ||
+    task.isOfAgent ||
+    (by !== undefined && task.isOnlyOn(by))
+      ? ok()
+      : ProjectErrors.BY_PERSON_ONLY.err(),
 });
 
 /** Задача, из которой делают цель; `grown` — цель, которой она уже стала. */
@@ -170,7 +191,7 @@ export const TaskRules = RulesDef.define({
   rules: {
     ...{ idFree, goalNotProject, goalIsHere, goalOpen },
     ...{ goalNotSubmitted, assigneeIsHere },
-    ...{ agentAlone, peopleNamed, agentTask },
+    ...{ agentAlone, peopleNamed, agentTask, agentCompletes },
     ...{ canGrow, notInGoal },
   },
 });

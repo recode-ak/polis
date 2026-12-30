@@ -359,6 +359,15 @@ export class TaskAr extends Aggregate<typeof TaskArDef> {
     return app === undefined && !assignee && people?.length === 0;
   }
 
+  /** Он исполнитель, и больше задача не называет никого, и из отказавшихся. */
+  isOnlyOn(personId: string): boolean {
+    const { assignee, people = [] } = this.state;
+    return (
+      assignee?.personId === personId &&
+      people.every((one) => one.personId === personId)
+    );
+  }
+
   /** С какого мига ждёт: по нему задача стоит в списках. */
   get waitsSince(): Timestamp {
     return this.state.app?.since ?? this.state.createdAt;

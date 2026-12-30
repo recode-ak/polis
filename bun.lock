@@ -238,6 +238,7 @@
       "dependencies": {
         "@polis/assembly": "workspace:*",
         "@polis/domain": "workspace:*",
+        "@polis/kernel": "workspace:*",
       },
       "devDependencies": {
         "@polis/client": "workspace:*",

@@ -26,7 +26,10 @@ const COMPLETE_TASK = {
   callers: ['user', 'system'],
   visible: true,
   policy: TaskPolicy.rules.canComplete,
-  rules: [ProjectRules.rules.sentByOwnerOrAgent, TaskRules.rules.agentTask],
+  rules: [
+    ProjectRules.rules.sentByOwnerOrAgent,
+    TaskRules.rules.agentCompletes,
+  ],
   input: actionInput({
     taskId: TaskState.entries.uuid,
     words: v.pipe(

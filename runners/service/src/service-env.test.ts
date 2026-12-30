@@ -56,6 +56,13 @@ describe('ServiceEnv', () => {
       }
     });
 
+    it('кому вести дела — своей переменной; нет её — никому', () => {
+      const vars = { INTAKE_PORT: '4531', INTAKE_KEYS: KEYS };
+      expect(intake(vars)?.keys.leadingSize).toBe(0);
+      const INTAKE_DEED_KEYS = 'k'.repeat(43);
+      expect(intake({ ...vars, INTAKE_DEED_KEYS })?.keys.leadingSize).toBe(1);
+    });
+
     it('порт негодный или ключей нет — отказ настройки', () => {
       expect(() => intake({ INTAKE_PORT: 'x', INTAKE_KEYS: KEYS })).toThrow(
         'INTAKE_PORT: ожидается номер порта',
