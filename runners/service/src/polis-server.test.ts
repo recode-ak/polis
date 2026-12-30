@@ -260,6 +260,17 @@ describe('действия', () => {
   });
 });
 
+describe('анкеты', () => {
+  it('вход открыт: круга нет — так и отвечает', async () => {
+    const roundId = testUuid('round');
+    const res = await live().raw('questionnaires', 'getRound', { roundId });
+    expect(res).toMatchObject({
+      ok: false,
+      error: { code: 'ROUND_NOT_FOUND', payload: { roundId } },
+    });
+  });
+});
+
 describe('отчёты', () => {
   it('человек записал о себе и прочёл', async () => {
     const { raw } = live();

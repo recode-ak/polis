@@ -19,6 +19,7 @@ import {
   type OpenPolisSource,
   polis,
   projects,
+  questionnaires,
   reports,
 } from './index';
 import {
@@ -51,6 +52,7 @@ export function consumer(source: OpenPolisSource, mode: AppMode = 'test') {
     projects(source),
     labor(source),
     reports(source),
+    questionnaires(source),
     history(source),
     apps(source),
     { def: DeskModuleDef, create: createDeskModule },

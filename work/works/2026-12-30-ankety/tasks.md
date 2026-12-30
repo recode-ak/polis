@@ -12,20 +12,20 @@
 ## Фаза 1. Круг насквозь
 
 - **Файлы:** `platform/domain/src/questionnaires/**`; `backend/questionnaires/**`; `platform/domain/src/polis.app.ts`; `runners/assembly/src/app.ts`; `runners/service/src/polis-server.ts`; `connect/src/{questionnaires,index,open-polis,polis-events,companies-transport,live-service.fixture}.ts`; корневой `package.json`; `scripts/{backup,deploy}.sh`.
-- **Листы:** новый `platform/domain/docs/questionnaires.md`; `docs/guides/{deploy,restore,deploy-events}.md`; `docs/decisions.md`, D-PL-44; `docs/invariants/README.md`; `docs/glossary.md`; `docs/engines/{questionnaires,evaluation}.md`.
+- **Листы:** новый `platform/domain/docs/questionnaires.md`; `docs/guides/{deploy,restore,deploy-events}.md`; `docs/decisions.md`, D-PL-44; `docs/invariants/{README,records}.md`; `docs/glossary.md`; `docs/engines/{questionnaires,evaluation}.md`.
 
-- [ ] Бриф (служебная)
-- [ ] Красные тесты: круг, ответ, операции, порядок записей, повтор после сбоя (US-3, US-7)
-- [ ] Домен: круг, лист, ответ, путь без веток, весть (US-3)
-- [ ] База с исходящими, создаётся при запуске; `FeedSender` о ней знает; весть одна и не в `events.json` (US-3)
-- [ ] Слов нет в журнале операций и во всём каталоге данных, кроме базы (служебная)
-- [ ] `openRound` с задачами и повтором; замер на 30 спрошенных (US-3, US-7)
-- [ ] `saveAnswer`, `finishAnswer`, `getMyAnswer`, `getRound` (US-2, US-3, US-7)
-- [ ] Вход `open-polis/questionnaires`, по сети и в памяти (US-3, US-7)
-- [ ] Клиент `v0.26.0` с новым сервисом (служебная)
-- [ ] Шину отключили и вернули: круги целы, весть ушла (служебная)
-- [ ] Снимок, проверка при выкатке, восстановление на временном каталоге (служебная)
-- [ ] Сдача: `docs:gen`, `check`, раздел «Сдача» брифа
+- [x] Бриф (служебная)
+- [x] Красные тесты: круг, ответ, операции, порядок записей, повтор после сбоя (US-3, US-7)
+- [x] Домен: круг, лист, ответ, путь без веток, весть (US-3)
+- [x] База с исходящими, создаётся при запуске; `FeedSender` о ней знает; весть одна и не в `events.json` (US-3)
+- [x] Слов нет в журнале операций и во всём каталоге данных, кроме базы (служебная)
+- [x] `openRound` с задачами и повтором; замер на 30 спрошенных (US-3, US-7)
+- [x] `saveAnswer`, `finishAnswer`, `getMyAnswer`, `getRound` (US-2, US-3, US-7)
+- [x] Вход `open-polis/questionnaires`, по сети и в памяти (US-3, US-7)
+- [x] Клиент `v0.26.0` с новым сервисом (служебная)
+- [x] Шину отключили и вернули: круги целы, весть ушла (служебная)
+- [x] Снимок, проверка при выкатке, восстановление на временном каталоге (служебная)
+- [x] Сдача: `docs:gen`, `check`, раздел «Сдача» брифа
 - [ ] Ревью другой комнатой
 - [ ] spec, план и листы приведены к сдаче
 - [ ] Коммит назван школе, она подключила вход у себя (служебная)

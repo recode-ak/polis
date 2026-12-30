@@ -24,6 +24,7 @@ import {
   ProjectsModuleDef,
   TaskNoticeEvents,
 } from './projects';
+import { QuestionnairesModuleDef, RoundNoticeEvents } from './questionnaires';
 import { CompanyDayNoticeEvents, ReportsModuleDef } from './reports';
 
 // Вести соседям глазами приложения: что в договоре, что сервис в памяти о них
@@ -48,19 +49,25 @@ const TASK_NAMES = ['opened', 'settled', 'refused'].map(
   (name) => `projects.task.${name}`,
 );
 const DAY_NAME = 'reports.companyDay.summaryReady';
+const ROUND_NAME = 'questionnaires.round.closed';
 
 it('в договоре открыты ровно вести, и слов людей в них нет', () => {
-  const modules: AnyModuleDef[] = [ProjectsModuleDef, ReportsModuleDef];
+  const modules: AnyModuleDef[] = [
+    ProjectsModuleDef,
+    ReportsModuleDef,
+    QuestionnairesModuleDef,
+  ];
   const exposed = modules
     .flatMap(({ aggregates }) => aggregates)
     .flatMap(({ events }) => Object.values(events))
     .filter((event) => event.exposed);
   const names = exposed.map(({ name }) => name).sort();
-  expect(names).toEqual([...NAMES, ...TASK_NAMES, DAY_NAME].sort());
+  expect(names).toEqual([...NAMES, ...TASK_NAMES, DAY_NAME, ROUND_NAME].sort());
   const shared = [
     ...Object.values(ProjectNoticeEvents),
     ...Object.values(TaskNoticeEvents),
     ...Object.values(CompanyDayNoticeEvents),
+    ...Object.values(RoundNoticeEvents),
   ];
   expect(shared.map(({ name }) => name as string).sort()).toEqual(names);
   for (const { payload } of shared) {

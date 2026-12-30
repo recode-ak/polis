@@ -31,7 +31,7 @@
 
 - [Полис](../platform/domain/docs/polis.md) — меняешь компанию, членов или голос либо опираешься на них
 - [Проекты](../platform/domain/docs/projects.md) — меняешь дела, приёмку, задачи; [вложенные цели](../platform/domain/docs/nested-goals.md) — цель внутри цели
-- [Задачи приложений](../platform/domain/docs/app-tasks.md) — меняешь задачи, которые людям открывает приложение, или их сверку
+- [Задачи приложений](../platform/domain/docs/app-tasks.md) — меняешь задачи от приложения или их сверку; [анкеты](../platform/domain/docs/questionnaires.md) — круг и ответы
 - [Вести приложениям](../platform/domain/docs/notices.md) — меняешь, что сообщать соседнему приложению; [их экраны](../platform/tasks-ui/docs/tasks-ui.md) — что видит человек
 - [История](../platform/domain/docs/history.md) — меняешь ответ о прошлом компании, проекта или задачи, добавляешь вид записи или ещё один объект с историей
 - [Приложения](../platform/domain/docs/apps.md) — заводишь новое приложение или опираешься на имя приложения

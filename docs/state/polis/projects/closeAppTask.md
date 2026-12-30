@@ -12,6 +12,7 @@
 
 - → Публикует: [Приложение закрыло задачу](events.md#task/appClosed), [Задача закрыта](events.md#task/settled)
 - → Работает с агрегатом: [Задача](task.md)
+- ← Вызывает UC: [Закончить ответ](../questionnaires/finishAnswer.md), [Открыть круг](../questionnaires/openRound.md)
 
 ## Свойства
 

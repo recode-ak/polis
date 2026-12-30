@@ -15,6 +15,7 @@
 - → Публикует: [Приложение изменило задачу](events.md#task/appChanged), [Приложение открыло задачу](events.md#task/appOpened), [Задача досталась человеку](events.md#task/opened)
 - → Отказывает ошибкой: [Полис закрыт](../polis/errors.md#polis/POLIS_CLOSED), [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Проект закрыт](errors.md#project/PROJECT_CLOSED), [Вложенная цель не в том состоянии](errors.md#project/PROJECT_GOAL_WRONG_STATE), [У проекта свой полис](errors.md#project/PROJECT_HAS_OWN_POLIS), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND), [Цель стоит в другом полисе](errors.md#task/TASK_GOAL_ELSEWHERE)
 - → Работает с агрегатом: [Задача](task.md)
+- ← Вызывает UC: [Открыть круг](../questionnaires/openRound.md)
 
 ## Свойства
 

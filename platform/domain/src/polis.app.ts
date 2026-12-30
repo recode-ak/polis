@@ -7,6 +7,7 @@ import { PolisModuleDef } from './polis/contract';
 import { MembershipProcessDef } from './processes/membership.process';
 import { WorkRecordProcessDef } from './processes/work-record.process';
 import { ProjectsModuleDef } from './projects/contract';
+import { QuestionnairesModuleDef } from './questionnaires/contract';
 import { ReportsModuleDef } from './reports/contract';
 import { TrapsModuleDef } from './traps/contract';
 import { UserModuleDef } from './user/contract';
@@ -28,6 +29,7 @@ export const PolisAppDef = AppDef.define({
     AppsModuleDef,
     ReportsModuleDef,
     TrapsModuleDef,
+    QuestionnairesModuleDef,
     // gen:modules
   ],
   processes: [MembershipProcessDef, WorkRecordProcessDef],

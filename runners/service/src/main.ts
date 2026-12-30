@@ -21,6 +21,7 @@ async function start(): Promise<void> {
   const logger = new ConsoleLogger();
   const app = new App(env, { logger });
   const companies = await app.checkData();
+  await app.openData();
   const server = PolisServer.start(app, port, logger);
   const intake = spec && IntakeServer.start(app, spec, logger);
   const unsubscribe = app.start();

@@ -2,6 +2,11 @@ import { Database } from 'bun:sqlite';
 import { expect, it } from 'bun:test';
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import {
+  AnswerSqliteRepo,
+  questionnairesStore,
+  RoundSqliteRepo,
+} from '@polis/be-questionnaires';
 import { testUuid, useTempDir } from 'dmg-core/testing';
 
 const COMPANY = testUuid('company');
@@ -76,7 +81,7 @@ it('ловушки входят в снимок; пропали строка и�
   db.run('DELETE FROM trap');
   db.close();
   const emptied = await backup();
-  expect(emptied.said).toContain('ловушек — 1. docs/guides/restore.md');
+  expect(emptied.said).toContain('ловушек — 1, кругов — 0');
   expect(emptied.code).toBe(1);
 
   rmSync(traps);
@@ -84,6 +89,47 @@ it('ловушки входят в снимок; пропали строка и�
   expect(said).toContain('пропал data/traps.db');
   expect(code).toBe(1);
   expect(readdirSync(join(dir().path, 'db-backups'))).toEqual(['0']);
+});
+
+it('анкеты: круги и ответы — два счёта; пропал ответ, круг или вся база — отказ', async () => {
+  const file = join(dir().path, 'data/questionnaires.db');
+  const kept = join(dir().path, 'db-backups/0/data/questionnaires.db');
+  database('questionnaires.db', 'round', 'answer');
+  expect((await backup()).said).toContain('кругов — 1, ответов — 1');
+  expect(existsSync(kept)).toBe(true);
+
+  for (const [table, said] of [
+    ['answer', 'кругов — 0, ответов — 1. docs/guides/restore.md'],
+    ['round', 'кругов — 1, ответов — 0. docs/guides/restore.md'],
+  ] as const) {
+    cpSync(kept, file);
+    const db = new Database(file);
+    db.run(`DELETE FROM ${table}`);
+    db.close();
+    const lost = await backup();
+    expect(lost.said).toContain(said);
+    expect(lost.code).toBe(1);
+  }
+
+  rmSync(file);
+  const { code, said } = await backup();
+  expect(said).toContain('пропал data/questionnaires.db');
+  expect(code).toBe(1);
+  expect(readdirSync(join(dir().path, 'db-backups'))).toEqual(['0']);
+});
+
+it('анкеты: база без единого круга, как её создаёт запуск, — в снимке уже есть', async () => {
+  mkdirSync(join(dir().path, 'data'));
+  const path = join(dir().path, 'data/questionnaires.db');
+  const store = questionnairesStore({ path, clock: Date.now });
+  new RoundSqliteRepo(store);
+  new AnswerSqliteRepo(store);
+  await store.commit([() => {}], []);
+  const { code, said } = await backup();
+  expect(said).toContain('кругов — 0, ответов — 0');
+  expect(code).toBe(0);
+  const kept = join(dir().path, 'db-backups/0/data/questionnaires.db');
+  expect(existsSync(kept)).toBe(true);
 });
 
 it('ловушек ещё нет: база не появилась — снимок есть', async () => {

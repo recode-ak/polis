@@ -4,6 +4,7 @@ import { ExternalHistoryModuleDef } from '@polis/domain/history/contract';
 import { ExternalLaborModuleDef } from '@polis/domain/labor/contract';
 import { ExternalPolisModuleDef } from '@polis/domain/polis/contract';
 import { ExternalProjectsModuleDef } from '@polis/domain/projects/contract';
+import { ExternalQuestionnairesModuleDef } from '@polis/domain/questionnaires/contract';
 import { ExternalReportsModuleDef } from '@polis/domain/reports/contract';
 import type { AnyModuleDef, Identified } from 'dmg-core';
 import {
@@ -86,6 +87,13 @@ export function reports<U extends Identified>(
   source: OpenPolisSource,
 ): ModuleFactory<U> {
   return external(ExternalReportsModuleDef, source);
+}
+
+/** Модуль «Анкеты» — так же: спросить людей и собрать ответы. */
+export function questionnaires<U extends Identified>(
+  source: OpenPolisSource,
+): ModuleFactory<U> {
+  return external(ExternalQuestionnairesModuleDef, source);
 }
 
 /** Модуль «История» — так же: что менялось в компании, проекте или задаче. */

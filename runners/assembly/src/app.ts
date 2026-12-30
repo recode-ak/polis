@@ -22,6 +22,12 @@ import {
   TaskJsonRepo,
 } from '@polis/be-projects';
 import {
+  AnswerSqliteRepo,
+  createQuestionnairesModule,
+  questionnairesStore,
+  RoundSqliteRepo,
+} from '@polis/be-questionnaires';
+import {
   CompanyDaySqliteRepo,
   CompanyWeekSqliteRepo,
   createReportsModule,
@@ -46,6 +52,7 @@ import {
   ProjectsModuleDef,
   TaskNoticeEvents,
 } from '@polis/domain/projects/contract';
+import { QuestionnairesModuleDef } from '@polis/domain/questionnaires/contract';
 import {
   CollectDaySummariesJobDef,
   CompanyDayNoticeEvents,
@@ -130,6 +137,8 @@ export class App {
   private readonly context: AppContext;
   /** Вести, что ждут шину; адреса нет — и файла нет. */
   private readonly outgoing: SqliteStore | undefined;
+  /** База анкет: своя, и вести из неё ждут шину в ней же (D-PL-44). */
+  private readonly questionnaires: SqliteStore;
   /** Операции по адресу `<module>.<operation>`. */
   private readonly operations: ReadonlyMap<string, AnyUseCaseDef>;
 
@@ -141,6 +150,11 @@ export class App {
     this.polisFile = join(env.dataDir, 'polis.polis.json');
     this.polisRepo = new PolisJsonRepo(this.polisFile);
     const events = new EventFile(join(env.dataDir, 'events.json'));
+    const store = questionnairesStore({
+      path: join(env.dataDir, 'questionnaires.db'),
+      clock: ports.clock ?? systemClock,
+    });
+    this.questionnaires = store;
     // Фабрики модулей — из входа пакета реализации @polis/be-<m> (backend/<m>/src/index.ts)
     // с замыканием на репозитории. Вставляет `dmg-core gen module`
     // (Def — и в состав `AppDef`, `gen.appDef`), репозитории — `gen aggregate`.
@@ -244,6 +258,16 @@ export class App {
             // gen:repos:traps
           }),
       },
+      {
+        def: QuestionnairesModuleDef,
+        create: (deps) =>
+          createQuestionnairesModule({
+            ...deps,
+            roundRepo: new RoundSqliteRepo(store),
+            answerRepo: new AnswerSqliteRepo(store),
+            // gen:repos:questionnaires
+          }),
+      },
       // gen:modules
     ];
     this.outgoing = App.outgoing(env, ports.clock ?? systemClock);
@@ -300,6 +324,14 @@ export class App {
     }
   }
 
+  /**
+   * Создаёт базу анкет, если её нет. Зовёт сервис при запуске: с первого же
+   * снимка база в нём есть, и пропажу видно.
+   */
+  async openData(): Promise<void> {
+    await this.questionnaires.commit([() => {}], []);
+  }
+
   /** Подписывает реакции всех модулей; возвращает остановку. */
   start(): () => void {
     return this.api.subscribe();
@@ -316,7 +348,7 @@ export class App {
     const sender = new FeedSender({
       app: POLIS_APP,
       feed: new HttpFeed({ url }),
-      stores: [this.outgoing],
+      stores: [this.outgoing, this.questionnaires],
       api: this.api,
       logger,
       clock,

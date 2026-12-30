@@ -13,7 +13,7 @@
 ## Связи
 
 - → Зависит от: [Полис](../polis/index.md), [Пользователи](../user/index.md) (внешний модуль)
-- ← Зависит от: [Артефакты](../artifacts/index.md), [История](../history/index.md), [Труд](../labor/index.md), [Отчётность](../reports/index.md)
+- ← Зависит от: [Артефакты](../artifacts/index.md), [История](../history/index.md), [Труд](../labor/index.md), [Анкеты](../questionnaires/index.md), [Отчётность](../reports/index.md)
 
 ## Состав
 

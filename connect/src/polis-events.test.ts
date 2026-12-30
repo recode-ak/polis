@@ -25,6 +25,7 @@ import { consumer } from './consumer.fixture';
 import { polis, polisEvents, projects } from './index';
 import { LiveService } from './live-service.fixture';
 import { ProjectNoticeEvents, TaskNoticeEvents } from './projects';
+import { RoundNoticeEvents } from './questionnaires';
 import { CompanyDayNoticeEvents } from './reports';
 
 // Готовый издатель: с чужим именем или без модуля приложение не получило бы ни
@@ -109,6 +110,7 @@ it('каждая весть сервиса — из модуля издател�
     TaskNoticeEvents,
     ProjectNoticeEvents,
     CompanyDayNoticeEvents,
+    RoundNoticeEvents,
   ];
   const named = groups.flatMap((group) => Object.values(group));
   expect(given).toEqual(

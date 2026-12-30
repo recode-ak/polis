@@ -1,0 +1,74 @@
+import { ModuleDef } from 'dmg-core';
+import { ExternalPolisModuleDef, PolisModuleDef } from '../polis/contract';
+import { ProjectsModuleDef } from '../projects/contract';
+import { AnswerArDef } from './answer/answer.ar';
+import {
+  ExternalGetMyAnswerUcDef,
+  GetMyAnswerUcDef,
+} from './answer/uc/get-my-answer.uc';
+import {
+  ExternalSaveAnswerUcDef,
+  SaveAnswerUcDef,
+} from './answer/uc/save-answer.uc';
+import { RoundArDef } from './round/round.ar';
+import {
+  ExternalFinishAnswerUcDef,
+  FinishAnswerUcDef,
+} from './round/uc/finish-answer.uc';
+import { ExternalGetRoundUcDef, GetRoundUcDef } from './round/uc/get-round.uc';
+import {
+  ExternalOpenRoundUcDef,
+  OpenRoundUcDef,
+} from './round/uc/open-round.uc';
+// gen:defs:imports
+
+export const QuestionnairesModuleDef = ModuleDef.define({
+  name: 'questionnaires',
+  label: 'Анкеты',
+  description:
+    'Приложение спрашивает нескольких людей об одном поводе — круг — и сразу открывает каждому задачу. Человек отвечает по одному вопросу и нажимает «Готово»; последнее «Готово» закрывает круг, и приложению уходит весть. До конца круга слова видит только тот, кто их сказал, после — все. Что ответ значит, решает приложение: здесь он прав и голосов не меняет.',
+  dependsOn: [
+    PolisModuleDef,
+    ProjectsModuleDef,
+    // gen:defs:dependsOn
+  ],
+  aggregates: [
+    RoundArDef,
+    AnswerArDef,
+    // gen:defs:aggregates
+  ],
+  useCases: [
+    OpenRoundUcDef,
+    SaveAnswerUcDef,
+    FinishAnswerUcDef,
+    GetMyAnswerUcDef,
+    GetRoundUcDef,
+    // gen:defs:useCases
+  ],
+  reactions: [
+    // gen:defs:reactions
+  ],
+  jobs: [
+    // gen:defs:jobs
+  ],
+});
+
+/** Договор модуля для других приложений: `dependsOn` — чьи отказы он называет. */
+export const ExternalQuestionnairesModuleDef = ModuleDef.define({
+  name: QuestionnairesModuleDef.name,
+  label: 'Анкеты (open-polis)',
+  description:
+    'Спросить нескольких людей об одном поводе: приложение, которое ведёт полис, открывает круг, люди отвечают из него же, последнее «Готово» закрывает круг и шлёт весть. Задачи людям открывает и закрывает polis. До конца круга слова видит только сказавший, после — все.',
+  external: true,
+  dependsOn: [ExternalPolisModuleDef],
+  aggregates: [RoundArDef, AnswerArDef],
+  useCases: [
+    ExternalOpenRoundUcDef,
+    ExternalSaveAnswerUcDef,
+    ExternalFinishAnswerUcDef,
+    ExternalGetMyAnswerUcDef,
+    ExternalGetRoundUcDef,
+  ],
+  reactions: [],
+  jobs: [],
+});

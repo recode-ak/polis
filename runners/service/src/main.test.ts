@@ -1,5 +1,6 @@
 import { Database } from 'bun:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { App } from '@polis/assembly';
 import { UserModuleDef } from '@polis/domain/user/contract';
@@ -155,6 +156,8 @@ describe('запуск и остановка', () => {
 
       expect(line.trim()).toBe(`open-polis: ${url}, компаний — 1`);
       expect(await names(url)).toEqual(['u7-dev']);
+      // Кругов нет, а база уже есть: в снимок она войдёт сегодня же.
+      expect(existsSync(dir().file('questionnaires.db'))).toBe(true);
       proc.kill(signal);
       expect(await proc.exited).toBe(0);
     },

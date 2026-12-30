@@ -10,6 +10,12 @@ import {
   TaskMemoryRepo,
 } from '@polis/be-projects';
 import {
+  AnswerSqliteRepo,
+  createQuestionnairesModule,
+  questionnairesStore,
+  RoundSqliteRepo,
+} from '@polis/be-questionnaires';
+import {
   CompanyDaySqliteRepo,
   CompanyWeekSqliteRepo,
   createReportsModule,
@@ -25,6 +31,7 @@ import { HistoryModuleDef } from '@polis/domain/history/contract';
 import { LaborModuleDef } from '@polis/domain/labor/contract';
 import { PolisModuleDef } from '@polis/domain/polis/contract';
 import { ProjectsModuleDef } from '@polis/domain/projects/contract';
+import { QuestionnairesModuleDef } from '@polis/domain/questionnaires/contract';
 import { ReportsModuleDef } from '@polis/domain/reports/contract';
 import {
   type Caller,
@@ -110,7 +117,8 @@ export class CompaniesTransport implements CommandTransport<Identified> {
     const polisRepo = new PolisMemoryRepo(examples.companies);
     const projectRepo = new ProjectMemoryRepo(examples.projects);
     const taskRepo = new TaskMemoryRepo();
-    // Хранилища «Труда», «Артефактов» и «Отчётности» — настоящие, база в памяти.
+    // Хранилища «Труда», «Артефактов», «Отчётности» и «Анкет» — настоящие, база
+    // в памяти.
     const workRepo = new WorkSqliteRepo(':memory:');
     const sessionRepo = new SessionSqliteRepo(':memory:');
     const reportRepo = new ReportSqliteRepo(':memory:');
@@ -120,6 +128,8 @@ export class CompaniesTransport implements CommandTransport<Identified> {
     const reportingMarkRepo = new ReportingMarkSqliteRepo(':memory:');
     const weekReportRepo = new WeekReportSqliteRepo(':memory:');
     const weekSummaryRepo = new WeekSummarySqliteRepo(':memory:');
+    const { clock } = app;
+    const questionnaires = questionnairesStore({ path: ':memory:', clock });
     // События сервиса остаются у него: между приложениями они не доставляются.
     // Дошли бы до шины приложения — его реакция срабатывала бы только в
     // разработке.
@@ -132,7 +142,7 @@ export class CompaniesTransport implements CommandTransport<Identified> {
     const replay = new InProcReplayStore({ clock: app.clock });
     // Вести в памяти никуда не уходят: тест приложения кладёт их в `MemoryFeed`.
     const outbox = new SplitOutbox({
-      modules: [ProjectsModuleDef],
+      modules: [ProjectsModuleDef, QuestionnairesModuleDef],
       records: events,
     });
     const inner = { ...app, replay, outbox, oplog: NO_LOG };
@@ -171,6 +181,15 @@ export class CompaniesTransport implements CommandTransport<Identified> {
             ...{ companyWeekRepo, reportingMarkRepo, weekReportRepo },
             weekSummaryRepo,
             model: NO_MODEL,
+          }),
+      },
+      {
+        def: QuestionnairesModuleDef,
+        create: (deps) =>
+          createQuestionnairesModule({
+            ...deps,
+            roundRepo: new RoundSqliteRepo(questionnaires),
+            answerRepo: new AnswerSqliteRepo(questionnaires),
           }),
       },
       {

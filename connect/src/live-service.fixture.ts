@@ -15,6 +15,12 @@ import {
   TaskJsonRepo,
 } from '@polis/be-projects';
 import {
+  AnswerSqliteRepo,
+  createQuestionnairesModule,
+  questionnairesStore,
+  RoundSqliteRepo,
+} from '@polis/be-questionnaires';
+import {
   CompanyDaySqliteRepo,
   CompanyWeekSqliteRepo,
   createReportsModule,
@@ -51,6 +57,10 @@ import {
   ProjectsModuleDef,
   TaskNoticeEvents,
 } from '@polis/domain/projects/contract';
+import {
+  ExternalQuestionnairesModuleDef,
+  QuestionnairesModuleDef,
+} from '@polis/domain/questionnaires/contract';
 import {
   CollectDaySummariesJobDef,
   CompanyDayNoticeEvents,
@@ -115,8 +125,11 @@ export class LiveService {
     this.setNow = setNow;
     const events = new EventFile(`${dir}/events.json`);
     const outgoing = feed && noticeStore(dir);
+    const { clock } = app;
+    const path = `${dir}/questionnaires.db`;
+    const questionnaires = questionnairesStore({ path, clock });
     const outbox = new SplitOutbox({
-      modules: [ProjectsModuleDef, ReportsModuleDef],
+      modules: [ProjectsModuleDef, ReportsModuleDef, QuestionnairesModuleDef],
       records: events,
       notices:
         outgoing &&
@@ -184,14 +197,23 @@ export class LiveService {
           }),
       },
       {
+        def: QuestionnairesModuleDef,
+        create: (deps) =>
+          createQuestionnairesModule({
+            ...deps,
+            roundRepo: new RoundSqliteRepo(questionnaires),
+            answerRepo: new AnswerSqliteRepo(questionnaires),
+          }),
+      },
+      {
         def: HistoryModuleDef,
         create: (deps) => createHistoryModule({ ...deps, records: events }),
       },
       { def: AppsModuleDef, create: createAppsModule },
     ]);
     if (feed && outgoing) {
-      const { clock, logger } = app;
-      const stores = [outgoing];
+      const { logger } = app;
+      const stores = [outgoing, questionnaires];
       const about = { app: POLIS_APP, api: this.api, clock, logger };
       feed.attach(POLIS_APP, new FeedSender({ ...about, feed, stores }));
     }
@@ -202,6 +224,7 @@ export class LiveService {
         ExternalProjectsModuleDef,
         ExternalLaborModuleDef,
         ExternalReportsModuleDef,
+        ExternalQuestionnairesModuleDef,
         ExternalHistoryModuleDef,
         ExternalAppsModuleDef,
       ],
