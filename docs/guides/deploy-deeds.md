@@ -14,18 +14,18 @@ location /deeds/ { proxy_pass http://127.0.0.1:4531; }
 
 Потом `nginx -t` и перезагрузка.
 
-**2. `.env`,** в каталоге сервиса, `U` — uuid человека. Право получат все ключи этого человека; самих ключей на экране нет:
+**2. `.env`,** в каталоге сервиса, `U` — uuid человека. Право получат все ключи этого человека, и действует оно везде, где оно есть у него самого: во всех его компаниях, и там, где хозяин полиса — приложение. Скажи это тому, кто даёт «да». Копия — вне каталога сервиса; самих ключей на экране нет:
 
 ```bash
 U=<uuid человека>
 KEYS=$(sed -n 's/^INTAKE_KEYS=//p' .env | tr -d "\"' " | tr , '\n' | sed -n "s/:$U\$//p" | paste -sd,)
 if grep -q '^INTAKE_DEED_KEYS=' .env; then echo 'строка уже есть: правь её'
 elif [ -z "$KEYS" ]; then echo 'у этого человека ключа нет'
-else cp -p .env .env.before && printf '\nINTAKE_DEED_KEYS=%s\n' "$KEYS" >> .env && echo 'право дано'; fi
-stat -c '%a %n' .env*   # у обоих 600
+else cp -p .env ~/polis.env.before && printf '\nINTAKE_DEED_KEYS=%s\n' "$KEYS" >> .env && echo 'право дано'; fi
+stat -c '%a %n' .env ~/polis.env.before   # у обоих 600
 ```
 
-**3. Выкатка** — `bash scripts/deploy.sh <хеш>`; версия уже стоит — с хешем из `.tools/deployed`. Устояла — удали `.env.before`: в нём те же ключи.
+**3. Выкатка** — `bash scripts/deploy.sh <хеш>`; версия уже стоит — с хешем из `.tools/deployed`. Устояла — удали `~/polis.env.before`: в нём те же ключи.
 
 **Проверить:** в логе запуска — скольким ключам даны дела; снаружи `curl -s -o /dev/null -w '%{http_code}' -X POST https://<домен>/deeds/project` — `401`, а `404` — нет строки nginx или версия прежняя. С машины — `polis deeds`.
 
