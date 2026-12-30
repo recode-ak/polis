@@ -56,8 +56,11 @@ export class OpenRoundUc extends UseCaseFromDef<
     // biome-ignore lint/plugin: API-07 — какое приложение ведёт полис, нужно праву
     const polis = await this.call(GetPolisUcDef, { polisId }, caller, trace);
     if (!polis.ok) {
-      // Круг уже есть: повтор узнаётся и без полиса.
-      return known ? ok({ app, known, isOwner: false, isClosed: true }) : polis;
+      // Полис пропал, а круг есть — повтор узнаётся и без него. Не прочесть —
+      // отказ: «уже открыт» остановило бы приложение, а задач ещё нет.
+      const isLost = polis.error.code === 'POLIS_NOT_FOUND';
+      if (!known || !isLost) return polis;
+      return ok({ app, known, isOwner: false, isClosed: true });
     }
     const { ownerApp, closed } = polis.value;
     const isOwner = app !== undefined && app === ownerApp;

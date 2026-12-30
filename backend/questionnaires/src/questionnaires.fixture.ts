@@ -150,6 +150,9 @@ export class QuestionnairesStand {
   };
   ownerApp: string | undefined = SCHOOL;
   polisClosed = false;
+  /** Полис не прочесть: сломан сервис, а не полис пропал. */
+  polisBroken = false;
+  polisLost = false;
   /** Открытые задачи: ключ — вход. */
   readonly tasks = new Map<string, InputOf<typeof OpenAppTaskUcDef>>();
   /** Исходы закрытых. */
@@ -160,7 +163,9 @@ export class QuestionnairesStand {
   constructor() {
     this.polis.answer(GetPolisUcDef, (input) => {
       const polisId = 'polisId' in input ? input.polisId : '';
-      if (polisId !== POLIS) return PolisErrors.NOT_FOUND.err({ polisId });
+      if (this.polisBroken) return CoreErrors.SERVER_INTERNAL.err();
+      if (polisId !== POLIS || this.polisLost)
+        return PolisErrors.NOT_FOUND.err({ polisId });
       return ok({
         ...{ polisId, name: 'Группа', ownerApp: this.ownerApp },
         ...(this.polisClosed && { closed: { at: T0, basis: 'Окончен' } }),

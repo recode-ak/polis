@@ -160,6 +160,7 @@ describe('OpenRoundUc: обрыв', () => {
   it.each([
     ['закрылся', () => (stand.polisClosed = true)],
     ['перешёл к другому', () => (stand.ownerApp = 'u7-dev')],
+    ['пропал', () => (stand.polisLost = true)],
   ])(
     'полис тем временем %s — повтор отвечает, задач не просит',
     async (_name, happen) => {
@@ -172,6 +173,17 @@ describe('OpenRoundUc: обрыв', () => {
       expect(await stand.taskStates()).toEqual(['waiting', 'waiting']);
     },
   );
+
+  it('полис не прочесть — отказ, а не «уже открыт»; следующий повтор доводит', async () => {
+    stand.breaks = { left: 1, when: 'before' };
+    expectErr(await stand.open(), 'SERVICE_UNAVAILABLE');
+    stand.polisBroken = true;
+    expectErr(await stand.open(), 'SERVER_INTERNAL');
+    expect(await stand.taskStates()).toEqual(['waiting', 'waiting']);
+    stand.polisBroken = false;
+    expect(expectOk(await stand.open())).toEqual({ opened: false });
+    expect([...stand.tasks.keys()]).toEqual([BY_MENTOR, BY_STUDENT]);
+  });
 
   it('два открытия разом: круг один, проигравший задач не просит', async () => {
     const both = await Promise.all([stand.open(), stand.open()]);
