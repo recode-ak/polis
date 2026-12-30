@@ -69,10 +69,7 @@ const GET_ROUND = {
         'Что сказали о круге те, о ком в нём говорили. Нет — круг открыт',
       ),
     ),
-    imported: v.pipe(
-      v.optional(v.literal(true)),
-      v.description('Круг перенесён из приложения; нет — открыт здесь'),
-    ),
+    imported: RoundFields.imported,
   }),
   errors: [RoundErrors.NOT_FOUND],
 } as const;

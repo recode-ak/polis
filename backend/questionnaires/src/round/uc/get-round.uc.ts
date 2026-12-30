@@ -46,6 +46,7 @@ export class GetRoundUc extends UseCaseFromDef<
     const details = round.details(at);
     return ok({
       ...details,
+      ...(round.isImported && { imported: true as const }),
       sheets: [...round.sheets],
       ...round.count(),
       ...(details.closed && {

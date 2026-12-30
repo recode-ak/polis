@@ -27,6 +27,7 @@ const LIST_ROUND_PROGRESS = {
           refs: RoundFields.refs,
           openedAt: RoundFields.openedAt,
           expiresAt: RoundFields.expiresAt,
+          imported: RoundFields.imported,
           asked: v.pipe(
             v.array(
               v.object({

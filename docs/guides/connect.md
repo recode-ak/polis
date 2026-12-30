@@ -10,7 +10,7 @@ open-polis хранит компании, которые живут по при�
 
 ## Что можно спросить
 
-Шесть модулей, у каждого свой вход пакета. Подключаешь те, что нужны, но «Проекты» — вместе с «Полисом», а «Труд» и «Отчётность» — вместе с обоими: их отказы называют эти модули. «История» и «Приложения» других не требуют.
+Семь модулей, у каждого свой вход пакета. Подключаешь те, что нужны, но «Проекты» и «Анкеты» — вместе с «Полисом», а «Труд» и «Отчётность» — вместе с обоими: их отказы называют эти модули. «История» и «Приложения» других не требуют.
 
 | Модуль, вход | Операция | Вход | Ответ |
 |---|---|---|---|
@@ -33,6 +33,7 @@ open-polis хранит компании, которые живут по при�
 | | `getWork` | `{ workId }` | запись целиком: подробности и время |
 | «Отчётность», `open-polis/reports` | `listReports` | `{ goalId }` или `{ polisId }`; `from, to, timeZone, inside?` | [что сделано за дни](./connect-reports.md#прочесть): отчёты, поручения, закрытые выполненными, и работа с агентом одним списком — `entries`; с `inside: true` — со всем, что внутри |
 | | `listPersonReports` | `{ personId, from, to, timeZone }` | [то же об одном человеке](./connect-reports.md#прочесть-по-человеку), во всех полисах |
+| «Анкеты», `open-polis/questionnaires` | `getRound`, `listRounds`, `listPersonAnswers` | `{ roundId }`; отбор и страница | [спросить людей и собрать ответы](./connect-questionnaires.md): круг целиком, круги без слов, что сказали о людях. Там же — открыть круг, вести человека по листу, править и стирать |
 | | `listDaySummaries` | `{ polisId }` или `{ goalId }`; `from, to` | [итоги дней](./connect-day-summary.md): что сделано одним текстом, кем, что мешает, срок |
 | | `listWeeks` | `{ polisId }` или `{ goalId, personId? }`; `from, to, entries?` | [недели](./connect-week.md): отчёт, дни и записи вместе со всем, что внутри |
 | | `listSummaryEntries` | `{ summaryId }` | из каких записей итог и какие в него не вошли |
@@ -61,9 +62,9 @@ open-polis хранит компании, которые живут по при�
 3. На каждый нужный модуль — файл договора с одной строкой:
    - `<домен>/polis/contract.ts` — `export * from 'open-polis/polis';`
    - `<домен>/projects/contract.ts` — `export * from 'open-polis/projects';`
-   - `labor`, `reports`, `history` и `apps` — так же, из `open-polis/labor`, `open-polis/reports`, `open-polis/history`, `open-polis/apps`
-4. `biome.json`, правило ARC-02: `"!open-polis/polis"`, `"!open-polis/projects"`, `"!open-polis/labor"`, `"!open-polis/reports"`, `"!open-polis/history"`, `"!open-polis/apps"` — в списки импортов **обеих** секций домена. Вход `open-polis/connect` домену закрыт: он для сборки, причём серверной, под Bun — берёт `bun:sqlite`, в браузерный код не входит.
-5. `PolisModuleDef`, `ProjectsModuleDef`, `LaborModuleDef`, `ReportsModuleDef`, `HistoryModuleDef`, `AppsModuleDef` из этих `contract.ts` — в `modules` своего `AppDef`.
+   - `labor`, `reports`, `questionnaires`, `history` и `apps` — так же, из `open-polis/labor`, `open-polis/reports`, `open-polis/questionnaires`, `open-polis/history`, `open-polis/apps`
+4. `biome.json`, правило ARC-02: `"!open-polis/polis"`, `"!open-polis/projects"`, `"!open-polis/labor"`, `"!open-polis/reports"`, `"!open-polis/questionnaires"`, `"!open-polis/history"`, `"!open-polis/apps"` — в списки импортов **обеих** секций домена. Вход `open-polis/connect` домену закрыт: он для сборки, причём серверной, под Bun — берёт `bun:sqlite`, в браузерный код не входит.
+5. `PolisModuleDef`, `ProjectsModuleDef`, `LaborModuleDef`, `ReportsModuleDef`, `QuestionnairesModuleDef`, `HistoryModuleDef`, `AppsModuleDef` из этих `contract.ts` — в `modules` своего `AppDef`.
 6. Источник — живой сервис или примеры в памяти — [собирает раннер](./connect-build.md).
 
 ## Вызов
@@ -99,6 +100,6 @@ if (!res.ok) return res; // PROJECT_NOT_FOUND и POLIS_NOT_FOUND — в `errors`
 
 - **`dmg-ui` — не ниже `0.57.0`, а с [экранами задач](./connect-screens.md) — `0.64.0`.** Все операции открыты экранам; прежний `dmg-ui` красит UI-11 каждую, которую ни один экран не зовёт.
 - **`HTTP_PROXY`** в окружении уводит и запрос на `127.0.0.1` — задай `NO_PROXY=127.0.0.1`.
-- **События компании, проекта и задачи** видны в графе вместе с ними, но подписаться на них нельзя: приложениям уходят только [восемь событий](./connect-app-tasks.md#события) групп `TaskNoticeEvents` и `ProjectNoticeEvents`. Прошедшее отдаёт `getHistory`.
-- **`polis`, `projects`, `labor`, `reports`, `history`, `apps` — занятые имена** у подключённых модулей: своего модуля с таким именем рядом быть не может.
+- **События компании, проекта и задачи** видны в графе вместе с ними, но подписаться на них нельзя: приложениям уходят только [восемь событий](./connect-app-tasks.md#события) групп `TaskNoticeEvents` и `ProjectNoticeEvents`; о круге — [своё](./connect-questionnaires.md#узнать-о-конце). Прошедшее отдаёт `getHistory`.
+- **`polis`, `projects`, `labor`, `reports`, `questionnaires`, `history`, `apps` — занятые имена** у подключённых модулей: своего модуля с таким именем рядом быть не может.
 - **Подъём версии** — `CHANGELOG.md` пакета, затем новый тег во всех своих `package.json` сразу и `dmg-core docs gen`: без него красный `docs gen --check`. Обычно сначала обновляется сервис, потом тег у приложений. Запись истории нового вида (`kind`) или без поля, которое раньше было всегда, прежний тег не прочтёт, но ломает его не выкатка, а первая такая запись: её делают, когда тег подняли все приложения. Новое значение закрытого списка — ход вложенной `step`, `state` дела или задачи — закрывает прежнему тегу весь ответ, где оно есть; порядок тогда обратный: сперва тег у всех приложений, потом сервис. Иной порядок и такие записи называет раздел версии в `CHANGELOG.md`; первую задачу, и [приложения](./connect-app-tasks.md#порядок-подъёма), и первую цель в «Текущих» — [тоже после всех](./connect-tasks.md#порядок-подъёма).

@@ -76,6 +76,7 @@ function progressOf(
   const { app: _, closed: __, ...details } = round.details(at);
   return {
     ...details,
+    ...(round.isImported && { imported: true as const }),
     asked: round.rows.map(({ asked, sheet }) => {
       const { askedId, personId, people, finished } = asked;
       // Что с законченным ответом делали потом, до конца круга не видно.

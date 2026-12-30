@@ -92,6 +92,7 @@ function recordOf(
       asked: count?.asked ?? 0,
       answered: count?.answered ?? 0,
       closedAt: closed.at,
+      ...(round.isImported && { imported: true as const }),
     },
   ];
 }

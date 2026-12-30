@@ -51,7 +51,7 @@
 - [Подключить open-polis](./guides/connect.md) — другому приложению нужны из polis компания, проекты или работа
 - [Собрать источник open-polis](./guides/connect-build.md) — сервис или примеры, тесты; [как читать ответы](./guides/connect-answers.md)
 - [Менять из приложения](./guides/connect-actions.md) — приложение правит компанию или проект от имени человека
-- [Вести проект из приложения](./guides/connect-projects.md) — отдаёшь дело команде, называешь принимающего, закрываешь проект
+- [Вести проект из приложения](./guides/connect-projects.md) — от передачи команде до закрытия; [анкеты](./guides/connect-questionnaires.md) — спросить людей
 - [Задачи и «Текущие»](./guides/connect-tasks.md) — люди получают задачи; боту — [экраны](./guides/connect-screens.md), [«Записать сделанное»](./guides/connect-done.md)
 - [Задачи от имени приложения](./guides/connect-app-tasks.md) — открывает само; [сверка](./guides/connect-app-sync.md)
 - [Отчёты](./guides/connect-reports.md) — что сделано; [какие вести](./guides/connect-keep-reports.md), [итог дня](./guides/connect-day-summary.md)

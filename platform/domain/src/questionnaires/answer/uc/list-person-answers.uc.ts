@@ -89,6 +89,7 @@ const LIST_PERSON_ANSWERS = {
       ),
       answered: F.int('Сколько из них о нём сказало'),
       closedAt: RoundFields.closedAt,
+      imported: RoundFields.imported,
     }),
     'Сказанное, новое сверху',
   ),

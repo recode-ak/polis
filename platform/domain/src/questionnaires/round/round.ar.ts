@@ -128,6 +128,11 @@ export class RoundAr extends Aggregate<typeof RoundArDef> {
     return this.state.openedAt;
   }
 
+  /** Перенесён ли из приложения: его дни прежние, задачи polis не открывал. */
+  get isImported(): boolean {
+    return this.state.imported === true;
+  }
+
   get asked(): readonly Asked[] {
     return this.state.asked;
   }

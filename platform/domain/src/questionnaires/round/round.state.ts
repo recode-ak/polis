@@ -118,6 +118,10 @@ export const RoundFields = {
     v.optional(ClosedVo),
     v.description('Чем и когда кончился; нет — открыт'),
   ),
+  imported: v.pipe(
+    v.optional(v.literal(true)),
+    v.description('Круг перенесён из приложения; нет — открыт здесь'),
+  ),
   sheet: SheetVo,
   sheets: v.pipe(v.array(SheetVo), v.description('Листы вопросов')),
   asked: askedOf(TextFields.line),
@@ -199,6 +203,7 @@ export const RoundState = v.strictObject({
   sheets: RoundFields.sheets,
   asked: v.pipe(v.array(AskedVo), v.description('Кого спросили')),
   closed: RoundFields.closed,
+  imported: RoundFields.imported,
   ownWords: v.pipe(
     F.sensitive(v.array(OwnWordVo)),
     v.description('Что сказали о круге те, о ком в нём говорили'),
