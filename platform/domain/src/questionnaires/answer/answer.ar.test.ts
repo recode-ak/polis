@@ -195,7 +195,7 @@ const BRANCHED: Questions = {
             ...{ code: 'late', text: 'Опоздания?', kind: 'choice' },
             ...{ required: true, min: 2, max: 2 },
             options: [
-              { code: 'yes', label: 'Да' },
+              { code: 'yes', label: 'Да', clarify: true },
               { code: 'no', label: 'Нет' },
               { code: 'some', label: 'Бывало' },
             ],
@@ -245,6 +245,23 @@ describe('AnswerAr.revise', () => {
       { ...inWeek, said: { words: 'Два' }, until: T2 + 2 },
     ]);
     expect(answer.revisedAt).toBe(T2 + 2);
+  });
+
+  it('тот же выбор в другом порядке — не правка', () => {
+    const answer = blank();
+    const put = (options: string[], clarify = { yes: 'Пробки' }) => {
+      const said = { options, clarify };
+      const res = answer.revise(BRANCHED, { place: late, said }, T2);
+      return expectOk(res).changed;
+    };
+    const both: Said = { options: ['yes', 'some'], clarify: { yes: 'Пробки' } };
+    expectOk(answer.say(BRANCHED, { place: late, said: both }, T1));
+    expect(put(['some', 'yes'])).toBe(false);
+    expect(answer.previous).toEqual([]);
+    expect(answer.revisedAt).toBeUndefined();
+    expect(put(['some', 'yes'], { yes: 'Метель' })).toBe(true);
+    expect(put(['yes', 'some'], { yes: 'Метель' })).toBe(false);
+    expect(put(['yes'], { yes: 'Метель' })).toBe(true);
   });
 
   it('не сказал или пропустил — прежнего нет, а день правки есть', () => {

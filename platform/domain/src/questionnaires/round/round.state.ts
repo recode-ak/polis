@@ -152,6 +152,7 @@ export const OwnWordVo = v.strictObject({
       v.array(
         v.strictObject({
           text: TextFields.block('Прежнее слово'),
+          at: F.timestamp('прежнего слова'),
           ...GoneFields,
         }),
       ),

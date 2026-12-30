@@ -71,5 +71,14 @@ export function toStore(said: Said | null): Said | null {
   return Object.keys(clarify).length > 0 ? said : { options };
 }
 
+/** То же ли сказано: порядок выбранного не важен. */
+export const isSame = (one: Said | null, other: Said | null): boolean =>
+  Bun.deepEquals(inOrder(one), inOrder(other));
+
+const inOrder = (said: Said | null) =>
+  said && 'options' in said
+    ? { ...said, options: said.options.toSorted() }
+    : said;
+
 /** Сказал что-то, а не пропустил. */
 export const isAnswer = (said: Said): boolean => !('skipped' in said);

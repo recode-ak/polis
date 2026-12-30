@@ -25,13 +25,13 @@ import {
   saidOnPath,
   type Unfit,
 } from './answer-course';
-import { isAnswer, type Said, toStore } from './said';
+import { isAnswer, isSame, type Said, toStore } from './said';
 
 export const AnswerArDef = AggregateDef.define({
   name: 'answer',
   label: 'Ответ',
   description:
-    'Слова одного спрошенного в круге: что он выбрал и сказал на каждый вопрос и о ком решил говорить. Id — askedId его строки. Появляется с первым сказанным или отмеченным; сказанное хранится, только пока его спрашивают; закончил ли он, помнит круг. После «Готово» исправленное и стёртое остаётся в прежних, с днём. Пишет только сам спрошенный. Событий нет: из них слова было бы не стереть.',
+    'Слова одного спрошенного в круге: что он выбрал и сказал на каждый вопрос и о ком решил говорить. Id — askedId его строки. Появляется с первым сказанным или отмеченным; сказанное хранится, только пока его спрашивают; закончил ли он, помнит круг. После «Готово» исправленное и стёртое остаётся в прежних, с днём. Пишет только сам спрошенный. Событий нет: прежнее он хранит сам, а в «Историю» слова не идут.',
   state: AnswerState,
   events: {},
   errors: AnswerErrors,
@@ -151,8 +151,7 @@ export class AnswerAr extends Aggregate<typeof AnswerArDef> {
   ): Result<{ readonly changed: boolean }, TooLong> {
     const next = toStore(said);
     const before = this.said.find((each) => isAt(each, place));
-    if (Bun.deepEquals(before?.said ?? null, next))
-      return ok({ changed: false });
+    if (isSame(before?.said ?? null, next)) return ok({ changed: false });
     return this.change(at, (draft) => {
       const others = draft.said.filter((each) => !isAt(each, place));
       const told = next ? [...others, { ...place, said: next }] : others;

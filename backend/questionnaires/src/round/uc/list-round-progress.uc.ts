@@ -78,10 +78,15 @@ function progressOf(
     ...details,
     asked: round.rows.map(({ asked, sheet }) => {
       const { askedId, personId, people, finished } = asked;
+      // Что с законченным ответом делали потом, до конца круга не видно.
+      if (finished) {
+        const done = { state: 'finished' as const, lastSavedAt: finished.at };
+        return { askedId, personId, ...done, left: 0 };
+      }
       const answer = answers.find(({ uuid }) => uuid === askedId);
       const { said, picked } = answer ?? NOTHING;
       const lastSaved = answer?.lastSavedAt;
-      const told = { said, picked, lastSavedAt: lastSaved, finished };
+      const told = { said, picked, lastSavedAt: lastSaved };
       const { state, lastSavedAt, left } = courseOf({ sheet, people }, told);
       return { askedId, personId, state, lastSavedAt, left };
     }),

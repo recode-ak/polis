@@ -220,7 +220,7 @@ describe.each(sources)('%s: экраны', (_name, open) => {
     expect(seen).toHaveProperty('ownWords', [
       {
         ...{ personId: ANNA, at: LATER, erasedAt: LATER },
-        previous: [{ text: 'Держу', ...erased }],
+        previous: [{ text: 'Держу', at: LATER, ...erased }],
       },
     ]);
     expect(await read('listPersonAnswers', about)).toMatchObject({

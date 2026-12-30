@@ -60,7 +60,7 @@ describe('SayOwnWordUc', () => {
     expectOk(await stand.sayOwn('Приходил всегда', as(STUDENT)));
     const word = {
       ...{ text: 'Приходил всегда', at: T2 },
-      previous: [{ text: 'Приходил', until: T2 }],
+      previous: [{ text: 'Приходил', at: T1, until: T2 }],
     };
     expect(await seen()).toEqual({
       ownWords: [{ personId: STUDENT, ...word }],
@@ -106,7 +106,8 @@ describe('EraseOwnWordUc', () => {
       expect(expectOk(res)).toEqual(touched);
       stand.ctx.setNow(T2 + 1);
     }
-    const previous = [{ text: 'Приходил', until: T2, erased: true as const }];
+    const gone = { at: T1, until: T2, erased: true as const };
+    const previous = [{ text: 'Приходил', ...gone }];
     const word = { at: T1, erasedAt: T2, previous };
     expect(await seen()).toEqual({
       ownWords: [{ personId: STUDENT, ...word }],

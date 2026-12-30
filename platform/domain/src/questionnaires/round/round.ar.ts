@@ -363,7 +363,9 @@ export class RoundAr extends Aggregate<typeof RoundArDef> {
     const known = this.ownWordOf(personId);
     if (known?.text === text) return ok({ changed: false });
     const gone =
-      known?.text === undefined ? [] : [{ text: known.text, until: at }];
+      known?.text === undefined
+        ? []
+        : [{ text: known.text, at: known.at, until: at }];
     const previous = [...(known?.previous ?? []), ...gone];
     const before = previous.length > 0 && { previous };
     const next = { personId, text, at, ...before };
@@ -388,8 +390,9 @@ export class RoundAr extends Aggregate<typeof RoundArDef> {
     return this.change(at, (draft) => {
       for (const each of draft.ownWords) {
         if (each.personId !== personId || each.text === undefined) continue;
-        const { text, previous = [] } = each;
-        each.previous = [...previous, { text, until: at, erased: true }];
+        const { text, at: said, previous = [] } = each;
+        const gone = { text, at: said, until: at, erased: true as const };
+        each.previous = [...previous, gone];
         each.erasedAt = at;
         delete each.text;
       }

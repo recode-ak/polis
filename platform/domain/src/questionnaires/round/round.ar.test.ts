@@ -527,7 +527,7 @@ describe('RoundAr: своё слово', () => {
     expect(round.ownWords).toEqual([
       {
         ...{ personId: STUDENT, text: 'Приходил всегда', at: T2 + 2 },
-        previous: [{ text: 'Приходил', until: T2 + 2 }],
+        previous: [{ text: 'Приходил', at: T2, until: T2 + 2 }],
       },
     ]);
   });
@@ -582,8 +582,8 @@ describe('RoundAr: своё слово', () => {
     expectOk(say(round, 'Два', T2 + 1));
     expectOk(round.eraseOwnWord(STUDENT, T2 + 2));
     const previous = [
-      { text: 'Раз', until: T2 + 1 },
-      { text: 'Два', until: T2 + 2, erased: true as const },
+      { text: 'Раз', at: T2, until: T2 + 1 },
+      { text: 'Два', at: T2 + 1, until: T2 + 2, erased: true as const },
     ];
     const erased = { personId: STUDENT, at: T2 + 1, erasedAt: T2 + 2 };
     expect(round.ownWords).toEqual([{ ...erased, previous }]);
