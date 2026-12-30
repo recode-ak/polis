@@ -250,6 +250,14 @@ describe('listWeeks: какие недели', () => {
     expect(await mondays({ goalId: PAY }, { personId: VERA })).toEqual([]);
   });
 
+  it('О131: закрыли в понедельник — и эта неделя ещё его', async () => {
+    const until = { at: DAWN, happened: { day: '2027-01-11' } };
+    change(PAY, { since: { at: SUNDAY }, until });
+    expect(await mondays({ goalId: PAY })).toEqual([
+      ...['2027-01-04', '2027-01-11'],
+    ]);
+  });
+
   it('О131: цель завели позже полиса — пустые с её дня', async () => {
     since(SITE, SUNDAY - 14 * DAY);
     change(PAY, { since: { at: SUNDAY } });
@@ -361,6 +369,18 @@ describe('listWeeks: дни', () => {
         ['Реклама', undefined],
       ],
     ]);
+    const { days } = await past({ goalId: ADS });
+    expect(days[0]?.summaries).toHaveLength(1);
+    expect(days[0]?.summaries[0]?.week).toBeUndefined();
+  });
+
+  it('запись с тех пор скрыли — день с его итогом остаётся', async () => {
+    stand.collectedUpTo(DAWN - DAY);
+    stand.work('чек', PAY, SUNDAY);
+    expectOk(await stand.run(DAWN));
+    stand.works.splice(0);
+    const { days } = await past({ goalId: PAY });
+    expect(days).toMatchObject([{ day: PAST.to, count: 0, summaries: [{}] }]);
   });
 
   it('проект, бывший целью: итоги и той поры, по обоим входам одинаково', async () => {
@@ -410,6 +430,18 @@ describe('listWeeks: присланное', () => {
         standing: { due: '2027-03-01' },
       },
     ]);
+  });
+
+  it('недель несколько — каждый в своей, и кончившийся в понедельник', async () => {
+    stand.week('первая');
+    stand.week('по понедельник', { to: '2027-01-11' });
+    stand.week('вторая', { from: '2027-01-11', to: '2027-01-17' });
+    stand.ctx.setNow(GATHER + 7 * DAY);
+    const all = await read({ polisId: SITE }, { ...PAST, to: '2027-01-17' });
+    const texts = all.map(({ reports }) =>
+      reports.map(({ words }) => words?.text ?? '').toSorted(),
+    );
+    expect(texts).toEqual([['первая'], ['вторая', 'по понедельник']]);
   });
 
   it('пришли разом — по id, а не как легли', async () => {
@@ -589,6 +621,29 @@ describe('listWeeks: строки', () => {
       expect((await rowsOf(COMPANY))?.other).toEqual({ count: 1 });
     },
   );
+
+  it('у цели прямо в компании строк нет: она говорит сама', async () => {
+    const about = { polisId: COMPANY, goalId: ADS };
+    stand.report('снял ролик', PAST.to, SUNDAY, about);
+    expect((await past({ goalId: ADS })).reports).toEqual([]);
+    stand.week('реклама', about);
+    stand.ctx.setNow(GATHER - 1);
+    const week = await past({ goalId: ADS });
+    expect(week.reports.map(({ made }) => made)).toEqual(['app']);
+    expect(week.pending).toBeUndefined();
+  });
+
+  it('о человеке в подразделении, бывшем целью, строк нет', async () => {
+    const goalId = testUuid('зал-цель');
+    const deal = { projectId: goalId, name: 'Зал', polisId: HALL };
+    stand.deals.push({ ...deal, ownPolisId: HALL });
+    const about = { polisId: SHOP, personId: VERA };
+    stand.report('о Вере', PAST.to, SUNDAY, about);
+    expect(await names(HALL)).toEqual([]);
+    const { reports, days } = await past({ goalId }, { personId: VERA });
+    expect(days).toMatchObject([{ count: 1 }]);
+    expect(reports).toEqual([]);
+  });
 
   it('О156: стёрли или прислали о человеке — строки нет', async () => {
     stand.week('о Вере', { goalId: PAY, personId: VERA });
