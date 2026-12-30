@@ -334,8 +334,7 @@ export class PolisClient {
   /** Опечатка в пути молчала бы, а работа ушла бы как чужая. */
   private async checkDirs(): Promise<void> {
     for (const dir of Object.keys(this.spec.config.projects)) {
-      const found = await stat(dir).catch(() => undefined);
-      if (!found?.isDirectory()) {
+      if (!(await isDirectory(dir))) {
         this.spec.log(`нет каталога ${dir}: поправь настройку`);
       }
     }
@@ -1312,6 +1311,9 @@ function projectAt(
   return nearest?.[1];
 }
 
+const isDirectory = async (path: string) =>
+  (await stat(path).catch(() => undefined))?.isDirectory() ?? false;
+
 /** Лежит ли путь в каталоге; сам каталог — тоже. */
 const isIn = (dir: string, path: string) =>
   !relative(dir, path).startsWith('..');
@@ -1366,7 +1368,9 @@ async function withCopies(
   // Git называет настоящие пути.
   const own = await realpath(home);
   // Записанное, что не корень рабочей копии, — часть чьего-то репозитория.
-  const parts = recorded.filter((_, i) => repos[i]?.length === 0);
+  // Удалённая копия корнем тоже не названа, но частью не была.
+  const isThere = await Promise.all(recorded.map(([dir]) => isDirectory(dir)));
+  const parts = recorded.filter((_, i) => isThere[i] && !repos[i]?.length);
   const copies = repos.flatMap((dirs) => {
     const [main = ''] = dirs;
     const names = new Set(dirs.flatMap((dir) => projects[dir] ?? []));

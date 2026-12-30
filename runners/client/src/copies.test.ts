@@ -69,12 +69,15 @@ async function pass(projects: Projects, own: string) {
   }).pass();
   return { isDone, said };
 }
+const taken = () =>
+  Object.fromEntries(
+    sent[0]?.projects.map(({ dir, project }) => [dir, project]) ?? [],
+  );
 /** Какие каталоги проход отдал приёму. */
 async function given(projects: Projects, own = '.') {
   const { said } = await pass(projects, own);
   expect(said).toEqual(['отдано: файлов 1, частей 1']);
-  const pairs = sent[0]?.projects.map(({ dir, project }) => [dir, project]);
-  return Object.fromEntries(pairs ?? []);
+  return taken();
 }
 
 /** Команда из каталога: код и всё напечатанное. */
@@ -174,6 +177,16 @@ describe('копия ветки', () => {
     expect(await given(projects)).toEqual(
       placed({ ...projects, tree: 'ann/дом' }),
     );
+  });
+
+  it('записанного каталога уже нет — новой копии он не мешает', async () => {
+    repo('dom', 'tree');
+    const projects = { dom: 'ann/дом', 'dom/.trees/old': 'ann/сад' };
+
+    const all = placed({ ...projects, tree: 'ann/дом' });
+    const { said } = await pass(projects, '.');
+    expect(said[0]).toStartWith(`нет каталога ${at('dom/.trees/old')}`);
+    expect(taken()).toEqual(all);
   });
 
   it('git не ответил — ничего не отдаём, и команда говорит об этом', async () => {
