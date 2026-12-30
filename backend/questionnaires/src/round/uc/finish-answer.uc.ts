@@ -72,8 +72,7 @@ export class FinishAnswerUc extends UseCaseFromDef<
       const whole = checkWhole(questions, answer ?? NOTHING);
       if (!whole.ok) return whole;
     }
-    const said = { answered: answer?.isAnswered ?? false };
-    const finished = round.finish(askedId, said, at);
+    const finished = round.finish(askedId, answer ?? NOTHING, at);
     if (!finished.ok) return finished;
     uow.register(round, this.resolve.roundRepo);
     // Сначала «Готово», потом задача: закрытая без него не вернулась бы.
@@ -88,7 +87,7 @@ export class FinishAnswerUc extends UseCaseFromDef<
     const mine = round.askedAt(askedId)?.asked.finished;
     return ok({
       roundClosed: round.ended(at) !== undefined,
-      answered: mine?.answered ?? said.answered,
+      answered: mine?.answered ?? false,
     });
   }
 }

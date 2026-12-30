@@ -192,9 +192,12 @@ describe('App: анкеты', () => {
     const round = { roundId: ROUND };
     const read = await act('questionnaires.getRound', round, as(VERA));
     expect(JSON.stringify(read)).toContain(name);
+    await act('questionnaires.listRounds', { app: SCHOOL }, as(VERA));
     expect(filesWith(name)).toEqual(['questionnaires.db']);
-    const rows = logged('openRound', 'getMyAnswer', 'listRoundProgress');
-    expect(rows.length).toBeGreaterThan(3);
+    const rows = logged(
+      ...['openRound', 'getMyAnswer', 'listRoundProgress', 'listRounds'],
+    );
+    expect(rows.length).toBeGreaterThan(4);
     expect(rows.filter((line) => line.includes(MARK))).toEqual([]);
   });
 
@@ -235,6 +238,11 @@ describe('App: анкеты', () => {
       as(VERA),
     );
     expect(JSON.stringify(read)).toContain(WORDS);
+    // О ком спрашивают, журнал знает: это вопрос читающего, а не ответ.
+    const about = { personIds: [MARK] };
+    const list = 'questionnaires.listPersonAnswers';
+    const listed = await act(list, about, as(LEADER));
+    expect(JSON.stringify(listed)).toContain(WORDS);
 
     expect(filesWith(WORDS)).toEqual(['questionnaires.db']);
     expect(filesWith(alien)).toEqual([]);
@@ -246,7 +254,9 @@ describe('App: анкеты', () => {
     const byMark = rows.filter((line) => line.includes(MARK));
     expect(byMark).toEqual([]);
     // Коды вариантов законно лежат в листе круга, выбранный — нигде.
-    const answers = logged('saveAnswer', 'getMyAnswer', 'finishAnswer');
+    const answers = logged(
+      ...['saveAnswer', 'getMyAnswer', 'finishAnswer', 'listPersonAnswers'],
+    );
     expect(answers.filter((line) => /secret-/.test(line))).toEqual([]);
   });
 

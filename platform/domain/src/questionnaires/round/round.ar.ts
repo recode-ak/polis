@@ -6,12 +6,15 @@ import {
   type Result,
   type Timestamp,
 } from 'dmg-core';
+import { NOTHING, type Told } from '../answer/answer.state';
+import { isAnswered, whomOf } from '../answer/answer-people';
 import { RoundErrors } from './round.errors';
 import {
   type Asked,
   type Closed,
   type Occasion,
   RoundState,
+  type Whom,
 } from './round.state';
 import { RoundNoticeEvents } from './round-notice.events';
 import type { Sheet } from './round-sheet';
@@ -50,9 +53,25 @@ export type TaskClosing = {
   readonly outcome: 'done' | 'expired' | 'cancelled';
 };
 
-/** Чьи это слова. Имя без id — всегда другой человек, хотя бы и тёзка. */
-const authorOf = ({ askedId, personId, wordsOf }: Asked): string =>
-  wordsOf ? (wordsOf.personId ?? askedId) : personId;
+/** Один человек в ответе одного спрошенного; метки нет — сказал о себе. */
+export type Mention = Pick<Whom, 'personId' | 'answered'> & {
+  readonly askedId: string;
+  readonly as?: Whom['as'];
+};
+
+/** О ком ищут сказанное и кем они приходятся сказавшему. */
+export type WhoseAnswers = {
+  readonly personIds: readonly string[];
+  readonly asCodes?: readonly string[] | undefined;
+};
+
+/** Чьи это слова: имя — у записанных со слов, id — если он известен. */
+export const speakerOf = ({ personId, wordsOf }: Asked) =>
+  wordsOf ?? { personId };
+
+/** Кем считать автора. Имя без id — всегда другой человек, хотя бы и тёзка. */
+const authorOf = (asked: Asked): string =>
+  speakerOf(asked).personId ?? asked.askedId;
 
 export class RoundAr extends Aggregate<typeof RoundArDef> {
   private constructor(state: RoundState) {
@@ -84,6 +103,14 @@ export class RoundAr extends Aggregate<typeof RoundArDef> {
 
   get polisId(): string {
     return this.state.polisId;
+  }
+
+  get occasion(): Occasion {
+    return this.state.occasion;
+  }
+
+  get openedAt(): Timestamp {
+    return this.state.openedAt;
   }
 
   get asked(): readonly Asked[] {
@@ -158,6 +185,54 @@ export class RoundAr extends Aggregate<typeof RoundArDef> {
     };
   }
 
+  /**
+   * О ком спросили и о ком сказали, построчно. Не закончил — спросили обо всех
+   * в его списке: кого он успел отметить, черновик, и он не раскрывается.
+   */
+  get mentions(): readonly Mention[] {
+    return this.rows.flatMap(({ asked, sheet }): Mention[] => {
+      const { askedId, finished } = asked;
+      const whom = finished ?? whomOf({ sheet, people: asked.people }, NOTHING);
+      const people = whom.people.map((each) => ({ askedId, ...each }));
+      const { personId } = speakerOf(asked);
+      const isKnown = people.some(
+        (each) => each.personId === personId && each.answered,
+      );
+      return whom.self && personId !== undefined && !isKnown
+        ? [...people, { askedId, personId, answered: true }]
+        : people;
+    });
+  }
+
+  /** Что из сказанного — об этих людях; названы метки — кем приходятся. */
+  saidAbout({ personIds, asCodes }: WhoseAnswers): readonly Mention[] {
+    return this.mentions.filter(
+      ({ personId, as, answered }) =>
+        answered &&
+        personIds.includes(personId) &&
+        (!asCodes || (as && asCodes.includes(as.code))),
+    );
+  }
+
+  /** О каждом: сколько авторов спросили и сколько сказало; о себе — не в счёт. */
+  countAbout() {
+    const mentions = this.mentions.filter(({ as }) => as);
+    const authors = (list: readonly Mention[]) =>
+      new Set(
+        list.flatMap(({ askedId }) => {
+          const row = this.askedAt(askedId);
+          return row ? [authorOf(row.asked)] : [];
+        }),
+      ).size;
+    return [...Map.groupBy(mentions, ({ personId }) => personId)].map(
+      ([personId, asked]) => ({
+        personId,
+        asked: authors(asked),
+        answered: authors(asked.filter(({ answered }) => answered)),
+      }),
+    );
+  }
+
   ensureOpen(at: Timestamp): Result<void, ErrorOf<typeof RoundErrors.CLOSED>> {
     const ended = this.ended(at);
     return ended
@@ -166,20 +241,25 @@ export class RoundAr extends Aggregate<typeof RoundArDef> {
   }
 
   /**
-   * «Готово» одного спрошенного; последнее кончает круг. Второе ничего не
-   * меняет, и когда круг уже закрыт: ответ мог потеряться.
+   * «Готово» одного спрошенного; последнее кончает круг. О ком он сказал,
+   * запоминается здесь и дальше не меняется. Второе ничего не меняет, и когда
+   * круг уже закрыт: ответ мог потеряться.
    */
   finish(
     askedId: string,
-    { answered }: { readonly answered: boolean },
+    told: Told,
     at: Timestamp,
   ): Result<void, ErrorOf<typeof RoundErrors.CLOSED>> {
-    if (this.askedAt(askedId)?.asked.finished) return ok();
+    const row = this.askedAt(askedId);
+    if (row?.asked.finished) return ok();
     const open = this.ensureOpen(at);
     if (!open.ok) return open;
+    const answered = isAnswered(told);
     const marked = this.change(at, (draft) => {
       for (const each of draft.asked) {
-        if (each.askedId === askedId) each.finished = { at, answered };
+        if (each.askedId !== askedId || !row) continue;
+        const questions = { sheet: row.sheet, people: each.people };
+        each.finished = { at, answered, ...whomOf(questions, told) };
       }
       return ok();
     });

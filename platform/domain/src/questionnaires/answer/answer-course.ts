@@ -1,6 +1,6 @@
 import { type ErrorOf, F, ok, type Result, type Timestamp } from 'dmg-core';
 import * as v from 'valibot';
-import type { Asked, AskedPeople } from '../round/round.state';
+import type { AskedPeople } from '../round/round.state';
 import {
   limitsOf,
   type Part,
@@ -224,7 +224,7 @@ export type Course = v.InferOutput<typeof CourseVo>;
 /** Что уже решено и когда закончено. */
 type Progress = Told & {
   readonly lastSavedAt?: Timestamp | undefined;
-  readonly finished?: Asked['finished'];
+  readonly finished?: { readonly at: Timestamp } | undefined;
 };
 
 type StepState = Course['steps'][number]['state'];

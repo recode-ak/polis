@@ -14,6 +14,7 @@ import { OpenRoundInput } from '../round/round.state';
 import { AnswerAr } from './answer.ar';
 import type { Place } from './answer.state';
 import { checkWhole, courseOf, type Questions } from './answer-course';
+import { isAnswered } from './answer-people';
 import { type Said, SaidInput } from './said';
 import {
   ACT_CODES,
@@ -389,9 +390,9 @@ describe('выбор, уточнение, пропуск', () => {
         { state: 'skipped', said: SKIP },
       ],
     });
-    expect(walk.answer.isAnswered).toBe(false);
+    expect(isAnswered(walk.answer)).toBe(false);
     walk.say(aboutMe('b'), words());
-    expect(walk.answer.isAnswered).toBe(true);
+    expect(isAnswered(walk.answer)).toBe(true);
   });
 
   it('обязательный не пропустить, снять можно; без него не закончить', () => {
@@ -463,7 +464,7 @@ describe('AnswerAr.mark', () => {
       ],
     });
     // Отметил, но не сказал.
-    expect(walk.answer.isAnswered).toBe(false);
+    expect(isAnswered(walk.answer)).toBe(false);
   });
 
   it('сняли — сказанное о нём снято, о других цело; вернули — пусто', () => {

@@ -2,6 +2,7 @@ import { Database } from 'bun:sqlite';
 import { describe, expect, it } from 'bun:test';
 import {
   AnswerAr,
+  NOTHING,
   type OpenRound,
   RoundAr,
 } from '@polis/domain/questionnaires';
@@ -89,7 +90,7 @@ describe('база анкет', () => {
     const kept = round();
     await store.commit([roundRepo.writeOf(kept)], []);
     const changed = RoundAr.restore(kept.snapshot());
-    expectOk(changed.finish(BY_STUDENT, { answered: true }, T1));
+    expectOk(changed.finish(BY_STUDENT, NOTHING, T1));
     await store.commit([roundRepo.writeOf(changed)], []);
     expect(rows()).toEqual([
       expect.objectContaining({ asked_id: BY_MENTOR, finished: null }),
@@ -156,10 +157,10 @@ describe('база анкет', () => {
     const stale = await opened().roundRepo.findById(ROUND);
     const fresh = await opened().roundRepo.findById(ROUND);
     if (!stale || !fresh) throw new Error('круга нет');
-    expectOk(fresh.finish(BY_STUDENT, { answered: true }, T1));
+    expectOk(fresh.finish(BY_STUDENT, NOTHING, T1));
     await store.commit([roundRepo.writeOf(fresh)], []);
     const before = rows();
-    expectOk(stale.finish(BY_MENTOR, { answered: true }, T1));
+    expectOk(stale.finish(BY_MENTOR, NOTHING, T1));
     await expect(
       store.commit([roundRepo.writeOf(stale)], []),
     ).rejects.toBeInstanceOf(VersionConflict);

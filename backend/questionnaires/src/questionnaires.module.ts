@@ -3,6 +3,7 @@ import type { Identified } from 'dmg-core';
 import { type ModuleDeps, ModuleFromDef, type ModuleMap } from 'dmg-core/app';
 import type { AnswerRepo } from './answer/answer.repo';
 import { GetMyAnswerUc } from './answer/uc/get-my-answer.uc';
+import { ListPersonAnswersUc } from './answer/uc/list-person-answers.uc';
 import { MarkPeopleUc } from './answer/uc/mark-people.uc';
 import { SaveAnswerUc } from './answer/uc/save-answer.uc';
 import { CloseDueRoundsJob } from './round/job/close-due-rounds.job';
@@ -12,6 +13,7 @@ import { CloseRoundUc } from './round/uc/close-round.uc';
 import { FinishAnswerUc } from './round/uc/finish-answer.uc';
 import { GetRoundUc } from './round/uc/get-round.uc';
 import { ListRoundProgressUc } from './round/uc/list-round-progress.uc';
+import { ListRoundsUc } from './round/uc/list-rounds.uc';
 import { OpenRoundUc } from './round/uc/open-round.uc';
 // gen:defs:imports
 
@@ -34,6 +36,8 @@ export const questionnairesMap = {
     getMyAnswer: GetMyAnswerUc,
     getRound: GetRoundUc,
     listRoundProgress: ListRoundProgressUc,
+    listRounds: ListRoundsUc,
+    listPersonAnswers: ListPersonAnswersUc,
     // gen:defs:useCases
   },
   reactions: {

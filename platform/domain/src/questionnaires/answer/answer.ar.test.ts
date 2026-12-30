@@ -14,6 +14,7 @@ import {
 import { AnswerAr } from './answer.ar';
 import type { Place } from './answer.state';
 import { courseOf, type Questions } from './answer-course';
+import { isAnswered } from './answer-people';
 import type { Said } from './said';
 
 function questionsAt(askedId: string): Questions {
@@ -41,7 +42,7 @@ const say = (
 describe('AnswerAr.say', () => {
   it('запоминает по месту и меняет целиком; то же самое записи не просит', () => {
     const answer = blank();
-    expect(answer.isAnswered).toBe(false);
+    expect(isAnswered(answer)).toBe(false);
     expect(expectOk(say(answer, inWeek, { words: 'Раз' })).changed).toBe(true);
     expect(expectOk(say(answer, about(STUDENT, 'steps'), always))).toEqual({
       changed: true,
@@ -52,7 +53,7 @@ describe('AnswerAr.say', () => {
       { ...inWeek, said: { words: 'Два' } },
     ]);
     expect(answer.lastSavedAt).toBe(T2);
-    expect(answer.isAnswered).toBe(true);
+    expect(isAnswered(answer)).toBe(true);
 
     const { version } = answer;
     const again = say(answer, inWeek, { words: 'Два' }, T2 + 1);
@@ -71,7 +72,7 @@ describe('AnswerAr.say', () => {
       expect(expectOk(say(answer, place, nothing)).changed).toBe(true);
       expect(answer.said).toEqual([]);
     }
-    expect(answer.isAnswered).toBe(false);
+    expect(isAnswered(answer)).toBe(false);
   });
 
   it.each([

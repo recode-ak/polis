@@ -67,11 +67,11 @@
 - **Файлы:** `platform/domain/src/questionnaires/**/uc/list-*.uc.ts`, `backend/questionnaires/**`, `connect/src/questionnaires.test.ts`.
 - **Листы:** `platform/domain/docs/questionnaires.md`; соглашение о страницах — в `docs/guides/connect-answers.md`.
 
-- [ ] Бриф (служебная)
-- [ ] Красные тесты: каждая строка «Экранов школы», обход страниц, предельный размер (US-1, US-8)
-- [ ] `listPersonAnswers` (US-1, US-8)
-- [ ] `listRounds` (US-7, US-8)
-- [ ] Сдача: `docs:gen`, `check`, раздел «Сдача» брифа
+- [x] Бриф (служебная)
+- [x] Красные тесты: каждая строка «Экранов школы», обход страниц, предельный размер (US-1, US-8); экраны и предельный размер написаны после кода, красными — на поломке
+- [x] `listPersonAnswers` (US-1, US-8)
+- [x] `listRounds` (US-7, US-8)
+- [x] Сдача: `docs:gen`, `check`, раздел «Сдача» брифа
 - [ ] Ревью другой комнатой
 - [ ] spec, план и листы приведены к сдаче
 

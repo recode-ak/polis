@@ -8,6 +8,10 @@ import {
   GetMyAnswerUcDef,
 } from './answer/uc/get-my-answer.uc';
 import {
+  ExternalListPersonAnswersUcDef,
+  ListPersonAnswersUcDef,
+} from './answer/uc/list-person-answers.uc';
+import {
   ExternalMarkPeopleUcDef,
   MarkPeopleUcDef,
 } from './answer/uc/mark-people.uc';
@@ -30,6 +34,10 @@ import {
   ExternalListRoundProgressUcDef,
   ListRoundProgressUcDef,
 } from './round/uc/list-round-progress.uc';
+import {
+  ExternalListRoundsUcDef,
+  ListRoundsUcDef,
+} from './round/uc/list-rounds.uc';
 import {
   ExternalOpenRoundUcDef,
   OpenRoundUcDef,
@@ -61,6 +69,8 @@ export const QuestionnairesModuleDef = ModuleDef.define({
     GetMyAnswerUcDef,
     GetRoundUcDef,
     ListRoundProgressUcDef,
+    ListRoundsUcDef,
+    ListPersonAnswersUcDef,
     // gen:defs:useCases
   ],
   reactions: [
@@ -90,6 +100,8 @@ export const ExternalQuestionnairesModuleDef = ModuleDef.define({
     ExternalGetMyAnswerUcDef,
     ExternalGetRoundUcDef,
     ExternalListRoundProgressUcDef,
+    ExternalListRoundsUcDef,
+    ExternalListPersonAnswersUcDef,
   ],
   reactions: [],
   jobs: [],

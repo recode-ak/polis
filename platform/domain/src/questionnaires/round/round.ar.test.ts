@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
+import { NOTHING, type Told } from '../answer/answer.state';
 import type { OpenRound, RoundAr } from './round.ar';
 import {
   BY_MENTOR,
@@ -12,14 +13,26 @@ import {
   ROUND,
   roundInput,
   SCHOOL,
+  SECOND,
   STUDENT,
   T0,
   T1,
   T2,
 } from './round.fixture';
 
-const yes = { answered: true };
-const no = { answered: false };
+const no = NOTHING;
+/** Сказал о неделе; `personIds` — и об этих студентах. */
+const told = (...personIds: string[]): Told => ({
+  ...NOTHING,
+  said: [
+    ...personIds.map((personId) => ({
+      ...{ part: 'students', personId, question: 'case' },
+      said: { words: 'Держит' },
+    })),
+    { part: 'week', question: 'case', said: { words: 'Ровно' } },
+  ],
+});
+const yes = told();
 const statesOf = (round: RoundAr) =>
   round.asked.map(({ taskState }) => taskState);
 const closingsOf = (round: RoundAr) =>
@@ -84,8 +97,11 @@ describe('RoundAr.finish', () => {
     expectOk(round.finish(BY_MENTOR, no, T2));
     expect(round.version).toBe(version);
     expect(round.pullEvents()).toEqual([]);
+    const silent = byMentor.people?.students?.map((each) => ({
+      ...{ ...each, answered: false },
+    }));
     expect(round.askedAt(BY_MENTOR)?.asked.finished).toEqual({
-      ...{ at: T1, answered: true },
+      ...{ at: T1, answered: true, people: silent as never, self: false },
     });
   });
 
@@ -110,6 +126,116 @@ describe('RoundAr.finish', () => {
     expectOk(round.finish(testUuid('w3'), yes, T1));
     expectOk(round.finish(testUuid('w1'), yes, T1));
     expect(round.count()).toEqual({ asked: 3, answered: 2 });
+  });
+});
+
+describe('RoundAr: о ком', () => {
+  const as = { code: 'student', label: 'студент' };
+  const [own, gulnara, alien] = ['own', 'gulnara', 'alien'].map((name) =>
+    testUuid(name),
+  ) as [string, string, string];
+  const rows = [
+    byMentor,
+    { ...byMentor, askedId: own },
+    { ...byMentor, askedId: gulnara, wordsOf: { name: 'Гульнара' } },
+    byStudent,
+  ] as OpenRound['asked'];
+  const aboutSelf: Told = {
+    ...NOTHING,
+    said: [{ part: 'me', question: 'steps', said: { options: ['always'] } }],
+  };
+
+  it('счёт о человеке — по авторам; молчал или не закончил — спросили', () => {
+    const round = openedRound({ asked: rows });
+    const count = (personId: string, asked: number, answered: number) => ({
+      ...{ personId, asked, answered },
+    });
+    expect(round.countAbout()).toEqual([
+      count(STUDENT, 2, 0),
+      count(SECOND, 2, 0),
+    ]);
+    expectOk(round.finish(BY_MENTOR, told(STUDENT), T1));
+    expectOk(round.finish(own, told(STUDENT, SECOND), T1));
+    expectOk(round.finish(gulnara, told(SECOND), T1));
+    // Сказанное о себе в счёт о нём не входит.
+    expectOk(round.finish(BY_STUDENT, aboutSelf, T1));
+    expect(round.countAbout()).toEqual([
+      count(STUDENT, 2, 1),
+      count(SECOND, 2, 2),
+    ]);
+  });
+
+  it('упомянутые — построчно; о себе — без метки и только сказавший', () => {
+    const round = openedRound();
+    const silent = [STUDENT, SECOND].map((personId) => ({
+      ...{ askedId: BY_MENTOR, personId, as, answered: false },
+    }));
+    expect(round.mentions).toEqual(silent);
+    expectOk(round.finish(BY_MENTOR, told(SECOND), T1));
+    expectOk(round.finish(BY_STUDENT, aboutSelf, T1));
+    expect(round.mentions).toEqual([
+      silent[0] as (typeof silent)[0],
+      { askedId: BY_MENTOR, personId: SECOND, as, answered: true },
+      { askedId: BY_STUDENT, personId: STUDENT, answered: true },
+    ]);
+  });
+
+  it('сказанное об этих людях: метку называет каждый свою', () => {
+    const friend = { code: 'friend', label: 'друг' };
+    const students = byMentor.people?.students?.map((each) => ({
+      ...{ ...each, as: friend },
+    }));
+    const people = { students };
+    const asked = [byMentor, { ...byMentor, askedId: own, people }, byStudent];
+    const round = openedRound({ asked } as Partial<OpenRound>);
+    expectOk(round.finish(BY_MENTOR, told(STUDENT), T1));
+    expectOk(round.finish(own, told(STUDENT), T1));
+    expectOk(round.finish(BY_STUDENT, aboutSelf, T1));
+    const saidBy = (personIds: string[], asCodes?: string[]) =>
+      round.saidAbout({ personIds, asCodes }).map(({ askedId }) => askedId);
+    expect(saidBy([STUDENT])).toEqual([BY_MENTOR, own, BY_STUDENT]);
+    expect(saidBy([STUDENT], ['friend'])).toEqual([own]);
+    expect(saidBy([STUDENT], ['student', 'friend'])).toEqual([BY_MENTOR, own]);
+    // Спросили и промолчал — не сказанное.
+    expect(saidBy([SECOND])).toEqual([]);
+  });
+
+  it('о себе со слов — о том, чьи слова; без id упомянуть некого', () => {
+    const wordsOf = { name: 'Гульнара', personId: alien };
+    const asked = [
+      { ...byStudent, wordsOf },
+      { ...byStudent, askedId: gulnara, wordsOf: { name: 'Гульнара' } },
+    ] as OpenRound['asked'];
+    const round = openedRound({ asked });
+    expectOk(round.finish(BY_STUDENT, aboutSelf, T1));
+    expectOk(round.finish(gulnara, aboutSelf, T1));
+    expect(round.mentions).toEqual([
+      { askedId: BY_STUDENT, personId: alien, answered: true },
+    ]);
+  });
+
+  it('сказал о себе и в списке, и в своей части — упомянут один раз', () => {
+    const [mentor] = roundInput.sheets;
+    const me = roundInput.sheets[1]?.parts ?? [];
+    const sheets = [
+      { code: 'mentor', parts: [...(mentor?.parts ?? []), ...me] },
+    ];
+    const asked = [{ ...byMentor, personId: STUDENT }] as OpenRound['asked'];
+    const mentions = (told: Told) => {
+      const round = openedRound({ sheets, asked } as Partial<OpenRound>);
+      expectOk(round.finish(BY_MENTOR, told, T1));
+      return round.mentions.filter(({ personId }) => personId === STUDENT);
+    };
+    const { said } = aboutSelf;
+    const row = { askedId: BY_MENTOR, personId: STUDENT };
+    expect(
+      mentions({ ...NOTHING, said: [...told(STUDENT).said, ...said] }),
+    ).toEqual([{ ...row, as, answered: true }]);
+    // В списке промолчал: метки у записи о себе нет.
+    expect(mentions(aboutSelf)).toEqual([
+      { ...row, as, answered: false },
+      { ...row, answered: true },
+    ]);
   });
 });
 

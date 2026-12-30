@@ -126,6 +126,11 @@ export const RoundFields = {
   ),
 };
 
+const WhomVo = v.strictObject({
+  ...personOf(TextFields.line).entries,
+  answered: F.boolean('Сказано ли о нём хоть что-то'),
+});
+
 const AskedVo = v.strictObject({
   ...RoundFields.asked,
   task: taskOf(TextFields.line('Вид задачи'), TextFields.line('Текст задачи')),
@@ -138,6 +143,12 @@ const AskedVo = v.strictObject({
       v.strictObject({
         at: F.timestamp('«Готово»'),
         answered: F.boolean('Сказал ли хоть что-то'),
+        /** Кого отметил — не для журнала операций. */
+        people: v.pipe(
+          F.sensitive(v.array(WhomVo)),
+          v.description('О ком спросили в итоге и о ком он сказал'),
+        ),
+        self: F.boolean('Сказал ли о себе'),
       }),
     ),
     v.description('Когда закончил; нет — ещё нет'),
@@ -160,6 +171,8 @@ export const RoundState = v.strictObject({
 
 export type RoundState = v.InferOutput<typeof RoundState>;
 export type Asked = RoundState['asked'][number];
+/** О ком спросили одного: кем приходится и сказано ли. */
+export type Whom = v.InferOutput<typeof WhomVo>;
 export type Closed = v.InferOutput<typeof ClosedVo>;
 export type Occasion = RoundState['occasion'];
 /** Люди по частям листа. */

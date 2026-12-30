@@ -10,6 +10,8 @@ import {
 } from '@polis/domain/projects/contract';
 import {
   CloseDueRoundsJobDef,
+  type ListPersonAnswersUcDef,
+  type ListRoundsUcDef,
   type MarkPeopleUcDef,
   type OpenRoundUcDef,
   QuestionnairesModuleDef,
@@ -19,6 +21,7 @@ import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
 import {
   type Caller,
   CoreErrors,
+  GuestCaller,
   type Identified,
   type InputOf,
   ok,
@@ -34,6 +37,7 @@ import {
   testUuid,
 } from 'dmg-core/testing';
 import { GetMyAnswerUc } from './answer/uc/get-my-answer.uc';
+import { ListPersonAnswersUc } from './answer/uc/list-person-answers.uc';
 import { MarkPeopleUc } from './answer/uc/mark-people.uc';
 import { SaveAnswerUc } from './answer/uc/save-answer.uc';
 import { AnswerSqliteRepo } from './infra/answer.sqlite-repo';
@@ -46,6 +50,7 @@ import { CloseRoundUc } from './round/uc/close-round.uc';
 import { FinishAnswerUc } from './round/uc/finish-answer.uc';
 import { GetRoundUc } from './round/uc/get-round.uc';
 import { ListRoundProgressUc } from './round/uc/list-round-progress.uc';
+import { ListRoundsUc } from './round/uc/list-rounds.uc';
 import { OpenRoundUc } from './round/uc/open-round.uc';
 
 export const SCHOOL = 'open-school';
@@ -62,6 +67,7 @@ export const T0 = Date.UTC(2027, 0, 11, 9);
 export const T1 = T0 + 1000;
 export const T2 = T1 + 1000;
 
+export const GUEST = new GuestCaller();
 export const as = (uuid: string) => new UserCaller<Identified>({ uuid });
 const from = { module: 'rounds', kind: 'job', name: 'sync' } as const;
 /** Приложение само: человека за вызовом нет. */
@@ -353,6 +359,25 @@ export class QuestionnairesStand {
   round(caller: Caller<Identified>, roundId: string = ROUND) {
     const input = { roundId };
     return new GetRoundUc(this.deps, DEF).handle(input, caller, fromApp(null));
+  }
+
+  rounds(
+    input: InputOf<typeof ListRoundsUcDef> = {},
+    caller: Caller<Identified> = GUEST,
+  ) {
+    return new ListRoundsUc(this.deps, DEF).handle(
+      input,
+      caller,
+      fromApp(null),
+    );
+  }
+
+  about(
+    input: InputOf<typeof ListPersonAnswersUcDef>,
+    caller: Caller<Identified> = GUEST,
+  ) {
+    const uc = new ListPersonAnswersUc(this.deps, DEF);
+    return uc.handle(input, caller, fromApp(null));
   }
 
   /** Вести в базе, что ждут шину. */

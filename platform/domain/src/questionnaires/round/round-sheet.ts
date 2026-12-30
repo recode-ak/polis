@@ -16,7 +16,8 @@ export const markOf = (line: Text) =>
 
 const yes = () => v.optional(v.literal(true));
 
-const traitOf = (line: Text) =>
+/** О каком признаке говорит вопрос или вариант. */
+export const traitOf = (line: Text) =>
   v.pipe(
     v.optional(
       v.strictObject({
@@ -31,7 +32,7 @@ const traitOf = (line: Text) =>
     v.description('О каком признаке человека это говорит; нет — ни о каком'),
   );
 
-const optionOf = (line: Text) =>
+export const optionOf = (line: Text) =>
   v.strictObject({
     code: line('Код варианта, один в вопросе'),
     label: line('Подпись варианта'),

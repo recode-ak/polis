@@ -23,7 +23,7 @@ import {
   saidOnPath,
   type Unfit,
 } from './answer-course';
-import { isAnswer, type Said, toStore } from './said';
+import { type Said, toStore } from './said';
 
 export const AnswerArDef = AggregateDef.define({
   name: 'answer',
@@ -75,11 +75,6 @@ export class AnswerAr extends Aggregate<typeof AnswerArDef> {
 
   get lastSavedAt(): Timestamp {
     return this.state.lastSavedAt;
-  }
-
-  /** Сказал хоть что-то: пропуски не в счёт. */
-  get isAnswered(): boolean {
-    return this.said.some(({ said }) => isAnswer(said));
   }
 
   /**

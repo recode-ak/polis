@@ -11,6 +11,11 @@ export {
   ExternalGetMyAnswerUcDef,
   GetMyAnswerUcDef,
 } from './answer/uc/get-my-answer.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: прочесть, что сказали о людях. */
+export {
+  ExternalListPersonAnswersUcDef,
+  ListPersonAnswersUcDef,
+} from './answer/uc/list-person-answers.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: отметить, о ком скажут. */
 export {
   ExternalMarkPeopleUcDef,
@@ -49,6 +54,11 @@ export {
   ExternalListRoundProgressUcDef,
   ListRoundProgressUcDef,
 } from './round/uc/list-round-progress.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: найти круги. */
+export {
+  ExternalListRoundsUcDef,
+  ListRoundsUcDef,
+} from './round/uc/list-rounds.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: спросить людей. */
 export {
   ExternalOpenRoundUcDef,

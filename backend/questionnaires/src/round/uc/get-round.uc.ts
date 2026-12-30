@@ -2,10 +2,10 @@ import {
   type AnswerAr,
   type AskedSheet,
   GetRoundUcDef,
-  isAnswer,
   type QuestionnairesModuleDef,
   type RoundAr,
   RoundErrors,
+  shownOf,
 } from '@polis/domain/questionnaires';
 import { ok, type Timestamp } from 'dmg-core';
 import { type ParsedInputOf, UseCaseFromDef } from 'dmg-core/app';
@@ -61,14 +61,13 @@ export class GetRoundUc extends UseCaseFromDef<
   }
 }
 
-/** Спрошенный и его ответ; черновик незаконченного не раскрывается. */
+/** Спрошенный и его ответ. */
 function answerView({ asked }: AskedSheet, answer: AnswerAr | undefined) {
   const { askedId, personId, people, wordsOf, finished } = asked;
-  const said = finished ? (answer?.said ?? []) : [];
   return {
     ...{ askedId, personId, sheet: asked.sheet, people, wordsOf },
     finishedAt: finished?.at,
     answered: finished?.answered ?? false,
-    said: said.filter((each) => isAnswer(each.said)),
+    said: shownOf(asked, answer?.said),
   };
 }

@@ -20,6 +20,13 @@ export class AnswerSqliteRepo
     super(AnswerArDef, store, SCHEMA, (state) => AnswerAr.restore(state));
   }
 
+  findByIds(uuids: readonly string[]): Promise<AnswerAr[]> {
+    return this.found(
+      'WHERE uuid IN (SELECT value FROM json_each(?))',
+      JSON.stringify(uuids),
+    );
+  }
+
   findByRound(roundId: string): Promise<AnswerAr[]> {
     return this.found('WHERE round = ?', roundId);
   }
