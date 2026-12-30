@@ -11,9 +11,9 @@
 ## Связи
 
 - → Вызывает UC: [Полис](../polis/getPolis.md)
-- → Проверяет правило: [Меняет приложение-хозяин](../polis/polis.md#sentByPolisOwner)
+- → Проверяет правило: [Меняет приложение-хозяин или агент](../polis/polis.md#sentByOwnerOrAgent), [Агент ведёт только задачи без людей](project.md#agentTask)
 - → Публикует: [Задача исправлена](events.md#task/changed)
-- → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Задача закрыта](errors.md#task/TASK_CLOSED), [Ничего не изменилось](errors.md#task/TASK_NOTHING_CHANGED), [Задачи нет](errors.md#task/TASK_NOT_FOUND), [Задача приложения](errors.md#task/TASK_OF_APP)
+- → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Полис ведёт другое приложение](../polis/errors.md#polis/POLIS_OWNER_APP_OTHER), [Это делает человек](errors.md#project/PROJECT_BY_PERSON_ONLY), [Задача закрыта](errors.md#task/TASK_CLOSED), [Ничего не изменилось](errors.md#task/TASK_NOTHING_CHANGED), [Задачи нет](errors.md#task/TASK_NOT_FOUND), [Задача приложения](errors.md#task/TASK_OF_APP)
 - → Работает с агрегатом: [Задача](task.md)
 
 ## Свойства

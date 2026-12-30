@@ -89,6 +89,7 @@ export const TaskRefusals = {
   give: {
     ...UNAVAILABLE,
     [TaskErrors.ID_TAKEN.code]: 'Эта задача уже поставлена.',
+    [TaskErrors.PEOPLE_ABSENT.code]: 'Отметь, кому поручить.',
     [TaskErrors.PERSON_NOT_HERE.code]:
       'Кто-то из отмеченных здесь больше не состоит.',
     [PolisErrors.OWNER_APP_OTHER.code]:

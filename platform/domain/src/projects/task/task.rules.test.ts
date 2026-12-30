@@ -141,7 +141,15 @@ describe('TaskRules: цель как место', () => {
   it('порядок правил: свой полис, место, закрыта', () => {
     expect(Object.keys(TaskRules.rules)).toEqual([
       ...['idFree', 'goalNotProject', 'goalIsHere', 'goalOpen'],
-      ...['goalNotSubmitted', 'assigneeIsHere', 'canGrow', 'notInGoal'],
+      ...[
+        'goalNotSubmitted',
+        'assigneeIsHere',
+        'agentAlone',
+        'peopleNamed',
+        'agentTask',
+        'canGrow',
+        'notInGoal',
+      ],
     ]);
   });
 });

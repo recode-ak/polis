@@ -30,6 +30,12 @@ export const TaskErrors = ErrorDef.define('TASK', {
       'Поручают члену полиса или его нынешнему участнику, а названный — ни то ни другое или уже ушёл; в списке personIds таких может быть и несколько, здесь — первый. Кто в полисе, скажут getPolis и getParticipants. Ничего не записано.',
     payload: v.object({ personId: F.uuid('названного человека') }),
   },
+  PEOPLE_ABSENT: {
+    kind: 'conflict',
+    label: 'Не сказано, кому поручить',
+    description:
+      'Человек ставит задачу людям: назови исполнителя, assigneeId, или список, personIds. Без людей задачу ставит только агент — себе, по поручению человека. Ничего не записано.',
+  },
   GOAL_ELSEWHERE: {
     kind: 'conflict',
     label: 'Цель стоит в другом полисе',

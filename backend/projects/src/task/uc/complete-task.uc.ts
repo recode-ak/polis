@@ -13,6 +13,7 @@ import {
   type UnitOfWork,
   UseCaseFromDef,
 } from 'dmg-core/app';
+import { personAuthor } from '../../project/project-access';
 import type { ProjectsDeps } from '../../projects.module';
 import { type AssigneeAccess, assigneeAccess } from '../task-access';
 
@@ -49,7 +50,7 @@ export class CompleteTaskUc extends UseCaseFromDef<
     uow: UnitOfWork,
     caller: Caller<Identified>,
   ) {
-    const by = this.subject(caller).uuid;
+    const by = personAuthor(sender, this.subject(caller).uuid);
     const res = task.complete(by, this.now(), sender.ownerApp, words);
     if (!res.ok) return res;
     uow.register(task, this.resolve.taskRepo);

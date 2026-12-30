@@ -47,11 +47,15 @@ const app = () =>
     },
     { bus: new AwaitingBus(), logger: new MemoryLogger(), clock: () => now },
   );
-const act = async <T = { projectId: string }>(path: string, input: object) => {
+const act = async <T = { projectId: string }>(
+  path: string,
+  input: object,
+  name = 'cli',
+) => {
   const [module = '', uc = ''] = path.split('.');
   const by = new UserCaller({ uuid: LEADER });
   const requestId = crypto.randomUUID();
-  const trace = Trace.fromRequest({ requestId, channel: { name: 'cli' } });
+  const trace = Trace.fromRequest({ requestId, channel: { name } });
   const res = app().dispatchByName(module, { uc, input }, by, trace);
   return expectOk(await res) as T;
 };
@@ -157,6 +161,32 @@ describe('App: итог дня на вложенных целях', () => {
     expect(await standing(leaf)).toBeUndefined();
     expect(await standing(middle)).toEqual({ accepted: 1, total: 1 });
     expect(await standing(outer)).toEqual({ accepted: 0, total: 1 });
+  });
+
+  it('Д9: сделанное агентом — в отчётах цели и в итогах дня, а в личном его нет', async () => {
+    const taskId = testUuid('task');
+    const task = { taskId, polisId: company, goalId: leaf, text: 'Собрать' };
+    await act('projects.createTask', task, 'agent');
+    const words = 'Собрали сборку';
+    await act('projects.completeTask', { taskId, words }, 'agent');
+
+    const days = { from: TODAY, to: TODAY, timeZone: 'Asia/Oral' };
+    const kinds = async (uc: string, whose: object) =>
+      (
+        await act<{ entries: readonly { readonly kind: string }[] }>(
+          `reports.${uc}`,
+          { ...whose, ...days },
+        )
+      ).entries.map(({ kind }) => kind);
+    expect(await kinds('listReports', { goalId: leaf })).toContain('task');
+    const own = await kinds('listPersonReports', { personId: LEADER });
+    expect(own).toEqual(['report']);
+
+    now = DAWN + DAY;
+    await collect();
+    for (const goalId of [leaf, outer]) {
+      expect(await entered({ goalId })).toEqual(['Нарисовали бланк', words]);
+    }
   });
 
   it('О84: метка внешней действует на вложенных; модель не зовут, записей людей нет', async () => {

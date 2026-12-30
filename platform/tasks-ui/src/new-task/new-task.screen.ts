@@ -137,6 +137,7 @@ export const NewTaskScreenDef = ScreenDef.define({
   catches: [
     { error: TaskErrors.ID_TAKEN, form: true },
     { error: TaskErrors.PERSON_NOT_HERE, form: true },
+    { error: TaskErrors.PEOPLE_ABSENT, form: true },
     { error: PolisErrors.OWNER_APP_OTHER, form: true },
     { error: PolisErrors.CLOSED, form: true },
     { error: PolisErrors.NOT_FOUND, form: true },

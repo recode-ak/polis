@@ -120,10 +120,14 @@ describe('CreateTaskUc', () => {
     stand.expectNothingWritten();
   });
 
-  it('оба способа, ни одного и пустой список — отказ ввода', async () => {
+  it('никого не назвал человек — TASK_PEOPLE_ABSENT, ничего не записано', async () => {
+    expectErr(await toList({}), 'TASK_PEOPLE_ABSENT');
+    stand.expectNothingWritten();
+  });
+
+  it('оба способа и пустой список — отказ ввода', async () => {
     const wrong = [
       { assigneeId: OLEG, personIds: [OLEG] },
-      {},
       { personIds: [] },
       { personIds: ['x'] },
     ];
