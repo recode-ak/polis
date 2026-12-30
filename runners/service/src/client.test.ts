@@ -781,6 +781,71 @@ describe('каталоги проектов', () => {
   });
 });
 
+describe('имена сменили, настройка прежняя', () => {
+  const GOAL = `${PROJECT}/Вход`;
+  let goalId: string;
+  beforeEach(async () => {
+    projects = { [repo('polis')]: GOAL };
+    const goal = { goalId: projectId, name: 'Вход', result: 'Можно войти' };
+    ({ projectId: goalId = '' } = await act('projects', 'addGoal', goal));
+    await act('projects', 'startGoal', { projectId: goalId });
+  });
+  const company = () => act('polis', 'renamePolis', { polisId, name: 'u8' });
+  const outer = () =>
+    act('projects', 'changeProject', { projectId, name: 'Полис' });
+  const own = () =>
+    act('projects', 'changeProject', { projectId: goalId, name: 'Дверь' });
+
+  it.each([
+    ['саму цель', [own], 'u7/polis/Дверь'],
+    ['внешнюю', [outer], 'u7/Полис/Вход'],
+    ['компанию', [company], 'u8/polis/Вход'],
+    ['всё', [own, outer, company], 'u8/Полис/Дверь'],
+  ])(
+    '%s — работа, polis work и polis deeds у той же цели',
+    async (_, renames, address) => {
+      await pass();
+      for (const rename of renames) await rename();
+      write(
+        `${CLAUDE}/s-1.jsonl`,
+        human(0, 'раз') + work(1, 'готово') + human(2, 'ок'),
+      );
+      await pass();
+      await settle();
+
+      expect(await works(goalId)).toMatchObject([{ startedAt: START }]);
+      expect(said).toEqual(['отдано: файлов 1, частей 1']);
+
+      write(CONFIG, JSON.stringify({ url: intake.url, key: KEY, projects }));
+      const out: string[] = [];
+      const machine = {
+        ...{ home: home().path, cwd: repo('polis'), now: () => now },
+        log: (line: string) => out.push(line),
+        fail: (line: string) => out.push(line),
+        stdin: async () => '',
+      };
+      expect(await runClient(['work', 'Печь греет.'], machine)).toBe(0);
+      expect(out.at(-1)).toBe(`записано: ${address}`);
+      expect(await runClient(['deeds'], machine)).toBe(0);
+      expect(out.at(-1)).toStartWith(`${address}\n${goalId.slice(0, 8)}  цель`);
+    },
+  );
+});
+
+it('проект передали другой компании — старый адрес неизвестен', async () => {
+  await pass();
+  const { polisId: other = '' } = await act('polis', 'registerPolis', {
+    ...{ name: 'gis', leaderId: ANN, basis: 'так решили' },
+  });
+  const move = { projectId, polisId: other, reason: 'ведут они' };
+  await act('projects', 'transferProject', move);
+  write(`${CLAUDE}/s-1.jsonl`, human(0, 'раз') + work(1, 'готово'));
+
+  await pass();
+
+  expect(said).toContain(`нет проекта «${PROJECT}»: поправь настройку`);
+});
+
 describe('какие файлы берём', () => {
   it('менявшиеся раньше первого запуска не идут; изменился — с нуля; имени каталога проекта в телах нет', async () => {
     const old = human(0, 'давнее');

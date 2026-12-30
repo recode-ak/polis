@@ -5,7 +5,8 @@ import { InvisibleChars } from './invisible-chars';
  * начертание букв имён не различают — человек прочёл бы их как одно.
  */
 export class ComparedName {
-  private readonly key: string;
+  /** Одинаковый у имён, которые не различают. */
+  readonly key: string;
 
   constructor(text: string) {
     this.key = ComparedName.keyOf(text);

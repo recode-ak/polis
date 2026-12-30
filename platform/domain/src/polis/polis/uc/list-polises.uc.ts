@@ -12,6 +12,23 @@ import {
   PolisState,
 } from '../polis.state';
 
+const POLIS_ROW = v.object({
+  polisId: PolisState.entries.uuid,
+  name: PolisFields.name,
+  kind: PolisKindText,
+  parentId: v.pipe(
+    v.optional(F.uuid('полиса, внутри которого стоит')),
+    v.description('Внутри кого стоит; нет — стоит сам'),
+  ),
+  ownerApp: OwnerAppText,
+  enrollmentOpen: EnrollmentOpen,
+  closed: PolisClosed,
+  since: F.timestamp('регистрации'),
+  leader: PersonVo,
+  withVoice: F.int('Сколько членов с голосом'),
+  withoutVoice: F.int('Сколько членов без голоса'),
+});
+
 /** Открыто всем, и гостю: компания и её люди не скрываются. */
 const LIST_POLISES = {
   name: 'listPolises',
@@ -23,32 +40,24 @@ const LIST_POLISES = {
   callers: ['guest', 'user', 'system'],
   policy: allowAll,
   input: actionInput({}),
-  output: v.array(
-    v.object({
-      polisId: PolisState.entries.uuid,
-      name: PolisFields.name,
-      kind: PolisKindText,
-      parentId: v.pipe(
-        v.optional(F.uuid('полиса, внутри которого стоит')),
-        v.description('Внутри кого стоит; нет — стоит сам'),
-      ),
-      ownerApp: OwnerAppText,
-      enrollmentOpen: EnrollmentOpen,
-      closed: PolisClosed,
-      since: F.timestamp('регистрации'),
-      leader: PersonVo,
-      withVoice: F.int('Сколько членов с голосом'),
-      withoutVoice: F.int('Сколько членов без голоса'),
-    }),
-  ),
+  output: v.array(POLIS_ROW),
   errors: [],
   visible: true,
 } as const;
 
 export const ListPolisesUcDef = UseCaseDef.define({
   ...LIST_POLISES,
+  output: v.array(
+    v.object({
+      ...POLIS_ROW.entries,
+      formerNames: v.pipe(
+        v.optional(PolisState.entries.formerNames),
+        v.description('Прежние имена; нет — имени не меняли'),
+      ),
+    }),
+  ),
   calls: [GetUsersByIdsUcDef],
 });
 
-/** Та же операция в договоре для других приложений: соседей он не знает. */
+/** Та же операция в договоре для других приложений: соседей и прежних имён он не знает. */
 export const ExternalListPolisesUcDef = UseCaseDef.define(LIST_POLISES);

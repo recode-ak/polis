@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { testUuid } from 'dmg-core/testing';
+import { PROJECT_NAMES } from '../testing';
 import { ProjectDirs } from './project-dirs';
 
 const POLIS = testUuid('polis');
@@ -88,6 +89,37 @@ describe('ProjectDirs', () => {
     expect(nested.projectOf(nested.placeOf('/w/menu/a.ts', AT))).toBe(menu);
     // Имя в настройке пора поправить, хотя работа и не пропала.
     expect(nested.unknown()).toEqual(['studio/Сайт/Меню/Цены']);
+  });
+
+  it.each(PROJECT_NAMES)('узнаёт проект по имени: %s', (_, open, name, is) => {
+    const named = new ProjectDirs([], open);
+    const id = named.isKnown(name) ? named.projectNamed(name, AT) : undefined;
+    expect(open.find(({ projectId }) => projectId === id)?.address).toBe(is);
+  });
+
+  it('закрытая вложенная переименованной — её внешней; подошли двое — ничья', () => {
+    const [site, menu] = [testUuid('site'), testUuid('menu')];
+    const studio = ['Мастерская', 'studio'];
+    const SITE = {
+      ...{ projectId: site, address: 'Мастерская/Витрина' },
+      names: [studio, ['Витрина', 'Сайт']],
+    };
+    const MENU = {
+      ...{ projectId: menu, address: 'Мастерская/Витрина/Блюда' },
+      names: [...SITE.names, ['Блюда', 'Меню']],
+    };
+    const dir = { dir: '/w/menu', project: 'studio/Сайт/Меню/Цены' };
+    const renamed = new ProjectDirs([dir], [SITE, MENU]);
+    expect(renamed.projectNamed(dir.project, AT)).toBe(menu);
+    expect(renamed.projectNamed('studio/Сайт/Каталог', AT)).toBe(site);
+    expect(renamed.projectOf(renamed.placeOf('/w/menu/a', AT))).toBe(menu);
+    expect(renamed.unknown()).toEqual([dir.project]);
+
+    const other = { ...SITE, projectId: SCHOOL, address: 'Дом/Витрина' };
+    const two = new ProjectDirs([dir], [SITE, other]);
+    expect(two.projectNamed('studio/Сайт', AT)).toBeUndefined();
+    expect(two.projectNamed(dir.project, AT)).toBeUndefined();
+    expect(two.projectNamed('дом/витрина', AT)).toBe(SCHOOL);
   });
 
   describe('внутри идёт вложенная', () => {

@@ -64,6 +64,16 @@ describe('ListPolisesUc', () => {
     ]);
   });
 
+  it('переименовали — с прежними именами', async () => {
+    const polis = stand.seed();
+    expectOk(polis.rename('u8', LEADER, T1));
+    stand.repo.seed(polis.snapshot());
+
+    const [renamed] = expectOk(await list());
+
+    expect(renamed).toMatchObject({ name: 'u8', formerNames: ['u7-dev'] });
+  });
+
   it('порядок — по дню регистрации, а не по месту в хранилище', async () => {
     // Записанная компания уходит в хранилище последней: первая — в конце.
     stand.seed('gis-expert', testUuid('gis'), T1);

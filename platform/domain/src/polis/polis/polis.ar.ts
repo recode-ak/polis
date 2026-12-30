@@ -886,9 +886,11 @@ export class PolisAr extends Aggregate<typeof PolisArDef> {
   summary(): PolisSummary {
     const members = this.members();
     const withVoice = members.filter((member) => member.voice).length;
+    const { enrollmentOpen, formerNames } = this.state;
     return {
       ...this.heading(),
-      enrollmentOpen: this.state.enrollmentOpen,
+      ...(formerNames.length > 0 && { formerNames: [...formerNames] }),
+      enrollmentOpen,
       withVoice,
       withoutVoice: members.length - withVoice,
     };

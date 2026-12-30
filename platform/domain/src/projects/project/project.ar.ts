@@ -377,11 +377,15 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     return this.state.managerId === personId;
   }
 
+  /** Как проект зовут и звали: нынешнее имя первым. */
+  get names(): readonly string[] {
+    return [this.state.name, ...this.state.formerNames];
+  }
+
   /** Называется или назывался ли проект так: регистр и пробелы не в счёт. */
   hasHeldName(name: string): boolean {
     const wanted = new ComparedName(name);
-    const { formerNames, name: current } = this.state;
-    return [current, ...formerNames].some((held) => wanted.isSame(held));
+    return this.names.some((held) => wanted.isSame(held));
   }
 
   /**

@@ -344,7 +344,12 @@ export type Machine = {
   readonly stdin: () => Promise<string>;
 };
 
-type Project = { readonly projectId: string; readonly address: string };
+type Project = {
+  readonly projectId: string;
+  readonly address: string;
+  /** По уровням адреса — нынешнее имя и прежние; нет — имён не меняли. */
+  readonly names?: readonly (readonly string[])[];
+};
 
 /** Открытые проекты или почему их списка нет. */
 type Asked = { open: Project[]; why?: never } | { open?: never; why: string };
@@ -407,8 +412,9 @@ class AgentDesk extends Desk {
     const wanted = said.project?.trim() ?? this.here();
     if (wanted === undefined) return this.refuse(this.notHere(has));
     // Без ответа polis имя проверит приём: слова терять незачем.
-    const project =
-      known.find((name) => isSame(name, wanted)) ?? (open ? '' : wanted);
+    const project = open
+      ? projectNamed(open, wanted)?.address
+      : (known.find((name) => isSame(name, wanted)) ?? wanted);
     if (!project) return this.refuse(`нет проекта «${wanted}»; ${has}`);
     const mark = {
       v: 1,
@@ -430,9 +436,10 @@ class AgentDesk extends Desk {
       return this.refuse(`${why}; в настройке: ${names}`);
     }
     const here = this.here();
-    for (const { address } of open) {
-      const own = here && isSame(here, address) ? ' (этот каталог)' : '';
-      this.spec.log(`${address}${own}`);
+    const own = here === undefined ? undefined : projectNamed(open, here);
+    for (const project of open) {
+      const mark = project === own ? ' (этот каталог)' : '';
+      this.spec.log(`${project.address}${mark}`);
     }
     return 0;
   }
@@ -871,7 +878,7 @@ class DeedDesk extends Desk {
     const has = `есть: ${open.map((one) => one.address).join(', ') || 'ни одного'}`;
     const wanted = named?.trim() ?? this.here();
     if (wanted === undefined) return this.notHere(has);
-    const project = open.find(({ address }) => isSame(address, wanted));
+    const project = projectNamed(open, wanted);
     if (!project) return `нет проекта «${wanted}»; ${has}`;
     const { address, projectId } = project;
     const read = await this.read<OpenProject>('project', { projectId });
@@ -1240,11 +1247,48 @@ function errorLines(output: string): string[] {
   return [...new Set(lines)].slice(0, 5);
 }
 
-/** Регистр и лишние пробелы имён не различают. */
-function isSame(a: string, b: string): boolean {
-  const key = (name: string) =>
-    name.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
-  return key(a) === key(b);
+/** Знаки, которые рисуются пустым местом, и те, что не рисуются вовсе. */
+const BLANK = /[\u115f\u1160\u2800\u3164\uffa0]/gu;
+const INVISIBLE = /\p{Default_Ignorable_Code_Point}/gu;
+
+/** Регистр, лишние пробелы и невидимые знаки имён не различают. */
+const keyOf = (name: string) =>
+  name
+    .replace(BLANK, ' ')
+    .replace(INVISIBLE, '')
+    .normalize('NFKC')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+const isSame = (a: string, b: string) => keyOf(a) === keyOf(b);
+
+/** Складывается ли адрес из этих имён, по одному с уровня; «/» бывает и в имени. */
+function isMadeOf(
+  path: string,
+  [names, ...inner]: readonly (readonly string[])[],
+): boolean {
+  if (!names) return path === '';
+  return names.some((name) => {
+    const start = `/${keyOf(name)}`;
+    return path.startsWith(start) && isMadeOf(path.slice(start.length), inner);
+  });
+}
+
+/**
+ * Проект с этим именем, как его узнаёт и приём: нынешнее сильнее прежнего;
+ * подошли по прежним двое — никакой.
+ */
+function projectNamed(
+  open: readonly Project[],
+  name: string,
+): Project | undefined {
+  const now = open.find(({ address }) => isSame(address, name));
+  if (now) return now;
+  const path = `/${keyOf(name)}`;
+  const [former, ...others] = open.filter(
+    ({ names }) => names && isMadeOf(path, names),
+  );
+  return others.length > 0 ? undefined : former;
 }
 
 /**
