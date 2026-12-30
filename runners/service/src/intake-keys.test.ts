@@ -59,13 +59,20 @@ describe('IntakeKeys', () => {
     }
   });
 
-  it('вести дали незнакомому ключу — отказ с номером, без ключа', () => {
-    const parse = () =>
-      IntakeKeys.parse(`${LAPTOP}:${ANN}`, `${LAPTOP},${OTHER}`);
-    expect(parse).toThrow(
-      /^INTAKE_DEED_KEYS: запись 2 — такого ключа нет в INTAKE_KEYS$/,
-    );
-  });
+  it.each([
+    ['первой', `${OTHER},${LAPTOP}`, 1],
+    ['второй', `${LAPTOP},${OTHER}`, 2],
+  ])(
+    'вести дали незнакомому ключу, %s записью, — отказ с номером, без ключа',
+    (_, deeds, no) => {
+      const parse = () => IntakeKeys.parse(`${LAPTOP}:${ANN}`, deeds);
+      expect(parse).toThrow(
+        new RegExp(
+          `^INTAKE_DEED_KEYS: запись ${no} — такого ключа нет в INTAKE_KEYS$`,
+        ),
+      );
+    },
+  );
 
   it('ключ назван дважды — отказ: чей он, не понять', () => {
     const parse = () => IntakeKeys.parse(`${LAPTOP}:${ANN},${LAPTOP}:${OLEG}`);
