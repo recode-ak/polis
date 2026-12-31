@@ -619,6 +619,12 @@ const MUTANTS: [string, string, string, string][] = [
     "return activityAccess(this.resolve.activityRepo, activityId, { ...trace, channel: { name: 'open-school' } } as Trace);",
   ],
   [
+    'Ф3: правило isSelf отказывает всем',
+    `${D}activity.policy.ts`,
+    '_ctx: unknown) => true',
+    '_ctx: unknown) => false',
+  ],
+  [
     'Ф3: не записывает',
     `${B}activity/uc/say-absent.uc.ts`,
     'if (changed) uow',
@@ -628,6 +634,8 @@ const MUTANTS: [string, string, string, string][] = [
 
 const only = process.argv[2] ?? '';
 const copy = mkdtempSync(join(tmpdir(), 'polis-mutants-'));
+/** Что сказал последний упавший прогон. */
+let lastRed = '';
 /** Упавшие тесты; пусто — всё зелёное. */
 async function failed(): Promise<string[]> {
   const runs = TESTS.map(async (path) => {
@@ -639,6 +647,7 @@ async function failed(): Promise<string[]> {
     const text = await new Response(run.stderr).text();
     if ((await run.exited) === 0) return [];
     if (run.signalCode) return [`${path}: не уложился в минуту`];
+    lastRed = text;
     return text.match(/^\(fail\) .*(?= \[)/gm) ?? ['не запустилось'];
   });
   return (await Promise.all(runs)).flat();
@@ -649,7 +658,10 @@ try {
     filter: (from) => relative(ROOT, from).split('/')[0] !== '.git',
   });
   const before = await failed();
-  if (before.length > 0) throw new Error(`красно до поломок: ${before}`);
+  if (before.length > 0) {
+    console.log(lastRed.replaceAll(/^\(pass\).*\n/gm, ''));
+    throw new Error(`красно до поломок: ${before}`);
+  }
   /** Снимок `docs/state` в гейте: видит описание операций. */
   const isInDocs = () =>
     Bun.spawnSync(['bun', 'run', 'docs:gen:check'], {
