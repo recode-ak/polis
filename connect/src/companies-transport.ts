@@ -1,3 +1,8 @@
+import {
+  ActivitySqliteRepo,
+  activitiesStore,
+  createActivitiesModule,
+} from '@polis/be-activities';
 import { EventMemory, type LanguageModel, SplitOutbox } from '@polis/be-app';
 import { createAppsModule } from '@polis/be-apps';
 import { createArtifactsModule, SessionSqliteRepo } from '@polis/be-artifacts';
@@ -26,6 +31,7 @@ import {
   WeekReportSqliteRepo,
   WeekSummarySqliteRepo,
 } from '@polis/be-reports';
+import { ActivitiesModuleDef } from '@polis/domain/activities/contract';
 import { AppsModuleDef } from '@polis/domain/apps/contract';
 import { ArtifactsModuleDef } from '@polis/domain/artifacts/contract';
 import { HistoryModuleDef } from '@polis/domain/history/contract';
@@ -146,8 +152,8 @@ export class CompaniesTransport implements CommandTransport<Identified> {
     const polisRepo = new PolisMemoryRepo(examples.companies);
     const projectRepo = new ProjectMemoryRepo(examples.projects);
     const taskRepo = new TaskMemoryRepo();
-    // Хранилища «Труда», «Артефактов», «Отчётности» и «Анкет» — настоящие, база
-    // в памяти.
+    // Хранилища «Труда», «Артефактов», «Отчётности», «Анкет» и «Мероприятий» —
+    // настоящие, база в памяти.
     const workRepo = new WorkSqliteRepo(':memory:');
     const sessionRepo = new SessionSqliteRepo(':memory:');
     const reportRepo = new ReportSqliteRepo(':memory:');
@@ -159,6 +165,7 @@ export class CompaniesTransport implements CommandTransport<Identified> {
     const weekSummaryRepo = new WeekSummarySqliteRepo(':memory:');
     const { clock } = app;
     const questionnaires = questionnairesStore({ path: ':memory:', clock });
+    const activities = activitiesStore({ path: ':memory:', clock });
     // События сервиса остаются у него: между приложениями они не доставляются.
     // Дошли бы до шины приложения — его реакция срабатывала бы только в
     // разработке.
@@ -220,6 +227,14 @@ export class CompaniesTransport implements CommandTransport<Identified> {
             roundRepo: new RoundSqliteRepo(questionnaires),
             answerRepo: new AnswerSqliteRepo(questionnaires),
             exclusive: unlocked,
+          }),
+      },
+      {
+        def: ActivitiesModuleDef,
+        create: (deps) =>
+          createActivitiesModule({
+            ...deps,
+            activityRepo: new ActivitySqliteRepo(activities),
           }),
       },
       {

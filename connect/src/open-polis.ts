@@ -97,12 +97,9 @@ export function questionnaires<U extends Identified>(
   return external(ExternalQuestionnairesModuleDef, source);
 }
 
-/**
- * Модуль «Мероприятия»: кого позвали на код-ревью или в пару и кто помог.
- * Пока только живой сервис: примеров в памяти у него ещё нет.
- */
+/** Модуль «Мероприятия» — так же: кого позвали на код-ревью или в пару и кто помог. */
 export function activities<U extends Identified>(
-  source: ServiceSource,
+  source: OpenPolisSource,
 ): ModuleFactory<U> {
   return external(ExternalActivitiesModuleDef, source);
 }

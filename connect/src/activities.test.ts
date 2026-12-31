@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { OutputOf } from 'dmg-core';
 import { expectErr, expectOk, TEST_NOW, testUuid } from 'dmg-core/testing';
-import type { GetActivityUcDef } from './activities';
+import type { GetActivityUcDef, ListActivitiesUcDef } from './activities';
 import {
   ACTIVITY,
   ANNA,
@@ -11,19 +11,23 @@ import {
   MENTOR,
   OLEG,
   PEER,
+  POLIS,
   review,
   SCHOOL,
+  schoolInMemory,
   useSchool,
   VERA,
   ZOYA,
 } from './activities.fixture';
+import { consumer } from './consumer.fixture';
 
-// Путь приложения на живом сервисе: мероприятие ведёт polis, задачи людей
-// открывает и закрывает само приложение.
+// Путь приложения: мероприятие ведёт polis, задачи людей открывает и закрывает
+// само приложение.
 
-const open = useSchool('open-polis-activities-');
+const { live, inMemory, sources } = useSchool('open-polis-activities-');
 type Activity = OutputOf<typeof GetActivityUcDef>;
-type Opened = Awaited<ReturnType<typeof open>>;
+type Listed = OutputOf<typeof ListActivitiesUcDef>;
+type Opened = Pick<Awaited<ReturnType<typeof live>>, 'school'>;
 
 const at = (minutes: number) => TEST_NOW + minutes * 60_000;
 const [FIX, FINE] = [
@@ -33,8 +37,11 @@ const [FIX, FINE] = [
 const read = async ({ school }: Opened, activityId = ACTIVITY) =>
   expectOk(await school.ask(M, 'getActivity', { activityId })) as Activity;
 
-describe('open-polis/activities на живом сервисе', () => {
-  it('SC-1: завели — позвали — взяли, отказались, сделали — просят снова — закончили', async () => {
+const list = async ({ school }: Opened, input: object) =>
+  expectOk(await school.ask(M, 'listActivities', input)) as Listed;
+
+describe.each(sources)('%s: open-polis/activities', (_name, open) => {
+  it('SC-1: завели — позвали — взяли, отказались, сделали — просят снова — поправили — закончили', async () => {
     const stand = await open();
     const { school, alone, polisId, setNow } = stand;
     /** Кто-то нажал в приложении — зовёт его операция; `null` — само. */
@@ -119,6 +126,17 @@ describe('open-polis/activities на живом сервисе', () => {
     await act(null, 'markActivity', { ...seen, answer: FINE, at: at(28) });
     await settle(VERA, 'done');
 
+    // Анна уточнила просьбу; Марк видит её среди тех, куда его зовут.
+    setNow(at(35));
+    const edited = { title: 'Посмотри форму и оплату', dueAt: at(60) };
+    expect(await act(ANNA, 'editActivity', edited)).toEqual({
+      changed: true,
+    } as never);
+    const waiting = { personIds: [MARK], states: ['invited'], open: true };
+    expect(await list(stand, waiting)).toEqual({
+      ...{ items: [await read(stand)], total: 1 },
+    });
+
     setNow(at(40));
     expect(await act(ANNA, 'closeActivity', { outcome: 'done' })).toEqual({
       closed: true,
@@ -137,7 +155,9 @@ describe('open-polis/activities на живом сервисе', () => {
     });
     const got = await read(stand);
     expect(got).toEqual({
-      ...{ ...said, app: SCHOOL, polisId, openedAt: at(0), openedBy: ANNA },
+      ...{ ...said, ...edited, app: SCHOOL, polisId },
+      ...{ openedAt: at(0), openedBy: ANNA },
+      previous: [{ title: review.title, until: at(35), by: ANNA }],
       people: [
         {
           ...{ personId: VERA, as: PEER, ...invited(0, ANNA) },
@@ -167,14 +187,20 @@ describe('open-polis/activities на живом сервисе', () => {
       closed: { outcome: 'done', at: at(40), by: ANNA },
     } as never);
 
+    expect(await list(stand, waiting)).toEqual({ items: [], total: 0 });
+    const ended = { closedAfter: at(39), app: SCHOOL };
+    expect(await list(stand, ended)).toEqual({ items: [got], total: 1 });
+
     // Повтор первой просьбы второго не заводит и говорит, что уже кончилось.
     expect(await act(ANNA, 'openActivity', review)).toEqual({
       ...{ opened: false, openedAt: at(0), closed: got.closed },
     } as never);
   });
+});
 
+describe('open-polis/activities на живом сервисе', () => {
   it('полис берётся у дела: цель, проект со своим полисом, задача приложения; закрытое — тоже', async () => {
-    const stand = await open();
+    const stand = await live();
     const { school, alone, command, polisId } = stand;
     const lead = async (path: string, input: object) => {
       const [module = '', uc = ''] = path.split('.');
@@ -228,7 +254,7 @@ describe('open-polis/activities на живом сервисе', () => {
   });
 
   it('другое приложение и человек напрямую ничего не меняют, а читает и гость', async () => {
-    const stand = await open();
+    const stand = await live();
     const { school, named, alone } = stand;
     const shop = named('shop');
     const refused = await shop.alone(M, 'openActivity', review);
@@ -246,5 +272,37 @@ describe('open-polis/activities на живом сервисе', () => {
     );
     const seen = await shop.ask(M, 'getActivity', { activityId: ACTIVITY });
     expect(expectOk(seen)).toEqual(before as never);
+  });
+});
+
+describe('open-polis/activities в памяти', () => {
+  it('другое приложение и человек напрямую ничего не меняют', async () => {
+    const { school } = await inMemory();
+    // У каждого источника своя память: цель в этой — примером.
+    const about = { name: 'Магазин', result: 'Работает', manager: ANNA };
+    const goal = { projectId: GOAL, polisId: POLIS, ...about };
+    const shop = consumer(schoolInMemory('shop', [goal]));
+    const refused = await shop.alone(M, 'openActivity', review);
+    expectErr(refused as never, 'ACCESS_DENIED');
+    const res = await school.ask(M, 'openActivity', review, ANNA);
+    expectErr(res as never, 'UNAUTHORIZED');
+  });
+
+  it('сервис «недоступен» — отказ; поднялся — записанное на месте', async () => {
+    const stand = await inMemory();
+    const { school, alone, source } = stand;
+    await alone(`${M}.openActivity`, review);
+    const before = await list(stand, {});
+    expect(before.total).toBe(1);
+    source.down = true;
+    for (const [uc, input] of [
+      ['listActivities', {}],
+      ['editActivity', { activityId: ACTIVITY, title: 'Иначе' }],
+    ] as const) {
+      const res = await school.alone(M, uc, input);
+      expectErr(res as never, 'SERVICE_UNAVAILABLE');
+    }
+    source.down = false;
+    expect(await list(stand, {})).toEqual(before);
   });
 });

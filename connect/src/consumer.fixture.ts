@@ -22,7 +22,6 @@ import {
   projects,
   questionnaires,
   reports,
-  type ServiceSource,
 } from './index';
 import {
   GetProjectWorkUcDef,
@@ -55,8 +54,7 @@ export function consumer(source: OpenPolisSource, mode: AppMode = 'test') {
     labor(source),
     reports(source),
     questionnaires(source),
-    // В памяти операций ещё нет: зовут их только на живом сервисе.
-    activities(source as ServiceSource),
+    activities(source),
     history(source),
     apps(source),
     { def: DeskModuleDef, create: createDeskModule },
