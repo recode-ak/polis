@@ -26,8 +26,8 @@
 
 **Ф3. Счёт и пара**
 - [x] бриф — [phase-3.md](./briefs/phase-3.md)
-- [ ] `countActivities` (US-3), `sayAbsent` (US-5) · путь SC-2
-- [ ] сдача
+- [x] `countActivities` (US-3), `sayAbsent` (US-5) · путь SC-2
+- [x] сдача — [в брифе](./briefs/phase-3.md#сдача)
 - [ ] ревью
 
 **Ф4. Документы и выпуск**
