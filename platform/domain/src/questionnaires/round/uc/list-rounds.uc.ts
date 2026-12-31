@@ -1,9 +1,13 @@
-import { actionInput } from '@polis/kernel';
+import {
+  actionInput,
+  idsOf,
+  namedUpTo,
+  PageFields,
+  pageVo,
+} from '@polis/kernel';
 import { allowAll, F, UseCaseDef } from 'dmg-core';
 import * as v from 'valibot';
-import { PageFields, pageVo } from '../../page';
 import { RoundArDef } from '../round.ar';
-import { idsOf, namedUpTo } from '../round.filter';
 import { RoundFields } from '../round.state';
 
 /** Открыто всем, и гостю: ответ от читателя не зависит. */

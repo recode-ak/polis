@@ -1,3 +1,4 @@
+import { bytesOf } from '@polis/kernel';
 import {
   Aggregate,
   AggregateDef,
@@ -6,7 +7,7 @@ import {
   type Result,
   type Timestamp,
 } from 'dmg-core';
-import { bytesOf, type Question } from '../round/round-sheet';
+import type { Question } from '../round/round-sheet';
 import { AnswerErrors } from './answer.errors';
 import {
   ANSWER_BYTES,

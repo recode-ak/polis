@@ -2,14 +2,13 @@ import {
   type AnswerAr,
   ListPersonAnswersUcDef,
   type Mention,
-  onPage,
-  pageOf,
   type QuestionnairesModuleDef,
   type RoundAr,
   shownOf,
   speakerOf,
   toldAbout,
 } from '@polis/domain/questionnaires';
+import { onPage, pageOf } from '@polis/kernel';
 import { ok, type Timestamp } from 'dmg-core';
 import { type ParsedInputOf, UseCaseFromDef } from 'dmg-core/app';
 import type { QuestionnairesDeps } from '../../questionnaires.module';

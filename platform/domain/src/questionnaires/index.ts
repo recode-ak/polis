@@ -10,7 +10,6 @@ export {
 } from './answer/answer-course';
 export { shownOf, toldAbout } from './answer/told-about';
 export * from './contract';
-export { onPage, pageOf } from './page';
 export {
   type AskedSheet,
   type Mention,

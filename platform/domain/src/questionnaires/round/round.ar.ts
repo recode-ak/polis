@@ -1,3 +1,4 @@
+import { bytesOf } from '@polis/kernel';
 import {
   Aggregate,
   AggregateDef,
@@ -19,7 +20,7 @@ import {
   type Whom,
 } from './round.state';
 import { RoundNoticeEvents } from './round-notice.events';
-import { bytesOf, type Sheet } from './round-sheet';
+import type { Sheet } from './round-sheet';
 
 export const RoundArDef = AggregateDef.define({
   name: 'round',

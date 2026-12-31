@@ -1,4 +1,4 @@
-import { TextFields, TextLimits } from '@polis/kernel';
+import { bytesOf, TextFields, TextLimits } from '@polis/kernel';
 import { F } from 'dmg-core';
 import * as v from 'valibot';
 
@@ -236,10 +236,6 @@ const SheetInput = v.pipe(
     'Коды частей в листе — разные',
   ),
 );
-
-/** Сколько это занимает байт, если записать. */
-export const bytesOf = (value: unknown): number =>
-  new TextEncoder().encode(JSON.stringify(value)).length;
 
 /** Листы на входе: с пределами и правилами. */
 export const SheetsInput = v.pipe(

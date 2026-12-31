@@ -2,6 +2,7 @@
 export { actionInput } from './action-input';
 export { AGENT, APPS, AppName, isLedFrom, POLIS_APP } from './app-name';
 export type { AppUser } from './app-user';
+export { bytesOf } from './bytes-of';
 export { ComparedName } from './compared-name';
 export {
   dayOf,
@@ -13,6 +14,7 @@ export {
   LateOrImportedInput,
 } from './happened';
 export { InvisibleChars } from './invisible-chars';
+export { idsOf, namedUpTo } from './named-up-to';
 export {
   type Author,
   authorFields,
@@ -21,6 +23,7 @@ export {
   personOf,
   type RecordAuthor,
 } from './next-record';
+export { onPage, PageFields, pageOf, pageRange, pageVo } from './page';
 export { PeopleAnswer } from './people-answer';
 export { PeopleNames } from './people-names';
 export { PersonVo } from './person';

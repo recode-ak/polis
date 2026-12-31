@@ -1,6 +1,6 @@
 import { F } from 'dmg-core';
 import * as v from 'valibot';
-import { bytesOf } from './round/round-sheet';
+import { bytesOf } from './bytes-of';
 
 /** Сколько строк в странице, если не сказано. */
 const PAGE_SIZE = 20;
@@ -40,11 +40,17 @@ export const pageVo = <S extends v.GenericSchema>(item: S, label: string) =>
     ),
   });
 
+/** Откуда и сколько строк брать, если не сказано иначе. */
+export const pageRange = ({ offset = 0, limit = PAGE_SIZE }: PageOf) => ({
+  offset,
+  limit,
+});
+
 /** Строки этой страницы, ещё не мерянные. */
-export const onPage = <T>(
-  all: readonly T[],
-  { offset = 0, limit = PAGE_SIZE }: PageOf,
-): T[] => all.slice(offset, offset + limit);
+export const onPage = <T>(all: readonly T[], page: PageOf): T[] => {
+  const { offset, limit } = pageRange(page);
+  return all.slice(offset, offset + limit);
+};
 
 /** Страница из готовых строк: лишнее сверх мегабайта уходит на следующую. */
 export function pageOf<T>(
