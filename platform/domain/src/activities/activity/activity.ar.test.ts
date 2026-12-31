@@ -305,6 +305,17 @@ describe('mark: ответ', () => {
     }
   });
 
+  it('again после «Сделано» без ответа — новая отметка, а не дописанный ответ', () => {
+    const activity = marked(marking('done', 10), marking('again', 20));
+    expect(personOf(activity)).toMatchObject({
+      ...{ state: 'again', since: after(20) },
+      marks: [
+        { state: 'done', at: after(10) },
+        { state: 'again', at: after(20) },
+      ],
+    });
+  });
+
   it('again его снимает, прежний остаётся в отметках', () => {
     const activity = marked(...PATHS.again);
     expect(personOf(activity)).not.toHaveProperty('answer');
@@ -314,6 +325,14 @@ describe('mark: ответ', () => {
     expect(personOf(activity)).toMatchObject({ state: 'done' });
     expect(personOf(activity)).not.toHaveProperty('answer');
   });
+});
+
+it('роль названа, а человек уже в списке — второй раз его не заводит', () => {
+  const activity = openedActivity();
+  const ids = activity.people.map((each) => each.personId);
+  mark(activity, marking('taken', 5, { as: MENTOR }), by);
+  expect(activity.people.map((each) => each.personId)).toEqual(ids);
+  expect(personOf(activity)).toMatchObject({ as: PEER, state: 'taken' });
 });
 
 describe('mark: человека в списке нет', () => {
