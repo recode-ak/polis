@@ -64,7 +64,8 @@ function recordOf(
   { asCodes }: Pick<Input, 'asCodes'>,
 ) {
   const { askedId, personId, as } = mention;
-  const { roundId, polisId, occasion, refs, closed } = round.details(at);
+  const { roundId, polisId, occasion, refs, personal, closed } =
+    round.details(at);
   const row = round.askedAt(askedId);
   if (!row?.asked.finished || !closed) return [];
   const { asked } = row;
@@ -82,6 +83,7 @@ function recordOf(
   return [
     {
       ...{ roundId, askedId, polisId, occasion, refs, personId, as },
+      ...(personal && { personal }),
       ...(self && { self: true as const }),
       author,
       ...(asked.wordsOf && { recordedBy: asked.personId }),

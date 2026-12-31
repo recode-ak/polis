@@ -63,6 +63,7 @@ const LIST_ROUNDS = {
       polisId: RoundFields.polisId,
       occasion: RoundFields.occasion,
       refs: RoundFields.refs,
+      personal: RoundFields.personal,
       openedAt: RoundFields.openedAt,
       expiresAt: RoundFields.expiresAt,
       closed: RoundFields.closed,

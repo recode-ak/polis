@@ -328,6 +328,7 @@ export class FromSchool {
       `Анкет: ${wishes.length} — законченных: ${ended(wishes, 'all')}, прерванных: ${ended(wishes, 'app')}, идущих: ${ended(wishes)}`,
       `Ответов в анкетах: ${told(wishes)}`,
       `Спрошенных: ${asked.length} — закончили: ${done.length}, черновиков: ${drafts.length}; авторов: ${authors.size}`,
+      `Персональных: ${all.filter(({ round }) => round.details(this.now).personal).length}`,
       ...(days.length > 0
         ? [`Дни: с ${day(Math.min(...days))} по ${day(Math.max(...days))}`]
         : []),

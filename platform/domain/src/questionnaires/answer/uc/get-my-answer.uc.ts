@@ -28,6 +28,7 @@ const GET_MY_ANSWER = {
         polisId: RoundFields.polisId,
         occasion: RoundFields.occasion,
         refs: RoundFields.refs,
+        personal: RoundFields.personal,
         openedAt: RoundFields.openedAt,
         expiresAt: RoundFields.expiresAt,
         closed: RoundFields.closed,

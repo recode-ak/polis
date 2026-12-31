@@ -35,7 +35,7 @@
     "typescript": "^7.0.2",
     "@types/bun": "latest"
   },
-  "version": "0.29.0",
+  "version": "0.30.0",
   "type": "module",
   "workspaces": [
     "platform/*",
@@ -95,6 +95,7 @@
     "docs/guides/connect-app-tasks.md",
     "docs/guides/connect-build.md",
     "docs/guides/connect-day-summary.md",
+    "docs/guides/connect-design.md",
     "docs/guides/connect-done.md",
     "docs/guides/connect-keep-reports.md",
     "docs/guides/connect-minutes.md",
