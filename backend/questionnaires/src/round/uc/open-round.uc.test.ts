@@ -53,6 +53,27 @@ describe('OpenRoundUc', () => {
     expectOk(await stand.open(openInput, behind(STUDENT)));
   });
 
+  it('повтор с другой меткой её не ставит и не снимает', async () => {
+    const plain = testUuid('plain');
+    const usual = {
+      ...{ ...openInput, roundId: plain },
+      occasion: { ...openInput.occasion, key: 'plain' },
+      asked: openInput.asked.map((each, at) => ({
+        ...{ ...each, askedId: testUuid(`plain-${at}`) },
+      })),
+    };
+    const marked = { ...openInput, personal: true as const };
+    for (const input of [marked, openInput, usual]) {
+      expectOk(await stand.open(input));
+    }
+    const again = await stand.open({ ...usual, personal: true });
+    expect(expectOk(again)).toEqual({ opened: false });
+    const first = await stand.roundRepo.findById(ROUND);
+    const second = await stand.roundRepo.findById(plain);
+    expect(first?.details(T0).personal).toBe(true);
+    expect(second?.details(T0)).not.toHaveProperty('personal');
+  });
+
   it('повтор: opened: false, задач не просит, верна первая запись', async () => {
     expectOk(await stand.open());
     const before = await stand.roundRepo.findById(ROUND);

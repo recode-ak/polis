@@ -195,6 +195,40 @@ describe('GetRoundUc', () => {
     expect(about.items).toMatchObject([{ roundId, ...mark }]);
   });
 
+  it('персональный: метка цела после правки, своего слова и стирания', async () => {
+    stand = new QuestionnairesStand();
+    expectOk(await stand.open({ ...openInput, personal: true }));
+    expectOk(await stand.save(mentorSays, as(MENTOR)));
+    expectOk(await stand.finish(BY_MENTOR, as(MENTOR)));
+    expectOk(await stand.finish(BY_STUDENT, as(STUDENT)));
+    const marked = async () =>
+      expect(expectOk(await stand.round(GUEST)).personal).toBe(true);
+    expectOk(
+      await stand.revise(
+        { ...mentorSays, said: { options: ['never'] } },
+        as(MENTOR),
+      ),
+    );
+    await marked();
+    expectOk(await stand.sayOwn('Согласна', as(STUDENT)));
+    await marked();
+    expectOk(await stand.erase(BY_MENTOR, as(MENTOR)));
+    await marked();
+  });
+
+  it('обычный: ключа personal нет ни в одном чтении', async () => {
+    const going = expectOk(await stand.progress());
+    const mine = expectOk(await stand.mine(BY_MENTOR, as(MENTOR)));
+    expectOk(await stand.save(mentorSays, as(MENTOR)));
+    expectOk(await stand.finish(BY_MENTOR, as(MENTOR)));
+    expectOk(await stand.finish(BY_STUDENT, as(STUDENT)));
+    const listed = expectOk(await stand.rounds({ open: false }));
+    const about = expectOk(await stand.about({ personIds: [STUDENT] }));
+    const all = [...going.items, mine.round, ...listed.items, ...about.items];
+    expect(all).toHaveLength(4);
+    for (const each of all) expect(each).not.toHaveProperty('personal');
+  });
+
   it('круга нет — ROUND_NOT_FOUND', async () => {
     const res = await stand.round(GUEST, POLIS);
     expect(expectErr(res, 'ROUND_NOT_FOUND').payload).toEqual({
