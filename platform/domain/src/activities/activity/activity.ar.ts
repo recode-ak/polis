@@ -218,10 +218,15 @@ export class ActivityAr extends Aggregate<typeof ActivityArDef> {
     const open = this.ensureOpen();
     if (!open.ok) return open;
     const { state, answer } = said;
+    const { by } = now;
     const at = Math.min(said.at ?? now.at, now.at);
     const known = this.personOf(personId);
-    if (known && !isNews(known.marks, { state, answer, at })) {
-      return ok({ changed: false, ...standing(known) });
+    if (known) {
+      // Сказал «меня не было» — дальше отмечает себя только он сам.
+      const isHis = known.marks.at(-1)?.state !== 'absent' || by === personId;
+      if (!isHis || !isNews(known.marks, { state, answer, at })) {
+        return ok({ changed: false, ...standing(known) });
+      }
     }
     if (!known) {
       if (state === 'again' || state === 'declined') {
@@ -240,9 +245,31 @@ export class ActivityAr extends Aggregate<typeof ActivityArDef> {
         Object.assign(last, { at, answer });
       } else {
         const mark = { state, ...(answer && { answer }) };
-        person.marks.push({ ...mark, ...signed({ at, by: now.by }) });
+        person.marks.push({ ...mark, ...signed({ at, by }) });
       }
       return ok({ changed: true, ...standing(person) });
+    });
+  }
+
+  /**
+   * «Меня не было»: последнее «сделал» поставил не он сам, и в счёт оно не
+   * пойдёт. Можно и после конца. `false` — уже сказал.
+   */
+  sayAbsent({
+    at,
+    by,
+  }: Signed & { readonly by: string }): Result<
+    boolean,
+    ErrorOf<typeof ActivityErrors.NOT_MARKED>
+  > {
+    const marks = this.personOf(by)?.marks ?? [];
+    if (marks.at(-1)?.state === 'absent') return ok(false);
+    const done = marks.findLast((each) => each.state === 'done');
+    if (!done || done.by === by) return ActivityErrors.NOT_MARKED.err();
+    return this.change(at, (draft) => {
+      const person = draft.people.find((each) => each.personId === by);
+      person?.marks.push({ state: 'absent', at, by });
+      return ok(true);
     });
   }
 

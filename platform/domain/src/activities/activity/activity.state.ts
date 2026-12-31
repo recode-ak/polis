@@ -77,7 +77,7 @@ export const ClosedVo = v.strictObject({
   reason: reasonOf(TextFields.block),
 });
 
-/** `absent` здесь есть, а команды, которая его ставит, пока нет. */
+/** `absent` человек ставит себе сам — `sayAbsent`; прочие — `markActivity`. */
 const MARKS = ['taken', 'done', 'again', 'declined', 'absent'] as const;
 
 export const MarkVo = v.strictObject({

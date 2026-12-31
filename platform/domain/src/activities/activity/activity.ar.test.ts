@@ -370,6 +370,170 @@ describe('mark: человека в списке нет', () => {
   );
 });
 
+describe('sayAbsent', () => {
+  const absent = (activity: ActivityAr, personId = VERA, minutes = 30) =>
+    activity.sayAbsent({ at: after(minutes), by: personId });
+  const foreign = (minutes: number, more: Partial<Marking> = {}) =>
+    marking('done', minutes, more);
+
+  it.each([
+    ['другой человек', AUTHOR],
+    ['приложение', undefined],
+  ])('«сделал» поставил не он, а %s — «меня не было»', (_name, from) => {
+    const activity = openedActivity();
+    mark(activity, foreign(10, { answer: FINE }), from);
+    expect(expectOk(absent(activity))).toBe(true);
+    const person = personOf(activity);
+    expect(person).toMatchObject({ state: 'absent', since: after(30) });
+    expect(person).not.toHaveProperty('answer');
+    expect(person?.marks).toEqual([
+      {
+        ...{ state: 'done', at: after(10), answer: FINE },
+        ...(from && { by: from }),
+      },
+      { state: 'absent', at: after(30), by },
+    ]);
+  });
+
+  it.each<[string, readonly Marking['state'][]]>([
+    ['просят снова', ['again']],
+    ['просили снова, отказался', ['again', 'declined']],
+    ['просили снова, отказался, взял', ['again', 'declined', 'taken']],
+  ])('после чужого «сделал» %s — тоже можно', (_name, states) => {
+    const activity = openedActivity();
+    mark(activity, foreign(10), AUTHOR);
+    for (const [at, state] of states.entries()) {
+      expect(mark(activity, marking(state, 20 + at), by).changed).toBe(true);
+    }
+    expect(expectOk(absent(activity))).toBe(true);
+    expect(personOf(activity)?.marks).toHaveLength(states.length + 2);
+  });
+
+  it('повтор — false, запись та же', () => {
+    const activity = openedActivity();
+    mark(activity, foreign(10), AUTHOR);
+    expectOk(absent(activity));
+    const before = activity.snapshot();
+    expect(expectOk(absent(activity, VERA, 40))).toBe(false);
+    expect(activity.snapshot()).toEqual(before);
+  });
+
+  it.each<[string, readonly (readonly [Marking, string?])[]]>([
+    ['только зовут', []],
+    ['взял', [[marking('taken', 1), AUTHOR]]],
+    ['отказался', [[marking('declined', 1), AUTHOR]]],
+    ['сделал сам', [[foreign(1), VERA]]],
+    [
+      'сделал сам, просят снова',
+      [
+        [foreign(1), VERA],
+        [marking('again', 2), AUTHOR],
+      ],
+    ],
+    [
+      'сделал сам, а ответ дочитало приложение',
+      [[foreign(5), VERA], [foreign(4, { answer: FIX })]],
+    ],
+    [
+      'первое «сделал» — чужое, последнее — своё',
+      [
+        [foreign(1, { answer: FIX }), AUTHOR],
+        [foreign(2, { answer: FINE }), VERA],
+      ],
+    ],
+  ])('%s — ACTIVITY_NOT_MARKED, запись та же', (_name, said) => {
+    const activity = openedActivity();
+    for (const [each, from] of said) mark(activity, each, from);
+    const before = activity.snapshot();
+    expectErr(absent(activity), 'ACTIVITY_NOT_MARKED');
+    expect(activity.snapshot()).toEqual(before);
+  });
+
+  it('поверх своего «сделал» — чужое с другим ответом: последнее не его', () => {
+    const activity = openedActivity();
+    mark(activity, foreign(1, { answer: FIX }), VERA);
+    mark(activity, foreign(2, { answer: FINE }));
+    expect(expectOk(absent(activity))).toBe(true);
+  });
+
+  it('его нет в списке — ACTIVITY_NOT_MARKED; соседа не трогает', () => {
+    const activity = openedActivity();
+    mark(activity, foreign(10), AUTHOR);
+    expectErr(absent(activity, ALIEN), 'ACTIVITY_NOT_MARKED');
+    expectErr(absent(activity, MARK), 'ACTIVITY_NOT_MARKED');
+    expect(personOf(activity)?.state).toBe('done');
+  });
+
+  it.each(['done', 'failed', 'cancelled'] as const)(
+    'после конца — можно: %s',
+    (outcome) => {
+      const activity = openedActivity();
+      mark(activity, foreign(10), AUTHOR);
+      expectOk(activity.close({ outcome }, { at: after(20) }));
+      expect(expectOk(absent(activity))).toBe(true);
+      expect(expectOk(absent(activity))).toBe(false);
+      expect(activity.closed).toEqual({ outcome, at: after(20) });
+      expectErr(absent(activity, MARK), 'ACTIVITY_NOT_MARKED');
+    },
+  );
+
+  describe('дальше', () => {
+    const gone = () => {
+      const activity = openedActivity();
+      mark(activity, foreign(10), AUTHOR);
+      expectOk(absent(activity));
+      return activity;
+    };
+
+    it.each([
+      ['taken', VERA, false],
+      ['again', VERA, false],
+      ['declined', VERA, false],
+      ['done', VERA, true],
+      ['taken', AUTHOR, false],
+      ['again', AUTHOR, false],
+      ['declined', AUTHOR, false],
+      ['done', AUTHOR, false],
+      ['taken', undefined, false],
+      ['again', undefined, false],
+      ['declined', undefined, false],
+      ['done', undefined, false],
+    ] as const)('%s от %s — %p', (state, from, changed) => {
+      const activity = gone();
+      const before = activity.snapshot();
+      const res = mark(activity, marking(state, 40), from);
+      expect(res).toEqual({
+        ...{ changed, state: changed ? 'done' : 'absent' },
+        since: after(changed ? 40 : 30),
+      });
+      if (!changed) expect(activity.snapshot()).toEqual(before);
+    });
+
+    it('чужой ответ тоже не проходит, а его «сделал» раньше просьбы — старый', () => {
+      const activity = gone();
+      const answered = foreign(40, { answer: FINE });
+      expect(mark(activity, answered, AUTHOR).changed).toBe(false);
+      const asked = openedActivity();
+      mark(asked, foreign(10), AUTHOR);
+      mark(asked, marking('again', 20), AUTHOR);
+      expectOk(absent(asked));
+      expect(mark(asked, foreign(19), VERA).changed).toBe(false);
+      expect(mark(asked, foreign(20), VERA).changed).toBe(true);
+    });
+
+    it('сам отметил «сделал» — снова сказать нельзя, пока не отметит другой', () => {
+      const activity = gone();
+      mark(activity, foreign(40), VERA);
+      expectErr(absent(activity, VERA, 50), 'ACTIVITY_NOT_MARKED');
+      mark(activity, foreign(60, { answer: FIX }), VERA);
+      mark(activity, foreign(70, { answer: FINE }), AUTHOR);
+      expect(expectOk(absent(activity, VERA, 80))).toBe(true);
+      const states = personOf(activity)?.marks.map(({ state }) => state);
+      expect(states).toEqual(['done', 'absent', 'done', 'done', 'absent']);
+    });
+  });
+});
+
 describe('close', () => {
   it('верен первый исход', () => {
     const activity = openedActivity();
