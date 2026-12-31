@@ -1,5 +1,5 @@
 /**
- * Проба ревью фазы 1: поломки, которых `dmg-core mutate` не порождает, —
+ * Проба ревью фазы 1, дополнена в фазе 2 (имена с «Ф2»): поломки, которых `dmg-core mutate` не порождает, —
  * снятый предел длины, нестрогий вход, другой порядок отказов. Каждая должна
  * уронить тест или хотя бы `docs:gen:check`. Работает в своей временной копии, рабочее дерево не трогает.
  *
@@ -19,6 +19,11 @@ const ROOT = resolve(import.meta.dir, '../../../..');
 const D = 'platform/domain/src/activities/activity/';
 const B = 'backend/activities/src/';
 const [S, A] = [`${D}activity.state.ts`, `${D}activity.ar.ts`];
+const [E, L, R] = [
+  `${D}uc/edit-activity.uc.ts`,
+  `${D}uc/list-activities.uc.ts`,
+  `${B}infra/activity.sqlite-repo.ts`,
+];
 const TESTS = [
   'platform/domain/src/activities',
   'backend/activities',
@@ -355,6 +360,143 @@ const MUTANTS: [string, string, string, string][] = [
     S,
     "['done', 'failed', 'cancelled']",
     "['done', 'failed', 'cancelled', 'paused']",
+  ],
+  [
+    `Ф2: title правки без предела`,
+    S,
+    `    v.optional(line('Название: его видят люди')),`,
+    `    v.optional(TextFields.line('Название: его видят люди')),`,
+  ],
+  [
+    `Ф2: text правки без предела`,
+    S,
+    `F.sensitive(block('Описание'))`,
+    `F.sensitive(TextFields.block('Описание'))`,
+  ],
+  [
+    `Ф2: text правки: line`,
+    S,
+    `F.sensitive(block('Описание'))`,
+    `F.sensitive(line('Описание'))`,
+  ],
+  [
+    `Ф2: text правки не sensitive`,
+    S,
+    `v.nullable(F.sensitive(block('Описание')))`,
+    `v.nullable(block('Описание'))`,
+  ],
+  [
+    `Ф2: title снимается`,
+    S,
+    `    v.optional(line('Название: его видят люди')),`,
+    `    v.optional(v.nullable(line('Название: его видят люди'))),`,
+  ],
+  [
+    `Ф2: edit: незнакомое поле`,
+    S,
+    `EditActivityInput = actionInput`,
+    `EditActivityInput = v.object`,
+  ],
+  [
+    `Ф2: edit callers +user`,
+    E,
+    `callers: ['system']`,
+    `callers: ['user', 'system']`,
+  ],
+  [
+    `Ф2: прежний день теряется`,
+    A,
+    `const before = { ...was, until,`,
+    `const before = { ...was, dueAt: undefined, until,`,
+  ],
+  [
+    `Ф2: кто правил теряется`,
+    A,
+    `const before = { ...was, until, ...(by && { by }) };`,
+    `const before = { ...was, until };`,
+  ],
+  [
+    `Ф2: прежние перезаписаны`,
+    A,
+    `draft.previous = [...(draft.previous ?? []), before];`,
+    `draft.previous = [before];`,
+  ],
+  [`Ф2: описание не снимается`, A, `      delete draft.text;\n`, ``],
+  [`Ф2: день не снимается`, A, `      delete draft.dueAt;\n`, ``],
+  [
+    `Ф2: activityIds без предела 100`,
+    L,
+    `activityIds: v.pipe(\n      idsOf('мероприятия')`,
+    `activityIds: v.pipe(\n      v.optional(v.array(F.uuid('мероприятия')))`,
+  ],
+  [
+    `Ф2: polisIds без предела 100`,
+    L,
+    `polisIds: v.pipe(\n      idsOf('полиса')`,
+    `polisIds: v.pipe(\n      v.optional(v.array(F.uuid('полиса')))`,
+  ],
+  [
+    `Ф2: aboutIds без предела 100`,
+    L,
+    `aboutIds: v.pipe(\n      idsOf('дела')`,
+    `aboutIds: v.pipe(\n      v.optional(v.array(F.uuid('дела')))`,
+  ],
+  [
+    `Ф2: kinds без предела 100`,
+    L,
+    `v.optional(namedUpTo(F.string('Вид')))`,
+    `v.optional(v.array(F.string('Вид')))`,
+  ],
+  [
+    `Ф2: personIds без предела 100`,
+    L,
+    `namedUpTo(ActivityFields.personId)`,
+    `v.array(ActivityFields.personId)`,
+  ],
+  [
+    `Ф2: states без предела 100`,
+    L,
+    `namedUpTo(PersonStateVo)`,
+    `v.array(PersonStateVo)`,
+  ],
+  [`Ф2: list: незнакомое поле`, L, `input: actionInput(`, `input: v.object(`],
+  [
+    `Ф2: list без guest`,
+    L,
+    `callers: ['guest', 'user', 'system']`,
+    `callers: ['user', 'system']`,
+  ],
+  [
+    `Ф2: порядок в один миг`,
+    R,
+    `ORDER BY opened DESC, rowid DESC`,
+    `ORDER BY opened DESC, rowid`,
+  ],
+  [
+    `Ф2: порядок по старым`,
+    R,
+    `ORDER BY opened DESC, rowid DESC`,
+    `ORDER BY opened, rowid DESC`,
+  ],
+  [`Ф2: closedAfter: > → >=`, R, `add('closed > ?'`, `add('closed >= ?'`],
+  [`Ф2: человек или состояние`, R, `.join(' AND ')})\``, `.join(' OR ')})\``],
+  [
+    `Ф2: страница без предела`,
+    R,
+    `LIMIT ? OFFSET ?`,
+    `LIMIT max(?, 1000) OFFSET ?`,
+  ],
+  [
+    `Ф2: limit 50 -> 51`,
+    'platform/kernel/src/page.ts',
+    `PAGE_MAX = 50`,
+    `PAGE_MAX = 51`,
+  ],
+  [
+    `Ф2: предел в мегабайт снят`,
+    'platform/kernel/src/page.ts',
+    `at > 0 && bytes > PAGE_BYTES`,
+    `at > 0 && bytes < 0`,
   ],
 ];
 
