@@ -10,13 +10,13 @@
 
 ## Связи
 
-- ← Работает с агрегатом: [Закончить мероприятие](closeActivity.md), [Править мероприятие](editActivity.md), [Мероприятие целиком](getActivity.md), [Позвать на мероприятие](inviteToActivity.md), [Мероприятия](listActivities.md), [Отметить человека](markActivity.md), [Завести мероприятие](openActivity.md)
+- ← Работает с агрегатом: [Закончить мероприятие](closeActivity.md), [Счёт мероприятий](countActivities.md), [Править мероприятие](editActivity.md), [Мероприятие целиком](getActivity.md), [Позвать на мероприятие](inviteToActivity.md), [Мероприятия](listActivities.md), [Отметить человека](markActivity.md), [Завести мероприятие](openActivity.md), [Сказать «меня не было»](sayAbsent.md)
 
 ## Состав
 
 | Вид | Узлов |
 |---|---|
-| [Ошибка](errors.md) | 5 |
+| [Ошибка](errors.md) | 6 |
 
 ## Свойства
 

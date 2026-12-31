@@ -121,6 +121,11 @@ describe('App: мероприятия', () => {
     await act('activities.editActivity', { ...one, text: edited });
     const listed = { personIds: [MARK], states: ['done'] };
     await act('activities.listActivities', listed);
+    const counted = { personIds: [VERA, MARK] };
+    const lines = JSON.stringify(
+      await act('activities.countActivities', counted),
+    );
+    for (const seen of [VERA, MARK, role.label]) expect(lines).toContain(seen);
     const end = { ...one, outcome: 'done', reason };
     await act('activities.closeActivity', end);
     const again = await send('activities.editActivity', { ...one, text: late });
@@ -130,6 +135,15 @@ describe('App: мероприятия', () => {
     const words = [text, edited, role.label, answer, reason];
     for (const hidden of [...words, VERA, MARK]) {
       expect(read).toContain(hidden);
+      expect(filesWith(hidden)).toEqual(['activities.db']);
+    }
+    // Марка отметило приложение: он говорит о себе сам, и после конца. Кто
+    // вызвал, журнал помнит у любой команды, а слов в нём по-прежнему нет.
+    const marked = new UserCaller<Identified>({ uuid: MARK });
+    expect(await act('activities.sayAbsent', one, marked)).toEqual({
+      changed: true,
+    });
+    for (const hidden of [...words, VERA]) {
       expect(filesWith(hidden)).toEqual(['activities.db']);
     }
     // Сами вызовы журнал помнит: искали там, где есть что искать.

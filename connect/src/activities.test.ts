@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'bun:test';
 import type { OutputOf } from 'dmg-core';
 import { expectErr, expectOk, TEST_NOW, testUuid } from 'dmg-core/testing';
-import type { GetActivityUcDef, ListActivitiesUcDef } from './activities';
+import type {
+  CountActivitiesUcDef,
+  GetActivityUcDef,
+  ListActivitiesUcDef,
+} from './activities';
 import {
   ACTIVITY,
   ANNA,
@@ -27,6 +31,7 @@ import { consumer } from './consumer.fixture';
 const { live, inMemory, sources } = useSchool('open-polis-activities-');
 type Activity = OutputOf<typeof GetActivityUcDef>;
 type Listed = OutputOf<typeof ListActivitiesUcDef>;
+type Counted = OutputOf<typeof CountActivitiesUcDef>;
 type Opened = Pick<Awaited<ReturnType<typeof live>>, 'school'>;
 
 const at = (minutes: number) => TEST_NOW + minutes * 60_000;
@@ -196,6 +201,99 @@ describe.each(sources)('%s: open-polis/activities', (_name, open) => {
       ...{ opened: false, openedAt: at(0), closed: got.closed },
     } as never);
   });
+
+  it('SC-2: две пары — один отметил обоих — второй сказал «меня не было» — срок вышел, «не состоялось»', async () => {
+    const stand = await open();
+    const { school, setNow } = stand;
+    const [met, missed] = [testUuid('met'), testUuid('missed')];
+    /** Кто-то нажал в приложении; `null` — само. */
+    const act = async (by: string | null, uc: string, input: object) => {
+      const res = by
+        ? await school.pass(M, uc, input, by)
+        : await school.alone(M, uc, input);
+      return expectOk(res) as never;
+    };
+    const [helper, novice] = [
+      { code: 'helper', label: 'помогает' },
+      { code: 'novice', label: 'учится' },
+    ];
+    const about = { kind: 'project', id: GOAL };
+    const people = [
+      { personId: MARK, as: helper },
+      { personId: VERA, as: novice },
+    ];
+    setNow(at(0));
+    for (const activityId of [met, missed]) {
+      const pair = { activityId, about, kind: 'pair', title: 'Пара', people };
+      await act(null, 'openActivity', { ...pair, dueAt: at(60) });
+    }
+
+    // Марк отметил встречу: «сделал» у обоих.
+    setNow(at(10));
+    const done = { activityId: met, state: 'done' };
+    for (const personId of [MARK, VERA]) {
+      await act(MARK, 'markActivity', { ...done, personId });
+    }
+    const personIds = [MARK, VERA];
+    const count = async () => {
+      const input = { personIds, kinds: ['pair'], openedAfter: at(-1) };
+      const res = await school.ask(M, 'countActivities', input);
+      const { items } = expectOk(res) as Counted;
+      return items.map(({ personId, as, invited, taken, done, uninvited }) => [
+        ...[personId, as.code, invited, taken, done, uninvited],
+      ]);
+    };
+    const mark = [MARK, 'helper', 2, 1, 1, 0];
+    // Порядок — по id человека.
+    const inOrder = (...lines: (string | number)[][]) =>
+      lines.sort(([a = ''], [b = '']) => (a < b ? -1 : 1));
+    expect(await count()).toEqual(inOrder(mark, [VERA, 'novice', 2, 1, 1, 0]));
+
+    // Вера говорит сама, из приложения; Марк себя отметил сам, и ему отказ.
+    setNow(at(20));
+    const one = { activityId: met };
+    expect(await act(VERA, 'sayAbsent', one)).toEqual({
+      changed: true,
+    } as never);
+    const again = await school.ask(M, 'sayAbsent', one, VERA);
+    expect(expectOk(again)).toEqual({ changed: false } as never);
+    expectErr(
+      (await school.pass(M, 'sayAbsent', one, MARK)) as never,
+      'ACTIVITY_NOT_MARKED',
+    );
+    expectErr(
+      (await school.alone(M, 'sayAbsent', one)) as never,
+      'ACCESS_DENIED',
+    );
+    // Марк отмечает её ещё раз: её слово остаётся.
+    expect(
+      await act(MARK, 'markActivity', { ...done, personId: VERA }),
+    ).toEqual({ changed: false, state: 'absent', since: at(20) } as never);
+    expect(await count()).toEqual(inOrder(mark, [VERA, 'novice', 1, 0, 0, 0]));
+    const absent = { personIds: [VERA], states: ['absent'] };
+    expect((await list(stand, absent)).items).toEqual([await read(stand, met)]);
+
+    // Срок вышел: приложение закрывает обе.
+    setNow(at(61));
+    for (const activityId of [met, missed]) {
+      const ended = { activityId, outcome: 'failed' };
+      expect(await act(null, 'closeActivity', ended)).toEqual({
+        closed: true,
+      } as never);
+    }
+    const got = await read(stand, met);
+    expect(got.closed).toEqual({ outcome: 'failed', at: at(61) });
+    expect(got.people).toMatchObject([
+      { personId: MARK, state: 'done', marks: [{ by: MARK }] },
+      {
+        ...{ personId: VERA, state: 'absent', since: at(20) },
+        marks: [
+          { state: 'done', at: at(10), by: MARK },
+          { state: 'absent', at: at(20), by: VERA },
+        ],
+      },
+    ]);
+  });
 });
 
 describe('open-polis/activities на живом сервисе', () => {
@@ -298,6 +396,7 @@ describe('open-polis/activities в памяти', () => {
     for (const [uc, input] of [
       ['listActivities', {}],
       ['editActivity', { activityId: ACTIVITY, title: 'Иначе' }],
+      ['countActivities', { personIds: [VERA] }],
     ] as const) {
       const res = await school.alone(M, uc, input);
       expectErr(res as never, 'SERVICE_UNAVAILABLE');
