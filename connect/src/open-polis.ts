@@ -97,7 +97,7 @@ export function questionnaires<U extends Identified>(
   return external(ExternalQuestionnairesModuleDef, source);
 }
 
-/** Модуль «Мероприятия» — так же: кого позвали к делу и кто откликнулся. */
+/** Модуль «Мероприятия» — так же: кого позвали и кто откликнулся. */
 export function activities<U extends Identified>(
   source: OpenPolisSource,
 ): ModuleFactory<U> {

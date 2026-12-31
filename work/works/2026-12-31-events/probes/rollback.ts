@@ -78,7 +78,7 @@ function bash(...args: string[]) {
   });
   return { code: run.exitCode, said: `${run.stdout}${run.stderr}` };
 }
-const backup = () => bash('scripts/backup.sh', 'pre-deploy');
+const backup = (why = 'pre-deploy') => bash('scripts/backup.sh', why);
 const readable = () =>
   bash(
     '-c',
@@ -222,6 +222,21 @@ try {
   const full = 'db-backups/1';
   check('снимок — второй', existsSync(join(root, full, 'data/activities.db')));
 
+  console.log('— снимок с числом, как в листе выкатки');
+  const manual = backup('manual');
+  const told = manual.said
+    .trim()
+    .endsWith(`Данные те же, что в снимке ${full}`);
+  check('данные те же — код 10, без числа', manual.code === 10 && told);
+  const verified = bash('scripts/backup.sh', '--verify', full);
+  check('число говорит --verify', verified.said.includes(inside));
+  const aside = 'db-backups.2026-12-31';
+  const saved = bash(
+    '-c',
+    `mkdir -p ${aside} && cp -a ${full} ${aside}/ && diff -r ${full} ${aside}/1`,
+  );
+  check('отложен целиком', saved.code === 0 && saved.said === '', saved.said);
+
   console.log('— возврат на прежнюю');
   put(OLD);
   const back = readable();
@@ -279,7 +294,7 @@ try {
   const named = bad.said.includes(`Мероприятие ${activityId}`);
   const line = bad.said.split('\n').find((said) => said.includes('Меропр'));
   check('выкатка называет его', bad.code !== 0 && named, line);
-  check('вернулась одна строка', restoreRow(full) === 1);
+  check('вернулась одна строка', restoreRow(`${aside}/1`) === 1);
   check('читается', readable().code === 0);
   check('мероприятие — как в снимке', same(await get(), before));
   check('и люди', same(await count(), counted));
