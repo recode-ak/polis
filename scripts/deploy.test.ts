@@ -2,27 +2,18 @@ import { Database } from 'bun:sqlite';
 import { expect, it } from 'bun:test';
 import { symlinkSync } from 'node:fs';
 import { join } from 'node:path';
+import { testUuid, useTempDir } from 'dmg-core/testing';
 import {
-  type Caller,
-  type Identified,
-  SystemCaller,
-  Trace,
-  UserCaller,
-} from 'dmg-core';
-import {
-  AwaitingBus,
-  expectOk,
-  MemoryLogger,
-  testUuid,
-  useTempDir,
-} from 'dmg-core/testing';
-import { person } from 'open-users/connect';
-import { App } from '../runners/assembly/src/app';
+  foundedSchool,
+  openedReview,
+  school,
+  serviceAt,
+  VERA,
+  vera,
+} from './service.fixture';
 
 const ROOT = join(import.meta.dir, '..');
 const [ROUND, ASKED] = [testUuid('round'), testUuid('asked')];
-const VERA = testUuid('vera');
-const SCHOOL = 'open-school';
 const dir = useTempDir('deploy-');
 
 /** Проверка чтения из `deploy.sh` — над своим каталогом данных. */
@@ -36,34 +27,10 @@ function readable(): { code: number | null; said: string } {
   return { code: run.exitCode, said: `${run.stdout}${run.stderr}` };
 }
 
-const vera = new UserCaller<Identified>({ uuid: VERA });
-const school = new SystemCaller<Identified>({
-  ...{ module: 'groups', kind: 'job', name: 'sync' },
-});
-
 /** Круг из одной Веры: ответила и закончила, весть ждёт шину. */
 async function answered(): Promise<void> {
-  const users = {
-    people: [person({ uuid: VERA, name: 'Вера', telegramId: 1 })],
-  };
-  const dataDir = join(dir().path, 'data');
-  const app = new App(
-    { mode: 'test', dataDir, users, feedUrl: 'http://127.0.0.1:1' },
-    { bus: new AwaitingBus(), logger: new MemoryLogger() },
-  );
-  const act = async (path: string, input: object, by: Caller<Identified>) => {
-    const [module = '', uc = ''] = path.split('.');
-    const channel = { name: SCHOOL };
-    const trace = Trace.fromRequest({ requestId: path, channel });
-    return expectOk(await app.dispatchByName(module, { uc, input }, by, trace));
-  };
-  const own = { name: 'Школа', leaderId: VERA, basis: 'так решили' };
-  const made = await act(
-    'polis.registerPolis',
-    { ...own, ownerApp: SCHOOL },
-    vera,
-  );
-  const { polisId } = made as { polisId: string };
+  const act = serviceAt(join(dir().path, 'data'));
+  const polisId = await foundedSchool(act);
   const question = { code: 'case', text: 'Как?', kind: 'words' };
   const week = { code: 'week', about: 'occasion', questions: [question] };
   const task = { kind: 'round.one', text: 'О неделе', refs: {} };
@@ -82,10 +49,15 @@ async function answered(): Promise<void> {
   await act('questionnaires.finishAnswer', { askedId: ASKED }, vera);
 }
 
-it('readable: базу с кругом и ждущей вестью открывает, как сервис; негодная запись — отказ', async () => {
+/** Код рядом с данными, как на сервере. */
+function linkCode(): void {
   for (const name of ['backend', 'node_modules', 'platform']) {
     symlinkSync(join(ROOT, name), join(dir().path, name));
   }
+}
+
+it('readable: базу с кругом и ждущей вестью открывает, как сервис; негодная запись — отказ', async () => {
+  linkCode();
   await answered();
   const db = new Database(join(dir().path, 'data/questionnaires.db'));
   const waiting = () =>
@@ -102,4 +74,16 @@ it('readable: базу с кругом и ждущей вестью открыв
   }
   expect(readable().code).toBe(0);
   db.close();
+}, 60_000);
+
+it('readable: мероприятие читает; негодная запись — отказ', async () => {
+  linkCode();
+  await openedReview(serviceAt(join(dir().path, 'data')));
+  expect(readable()).toEqual({ code: 0, said: '' });
+  const db = new Database(join(dir().path, 'data/activities.db'));
+  db.run("UPDATE activity SET state = json_remove(state, '$.uuid')");
+  db.close();
+  const { code, said } = readable();
+  expect(code).not.toBe(0);
+  expect(said).toContain('Мероприятие');
 }, 60_000);

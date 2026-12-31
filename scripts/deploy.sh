@@ -58,6 +58,7 @@ dependencies() {
 # базах /health не скажет. Базы — по записи: за год их в память не взять.
 readable() {
   "$BUN" -e '
+import { activitiesStore, ActivitySqliteRepo } from "./backend/activities/src/index.ts";
 import { EventFile } from "./backend/app/src/index.ts";
 import { SessionSqliteRepo } from "./backend/artifacts/src/index.ts";
 import { checkRecords } from "./backend/history/src/index.ts";
@@ -85,7 +86,9 @@ await new WeekSummarySqliteRepo("data/reports.db").checkRecords();
 await new TrapSqliteRepo("data/traps.db").checkRecords();
 const questionnaires = questionnairesStore({ path: "data/questionnaires.db", clock: Date.now });
 await new RoundSqliteRepo(questionnaires).checkRecords();
-await new AnswerSqliteRepo(questionnaires).checkRecords();'
+await new AnswerSqliteRepo(questionnaires).checkRecords();
+const activities = activitiesStore({ path: "data/activities.db", clock: Date.now });
+await new ActivitySqliteRepo(activities).checkRecords();'
 }
 
 service_pid() {
@@ -155,7 +158,7 @@ install() {
   local previous="$1" pid
   # Отдельным процессом: внутри `||` bash не остановился бы на первой ошибке.
   bash scripts/deploy.sh --dependencies || give_back "$previous" "зависимости не встали"
-  readable || give_back "$previous" "эта версия не читает данные: она старее их или файл испорчен (docs/guides/restore.md, «Данных не стало»; назван объект events.json — там же, «Испорчен events.json»; номер сессии или записи работы — sessions.md, «Разбор»; номер отчёта, ловушки, круга или ответа — restore.md, «Не читается отчёт или ловушка»)"
+  readable || give_back "$previous" "эта версия не читает данные: она старее их или файл испорчен (docs/guides/restore.md, «Данных не стало»; назван объект events.json — там же, «Испорчен events.json»; номер сессии или записи работы — sessions.md, «Разбор»; номер отчёта, ловушки, круга, ответа или мероприятия — restore.md, «Не читается отчёт или ловушка»)"
   mkdir -p data
   pm2 startOrRestart pm2.config.cjs --update-env >/dev/null || give_back "$previous" "pm2 не запустил сервис"
   answers || broken "$previous" "сервис не поднялся или порт $PORT держит не он (ss -ltnp)"
