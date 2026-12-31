@@ -20,7 +20,7 @@ import {
 
 const [COUNT, PEOPLE] = [1000, 30];
 /** Указатели схемы: меряем с ними и без них. */
-const INDEXES = ['person_state', 'activity_opened'];
+const INDEXES = ['person_line', 'activity_opened'];
 const pool = (name: string, count: number) =>
   Array.from({ length: count }, (_, at) => testUuid(`${name}-${at}`));
 const pick = <T>(from: readonly T[], at: number) => from[at % from.length] as T;
@@ -80,7 +80,9 @@ try {
   const put = db.query(
     `INSERT INTO activity (${columns}) VALUES (${columns.map(() => '?')})`,
   );
-  const putPerson = db.query('INSERT INTO person VALUES (?, ?, ?, ?, ?, ?, ?)');
+  const putPerson = db.query(
+    'INSERT INTO person VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+  );
   const save = db.transaction((states: readonly State[]) => {
     for (const state of states) {
       const { uuid, about, polisId, kind, openedAt, openedBy, closed } = state;
@@ -95,7 +97,7 @@ try {
         const first = (said: string) =>
           each.marks.find((mark) => mark.state === said)?.at ?? null;
         putPerson.run(
-          ...[uuid, each.personId, 'peer', lastOf(each)],
+          ...[uuid, each.personId, 'peer', 'прошёл шаг', lastOf(each)],
           ...[openedAt, first('taken'), first('done')],
         );
       }

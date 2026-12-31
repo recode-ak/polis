@@ -13,7 +13,8 @@ import type {
  * `person` — кого звали и кто пришёл сам: роль, где он сейчас и когда
  * позвали, впервые взял и впервые сделал; `NULL` — такого не было. Отборы и
  * счёт идут по этим строкам, а отметки целиком лежат в `state`. Указатели — по
- * замеру: «где человека ждут» и порядок страниц.
+ * замеру: порядок страниц и всё о человеке — где его ждут и счёт, который из
+ * самой таблицы не читает ничего.
  */
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS activity (
@@ -42,7 +43,7 @@ CREATE TABLE IF NOT EXISTS person (
   PRIMARY KEY (activity, person)
 );
 CREATE INDEX IF NOT EXISTS activity_opened ON activity (opened);
-CREATE INDEX IF NOT EXISTS person_state ON person (person, state);
+CREATE INDEX IF NOT EXISTS person_line ON person (person, state, activity, role, label, invited, taken, done);
 `;
 
 type Param = string | number;

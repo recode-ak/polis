@@ -1,5 +1,5 @@
 /**
- * Проба ревью фазы 1, дополнена в фазе 2 (имена с «Ф2»): поломки, которых `dmg-core mutate` не порождает, —
+ * Проба ревью фазы 1, дополнена в фазах 2 и 3 (имена с «Ф2» и «Ф3»): поломки, которых `dmg-core mutate` не порождает, —
  * снятый предел длины, нестрогий вход, другой порядок отказов. Каждая должна
  * уронить тест или хотя бы `docs:gen:check`. Работает в своей временной копии, рабочее дерево не трогает.
  *
@@ -24,6 +24,7 @@ const [E, L, R] = [
   `${D}uc/list-activities.uc.ts`,
   `${B}infra/activity.sqlite-repo.ts`,
 ];
+const [N, Q] = [`${D}uc/count-activities.uc.ts`, `${D}uc/say-absent.uc.ts`];
 const TESTS = [
   'platform/domain/src/activities',
   'backend/activities',
@@ -498,28 +499,156 @@ const MUTANTS: [string, string, string, string][] = [
     `at > 0 && bytes > PAGE_BYTES`,
     `at > 0 && bytes < 0`,
   ],
+  [
+    'Ф3: personIds без предела',
+    N,
+    'namedUpTo(ActivityFields.personId)',
+    'v.array(ActivityFields.personId)',
+  ],
+  [
+    'Ф3: polisIds без предела',
+    N,
+    "idsOf('полиса')",
+    "v.optional(v.array(F.string('Полис')))",
+  ],
+  [
+    'Ф3: kinds без предела',
+    N,
+    "namedUpTo(F.string('Вид'))",
+    "v.array(F.string('Вид'))",
+  ],
+  ['Ф3: счёт: нестрогий вход', N, 'input: actionInput({', 'input: v.object({'],
+  [
+    'Ф3: меня не было: нестрогий вход',
+    Q,
+    'input: actionInput({ activityId: ActivityFields.activityId })',
+    'input: v.object({ activityId: ActivityFields.activityId })',
+  ],
+  ['Ф3: absent в счёте', R, `"p.state <> 'absent'",`, ''],
+  ['Ф3: отменённые в счёте', R, `"a.outcome IS NOT 'cancelled'",`, ''],
+  [
+    'Ф3: открытые не в счёте',
+    R,
+    "a.outcome IS NOT 'cancelled'",
+    "a.outcome <> 'cancelled'",
+  ],
+  [
+    'Ф3: незваный, что только взял, даёт строку',
+    R,
+    "'(p.invited IS NOT NULL OR p.done IS NOT NULL)',",
+    '',
+  ],
+  [
+    'Ф3: сделал без «взял» — не взял',
+    R,
+    'coalesce(p.taken, p.done) IS NOT NULL',
+    'p.taken IS NOT NULL',
+  ],
+  [
+    'Ф3: done незваного — в done',
+    R,
+    'FILTER (WHERE p.invited IS NOT NULL AND p.done IS NOT NULL)',
+    'FILTER (WHERE p.done IS NOT NULL)',
+  ],
+  [
+    'Ф3: взятое незваным — в taken',
+    R,
+    'FILTER (WHERE p.invited IS NOT NULL AND coalesce',
+    'FILTER (WHERE coalesce',
+  ],
+  ['Ф3: подпись — из первого', R, 'max(a.rowid)', 'min(a.rowid)'],
+  [
+    'Ф3: вид не делит',
+    R,
+    'GROUP BY p.person, kind, p.role',
+    'GROUP BY p.person, p.role',
+  ],
+  [
+    'Ф3: роль не делит',
+    R,
+    'GROUP BY p.person, kind, p.role',
+    'GROUP BY p.person, kind',
+  ],
+  [
+    'Ф3: порядок строк',
+    R,
+    'ORDER BY p.person, kind, p.role',
+    'ORDER BY p.person DESC, kind, p.role',
+  ],
+  ['Ф3: openedAfter: > → >=', R, "'opened > ?'", "'opened >= ?'"],
+  [
+    'Ф3: условия через ИЛИ',
+    R,
+    "parts.join(' AND ')}` : ''",
+    "parts.join(' OR ')}` : ''",
+  ],
+  [
+    'Ф3: absent снимает любой',
+    A,
+    "!== 'absent' || by === personId",
+    "!== 'absent' || true",
+  ],
+  [
+    'Ф3: absent не снимает никто',
+    A,
+    "!== 'absent' || by === personId",
+    "!== 'absent' || false",
+  ],
+  [
+    'Ф3: повтор пишет ещё раз',
+    A,
+    "if (marks.at(-1)?.state === 'absent') return ok(false);",
+    '',
+  ],
+  [
+    'Ф3: о своём «сделал» тоже',
+    A,
+    'if (!done || done.by === by)',
+    'if (!done)',
+  ],
+  [
+    'Ф3: первое «сделал», а не последнее',
+    A,
+    "marks.findLast((each) => each.state === 'done')",
+    "marks.find((each) => each.state === 'done')",
+  ],
+  [
+    'Ф3: из чужого приложения можно',
+    `${B}activity/uc/say-absent.uc.ts`,
+    'return activityAccess(this.resolve.activityRepo, activityId, trace);',
+    "return activityAccess(this.resolve.activityRepo, activityId, { ...trace, channel: { name: 'open-school' } } as Trace);",
+  ],
+  [
+    'Ф3: не записывает',
+    `${B}activity/uc/say-absent.uc.ts`,
+    'if (changed) uow',
+    'if (!changed) uow',
+  ],
 ];
 
 const only = process.argv[2] ?? '';
 const copy = mkdtempSync(join(tmpdir(), 'polis-mutants-'));
 /** Упавшие тесты; пусто — всё зелёное. */
-function failed(): string[] {
-  const { exitCode, stdout, stderr } = Bun.spawnSync(
-    ['bun', 'test', ...TESTS],
-    {
-      ...{ cwd: copy, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' },
-    },
-  );
-  if (exitCode === 0) return [];
-  const names = `${stderr}${stdout}`.match(/^\(fail\) .*(?= \[)/gm);
-  return names ?? ['не запустилось'];
+async function failed(): Promise<string[]> {
+  const runs = TESTS.map(async (path) => {
+    // Предел — на зациклившуюся поломку: сама она не кончится.
+    const run = Bun.spawn(['bun', 'test', '--timeout', '20000', path], {
+      ...{ cwd: copy, stdin: 'ignore', stdout: 'ignore', stderr: 'pipe' },
+      ...{ timeout: 60_000, killSignal: 'SIGKILL' },
+    });
+    const text = await new Response(run.stderr).text();
+    if ((await run.exited) === 0) return [];
+    if (run.signalCode) return [`${path}: не уложился в минуту`];
+    return text.match(/^\(fail\) .*(?= \[)/gm) ?? ['не запустилось'];
+  });
+  return (await Promise.all(runs)).flat();
 }
 try {
   cpSync(ROOT, copy, {
     ...{ recursive: true, verbatimSymlinks: true },
     filter: (from) => relative(ROOT, from).split('/')[0] !== '.git',
   });
-  const before = failed();
+  const before = await failed();
   if (before.length > 0) throw new Error(`красно до поломок: ${before}`);
   /** Снимок `docs/state` в гейте: видит описание операций. */
   const isInDocs = () =>
@@ -539,7 +668,7 @@ try {
       path,
       source.replace(from, () => to),
     );
-    const tests = failed();
+    const tests = await failed();
     if (tests.length === 0 && isInDocs()) tests.push('только docs:gen:check');
     writeFileSync(path, source);
     if (tests.length === 0) survived += 1;
