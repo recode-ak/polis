@@ -19,7 +19,7 @@
   },
   "peerDependencies": {
     "dmg-core": ">=0.35.3",
-    "dmg-ui": ">=0.64.0",
+    "dmg-ui": ">=0.66.0",
     "valibot": "^1.5.0"
   },
   "peerDependenciesMeta": {

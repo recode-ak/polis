@@ -75,7 +75,7 @@ describe('вход open-polis/tasks-ui', () => {
 
   // Диапазон — один раз, в корне: приложению его говорит он.
   it.each([
-    ['package.json', '>=0.64.0'],
+    ['package.json', '>=0.66.0'],
     ['platform/tasks-ui/package.json', '*'],
   ])(
     'dmg-ui в %s — необязательный peer %s, а не зависимость',
