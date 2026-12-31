@@ -39,9 +39,9 @@
 
 | Команда | Вход | Ответ | Свои отказы |
 |---|---|---|---|
-| `openActivity` | [ниже](#завести) | `opened`, `openedAt`, `closed?` — чем кончилось, если такое уже было и кончилось | `PROJECT_NOT_FOUND`, `TASK_NOT_FOUND`, `POLIS_CLOSED`, `ACTIVITY_ID_TAKEN` |
+| `openActivity` | [ниже](#завести) | `opened`, `openedAt`, `closed?` — чем кончилось, если такое уже было и кончилось | `PROJECT_NOT_FOUND`, `TASK_NOT_FOUND`, `POLIS_NOT_FOUND`, `POLIS_CLOSED`, `ACTIVITY_ID_TAKEN` |
 | `inviteToActivity` | `activityId`, `people: [{ personId, as }]`, до 100 | `invited: [personId]` — кого в списке не было; прочих не меняет | `ACTIVITY_NOT_FOUND`, `ACTIVITY_CLOSED`, `ACTIVITY_TOO_MANY` |
-| `markActivity` | [ниже](#отметить) | `changed`, `state`, `since`, `answer?` — что стало | `ACTIVITY_NOT_FOUND`, `ACTIVITY_CLOSED`, `ACTIVITY_ROLE_NEEDED`, `ACTIVITY_TOO_MANY` |
+| `markActivity` | [ниже](#отметить) | `changed`, `state?`, `since?`, `answer?` — что стало; `state` и `since` нет, только когда человека нет в списке | `ACTIVITY_NOT_FOUND`, `ACTIVITY_CLOSED`, `ACTIVITY_ROLE_NEEDED`, `ACTIVITY_TOO_MANY` |
 | `editActivity` | `activityId` и что меняем: `title`, `text`, `dueAt`; `null` — снять, кроме `title` | `changed` | `ACTIVITY_NOT_FOUND`, `ACTIVITY_CLOSED` |
 | `closeActivity` | `activityId`, `outcome: 'done' \| 'failed' \| 'cancelled'`, `reason?` | `closed` — `false`, если уже кончено; верен первый исход | `ACTIVITY_NOT_FOUND` |
 | `sayAbsent` | `activityId`; о себе, и после конца | `changed` | `ACTIVITY_NOT_FOUND`, `ACTIVITY_NOT_MARKED` — отметки «сделал» нет или он поставил её сам |
@@ -68,7 +68,7 @@ openActivity({
 ```
 
 - Завёл тот, от чьего имени запрос; без человека — само приложение. Автора кода в `people` не называют.
-- **Полис называть не надо:** он берётся из дела — у проекта со своим полисом его полис, у прочих тот, где дело стоит. Закрытое дело годится, закрытый полис — нет.
+- **Полис называть не надо:** он берётся из дела — у проекта со своим полисом его полис, у прочих тот, где дело стоит. Закрытое дело годится, закрытый полис — нет: у проекта со своим полисом они закрываются вместе, и нового там не завести.
 - Дело потом не меняют. Переехало оно — `polisId` остаётся тем, что был при заведении.
 - Повтор узнаётся по id, приложению, делу и виду. Верна первая запись: остальное, и новые люди, не читается — дозывают `inviteToActivity`.
 - Закрыли по ошибке — новое мероприятие с новым id: о том, что прежнее кончилось, скажет `closed` в ответе. Открыть закрытое нельзя.
