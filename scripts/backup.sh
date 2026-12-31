@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Снимок компаний, проектов, задач, их событий, сессий, записей работы,
-# отчётов, анкет и ловушек — контракт бэкапа (backup.contract), SDK — server-ops.
+# отчётов, анкет, мероприятий и ловушек — контракт бэкапа (backup.contract), SDK — server-ops.
 #
 # Файлы JSON заменяются целиком (rename), а базы пишут на месте, поэтому базу
 # копирует сам SQLite (VACUUM INTO): копия при работающих сервисе и команде —
@@ -29,6 +29,7 @@ TRAPS="data/traps.db"
 QUESTIONNAIRES="data/questionnaires.db"
 ROUNDS="$QUESTIONNAIRES#round"
 ANSWERS="$QUESTIONNAIRES#answer"
+ACTIVITIES="data/activities.db"
 EVENTS="data/events.json"
 LOST="docs/guides/restore.md, «Данных не стало»"
 
@@ -51,18 +52,18 @@ def rows(path):
         return found
     db = sqlite3.connect(pathlib.Path(path).absolute().as_uri() + "?mode=ro", uri=True)
     assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
-    table = table or {"artifacts.db": "session", "labor.db": "work", "reports.db": "report", "traps.db": "trap"}[os.path.basename(path)]
+    table = table or {"artifacts.db": "session", "labor.db": "work", "reports.db": "report", "traps.db": "trap", "activities.db": "activity"}[os.path.basename(path)]
     if not db.execute("SELECT 1 FROM sqlite_master WHERE name = ?", (table,)).fetchone():
         return []
     return [{"uuid": uuid} for (uuid,) in db.execute(f"SELECT uuid FROM \"{table}\"")]
 '
 
 # «<компаний> <проектов> <сессий> <записей работы> <событий> <задач>
-# <отчётов> <ловушек> <кругов> <ответов>» в каталоге; файла в снимке ещё не
-# было — 0.
+# <отчётов> <ловушек> <кругов> <ответов> <мероприятий>» в каталоге; файла в
+# снимке ещё не было — 0.
 counts() {
   python3 -c "$ROWS"'print(*(len(rows(os.path.join(sys.argv[1], name))) for name in sys.argv[2:]))' \
-    "$1" "$POLIS" "$PROJECTS" "$SESSIONS" "$WORKS" "$EVENTS" "$TASKS" "$REPORTS" "$TRAPS" "$ROUNDS" "$ANSWERS" 2>/dev/null
+    "$1" "$POLIS" "$PROJECTS" "$SESSIONS" "$WORKS" "$EVENTS" "$TASKS" "$REPORTS" "$TRAPS" "$ROUNDS" "$ANSWERS" "$ACTIVITIES" 2>/dev/null
 }
 
 # Сколько записей первого каталога нет во втором, в том же порядке.
@@ -71,7 +72,7 @@ lost() {
 def ids(root, name):
     return {row["uuid"] for row in rows(os.path.join(root, name))}
 print(*(len(ids(sys.argv[1], name) - ids(sys.argv[2], name)) for name in sys.argv[3:]))' \
-    "$1" "$2" "$POLIS" "$PROJECTS" "$SESSIONS" "$WORKS" "$EVENTS" "$TASKS" "$REPORTS" "$TRAPS" "$ROUNDS" "$ANSWERS"
+    "$1" "$2" "$POLIS" "$PROJECTS" "$SESSIONS" "$WORKS" "$EVENTS" "$TASKS" "$REPORTS" "$TRAPS" "$ROUNDS" "$ANSWERS" "$ACTIVITIES"
 }
 
 # Копию базы делает SQLite и при этом ждёт соседнюю запись. `mode=rw` базу не
@@ -98,7 +99,7 @@ latest() {
 }
 
 verify() {
-  local snap="${1%/}" now companies projects sessions works events tasks reports traps rounds answers
+  local snap="${1%/}" now companies projects sessions works events tasks reports traps rounds answers activities
   # На битом манифесте SDK отвечает «цел».
   python3 -c 'import json, sys
 files = json.load(open(sys.argv[1] + "/manifest.json"))["files"]
@@ -106,8 +107,8 @@ assert any(f["path"] == sys.argv[2] for f in files)' "$snap" "$POLIS" 2>/dev/nul
     fail "манифест не читается или без компаний: $snap"
   bc_verify_snapshot "$snap" || fail "снимок повреждён: $snap"
   now="$(counts "$snap")" || fail "данные в снимке не читаются: $snap"
-  read -r companies projects sessions works events tasks reports traps rounds answers <<<"$now"
-  echo "Снимок цел: компаний — $companies, проектов — $projects, задач — $tasks, событий — $events, сессий — $sessions, записей работы — $works, отчётов — $reports, ловушек — $traps, кругов — $rounds, ответов — $answers"
+  read -r companies projects sessions works events tasks reports traps rounds answers activities <<<"$now"
+  echo "Снимок цел: компаний — $companies, проектов — $projects, задач — $tasks, событий — $events, сессий — $sessions, записей работы — $works, отчётов — $reports, ловушек — $traps, кругов — $rounds, ответов — $answers, мероприятий — $activities"
 }
 
 case "${1:-}" in
@@ -129,8 +130,9 @@ trap 'rm -rf "${SNAP:?}"' EXIT
 # перемены, кусок сессии подтверждают после записи работы, работу и
 # отчёт пишут после проекта, задачу и проект заводят после компании. Круг
 # помечает задачу открытой, когда она уже есть, — поэтому и он раньше задач.
+# Мероприятие заводят у проекта или задачи — и оно раньше их.
 if [ -e "$EVENTS" ]; then cp -p "$EVENTS" "$SNAP/data/"; fi
-for db in "$SESSIONS" "$WORKS" "$REPORTS" "$TRAPS" "$QUESTIONNAIRES"; do
+for db in "$SESSIONS" "$WORKS" "$REPORTS" "$TRAPS" "$QUESTIONNAIRES" "$ACTIVITIES"; do
   if [ -e "$db" ]; then copy_db "$db" "$SNAP/$db" || fail "база не скопирована — $LOST"; fi
 done
 for file in "$TASKS" "$PROJECTS" "$POLIS"; do
@@ -139,18 +141,18 @@ done
 
 # Записи не удаляют: нет прежней — потеря, даже если вместо неё завели новую.
 # Снимок с потерей вытеснил бы целые. Пропавшая база — потеря и пустая.
-for db in "$SESSIONS" "$WORKS" "$REPORTS" "$TRAPS" "$QUESTIONNAIRES"; do
+for db in "$SESSIONS" "$WORKS" "$REPORTS" "$TRAPS" "$QUESTIONNAIRES" "$ACTIVITIES"; do
   if [ -n "$LAST" ] && [ -e "$LAST/$db" ] && [ ! -e "$SNAP/$db" ]; then
     fail "пропал $db, а в снимке $LAST он есть. $LOST"
   fi
 done
 NOW="$(counts "$SNAP")" || fail "файл данных не читается — $LOST"
-NONE="0 0 0 0 0 0 0 0 0 0"
+NONE="0 0 0 0 0 0 0 0 0 0 0"
 GONE="$NONE"
 if [ -n "$LAST" ]; then GONE="$(lost "$LAST" "$SNAP")" || fail "записи без uuid — $LOST"; fi
 if [ "$GONE" != "$NONE" ]; then
-  read -r companies projects sessions works events tasks reports traps rounds answers <<<"$GONE"
-  fail "пропали записи снимка $LAST: компаний — $companies, проектов — $projects, задач — $tasks, событий — $events, сессий — $sessions, записей работы — $works, отчётов — $reports, ловушек — $traps, кругов — $rounds, ответов — $answers. $LOST"
+  read -r companies projects sessions works events tasks reports traps rounds answers activities <<<"$GONE"
+  fail "пропали записи снимка $LAST: компаний — $companies, проектов — $projects, задач — $tasks, событий — $events, сессий — $sessions, записей работы — $works, отчётов — $reports, ловушек — $traps, кругов — $rounds, ответов — $answers, мероприятий — $activities. $LOST"
 fi
 
 if [ "$NOW" = "$NONE" ]; then
