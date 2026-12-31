@@ -10,87 +10,31 @@ import { Database } from 'bun:sqlite';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ActivityAr } from '@polis/domain/activities';
-import { expectOk, testUuid } from 'dmg-core/testing';
 import {
   type CountInput,
   countedByHand,
 } from '../../../../backend/activities/src/activities.fixture';
+import {
+  CROWD_T0,
+  crowded,
+  MINUTE,
+  persons,
+  polises,
+} from '../../../../backend/activities/src/crowd.fixture';
 import {
   ActivitySqliteRepo,
   activitiesStore,
 } from '../../../../backend/activities/src/index';
 import { school, serviceAt } from '../../../../scripts/service.fixture';
 
-const [COUNT, PEOPLE] = [1000, 30];
-const pool = (name: string, count: number) =>
-  Array.from({ length: count }, (_, at) => testUuid(`${name}-${at}`));
-const [persons, polises] = [pool('person', 300), pool('polis', 10)];
-const [ANYONE] = pool('author', 1);
-const KINDS = ['review', 'pair', 'talk'];
-const ROLES = [
-  { code: 'peer', label: 'прошёл шаг' },
-  { code: 'mentor', label: 'ментор' },
-  { code: 'peer', label: 'дошёл до шага' },
-];
-const T0 = Date.UTC(2026, 11, 1);
-const MINUTE = 60_000;
-let seed = 20_270_111;
-/** Те же числа в каждом прогоне. */
-const roll = (sides: number) => {
-  seed = (seed * 48_271) % 2_147_483_647;
-  return seed % sides;
-};
-const pick = <T>(all: readonly T[]) => all[roll(all.length)] as T;
-
-function made(at: number): ActivityAr {
-  const openedAt = T0 + at * MINUTE;
-  const from = roll(persons.length);
-  const crowd = Array.from(
-    { length: PEOPLE },
-    (_, no) => persons[(from + no * 7) % persons.length] as string,
-  );
-  const activity = expectOk(
-    ActivityAr.create(
-      {
-        ...{ uuid: testUuid(`a-${at}`), app: 'open-school', title: 'Код' },
-        ...{ about: { kind: 'project', id: testUuid('goal') } },
-        ...{ polisId: pick(polises), kind: pick(KINDS) },
-        // Последние пятеро придут сами.
-        people: crowd.slice(0, -5).map((personId) => ({
-          ...{ personId, as: pick(ROLES) },
-        })),
-      } as never,
-      { at: openedAt, by: ANYONE },
-    ),
-  );
-  for (const personId of crowd) {
-    for (let step = roll(5); step > 0; step -= 1) {
-      const now = { at: openedAt + (10 - step) * MINUTE };
-      const by = roll(2) ? personId : pick([ANYONE, undefined]);
-      if (roll(5) === 0) {
-        activity.sayAbsent({ ...now, by: personId });
-        continue;
-      }
-      const state = pick(['taken', 'done', 'again', 'declined'] as const);
-      expectOk(
-        activity.mark({ personId, state, as: pick(ROLES) }, { ...now, by }),
-      );
-    }
-  }
-  const outcome = pick(['done', 'failed', 'cancelled', undefined] as const);
-  if (outcome) {
-    expectOk(activity.close({ outcome }, { at: openedAt + 60 * MINUTE }));
-  }
-  return activity;
-}
+const COUNT = 1000;
 
 const dir = mkdtempSync(join(tmpdir(), 'polis-count-'));
 try {
   const path = join(dir, 'activities.db');
-  const store = activitiesStore({ path, clock: () => T0 });
+  const store = activitiesStore({ path, clock: () => CROWD_T0 });
   const repo = new ActivitySqliteRepo(store);
-  const all = Array.from({ length: COUNT }, (_, at) => made(at));
+  const all = Array.from({ length: COUNT }, (_, at) => crowded(at));
   for (let at = 0; at < COUNT; at += 100) {
     const part = all.slice(at, at + 100);
     await store.commit(
@@ -107,13 +51,16 @@ try {
     ['вид', { personIds: hundred, kinds: ['pair'] }],
     ['открытые', { personIds: hundred, open: true }],
     ['законченные', { personIds: hundred, open: false }],
-    ['заведены позже', { personIds: hundred, openedAfter: T0 + 900 * MINUTE }],
+    [
+      'заведены позже',
+      { personIds: hundred, openedAfter: CROWD_T0 + 900 * MINUTE },
+    ],
     [
       'все условия',
       {
         ...{ personIds: hundred, polisIds: polises.slice(0, 5) },
         ...{ kinds: ['pair', 'talk'], open: false },
-        openedAfter: T0 + 300 * MINUTE,
+        openedAfter: CROWD_T0 + 300 * MINUTE,
       },
     ],
   ];
