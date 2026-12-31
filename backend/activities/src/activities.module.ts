@@ -1,0 +1,42 @@
+import { ActivitiesModuleDef } from '@polis/domain/activities';
+import type { Identified } from 'dmg-core';
+import { type ModuleDeps, ModuleFromDef, type ModuleMap } from 'dmg-core/app';
+import type { ActivityRepo } from './activity/activity.repo';
+import { CloseActivityUc } from './activity/uc/close-activity.uc';
+import { GetActivityUc } from './activity/uc/get-activity.uc';
+import { InviteToActivityUc } from './activity/uc/invite-to-activity.uc';
+import { MarkActivityUc } from './activity/uc/mark-activity.uc';
+import { OpenActivityUc } from './activity/uc/open-activity.uc';
+// gen:defs:imports
+
+/** Резолвер модуля: зависимости фреймворка (`ModuleDeps`) + репозитории. */
+export type ActivitiesDeps = ModuleDeps & {
+  readonly activityRepo: ActivityRepo;
+  // gen:deps
+};
+
+/** Карта «Def → класс» модуля activities (API-05). */
+export const activitiesMap = {
+  useCases: {
+    openActivity: OpenActivityUc,
+    inviteToActivity: InviteToActivityUc,
+    markActivity: MarkActivityUc,
+    closeActivity: CloseActivityUc,
+    getActivity: GetActivityUc,
+    // gen:defs:useCases
+  },
+  reactions: {
+    // gen:defs:reactions
+  },
+  jobs: {
+    // gen:defs:jobs
+  },
+} satisfies ModuleMap<typeof ActivitiesModuleDef, ActivitiesDeps, Identified>;
+
+export function createActivitiesModule(deps: ActivitiesDeps) {
+  return new ModuleFromDef<
+    typeof ActivitiesModuleDef,
+    ActivitiesDeps,
+    Identified
+  >(ActivitiesModuleDef, activitiesMap, deps);
+}
