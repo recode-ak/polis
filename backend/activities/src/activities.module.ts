@@ -3,6 +3,7 @@ import type { Identified } from 'dmg-core';
 import { type ModuleDeps, ModuleFromDef, type ModuleMap } from 'dmg-core/app';
 import type { ActivityRepo } from './activity/activity.repo';
 import { CloseActivityUc } from './activity/uc/close-activity.uc';
+import { EditActivityUc } from './activity/uc/edit-activity.uc';
 import { GetActivityUc } from './activity/uc/get-activity.uc';
 import { InviteToActivityUc } from './activity/uc/invite-to-activity.uc';
 import { MarkActivityUc } from './activity/uc/mark-activity.uc';
@@ -19,6 +20,7 @@ export type ActivitiesDeps = ModuleDeps & {
 export const activitiesMap = {
   useCases: {
     openActivity: OpenActivityUc,
+    editActivity: EditActivityUc,
     inviteToActivity: InviteToActivityUc,
     markActivity: MarkActivityUc,
     closeActivity: CloseActivityUc,

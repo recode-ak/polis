@@ -19,7 +19,7 @@ export const ActivityErrors = ErrorDef.define('ACTIVITY', {
     kind: 'conflict',
     label: 'Мероприятие кончилось',
     description:
-      'Людей и отметок больше не принимают; чем кончилось — outcome, когда — at. Ничего не записано. Кончили по ошибке — заведи новое с новым id.',
+      'Людей, отметок и правок больше не принимают; чем кончилось — outcome, когда — at. Ничего не записано. Кончили по ошибке — заведи новое с новым id.',
     payload: v.object({
       outcome: ActivityFields.outcome,
       at: F.timestamp('конца'),

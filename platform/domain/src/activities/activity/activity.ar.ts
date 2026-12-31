@@ -11,6 +11,7 @@ import { ActivityErrors } from './activity.errors';
 import {
   ActivityState,
   type Closed,
+  type EditActivityInput,
   type MarkActivityInput,
   PEOPLE_MAX,
   type Person,
@@ -48,6 +49,10 @@ type Invited = Pick<Person, 'personId' | 'as'>;
 type Signed = { readonly at: Timestamp; readonly by?: string | undefined };
 export type Marking = Omit<
   v.InferOutput<typeof MarkActivityInput>,
+  'activityId'
+>;
+export type Editing = Omit<
+  v.InferOutput<typeof EditActivityInput>,
   'activityId'
 >;
 /** Что стало; человека в списке нет — сказать о нём нечего. */
@@ -121,11 +126,11 @@ export class ActivityAr extends Aggregate<typeof ActivityArDef> {
   details() {
     const { uuid, app, about, polisId, kind, title } = this.state;
     const { text, link, dueAt, refs } = this.state;
-    const { openedAt, openedBy, closed } = this.state;
+    const { openedAt, openedBy, previous, closed } = this.state;
     return {
       ...{ activityId: uuid, app, about, polisId, kind, title },
       ...{ text, link, dueAt, refs, openedAt, openedBy },
-      ...{ people: [...this.people], closed },
+      ...{ people: [...this.people], previous, closed },
     };
   }
 
@@ -146,6 +151,35 @@ export class ActivityAr extends Aggregate<typeof ActivityArDef> {
       mine.about.id === about.id &&
       mine.kind === kind
     );
+  }
+
+  /** `false` — всё уже так; иначе прежнее уходит в `previous`. */
+  edit(
+    said: Editing,
+    now: Signed,
+  ): Result<boolean, ErrorOf<typeof ActivityErrors.CLOSED>> {
+    const open = this.ensureOpen();
+    if (!open.ok) return open;
+    const was = editedOf(this.state);
+    const next = editedOf({
+      title: said.title ?? was.title,
+      text: said.text === undefined ? was.text : said.text,
+      dueAt: said.dueAt === undefined ? was.dueAt : said.dueAt,
+    });
+    const isSame =
+      next.title === was.title &&
+      next.text === was.text &&
+      next.dueAt === was.dueAt;
+    if (isSame) return ok(false);
+    return this.change(now.at, (draft) => {
+      const { at: until, by } = now;
+      const before = { ...was, until, ...(by && { by }) };
+      draft.previous = [...(draft.previous ?? []), before];
+      delete draft.text;
+      delete draft.dueAt;
+      Object.assign(draft, next);
+      return ok(true);
+    });
   }
 
   /** Зовёт тех, кого в списке нет, и возвращает их; прочих не трогает. */
@@ -239,6 +273,21 @@ export class ActivityAr extends Aggregate<typeof ActivityArDef> {
     return this.state.people.length + count <= PEOPLE_MAX;
   }
 }
+
+/** То, что правят; снятого поля в записи нет вовсе. */
+const editedOf = ({
+  title,
+  text,
+  dueAt,
+}: {
+  readonly title: string;
+  readonly text?: string | null | undefined;
+  readonly dueAt?: Timestamp | null | undefined;
+}): Pick<ActivityState, 'title' | 'text' | 'dueAt'> => ({
+  title,
+  ...(typeof text === 'string' && { text }),
+  ...(typeof dueAt === 'number' && { dueAt }),
+});
 
 const invitedNow = ({ personId, as }: Invited, now: Signed): Person => ({
   ...{ personId, as, invited: signed(now), marks: [] },

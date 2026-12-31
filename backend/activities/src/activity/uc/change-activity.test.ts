@@ -15,6 +15,7 @@ import {
   GUEST,
   MARK,
   type MarkInput,
+  openInput,
   PEER,
   SCHOOL,
   T0,
@@ -45,6 +46,10 @@ const COMMANDS = [
   [
     'markActivity',
     (by?: By, app?: string | null) => stand.mark(taken, by, app),
+  ],
+  [
+    'editActivity',
+    (by?: By, app?: string | null) => stand.edit({ title: 'Новое' }, by, app),
   ],
   ['closeActivity', (by?: By, app?: string | null) => stand.close({}, by, app)],
 ] as const;
@@ -85,6 +90,7 @@ it('мероприятия нет — ACTIVITY_NOT_FOUND с его id, рань�
     await stand.invite(newcomer, ALONE, 'u7-dev', { activityId }),
     await stand.mark({ ...taken, activityId }, ALONE, 'u7-dev'),
     await stand.close({ activityId }, ALONE, 'u7-dev'),
+    await stand.edit({ activityId }, ALONE, 'u7-dev'),
     await stand.get(GUEST, activityId),
   ];
   for (const res of all) {
@@ -218,6 +224,68 @@ describe('MarkActivityUc', () => {
     ['незнакомое поле', { ...taken, polisId: GROUP }],
   ])('%s — INPUT_VALIDATION', async (_name, input) => {
     expectErr(await stand.mark(input as MarkInput), 'INPUT_VALIDATION');
+  });
+});
+
+describe('EditActivityUc', () => {
+  const { title, text, dueAt } = openInput;
+
+  it('прежнее видно всем, by — человек за вызовом, а нет его — приложение', async () => {
+    const said = { title: 'Посмотри оплату', dueAt: null };
+    const first = await stand.edit(said, behind(MARK));
+    expect(expectOk(first)).toEqual({ changed: true });
+    stand.ctx.setNow(T2);
+    expect(expectOk(await stand.edit({ text: null }))).toEqual({
+      changed: true,
+    });
+    const got = expectOk(await stand.get());
+    expect(got.title).toBe('Посмотри оплату');
+    expect(got.text).toBeUndefined();
+    expect(got.dueAt).toBeUndefined();
+    expect(got.previous).toEqual([
+      { title, text, dueAt, until: T1, by: MARK },
+      { title: 'Посмотри оплату', text, until: T2 },
+    ] as never);
+  });
+
+  it('повтор и пустая правка не пишут', async () => {
+    const said = { title: 'Посмотри оплату', text: null };
+    expectOk(await stand.edit(said));
+    const before = await stand.stored();
+    stand.ctx.setNow(T2);
+    for (const again of [said, {}]) {
+      expect(expectOk(await stand.edit(again))).toEqual({ changed: false });
+    }
+    expect(await stand.stored()).toEqual(before);
+  });
+
+  it('кончено — ACTIVITY_CLOSED, и когда менять нечего', async () => {
+    expectOk(await stand.close());
+    for (const said of [{ title: 'Иначе' }, {}]) {
+      expect(
+        expectErr(await stand.edit(said), 'ACTIVITY_CLOSED').payload,
+      ).toEqual({ outcome: 'done', at: T1 });
+    }
+  });
+
+  it('название в 500 знаков и описание в 4000 — принимаются', async () => {
+    const said = { title: 'я'.repeat(500), text: 'я'.repeat(4000) };
+    expectOk(await stand.edit(said));
+    expect(expectOk(await stand.get())).toMatchObject(said);
+  });
+
+  it.each([
+    ['название снимают', { title: null }],
+    ['название пусто', { title: ' ' }],
+    ['название длиннее 500', { title: LONG }],
+    ['описание пусто', { text: '' }],
+    ['описание длиннее 4000', { text: 'я'.repeat(4001) }],
+    ['день — не время', { dueAt: 'завтра' }],
+    ['незнакомое поле', { title: 'Новое', link: 'https://a.b' }],
+  ])('%s — INPUT_VALIDATION, не изменилось', async (_name, said) => {
+    const before = await stand.stored();
+    expectErr(await stand.edit(said as never), 'INPUT_VALIDATION');
+    expect(await stand.stored()).toEqual(before);
   });
 });
 

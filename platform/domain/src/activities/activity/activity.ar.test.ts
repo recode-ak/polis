@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
-import { ActivityAr, type Marking } from './activity.ar';
+import { ActivityAr, type Editing, type Marking } from './activity.ar';
 import {
   ACTIVITY,
   ALIEN,
@@ -407,8 +407,91 @@ describe('close', () => {
   });
 });
 
+describe('edit', () => {
+  const { title, text, dueAt } = activityInput;
+  const before = { title, text, dueAt };
+  const edit = (activity: ActivityAr, said: Editing, minutes = 5) =>
+    expectOk(activity.edit(said, { at: after(minutes), by: AUTHOR }));
+
+  it.each<[string, Editing, object]>([
+    ['название', { title: 'Новое' }, { ...before, title: 'Новое' }],
+    ['описание', { text: 'Иначе' }, { ...before, text: 'Иначе' }],
+    ['день', { dueAt: after(9) }, { ...before, dueAt: after(9) }],
+    ['описание сняли', { text: null }, { title, dueAt }],
+    ['день сняли', { dueAt: null }, { title, text }],
+    [
+      'всё сразу',
+      { title: 'Новое', text: null, dueAt: after(9) },
+      { title: 'Новое', dueAt: after(9) },
+    ],
+  ])('%s: прочее прежнее, а как было — в previous', (_name, said, now) => {
+    const activity = openedActivity();
+    const { title: _, text: __, dueAt: ___, ...rest } = activity.details();
+    expect(edit(activity, said)).toBe(true);
+    const got = activity.details();
+    expect(got).toEqual({
+      ...{ ...rest, ...now },
+      previous: [{ ...before, until: after(5), by: AUTHOR }],
+    } as never);
+    // Снятого поля нет вовсе, а не «есть и пусто»: так оно и ляжет в базу.
+    const kept = activity.snapshot() as object;
+    for (const field of ['text', 'dueAt']) {
+      expect(field in kept).toBe(field in now);
+    }
+  });
+
+  it('правки копятся по порядку; пустого в прежнем нет', () => {
+    const activity = openedActivity();
+    edit(activity, { text: null, dueAt: null }, 1);
+    expectOk(activity.edit({ title: 'Второе' }, { at: after(2) }));
+    edit(activity, { text: 'Снова' }, 3);
+    const [, second, third] = activity.details().previous ?? [];
+    expect(second).toStrictEqual({ title, until: after(2) } as never);
+    expect(third).toStrictEqual({
+      ...{ title: 'Второе', until: after(3), by: AUTHOR },
+    } as never);
+  });
+
+  it.each<[string, Editing]>([
+    ['ничего', {}],
+    ['то же, что есть', before],
+    ['часть того же', { text }],
+  ])('названо %s — запись не меняется', (_name, said) => {
+    const activity = openedActivity();
+    const kept = activity.snapshot();
+    expect(edit(activity, said)).toBe(false);
+    expect(activity.snapshot()).toEqual(kept);
+    expect('previous' in activity.snapshot()).toBe(false);
+  });
+
+  it('снимают то, чего нет, — запись не меняется', () => {
+    const activity = openedActivity({ text: undefined, dueAt: undefined });
+    expect(edit(activity, { text: null, dueAt: null })).toBe(false);
+    expect(activity.details().previous).toBeUndefined();
+  });
+
+  it('кончено — отказ, и когда менять нечего', () => {
+    const activity = openedActivity();
+    const closed = { outcome: 'done', at: after(1) } as const;
+    expectOk(activity.close(closed, { at: closed.at }));
+    for (const said of [{ title: 'Новое' }, before, {}]) {
+      const res = activity.edit(said, { at: after(2) });
+      expect(expectErr(res, 'ACTIVITY_CLOSED').payload).toEqual(closed);
+    }
+    expect(activity.details()).toMatchObject(before as never);
+  });
+
+  it('люди и отметки правкой не тронуты', () => {
+    const activity = marked(...PATHS.done);
+    const { people: kept } = activity;
+    expect(edit(activity, { title: 'Новое' })).toBe(true);
+    expect(activity.people).toEqual(kept as never);
+  });
+});
+
 it('снимок восстанавливается целиком', () => {
   const activity = marked(...PATHS.again);
+  expectOk(activity.edit({ text: null }, { at: NOW, by: AUTHOR }));
   const same = ActivityAr.restore(activity.snapshot() as never);
   expect(same.details()).toEqual(activity.details());
 });

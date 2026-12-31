@@ -3,6 +3,7 @@ export {
   ActivityErrors,
   ExternalActivitiesModuleDef as ActivitiesModuleDef,
   ExternalCloseActivityUcDef as CloseActivityUcDef,
+  ExternalEditActivityUcDef as EditActivityUcDef,
   ExternalGetActivityUcDef as GetActivityUcDef,
   ExternalInviteToActivityUcDef as InviteToActivityUcDef,
   ExternalMarkActivityUcDef as MarkActivityUcDef,

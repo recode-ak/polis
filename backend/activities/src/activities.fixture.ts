@@ -1,6 +1,7 @@
 import {
   ActivitiesModuleDef,
   type CloseActivityUcDef,
+  type EditActivityUcDef,
   type InviteToActivityUcDef,
   type MarkActivityUcDef,
   type OpenActivityUcDef,
@@ -32,6 +33,7 @@ import { ModuleFacades } from 'dmg-core/app';
 import { StubFacade, testAppContext, testUuid } from 'dmg-core/testing';
 import type { ActivitiesDeps } from './activities.module';
 import { CloseActivityUc } from './activity/uc/close-activity.uc';
+import { EditActivityUc } from './activity/uc/edit-activity.uc';
 import { GetActivityUc } from './activity/uc/get-activity.uc';
 import { InviteToActivityUc } from './activity/uc/invite-to-activity.uc';
 import { MarkActivityUc } from './activity/uc/mark-activity.uc';
@@ -82,6 +84,7 @@ export type OpenInput = InputOf<typeof OpenActivityUcDef>;
 export type MarkInput = InputOf<typeof MarkActivityUcDef>;
 type InviteInput = InputOf<typeof InviteToActivityUcDef>;
 type CloseInput = InputOf<typeof CloseActivityUcDef>;
+type EditInput = InputOf<typeof EditActivityUcDef>;
 
 export const openInput: OpenInput = {
   ...{ activityId: ACTIVITY, about: { kind: 'project', id: GOAL } },
@@ -172,6 +175,16 @@ export class ActivitiesStand {
   ) {
     const uc = new InviteToActivityUc(this.deps, DEF);
     const input = { activityId: ACTIVITY, people, ...more };
+    return uc.handle(input, caller, fromApp(app));
+  }
+
+  edit(
+    said: Partial<EditInput>,
+    caller: Caller<Identified> = ALONE,
+    app: string | null = SCHOOL,
+  ) {
+    const uc = new EditActivityUc(this.deps, DEF);
+    const input = { activityId: ACTIVITY, ...said };
     return uc.handle(input, caller, fromApp(app));
   }
 

@@ -93,6 +93,24 @@ export const MarkVo = v.strictObject({
   by: byOf('Кто поставил'),
 });
 
+/** Что в мероприятии правят. */
+const EditedEntries = {
+  title: TextFields.line('Название'),
+  text: textOf(TextFields.block),
+  dueAt: v.pipe(
+    v.optional(F.timestamp('дня, до которого ждут')),
+    v.description(
+      'До какого дня ждут; polis по нему ничего не закрывает; нет — без срока',
+    ),
+  ),
+};
+
+const PreviousVo = v.strictObject({
+  ...EditedEntries,
+  until: F.timestamp('правки: до этого мига было так'),
+  by: byOf('Кто правил'),
+});
+
 export const ActivityFields = {
   activityId: F.uuid('мероприятия'),
   app: F.string('Приложение, которое завело мероприятие'),
@@ -104,15 +122,8 @@ export const ActivityFields = {
     ),
   ),
   kind: TextFields.line('Вид; какие бывают, решает приложение'),
-  title: TextFields.line('Название'),
-  text: textOf(TextFields.block),
+  ...EditedEntries,
   link: linkOf(TextFields.line),
-  dueAt: v.pipe(
-    v.optional(F.timestamp('дня, до которого ждут')),
-    v.description(
-      'До какого дня ждут; polis по нему ничего не закрывает; нет — без срока',
-    ),
-  ),
   refs: v.pipe(
     v.optional(v.record(v.string(), v.string())),
     v.description(
@@ -130,6 +141,12 @@ export const ActivityFields = {
   ),
   invitedAt: F.timestamp('приглашения'),
   invitedBy: byOf('Кто позвал'),
+  previous: v.pipe(
+    v.optional(v.array(PreviousVo)),
+    v.description(
+      'Какими были название, описание и день до каждой правки, все три, по порядку; нет — не правили',
+    ),
+  ),
   outcome: OutcomeVo,
   closed: v.pipe(
     v.optional(ClosedVo),
@@ -159,6 +176,28 @@ export const PersonView = v.object({
     v.description('Нынешний ответ; есть только у done'),
   ),
   marks: ActivityFields.marks,
+});
+
+/** Мероприятие в ответах, целиком. */
+export const ActivityView = v.object({
+  activityId: ActivityFields.activityId,
+  app: ActivityFields.app,
+  about: ActivityFields.about,
+  polisId: ActivityFields.polisId,
+  kind: ActivityFields.kind,
+  title: ActivityFields.title,
+  text: ActivityFields.text,
+  link: ActivityFields.link,
+  dueAt: ActivityFields.dueAt,
+  refs: ActivityFields.refs,
+  openedAt: ActivityFields.openedAt,
+  openedBy: ActivityFields.openedBy,
+  people: v.pipe(
+    F.sensitive(v.array(PersonView)),
+    v.description('Кого звали и кто пришёл сам, по порядку появления'),
+  ),
+  previous: ActivityFields.previous,
+  closed: ActivityFields.closed,
 });
 
 const PersonVo = v.strictObject({
@@ -194,6 +233,7 @@ export const ActivityState = v.strictObject({
     F.sensitive(v.array(PersonVo)),
     v.description('Кого звали и кто пришёл сам, по порядку появления'),
   ),
+  previous: ActivityFields.previous,
   closed: ActivityFields.closed,
 });
 
@@ -231,6 +271,23 @@ export const OpenActivityInput = actionInput({
   people: v.pipe(
     v.optional(PeopleInput),
     v.description('Кого зовут сразу; нет — никого, позовёшь потом'),
+  ),
+});
+
+/** Название не снимают: без него мероприятия нет. */
+export const EditActivityInput = actionInput({
+  activityId: ActivityFields.activityId,
+  title: v.pipe(
+    v.optional(line('Название: его видят люди')),
+    v.description('Новое название; нет — прежнее'),
+  ),
+  text: v.pipe(
+    v.optional(v.nullable(F.sensitive(block('Описание')))),
+    v.description('Новое описание; null — снять; нет — прежнее'),
+  ),
+  dueAt: v.pipe(
+    v.optional(v.nullable(F.timestamp('дня, до которого ждут'))),
+    v.description('Новый день; null — снять; нет — прежний'),
   ),
 });
 

@@ -16,6 +16,11 @@ export {
   CloseActivityUcDef,
   ExternalCloseActivityUcDef,
 } from './activity/uc/close-activity.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: править мероприятие. */
+export {
+  EditActivityUcDef,
+  ExternalEditActivityUcDef,
+} from './activity/uc/edit-activity.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: прочесть мероприятие. */
 export {
   ExternalGetActivityUcDef,
