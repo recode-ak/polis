@@ -241,7 +241,7 @@ export class ActivityAr extends Aggregate<typeof ActivityArDef> {
       if (!person) return ok({ changed: false });
       const last = person.marks.at(-1);
       if (last && isLateAnswer(last, state)) {
-        // Ответ дочитали после «Сделано»: отметка та же, её поставил человек.
+        // Ответ дочитали после «Сделано»: отметка та же, и чья была, та и есть.
         Object.assign(last, { at, answer });
       } else {
         const mark = { state, ...(answer && { answer }) };

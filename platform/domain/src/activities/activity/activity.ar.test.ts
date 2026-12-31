@@ -456,6 +456,17 @@ describe('sayAbsent', () => {
     expect(expectOk(absent(activity))).toBe(true);
   });
 
+  it('ответ к чужому «сделал» дописал он сам — отметка всё равно чужая', () => {
+    const activity = openedActivity();
+    mark(activity, foreign(1), AUTHOR);
+    expect(mark(activity, foreign(2, { answer: FINE }), VERA).changed).toBe(
+      true,
+    );
+    const done = { state: 'done', at: after(2), by: AUTHOR, answer: FINE };
+    expect(personOf(activity)?.marks).toEqual([done]);
+    expect(expectOk(absent(activity))).toBe(true);
+  });
+
   it('его нет в списке — ACTIVITY_NOT_MARKED; соседа не трогает', () => {
     const activity = openedActivity();
     mark(activity, foreign(10), AUTHOR);

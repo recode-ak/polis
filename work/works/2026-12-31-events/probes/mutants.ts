@@ -625,6 +625,12 @@ const MUTANTS: [string, string, string, string][] = [
     '_ctx: unknown) => false',
   ],
   [
+    'Ф3: дописал ответ — отметка стала его',
+    A,
+    'Object.assign(last, { at, answer });',
+    'Object.assign(last, { at, answer, by });',
+  ],
+  [
     'Ф3: не записывает',
     `${B}activity/uc/say-absent.uc.ts`,
     'if (changed) uow',
