@@ -38,9 +38,9 @@
 
 | Команда | Вход | Ответ | Свои отказы |
 |---|---|---|---|
-| `openActivity` | [ниже](#завести) | `opened`, `closed?` — чем кончилось, если такое уже было и кончилось | `POLIS_NOT_FOUND`, `POLIS_CLOSED`, `ACTIVITY_ID_TAKEN` |
+| `openActivity` | [ниже](#завести) | `opened`, `openedAt`, `closed?` — чем кончилось, если такое уже было и кончилось | `POLIS_NOT_FOUND`, `POLIS_CLOSED`, `ACTIVITY_ID_TAKEN` |
 | `inviteToActivity` | `activityId`, `people: [{ personId, as }]`, до 100 | `invited: [personId]` — кого в списке не было; прочих не меняет | `ACTIVITY_NOT_FOUND`, `ACTIVITY_CLOSED`, `ACTIVITY_TOO_MANY` |
-| `markActivity` | [ниже](#отметить) | `changed`, `state`, `answer?` — что стало | `ACTIVITY_NOT_FOUND`, `ACTIVITY_CLOSED`, `ACTIVITY_ROLE_NEEDED`, `ACTIVITY_TOO_MANY` |
+| `markActivity` | [ниже](#отметить) | `changed`, `state`, `since`, `answer?` — что стало | `ACTIVITY_NOT_FOUND`, `ACTIVITY_CLOSED`, `ACTIVITY_ROLE_NEEDED`, `ACTIVITY_TOO_MANY` |
 | `editActivity` | `activityId` и что меняем: `title`, `text`, `dueAt`; `null` — снять, кроме `title` | `changed` | `ACTIVITY_NOT_FOUND`, `ACTIVITY_CLOSED` |
 | `closeActivity` | `activityId`, `outcome: 'done' \| 'failed' \| 'cancelled'`, `reason?` | `closed` — `false`, если уже кончено; верен первый исход | `ACTIVITY_NOT_FOUND` |
 | `sayAbsent` | `activityId`; о себе, и после конца | `changed` | `ACTIVITY_NOT_FOUND`, `ACTIVITY_NOT_MARKED` — отметки «сделал» нет или он поставил её сам |
@@ -98,6 +98,8 @@ markActivity({
 - **«Меня не было»** — состояние `absent`: ставит `sayAbsent`, пока человек `done` или `again`, если последнюю отметку «сделал» поставил не он. Дальше отметку меняет только сам человек, `done` от своего имени; чужая — `changed: false`.
 - Порядок в `marks` — по записи. Кто поставил — `by`: человек или, если пусто, приложение.
 
+- **Миг задачи — из ответа команды:** `openedAt` у автора, `since` у взявшего. Чтения отдают те же миллисекунды. Своё время приложению не годится: при повторе верна первая запись, будущее заменяется нынешним, а с другим `since` сверка школы откроет задачу заново.
+
 ### Чтения
 
 | Чтение | Вход | Что отдаёт |
@@ -141,7 +143,7 @@ markActivity({
 | опрос увидел ревью | `markActivity done` с ответом и `at` → `closeAppTask done` |
 | просят посмотреть снова | `markActivity again` → `openAppTask` тем же ключом: новая задача и весть |
 | автор закрывает | `closeActivity done` → задачи: его — `done`, прочие — `cancelled` |
-| слова | по кругу «Анкет» на каждого смотревшего и один автору. Открывают, когда человек сам взялся рассказать: `openRound` сразу вешает задачу, а слова — по желанию; повод у всех один, `{ kind, key: activityId }`, id круга — из мероприятия и человека |
+| слова | по кругу «Анкет» на каждого смотревшего и один автору. Открывают, когда текст уже прислан, и сразу отвечают и заканчивают: `openRound` вешает задачу, а слова — по желанию; повод у всех один, `{ kind, key: activityId }`, id круга — из мероприятия и человека |
 
 Сначала мероприятие, потом задача: оборвалось между ними — сверка собирает задачи по `listActivities` с `open: true`.
 
