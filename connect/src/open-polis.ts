@@ -4,6 +4,7 @@ import { ExternalHistoryModuleDef } from '@polis/domain/history/contract';
 import { ExternalLaborModuleDef } from '@polis/domain/labor/contract';
 import { ExternalPolisModuleDef } from '@polis/domain/polis/contract';
 import { ExternalProjectsModuleDef } from '@polis/domain/projects/contract';
+import { ExternalQuestionnairesModuleDef } from '@polis/domain/questionnaires/contract';
 import { ExternalReportsModuleDef } from '@polis/domain/reports/contract';
 import type { AnyModuleDef, Identified } from 'dmg-core';
 import {
@@ -86,6 +87,23 @@ export function reports<U extends Identified>(
   source: OpenPolisSource,
 ): ModuleFactory<U> {
   return external(ExternalReportsModuleDef, source);
+}
+
+/** Модуль «Анкеты» — так же: спросить людей и собрать ответы. */
+export function questionnaires<U extends Identified>(
+  source: OpenPolisSource,
+): ModuleFactory<U> {
+  return external(ExternalQuestionnairesModuleDef, source);
+}
+
+/**
+ * В памяти расписания нет: конец срока видно при чтении, а задачи снимает этот
+ * вызов — то же, что живой сервис делает раз в минуту сам. Для тестов
+ * приложения; время — по его часам. Источник — тот же объект, что отдан
+ * модулям.
+ */
+export function closeDueRounds(source: CompaniesSource): Promise<void> {
+  return CompaniesTransport.closeDueRounds(source);
 }
 
 /** Модуль «История» — так же: что менялось в компании, проекте или задаче. */

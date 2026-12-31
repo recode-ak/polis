@@ -1,4 +1,5 @@
 import { ExternalProjectsModuleDef } from '@polis/domain/projects/contract';
+import { ExternalQuestionnairesModuleDef } from '@polis/domain/questionnaires/contract';
 import { ExternalReportsModuleDef } from '@polis/domain/reports/contract';
 import { POLIS_APP } from '@polis/kernel';
 import type { Published } from 'dmg-core/app';
@@ -9,5 +10,9 @@ import type { Published } from 'dmg-core/app';
  */
 export const polisEvents: Published = {
   name: POLIS_APP,
-  modules: [ExternalProjectsModuleDef, ExternalReportsModuleDef],
+  modules: [
+    ExternalProjectsModuleDef,
+    ExternalReportsModuleDef,
+    ExternalQuestionnairesModuleDef,
+  ],
 };

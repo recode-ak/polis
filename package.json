@@ -12,6 +12,7 @@
     "@polis/be-history": "file:./backend/history",
     "@polis/be-apps": "file:./backend/apps",
     "@polis/be-reports": "file:./backend/reports",
+    "@polis/be-questionnaires": "file:./backend/questionnaires",
     "@polis/tasks-ui": "file:./platform/tasks-ui",
     "open-users": "git+ssh://git@github.com/recode-ak/open-users.git#v0.3.2"
   },
@@ -26,7 +27,7 @@
     }
   },
   "devDependencies": {
-    "dmg-core": "git+ssh://git@github.com/recode-ak/dmg-core.git#v0.35.1",
+    "dmg-core": "git+ssh://git@github.com/recode-ak/dmg-core.git#v0.35.2",
     "dmg-ui": "git+ssh://git@github.com/recode-ak/dmg-ui.git#v0.66.1",
     "valibot": "^1.5.0",
     "@valibot/to-json-schema": "^1.8.0",
@@ -34,7 +35,7 @@
     "typescript": "^7.0.2",
     "@types/bun": "latest"
   },
-  "version": "0.28.0",
+  "version": "0.29.0",
   "type": "module",
   "workspaces": [
     "platform/*",
@@ -47,6 +48,7 @@
     "./projects": "./connect/src/projects.ts",
     "./labor": "./connect/src/labor.ts",
     "./reports": "./connect/src/reports.ts",
+    "./questionnaires": "./connect/src/questionnaires.ts",
     "./history": "./connect/src/history.ts",
     "./apps": "./connect/src/apps.ts",
     "./tasks-ui": "./connect/src/tasks-ui.ts",
@@ -64,6 +66,7 @@
     "platform/domain/src/history",
     "platform/domain/src/apps",
     "platform/domain/src/reports",
+    "platform/domain/src/questionnaires",
     "platform/domain/package.json",
     "platform/tasks-ui/src",
     "platform/tasks-ui/package.json",
@@ -83,6 +86,8 @@
     "backend/apps/package.json",
     "backend/reports/src",
     "backend/reports/package.json",
+    "backend/questionnaires/src",
+    "backend/questionnaires/package.json",
     "docs/guides/connect.md",
     "docs/guides/connect-actions.md",
     "docs/guides/connect-answers.md",
@@ -95,6 +100,7 @@
     "docs/guides/connect-minutes.md",
     "docs/guides/connect-past.md",
     "docs/guides/connect-projects.md",
+    "docs/guides/connect-questionnaires.md",
     "docs/guides/connect-repeat.md",
     "docs/guides/connect-reports.md",
     "docs/guides/connect-screens.md",

@@ -6,7 +6,7 @@
 
 ## Источник
 
-Поле в `AppEnv` (`app.types.ts`) — `readonly openPolis: OpenPolisSource;`, строки в списке модулей `ApiApp` (`app.ts`) — `polis(env.openPolis)`, `projects(env.openPolis)`, `labor(env.openPolis)`, `reports(env.openPolis)`, `history(env.openPolis)`, `apps(env.openPolis)`; имена — из `open-polis/connect`. Источник один на все, собирает его раннер (`url` — из его окружения, нет — пример в памяти):
+Поле в `AppEnv` (`app.types.ts`) — `readonly openPolis: OpenPolisSource;`, строки в списке модулей `ApiApp` (`app.ts`) — `polis(env.openPolis)`, `projects(env.openPolis)`, `labor(env.openPolis)`, `reports(env.openPolis)`, `questionnaires(env.openPolis)`, `history(env.openPolis)`, `apps(env.openPolis)`; имена — из `open-polis/connect`. Источник один на все, собирает его раннер (`url` — из его окружения, нет — пример в памяти):
 
 ```ts
 import { company, type OpenPolisSource, project } from 'open-polis/connect';
@@ -67,6 +67,7 @@ const openPolis: OpenPolisSource = url
 - **Сборка целиком** — `{ companies: [company({ … })], projects: [project({ … })] }`; тестам сборки и раннера, которым компания не нужна, — `openPolis: { companies: [] }`.
 - **Сбой по заказу** — `down: true`: каждый вызов отвечает `SERVICE_UNAVAILABLE`. Команда, которая пишет в polis, обязана отказать, а у тебя — ничего не записаться. Поле читается при каждом вызове: сними его у того же объекта — «сервис» ожил.
 - **Своя сверка** — в памяти, с настоящими модулями: компания с `ownerApp`, `app` источника — то же имя. Прогони её дважды: второй раз `opened: 0` и `closed: 0`; закрой дело у себя — и она закроет одну. Имена не совпали — вся сверка уйдёт в `refused`, `ACCESS_DENIED`.
+- **Срок анкеты** — `closeDueRounds(source)` из `open-polis/connect`: расписания в памяти нет, а живой сервис зовёт это раз в минуту. Сдвинь часы приложения за `expiresAt`: круг закрыт уже при чтении, а задачи снимет вызов. `source` — тот же объект, что отдан модулям.
 - **[События](./connect-app-tasks.md#события)** источник в памяти не шлёт, положи своё — шину заменяет `MemoryFeed`:
 
 ```ts
