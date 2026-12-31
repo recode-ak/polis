@@ -32,7 +32,9 @@ const GET_ROUND = {
     expiresAt: RoundFields.expiresAt,
     sheets: RoundFields.sheets,
     asked: F.int('Сколько людей спросили'),
-    answered: F.int('Сколько из них сказало хоть что-то'),
+    answered: F.int(
+      'Сколько из них сказало хоть что-то к «Готово»; правка и стирание счёта не меняют',
+    ),
     closed: RoundFields.closed,
     answers: v.pipe(
       v.optional(

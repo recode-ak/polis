@@ -67,14 +67,18 @@ const LIST_ROUNDS = {
       expiresAt: RoundFields.expiresAt,
       closed: RoundFields.closed,
       asked: F.int('Сколько людей спросили'),
-      answered: F.int('Сколько из них сказало хоть что-то'),
+      answered: F.int(
+        'Сколько из них сказало хоть что-то к «Готово»; правка и стирание счёта не меняют',
+      ),
       about: v.pipe(
         v.optional(
           v.array(
             v.object({
               personId: F.uuid('того, о ком спрашивали'),
               asked: F.int('Сколько людей спросили о нём'),
-              answered: F.int('Сколько из них о нём сказало'),
+              answered: F.int(
+                'Сколько из них о нём сказало к «Готово»; правка и стирание счёта не меняют',
+              ),
             }),
           ),
         ),

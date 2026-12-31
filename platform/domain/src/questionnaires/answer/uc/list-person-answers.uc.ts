@@ -87,7 +87,9 @@ const LIST_PERSON_ANSWERS = {
       asked: F.int(
         'Сколько людей в этом круге спросили о нём; о себе — не в счёт',
       ),
-      answered: F.int('Сколько из них о нём сказало'),
+      answered: F.int(
+        'Сколько из них о нём сказало к «Готово»; правка и стирание счёта не меняют',
+      ),
       closedAt: RoundFields.closedAt,
       imported: RoundFields.imported,
     }),
