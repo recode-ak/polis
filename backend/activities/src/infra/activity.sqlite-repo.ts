@@ -1,7 +1,8 @@
 import type { Database } from 'bun:sqlite';
 import { ActivityAr, ActivityArDef } from '@polis/domain/activities';
+import { pageRange } from '@polis/kernel';
 import { SqliteRepository, type SqliteStore } from 'dmg-core/app/sqlite';
-import type { ActivityRepo } from '../activity/activity.repo';
+import type { ActivityFilter, ActivityRepo } from '../activity/activity.repo';
 
 /**
  * `person` — кого звали и кто пришёл сам: код роли, где он сейчас и когда
@@ -35,12 +36,69 @@ CREATE TABLE IF NOT EXISTS person (
 );
 `;
 
+type Param = string | number;
+
+/** Условие «один из этих»: список едет одним значением. */
+const oneOf = (column: string) =>
+  `${column} IN (SELECT value FROM json_each(?))`;
+
+/** Условие отбора: только из названного, поэтому годятся и указатели. */
+function conditionOf(filter: ActivityFilter) {
+  const parts: string[] = [];
+  const params: Param[] = [];
+  const add = (sql: string, ...values: Param[]) => {
+    parts.push(sql);
+    params.push(...values);
+  };
+  const { app, openedBy, open, closedAfter, personIds, states } = filter;
+  for (const [column, values] of [
+    ['uuid', filter.activityIds],
+    ['polis', filter.polisIds],
+    ['about', filter.aboutIds],
+    ['kind', filter.kinds],
+  ] as const) {
+    if (values) add(oneOf(column), JSON.stringify(values));
+  }
+  if (app !== undefined) add('app = ?', app);
+  if (openedBy !== undefined) add('opened_by = ?', openedBy);
+  if (open !== undefined) add(`closed IS ${open ? '' : 'NOT '}NULL`);
+  if (closedAfter !== undefined) add('closed > ?', closedAfter);
+  // Одним условием: человек и его состояние — из одной строки.
+  const whose = [
+    ...(personIds ? [['person', personIds] as const] : []),
+    ...(states ? [['state', states] as const] : []),
+  ];
+  if (whose.length > 0) {
+    add(
+      `uuid IN (SELECT activity FROM person WHERE ${whose.map(([column]) => oneOf(column)).join(' AND ')})`,
+      ...whose.map(([, values]) => JSON.stringify(values)),
+    );
+  }
+  const where = parts.length > 0 ? `WHERE ${parts.join(' AND ')}` : '';
+  return { where, params };
+}
+
 export class ActivitySqliteRepo
   extends SqliteRepository<typeof ActivityArDef, ActivityAr>
   implements ActivityRepo
 {
   constructor(store: SqliteStore) {
     super(ActivityArDef, store, SCHEMA, (state) => ActivityAr.restore(state));
+  }
+
+  async findListed(filter: Parameters<ActivityRepo['findListed']>[0]) {
+    const { where, params } = conditionOf(filter);
+    const { offset, limit } = pageRange(filter);
+    // Счёт — раньше: подойдёт ещё одно — страница на нём не оборвётся.
+    const [counted] = await this.rows<{ n: number }>(
+      `SELECT count(*) AS n FROM activity ${where}`,
+      ...params,
+    );
+    const found = await this.found(
+      `${where} ORDER BY opened DESC, rowid DESC LIMIT ? OFFSET ?`,
+      ...[...params, limit, offset],
+    );
+    return { found, total: counted?.n ?? 0 };
   }
 
   protected columns(activity: ActivityAr) {

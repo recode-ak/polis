@@ -143,3 +143,22 @@ it('дважды заведённое — конфликт, верна перв�
   await expect(save(activity())).rejects.toBeInstanceOf(VersionConflict);
   expect(rows('person')).toHaveLength(2);
 });
+
+it('страница читает только своё: прочие лишь считаются', async () => {
+  const [old, fresh] = [testUuid('old'), testUuid('fresh')];
+  await save(activity(old));
+  await save(activity(fresh));
+  const db = new Database(file());
+  db.run("UPDATE activity SET state = '{}' WHERE uuid = ?", [old]);
+  db.close();
+  const { repo } = opened();
+  const { found, total } = await repo.findListed({ limit: 1 });
+  expect(found.map(({ uuid }) => uuid)).toEqual([fresh]);
+  expect(total).toBe(2);
+  await expect(repo.findListed({})).rejects.toThrow('Мероприятие');
+});
+
+it('базы ещё нет — пусто', async () => {
+  const none = { found: [], total: 0 };
+  expect(await opened().repo.findListed({ open: true })).toEqual(none);
+});

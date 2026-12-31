@@ -31,6 +31,11 @@ export {
   ExternalInviteToActivityUcDef,
   InviteToActivityUcDef,
 } from './activity/uc/invite-to-activity.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: найти мероприятия, где зовут или ждут человека, и законченные. */
+export {
+  ExternalListActivitiesUcDef,
+  ListActivitiesUcDef,
+} from './activity/uc/list-activities.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: отметить человека. */
 export {
   ExternalMarkActivityUcDef,

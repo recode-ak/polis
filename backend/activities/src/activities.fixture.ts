@@ -3,6 +3,7 @@ import {
   type CloseActivityUcDef,
   type EditActivityUcDef,
   type InviteToActivityUcDef,
+  type ListActivitiesUcDef,
   type MarkActivityUcDef,
   type OpenActivityUcDef,
 } from '@polis/domain/activities/contract';
@@ -36,6 +37,7 @@ import { CloseActivityUc } from './activity/uc/close-activity.uc';
 import { EditActivityUc } from './activity/uc/edit-activity.uc';
 import { GetActivityUc } from './activity/uc/get-activity.uc';
 import { InviteToActivityUc } from './activity/uc/invite-to-activity.uc';
+import { ListActivitiesUc } from './activity/uc/list-activities.uc';
 import { MarkActivityUc } from './activity/uc/mark-activity.uc';
 import { OpenActivityUc } from './activity/uc/open-activity.uc';
 import { activitiesStore } from './infra/activities.store';
@@ -84,6 +86,7 @@ export type OpenInput = InputOf<typeof OpenActivityUcDef>;
 export type MarkInput = InputOf<typeof MarkActivityUcDef>;
 type InviteInput = InputOf<typeof InviteToActivityUcDef>;
 type CloseInput = InputOf<typeof CloseActivityUcDef>;
+export type ListInput = InputOf<typeof ListActivitiesUcDef>;
 type EditInput = InputOf<typeof EditActivityUcDef>;
 
 export const openInput: OpenInput = {
@@ -210,6 +213,11 @@ export class ActivitiesStand {
   get(caller: Caller<Identified> = GUEST, activityId = ACTIVITY) {
     const uc = new GetActivityUc(this.deps, DEF);
     return uc.handle({ activityId }, caller, fromApp(null));
+  }
+
+  list(input: ListInput = {}, caller: Caller<Identified> = GUEST) {
+    const uc = new ListActivitiesUc(this.deps, DEF);
+    return uc.handle(input, caller, fromApp(null));
   }
 
   /** Сколько раз спрашивали соседей. */

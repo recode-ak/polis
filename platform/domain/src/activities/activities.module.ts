@@ -22,6 +22,10 @@ import {
   InviteToActivityUcDef,
 } from './activity/uc/invite-to-activity.uc';
 import {
+  ExternalListActivitiesUcDef,
+  ListActivitiesUcDef,
+} from './activity/uc/list-activities.uc';
+import {
   ExternalMarkActivityUcDef,
   MarkActivityUcDef,
 } from './activity/uc/mark-activity.uc';
@@ -52,6 +56,7 @@ export const ActivitiesModuleDef = ModuleDef.define({
     MarkActivityUcDef,
     CloseActivityUcDef,
     GetActivityUcDef,
+    ListActivitiesUcDef,
     // gen:defs:useCases
   ],
   reactions: [
@@ -78,6 +83,7 @@ export const ExternalActivitiesModuleDef = ModuleDef.define({
     ExternalMarkActivityUcDef,
     ExternalCloseActivityUcDef,
     ExternalGetActivityUcDef,
+    ExternalListActivitiesUcDef,
   ],
   reactions: [],
   jobs: [],

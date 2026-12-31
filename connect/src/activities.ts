@@ -6,6 +6,7 @@ export {
   ExternalEditActivityUcDef as EditActivityUcDef,
   ExternalGetActivityUcDef as GetActivityUcDef,
   ExternalInviteToActivityUcDef as InviteToActivityUcDef,
+  ExternalListActivitiesUcDef as ListActivitiesUcDef,
   ExternalMarkActivityUcDef as MarkActivityUcDef,
   ExternalOpenActivityUcDef as OpenActivityUcDef,
 } from '@polis/domain/activities/contract';
