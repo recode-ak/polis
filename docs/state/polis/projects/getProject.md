@@ -13,7 +13,7 @@
 - → Вызывает UC: [Участники полиса](../polis/getParticipants.md), [Полис](../polis/getPolis.md), [Люди по списку uuid](../user/getUsersByIds.md) (внешний модуль)
 - → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Проекта нет](errors.md#project/PROJECT_NOT_FOUND)
 - → Работает с агрегатом: [Проект](project.md)
-- ← Вызывает UC: [Разобрать затихшее](../artifacts/index.md#parseQuietSessions), [Что сделано по проекту](../labor/getProjectWork.md), [Запись работы](../labor/getWork.md), [Записи работы проекта](../labor/listWork.md), [Записать работу](../labor/index.md#recordWork), [Записать отчёт приложения](../reports/recordAppReport.md), [Записать отчёт приложения за неделю](../reports/recordAppWeek.md), [Пометить для отчётности](../reports/setReportingMark.md), [Написать отчёт о своей работе](../reports/writeReport.md)
+- ← Вызывает UC: [Завести мероприятие](../activities/openActivity.md), [Разобрать затихшее](../artifacts/index.md#parseQuietSessions), [Что сделано по проекту](../labor/getProjectWork.md), [Запись работы](../labor/getWork.md), [Записи работы проекта](../labor/listWork.md), [Записать работу](../labor/index.md#recordWork), [Записать отчёт приложения](../reports/recordAppReport.md), [Записать отчёт приложения за неделю](../reports/recordAppWeek.md), [Пометить для отчётности](../reports/setReportingMark.md), [Написать отчёт о своей работе](../reports/writeReport.md)
 
 ## Свойства
 

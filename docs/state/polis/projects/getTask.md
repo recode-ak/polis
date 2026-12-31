@@ -13,6 +13,7 @@
 - → Вызывает UC: [Участники полиса](../polis/getParticipants.md), [Полис](../polis/getPolis.md), [Люди по списку uuid](../user/getUsersByIds.md) (внешний модуль)
 - → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND), [Задачи нет](errors.md#task/TASK_NOT_FOUND)
 - → Работает с агрегатом: [Задача](task.md)
+- ← Вызывает UC: [Завести мероприятие](../activities/openActivity.md)
 
 ## Свойства
 

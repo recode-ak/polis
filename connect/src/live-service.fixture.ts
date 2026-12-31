@@ -1,3 +1,8 @@
+import {
+  ActivitySqliteRepo,
+  activitiesStore,
+  createActivitiesModule,
+} from '@polis/be-activities';
 import { EventFile, SplitOutbox } from '@polis/be-app';
 import { createAppsModule } from '@polis/be-apps';
 import {
@@ -31,6 +36,10 @@ import {
   WeekReportSqliteRepo,
   WeekSummarySqliteRepo,
 } from '@polis/be-reports';
+import {
+  ActivitiesModuleDef,
+  ExternalActivitiesModuleDef,
+} from '@polis/domain/activities/contract';
 import {
   AppsModuleDef,
   ExternalAppsModuleDef,
@@ -130,6 +139,7 @@ export class LiveService {
     const { clock } = app;
     const path = `${dir}/questionnaires.db`;
     const questionnaires = questionnairesStore({ path, clock });
+    const activities = activitiesStore({ path: `${dir}/activities.db`, clock });
     const outbox = new SplitOutbox({
       modules: [ProjectsModuleDef, ReportsModuleDef, QuestionnairesModuleDef],
       records: events,
@@ -209,6 +219,14 @@ export class LiveService {
           }),
       },
       {
+        def: ActivitiesModuleDef,
+        create: (deps) =>
+          createActivitiesModule({
+            ...deps,
+            activityRepo: new ActivitySqliteRepo(activities),
+          }),
+      },
+      {
         def: HistoryModuleDef,
         create: (deps) => createHistoryModule({ ...deps, records: events }),
       },
@@ -228,6 +246,7 @@ export class LiveService {
         ExternalLaborModuleDef,
         ExternalReportsModuleDef,
         ExternalQuestionnairesModuleDef,
+        ExternalActivitiesModuleDef,
         ExternalHistoryModuleDef,
         ExternalAppsModuleDef,
       ],

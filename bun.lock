@@ -5,6 +5,7 @@
     "": {
       "name": "open-polis",
       "dependencies": {
+        "@polis/be-activities": "file:./backend/activities",
         "@polis/be-app": "file:./backend/app",
         "@polis/be-apps": "file:./backend/apps",
         "@polis/be-artifacts": "file:./backend/artifacts",
@@ -36,6 +37,17 @@
       "optionalPeers": [
         "dmg-ui",
       ],
+    },
+    "backend/activities": {
+      "name": "@polis/be-activities",
+      "dependencies": {
+        "@polis/domain": "workspace:*",
+        "@polis/kernel": "workspace:*",
+        "valibot": "^1.5.0",
+      },
+      "peerDependencies": {
+        "dmg-core": "*",
+      },
     },
     "backend/app": {
       "name": "@polis/be-app",
@@ -155,6 +167,7 @@
     "connect": {
       "name": "@polis/connect",
       "dependencies": {
+        "@polis/be-activities": "workspace:*",
         "@polis/be-app": "workspace:*",
         "@polis/be-apps": "workspace:*",
         "@polis/be-artifacts": "workspace:*",
@@ -210,6 +223,7 @@
     "runners/assembly": {
       "name": "@polis/assembly",
       "dependencies": {
+        "@polis/be-activities": "workspace:*",
         "@polis/be-app": "workspace:*",
         "@polis/be-apps": "workspace:*",
         "@polis/be-artifacts": "workspace:*",
@@ -287,6 +301,8 @@
     "@dagrejs/graphlib": ["@dagrejs/graphlib@4.1.0", "", {}, "sha512-7oFU4fumrAOl2Rb2Gj9IjxYPyhZNqBd5upBVy/uYjQ3dRaPBccjmgvEeaWTAcFBemhFzUkv6EvPUhCiYrpZIpg=="],
 
     "@polis/assembly": ["@polis/assembly@workspace:runners/assembly"],
+
+    "@polis/be-activities": ["@polis/be-activities@workspace:backend/activities"],
 
     "@polis/be-app": ["@polis/be-app@workspace:backend/app"],
 

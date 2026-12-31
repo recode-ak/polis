@@ -13,6 +13,7 @@ import { AppsModuleDef, ListAppsUcDef } from './apps';
 import { createDeskModule, DeskModuleDef, PassUcDef } from './desk.fixture';
 import { GetHistoryUcDef, HistoryModuleDef } from './history';
 import {
+  activities,
   apps,
   history,
   labor,
@@ -21,6 +22,7 @@ import {
   projects,
   questionnaires,
   reports,
+  type ServiceSource,
 } from './index';
 import {
   GetProjectWorkUcDef,
@@ -53,6 +55,8 @@ export function consumer(source: OpenPolisSource, mode: AppMode = 'test') {
     labor(source),
     reports(source),
     questionnaires(source),
+    // В памяти операций ещё нет: зовут их только на живом сервисе.
+    activities(source as ServiceSource),
     history(source),
     apps(source),
     { def: DeskModuleDef, create: createDeskModule },

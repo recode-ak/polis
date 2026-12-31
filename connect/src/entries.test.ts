@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import * as activities from './activities';
 import * as apps from './apps';
 import * as history from './history';
 import * as labor from './labor';
@@ -18,6 +19,10 @@ describe.each([
   {
     ...{ entry: 'questionnaires', out: questionnaires },
     def: questionnaires.QuestionnairesModuleDef,
+  },
+  {
+    ...{ entry: 'activities', out: activities },
+    def: activities.ActivitiesModuleDef,
   },
   { entry: 'apps', def: apps.AppsModuleDef, out: apps },
 ])('вход open-polis/$entry', ({ def, out }) => {

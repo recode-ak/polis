@@ -1,3 +1,4 @@
+import { ExternalActivitiesModuleDef } from '@polis/domain/activities/contract';
 import { ExternalAppsModuleDef } from '@polis/domain/apps/contract';
 import { ExternalHistoryModuleDef } from '@polis/domain/history/contract';
 import { ExternalLaborModuleDef } from '@polis/domain/labor/contract';
@@ -18,6 +19,7 @@ const OPEN = [
   ExternalLaborModuleDef,
   ExternalReportsModuleDef,
   ExternalQuestionnairesModuleDef,
+  ExternalActivitiesModuleDef,
   ExternalHistoryModuleDef,
   ExternalAppsModuleDef,
 ];

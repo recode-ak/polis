@@ -9,6 +9,7 @@
     "test": "bun test --pass-with-no-tests"
   },
   "dependencies": {
+    "@polis/be-activities": "workspace:*",
     "@polis/be-app": "workspace:*",
     "@polis/be-apps": "workspace:*",
     "@polis/be-artifacts": "workspace:*",

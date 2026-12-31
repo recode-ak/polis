@@ -7,6 +7,7 @@
     "./projects": "./src/projects.ts",
     "./labor": "./src/labor.ts",
     "./reports": "./src/reports.ts",
+    "./activities": "./src/activities.ts",
     "./questionnaires": "./src/questionnaires.ts",
     "./history": "./src/history.ts",
     "./apps": "./src/apps.ts",
@@ -17,6 +18,7 @@
     "test": "bun test --pass-with-no-tests"
   },
   "dependencies": {
+    "@polis/be-activities": "workspace:*",
     "@polis/be-app": "workspace:*",
     "@polis/be-apps": "workspace:*",
     "@polis/be-artifacts": "workspace:*",

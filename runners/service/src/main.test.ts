@@ -157,8 +157,9 @@ describe('запуск и остановка', () => {
       // Строка о задании может прийти тем же куском.
       expect(line.split('\n')[0]).toBe(`open-polis: ${url}, компаний — 1`);
       expect(await names(url)).toEqual(['u7-dev']);
-      // Кругов нет, а база уже есть: в снимок она войдёт сегодня же.
+      // Записей нет, а базы уже есть: в снимок они войдут сегодня же.
       expect(existsSync(dir().file('questionnaires.db'))).toBe(true);
+      expect(existsSync(dir().file('activities.db'))).toBe(true);
       proc.kill(signal);
       expect(await proc.exited).toBe(0);
     },

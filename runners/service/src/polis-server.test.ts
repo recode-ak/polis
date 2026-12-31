@@ -271,6 +271,17 @@ describe('анкеты', () => {
   });
 });
 
+describe('мероприятия', () => {
+  it('вход открыт: мероприятия нет — так и отвечает', async () => {
+    const activityId = testUuid('activity');
+    const res = await live().raw('activities', 'getActivity', { activityId });
+    expect(res).toMatchObject({
+      ok: false,
+      error: { code: 'ACTIVITY_NOT_FOUND', payload: { activityId } },
+    });
+  });
+});
+
 describe('отчёты', () => {
   it('человек записал о себе и прочёл', async () => {
     const { raw } = live();

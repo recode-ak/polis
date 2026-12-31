@@ -13,7 +13,7 @@
 ## Связи
 
 - → Зависит от: [Пользователи](../user/index.md) (внешний модуль)
-- ← Зависит от: [История](../history/index.md), [Труд](../labor/index.md), [Проекты](../projects/index.md), [Анкеты](../questionnaires/index.md), [Отчётность](../reports/index.md)
+- ← Зависит от: [Мероприятия](../activities/index.md), [История](../history/index.md), [Труд](../labor/index.md), [Проекты](../projects/index.md), [Анкеты](../questionnaires/index.md), [Отчётность](../reports/index.md)
 
 ## Состав
 

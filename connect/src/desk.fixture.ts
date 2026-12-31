@@ -16,6 +16,7 @@ import {
   type UnitOfWork,
   UseCaseFromDef,
 } from 'dmg-core/app';
+import { ActivitiesModuleDef, ActivityErrors } from './activities';
 import { PolisErrors, PolisModuleDef } from './polis';
 import { ProjectErrors, ProjectsModuleDef, TaskErrors } from './projects';
 
@@ -23,7 +24,11 @@ import { ProjectErrors, ProjectsModuleDef, TaskErrors } from './projects';
 // как звала бы одну — через `calls` и `this.call`. Вход и ответ — строка JSON:
 // их вид зависит от того, кого зовут.
 
-const OPEN = [...PolisModuleDef.useCases, ...ProjectsModuleDef.useCases];
+const OPEN = [
+  ...PolisModuleDef.useCases,
+  ...ProjectsModuleDef.useCases,
+  ...ActivitiesModuleDef.useCases,
+];
 
 export const PassUcDef = UseCaseDef.define({
   name: 'pass',
@@ -41,6 +46,7 @@ export const PassUcDef = UseCaseDef.define({
     ...Object.values(PolisErrors),
     ...Object.values(ProjectErrors),
     ...Object.values(TaskErrors),
+    ...Object.values(ActivityErrors),
   ],
 });
 
@@ -48,7 +54,7 @@ export const DeskModuleDef = ModuleDef.define({
   name: 'desk',
   label: 'Стол',
   description: 'Модуль приложения-потребителя.',
-  dependsOn: [PolisModuleDef, ProjectsModuleDef],
+  dependsOn: [PolisModuleDef, ProjectsModuleDef, ActivitiesModuleDef],
   aggregates: [],
   useCases: [PassUcDef],
   reactions: [],

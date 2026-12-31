@@ -1,4 +1,5 @@
 import type { CompanyExample } from '@polis/be-polis';
+import { ExternalActivitiesModuleDef } from '@polis/domain/activities/contract';
 import { ExternalAppsModuleDef } from '@polis/domain/apps/contract';
 import { ExternalHistoryModuleDef } from '@polis/domain/history/contract';
 import { ExternalLaborModuleDef } from '@polis/domain/labor/contract';
@@ -94,6 +95,16 @@ export function questionnaires<U extends Identified>(
   source: OpenPolisSource,
 ): ModuleFactory<U> {
   return external(ExternalQuestionnairesModuleDef, source);
+}
+
+/**
+ * Модуль «Мероприятия»: кого позвали на код-ревью или в пару и кто помог.
+ * Пока только живой сервис: примеров в памяти у него ещё нет.
+ */
+export function activities<U extends Identified>(
+  source: ServiceSource,
+): ModuleFactory<U> {
+  return external(ExternalActivitiesModuleDef, source);
 }
 
 /**

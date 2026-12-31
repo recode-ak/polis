@@ -1,4 +1,5 @@
 import { AppDef } from 'dmg-core';
+import { ActivitiesModuleDef } from './activities/contract';
 import { AppsModuleDef } from './apps/contract';
 import { ArtifactsModuleDef } from './artifacts/contract';
 import { HistoryModuleDef } from './history/contract';
@@ -30,6 +31,7 @@ export const PolisAppDef = AppDef.define({
     ReportsModuleDef,
     TrapsModuleDef,
     QuestionnairesModuleDef,
+    ActivitiesModuleDef,
     // gen:modules
   ],
   processes: [MembershipProcessDef, WorkRecordProcessDef],

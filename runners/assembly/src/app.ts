@@ -1,6 +1,11 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  ActivitySqliteRepo,
+  activitiesStore,
+  createActivitiesModule,
+} from '@polis/be-activities';
+import {
   EventFile,
   type LanguageModel,
   OpenAiModel,
@@ -38,6 +43,7 @@ import {
   WeekSummarySqliteRepo,
 } from '@polis/be-reports';
 import { createTrapsModule, TrapSqliteRepo } from '@polis/be-traps';
+import { ActivitiesModuleDef } from '@polis/domain/activities/contract';
 import { AppsModuleDef } from '@polis/domain/apps/contract';
 import {
   ArtifactsModuleDef,
@@ -148,6 +154,8 @@ export class App {
   private readonly outgoing: SqliteStore | undefined;
   /** База анкет: своя, и вести из неё ждут шину в ней же (D-PL-44). */
   private readonly questionnaires: SqliteStore;
+  /** База мероприятий: своя, исходящих в ней нет. */
+  private readonly activities: SqliteStore;
   /** Операции по адресу `<module>.<operation>`. */
   private readonly operations: ReadonlyMap<string, AnyUseCaseDef>;
 
@@ -164,6 +172,11 @@ export class App {
       clock: ports.clock ?? systemClock,
     });
     this.questionnaires = store;
+    const activities = activitiesStore({
+      path: join(env.dataDir, 'activities.db'),
+      clock: ports.clock ?? systemClock,
+    });
+    this.activities = activities;
     // Фабрики модулей — из входа пакета реализации @polis/be-<m> (backend/<m>/src/index.ts)
     // с замыканием на репозитории. Вставляет `dmg-core gen module`
     // (Def — и в состав `AppDef`, `gen.appDef`), репозитории — `gen aggregate`.
@@ -278,6 +291,15 @@ export class App {
             // gen:repos:questionnaires
           }),
       },
+      {
+        def: ActivitiesModuleDef,
+        create: (deps) =>
+          createActivitiesModule({
+            ...deps,
+            activityRepo: new ActivitySqliteRepo(activities),
+            // gen:repos:activities
+          }),
+      },
       // gen:modules
     ];
     this.outgoing = App.outgoing(env, ports.clock ?? systemClock);
@@ -335,11 +357,12 @@ export class App {
   }
 
   /**
-   * Создаёт базу анкет, если её нет. Зовёт сервис при запуске: с первого же
-   * снимка база в нём есть, и пропажу видно.
+   * Создаёт базы анкет и мероприятий, если их нет. Зовёт сервис при запуске: с
+   * первого же снимка обе в нём есть, и пропажу видно.
    */
   async openData(): Promise<void> {
     await this.questionnaires.commit([() => {}], []);
+    await this.activities.commit([() => {}], []);
   }
 
   /** Подписывает реакции всех модулей; возвращает остановку. */
