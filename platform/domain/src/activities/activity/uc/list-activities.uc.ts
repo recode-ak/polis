@@ -49,7 +49,7 @@ const LIST_ACTIVITIES = {
     states: v.pipe(
       v.optional(namedUpTo(PersonStateVo)),
       v.description(
-        'Где сейчас кто-то из personIds, а без них — кто угодно; нет — где угодно',
+        'До 100 состояний: где сейчас кто-то из personIds, а без них — кто угодно; нет — где угодно',
       ),
     ),
     openedBy: v.pipe(

@@ -155,6 +155,16 @@ it('мероприятия: база в снимке, и восстановле�
   expect(restored).toMatchObject({ previous: [{ title: 'Код' }] });
 });
 
+it('данные те же — второго снимка нет, и это не отказ', async () => {
+  database('activities.db', 'activity');
+  expect((await backup()).code).toBe(0);
+
+  const { code, said } = await backup();
+  expect(said).toContain('Данные те же, что в снимке db-backups/0');
+  expect(code).toBe(10);
+  expect(readdirSync(join(dir().path, 'db-backups'))).toEqual(['0']);
+});
+
 it('мероприятия: пропали строка или вся база — отказ, снимка нет', async () => {
   const file = join(dir().path, 'data/activities.db');
   database('activities.db', 'activity');

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'bun:test';
+import { ActivitiesModuleDef as InnerActivitiesDef } from '@polis/domain/activities/contract';
 import { HistoryModuleDef as InnerHistoryDef } from '@polis/domain/history/contract';
 import { LaborModuleDef as InnerLaborDef } from '@polis/domain/labor/contract';
 import { ProjectsModuleDef as InnerProjectsDef } from '@polis/domain/projects/contract';
 import { ReportsModuleDef as InnerReportsDef } from '@polis/domain/reports/contract';
 import { expectErr, expectOk, TEST_NOW, testUuid } from 'dmg-core/testing';
+import { ActivitiesModuleDef } from './activities';
 import { consumer } from './consumer.fixture';
 import { HistoryModuleDef } from './history';
 import { type CompaniesSource, company, project } from './index';
@@ -59,7 +61,7 @@ const source = { companies, projects: [site] };
 
 const boris = { personId: BORIS, name: 'Борис' };
 
-describe('open-polis/projects, /labor, /reports и /history — договоры', () => {
+describe('open-polis/projects, /labor, /reports, /activities и /history — договоры', () => {
   it.each([
     {
       def: ProjectsModuleDef,
@@ -81,6 +83,12 @@ describe('open-polis/projects, /labor, /reports и /history — договоры
     {
       def: ReportsModuleDef,
       inner: InnerReportsDef,
+      needs: ['polis', 'projects'],
+      closed: [],
+    },
+    {
+      def: ActivitiesModuleDef,
+      inner: InnerActivitiesDef,
       needs: ['polis', 'projects'],
       closed: [],
     },
