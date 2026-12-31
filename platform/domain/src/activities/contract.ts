@@ -1,0 +1,39 @@
+/**
+ * Контракт модуля activities (D-45) — вход для остального кода: паспорт
+ * модуля, Def внешних операций и ошибки. Ar, ArDef и схемы entity сюда не
+ * входят.
+ */
+
+/** Кто: реестр модулей сборки. Зачем: паспорт модуля; `External…` — договор для других приложений. */
+export {
+  ActivitiesModuleDef,
+  ExternalActivitiesModuleDef,
+} from './activities.module';
+/** Кто: транспорт. Зачем: ветвление по коду отказа. */
+export { ActivityErrors } from './activity/activity.errors';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: закончить мероприятие. */
+export {
+  CloseActivityUcDef,
+  ExternalCloseActivityUcDef,
+} from './activity/uc/close-activity.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: прочесть мероприятие. */
+export {
+  ExternalGetActivityUcDef,
+  GetActivityUcDef,
+} from './activity/uc/get-activity.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: дозвать людей. */
+export {
+  ExternalInviteToActivityUcDef,
+  InviteToActivityUcDef,
+} from './activity/uc/invite-to-activity.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: отметить человека. */
+export {
+  ExternalMarkActivityUcDef,
+  MarkActivityUcDef,
+} from './activity/uc/mark-activity.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: завести мероприятие. */
+export {
+  ExternalOpenActivityUcDef,
+  OpenActivityUcDef,
+} from './activity/uc/open-activity.uc';
+// gen:exports

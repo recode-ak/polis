@@ -1,0 +1,78 @@
+import { ModuleDef } from 'dmg-core';
+import { ExternalPolisModuleDef, PolisModuleDef } from '../polis/contract';
+import {
+  ExternalProjectsModuleDef,
+  ProjectsModuleDef,
+} from '../projects/contract';
+import { ActivityArDef } from './activity/activity.ar';
+import {
+  CloseActivityUcDef,
+  ExternalCloseActivityUcDef,
+} from './activity/uc/close-activity.uc';
+import {
+  ExternalGetActivityUcDef,
+  GetActivityUcDef,
+} from './activity/uc/get-activity.uc';
+import {
+  ExternalInviteToActivityUcDef,
+  InviteToActivityUcDef,
+} from './activity/uc/invite-to-activity.uc';
+import {
+  ExternalMarkActivityUcDef,
+  MarkActivityUcDef,
+} from './activity/uc/mark-activity.uc';
+import {
+  ExternalOpenActivityUcDef,
+  OpenActivityUcDef,
+} from './activity/uc/open-activity.uc';
+// gen:defs:imports
+
+export const ActivitiesModuleDef = ModuleDef.define({
+  name: 'activities',
+  label: 'Мероприятия',
+  description:
+    'Встречи людей вокруг дела: код-ревью, работа в паре. Приложение заводит мероприятие у проекта, цели или задачи, зовёт людей и отмечает, кто взялся, сделал, с каким ответом и кого просят снова; потом заканчивает. Прежние отметки видны всегда. Задачи людям открывает само приложение, и кто из людей что вправе, решает оно: здесь проверяется только его подпись.',
+  dependsOn: [
+    PolisModuleDef,
+    ProjectsModuleDef,
+    // gen:defs:dependsOn
+  ],
+  aggregates: [
+    ActivityArDef,
+    // gen:defs:aggregates
+  ],
+  useCases: [
+    OpenActivityUcDef,
+    InviteToActivityUcDef,
+    MarkActivityUcDef,
+    CloseActivityUcDef,
+    GetActivityUcDef,
+    // gen:defs:useCases
+  ],
+  reactions: [
+    // gen:defs:reactions
+  ],
+  jobs: [
+    // gen:defs:jobs
+  ],
+});
+
+/** Договор модуля для других приложений: `dependsOn` — чьи отказы он называет. */
+export const ExternalActivitiesModuleDef = ModuleDef.define({
+  name: ActivitiesModuleDef.name,
+  label: 'Мероприятия (open-polis)',
+  description:
+    'Записать встречу людей вокруг дела: приложение, которое ведёт полис, заводит мероприятие у проекта, цели или задачи, зовёт людей, отмечает взявших и сделавших и заканчивает. Все перемены — с подписью приложения, которое завело. Вестей нет: каждую перемену делаешь ты сам. Задачи людям открывай openAppTask, после мероприятия; миг для них бери из ответа. Прочесть может любой, и гость.',
+  external: true,
+  dependsOn: [ExternalPolisModuleDef, ExternalProjectsModuleDef],
+  aggregates: [ActivityArDef],
+  useCases: [
+    ExternalOpenActivityUcDef,
+    ExternalInviteToActivityUcDef,
+    ExternalMarkActivityUcDef,
+    ExternalCloseActivityUcDef,
+    ExternalGetActivityUcDef,
+  ],
+  reactions: [],
+  jobs: [],
+});
