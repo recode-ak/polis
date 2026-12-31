@@ -34,7 +34,7 @@
 - [Задачи приложений](../platform/domain/docs/app-tasks.md) — меняешь задачи от приложения или их сверку; [анкеты](../platform/domain/docs/questionnaires.md) — круг и ответы
 - [Вести приложениям](../platform/domain/docs/notices.md) — меняешь, что сообщать соседнему приложению; [их экраны](../platform/tasks-ui/docs/tasks-ui.md) — что видит человек
 - [История](../platform/domain/docs/history.md) — меняешь ответ о прошлом компании, проекта или задачи, добавляешь вид записи или ещё один объект с историей
-- [Приложения](../platform/domain/docs/apps.md) — заводишь новое приложение или опираешься на имя приложения
+- [Мероприятия](../platform/domain/docs/activities.md) — меняешь отметки или счёт; [приложения](../platform/domain/docs/apps.md) — заводишь новое
 - [Артефакты](../platform/domain/docs/artifacts.md) — меняешь приём сессий, чистку или разбор; [ловушки](../platform/domain/docs/traps.md) — базу ошибок агентов
 - [Труд](../platform/domain/docs/labor.md) — меняешь записи работы, часы или сводку; [отчётность](../platform/domain/docs/reports.md) — отчёты за день
 - [Пользователи](./roadmap/users.md) — модулю нужны люди: внешний модуль `user` из `open-users`, своего у polis нет
@@ -53,7 +53,7 @@
 - [Менять из приложения](./guides/connect-actions.md) — приложение правит компанию или проект от имени человека
 - [Вести проект из приложения](./guides/connect-projects.md) — от передачи команде до закрытия; [анкеты](./guides/connect-questionnaires.md) — спросить людей
 - [Задачи и «Текущие»](./guides/connect-tasks.md) — люди получают задачи; боту — [экраны](./guides/connect-screens.md), [«Записать сделанное»](./guides/connect-done.md)
-- [Задачи от имени приложения](./guides/connect-app-tasks.md) — открывает само; [сверка](./guides/connect-app-sync.md)
+- [Задачи от имени приложения](./guides/connect-app-tasks.md) — открывает само; [сверка](./guides/connect-app-sync.md); [мероприятия](./guides/connect-activities.md) — звать людей
 - [Отчёты](./guides/connect-reports.md) — что сделано; [какие вести](./guides/connect-keep-reports.md), [итог дня](./guides/connect-day-summary.md)
 - [Повторить действие](./guides/connect-repeat.md) — ответ потерялся, отказ на повтор; [опоздавшее, перенос](./guides/connect-past.md) — записали позже
 - [Журнал выпусков](../CHANGELOG.md) — поднимаешь `open-polis` в приложении или готовишь его версию

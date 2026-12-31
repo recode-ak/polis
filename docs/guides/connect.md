@@ -10,7 +10,7 @@ open-polis хранит компании, которые живут по при�
 
 ## Что можно спросить
 
-Семь модулей, у каждого свой вход пакета. Подключаешь те, что нужны, но «Проекты» и «Анкеты» — вместе с «Полисом», а «Труд» и «Отчётность» — вместе с обоими: их отказы называют эти модули. «История» и «Приложения» других не требуют.
+Восемь модулей, у каждого свой вход пакета. Подключаешь те, что нужны, но «Проекты» и «Анкеты» — вместе с «Полисом», а «Труд», «Отчётность» и «Мероприятия» — вместе с обоими: их отказы называют эти модули. «История» и «Приложения» других не требуют.
 
 | Модуль, вход | Операция | Вход | Ответ |
 |---|---|---|---|
@@ -38,6 +38,7 @@ open-polis хранит компании, которые живут по при�
 | | `listSummaryEntries` | `{ summaryId }` | из каких записей итог и какие в него не вошли |
 | | `getSummaryTime`, `getWeekTime`, `getReportingMark` | `{ polisId }`; у метки и `{ goalId }` | в котором часу итог; какие дни в неделе; собирает ли итог polis сам |
 | «Анкеты», `open-polis/questionnaires` | `getRound`, `listRounds`, `listPersonAnswers` | `{ roundId }`; отбор и страница | [спросить людей и собрать ответы](./connect-questionnaires.md): круг целиком, круги без слов, что сказали о людях. Там же — открыть круг, вести человека по листу, править и стирать |
+| «Мероприятия», `open-polis/activities` | `getActivity`, `listActivities`, `countActivities` | `{ activityId }`; отбор и страница; `{ personIds }` | [позвать людей и отметить, кто сделал](./connect-activities.md): мероприятие целиком, по отбору, сколько раз звали и сделал. Там же — завести, отметить, закончить |
 | «История», `open-polis/history` | `getHistory` | `{ objectId, personId?, since? }` | записи компании, проекта или задачи по порядку: что, когда, о ком, кто записал, что было раньше и какими словами |
 | «Приложения», `open-polis/apps` | `listApps` | `{}` | `apps`: какие приложения знает polis — `name` для кода, `label` для людей |
 
@@ -63,9 +64,9 @@ open-polis хранит компании, которые живут по при�
 3. На каждый нужный модуль — файл договора с одной строкой:
    - `<домен>/polis/contract.ts` — `export * from 'open-polis/polis';`
    - `<домен>/projects/contract.ts` — `export * from 'open-polis/projects';`
-   - `labor`, `reports`, `questionnaires`, `history` и `apps` — так же, из `open-polis/labor`, `open-polis/reports`, `open-polis/questionnaires`, `open-polis/history`, `open-polis/apps`
-4. `biome.json`, правило ARC-02: `"!open-polis/polis"`, `"!open-polis/projects"`, `"!open-polis/labor"`, `"!open-polis/reports"`, `"!open-polis/questionnaires"`, `"!open-polis/history"`, `"!open-polis/apps"` — в списки импортов **обеих** секций домена. Вход `open-polis/connect` домену закрыт: он для сборки, причём серверной, под Bun — берёт `bun:sqlite`, в браузерный код не входит.
-5. `PolisModuleDef`, `ProjectsModuleDef`, `LaborModuleDef`, `ReportsModuleDef`, `QuestionnairesModuleDef`, `HistoryModuleDef`, `AppsModuleDef` из этих `contract.ts` — в `modules` своего `AppDef`.
+   - `labor`, `reports`, `questionnaires`, `activities`, `history` и `apps` — так же, из `open-polis/labor`, `open-polis/reports`, `open-polis/questionnaires`, `open-polis/activities`, `open-polis/history`, `open-polis/apps`
+4. `biome.json`, правило ARC-02: `"!open-polis/polis"`, `"!open-polis/projects"`, `"!open-polis/labor"`, `"!open-polis/reports"`, `"!open-polis/questionnaires"`, `"!open-polis/activities"`, `"!open-polis/history"`, `"!open-polis/apps"` — в списки импортов **обеих** секций домена. Вход `open-polis/connect` домену закрыт: он для сборки, причём серверной, под Bun — берёт `bun:sqlite`, в браузерный код не входит.
+5. `PolisModuleDef`, `ProjectsModuleDef`, `LaborModuleDef`, `ReportsModuleDef`, `QuestionnairesModuleDef`, `ActivitiesModuleDef`, `HistoryModuleDef`, `AppsModuleDef` из этих `contract.ts` — в `modules` своего `AppDef`.
 6. Источник — живой сервис или примеры в памяти — [собирает раннер](./connect-build.md).
 
 ## Вызов

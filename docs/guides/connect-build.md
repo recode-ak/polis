@@ -6,7 +6,7 @@
 
 ## Источник
 
-Поле в `AppEnv` (`app.types.ts`) — `readonly openPolis: OpenPolisSource;`, строки в списке модулей `ApiApp` (`app.ts`) — `polis(env.openPolis)`, `projects(env.openPolis)`, `labor(env.openPolis)`, `reports(env.openPolis)`, `questionnaires(env.openPolis)`, `history(env.openPolis)`, `apps(env.openPolis)`; имена — из `open-polis/connect`. Источник один на все, собирает его раннер (`url` — из его окружения, нет — пример в памяти):
+Поле в `AppEnv` (`app.types.ts`) — `readonly openPolis: OpenPolisSource;`, строки в списке модулей `ApiApp` (`app.ts`) — `polis(env.openPolis)`, `projects(env.openPolis)`, `labor(env.openPolis)`, `reports(env.openPolis)`, `questionnaires(env.openPolis)`, `activities(env.openPolis)`, `history(env.openPolis)`, `apps(env.openPolis)`; имена — из `open-polis/connect`. Источник один на все, собирает его раннер (`url` — из его окружения, нет — пример в памяти):
 
 ```ts
 import { company, type OpenPolisSource, project } from 'open-polis/connect';

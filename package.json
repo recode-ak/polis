@@ -95,6 +95,7 @@
     "backend/activities/package.json",
     "docs/guides/connect.md",
     "docs/guides/connect-actions.md",
+    "docs/guides/connect-activities.md",
     "docs/guides/connect-answers.md",
     "docs/guides/connect-app-sync.md",
     "docs/guides/connect-app-tasks.md",
