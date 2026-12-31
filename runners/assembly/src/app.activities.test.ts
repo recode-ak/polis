@@ -117,10 +117,18 @@ describe('App: мероприятия', () => {
     // Ответ не с «сделал» — отказ на входе, и он слов не выдаёт.
     const wrong = { ...answered, state: 'taken' };
     expectErr(await send('activities.markActivity', wrong), 'INPUT_VALIDATION');
+    const [edited, late] = ['Слово-правка', 'Слово-поздно'];
+    await act('activities.editActivity', { ...one, text: edited });
+    const listed = { personIds: [MARK], states: ['done'] };
+    await act('activities.listActivities', listed);
     const end = { ...one, outcome: 'done', reason };
     await act('activities.closeActivity', end);
+    const again = await send('activities.editActivity', { ...one, text: late });
+    expectErr(again, 'ACTIVITY_CLOSED');
+    expect(filesWith(late)).toEqual([]);
     const read = JSON.stringify(await act('activities.getActivity', one));
-    for (const hidden of [text, role.label, answer, reason, VERA, MARK]) {
+    const words = [text, edited, role.label, answer, reason];
+    for (const hidden of [...words, VERA, MARK]) {
       expect(read).toContain(hidden);
       expect(filesWith(hidden)).toEqual(['activities.db']);
     }
