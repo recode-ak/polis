@@ -6,8 +6,9 @@ import type { ActivityFilter, ActivityRepo } from '../activity/activity.repo';
 
 /**
  * `person` — кого звали и кто пришёл сам: код роли, где он сейчас и когда
- * позвали, впервые взял и впервые сделал; `NULL` — такого не было. Отборы и
- * счёт пойдут по этим строкам, а отметки целиком лежат в `state`.
+ * позвали, впервые взял и впервые сделал; `NULL` — такого не было. Отборы идут
+ * по этим строкам, а отметки целиком лежат в `state`. Указатели — по замеру:
+ * «где человека ждут» и порядок страниц.
  */
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS activity (
@@ -34,6 +35,8 @@ CREATE TABLE IF NOT EXISTS person (
   done INTEGER,
   PRIMARY KEY (activity, person)
 );
+CREATE INDEX IF NOT EXISTS activity_opened ON activity (opened);
+CREATE INDEX IF NOT EXISTS person_state ON person (person, state);
 `;
 
 type Param = string | number;
