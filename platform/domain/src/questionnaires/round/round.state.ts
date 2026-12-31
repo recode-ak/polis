@@ -1,4 +1,9 @@
-import { actionInput, TextFields, TextLimits } from '@polis/kernel';
+import {
+  actionInput,
+  PersonalField,
+  TextFields,
+  TextLimits,
+} from '@polis/kernel';
 import { BaseEntityFields, F } from 'dmg-core';
 import * as v from 'valibot';
 import { GoneFields } from '../gone';
@@ -107,6 +112,7 @@ export const RoundFields = {
     v.optional(refsOf('Что приложение хочет найти потом')),
     v.description('Что приложение хочет найти потом; нет — ничего'),
   ),
+  personal: PersonalField,
   openedAt: F.timestamp('открытия'),
   expiresAt: v.pipe(
     v.optional(F.timestamp('срока')),
@@ -198,6 +204,7 @@ export const RoundState = v.strictObject({
   polisId: RoundFields.polisId,
   occasion: RoundFields.occasion,
   refs: RoundFields.refs,
+  personal: RoundFields.personal,
   openedAt: RoundFields.openedAt,
   expiresAt: RoundFields.expiresAt,
   sheets: RoundFields.sheets,
@@ -275,6 +282,7 @@ export const OpenRoundInput = v.pipe(
     polisId: RoundFields.polisId,
     occasion: occasionOf(line),
     refs: RoundFields.refs,
+    personal: RoundFields.personal,
     expiresAt: RoundFields.expiresAt,
     sheets: SheetsInput,
     asked: v.pipe(

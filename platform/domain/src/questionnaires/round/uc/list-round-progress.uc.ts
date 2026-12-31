@@ -25,6 +25,7 @@ const LIST_ROUND_PROGRESS = {
           polisId: RoundFields.polisId,
           occasion: RoundFields.occasion,
           refs: RoundFields.refs,
+          personal: RoundFields.personal,
           openedAt: RoundFields.openedAt,
           expiresAt: RoundFields.expiresAt,
           imported: RoundFields.imported,

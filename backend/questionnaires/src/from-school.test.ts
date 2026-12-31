@@ -82,7 +82,7 @@ const course = [
 const wish = (key: string, opened: number, rest: object) => ({
   ...{ roundId: id(key), app: SCHOOL, polisId: POLIS, openedAt: day(opened) },
   occasion: { kind: 'course-wish', key, label: 'Анкета курса' },
-  refs: { courseId: 'c1' },
+  ...{ refs: { courseId: 'c1' }, personal: true },
   sheets: [
     {
       code: 'course',
@@ -176,6 +176,7 @@ const rounds = {
 };
 type Rounds = typeof rounds;
 type Round = Rounds[string];
+type Labeled = { readonly personal?: boolean };
 const SIZE = Object.keys(rounds).length;
 
 const fileOf = (all: Record<string, object>) => ({
@@ -250,6 +251,11 @@ describe('Перенос: что видно после', () => {
       },
       { roundId: id(ALL), finishedAt: day(3), answered: 1, imported: true },
     ]);
+  });
+
+  it('анкеты персональные, отзывы — нет', async () => {
+    expect(await roundOf(DONE)).toMatchObject({ personal: true });
+    expect(await roundOf(ALL)).not.toHaveProperty('personal');
   });
 
   it('пустое окно — спросили двоих, не сказал никто', async () => {
@@ -405,6 +411,7 @@ describe('Перенос: повтор и числа', () => {
       'Анкет: 4 — законченных: 1, прерванных: 2, идущих: 1',
       'Ответов в анкетах: 5',
       'Спрошенных: 10 — закончили: 4, черновиков: 2; авторов: 2',
+      'Персональных: 4',
       'Дни: с 2026-10-01 по 2026-10-20',
     ]);
   });
@@ -415,6 +422,12 @@ describe('Перенос: повтор и числа', () => {
     expect(await move()).toEqual({ ...first, moved: 0, skipped: SIZE });
     expect(first.differs).toEqual([]);
     expect(await dump()).toEqual(before);
+  });
+
+  it('записано без метки «персональное», а в файле она есть — differs', async () => {
+    const { personal: _, ...open } = rounds[DONE] as Round & Labeled;
+    await move(fileOf({ ...rounds, [DONE]: open }));
+    expect(await move()).toMatchObject({ moved: 0, differs: [id(DONE)] });
   });
 
   it('новый круг во втором файле добавлен, прежние — нет', async () => {

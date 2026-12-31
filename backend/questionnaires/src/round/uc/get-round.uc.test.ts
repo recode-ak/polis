@@ -166,6 +166,35 @@ describe('GetRoundUc', () => {
     ]);
   });
 
+  it('персональный: метка во всех чтениях, слова — как у любого круга', async () => {
+    const roundId = testUuid('personal');
+    const [askedId, other] = [testUuid('personal-m'), testUuid('personal-s')];
+    const input = {
+      ...{ ...openInput, roundId, personal: true as const },
+      occasion: { ...openInput.occasion, key: 'personal' },
+      asked: openInput.asked.map((each, at) => ({
+        ...{ ...each, askedId: at === 0 ? askedId : other },
+      })),
+    };
+    expectOk(await stand.open(input));
+    const mark = { personal: true };
+    const { items: going } = expectOk(await stand.progress());
+    expect(going.find((each) => each.roundId === roundId)).toMatchObject(mark);
+    const mine = expectOk(await stand.mine(askedId, as(MENTOR)));
+    expect(mine.round).toMatchObject(mark);
+
+    expectOk(await stand.save({ ...mentorSays, askedId }, as(MENTOR)));
+    expectOk(await stand.finish(askedId, as(MENTOR)));
+    expectOk(await stand.finish(other, as(STUDENT)));
+    expect(expectOk(await stand.round(GUEST, roundId))).toMatchObject({
+      ...{ ...mark, answers: [{ said: [mentorSaid] }, { said: [] }] },
+    });
+    const listed = expectOk(await stand.rounds({ open: false }));
+    expect(listed.items).toMatchObject([{ roundId, ...mark }]);
+    const about = expectOk(await stand.about({ personIds: [STUDENT] }));
+    expect(about.items).toMatchObject([{ roundId, ...mark }]);
+  });
+
   it('круга нет — ROUND_NOT_FOUND', async () => {
     const res = await stand.round(GUEST, POLIS);
     expect(expectErr(res, 'ROUND_NOT_FOUND').payload).toEqual({

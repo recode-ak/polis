@@ -161,9 +161,10 @@ export class RoundAr extends Aggregate<typeof RoundArDef> {
   /** Круг без спрошенных и задач — для ответов. */
   details(at: Timestamp) {
     const { uuid, app, polisId, occasion, refs } = this.state;
-    const { openedAt, expiresAt } = this.state;
+    const { openedAt, expiresAt, personal } = this.state;
     return {
       ...{ roundId: uuid, app, polisId, occasion, refs },
+      ...(personal && { personal }),
       ...{ openedAt, expiresAt, closed: this.ended(at) },
     };
   }

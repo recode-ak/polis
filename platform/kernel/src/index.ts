@@ -24,6 +24,7 @@ export {
 export { PeopleAnswer } from './people-answer';
 export { PeopleNames } from './people-names';
 export { PersonVo } from './person';
+export { PersonalField } from './personal';
 export { RecordFields } from './record-fields';
 export {
   type ObjectRecord,
