@@ -462,8 +462,9 @@ describe('sayAbsent', () => {
     expect(mark(activity, foreign(2, { answer: FINE }), VERA).changed).toBe(
       true,
     );
-    const done = { state: 'done', at: after(2), by: AUTHOR, answer: FINE };
-    expect(personOf(activity)?.marks).toEqual([done]);
+    expect(personOf(activity)?.marks).toEqual([
+      { state: 'done', at: after(2), by: AUTHOR, answer: FINE },
+    ]);
     expect(expectOk(absent(activity))).toBe(true);
   });
 
