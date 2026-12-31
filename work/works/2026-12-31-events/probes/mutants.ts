@@ -1,5 +1,5 @@
 /**
- * Проба ревью фазы 1, дополнена в фазах 2 и 3 (имена с «Ф2» и «Ф3»): поломки, которых `dmg-core mutate` не порождает, —
+ * Проба ревью фазы 1, дополнена в фазах 2–4 (имена с «Ф2», «Ф3», «Ф4»): поломки, которых `dmg-core mutate` не порождает, —
  * снятый предел длины, нестрогий вход, другой порядок отказов. Каждая должна
  * уронить тест или хотя бы `docs:gen:check`. Работает в своей временной копии, рабочее дерево не трогает.
  *
@@ -635,6 +635,19 @@ const MUTANTS: [string, string, string, string][] = [
     `${B}activity/uc/say-absent.uc.ts`,
     'if (changed) uow',
     'if (!changed) uow',
+  ],
+  [
+    'Ф4: закрытие дела заканчивает мероприятия',
+    'backend/projects/src/project/uc/complete-project.uc.ts',
+    'const within = await withinOf(',
+    `const { Database } = await import('bun:sqlite');
+    const seen = Bun.inspect(this.resolve.projectRepo, { depth: 9 });
+    const dir = /"([^"]+)\\/projects\\.project\\.json"/.exec(seen)?.[1];
+    if (!dir) throw new Error('каталог данных не найден');
+    const db = new Database(dir + '/activities.db');
+    db.run("UPDATE activity SET closed = 1, outcome = 'done'");
+    db.close();
+    const within = await withinOf(`,
   ],
 ];
 
