@@ -297,7 +297,7 @@ describe.each(sources)('%s: open-polis/activities', (_name, open) => {
 });
 
 describe('open-polis/activities на живом сервисе', () => {
-  it('полис берётся у дела: цель, проект со своим полисом, задача приложения; закрытое — тоже', async () => {
+  it('полис берётся у дела: цель, проект со своим полисом, задача приложения; закрытое — тоже; закрыть его мероприятие не мешает', async () => {
     const stand = await live();
     const { school, alone, command, polisId } = stand;
     const lead = async (path: string, input: object) => {
@@ -337,6 +337,8 @@ describe('open-polis/activities на живом сервисе', () => {
     // Свой полис закрывается вместе с проектом: новое завести негде.
     const words = { projectId: project, words: 'Есть' };
     await lead('projects.completeProject', words);
+    // Дела закрылись при открытых мероприятиях, и те остались открыты.
+    expect((await list(stand, { open: true })).total).toBe(5);
     const about = { kind: 'project', id: project };
     const input = { ...review, activityId: testUuid('f'), about };
     const res = await school.alone(M, 'openActivity', input);
