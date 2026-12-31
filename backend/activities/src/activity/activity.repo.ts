@@ -1,5 +1,8 @@
-import type { ActivityAr } from '@polis/domain/activities';
-import type { Timestamp } from 'dmg-core';
+import type {
+  ActivityAr,
+  CountActivitiesUcDef,
+} from '@polis/domain/activities';
+import type { OutputOf, Timestamp } from 'dmg-core';
 import type { Repository } from 'dmg-core/app';
 
 type Named = readonly string[] | undefined;
@@ -19,6 +22,20 @@ export type ActivityFilter = {
   readonly closedAfter?: Timestamp | undefined;
 };
 
+/** Чьи мероприятия считать; условия — как в `ActivityFilter`. */
+export type CountFilter = Pick<
+  ActivityFilter,
+  'polisIds' | 'kinds' | 'open'
+> & {
+  readonly personIds: readonly string[];
+  readonly openedAfter?: Timestamp | undefined;
+};
+
+/** Человек, вид, роль — и сколько раз. */
+export type CountedLine = OutputOf<
+  typeof CountActivitiesUcDef
+>['items'][number];
+
 type Page = {
   readonly offset?: number | undefined;
   readonly limit?: number | undefined;
@@ -36,4 +53,6 @@ export type ActivityRepo = Repository<ActivityAr> & {
   findById(uuid: string): Promise<ActivityAr | undefined>;
   /** Страница по отбору; прочие подходящие только считаются. */
   findListed(filter: ActivityFilter & Page): Promise<ListedActivities>;
+  /** Счёт по человеку, виду и роли; считает база, мероприятий не читая. */
+  count(filter: CountFilter): Promise<CountedLine[]>;
 };

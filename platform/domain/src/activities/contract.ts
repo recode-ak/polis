@@ -16,6 +16,11 @@ export {
   CloseActivityUcDef,
   ExternalCloseActivityUcDef,
 } from './activity/uc/close-activity.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: узнать, сколько людей звали и сколько они сделали. */
+export {
+  CountActivitiesUcDef,
+  ExternalCountActivitiesUcDef,
+} from './activity/uc/count-activities.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: править мероприятие. */
 export {
   EditActivityUcDef,
@@ -46,4 +51,9 @@ export {
   ExternalOpenActivityUcDef,
   OpenActivityUcDef,
 } from './activity/uc/open-activity.uc';
+/** Кто: транспорт; `External…` — другие приложения. Зачем: человек говорит «меня не было». */
+export {
+  ExternalSayAbsentUcDef,
+  SayAbsentUcDef,
+} from './activity/uc/say-absent.uc';
 // gen:exports

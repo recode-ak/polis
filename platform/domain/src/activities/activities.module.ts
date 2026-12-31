@@ -10,6 +10,10 @@ import {
   ExternalCloseActivityUcDef,
 } from './activity/uc/close-activity.uc';
 import {
+  CountActivitiesUcDef,
+  ExternalCountActivitiesUcDef,
+} from './activity/uc/count-activities.uc';
+import {
   EditActivityUcDef,
   ExternalEditActivityUcDef,
 } from './activity/uc/edit-activity.uc';
@@ -33,13 +37,17 @@ import {
   ExternalOpenActivityUcDef,
   OpenActivityUcDef,
 } from './activity/uc/open-activity.uc';
+import {
+  ExternalSayAbsentUcDef,
+  SayAbsentUcDef,
+} from './activity/uc/say-absent.uc';
 // gen:defs:imports
 
 export const ActivitiesModuleDef = ModuleDef.define({
   name: 'activities',
   label: 'Мероприятия',
   description:
-    'Встречи людей вокруг дела: код-ревью, работа в паре. Приложение заводит мероприятие у проекта, цели или задачи, зовёт людей и отмечает, кто взялся, сделал, с каким ответом и кого просят снова; правит начатое и потом заканчивает. Прежние отметки видны всегда. Задачи людям открывает само приложение, и кто из людей что вправе, решает оно: здесь проверяется только его подпись.',
+    'Встречи людей вокруг дела: код-ревью, работа в паре. Приложение заводит мероприятие у проекта, цели или задачи, зовёт людей и отмечает, кто взялся, сделал, с каким ответом и кого просят снова; правит начатое и потом заканчивает. За кого «сделал» отметил другой, тот может сказать «меня не было». Прежние отметки видны всегда, а счёт по людям собирает polis. Задачи людям открывает само приложение, и кто из людей что вправе, решает оно: здесь проверяется только его подпись.',
   dependsOn: [
     PolisModuleDef,
     ProjectsModuleDef,
@@ -57,6 +65,8 @@ export const ActivitiesModuleDef = ModuleDef.define({
     CloseActivityUcDef,
     GetActivityUcDef,
     ListActivitiesUcDef,
+    CountActivitiesUcDef,
+    SayAbsentUcDef,
     // gen:defs:useCases
   ],
   reactions: [
@@ -72,7 +82,7 @@ export const ExternalActivitiesModuleDef = ModuleDef.define({
   name: ActivitiesModuleDef.name,
   label: 'Мероприятия (open-polis)',
   description:
-    'Записать встречу людей вокруг дела: приложение, которое ведёт полис, заводит мероприятие у проекта, цели или задачи, зовёт людей, отмечает взявших и сделавших, правит начатое и заканчивает. Все перемены — с подписью приложения, которое завело. Вестей нет: каждую перемену делаешь ты сам. Задачи людям открывай openAppTask, после мероприятия; миг для них бери из ответа. Прочесть может любой, и гость.',
+    'Записать встречу людей вокруг дела: приложение, которое ведёт полис, заводит мероприятие у проекта, цели или задачи, зовёт людей, отмечает взявших и сделавших, правит начатое и заканчивает. Отмеченный другим может сказать «меня не было», а сколько каждого звали и сколько он сделал, считает countActivities. Все перемены — с подписью приложения, которое завело. Вестей нет: каждую перемену делаешь ты сам. Задачи людям открывай openAppTask, после мероприятия; миг для них бери из ответа. Прочесть может любой, и гость.',
   external: true,
   dependsOn: [ExternalPolisModuleDef, ExternalProjectsModuleDef],
   aggregates: [ActivityArDef],
@@ -84,6 +94,8 @@ export const ExternalActivitiesModuleDef = ModuleDef.define({
     ExternalCloseActivityUcDef,
     ExternalGetActivityUcDef,
     ExternalListActivitiesUcDef,
+    ExternalCountActivitiesUcDef,
+    ExternalSayAbsentUcDef,
   ],
   reactions: [],
   jobs: [],

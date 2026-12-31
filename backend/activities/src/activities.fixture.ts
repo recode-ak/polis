@@ -1,7 +1,9 @@
 import {
   ActivitiesModuleDef,
   type CloseActivityUcDef,
+  type CountActivitiesUcDef,
   type EditActivityUcDef,
+  type GetActivityUcDef,
   type InviteToActivityUcDef,
   type ListActivitiesUcDef,
   type MarkActivityUcDef,
@@ -25,6 +27,7 @@ import {
   GuestCaller,
   type Identified,
   type InputOf,
+  type OutputOf,
   ok,
   SystemCaller,
   Trace,
@@ -34,12 +37,14 @@ import { ModuleFacades } from 'dmg-core/app';
 import { StubFacade, testAppContext, testUuid } from 'dmg-core/testing';
 import type { ActivitiesDeps } from './activities.module';
 import { CloseActivityUc } from './activity/uc/close-activity.uc';
+import { CountActivitiesUc } from './activity/uc/count-activities.uc';
 import { EditActivityUc } from './activity/uc/edit-activity.uc';
 import { GetActivityUc } from './activity/uc/get-activity.uc';
 import { InviteToActivityUc } from './activity/uc/invite-to-activity.uc';
 import { ListActivitiesUc } from './activity/uc/list-activities.uc';
 import { MarkActivityUc } from './activity/uc/mark-activity.uc';
 import { OpenActivityUc } from './activity/uc/open-activity.uc';
+import { SayAbsentUc } from './activity/uc/say-absent.uc';
 import { activitiesStore } from './infra/activities.store';
 import { ActivitySqliteRepo } from './infra/activity.sqlite-repo';
 
@@ -87,6 +92,9 @@ export type MarkInput = InputOf<typeof MarkActivityUcDef>;
 type InviteInput = InputOf<typeof InviteToActivityUcDef>;
 type CloseInput = InputOf<typeof CloseActivityUcDef>;
 export type ListInput = InputOf<typeof ListActivitiesUcDef>;
+export type CountInput = InputOf<typeof CountActivitiesUcDef>;
+type Counted = OutputOf<typeof CountActivitiesUcDef>['items'][number];
+type Activity = OutputOf<typeof GetActivityUcDef>;
 type EditInput = InputOf<typeof EditActivityUcDef>;
 
 export const openInput: OpenInput = {
@@ -220,6 +228,20 @@ export class ActivitiesStand {
     return uc.handle(input, caller, fromApp(null));
   }
 
+  count(input: CountInput, caller: Caller<Identified> = GUEST) {
+    const uc = new CountActivitiesUc(this.deps, DEF);
+    return uc.handle(input, caller, fromApp(null));
+  }
+
+  sayAbsent(
+    caller: Caller<Identified> = as(VERA),
+    app: string | null = SCHOOL,
+    said: object = {},
+  ) {
+    const uc = new SayAbsentUc(this.deps, DEF);
+    return uc.handle({ activityId: ACTIVITY, ...said }, caller, fromApp(app));
+  }
+
   /** Сколько раз спрашивали соседей. */
   get asked(): number {
     return this.polis.received.length + this.projects.received.length;
@@ -229,4 +251,41 @@ export class ActivitiesStand {
   async stored() {
     return (await this.activityRepo.findById(ACTIVITY))?.snapshot();
   }
+}
+
+/** Тот же счёт перебором мероприятий, от новых к старым: с ним сверяют запрос. */
+export function countedByHand(
+  newest: readonly Activity[],
+  { personIds, polisIds, kinds, open, openedAfter }: CountInput,
+): Counted[] {
+  const lines = new Map<string, Counted>();
+  const fits = newest.filter(
+    ({ polisId, kind, closed, openedAt }) =>
+      closed?.outcome !== 'cancelled' &&
+      (polisIds?.includes(polisId) ?? true) &&
+      (kinds?.includes(kind) ?? true) &&
+      (open === undefined || open === !closed) &&
+      (openedAfter === undefined || openedAt > openedAfter),
+  );
+  for (const { kind, people } of fits) {
+    for (const { personId, as: role, invitedAt, state, marks } of people) {
+      if (!personIds.includes(personId) || state === 'absent') continue;
+      const did = (what: string) => marks.some((each) => each.state === what);
+      const isDone = did('done');
+      if (invitedAt === undefined && !isDone) continue;
+      const key = JSON.stringify([personId, kind, role.code]);
+      const zero = { invited: 0, taken: 0, done: 0, uninvited: 0 };
+      const line = lines.get(key) ?? { personId, kind, as: role, ...zero };
+      lines.set(key, line);
+      if (invitedAt === undefined) {
+        line.uninvited++;
+        continue;
+      }
+      line.invited++;
+      if (isDone || did('taken')) line.taken++;
+      if (isDone) line.done++;
+    }
+  }
+  const order = [...lines.entries()].sort(([a], [b]) => (a < b ? -1 : 1));
+  return order.map(([, line]) => line);
 }

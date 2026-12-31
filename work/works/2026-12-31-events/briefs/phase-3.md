@@ -62,7 +62,7 @@
 | `polisIds`, `kinds` | до 100, пустой не подходит никому |
 | `openedAfter` | строго позже, как `closedAfter` |
 | читает | любой, и гость |
-| кто зовёт `sayAbsent` | человек, прямо из приложения или из его операции; приложение без человека и гость — `UNAUTHORIZED` |
+| кто зовёт `sayAbsent` | человек, прямо из приложения или из его операции; приложение без человека — `ACCESS_DENIED` с правилом `isSelf`, как в «Анкетах»; гость — `UNAUTHORIZED` |
 | порядок отказов `sayAbsent` | `ACTIVITY_NOT_FOUND` → `ACCESS_DENIED` → `ACTIVITY_NOT_MARKED` |
 | повтор | уже `absent` — `changed: false` |
 | миг отметки | сейчас: `at` договор не даёт |

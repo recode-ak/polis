@@ -146,6 +146,15 @@ describe('ListActivitiesUc: отборы', () => {
     expect(total).toBe(expected.length);
   });
 
+  it('«меня не было» — тоже состояние: по нему находят, а среди «сделал» его нет', async () => {
+    const mark = { activityId: FIRST, personId: VERA, state: 'done' as const };
+    expectOk(await stand.mark(mark));
+    expectOk(await stand.sayAbsent(as(VERA), SCHOOL, { activityId: FIRST }));
+    const vera = { personIds: [VERA] };
+    expect(await idsIn({ ...vera, states: ['absent'] })).toEqual([FIRST]);
+    expect(await idsIn({ ...vera, states: ['done', 'taken'] })).toEqual([]);
+  });
+
   it.each([
     'activityIds',
     'polisIds',

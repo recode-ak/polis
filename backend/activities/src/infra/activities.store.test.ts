@@ -11,6 +11,7 @@ import {
   GOAL,
   GROUP,
   MARK,
+  MENTOR,
   openInput,
   PEER,
   SCHOOL,
@@ -85,15 +86,17 @@ it('рядом — дело, полис, исход и по строке на ч
     expect.objectContaining({ ...row, closed: null, outcome: null }),
   ]);
   const invited = { state: 'invited', invited: T0, taken: null, done: null };
-  const line = { activity: ACTIVITY, role: 'peer' };
+  const peer = { role: 'peer', label: PEER.label };
+  const mentor = { role: 'mentor', label: MENTOR.label };
+  const line = { activity: ACTIVITY, ...peer };
   expect(rows('person')).toEqual([
-    { activity: other, person: VERA, role: 'peer', ...invited },
-    { activity: other, person: MARK, role: 'mentor', ...invited },
+    { activity: other, person: VERA, ...peer, ...invited },
+    { activity: other, person: MARK, ...mentor, ...invited },
     {
       ...{ ...line, person: VERA, state: 'again' },
       ...{ invited: T0, taken: T0, done: T1 },
     },
-    { ...line, person: MARK, role: 'mentor', ...invited },
+    { ...line, person: MARK, ...mentor, ...invited },
     {
       ...{ ...line, person: ALIEN, state: 'done' },
       ...{ invited: null, taken: null, done: T1 },
@@ -125,6 +128,26 @@ it('«взял» и «сделал» — впервые, сколько бы р�
     { person: VERA, state: 'taken', taken: T0, done: null },
     { person: MARK, state: 'done', taken: null, done: T0 },
   ]);
+});
+
+it('«меня не было» читает новый процесс; рядом — absent, а «сделал» остаётся', async () => {
+  const kept = activity();
+  const now = { at: T1, by: MARK };
+  expectOk(kept.mark({ personId: VERA, state: 'done' }, now));
+  expectOk(kept.sayAbsent({ at: T2, by: VERA }));
+  await save(kept);
+  const same = await load();
+  expect(same.snapshot()).toEqual(kept.snapshot());
+  expect(same.people[0]).toMatchObject({ state: 'absent', since: T2 });
+  expect(rows('person')).toMatchObject([
+    { person: VERA, state: 'absent', invited: T0, taken: null, done: T1 },
+    { person: MARK, state: 'invited' },
+  ]);
+  const { repo } = opened();
+  const { found } = await repo.findListed({ states: ['absent'] });
+  expect(found.map(({ uuid }) => uuid)).toEqual([ACTIVITY]);
+  expect(await repo.count({ personIds: [VERA] })).toEqual([]);
+  expect(await repo.count({ personIds: [MARK] })).toHaveLength(1);
 });
 
 it('старая версия — конфликт, соседняя таблица прежняя', async () => {
@@ -161,4 +184,5 @@ it('страница читает только своё: прочие лишь �
 it('базы ещё нет — пусто', async () => {
   const none = { found: [], total: 0 };
   expect(await opened().repo.findListed({ open: true })).toEqual(none);
+  expect(await opened().repo.count({ personIds: [VERA] })).toEqual([]);
 });
