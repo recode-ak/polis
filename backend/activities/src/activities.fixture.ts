@@ -168,10 +168,11 @@ export class ActivitiesStand {
     people: InviteInput['people'],
     caller: Caller<Identified> = ALONE,
     app: string | null = SCHOOL,
-    activityId = ACTIVITY,
+    more: object = {},
   ) {
     const uc = new InviteToActivityUc(this.deps, DEF);
-    return uc.handle({ activityId, people }, caller, fromApp(app));
+    const input = { activityId: ACTIVITY, people, ...more };
+    return uc.handle(input, caller, fromApp(app));
   }
 
   mark(

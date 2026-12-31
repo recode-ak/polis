@@ -16,6 +16,7 @@ import {
   MARK,
   type MarkInput,
   PEER,
+  SCHOOL,
   T0,
   T1,
   T2,
@@ -31,6 +32,8 @@ beforeEach(async () => {
 });
 
 const newcomer = [{ personId: ALIEN, as: PEER }];
+/** Строка длиннее предела. */
+const LONG = 'я'.repeat(501);
 type Coded = { readonly code: string };
 type By = Caller<Identified>;
 /** Каждая команда, которая меняет начатое. */
@@ -79,7 +82,7 @@ describe.each(COMMANDS)('%s: чья она', (_name, command) => {
 it('мероприятия нет — ACTIVITY_NOT_FOUND с его id, раньше прав', async () => {
   const activityId = testUuid('no');
   const all: Result<unknown, Coded>[] = [
-    await stand.invite(newcomer, ALONE, 'u7-dev', activityId),
+    await stand.invite(newcomer, ALONE, 'u7-dev', { activityId }),
     await stand.mark({ ...taken, activityId }, ALONE, 'u7-dev'),
     await stand.close({ activityId }, ALONE, 'u7-dev'),
     await stand.get(GUEST, activityId),
@@ -110,17 +113,38 @@ describe('InviteToActivityUc', () => {
     expectErr(await stand.invite(twice), 'INPUT_VALIDATION');
   });
 
+  const hundred = (n: number) =>
+    Array.from({ length: 100 }, (_, i) => ({
+      ...{ personId: testUuid(`p-${n}-${i}`), as: PEER },
+    }));
+
+  it.each([
+    ['101 человек', [...hundred(1), ...newcomer], {}],
+    [
+      'код роли длиннее 500',
+      [{ personId: ALIEN, as: { ...PEER, code: LONG } }],
+      {},
+    ],
+    ['незнакомое поле', newcomer, { polisId: GROUP }],
+  ])(
+    '%s — INPUT_VALIDATION, не добавлен никто',
+    async (_name, people, more) => {
+      const res = await stand.invite(people, ALONE, SCHOOL, more);
+      expectErr(res, 'INPUT_VALIDATION');
+      expect((await stand.stored())?.people).toHaveLength(2);
+    },
+  );
+
   it('больше 500 — ACTIVITY_TOO_MANY, не добавлен никто', async () => {
-    const hundred = (n: number) =>
-      Array.from({ length: 100 }, (_, i) => ({
-        ...{ personId: testUuid(`p-${n}-${i}`), as: PEER },
-      }));
     for (const n of [1, 2, 3, 4]) expectOk(await stand.invite(hundred(n)));
     expectErr(await stand.invite(hundred(5)), 'ACTIVITY_TOO_MANY');
     expect((await stand.stored())?.people).toHaveLength(402);
     expectOk(await stand.invite(hundred(5).slice(0, 98)));
     const extra = { personId: ALIEN, as: PEER };
     expectErr(await stand.mark({ ...taken, ...extra }), 'ACTIVITY_TOO_MANY');
+    // Роль не названа — отказ о ней и в полном списке.
+    const nameless = await stand.mark({ ...taken, personId: ALIEN });
+    expectErr(nameless, 'ACTIVITY_ROLE_NEEDED');
     // Кто в списке, отмечается и в полном.
     expectOk(await stand.mark());
   });
@@ -178,10 +202,20 @@ describe('MarkActivityUc', () => {
   });
 
   it.each([
-    ['ответ не с done', { ...taken, answer: FINE }],
+    ['ответ с taken', { ...taken, answer: FINE }],
+    ['ответ с again', { ...taken, state: 'again', answer: FINE }],
+    ['ответ с declined', { ...taken, state: 'declined', answer: FINE }],
     ['absent', { ...taken, state: 'absent' }],
     ['invited', { ...taken, state: 'invited' }],
     ['подпись ответа пуста', { ...done, answer: { code: 'fix', label: '' } }],
+    ['код ответа длиннее 500', { ...done, answer: { ...FIX, code: LONG } }],
+    [
+      'подпись ответа длиннее 500',
+      { ...done, answer: { ...FIX, label: LONG } },
+    ],
+    ['код роли длиннее 500', { ...taken, as: { ...PEER, code: LONG } }],
+    ['подпись роли длиннее 500', { ...taken, as: { ...PEER, label: LONG } }],
+    ['незнакомое поле', { ...taken, polisId: GROUP }],
   ])('%s — INPUT_VALIDATION', async (_name, input) => {
     expectErr(await stand.mark(input as MarkInput), 'INPUT_VALIDATION');
   });
@@ -203,6 +237,21 @@ describe('CloseActivityUc', () => {
       ...{ openedAt: T0, closed: { ...ended, at: T1, by: AUTHOR } },
     });
   });
+});
+
+it('причина с переносом строки принимается и читается так же', async () => {
+  const reason = 'Шаг снят.\nЗаведём новый';
+  expectOk(await stand.close({ reason }));
+  expect(expectOk(await stand.get()).closed?.reason).toBe(reason);
+});
+
+it.each([
+  ['причина длиннее 4000', { reason: 'я'.repeat(4001) }],
+  ['исход не из трёх', { outcome: 'paused' }],
+  ['незнакомое поле', { polisId: GROUP }],
+])('closeActivity: %s — INPUT_VALIDATION, не кончено', async (_name, said) => {
+  expectErr(await stand.close(said as never), 'INPUT_VALIDATION');
+  expect((await stand.stored())?.closed).toBeUndefined();
 });
 
 it('getActivity отвечает всем одинаково', async () => {

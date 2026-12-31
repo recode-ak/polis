@@ -101,7 +101,8 @@ describe('App: мероприятия', () => {
       'Слово-ответ',
       'Слово-конец',
     ];
-    const said = { ...review, text, people: [{ personId: VERA, as }] };
+    const role = { code: 'peer', label: 'Слово-роль' };
+    const said = { ...review, text, people: [{ personId: VERA, as: role }] };
     await act('activities.openActivity', said);
     const one = { activityId: ACTIVITY };
     const mark = { ...one, personId: MARK, state: 'done' };
@@ -119,7 +120,7 @@ describe('App: мероприятия', () => {
     const end = { ...one, outcome: 'done', reason };
     await act('activities.closeActivity', end);
     const read = JSON.stringify(await act('activities.getActivity', one));
-    for (const hidden of [text, answer, reason, VERA, MARK]) {
+    for (const hidden of [text, role.label, answer, reason, VERA, MARK]) {
       expect(read).toContain(hidden);
       expect(filesWith(hidden)).toEqual(['activities.db']);
     }

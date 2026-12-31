@@ -166,6 +166,13 @@ describe('повтор openActivity', () => {
     expect(await stand.stored()).toEqual(before);
   });
 
+  it('полис закрыт, а вид другой — сначала о занятом id', async () => {
+    expectOk(await stand.open());
+    stand.closedPolises.add(GROUP);
+    const input = { ...openInput, kind: 'pair' };
+    expectErr(await stand.open(input), 'ACTIVITY_ID_TAKEN');
+  });
+
   it('другое приложение: не хозяин — ACCESS_DENIED, новый хозяин — id занят', async () => {
     expectOk(await stand.open());
     expectErr(await stand.open(openInput, ALONE, 'u7-dev'), 'ACCESS_DENIED');
@@ -181,6 +188,10 @@ describe('вход openActivity', () => {
       ...{ personId: testUuid(`p-${i}`), as: PEER },
     }));
 
+  const called = (role: object) => [
+    { personId: VERA, as: { ...PEER, ...role } },
+  ];
+
   it('100 человек, названо по пределу — годится', async () => {
     const title = 'я'.repeat(500);
     const text = `${'я'.repeat(1999)}\n${'я'.repeat(2000)}`;
@@ -194,6 +205,13 @@ describe('вход openActivity', () => {
     ['человек дважды', { people: [...people(1), ...people(1)] }],
     ['пустое название', { title: ' ' }],
     ['название длиннее 500', { title: 'я'.repeat(501) }],
+    ['вид длиннее 500', { kind: 'я'.repeat(501) }],
+    ['ссылка длиннее 500', { link: 'я'.repeat(501) }],
+    ['код роли длиннее 500', { people: called({ code: 'я'.repeat(501) }) }],
+    [
+      'подпись роли длиннее 500',
+      { people: called({ label: 'я'.repeat(501) }) },
+    ],
     ['слова длиннее 4000', { text: 'я'.repeat(4001) }],
     ['вид дела не из двух', { about: { kind: 'polis', id: GROUP } }],
     ['полис назван', { polisId: GROUP }],

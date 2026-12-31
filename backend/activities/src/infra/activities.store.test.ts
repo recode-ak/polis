@@ -109,6 +109,24 @@ it('рядом — дело, полис, исход и по строке на ч
   expect(rows('person')).toHaveLength(5);
 });
 
+it('«взял» и «сделал» — впервые, сколько бы раз ни повторились', async () => {
+  const kept = activity();
+  const now = { at: T2 };
+  const vera = { personId: VERA };
+  expectOk(kept.mark({ ...vera, state: 'taken', at: T0 }, now));
+  expectOk(kept.mark({ ...vera, state: 'declined', at: T1 }, now));
+  expectOk(kept.mark({ ...vera, state: 'taken', at: T2 }, now));
+  const mark = { personId: MARK };
+  expectOk(kept.mark({ ...mark, state: 'done', at: T0 }, now));
+  expectOk(kept.mark({ ...mark, state: 'again', at: T1 }, now));
+  expectOk(kept.mark({ ...mark, state: 'done', at: T2 }, now));
+  await save(kept);
+  expect(rows('person')).toMatchObject([
+    { person: VERA, state: 'taken', taken: T0, done: null },
+    { person: MARK, state: 'done', taken: null, done: T0 },
+  ]);
+});
+
 it('старая версия — конфликт, соседняя таблица прежняя', async () => {
   await save(activity());
   const [stale, fresh] = [await load(), await load()];
