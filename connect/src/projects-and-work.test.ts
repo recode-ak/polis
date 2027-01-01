@@ -69,7 +69,9 @@ describe('open-polis/projects, /labor, /reports и /history — договоры
         'transferProject',
         'listOpenProjects',
         'listDeals',
+        'listDealSteps',
         'listDoneTasks',
+        'listDealTasks',
       ],
     },
     {

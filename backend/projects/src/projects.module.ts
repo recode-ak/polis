@@ -17,6 +17,7 @@ import { GetCurrentUc } from './project/uc/get-current.uc';
 import { GetProjectUc } from './project/uc/get-project.uc';
 import { GiveOwnPolisUc } from './project/uc/give-own-polis.uc';
 import { ListAwaitingGoalsUc } from './project/uc/list-awaiting-goals.uc';
+import { ListDealStepsUc } from './project/uc/list-deal-steps.uc';
 import { ListDealsUc } from './project/uc/list-deals.uc';
 import { ListNestedGoalsUc } from './project/uc/list-nested-goals.uc';
 import { ListOpenProjectsUc } from './project/uc/list-open-projects.uc';
@@ -39,6 +40,7 @@ import { EraseTaskWordsUc } from './task/uc/erase-task-words.uc';
 import { GetTaskUc } from './task/uc/get-task.uc';
 import { ListAppTasksUc } from './task/uc/list-app-tasks.uc';
 import { ListAuthoredTasksUc } from './task/uc/list-authored-tasks.uc';
+import { ListDealTasksUc } from './task/uc/list-deal-tasks.uc';
 import { ListDoneTasksUc } from './task/uc/list-done-tasks.uc';
 import { ListPersonTasksUc } from './task/uc/list-person-tasks.uc';
 import { ListTasksUc } from './task/uc/list-tasks.uc';
@@ -76,6 +78,7 @@ export const projectsMap = {
     getProject: GetProjectUc,
     listOpenProjects: ListOpenProjectsUc,
     listDeals: ListDealsUc,
+    listDealSteps: ListDealStepsUc,
     createTask: CreateTaskUc,
     moveTask: MoveTaskUc,
     changeTask: ChangeTaskUc,
@@ -95,6 +98,7 @@ export const projectsMap = {
     listAuthoredTasks: ListAuthoredTasksUc,
     listAppTasks: ListAppTasksUc,
     listDoneTasks: ListDoneTasksUc,
+    listDealTasks: ListDealTasksUc,
     moveProject: MoveProjectUc,
     getCurrent: GetCurrentUc,
     turnIntoGoal: TurnIntoGoalUc,

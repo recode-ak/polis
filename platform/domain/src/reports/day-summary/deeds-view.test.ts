@@ -32,6 +32,8 @@ const week = {
 };
 const started = { step: 'started', at: AT, people: [danil] };
 const submitted = { step: 'submitted', at: AT, people: [danil] };
+// Закрыта раньше, а писали в неё сейчас: последней строкой и не в steps.
+const earlier = { step: 'accepted', at: AT, people: [danil], earlier: true };
 const blocker = (goal: object, text: string) => ({
   ...{ text, topic: 'Макет', polis: SCHOOL, goal, day: TODAY },
 });
@@ -86,6 +88,7 @@ const project = {
     topRow,
     { goal: WEB, state: started, current: true, count: 0 },
     { goal: MAP, state: started, count: 1, brief: 'Рассказало приложение.' },
+    { goal: REVIEW, state: earlier, count: 2 },
   ],
   moreGoals: 1,
   steps: { started: 4 },
@@ -116,6 +119,10 @@ const company = {
       ...{ polis: COMPANY, goal: WEB, state: started, current: true },
       brief: 'Прислало приложение.',
     },
+    {
+      ...{ polis: COMPANY, goal: FORMS, count: 1, goalsTotal: 0 },
+      state: { step: 'done', at: AT, earlier: true },
+    },
     // «Данных нет»: помечен, и не прислали ничего. Бывает только в дне.
     { polis: polisOf('Сервер') },
   ],
@@ -142,6 +149,11 @@ const STAGES = [
     },
   ],
   ['проект', {}, project],
+  [
+    'закрытая раньше, с записью',
+    { goal: REVIEW },
+    { state: earlier, topics: goalByTopics.topics },
+  ],
 ] as const;
 
 describe('итог дня: структура дел', () => {
@@ -228,7 +240,7 @@ describe('неделя: структура дел', () => {
 
   it('в журнал операций дела, начало отчёта и помехи строк не идут', () => {
     const hidden = '[redacted]';
-    const [told] = project.goals.slice(-1);
+    const told = project.goals.find(({ goal }) => goal === MAP);
     const row = { ...schoolRow, ...before, goals: [told] };
     const said = { ...week, made: 'rows', deeds: project, rows: [row] };
     expect(new SensitiveMask().apply(WeekStoryVo, said)).toEqual({

@@ -10,7 +10,7 @@
 
 ## Связи
 
-- ← Работает с агрегатом: [Поручить задачу другим](assignTask.md), [Отменить задачу](cancelTask.md), [Исправить задачу](changeTask.md), [Закрыть задачу приложения](closeAppTask.md), [Выполнить задачу](completeTask.md), [Поставить задачу](createTask.md), [Отказаться от задачи](declineTask.md), [Стереть слова о сделанном](eraseTaskWords.md), [Задача](getTask.md), [Открытые задачи приложения](listAppTasks.md), [Что человек поручил](listAuthoredTasks.md), [Выполненные поручения](listDoneTasks.md), [Задачи человека](listPersonTasks.md), [Задачи полиса](listTasks.md), [Переместить задачу](moveTask.md), [Открыть задачу приложения](openAppTask.md), [Сказать, что сделано](sayTaskWords.md), [Сверить задачи приложения](syncAppTasks.md), [Взять задачу](takeTask.md), [Сделать задачу целью](turnIntoGoal.md)
+- ← Работает с агрегатом: [Поручить задачу другим](assignTask.md), [Отменить задачу](cancelTask.md), [Исправить задачу](changeTask.md), [Закрыть задачу приложения](closeAppTask.md), [Выполнить задачу](completeTask.md), [Поставить задачу](createTask.md), [Отказаться от задачи](declineTask.md), [Стереть слова о сделанном](eraseTaskWords.md), [Задача](getTask.md), [Открытые задачи приложения](listAppTasks.md), [Что человек поручил](listAuthoredTasks.md), [Задачи дел](listDealTasks.md), [Выполненные поручения](listDoneTasks.md), [Задачи человека](listPersonTasks.md), [Задачи полиса](listTasks.md), [Переместить задачу](moveTask.md), [Открыть задачу приложения](openAppTask.md), [Сказать, что сделано](sayTaskWords.md), [Сверить задачи приложения](syncAppTasks.md), [Взять задачу](takeTask.md), [Сделать задачу целью](turnIntoGoal.md)
 
 ## Состав
 

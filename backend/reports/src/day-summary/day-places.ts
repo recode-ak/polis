@@ -1,5 +1,6 @@
 import type { ListPolisesUcDef } from '@polis/domain/polis/contract';
 import {
+  actingDeal,
   type DayRecord,
   dayAt,
   isGeneral,
@@ -52,9 +53,9 @@ export function placesOf(
   deals: readonly Deal[],
 ): Place[] {
   const byId = new Map(deals.map((deal) => [deal.projectId, deal]));
-  const byPolis = new Map(deals.map((deal) => [deal.ownPolisId, deal]));
+  const byPolis = Map.groupBy(deals, ({ ownPolisId }) => ownPolisId);
   const polisPlace = ({ polisId, name, kind, closed }: Polis): Place => {
-    const deal = byPolis.get(polisId);
+    const deal = actingDeal(byPolis.get(polisId) ?? []);
     const { result } = deal ?? {};
     const standing = standingOf(deal);
     const about = { result, standing, closed: closed !== undefined };

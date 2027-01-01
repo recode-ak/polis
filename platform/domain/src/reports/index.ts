@@ -18,6 +18,7 @@ export {
 } from './company-week/company-week.ar';
 export { DEFAULT_WEEK_TIME, type WeekDays } from './company-week/week-days';
 export * from './contract';
+export { actingDeal } from './day-summary/acting-deal';
 export {
   DaySummaryAr,
   DaySummaryArDef,
@@ -36,6 +37,16 @@ export {
   PlaceTree,
   placeIdOf,
 } from './day-summary/summary-place';
+export type { DealSteps, DealTask } from './deeds/deal-state';
+export type { PlaceDeeds } from './deeds/deeds.state';
+export {
+  type DeedsOfPlace,
+  type DeedsScope,
+  type DeedsStanding,
+  placeDeeds,
+  type Told,
+} from './deeds/place-deeds';
+export { projectRowOf } from './deeds/project-row';
 export { PolisPeople } from './report/polis-people';
 export { type CreateReport, ReportAr, ReportArDef } from './report/report.ar';
 export type { ReportPlace, WritingPlace } from './report/report.rules';
