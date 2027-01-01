@@ -13,7 +13,6 @@ import { CompanyDayNoticeEvents } from './company-day-notice.events';
 import {
   DEFAULT_SUMMARY_TIME,
   endOfSummary,
-  isPatienceOver,
   type SummaryTime,
   type SummaryWindow,
   windowAfter,
@@ -75,12 +74,6 @@ export class CompanyDayAr extends Aggregate<typeof CompanyDayArDef> {
   get isStarted(): boolean {
     return this.state.started !== undefined;
   }
-
-  /** Ждать модель дальше нельзя: вместо пересказа — перечень. */
-  isOutOfPatience(now: Timestamp): boolean {
-    return isPatienceOver(this.state.started?.at, now);
-  }
-
   /**
    * Начатый промежуток, а нет его — следующий по нынешнему часу. `collected` —
    * докуда собрано помимо этой записи: полис мог стать компанией вчера.

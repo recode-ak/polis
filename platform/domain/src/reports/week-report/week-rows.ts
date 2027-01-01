@@ -1,5 +1,7 @@
 import { type PlaceRef, placeIdOf } from '../day-summary/summary-place';
 import { lineOf, wholeOf } from '../day-summary/summary-text';
+import type { DealState, PlaceDeeds } from '../deeds/deeds.state';
+import { stepsOfRows } from '../deeds/steps';
 
 type InsidePolis = {
   readonly polisId: string;
@@ -72,23 +74,43 @@ type RowWeek = PlaceRef & {
   readonly blockers?:
     | readonly { readonly maybeCleared?: unknown }[]
     | undefined;
+  /** Собран из дел; нет — словами. */
+  readonly deeds?: PlaceDeeds | undefined;
+  /** На чём стояла цель, о которой рассказало приложение. */
+  readonly state?: DealState | undefined;
 };
 
 const compare = (a: string, b: string) => Number(a > b) - Number(a < b);
 /** Без срока — после любого срока. */
 const NO_DUE = '~';
 
+const stateOf = ({ deeds, state }: RowWeek) => deeds?.state ?? state;
+const isLive = ({ deeds, blockers }: RowWeek): boolean =>
+  deeds
+    ? deeds.blockers !== undefined
+    : (blockers?.some((one) => !one.maybeCleared) ?? false);
+
+/** Место и всё над ним до своего полиса включительно. */
+const untilPolis = (line: Line): Line => {
+  const polis = line.findIndex(({ goalId }) => !goalId);
+  return polis < 0 ? line : line.slice(0, polis + 1);
+};
+
 /**
  * Строки компании или подразделения: самые верхние места внутри, о которых есть
- * отчёт. `weeks` — только общие и со словами; об одном месте их несколько —
- * берём первый. `isUnder` — стоит ли запись под какой-нибудь строкой, и под той,
- * что не поместилась.
+ * отчёт. В неделе из дел, `isOfDeeds`, отчёт, и присланный, говорит об одном своём
+ * полисе: проект внутри — своей строкой; в прежней — обо всём внутри. `weeks` —
+ * только общие и не стёртые; об одном месте их несколько — берём первый. `isUnder` — стоит ли запись под какой-нибудь
+ * строкой, и под той, что не поместилась; `steps` — счёт целей по всем.
  */
 export function weekRows<W extends RowWeek>(
   weeks: readonly W[],
   places: InsidePlaces,
   nameOf: (place: PlaceRef) => string,
+  isOfDeeds: boolean,
 ) {
+  /** О чём из того, что над местом, отчёт сказал бы и о нём. */
+  const coverOf = (line: Line): Line => (isOfDeeds ? untilPolis(line) : line);
   const told = new Map<string, { readonly line: Line; readonly week: W }>();
   for (const week of weeks) {
     const line = places.lineOf(week);
@@ -97,17 +119,20 @@ export function weekRows<W extends RowWeek>(
       told.set(placeIdOf(place), { line, week });
     }
   }
-  const isTold = (place: PlaceRef) => told.has(placeIdOf(place));
   const rows = [...told.values()]
-    .flatMap(({ line: [place, ...above], week }) => {
-      if (!place || above.some(isTold)) return [];
-      const isLive = week.blockers?.some((one) => !one.maybeCleared) ?? false;
+    .flatMap(({ line, week }) => {
+      const [place] = line;
+      const [, ...above] = coverOf(line);
+      const isHidden = above.some((one) => told.has(placeIdOf(one)));
+      if (!place || isHidden) return [];
       const due = week.standing?.due ?? NO_DUE;
-      return [{ row: { place, week }, isLive, due, name: nameOf(place) }];
+      return [{ row: { place, week }, due, name: nameOf(place) }];
     })
     .toSorted(
       (a, b) =>
-        Number(b.isLive) - Number(a.isLive) ||
+        Number(stateOf(a.row.week)?.earlier ?? false) -
+          Number(stateOf(b.row.week)?.earlier ?? false) ||
+        Number(isLive(b.row.week)) - Number(isLive(a.row.week)) ||
         compare(a.due, b.due) ||
         a.name.localeCompare(b.name, 'ru') ||
         compare(placeIdOf(a.row.place), placeIdOf(b.row.place)),
@@ -118,8 +143,11 @@ export function weekRows<W extends RowWeek>(
   return {
     rows: rows.slice(0, MAX_ROWS),
     more: Math.max(0, rows.length - MAX_ROWS),
-    isUnder: (line: Line | undefined): boolean =>
-      line?.some((place) => shown.has(placeIdOf(place))) ?? false,
+    steps: stepsOfRows(
+      rows.map(({ week }) => ({ ...week.deeds, state: stateOf(week) })),
+    ),
+    isUnder: (line: Line = []): boolean =>
+      coverOf(line).some((place) => shown.has(placeIdOf(place))),
   };
 }
 

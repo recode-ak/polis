@@ -23,7 +23,8 @@ export type WeekSummaryRepo = Repository<WeekSummaryAr> & {
   ): Promise<WeekSummaryAr[]>;
   /**
    * По последней неделе каждого из этих полисов и целей, что кончилась раньше
-   * дня `before`; неделя полиса — о нём самом, без целей в нём.
+   * дня `before`, мимо тихих: в них ничего не двигалось; неделя полиса — о нём
+   * самом, без целей в нём.
    */
   findLatest(
     polisIds: readonly string[],

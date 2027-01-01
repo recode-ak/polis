@@ -54,16 +54,8 @@ export type SummaryWindow = SummaryTime & {
 };
 
 const HOUR_MS = 3_600_000;
-/** Сколько ждём модель; минута — разброс между прогонами: они раз в час. */
-const PATIENCE_MS = 3 * HOUR_MS - 60_000;
-/** Через сколько после своего часа собрано наверняка: терпение и запас. */
+/** Через сколько после своего часа день собран наверняка: прогоны раз в час. */
 export const GATHERED_WITHIN_MS = 3.5 * HOUR_MS;
-
-/** Сборку начали в `startedAt`, и ждать модель дальше нельзя. */
-export const isPatienceOver = (
-  startedAt: Timestamp | undefined,
-  now: Timestamp,
-): boolean => startedAt !== undefined && now - startedAt >= PATIENCE_MS;
 
 /** Сколько дней догоняем после простоя; старше — пропускаем. */
 const CATCH_UP_DAYS = 3;
@@ -117,11 +109,3 @@ export function momentOfReport(
   const end = momentOf(daysAfter(day, 1), { hour: 0, timeZone });
   return Math.min(Math.max(at, start), end - 1);
 }
-
-/** «2027-01-11 14:05»: день нужен, итог переходит через полночь. */
-export const clockAt = (at: Timestamp, timeZone: string): string =>
-  Temporal.Instant.fromEpochMilliseconds(at)
-    .toZonedDateTimeISO(timeZone)
-    .toPlainDateTime()
-    .toString({ smallestUnit: 'minute' })
-    .replace('T', ' ');

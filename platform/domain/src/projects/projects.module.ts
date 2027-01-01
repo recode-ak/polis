@@ -52,6 +52,7 @@ import {
   ExternalListAwaitingGoalsUcDef,
   ListAwaitingGoalsUcDef,
 } from './project/uc/list-awaiting-goals.uc';
+import { ListDealStepsUcDef } from './project/uc/list-deal-steps.uc';
 import { ListDealsUcDef } from './project/uc/list-deals.uc';
 import {
   ExternalListNestedGoalsUcDef,
@@ -125,6 +126,7 @@ import {
   ExternalListAuthoredTasksUcDef,
   ListAuthoredTasksUcDef,
 } from './task/uc/list-authored-tasks.uc';
+import { ListDealTasksUcDef } from './task/uc/list-deal-tasks.uc';
 import { ListDoneTasksUcDef } from './task/uc/list-done-tasks.uc';
 import {
   ExternalListPersonTasksUcDef,
@@ -185,6 +187,7 @@ export const ProjectsModuleDef = ModuleDef.define({
     GetProjectUcDef,
     ListOpenProjectsUcDef,
     ListDealsUcDef,
+    ListDealStepsUcDef,
     CreateTaskUcDef,
     MoveTaskUcDef,
     ChangeTaskUcDef,
@@ -204,6 +207,7 @@ export const ProjectsModuleDef = ModuleDef.define({
     ListAuthoredTasksUcDef,
     ListAppTasksUcDef,
     ListDoneTasksUcDef,
+    ListDealTasksUcDef,
     MoveProjectUcDef,
     GetCurrentUcDef,
     TurnIntoGoalUcDef,

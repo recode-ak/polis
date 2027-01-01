@@ -1,8 +1,9 @@
 import type { DaySummaryAr, SummaryOfDay } from '@polis/domain/reports';
 
-/** Собранный итог дня — материал недели. */
+/** Итог дня — материал прежней недели; он из дел — помехи в них самих. */
 export const summaryOfDay = (ar: DaySummaryAr): SummaryOfDay => {
-  const { text, made, blockers, entered } = ar.composed();
+  const { words, made, entered } = ar.composed();
+  const { blockers = [] } = words ?? {};
   const about = { id: ar.uuid, ...ar.place, day: ar.day, to: ar.to };
-  return { ...about, text, made, blockers, entered };
+  return { ...about, made, blockers, entered };
 };

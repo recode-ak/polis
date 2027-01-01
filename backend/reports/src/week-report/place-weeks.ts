@@ -1,4 +1,5 @@
 import type {
+  PlaceDeeds,
   PlaceRef,
   WeekReportAr,
   WeekStory,
@@ -18,13 +19,26 @@ export type PlaceBlocker = Omit<Blocker, 'polis' | 'goal'> & PlaceRef;
 export type PlaceWeek = PlaceRef &
   Pick<
     WeekStory,
-    'id' | 'from' | 'to' | 'made' | 'at' | 'app' | 'standing' | 'missed'
+    | 'id'
+    | 'from'
+    | 'to'
+    | 'made'
+    | 'at'
+    | 'app'
+    | 'standing'
+    | 'missed'
+    | 'quiet'
   > & {
     readonly personId?: string | undefined;
-    /** Нет — приложение стёрло. */
+    /** Есть — собран из дел, и слов нет. */
+    readonly deeds?: PlaceDeeds | undefined;
+    /** Нет, а дел тоже — приложение стёрло. */
     readonly words?: Pick<Words, 'text' | 'at' | 'previous'> | undefined;
     readonly blockers?: readonly PlaceBlocker[] | undefined;
     readonly moreBlockers?: number | undefined;
+    /** На чём стояла цель, о которой прислали: строке компании из дел. */
+    readonly state?: PlaceDeeds['state'];
+    readonly current?: true | undefined;
   };
 
 type Span = { readonly from: string; readonly to: string };
@@ -91,11 +105,14 @@ export function gatheredWeek(
   week: WeekSummaryAr,
   missed: number | undefined,
 ): PlaceWeek {
-  const { text, blockers, ...about } = week.details();
+  const { words, ...about } = week.details();
   return {
     ...about,
-    words: { text, at: about.at },
-    blockers: blockers.map(({ at: _at, ...blocker }) => blocker),
+    ...(words && {
+      words: { text: words.text, at: about.at },
+      blockers: words.blockers.map(({ at: _at, ...blocker }) => blocker),
+      moreBlockers: words.moreBlockers,
+    }),
     missed,
   };
 }

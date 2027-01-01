@@ -14,6 +14,7 @@ import type { ReportsDeps } from '../../reports.module';
 import { type CompanyWeeks, endingWeek } from '../../week-summary/ending-week';
 import type { Ask } from '../day-entries';
 import { lineUp } from '../day-places';
+import { goalsOfDeeds } from '../deeds-view';
 import {
   dealsById,
   peopleNames,
@@ -65,7 +66,7 @@ export class ListDaySummariesUc extends UseCaseFromDef<
     const ask: Ask = (def, about) => this.call(def, about, caller, trace);
     const asked = await this.asked(input, ask);
     if (!asked.ok) return asked;
-    const { polisId } = asked.value;
+    const { polisId, goalId, ownPolisId } = asked.value;
     const polises = await ask(ListPolisesUcDef, {});
     if (!polises.ok) return polises;
     const line = lineUp(polisId, polises.value);
@@ -75,7 +76,7 @@ export class ListDaySummariesUc extends UseCaseFromDef<
     const company = line.find(({ kind }) => kind === 'company');
     const day = company && (await companyDayRepo.findById(company.polisId));
     const weeks =
-      company?.polisId === polisId && !asked.value.goalId
+      company?.polisId === polisId && (!goalId || ownPolisId === polisId)
         ? await knownWeek(this.resolve, polisId, this.now())
         : ok(undefined);
     if (!weeks.ok) return weeks;
@@ -89,8 +90,9 @@ export class ListDaySummariesUc extends UseCaseFromDef<
     const { deals, missed } = now.value;
 
     const shown = summaries.map((summary) => summary.details());
-    const goalIds = shown.flatMap(({ goalId, blockers }) => [
-      ...[goalId, ...blockers.map((blocker) => blocker.goalId)],
+    const goalIds = shown.flatMap(({ goalId, words, deeds }) => [
+      ...[goalId, ...goalsOfDeeds(deeds ?? {})],
+      ...(words?.blockers ?? []).map((blocker) => blocker.goalId),
     ]);
     const places = await placeNames(
       ask,

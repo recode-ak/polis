@@ -2,9 +2,10 @@ import {
   type AwaitedWeek,
   daysAfter,
   type InsidePlaces,
+  type LiveBlocker,
   type PlaceRef,
   placeIdOf,
-  type WeekBlocker,
+  shortOf,
   type WeekSummaryAr,
 } from '@polis/domain/reports';
 import { type Inside, whoseInside } from '../report/place-inside';
@@ -104,16 +105,19 @@ export class Carried {
     };
   }
 
-  private shown(live: readonly WeekBlocker[]): PlaceBlocker[] {
-    const once = new Map<string, WeekBlocker>();
-    for (const blocker of live.toSorted((a, b) => b.at - a.at)) {
+  /** У помех из дел мига нет: они уже по порядку. */
+  private shown(live: readonly LiveBlocker[]): PlaceBlocker[] {
+    const once = new Map<string, LiveBlocker>();
+    for (const blocker of live.toSorted((a, b) => (b.at ?? 0) - (a.at ?? 0))) {
       const { topic, text } = blocker;
       const key = JSON.stringify([this.idOf(blocker), topic, text]);
       if (!once.has(key)) once.set(key, blocker);
     }
     return [...once.values()]
       .slice(0, MAX_CARRIED)
-      .map(({ at: _at, maybeCleared: _cleared, ...blocker }) => blocker);
+      .map(({ text, topic, polisId, goalId, day }) =>
+        shortOf({ text, topic, polisId, goalId, day }),
+      );
   }
 
   private idOf(place: PlaceRef): string {
@@ -128,12 +132,12 @@ export class Carried {
       : [...this.here];
   }
 
-  /** Последний отчёт каждого места до этого дня. */
+  /** Последний отчёт каждого места до этого дня; тихая неделя не дело. */
   private lastBefore(from: string, gathered: readonly WeekSummaryAr[]) {
     const last = new Map<string, WeekSummaryAr>();
     for (const week of gathered) {
       const id = this.idOf(week.place);
-      if (week.to >= from || !this.here.has(id)) continue;
+      if (week.isQuiet || week.to >= from || !this.here.has(id)) continue;
       if (week.to > (last.get(id)?.to ?? '')) last.set(id, week);
     }
     return last;

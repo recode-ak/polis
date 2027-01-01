@@ -2,17 +2,13 @@ import { ListPolisesUcDef } from '@polis/domain/polis/contract';
 import {
   CollectDaySummariesJobDef,
   CompanyDayAr,
-  type ComposedSummary,
+  type ComposedDay,
+  composeDay,
   DaySummaryAr,
-  type Draft,
-  NearestMark,
   type Place,
   type PlaceRef,
   placeIdOf,
   type ReportsModuleDef,
-  SUMMARY_INSTRUCTIONS,
-  SUMMARY_LIMITS,
-  SummaryDay,
   type SummaryWindow,
 } from '@polis/domain/reports';
 import { ok, type Timestamp } from 'dmg-core';
@@ -26,24 +22,24 @@ import { knownWeek } from '../../company-week/known-week';
 import type { ReportsDeps } from '../../reports.module';
 import { endingWeek } from '../../week-summary/ending-week';
 import { causeOf, WeekGathering } from '../../week-summary/week-gathering';
-import { companyEntries, type Polises, read } from '../company-entries';
+import {
+  companyStanding,
+  marksOver,
+  type Polises,
+  read,
+} from '../company-standing';
 import type { Ask } from '../day-entries';
-import { lineUp, type Polis, polisesOf, recordsOf } from '../day-places';
+import { lineUp, type Polis, polisesOf } from '../day-places';
 
-/** Промежуток, который собирают, и чем кончать, если модель молчит. */
+/** Промежуток, который собирают. */
 type Collecting = {
   readonly job: JobRun;
   readonly ask: Ask<Called>;
   readonly window: SummaryWindow;
-  /** Ждать модель больше нельзя: вместо пересказа — перечень. */
-  readonly giveUp: boolean;
 };
 /** Кого задание спрашивает: имён людей ему не нужно. */
 type Called = CallsOf<typeof CollectDaySummariesJobDef>;
-type Composed = { readonly place: Place; readonly summary: ComposedSummary };
-type Question = Extract<Draft, { readonly question: string }>;
 
-const isQuestion = (draft: Draft): draft is Question => 'question' in draft;
 const wrote = (reports: readonly JobReport[]): JobReport => ({
   processed: reports.reduce((sum, { processed }) => sum + processed, 0),
   failed: reports.reduce((sum, { failed }) => sum + failed, 0),
@@ -66,7 +62,6 @@ export class CollectDaySummariesJob extends JobFromDef<
       this.call(def, about, this.caller, job.trace);
     const polises = read('Полисы', await ask(ListPolisesUcDef, {}));
     const companies = polises.filter(({ kind }) => kind === 'company');
-    // Начинаем у всех сразу: срок ждать модель не зависит от места в очереди.
     const weeks = this.weeks(job, ask);
     const reports = [
       await this.begin(job, companies),
@@ -79,8 +74,8 @@ export class CollectDaySummariesJob extends JobFromDef<
     for (const one of about) {
       reports.push(...(await this.collect(job, ask, one)));
     }
-    // Неделю складывают из итогов дней — после них, и у всех компаний: дни
-    // чужих недель не ждут.
+    // Неделю складывают, когда собран её последний день, — после дней, и у
+    // всех компаний: дни чужих недель не ждут.
     for (const one of about) reports.push(...(await weeks.collect(one)));
     return wrote(reports);
   }
@@ -122,7 +117,7 @@ export class CollectDaySummariesJob extends JobFromDef<
     });
   }
 
-  /** Промежуток за промежутком, пока не собраны все или не ждём модель. */
+  /** Промежуток за промежутком, пока не собраны все или что-то не записалось. */
   private async collect(
     job: JobRun,
     ask: Ask<Called>,
@@ -134,9 +129,7 @@ export class CollectDaySummariesJob extends JobFromDef<
     for (;;) {
       const day = company && (await companyDayRepo.findById(company.polisId));
       if (!company || !day?.isStarted) return reports;
-      const now = this.now();
-      const giveUp = day.isOutOfPatience(now);
-      const about = { job, ask, window: day.window(now), giveUp };
+      const about = { job, ask, window: day.window(this.now()) };
       const { isComplete, report } = await this.compose(polises, about);
       reports.push(report);
       if (!isComplete) return reports;
@@ -149,8 +142,8 @@ export class CollectDaySummariesJob extends JobFromDef<
 
   /**
    * Закрыть собранное и, если следующий промежуток уже кончился, начать его.
-   * Модель отвечала минуты: час могли сменить, а промежуток — закрыть без нас;
-   * тогда и весть послал другой.
+   * Рядом бывает второй процесс: промежуток могли закрыть без нас, тогда и
+   * весть послал он.
    */
   private finish(
     { polisId, ownerApp }: Polis,
@@ -190,85 +183,37 @@ export class CollectDaySummariesJob extends JobFromDef<
     this.resolve.app.logger.warn(this.def.name, message);
   }
 
-  /** Итоги одного промежутка снизу вверх; записанное не составляют заново. */
+  /**
+   * Итоги всех мест промежутка; записанное раньше, и прежней версией, — как
+   * есть. Собрано, когда лежат все. Метки — последними: их ставят, пока
+   * спрашиваем соседей.
+   */
   private async compose(polises: Polises, about: Collecting) {
     const { window, ask } = about;
-    const { reportRepo } = this.resolve;
-    const found = await companyEntries({ ask, reportRepo }, polises, window);
-    const { places, entries, deals } = found;
-    const records = recordsOf(entries, { places, deals }, window);
-    const day = new SummaryDay(places, records, window.timeZone);
-    for (const { place, summary } of await this.stored(places, window)) {
-      day.keep(place, summary);
-    }
-    const reports: JobReport[] = [];
-    const keep = async (composed: readonly Composed[]) => {
-      reports.push(await this.write(composed, about));
-      const kept = await this.stored(
-        composed.map(({ place }) => place),
-        window,
-      );
-      const byId = new Map(kept.map((one) => [placeIdOf(one.place), one]));
-      for (const { place } of composed) {
-        const one = byId.get(placeIdOf(place));
-        if (one) day.keep(place, one.summary);
-        else day.wait(place);
-      }
-    };
-    const line = [...polises.inside, ...polises.above];
-    /** Прочесть метки заново: пока модель отвечает, их ставят. */
-    const remark = async () => {
-      const marks = await this.resolve.reportingMarkRepo.findAll();
-      day.mark(new NearestMark(line, deals, marks));
-    };
-    for (const level of day.levels) {
-      for (;;) {
-        await remark();
-        const drafts = day.drafts(level, SUMMARY_LIMITS.atOnce);
-        if (drafts.length === 0) break;
-        const ready = drafts.flatMap((one) => (isQuestion(one) ? [] : [one]));
-        if (ready.length > 0) {
-          await keep(ready);
-          continue;
-        }
-        const four = drafts.filter(isQuestion);
-        const before = four.map(({ place }) => day.markedIn(place));
-        const said = await Promise.all(four.map((one) => this.ask(one, about)));
-        await remark();
-        // Пометили, пока отвечали, — ответ не нужен: место соберут заново.
-        const same = four.flatMap(({ place }, i) =>
-          day.markedIn(place) === before[i] ? [{ place, said: said[i] }] : [],
-        );
-        for (const { place, said } of same) if (!said) day.wait(place);
-        await keep(same.flatMap(({ said }) => said ?? []));
-      }
-    }
-    return { isComplete: day.isComplete, report: wrote(reports) };
-  }
-
-  /** Пересказ модели; не вышло — перечень или ничего: спросим позже. */
-  private async ask(
-    { place, question, read, listed }: Question,
-    { giveUp }: Collecting,
-  ): Promise<Composed | undefined> {
-    const { model } = this.resolve;
-    const said = read(await model.askJson(SUMMARY_INSTRUCTIONS, question));
-    if (said.ok) return { place, summary: said.value };
-    const instead = giveUp ? 'вместо него перечень' : 'спросим позже';
-    this.warn(
-      `Итог ${placeIdOf(place)} не пересказан, ${instead}: ${said.error}`,
+    const { reportRepo, reportingMarkRepo } = this.resolve;
+    const sources = { ask, reportRepo };
+    const { known, standing } = await companyStanding(sources, polises, window);
+    const marks = await marksOver(reportingMarkRepo, polises, known);
+    const composed = composeDay({ ...standing, marks });
+    const places = composed.map(({ place }) => place);
+    const stored = await this.stored(places, window);
+    const report = await this.write(
+      composed.filter(({ place }) => !stored.has(summaryId(place, window))),
+      about,
     );
-    return giveUp ? { place, summary: listed } : undefined;
+    const kept = await this.stored(places, window);
+    const isComplete = places.every((one) => kept.has(summaryId(one, window)));
+    return { isComplete, report };
   }
 
   private async write(
-    composed: readonly Composed[],
+    composed: readonly ComposedDay[],
     { job, window }: Collecting,
   ): Promise<JobReport> {
-    const { daySummaryRepo, model } = this.resolve;
+    const { daySummaryRepo } = this.resolve;
     return job.forEach(composed, async ({ place, summary }, uow) => {
       const uuid = summaryId(place, window);
-      const input = { uuid, place, window, summary, model: model.name };
+      const input = { uuid, place, window, summary };
       const created = DaySummaryAr.create(input, this.now());
       if (!created.ok) return created;
       uow.register(created.value, daySummaryRepo);
@@ -276,17 +221,14 @@ export class CollectDaySummariesJob extends JobFromDef<
     });
   }
 
-  /** Что по этим местам уже лежит. */
+  /** Id итогов этих мест, которые уже лежат. */
   private async stored(
     places: readonly Place[],
     window: SummaryWindow,
-  ): Promise<Composed[]> {
-    const byId = new Map(places.map((p) => [summaryId(p, window), p]));
-    const found = await this.resolve.daySummaryRepo.findByIds([...byId.keys()]);
-    return found.flatMap((ar) => {
-      const place = byId.get(ar.uuid);
-      return place ? [{ place, summary: ar.composed() }] : [];
-    });
+  ): Promise<ReadonlySet<string>> {
+    const ids = places.map((place) => summaryId(place, window));
+    const found = await this.resolve.daySummaryRepo.findByIds(ids);
+    return new Set(found.map(({ uuid }) => uuid));
   }
 }
 

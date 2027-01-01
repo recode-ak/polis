@@ -15,14 +15,14 @@ import type {
   PlaceRef,
   PlaceTree,
 } from '../day-summary/summary-place';
-import type { ComposedWeek } from './summary-week';
+import type { DeedBlocker, PlaceDeeds } from '../deeds/deeds.state';
 import { type WeekBlocker, WeekSummaryState } from './week-summary.state';
 
 export const WeekSummaryArDef = AggregateDef.define({
   name: 'weekSummary',
   label: 'Собранный отчёт за неделю',
   description:
-    'Что сделано за неделю по проекту или цели, собранное polis из итогов их же дней: пересказ модели, а итог на неделе один — он сам. Один на место и неделю, собирается раз и не меняется. Помнит, какие итоги и присланные недели в него вошли; рядом — что мешает, срок и сколько принято, их считает код. Отчёта нет, если неделю прислало приложение или место помечено. Событий нет: в журнал полиса он не идёт.',
+    'Как стояли дела проекта или цели к концу недели и что по ним двигалось, сложенное polis из хода дел, задач и записей; модель не нужна. Один на место и неделю, собирается раз и не меняется; за неделю ничего не двигалось — он тихий. Отчёта нет, если неделю прислало приложение или место помечено. Прежние собраны словами из итогов дней и лежат как есть. Событий нет: в журнал полиса он не идёт.',
   state: WeekSummaryState,
   events: {},
   errors: {},
@@ -33,12 +33,17 @@ type CreateWeekSummary = {
   readonly uuid: string;
   readonly place: Place;
   readonly week: WeekDays;
-  /** Миги её начала и конца, по итогам дней. */
+  /** Миги её начала и конца. */
   readonly period: Pick<SummaryWindow, 'from' | 'to' | 'timeZone'>;
-  readonly report: ComposedWeek;
-  /** Кто пересказывал бы: остаётся только у пересказа. */
-  readonly model: string;
+  readonly deeds: PlaceDeeds;
+  /** Записи недели здесь и внутри, какими их застали. */
+  readonly entered: readonly EntryRef[];
+  /** За неделю ничего не двигалось. */
+  readonly quiet: boolean;
 };
+
+/** Помеха, которую есть чем показать: миг остался лишь у прежних недель. */
+export type LiveBlocker = DeedBlocker & Partial<Pick<WeekBlocker, 'at'>>;
 
 export class WeekSummaryAr extends Aggregate<typeof WeekSummaryArDef> {
   private constructor(state: WeekSummaryState) {
@@ -46,20 +51,19 @@ export class WeekSummaryAr extends Aggregate<typeof WeekSummaryArDef> {
   }
 
   static create(
-    { uuid, place, week, period, report, model }: CreateWeekSummary,
+    { uuid, place, week, period, deeds, entered, quiet }: CreateWeekSummary,
     at: Timestamp,
   ): Result<WeekSummaryAr, never> {
     const { polisId, goalId, standing } = place;
-    const { text, blockers, made, days, weeks } = report;
     const { timeZone } = period;
     return ok(
       new WeekSummaryAr({
         ...WeekSummaryAr.newState(uuid, at),
         ...{ polisId, goalId, from: week.from, to: week.to },
         ...{ startsAt: period.from, endsAt: period.to, timeZone, standing },
-        words: { text, blockers: [...blockers] },
-        ...{ made, days: [...days], weeks: [...weeks] },
-        model: made === 'model' ? model : undefined,
+        ...{ made: 'deeds', deeds, entered: [...entered] },
+        ...(quiet && { quiet }),
+        ...{ days: [], weeks: [] },
       }),
     );
   }
@@ -85,35 +89,42 @@ export class WeekSummaryAr extends Aggregate<typeof WeekSummaryArDef> {
     return { from, to, timeZone };
   }
 
-  /** Итоги дней, из которых составлен. */
+  /** Итоги дней, из которых составлен прежний. */
   get days(): readonly string[] {
     return this.state.days;
   }
 
-  /** Что осталось мешать, и не показанное тоже. */
-  get liveBlockers(): readonly WeekBlocker[] {
-    const { blockers } = this.view().words;
-    return blockers.filter(({ maybeCleared }) => !maybeCleared);
+  /** Вошедшие записи; у прежнего их помнят итоги дней. */
+  get entered(): readonly EntryRef[] | undefined {
+    return this.state.entered;
   }
 
-  /** Для показа: помех — сколько видно и сколько осталось. */
+  /** За неделю ничего не двигалось: это не дело. */
+  get isQuiet(): boolean {
+    return this.state.quiet === true;
+  }
+
+  /** Собран из дел; нет — прежний, словами. */
+  get isOfDeeds(): boolean {
+    return this.state.deeds !== undefined;
+  }
+
+  /** Что осталось мешать, и не показанное тоже. */
+  get liveBlockers(): readonly LiveBlocker[] {
+    const { words, deeds } = this.view();
+    if (!words) return deeds?.blockers ?? [];
+    return words.blockers.filter(({ maybeCleared }) => !maybeCleared);
+  }
+
+  /** Для показа: у прежнего помех — сколько видно и сколько осталось. */
   details() {
-    const {
-      uuid,
-      polisId,
-      goalId,
-      from,
-      to,
-      words,
-      standing,
-      made,
-      createdAt,
-    } = this.view();
+    const { uuid, polisId, goalId, from, to, createdAt, ...rest } = this.view();
+    const { words, deeds, quiet, standing, made } = rest;
     return {
       ...{ id: uuid, polisId, goalId, from, to, made, at: createdAt },
-      ...{
+      ...{ standing, deeds, quiet },
+      words: words && {
         text: words.text,
-        standing,
         ...shownBlockers(words.blockers, goalId),
       },
     };
@@ -121,8 +132,7 @@ export class WeekSummaryAr extends Aggregate<typeof WeekSummaryArDef> {
 
   /**
    * Чего в нём нет, хотя стоит сейчас там же или внутри; `place` — где это
-   * место теперь, `records` — записи его промежутка, `entered` — вошедшие в
-   * его дни.
+   * место теперь, `records` — записи его промежутка, `entered` — вошедшие.
    */
   missed(
     records: readonly DayRecord[],
