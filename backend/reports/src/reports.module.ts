@@ -1,4 +1,3 @@
-import type { LanguageModel } from '@polis/be-app';
 import { ReportsModuleDef } from '@polis/domain/reports';
 import type { Identified } from 'dmg-core';
 import { type ModuleDeps, ModuleFromDef, type ModuleMap } from 'dmg-core/app';
@@ -37,8 +36,6 @@ export type ReportsDeps = ModuleDeps & {
   readonly companyWeekRepo: CompanyWeekRepo;
   readonly weekReportRepo: WeekReportRepo;
   readonly weekSummaryRepo: WeekSummaryRepo;
-  /** Чем пересказывать день. */
-  readonly model: LanguageModel;
   // gen:deps
 };
 

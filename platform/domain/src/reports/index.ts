@@ -24,11 +24,7 @@ export {
   DaySummaryArDef,
 } from './day-summary/day-summary.ar';
 export type { ComposedSummary } from './day-summary/day-summary.state';
-export { type Draft, SummaryDay } from './day-summary/summary-day';
-export {
-  SUMMARY_INSTRUCTIONS,
-  SUMMARY_LIMITS,
-} from './day-summary/summary-instructions';
+export { type ComposedDay, composeDay } from './day-summary/summary-day';
 export {
   type DayRecord,
   isGeneral,
@@ -37,7 +33,11 @@ export {
   PlaceTree,
   placeIdOf,
 } from './day-summary/summary-place';
-export { type DealSteps, type DealTask, stateAt } from './deeds/deal-state';
+export {
+  type DealSteps,
+  type DealTask,
+  namedStateAt,
+} from './deeds/deal-state';
 export type { PlaceDeeds, ProjectRow } from './deeds/deeds.state';
 export {
   type DeedsOfPlace,

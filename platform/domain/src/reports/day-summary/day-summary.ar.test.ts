@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import { expectOk, testUuid } from 'dmg-core/testing';
+import * as v from 'valibot';
 import { DaySummaryAr } from './day-summary.ar';
-import type { Blocker, ComposedSummary } from './day-summary.state';
+import {
+  type Blocker,
+  type ComposedSummary,
+  DaySummaryState,
+} from './day-summary.state';
 import { rankedBlockers } from './summary-blockers';
 import { type DayRecord, type Place, PlaceTree } from './summary-place';
 
@@ -20,22 +25,18 @@ const goal: Place = {
 };
 const company: Place = { polisId: POLIS, kind: 'company', name: 'Школа' };
 
-const created = (
-  made: 'model' | 'record',
-  said: Partial<ComposedSummary> = {},
-  place = goal,
-) =>
+const WORDS = { text: 'Сделали', people: [], blockers: [] };
+const created = (said: Partial<ComposedSummary> = {}, place = goal) =>
   expectOk(
     DaySummaryAr.create(
       {
         ...{ uuid: SUMMARY, place },
         window: { from: FROM, to: TO, hour: 5, timeZone: 'Asia/Oral' },
         summary: {
-          ...{ text: 'Сделали', made, people: [], blockers: [] },
+          ...{ made: 'app', words: WORDS },
           entered: [{ kind: 'report', id: REPORT }],
           ...said,
         },
-        model: 'deepseek',
       },
       TO + 1,
     ),
@@ -43,12 +44,12 @@ const created = (
 
 describe('DaySummaryAr', () => {
   it('помнит место, день, промежуток, слова и что вошло', () => {
-    const summary = created('model');
+    const summary = created();
     expect(summary.view()).toMatchObject({
       ...{ polisId: POLIS, goalId: GOAL, day: '2027-01-11' },
-      ...{ from: FROM, to: TO, timeZone: 'Asia/Oral', made: 'model' },
-      ...{ model: 'deepseek', standing: { due: '2027-01-20', accepted: 3 } },
-      words: { text: 'Сделали', people: [], blockers: [] },
+      ...{ from: FROM, to: TO, timeZone: 'Asia/Oral', made: 'app' },
+      ...{ standing: { due: '2027-01-20', accepted: 3 } },
+      words: WORDS,
     });
     expect(summary.composed().entered).toEqual([
       { kind: 'report', id: REPORT },
@@ -57,15 +58,36 @@ describe('DaySummaryAr', () => {
   });
 
   it('минуты помнит, показывает и отдаёт уровнем выше; не назвал никто — их нет', () => {
-    const summary = created('model', { minutes: 120 });
+    const summary = created({ minutes: 120 });
     expect(summary.view().minutes).toBe(120);
     expect(summary.details().minutes).toBe(120);
     expect(summary.composed().minutes).toBe(120);
-    expect(created('model').composed().minutes).toBeUndefined();
+    expect(created().composed().minutes).toBeUndefined();
   });
 
-  it('составлен без модели — её имени нет', () => {
-    expect(created('record').view().model).toBeUndefined();
+  it('из дел — помнит и показывает их, слов нет; сказать нечего — нет ничего', () => {
+    const topic = { topic: 'Чеки', text: 'Сверили', at: FROM, count: 1 };
+    const deeds = { topics: [topic] };
+    const made = { made: 'deeds', words: undefined, deeds } as const;
+    const summary = created(made);
+    expect(summary.details()).toMatchObject({ made: 'deeds', deeds });
+    expect(summary.details().words).toBeUndefined();
+    const none = created({ made: 'none', words: undefined }).details();
+    expect([none.words, none.deeds]).toEqual([undefined, undefined]);
+  });
+
+  it('слова и дела вместе не бывают, а без обоих — только «не прислано»', () => {
+    const isRead = (said: object) =>
+      v.safeParse(DaySummaryState, { ...created().view(), ...said }).success;
+    const [words, deeds] = [WORDS, { count: 1 }];
+    expect(isRead({ words, deeds: undefined })).toBe(true);
+    expect(isRead({ words: undefined, deeds })).toBe(true);
+    expect(isRead({ words, deeds })).toBe(false);
+    expect(isRead({ words: undefined, deeds: undefined })).toBe(false);
+    const made = 'none';
+    expect(isRead({ made, words: undefined, deeds: undefined })).toBe(true);
+    // У прежних в тексте «Данных нет».
+    expect(isRead({ made, words, deeds: undefined })).toBe(true);
   });
 });
 
@@ -76,9 +98,12 @@ describe('DaySummaryAr — что видно', () => {
   });
   const shownOf = (blockers: Blocker[], place?: Place) => {
     const ranked = rankedBlockers(blockers);
-    const said = created('model', { blockers: ranked }, place).details();
-    return { ...said, shown: said.blockers.map(({ text }) => text) };
+    const words = { ...WORDS, blockers: ranked };
+    const { blockers: seen = [], moreBlockers } =
+      created({ words }, place).details().words ?? {};
+    return { ...{ blockers: seen, moreBlockers }, shown: seen.map(textOf) };
   };
+  const textOf = ({ text }: Blocker) => text;
   const live = (count: number) =>
     Array.from({ length: count }, (_, i) => blocker(`ключа ${i}`, i));
 
@@ -136,13 +161,13 @@ describe('DaySummaryAr — не вошедшие', () => {
     summary.missed(records, tree, place).map(({ text }) => text);
 
   it('О51: не вошла у места и у того, кто над ним; вошедшей нет', () => {
-    expect(missedOf(created('model'), goal)).toEqual(['поздняя']);
-    const above = created('model', {}, company);
+    expect(missedOf(created(), goal)).toEqual(['поздняя']);
+    const above = created({}, company);
     expect(missedOf(above, company)).toEqual(['поздняя', 'изнутри']);
   });
 
   it('рассказало приложение — записи полисов внутри не считаются', () => {
-    const told = created('model', { alone: true }, company);
+    const told = created({ alone: true }, company);
     expect(missedOf(told, company)).toEqual(['поздняя']);
   });
 });

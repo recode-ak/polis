@@ -6,6 +6,7 @@ import {
   DAY,
   DaySummaryJobStand,
   HOUR,
+  NESTED,
   PAY,
   REFUND,
   SITE,
@@ -69,7 +70,7 @@ describe.each([
     it('О105: соседняя цель вошла, минуты — 60 и 30, один раз', async () => {
       await collect();
       const [site] = stand.of(SITE);
-      expect(site?.made).toBe(marked ? 'list' : 'model');
+      expect(site?.made).toBe(marked ? 'app' : 'deeds');
       expect(site?.alone).toBeUndefined();
       expect(entered(SITE)).toEqual(uuids('об оплате', 'о текстах'));
       expect(minutes()).toEqual([90, 90]);
@@ -82,7 +83,7 @@ describe.each([
     it('О106: рассказ о самом полисе на 90 покрывает и ушедшую', async () => {
       tell('о сайте', 90);
       await collect();
-      expect(stand.of(SITE)[0]?.words.text).toBe('о сайте');
+      expect(stand.of(SITE)[0]?.words?.text).toBe('о сайте');
       expect(entered(SITE)).toEqual(uuids('о сайте', 'об оплате', 'о текстах'));
       expect(stand.of(NEW)).toEqual([]);
       expect(minutes()).toEqual([90, 90]);
@@ -98,7 +99,7 @@ describe('CollectDaySummariesJob — чей теперь отчёт', () => {
     await collect();
     const [own] = stand.of(NEW);
     expect(own).toMatchObject({ made: 'app', alone: true, minutes: 60 });
-    expect(own?.words.text).toBe('об оплате');
+    expect(own?.words?.text).toBe('об оплате');
     expect(entered(NEW)).toEqual(uuids('об оплате', 'о возврате'));
     expect(minutes()).toEqual([90, 90]);
   });
@@ -107,27 +108,30 @@ describe('CollectDaySummariesJob — чей теперь отчёт', () => {
     becomeProject();
     await stand.mark(NEW);
     await collect();
-    expect(stand.of(NEW)[0]?.words.text).toBe('об оплате');
+    expect(stand.of(NEW)[0]?.words?.text).toBe('об оплате');
   });
 
-  it('О108: модели ушедшая — среди готового внутри, под своим именем', async () => {
+  it('О108: ушедшая — темой под своим именем, оставшаяся — строкой', async () => {
     handOver();
     await collect();
-    const { inside } = JSON.parse(stand.asked[0]?.text ?? '');
-    const texts = { name: 'Тексты', text: 'о текстах', people: [] };
-    const gone = { name: 'Оплата', text: 'об оплате', people: [] };
-    expect(inside).toEqual([gone, texts]);
+    const deeds = stand.of(SITE)[0]?.deeds;
+    expect(deeds?.topics).toMatchObject([
+      { topic: 'Оплата', text: 'об оплате' },
+    ]);
+    expect(deeds?.goals).toMatchObject([{ goalId: TEXTS, brief: 'о текстах' }]);
   });
 
-  it('О108: ушла из компании, больше ничего не было — слова как есть, но не рассказ о полисе', async () => {
+  it('О108: ушла из компании, больше ничего не было — слова темой, но не рассказ о полисе', async () => {
     const day = '2027-01-12';
     const at = DAWN + DAY + HOUR;
     stand.report('об уроке', day, at, { goalId: testUuid('far'), minutes: 45 });
     await collect();
     expectOk(await stand.run(DAWN + 2 * DAY));
     const [, site] = stand.of(SITE);
-    expect(site).toMatchObject({ made: 'app', minutes: 45 });
-    expect(site?.words).toMatchObject({ text: 'об уроке' });
+    expect(site).toMatchObject({
+      ...{ made: 'deeds', minutes: 45 },
+      deeds: { topics: [{ text: 'об уроке' }] },
+    });
     expect(site?.alone).toBeUndefined();
   });
 
@@ -135,5 +139,18 @@ describe('CollectDaySummariesJob — чей теперь отчёт', () => {
     tell('о сайте', 90, SITE_DEAL);
     await collect();
     expect(stand.of(SITE)[0]).toMatchObject({ alone: true, minutes: 90 });
+  });
+
+  it('то же о компании, чьё дело — полисом выше: рассказ о ней самой', async () => {
+    stand.collectedUpTo(DAWN, NESTED);
+    const deal = testUuid('дело школы');
+    const about = { projectId: deal, name: 'Школа', polisId: COMPANY };
+    stand.deals.push({ ...about, ownPolisId: NESTED });
+    const said = { polisId: NESTED, goalId: deal };
+    stand.report('о школе', '2027-01-11', DAWN + HOUR, said);
+    await collect();
+    expect(stand.of(NESTED)).toMatchObject([
+      { made: 'app', words: { text: 'о школе' } },
+    ]);
   });
 });

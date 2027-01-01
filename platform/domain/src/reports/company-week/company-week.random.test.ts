@@ -114,7 +114,7 @@ it.each([1, 2, 3, 4, 5, 6, 7, 8])(
       }
       now += HOUR / 2;
       expectOk(week.begin(now, day));
-      // Модель молчит — та же неделя в следующий час.
+      // Итоги записались не все — та же неделя в следующий час.
       if (!week.isStarted || random(4) === 0) continue;
       const { from, to } = week.next(now, day);
       expect({ seed, from }).toEqual({ seed, from: dayAfter(last) });

@@ -4,7 +4,7 @@ import {
   shownDeeds,
   shownRow,
 } from '@polis/domain/reports';
-import { type Names, placeView } from './summary-view';
+import { type Names, placeView } from './place-view';
 
 /** Кого называет структура дел: принимающие, ведущие, исполнители, авторы. */
 export const peopleOfDeeds = ({
@@ -12,15 +12,29 @@ export const peopleOfDeeds = ({
   tasks,
   topics = [],
   goals = [],
+  projects = [],
 }: PlaceDeeds): string[] => [
-  ...[state, ...goals.map((goal) => goal.state)].flatMap(
-    (one) => one?.people ?? [],
-  ),
+  ...[
+    { state },
+    ...goals,
+    ...projects.flatMap((row) => [row, ...(row.goals ?? [])]),
+  ].flatMap((one) => one.state?.people ?? []),
   ...[...(tasks?.done ?? []), ...(tasks?.open ?? [])].flatMap(
     ({ personId }) => personId ?? [],
   ),
   ...topics.flatMap(({ people = [] }) => people),
 ];
+
+/** Цели, которые она называет: строками, в строках проектов и у помех. */
+export const goalsOfDeeds = ({
+  goals = [],
+  projects = [],
+  blockers = [],
+}: PlaceDeeds): string[] =>
+  [
+    ...[...goals, ...projects, ...blockers],
+    ...projects.flatMap((row) => row.goals ?? []),
+  ].flatMap(({ goalId }) => goalId ?? []);
 
 const withNames = <T extends { readonly people?: string[] | undefined }>(
   { people, ...about }: T,
@@ -42,9 +56,10 @@ const tasksView = (
     person: personId === undefined ? undefined : names.person(personId),
   }));
 
-/** Структура проекта или цели для ответа. */
+/** Структура дел для ответа. */
 export function deedsView(deeds: PlaceDeeds, names: Names) {
-  const { state, tasks, topics, goals, blockers, ...rest } = shownDeeds(deeds);
+  const shown = shownDeeds(deeds);
+  const { state, tasks, topics, goals, projects, blockers, ...rest } = shown;
   return {
     ...rest,
     state: state && withNames(state, names),
@@ -55,6 +70,7 @@ export function deedsView(deeds: PlaceDeeds, names: Names) {
     },
     topics: topics?.map((topic) => withNames(topic, names)),
     goals: goalsView(goals, names),
+    projects: projects?.map((row) => rowView(row, names)),
     blockers: blockers?.map(({ polisId, goalId, ...blocker }) => ({
       ...{ ...blocker, ...placeView(names.places, polisId, goalId) },
     })),

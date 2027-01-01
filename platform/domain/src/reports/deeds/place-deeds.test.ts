@@ -64,6 +64,73 @@ describe('placeDeeds: что попадает в день', () => {
   });
 });
 
+describe('placeDeeds: завели уже после конца, а записи есть', () => {
+  const LATE = { since: on(19) };
+
+  for (const kind of ['день', 'неделя']) {
+    const stand = () =>
+      kind === 'день' ? new DeedsStand() : new DeedsStand().week();
+
+    it(`${kind}: цель видна с состоянием, с каким завели, и со своими помехами`, () => {
+      const of = stand();
+      const top = of.goal('Каталог', LATE);
+      const nested = of.goal('Поиск', {
+        ...{ ...LATE, goalId: top, started: { at: on(20), by: BORIS } },
+        closed: { at: on(21), by: VERA },
+      });
+      of.note(nested, 'Стоим', at(10), { blocker: 'Стоим' });
+      expect(of.of(top)).toMatchObject({
+        state: { step: 'started', at: on(19), people: [BORIS] },
+        goals: [{ goalId: nested, state: { step: 'next', at: on(19) } }],
+        ...{ count: 1, blockers: [{ goalId: nested }] },
+      });
+      expect(of.of(nested)).toMatchObject({
+        ...{ state: { step: 'next' }, topics: [{ text: 'Стоим' }] },
+        blockers: [{ goalId: nested }],
+      });
+      expect(of.goalsOf(of.site)).toEqual(['Каталог']);
+      expect(of.row(of.site)).toMatchObject({
+        ...{ goalsTotal: 1, steps: { started: 1 }, blockersTotal: 1 },
+      });
+    });
+
+    it(`${kind}: закрытая задача — тоже запись; нет ни того ни другого — нет и цели`, () => {
+      const of = stand();
+      const done = of.goal('Каталог', LATE);
+      of.task(done, 'Завести', {
+        ...{ state: 'done', closed: { at: at(10) } },
+      });
+      const empty = of.goal('Оплата', LATE);
+      of.task(empty, 'Когда-нибудь', { since: { at: on(20) } });
+      expect([of.has(done), of.has(empty)]).toEqual([true, false]);
+      expect(of.row(of.site)).toMatchObject({ goalsTotal: 1 });
+    });
+
+    it(`${kind}: проект — тоже: с записью виден, без них его нет`, () => {
+      const of = stand();
+      const late = { since: { at: on(19) } };
+      const shop = of.polis('project', 'Лавка', of.company, late);
+      const fair = of.polis('project', 'Ярмарка', of.company, late);
+      of.note(shop, 'Открылись', at(10), { blocker: 'Нет кассы' });
+      expect(of.of(shop)).toMatchObject({
+        ...{ outside: { count: 1 }, blockers: [{ polisId: shop }] },
+      });
+      expect(of.row(shop)).toMatchObject({ blockersTotal: 1 });
+      expect([of.has(fair), of.row(fair)]).toEqual([false, undefined]);
+    });
+
+    it(`${kind}: рассказ о такой цели — строкой со словами и состоянием`, () => {
+      const of = stand();
+      const goal = of.goal('Отпуск', { ...LATE, in: of.company });
+      of.tell(goal, 'Договорились.');
+      expect(of.row(goal)).toEqual({
+        ...{ polisId: of.company, goalId: goal, brief: 'Договорились.' },
+        state: { step: 'started', at: on(19) },
+      });
+    });
+  }
+});
+
 describe('placeDeeds: что попадает в неделю', () => {
   it('всякая открытая и закрытая за неделю: и без записей, и впереди', () => {
     const { of, catalog } = withNested();
@@ -756,14 +823,100 @@ describe('placeDeeds: компания', () => {
       ...{ polisId: shop, goalsTotal: 0, outside: { count: 1 } },
     });
   });
+});
 
-  it('проект внутри проекта — своей строкой у компании', () => {
-    const of = new DeedsStand();
+describe('placeDeeds: проект, внутри которого проекты', () => {
+  /** «Сайт» с «Лавкой», а в ней «Касса». */
+  const withInside = (of = new DeedsStand()) => {
     const shop = of.polis('project', 'Лавка', of.site);
-    of.note(shop, 'Открылись', at(10));
-    expect([of.has(of.site), of.row(shop)?.outside]).toEqual([
-      ...[false, { count: 1 }],
-    ]);
+    const till = of.polis('project', 'Касса', shop);
+    return { of, shop, till };
+  };
+  const rowsOf = (of: DeedsStand, place: string) =>
+    of.names(of.of(place).projects?.map(({ polisId }) => polisId));
+
+  it('двигался внутренний — итог и у внешнего, а своей строки у компании нет', () => {
+    const { of, shop, till } = withInside();
+    of.note(of.goal('Чеки', { in: till }), 'Печатает', at(10));
+    expect(of.of(till)).not.toHaveProperty('projects');
+    for (const above of [shop, of.site]) {
+      const { projects, ...own } = of.of(above);
+      expect([own, projects?.[0]]).toEqual([{ goalsTotal: 0 }, of.row(till)]);
+      expect(projects).toHaveLength(1);
+    }
+    expect(rowsOf(of, of.company)).toEqual(['Касса']);
+    expect(of.of(of.company).steps).toEqual({ started: 1 });
+  });
+
+  it('строки — на любой глубине и в порядке компании; счёт, помехи и «Текущие» — свои', () => {
+    const { of, shop, till } = withInside();
+    of.note(of.goal('Витрина'), 'Собрали', at(10));
+    of.note(of.site, 'Сверились', at(9));
+    of.note(of.goal('Полки', { in: shop }), 'Прибили', at(10));
+    of.note(till, 'Стоим', at(10), { blocker: 'Нет ленты' });
+    expect(rowsOf(of, of.site)).toEqual(['Касса', 'Лавка']);
+    const { projects, ...own } = of.of(of.site);
+    expect(projects).toEqual(
+      [till, shop].map((one) => of.row(one)).filter((row) => row !== undefined),
+    );
+    expect(own).toMatchObject({
+      ...{ goalsTotal: 1, steps: { started: 1 }, outside: { count: 1 } },
+    });
+    expect(own).not.toHaveProperty('blockers');
+    expect(of.row(of.site)).not.toHaveProperty('projects');
+    expect(of.row(of.site)).not.toHaveProperty('blockersTotal');
+    expect(rowsOf(of, of.company)).toEqual(['Касса', 'Лавка', 'Сайт']);
+    expect(of.of(of.company).steps).toEqual({ started: 2 });
+  });
+
+  it('неделя: открытые внутренние — строками, и движение в них — не тишина', () => {
+    const { of, shop, till } = withInside(new DeedsStand().week());
+    expect(rowsOf(of, of.site)).toEqual(['Касса', 'Лавка']);
+    expect(of.all().get(of.site)?.moved).toBe(false);
+    of.note(till, 'Печатает', on(13));
+    const moved = [of.site, shop, till].map((one) => of.all().get(one)?.moved);
+    expect(moved).toEqual([true, true, true]);
+    expect(rowsOf(of, of.company)).toEqual(['Касса', 'Лавка', 'Сайт']);
+  });
+
+  it('внешний закрыт раньше или заведён после, внутри работают — итог есть, строки у компании нет', () => {
+    for (const of of [new DeedsStand(), new DeedsStand().week()]) {
+      const closed = { closed: { at: on(5), by: VERA } };
+      const late = { since: { at: on(19) } };
+      const old = of.polis('project', 'Старый', of.company, closed);
+      const fresh = of.polis('project', 'Новый', of.company, late);
+      for (const [name, above] of Object.entries({
+        Лавка: old,
+        Касса: fresh,
+      })) {
+        const inside = of.polis('project', name, above);
+        of.note(inside, 'Открылись', at(10));
+        expect(rowsOf(of, above)).toEqual([name]);
+        expect(of.row(above)).toBeUndefined();
+        expect(of.row(inside)).toBeDefined();
+      }
+    }
+  });
+
+  it('помеченный внутренний — одно имя и внешнего не двигает, в неделе его нет', () => {
+    const { of, shop, till } = withInside();
+    of.note(shop, 'Тайна', at(10), { blocker: 'Тайна' });
+    of.mark(shop);
+    expect(of.all().size).toBe(0);
+    of.note(of.site, 'Сверились', at(10));
+    expect(of.of(of.site).projects).toEqual([{ polisId: shop }]);
+    of.week();
+    expect(of.of(of.site)).not.toHaveProperty('projects');
+    expect(of.has(till)).toBe(false);
+  });
+
+  it('рассказанный внутренний — начало рассказа, и это движение внешнего', () => {
+    const { of, shop } = withInside();
+    of.note(of.goal('Полки', { in: shop }), 'Стоим', at(9), { blocker: 'Да' });
+    of.tell(shop, 'Открылись.');
+    expect(of.of(of.site)).toEqual({
+      ...{ goalsTotal: 0, projects: [{ polisId: shop, brief: 'Открылись.' }] },
+    });
   });
 });
 

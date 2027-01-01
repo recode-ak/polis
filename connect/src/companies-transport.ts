@@ -209,7 +209,6 @@ export class CompaniesTransport implements CommandTransport<Identified> {
             ...{ reportRepo, companyDayRepo, daySummaryRepo },
             ...{ companyWeekRepo, reportingMarkRepo, weekReportRepo },
             weekSummaryRepo,
-            model: NO_MODEL,
           }),
       },
       {

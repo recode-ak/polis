@@ -14,21 +14,25 @@ const polises: Polis[] = [
     parentId: COMPANY,
   },
 ];
-const dealOf = (result: string, since: number, closed?: true): Deal => ({
-  ...{ projectId: testUuid(result), name: 'Сайт', polisId: SITE, result },
+const dealOf = (due: string, since: number, closed?: true): Deal => ({
+  ...{ projectId: testUuid(due), name: 'Сайт', polisId: SITE, due },
   ...{ ownPolisId: SITE, since: { at: since }, ...(closed && { closed }) },
 });
-const resultOf = (...deals: readonly Deal[]) =>
-  placesOf(polises, deals).find(({ polisId }) => polisId === SITE)?.result;
+const dueOf = (...deals: readonly Deal[]) =>
+  placesOf(polises, deals).find(({ polisId }) => polisId === SITE)?.standing
+    ?.due;
 
-it('у полиса два дела — обещает не закрытое, в каком бы порядке ни пришли', () => {
-  const [past, now] = [dealOf('Прежнее', 1, true), dealOf('Нынешнее', 2)];
-  expect(resultOf(past, now)).toBe('Нынешнее');
-  expect(resultOf(now, past)).toBe('Нынешнее');
+it('у полиса два дела — срок не закрытого, в каком бы порядке ни пришли', () => {
+  const [past, now] = [dealOf('2027-01-01', 1, true), dealOf('2027-02-01', 2)];
+  expect(dueOf(past, now)).toBe('2027-02-01');
+  expect(dueOf(now, past)).toBe('2027-02-01');
 });
 
 it('закрыты оба — последнее по заведению', () => {
-  const [first, last] = [dealOf('Первое', 1, true), dealOf('Второе', 2, true)];
-  expect(resultOf(first, last)).toBe('Второе');
-  expect(resultOf(last, first)).toBe('Второе');
+  const [first, last] = [
+    dealOf('2027-01-01', 1, true),
+    dealOf('2027-02-01', 2, true),
+  ];
+  expect(dueOf(first, last)).toBe('2027-02-01');
+  expect(dueOf(last, first)).toBe('2027-02-01');
 });

@@ -14,6 +14,7 @@ import type { ReportsDeps } from '../../reports.module';
 import { type CompanyWeeks, endingWeek } from '../../week-summary/ending-week';
 import type { Ask } from '../day-entries';
 import { lineUp } from '../day-places';
+import { goalsOfDeeds } from '../deeds-view';
 import {
   dealsById,
   peopleNames,
@@ -89,8 +90,9 @@ export class ListDaySummariesUc extends UseCaseFromDef<
     const { deals, missed } = now.value;
 
     const shown = summaries.map((summary) => summary.details());
-    const goalIds = shown.flatMap(({ goalId, blockers }) => [
-      ...[goalId, ...blockers.map((blocker) => blocker.goalId)],
+    const goalIds = shown.flatMap(({ goalId, words, deeds }) => [
+      ...[goalId, ...goalsOfDeeds(deeds ?? {})],
+      ...(words?.blockers ?? []).map((blocker) => blocker.goalId),
     ]);
     const places = await placeNames(
       ask,

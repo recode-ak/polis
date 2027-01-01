@@ -4,7 +4,7 @@ import {
   ListDealTasksUcDef,
   ListDoneTasksUcDef,
 } from '@polis/domain/projects/contract';
-import { ListWeeksUcDef } from '@polis/domain/reports';
+import { type DealSteps, ListWeeksUcDef } from '@polis/domain/reports';
 import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
 import * as v from 'valibot';
 import {
@@ -822,20 +822,22 @@ describe('listWeeks: строки из собранного', () => {
       ...{ polisId: COMPANY, ownPolisId: COMPANY },
     });
     const own = testUuid('co-deal');
-    const topic = (name: string, topic: string) => {
-      const work = stand.works.find((one) => one.workId === testUuid(name));
-      Object.assign(work?.text ?? {}, { topic });
-    };
-    stand.collectedUpTo(DAWN - 7 * DAY);
-    const at = (day: number) => DAWN - day * DAY + HOUR;
-    for (let n = 0; n < 6; n += 1)
-      stand.work(`п${n}`, own, at(3) + n, `Мешает ${n}`);
-    stand.work('снято', own, at(4), 'Сломан станок');
-    topic('снято', 'станок');
-    stand.work('починили', own, at(2));
-    topic('починили', 'Станок');
-    stand.work('сайт', PAY, at(3), 'Нет ключа');
-    for (const day of [6, 5, 4, 3, 2, 1, 0]) await stand.run(DAWN - day * DAY);
+    const at = DAWN - 3 * DAY + HOUR;
+    const blockers = Array.from({ length: 6 }, (_, n) => ({
+      ...{ text: `Мешает ${n}`, at: at + n },
+    }));
+    for (const { text, at } of blockers) stand.work(text, own, at);
+    for (const name of ['снято', 'починили']) stand.work(name, own, at);
+    stand.work('сайт', PAY, at);
+    const maybeCleared = { kind: 'work', id: testUuid('починили') } as const;
+    stand.past('Работали', {
+      ...{ polisId: COMPANY, day: '2027-01-08' },
+      blockers: [
+        ...blockers,
+        { text: 'Сломан станок', at: at - DAY, maybeCleared },
+        { ...{ polisId: SITE, goalId: PAY }, text: 'Нет ключа', at },
+      ],
+    });
     stand.collectedUpTo(DAWN);
     stand.ctx.setNow(GATHER);
     stand.gathered('Сайт стоит');
@@ -1132,6 +1134,34 @@ describe('listWeeks: неделя из дел', () => {
         outside: { count: 1, tasks: { done: 0, open: 1 } },
       },
     });
+  });
+
+  it('у проекта с проектами внутри — и их строки, с именами; работа в них — не тишина', async () => {
+    const own = { projectId: testUuid('афиша'), name: 'Афиша', polisId: WING };
+    stand.deals.push(own);
+    stand.work('макет', own.projectId, WEDNESDAY, 'Нет снимков');
+    await gather();
+    const site = await storyOf({ polisId: SITE });
+    expect(site).not.toHaveProperty('quiet');
+    expect(site?.deeds).toMatchObject({ steps: { started: 1 } });
+    expect(site?.deeds).not.toHaveProperty('blockers');
+    const row = {
+      polis: { polisId: WING, name: 'Крыло' },
+      ...{ goalsTotal: 1, steps: { started: 1 }, blockersTotal: 1 },
+      goals: [
+        {
+          goal: { projectId: own.projectId, name: 'Афиша' },
+          ...{ state: { step: 'started', at: expect.any(Number) }, count: 1 },
+        },
+      ],
+    };
+    expect(site?.deeds?.projects).toEqual([row] as never);
+    // У компании — одной своей, и счёт целей тот же.
+    const company = await storyOf({ polisId: COMPANY });
+    const rows = company?.rows ?? [];
+    const ofWing = rows.filter(({ polis }) => polis.polisId === WING);
+    expect(ofWing).toEqual([{ ...row, made: 'deeds' }] as never);
+    expect(company?.steps).toEqual({ started: 3 });
   });
 
   it('имя цели — нынешнее, а состояние — на миг сборки', async () => {
@@ -1563,6 +1593,77 @@ describe('listWeeks: неделя из дел', () => {
       );
       await gather();
       expect(await sentAs({ polisId: COMPANY })).toEqual([]);
+    });
+
+    it('закрыт раньше или заведён позже, а внутри работали — неделя у него есть, строки нет', async () => {
+      const days = { at: DAWN - 20 * DAY };
+      const wasNot = async (said: Partial<DealSteps>, own = () => {}) => {
+        stand = new DaySummaryJobStand();
+        stand.ctx.setNow(GATHER);
+        stand.collectedUpTo(DAWN - 7 * DAY);
+        const wing = { polisId: WING, name: 'Крыло', kind: 'project' } as const;
+        stand.polises.push({ ...wing, parentId: SITE });
+        stand.report('о крыле', '2027-01-06', SUNDAY, { polisId: WING });
+        stand.steps.set(SITE_DEAL, said);
+        for (const id of [PAY, REFUND]) {
+          stand.steps.set(id, { closed: { ...days, by: VERA } });
+        }
+        change(SITE_DEAL, { since: days, ...said, until: said.closed });
+        own();
+        await gather();
+        const { deeds } = (await storyOf({ polisId: SITE })) ?? {};
+        expect(deeds?.projects).toMatchObject([{ polis: { name: 'Крыло' } }]);
+        return rowNames();
+      };
+      const closed = { at: DAWN - 10 * DAY, by: VERA };
+      expect(await wasNot({ closed })).toEqual(['Крыло']);
+      expect(await wasNot({ since: { at: GATHER - 1 } })).toEqual(['Крыло']);
+      expect(await wasNot({})).toEqual(['Сайт', 'Крыло']);
+      // Записали на него самого или на его цель, закрытую раньше, — строка есть.
+      const noted = () => stand.report('о сайте', '2027-01-06', SUNDAY);
+      const worked = () => stand.work('чек', PAY, WEDNESDAY);
+      for (const own of [noted, worked]) {
+        expect(await wasNot({ closed }, own)).toEqual(['Сайт', 'Крыло']);
+      }
+    });
+
+    it('то же у проекта без дела: закрыт до конца недели — строки нет, открыт — есть', async () => {
+      const wing = { polisId: WING, name: 'Крыло', kind: 'project' } as const;
+      const rowsWhen = async (closed?: number) => {
+        stand = new DaySummaryJobStand();
+        stand.ctx.setNow(GATHER);
+        stand.collectedUpTo(DAWN - 7 * DAY);
+        const shop = { polisId: SHOP, name: 'Витрина', kind: 'project' };
+        stand.polises.push(
+          { ...shop, parentId: COMPANY, ...(closed && basis(closed)) },
+          { ...wing, parentId: SHOP },
+        );
+        stand.report('о крыле', '2027-01-06', SUNDAY, { polisId: WING });
+        await gather();
+        const { deeds } = (await storyOf({ polisId: SHOP })) ?? {};
+        expect(deeds?.projects?.map(({ polis }) => polis.name)).toEqual([
+          'Крыло',
+        ]);
+        return (await rowNames())?.filter((name) => name !== 'Сайт');
+      };
+      const basis = (at: number) => ({ closed: { basis: 'готово', at } });
+      expect(await rowsWhen()).toEqual(['Витрина', 'Крыло']);
+      // Закрыли уже после сборки — прошлой недели это не меняет.
+      const shop = stand.polises.find(({ polisId }) => polisId === SHOP);
+      Object.assign(shop ?? {}, basis(GATHER + 1));
+      expect(await rowNames()).toContain('Витрина');
+      expect(await rowsWhen(WEDNESDAY)).toEqual(['Крыло']);
+    });
+
+    it('о цели прислали, а завели её позже — строка с состоянием, с каким завели', async () => {
+      stand.steps.set(ADS, { since: { at: GATHER - 1 } });
+      stand.week('реклама', { polisId: COMPANY, goalId: ADS });
+      await gather();
+      const { rows, steps } = (await company()) ?? {};
+      expect(rows?.find(({ goal }) => goal)).toMatchObject({
+        ...{ brief: 'реклама', state: { step: 'started', at: GATHER - 1 } },
+      });
+      expect(steps).toEqual({ started: 2 });
     });
 
     it('неделю цели прислали позже — в строке она; состояние — на конец недели', async () => {

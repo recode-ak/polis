@@ -40,6 +40,31 @@ describe('composeWeeks', () => {
     expect(quiet).toEqual([false, false, false, true]);
   });
 
+  it('работа в проекте внутри — движение внешнего: его неделя не тихая и со строкой', () => {
+    const of = new DeedsStand();
+    const stream = of.polis('project', 'Поток', of.site);
+    const lesson = of.goal('Урок', { in: stream });
+    expect(compose(of).get(of.site)?.quiet).toBe(true);
+    of.note(lesson, 'Провели', on(12));
+    const { quiet, deeds } = compose(of).get(of.site) ?? {};
+    expect(quiet).toBe(false);
+    expect(deeds?.projects).toMatchObject([{ polisId: stream }]);
+    expect(deeds).not.toHaveProperty('steps');
+  });
+
+  it('завели после конца недели: без записей недели нет, с записью — есть', () => {
+    const of = new DeedsStand();
+    const late = { since: on(20) };
+    const [empty, noted] = [of.goal('Отпуск', late), of.goal('Отчёт', late)];
+    of.note(noted, 'Начали', on(12));
+    const weeks = compose(of);
+    expect(weeks.has(empty)).toBe(false);
+    expect(weeks.get(noted)).toMatchObject({
+      ...{ quiet: false, entered: [{ kind: 'work' }] },
+      deeds: { state: { step: 'started', at: on(20) }, count: 1 },
+    });
+  });
+
   it('вошли записи самого места и всего внутри, и вложенного проекта', () => {
     const of = new DeedsStand();
     const stream = of.polis('project', 'Поток', of.site);

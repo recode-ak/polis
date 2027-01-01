@@ -9,6 +9,7 @@ import {
   momentOfReport,
   type SummaryWindow,
 } from '../company-day/summary-time';
+import { actingDeal } from '../day-summary/acting-deal';
 import type { DealState, DeedTask } from './deeds.state';
 
 /** Дело с мигами его хода и задача — как их отдают «Проекты». */
@@ -35,6 +36,17 @@ const ledBy = (...ids: readonly (string | undefined)[]) => {
   return people.length > 0 ? { people } : {};
 };
 
+/** С чем дело заводят: вложенная — впереди, верхняя — сразу в работе. */
+const bornAs = (
+  { goalId, managerId, since }: DealSteps,
+  { timeZone }: SummaryWindow,
+): DealState => {
+  const at = momentOf(since, timeZone);
+  return goalId
+    ? { step: 'next', at }
+    : { step: 'started', at, ...ledBy(managerId) };
+};
+
 /**
  * На чём дело стояло в конце промежутка: случившееся позже в счёт не идёт.
  * Ход — только у вложенной, верхняя открытая всегда в работе. Ещё не завели —
@@ -47,7 +59,6 @@ export function stateAt(
 ): DealState | undefined {
   const { closed, managerId, acceptorIds = [] } = deal;
   const past = (fact: Fact | undefined) => pastOf(fact, window);
-  const since = past(deal.since);
   const over = past(closed);
   if (over !== undefined) {
     const when = {
@@ -58,16 +69,41 @@ export function stateAt(
     if (!closed?.by) return { step: 'done', ...when };
     return { step: 'accepted', ...when, ...ledBy(closed.by) };
   }
-  if (since === undefined) return undefined;
-  if (!deal.goalId) return { step: 'started', at: since, ...ledBy(managerId) };
+  if (past(deal.since) === undefined) return undefined;
+  if (!deal.goalId) return bornAs(deal, window);
   const [submitted, returned] = [past(deal.submitted), past(deal.returned)];
   if (submitted !== undefined && (returned ?? 0) < submitted) {
     return { step: 'submitted', at: submitted, ...ledBy(...acceptorIds) };
   }
   const started = returned ?? past(deal.started);
   return started === undefined
-    ? { step: 'next', at: since }
+    ? bornAs(deal, window)
     : { step: 'started', at: started, ...ledBy(managerId) };
+}
+
+/**
+ * То же для дела, о котором в промежутке записали: завели уже после конца —
+ * состояние, с каким завели.
+ */
+export const namedStateAt = (
+  deal: DealSteps,
+  window: SummaryWindow,
+): DealState => stateAt(deal, window) ?? bornAs(deal, window);
+
+/** Место → его дело: у цели — она сама, у полиса — то, что ведут сейчас. */
+export function dealsAt(
+  deals: readonly DealSteps[],
+  window: SummaryWindow,
+): ReadonlyMap<string, DealSteps> {
+  const byPlace = Map.groupBy(deals, (d) => d.ownPolisId ?? d.projectId);
+  return new Map(
+    [...byPlace].flatMap(([id, same]) => {
+      // Новое дело полиса могли завести уже после конца.
+      const begun = same.filter((deal) => stateAt(deal, window));
+      const deal = actingDeal(begun.length > 0 ? begun : same);
+      return deal ? [[id, deal] as const] : [];
+    }),
+  );
 }
 
 /** Задачи места к концу промежутка. */

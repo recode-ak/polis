@@ -139,6 +139,16 @@ export class DeedsStand {
     });
   }
 
+  /** Отчёт приложения о месте, общий; назван человек — о нём. */
+  send(place: string, text: string, said: Partial<DayRecord> = {}): void {
+    const from = {
+      kind: 'report',
+      app: 'school',
+      personId: undefined,
+    } as const;
+    this.note(place, text, at(12), { ...from, ...said });
+  }
+
   mark(...places: readonly string[]): void {
     this.marked.push(...places);
   }

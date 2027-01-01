@@ -46,7 +46,7 @@ function standingOf(deal: Deal | undefined): Place['standing'] {
 
 /**
  * Места компании: её полисы, первой — она сама, и цели в них. Дело со своим
- * полисом — не место: им стал полис, у него результат, срок и счёт дела.
+ * полисом — не место: им стал полис, у него срок и счёт дела.
  */
 export function placesOf(
   [company, ...inside]: readonly Polis[],
@@ -56,9 +56,7 @@ export function placesOf(
   const byPolis = Map.groupBy(deals, ({ ownPolisId }) => ownPolisId);
   const polisPlace = ({ polisId, name, kind, closed }: Polis): Place => {
     const deal = actingDeal(byPolis.get(polisId) ?? []);
-    const { result } = deal ?? {};
-    const standing = standingOf(deal);
-    const about = { result, standing, closed: closed !== undefined };
+    const about = { standing: standingOf(deal), closed: closed !== undefined };
     return { polisId, kind: kindOf(kind), name, ...about };
   };
   return [
@@ -70,12 +68,12 @@ export function placesOf(
     ...deals
       .filter(({ ownPolisId }) => !ownPolisId)
       .map((deal): Place => {
-        const { projectId, name, result, polisId, goalId, closed } = deal;
+        const { projectId, name, polisId, goalId, closed } = deal;
         const outer = goalId ? byId.get(goalId) : undefined;
         const parentId = outer?.ownPolisId ?? outer?.projectId ?? polisId;
         const standing = standingOf(deal);
         return {
-          ...{ polisId, goalId: projectId, kind: 'goal', name, result },
+          ...{ polisId, goalId: projectId, kind: 'goal', name },
           ...{ parentId, standing, closed },
         };
       }),

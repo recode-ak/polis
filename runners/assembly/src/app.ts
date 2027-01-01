@@ -112,12 +112,6 @@ const NO_MODEL: LanguageModel = {
 };
 
 /**
- * Итог дня: модель думает, но недолго — с обычной глубиной итог компании не
- * уложился бы в срок.
- */
-const SUMMARY_MODEL = { effort: 'low', timeoutMs: 120_000 } as const;
-
-/**
  * Сколько задание не трогает каталог, отпустив его, мс. Очереди у замка нет:
  * ждущая команда пробует раз в 10 мс и без паузы не успела бы ни разу.
  */
@@ -252,9 +246,6 @@ export class App {
             weekSummaryRepo: new WeekSummarySqliteRepo(
               join(env.dataDir, 'reports.db'),
             ),
-            model: env.model
-              ? new OpenAiModel(env.model, SUMMARY_MODEL)
-              : NO_MODEL,
             // gen:repos:reports
           }),
       },
@@ -382,11 +373,11 @@ export class App {
 
   /**
    * Запускает задания по расписанию; возвращает остановку. Каждое — в своём
-   * планировщике: прогоны одного идут по очереди, и запись с концом кругов
-   * ждали бы модель. Нет модели — идёт только конец кругов. Замок каталога
-   * берёт он один (D-PL-30, D-PL-45). Остановка ждёт запись и круги: модель
-   * отвечает до двух минут, а прерванный вызов повторит следующий запуск —
-   * кусок и место итога так и ждут.
+   * планировщике: прогоны одного идут по очереди, и остальные ждали бы
+   * модель. Нет модели — не идут разбор и запись разобранного. Замок каталога
+   * берёт один конец кругов (D-PL-30, D-PL-45). Остановка не ждёт только
+   * разбор: модель отвечает минуты, а прерванный вызов повторит следующий
+   * запуск — кусок так и ждёт.
    */
   startJobs(): () => Promise<void> {
     const start = (module: AnyModuleDef) => {
@@ -394,17 +385,12 @@ export class App {
       scheduler.start();
       return scheduler;
     };
-    const closing = start(QuestionnairesModuleDef);
-    if (!this.hasModel) return () => closing.stop();
-    const [parsing, recording, summing] = [
-      start(ArtifactsModuleDef),
-      start(LaborModuleDef),
-      start(ReportsModuleDef),
-    ];
+    const awaited = [start(QuestionnairesModuleDef), start(ReportsModuleDef)];
+    const parsing = this.hasModel ? start(ArtifactsModuleDef) : undefined;
+    if (parsing) awaited.push(start(LaborModuleDef));
     return async () => {
-      void parsing.stop();
-      void summing.stop();
-      await Promise.all([recording.stop(), closing.stop()]);
+      void parsing?.stop();
+      await Promise.all(awaited.map((scheduler) => scheduler.stop()));
     };
   }
 

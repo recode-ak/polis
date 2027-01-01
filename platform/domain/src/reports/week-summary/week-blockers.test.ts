@@ -3,7 +3,7 @@ import { weekBlockers } from './week-blockers';
 import { dayOf, PAY, REFUND } from './week-blockers.fixture';
 
 const day = (weekday: number, text?: string, topic?: string, place = PAY) =>
-  dayOf(place, weekday, 'Работали.', {
+  dayOf(place, weekday, {
     blockers: text ? [{ text, topic }] : [],
   });
 const seen = (...about: Parameters<typeof weekBlockers>) =>
@@ -34,7 +34,7 @@ describe('weekBlockers', () => {
 
   it('помеченную днём назвали снова — опять живая', () => {
     const maybeCleared = { kind: 'work' as const, id: 'e' };
-    const marked = dayOf(PAY, 1, 'Работали.', {
+    const marked = dayOf(PAY, 1, {
       blockers: [{ text: 'Нет чека', topic: 'Чеки', maybeCleared }],
     });
     expect(seen([marked, day(5, 'Нет чека', 'Чеки')])).toEqual([
@@ -44,7 +44,7 @@ describe('weekBlockers', () => {
 
   it('помеченная ещё днём остаётся с его записью; живые — раньше', () => {
     const maybeCleared = { kind: 'work' as const, id: 'e' };
-    const marked = dayOf(PAY, 5, 'Работали.', {
+    const marked = dayOf(PAY, 5, {
       blockers: [{ text: 'Нет чека', topic: 'Чеки', maybeCleared }],
     });
     const days = [marked, day(1, 'Нет кассы', 'Касса'), day(6)];

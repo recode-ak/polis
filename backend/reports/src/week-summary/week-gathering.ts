@@ -1,12 +1,7 @@
 import {
-  ListDealStepsUcDef,
-  ListDealTasksUcDef,
-} from '@polis/domain/projects/contract';
-import {
   type CompanyWeekAr,
   type ComposedWeek,
   composeWeeks,
-  NearestMark,
   type Place,
   placeIdOf,
   type SummaryTime,
@@ -19,13 +14,14 @@ import { ok, type Timestamp } from 'dmg-core';
 import type { JobReport, JobRun } from 'dmg-core/app';
 import { knownWeek } from '../company-week/known-week';
 import {
-  companyEntries,
+  companyStanding,
+  marksOver,
   type Neighbours,
   type Polises,
   read,
-} from '../day-summary/company-entries';
+} from '../day-summary/company-standing';
 import type { Ask } from '../day-summary/day-entries';
-import { type Polis, recordsOf } from '../day-summary/day-places';
+import type { Polis } from '../day-summary/day-places';
 import type { ReportsDeps } from '../reports.module';
 import { weekIdOf } from './week-id';
 
@@ -203,15 +199,9 @@ export class WeekGathering {
     const { ask, deps } = this.run;
     const { reportRepo, weekReportRepo, reportingMarkRepo } = deps;
     const sources = { ask, reportRepo };
-    const found = await companyEntries(sources, polises, window);
-    const { places, deals, entries } = found;
+    const found = await companyStanding(sources, polises, window);
     const polisIds = polises.inside.map(({ polisId }) => polisId);
-    const steps = read('Ход дел', await ask(ListDealStepsUcDef, { polisIds }));
-    const goalIds = steps.map(({ projectId }) => projectId);
-    const tasks = read(
-      'Задачи дел',
-      await ask(ListDealTasksUcDef, { goalIds, polisIds }),
-    );
+    const goalIds = found.standing.deals.map(({ projectId }) => projectId);
     const { from, to } = days;
     const sent = [
       ...(await weekReportRepo.findByPolises(polisIds, from, to)),
@@ -221,13 +211,8 @@ export class WeekGathering {
       const { polisId, goalId, personId, words, createdAt: at } = week.view();
       return { polisId, goalId, personId, text: words?.text, at };
     });
-    const line = [...polises.inside, ...polises.above];
-    const marks = await reportingMarkRepo.findAll();
-    return {
-      ...{ places, deals: steps, tasks, sent, window },
-      records: recordsOf(entries, { places, deals }, window),
-      marks: new NearestMark(line, deals, marks),
-    };
+    const marks = await marksOver(reportingMarkRepo, polises, found.known);
+    return { ...found.standing, sent, marks };
   }
 
   private write(

@@ -1,11 +1,15 @@
-import type { ComposedSummary } from '../day-summary/day-summary.state';
+import type {
+  ComposedSummary,
+  SummaryWords,
+} from '../day-summary/day-summary.state';
 import { rankedBlockers } from '../day-summary/summary-blockers';
 import type { PlaceRef } from '../day-summary/summary-place';
 import type { WeekBlocker } from './week-summary.state';
 
 /** Собранный итог дня: место, за какой день и чем кончился. */
 export type SummaryOfDay = PlaceRef &
-  Pick<ComposedSummary, 'text' | 'made' | 'blockers' | 'entered'> & {
+  Pick<SummaryWords, 'blockers'> &
+  Pick<ComposedSummary, 'made' | 'entered'> & {
     readonly id: string;
     readonly day: string;
     /** Конец промежутка: по нему итоги идут по порядку. */

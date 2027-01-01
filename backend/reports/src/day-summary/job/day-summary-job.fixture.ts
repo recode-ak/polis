@@ -17,6 +17,8 @@ import {
   CompanyWeekAr,
   type CreateReport,
   type CreateWeekReport,
+  DaySummaryAr,
+  type DaySummaryArDef,
   DEFAULT_SUMMARY_TIME,
   daysAfter,
   type ListDaySummariesUcDef,
@@ -31,12 +33,11 @@ import {
 } from '@polis/domain/reports';
 import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
 import {
-  err,
   GuestCaller,
   type InputOf,
   type OutputOf,
   ok,
-  type Result,
+  type StateOf,
   Trace,
 } from 'dmg-core';
 import { ModuleFacades } from 'dmg-core/app';
@@ -90,6 +91,10 @@ const closedTask = ({ goal, closed, ...task }: DoneTask): Task => ({
   ...{ since: { at: LONG_AGO }, closed: { at: closed.at, by: closed.by } },
 });
 
+type DaySummaryState = StateOf<typeof DaySummaryArDef>;
+type Words = NonNullable<DaySummaryState['words']>;
+type Blocker = Words['blockers'][number];
+
 type Polis = {
   readonly polisId: string;
   readonly name: string;
@@ -99,9 +104,6 @@ type Polis = {
   readonly since?: number;
   readonly closed?: { readonly basis: string; readonly at: number };
 };
-
-/** Что ушло модели: место и текст. */
-type Asked = { readonly name: string; readonly text: string };
 
 /** Компания с проектом, двумя целями и вложенной компанией. */
 export class DaySummaryJobStand {
@@ -147,10 +149,6 @@ export class DaySummaryJobStand {
   readonly labor = new StubFacade(LaborModuleDef);
   readonly users = new StubFacade(UserModuleDef);
   readonly ctx = testAppContext({ at: DAWN + HOUR });
-  readonly asked: Asked[] = [];
-  /** Что отвечает модель о месте с таким именем. */
-  answer = async (name: string): Promise<Result<unknown, string>> =>
-    ok({ text: `Пересказ: ${name}`, people: [], drop: [] });
 
   constructor() {
     this.polis.answer(
@@ -303,14 +301,6 @@ export class DaySummaryJobStand {
       reportingMarkRepo: this.markRepo,
       weekReportRepo: this.sentRepo,
       weekSummaryRepo: this.weekRepo,
-      model: {
-        name: 'поддельная',
-        askJson: async (_, text) => {
-          const { name } = JSON.parse(text).place;
-          this.asked.push({ name, text });
-          return this.answer(name);
-        },
-      },
     };
   }
 
@@ -447,6 +437,67 @@ export class DaySummaryJobStand {
     return week;
   }
 
+  /** Прежний итог дня, словами: о цели, а не названа — о проекте. */
+  past(
+    text: string,
+    {
+      polisId = SITE,
+      goalId,
+      day = '2027-01-11',
+      blockers = [],
+      people = [],
+      entered = [],
+      made = 'model',
+    }: Partial<Pick<DaySummaryState, 'polisId' | 'goalId' | 'day' | 'made'>> & {
+      readonly blockers?: readonly (Partial<Blocker> & { text: string })[];
+      readonly people?: Words['people'];
+      /** Имена вошедших работ. */
+      readonly entered?: readonly string[];
+    } = {},
+  ): DaySummaryAr {
+    const from = Date.parse(day);
+    const [place, to] = [{ polisId, goalId }, from + DAY];
+    const summary = DaySummaryAr.restore({
+      uuid: Bun.randomUUIDv5(String(to), goalId ?? polisId),
+      ...{ version: 0, createdAt: to, updatedAt: to },
+      ...{ ...place, day, from, to, timeZone: 'Asia/Oral', made },
+      words: {
+        ...{ text, people },
+        blockers: blockers.map((one) => ({ ...place, at: from, ...one })),
+      },
+      entered: entered.map((name) => ({ kind: 'work', id: testUuid(name) })),
+      ...(made === 'model' && { model: 'поддельная' }),
+    });
+    this.repo.seed(summary.snapshot());
+    return summary;
+  }
+
+  /** Итоги этих мест, а не названы — все, не записать, пока не починят. */
+  breakSaves(...places: readonly string[]): () => void {
+    const { repo } = this;
+    const save = repo.save.bind(repo);
+    repo.save = async (summary) => {
+      const { goalId, polisId } = summary.place;
+      const isBroken =
+        places.length === 0 || places.includes(goalId ?? polisId);
+      if (isBroken) throw new Error('нет места');
+      await save(summary);
+    };
+    return () => {
+      repo.save = save;
+    };
+  }
+
+  /** Сделать это, когда сборка дошла до последнего соседа — отчётов. */
+  whileReading(act: () => Promise<void>): void {
+    const { findByPolises } = this.reportRepo;
+    this.reportRepo.findByPolises = async (...about) => {
+      this.reportRepo.findByPolises = findByPolises;
+      await act();
+      return findByPolises(...about);
+    };
+  }
+
   /** По какой день обработаны недели. */
   weeksUpTo(companyId = COMPANY) {
     return this.companyWeekRepo.restored(companyId)?.upTo;
@@ -488,12 +539,5 @@ export class DaySummaryJobStand {
     const { timeZone } = DEFAULT_SUMMARY_TIME;
     expectOk(day.setTime({ hour, timeZone }, VERA, at));
     this.dayRepo.seed({ ...day.snapshot(), version: day.version + 1 });
-  }
-
-  /** Модель молчит о месте с этим именем. */
-  silentAbout(name: string): void {
-    const { answer } = this;
-    this.answer = async (asked) =>
-      asked === name ? err('нет ответа') : answer(asked);
   }
 }

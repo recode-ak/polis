@@ -10,7 +10,7 @@ import {
   weekRows,
 } from '@polis/domain/reports';
 import { deedsView, rowView } from '../day-summary/deeds-view';
-import { type Names, placeView } from '../day-summary/summary-view';
+import { type Names, placeView } from '../day-summary/place-view';
 import type { BareEntry } from '../report/report-entries';
 import { weekIdOf } from '../week-summary/week-id';
 import type { Desk } from './company-now';

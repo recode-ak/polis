@@ -1,5 +1,4 @@
 import type { SummaryWindow } from '../company-day/summary-time';
-import { actingDeal } from '../day-summary/acting-deal';
 import type {
   Blocker,
   ComposedSummary,
@@ -15,6 +14,8 @@ import { briefOf } from '../week-report/week-rows';
 import {
   type DealSteps,
   type DealTask,
+  dealsAt,
+  namedStateAt,
   stateAt,
   type TasksAt,
   tasksAt,
@@ -37,7 +38,9 @@ import { stepOf, stepsOfRows, sumOfSteps } from './steps';
 export type DeedsScope = 'moved' | 'open';
 
 /** Рассказ приложения: он и есть итог места, структуры у места нет. */
-export type Told = Pick<ComposedSummary, 'text' | 'made' | 'alone'>;
+export type Told = Pick<ComposedSummary, 'made' | 'alone'> & {
+  readonly text: string;
+};
 
 /** Всё, из чего складывается структура, — по одной компании. */
 export type DeedsStanding = {
@@ -65,6 +68,8 @@ export type DeedsOfPlace = {
 type Counted = DeedsOfPlace & {
   /** Есть ли что показать за день или за неделю. */
   readonly isShown: boolean;
+  /** Есть ли что сказать строкой: движение проектов внутри — в их строках. */
+  readonly isListed: boolean;
   /** Дело и на чём оно стояло; нет — компания или подразделение. */
   readonly deal?: DealSteps | undefined;
   readonly state?: DealState | undefined;
@@ -87,7 +92,7 @@ export const placeDeeds = (
   standing: DeedsStanding,
 ): ReadonlyMap<string, DeedsOfPlace> => new CountedPlaces(standing).all();
 
-class CountedPlaces {
+export class CountedPlaces {
   private readonly tree: PlaceTree;
   private readonly dealAt: ReadonlyMap<string, DealSteps>;
   private readonly tasksOf: ReadonlyMap<string, readonly DealTask[]>;
@@ -104,15 +109,7 @@ class CountedPlaces {
         ownPolisId ?? projectId,
       ]),
     );
-    const dealsAt = Map.groupBy(deals, (d) => d.ownPolisId ?? d.projectId);
-    this.dealAt = new Map(
-      [...dealsAt].flatMap(([id, same]) => {
-        // Новое дело полиса могли завести уже после конца.
-        const begun = same.filter((deal) => stateAt(deal, window));
-        const deal = actingDeal(begun.length > 0 ? begun : same);
-        return deal ? [[id, deal] as const] : [];
-      }),
-    );
+    this.dealAt = dealsAt(deals, window);
     const homeOf = ({ goalId, polisId }: DealTask) =>
       goalId ? (placeOf.get(goalId) ?? goalId) : polisId;
     this.tasksOf = Map.groupBy(tasks, homeOf);
@@ -153,6 +150,12 @@ class CountedPlaces {
     return new Map(found);
   }
 
+  /** Помечено, и не прислали ничего: строкой над ним — одно имя. */
+  isNamed(place: Place): boolean {
+    const one = this.isUntold(place) ? this.of(place) : undefined;
+    return one !== undefined && this.hasRow(one);
+  }
+
   private of(place: Place): Counted | undefined {
     const id = placeIdOf(place);
     if (!this.counted.has(id)) {
@@ -163,14 +166,18 @@ class CountedPlaces {
     return this.counted.get(id);
   }
 
-  /** Цель или проект: само место и цели прямо в нём; ещё не завели — ничего. */
+  /**
+   * Цель или проект: само место, цели прямо в нём и проекты внутри. Завели уже
+   * после конца — есть, только если за промежуток что-то записано.
+   */
   private ofDeal(place: Place): Counted | undefined {
     const { window, told, scope } = this.standing;
     const isGoal = place.kind === 'goal';
     const deal = this.dealAt.get(placeIdOf(place));
-    const state = deal && stateAt(deal, window);
     // Дела нет бывает лишь у проекта: записанное в нём не теряем.
-    if (deal ? !state : isGoal) return undefined;
+    if (!deal && isGoal) return undefined;
+    const state = deal && namedStateAt(deal, window);
+    const isBegun = !deal || stateAt(deal, window) !== undefined;
 
     const written = this.writtenAt(place);
     const { tasks, records } = written;
@@ -178,12 +185,16 @@ class CountedPlaces {
     const goals = inside.filter(({ isShown }) => isShown).toSorted(byStep);
     const isChanged = hasMoved(deal, state) && (state?.at ?? 0) >= window.from;
     const isTold = told.has(placeIdOf(place));
-    const moved =
+    const isAlive =
       isTold ||
       isChanged ||
       written.count > 0 ||
       inside.some((one) => one.moved);
-    const isOfWeek = moved || !(state ? state.earlier : place.closed);
+    const rows = isGoal ? [] : this.rowsIn(place);
+    const moved = isAlive || this.hasMovedIn(rows);
+    if (!isBegun && !moved) return undefined;
+    const isPast = state ? state.earlier : place.closed;
+    const isOpen = scope === 'open' && isBegun && !isPast;
 
     const topics = topicsOf(records);
     const steps = sumOfSteps(goals.map(({ state }) => stepOf(state)));
@@ -198,7 +209,7 @@ class CountedPlaces {
     const blockers = isSilent ? [] : this.blockersOf(place, records, inside);
     return {
       ...{ place, deal, state, moved, blockers, count },
-      isShown: scope === 'moved' ? moved : isOfWeek,
+      ...{ isShown: moved || isOpen, isListed: isAlive || isOpen },
       deeds: {
         ...(isGoal && state && { state }),
         ...(isGoal && deal?.current && { current: true as const }),
@@ -207,6 +218,9 @@ class CountedPlaces {
         ...(isGoal && total > 0 && { tasks: { done, open, doneTotal, total } }),
         ...(topics.length > 0 && { topics }),
         ...(goals.length > 0 && { goals: goals.map((g) => this.goalRow(g)) }),
+        ...(rows.length > 0 && {
+          projects: rows.map((one) => this.projectRow(one)),
+        }),
         ...(outside && { outside }),
         ...(steps && { steps }),
         ...(blockers.length > 0 && { blockers: shownAs(blockers, window) }),
@@ -243,11 +257,8 @@ class CountedPlaces {
 
   /** Компания или подразделение: «Текущие» и строки всего внутри. */
   private ofCompany(place: Place): Counted {
-    const shown = this.rowPlaces(place)
-      .flatMap((one) => this.of(one) ?? [])
-      .filter((one) => this.hasRow(one))
-      .toSorted(byNeed);
-    const projects = shown.map((one) => this.projectRow(one));
+    const rows = this.rowsIn(place);
+    const projects = rows.map((one) => this.projectRow(one));
     const steps = stepsOfRows(projects);
     const own = [place, ...this.departmentsIn(place)];
     const outside = outsideOf(own.map((one) => this.writtenAt(one)));
@@ -255,10 +266,11 @@ class CountedPlaces {
     const moved =
       this.standing.told.has(placeIdOf(place)) ||
       count > 0 ||
-      shown.some((one) => one.moved && !this.isUntold(one.place));
-    const isOfWeek = this.standing.scope === 'open' && !place.closed;
+      this.hasMovedIn(rows);
+    const isOpen = this.standing.scope === 'open' && !place.closed;
+    const isShown = moved || isOpen;
     return {
-      ...{ place, moved, isShown: moved || isOfWeek },
+      ...{ place, moved, isShown, isListed: isShown },
       ...{ count, blockers: [] },
       deeds: {
         ...(projects.length > 0 && { projects }),
@@ -292,6 +304,18 @@ class CountedPlaces {
     return { tasks, records, count: records.length + silent.length };
   }
 
+  /** Строки компании, подразделения или проекта, внутри которого проекты. */
+  private rowsIn(place: Place): Counted[] {
+    return this.rowPlaces(place)
+      .flatMap((one) => this.of(one) ?? [])
+      .filter((one) => this.hasRow(one))
+      .toSorted(byNeed);
+  }
+
+  private hasMovedIn(rows: readonly Counted[]): boolean {
+    return rows.some((one) => one.moved && !this.isUntold(one.place));
+  }
+
   /**
    * О чём строки: проекты на любой глубине и цели, что стоят прямо в компании
    * или её подразделениях; прочие цели — в строках своих проектов. Само
@@ -311,9 +335,9 @@ class CountedPlaces {
   }
 
   /** Помеченному без рассказа строка — лишь в дне и там, где сама метка. */
-  private hasRow({ place, isShown, state }: Counted): boolean {
+  private hasRow({ place, isListed, state }: Counted): boolean {
     const { marks, scope } = this.standing;
-    if (!this.isUntold(place)) return isShown;
+    if (!this.isUntold(place)) return isListed;
     return scope === 'moved' && marks.isHere(place) && !isOver(place, state);
   }
 
@@ -391,7 +415,7 @@ const isClosed = (state: DealState | undefined): boolean =>
   state !== undefined && ['accepted', 'done', 'stopped'].includes(state.step);
 
 /** Кончилось ли к концу промежутка; дела нет — закрыт ли полис. */
-const isOver = (place: Place, state: DealState | undefined): boolean =>
+export const isOver = (place: Place, state: DealState | undefined): boolean =>
   state ? isClosed(state) : place.closed === true;
 
 /** Сменилось ли состояние: завести — ещё не сдвинуть. */

@@ -1,6 +1,6 @@
 import type { EntryRef } from '../day-summary/day-summary.state';
 import { PAY, REFUND } from '../day-summary/summary-day.fixture';
-import type { Place } from '../day-summary/summary-place';
+import type { PlaceRef } from '../day-summary/summary-place';
 import type { SummaryOfDay } from './week-blockers';
 
 export { PAY, REFUND };
@@ -17,9 +17,8 @@ type Blocked = Pick<SummaryOfDay['blockers'][number], 'text'> &
 
 /** Итог дня места; `entered` — номера записей, вошедших в него. */
 export function dayOf(
-  { polisId, goalId }: Place,
+  { polisId, goalId }: PlaceRef,
   weekday: number,
-  text: string,
   {
     blockers = [],
     entered = [`${goalId ?? polisId}-${weekday}`],
@@ -31,7 +30,7 @@ export function dayOf(
   } = {},
 ): SummaryOfDay {
   return {
-    ...{ id: `${goalId ?? polisId}/${weekday}`, polisId, goalId, made, text },
+    ...{ id: `${goalId ?? polisId}/${weekday}`, polisId, goalId, made },
     ...{ day: DAYS[weekday - 1] ?? '', to: noon(weekday + 1) },
     entered: entered.map(entry),
     blockers: blockers.map((b) => ({

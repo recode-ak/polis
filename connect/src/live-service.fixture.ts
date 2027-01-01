@@ -195,7 +195,6 @@ export class LiveService {
             weekReportRepo: new WeekReportSqliteRepo(`${dir}/reports.db`),
             weekSummaryRepo: new WeekSummarySqliteRepo(`${dir}/reports.db`),
             reportingMarkRepo: new ReportingMarkSqliteRepo(`${dir}/reports.db`),
-            model: MODEL,
           }),
       },
       {

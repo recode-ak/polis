@@ -101,15 +101,6 @@ describe('неделя — чем собирается', () => {
     expect(stand.weeksUpTo()).toBe(SUNDAY);
   });
 
-  it('модель о неделе не зовут', async () => {
-    twoDays(PAY);
-    await days();
-    stand.asked.length = 0;
-    await run(GATHER);
-    expect(stand.asked).toEqual([]);
-    expect(stand.weeksOf(PAY)).toHaveLength(1);
-  });
-
   it('итогов дней нет — неделя полная: складывают её из дел', async () => {
     twoDays(PAY);
     await days();
@@ -524,13 +515,12 @@ describe('неделя и сбои', () => {
       stand.work(name, PAY, DAWN + 6 * DAY + HOUR);
     }
     await days(1, 6);
-    const { answer } = stand;
-    stand.silentAbout('Оплата');
+    const fix = stand.breakSaves();
     await run(GATHER);
     expect([stand.weekRepo.saved, stand.weeksUpTo()]).toEqual([
       ...[[], '2027-01-10'],
     ]);
-    stand.answer = answer;
+    fix();
     await run(GATHER + HOUR);
     expect(enteredIn(PAY)).toEqual([4]);
   });

@@ -16,8 +16,6 @@ export type OpenAiModelSpec = {
 /** Как звать модель; у каждого дела свои. */
 export type OpenAiModelOptions = {
   readonly timeoutMs?: number;
-  /** Глубина рассуждения, `reasoning_effort`; нет — как у поставщика. */
-  readonly effort?: string;
 };
 
 const Completion = v.object({
@@ -65,7 +63,7 @@ export class OpenAiModel implements LanguageModel {
 
   private send(instructions: string, text: string): Promise<Response> {
     const { url, name, key } = this.spec;
-    const { timeoutMs = TIMEOUT_MS, effort } = this.options;
+    const { timeoutMs = TIMEOUT_MS } = this.options;
     return fetch(`${url.replace(/\/+$/, '')}/chat/completions`, {
       method: 'POST',
       headers: {
@@ -75,7 +73,6 @@ export class OpenAiModel implements LanguageModel {
       body: JSON.stringify({
         model: name,
         temperature: 0,
-        ...(effort && { reasoning_effort: effort }),
         response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: instructions },

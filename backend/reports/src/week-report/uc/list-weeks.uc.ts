@@ -21,6 +21,7 @@ import { knownWeek } from '../../company-week/known-week';
 import { type Ask, readEntries } from '../../day-summary/day-entries';
 import { companyOf } from '../../day-summary/day-places';
 import { peopleOfDeeds } from '../../day-summary/deeds-view';
+import type { Names } from '../../day-summary/place-view';
 import {
   type Gathered,
   peopleNames,
@@ -29,7 +30,6 @@ import {
 } from '../../day-summary/standing-now';
 import {
   byDay as bySummaryDay,
-  type Names,
   peopleOf,
   summaryView,
 } from '../../day-summary/summary-view';
@@ -403,7 +403,9 @@ function reportsOf(about: About, fetched: Fetched) {
     company && window
       ? {
           ...all,
-          weeks: weeks.map((one) => company.withState(one, window)),
+          weeks: weeks
+            .filter((one) => company.hasRow(one, window))
+            .map((one) => company.withState(one, window)),
           desk: company.deskOf(window, weeks),
         }
       : {

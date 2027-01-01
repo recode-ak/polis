@@ -8,11 +8,11 @@ import {
   type InsidePlaces,
   momentOfReport,
   type NearestMark,
+  namedStateAt,
   type PlaceDeeds,
   type PlaceRef,
   placeDeeds,
   type SummaryWindow,
-  stateAt,
 } from '@polis/domain/reports';
 import { ok } from 'dmg-core';
 import type { Ask, DealNeighbours } from '../day-summary/day-entries';
@@ -42,6 +42,24 @@ export type Desk = {
   readonly endsAt: number;
   /** Были ли внутри в эту неделю проект или цель. */
   readonly hadDeals: boolean;
+};
+
+/** Дело или полис: когда завели и когда закрыли. */
+type Life = {
+  readonly since?: Fact | undefined;
+  readonly until?: Fact | undefined;
+};
+
+/** Было ли оно хоть миг этого промежутка. */
+const wasThere = (
+  { since, until }: Life,
+  { from, to, timeZone }: SummaryWindow,
+): boolean => {
+  const momentOf = ({ at, happened }: Fact) =>
+    happened ? momentOfReport(happened.day, at, timeZone) : at;
+  return (
+    (!since || momentOf(since) < to) && (!until || momentOf(until) >= from)
+  );
 };
 
 /**
@@ -123,30 +141,44 @@ export class CompanyNow {
   }
 
   /** Проект узнаём и по его делу: у полиса видно лишь, когда его записали. */
-  private hadDeals({ from, to, timeZone }: SummaryWindow): boolean {
+  private hadDeals(window: SummaryWindow): boolean {
     const { polises, deals } = this.known.inside;
     const projects = polises.filter(({ kind }) => kind === 'project');
     const ids = new Set(projects.map(({ polisId }) => polisId));
-    const momentOf = ({ at, happened }: Fact) =>
-      happened ? momentOfReport(happened.day, at, timeZone) : at;
     return [
-      ...projects.map(({ since, closed }) => ({
-        ...{ since: { at: since }, until: closed },
-      })),
+      ...projects.map(lifeOf),
       ...deals.filter(({ ownPolisId }) => !ownPolisId || ids.has(ownPolisId)),
-    ].some(
-      ({ since, until }) =>
-        (!since || momentOf(since) < to) && (!until || momentOf(until) >= from),
-    );
+    ].some((one: Life) => wasThere(one, window));
+  }
+
+  /**
+   * Есть ли у отчёта своя строка. Нет её у проекта, которого в ту неделю не было,
+   * а работали лишь в проектах внутри: строки — у них. Дела нет — судим только
+   * по закрытию: завести полис могли раньше, чем записали.
+   */
+  hasRow({ polisId, deeds }: PlaceWeek, window: SummaryWindow): boolean {
+    const isInsideOnly =
+      deeds?.projects && !deeds.outside?.count && !deeds.goals;
+    if (!isInsideOnly) return true;
+    const { polises, deals } = this.known.inside;
+    const own = deals.filter(({ ownPolisId }) => ownPolisId === polisId);
+    if (own.length > 0) return own.some((one) => wasThere(one, window));
+    const closed = polises.find((one) => one.polisId === polisId)?.closed;
+    return !closed || closed.at >= window.to;
   }
 
   /** Присланное о цели — с её состоянием: в строке оно есть и рядом со словами. */
   withState(week: PlaceWeek, window: SummaryWindow): PlaceWeek {
     const deal = this.deals.get(week.goalId ?? '');
-    const state = deal && !deal.ownPolisId ? stateAt(deal, window) : undefined;
+    const state =
+      deal && !deal.ownPolisId ? namedStateAt(deal, window) : undefined;
     return state ? { ...week, state, current: deal?.current } : week;
   }
 }
+
+const lifeOf = ({ since, closed }: Polis): Life => ({
+  ...{ since: { at: since }, until: closed },
+});
 
 const desksOf = ({ polises: [top, ...polises] }: Inside): Polis[] => {
   const within = (parentId: string): Polis[] =>
