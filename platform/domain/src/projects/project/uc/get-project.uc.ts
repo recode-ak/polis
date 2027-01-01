@@ -37,6 +37,7 @@ const GET_PROJECT = {
       v.object({
         polisId: ProjectState.entries.polisId,
         name: F.string('Имя компании'),
+        kind: v.optional(GetPolisUcDef.output.entries.kind),
       }),
       v.description('Полис, внутри которого стоит дело'),
     ),
