@@ -75,7 +75,10 @@ describe('listDaySummaries', () => {
     });
     const company = await list({ polisId: COMPANY });
     expect(company.summaries).toHaveLength(1);
-    expect(company.summaries[0]?.words.people).toBeUndefined();
+    // Без людей: остальное у компании есть.
+    expect(company.summaries[0]?.words).toEqual({
+      ...{ text: expect.any(String), blockers: expect.any(Array) },
+    });
   });
 
   it('помех нет — поля нет; дни порознь, от ранних; чужих дней нет', async () => {
@@ -85,7 +88,9 @@ describe('listDaySummaries', () => {
     await collect(END + DAY);
     const { summaries } = await list({ goalId: PAY });
     expect(summaries.map(({ day }) => day)).toEqual([TODAY, '2027-01-12']);
-    expect(summaries[0]?.words.blockers).toBeUndefined();
+    expect(summaries[0]?.words).toEqual({
+      ...{ text: 'Сделали а', people: expect.any(Array) },
+    });
     const one = { goalId: PAY, from: '2027-01-12', to: '2027-01-12' };
     expect(expectOk(await stand.list(one)).summaries).toHaveLength(1);
   });
@@ -283,14 +288,14 @@ describe('listDaySummaries', () => {
     stand.work('заказ', order.projectId, DAWN, 'Нет цены');
     await collect();
     const [company] = (await list({ polisId: COMPANY })).summaries;
-    expect(company?.words.blockers).toHaveLength(5);
-    expect(company?.words.moreBlockers).toBe(3);
-    const quiet = company?.words.blockers?.find(
+    expect(company?.words?.blockers).toHaveLength(5);
+    expect(company?.words?.moreBlockers).toBe(3);
+    const quiet = company?.words?.blockers?.find(
       ({ goal }) => goal?.name === 'Заказ',
     );
     expect(quiet?.polis).toEqual({ polisId: SHOP, name: 'Витрина' });
     const [pay] = (await list({ goalId: PAY })).summaries;
-    expect(pay?.words.blockers).toHaveLength(7);
+    expect(pay?.words?.blockers).toHaveLength(7);
   });
 
   it('метка на самой компании: «Данных нет» читается, а вести нет', async () => {

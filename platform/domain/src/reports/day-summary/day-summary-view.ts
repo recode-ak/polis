@@ -3,33 +3,13 @@ import { F } from 'dmg-core';
 import * as v from 'valibot';
 import { EndingWeekField } from '../week-summary/ending-week';
 import { DaySummaryState } from './day-summary.state';
+import { BlockerFields, DeedsField, GoalVo, PolisVo } from './deeds-view';
 
 const { uuid, day, from, to, timeZone } = DaySummaryState.entries;
 
-export const PolisVo = v.object({
-  polisId: F.uuid('полиса'),
-  name: F.string('Имя полиса сейчас'),
-});
-export const GoalVo = v.object({
-  projectId: F.uuid('цели'),
-  name: F.string('Имя цели сейчас'),
-});
-
 /** Помеха итога дня. */
-export const BlockerVo = v.object({
-  text: v.pipe(
-    F.string('Что мешает'),
-    v.description('Что мешает, как записано; до 200 знаков'),
-  ),
-  topic: v.pipe(
-    v.optional(F.string('Тема работы')),
-    v.description('Над чем работали, когда помеха встретилась; нет — без темы'),
-  ),
-  polis: v.pipe(PolisVo, v.description('Чья помеха: полис, где стояло дело')),
-  goal: v.pipe(
-    v.optional(GoalVo),
-    v.description('Чья помеха: цель; нет — самого полиса'),
-  ),
+const BlockerVo = v.object({
+  ...BlockerFields,
   maybeCleared: v.pipe(
     v.optional(
       v.object({
@@ -92,9 +72,12 @@ export const DaySummaryVo = v.object({
   ),
   ...{ day, from, to, timeZone },
   words: v.pipe(
-    F.sensitive(WordsVo),
-    v.description('Итог словами: текст, люди и помехи'),
+    v.optional(F.sensitive(WordsVo)),
+    v.description(
+      'Итог словами: текст, люди и помехи; нет — итог из дел, deeds, а нет и его — сказать нечего',
+    ),
   ),
+  deeds: DeedsField,
   standing: DaySummaryState.entries.standing,
   minutes: v.pipe(
     DaySummaryState.entries.minutes,
@@ -105,7 +88,7 @@ export const DaySummaryVo = v.object({
   made: v.pipe(
     v.string(),
     v.description(
-      'Чем составлен: model — пересказ модели, он бывает неточен; record — единственная запись как есть; app — прислало приложение; list — перечень: модель не ответила или дело помечено; none — дело помечено, а приложение ничего не прислало, в тексте «Данных нет». Незнакомое показывай как model',
+      'Чем составлен: deeds — из дел, поле deeds; app — прислало приложение, один рассказ или несколько, поле words; none — дело помечено, а приложение ничего не прислало: words нет, а у прежних в тексте «Данных нет». У прежних ещё model — пересказ модели, он бывает неточен, record — единственная запись как есть, list — перечень: модель не ответила или дело помечено. Незнакомое показывай по тому, что пришло: words или deeds',
     ),
   ),
   week: EndingWeekField,
