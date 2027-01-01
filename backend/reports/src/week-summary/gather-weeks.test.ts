@@ -610,11 +610,12 @@ describe('этим днём кончается неделя', () => {
     gatherAt: GATHER,
     waitUntil: GATHER + 3.5 * HOUR,
   };
-  const read = async (polisId: string) => {
-    const span = { from: '2027-01-01', to: '2027-01-31' };
-    const { summaries } = expectOk(await stand.list({ polisId, ...span }));
+  const span = { from: '2027-01-01', to: '2027-01-31' };
+  const readOf = async (place: { polisId: string } | { goalId: string }) => {
+    const { summaries } = expectOk(await stand.list({ ...place, ...span }));
     return summaries.map(({ day, week }) => [day, week]);
   };
+  const read = (polisId: string) => readOf({ polisId });
   beforeEach(() => {
     for (const day of [5, 6]) {
       stand.work(`день ${day}`, SITE_DEAL, DAWN + day * DAY + HOUR);
@@ -632,6 +633,27 @@ describe('этим днём кончается неделя', () => {
     ]);
     await run(GATHER);
     expect((await read(COMPANY))[1]).toEqual([SUNDAY, about]);
+  });
+
+  it('О149: закрытая цель, ставшая компанией, — неделя у итогов компании, у прежних своих нет', async () => {
+    stand.work('чек', PAY, DAWN + 6 * DAY + HOUR);
+    await days();
+    change(PAY, { polisId: COMPANY, ownPolisId: COMPANY });
+    const expected = [
+      ['2027-01-16', undefined],
+      [SUNDAY, awaited],
+      [SUNDAY, undefined],
+    ];
+    const sorted = (rows: unknown[][]) =>
+      rows.toSorted((a, b) => Number(!a[1]) - Number(!b[1]));
+    expect(sorted(await readOf({ goalId: PAY }))).toEqual(sorted(expected));
+    const { weeks } = expectOk(await stand.weeks({ goalId: PAY, ...span }));
+    const inWeeks = weeks.flatMap(({ days }) =>
+      days.flatMap(({ summaries }) =>
+        summaries.map(({ day, week }) => [day, week]),
+      ),
+    );
+    expect(sorted(inWeeks)).toEqual(sorted(expected));
   });
 
   it('О144: в вести о последнем дне — неделя; о прочих её нет', async () => {

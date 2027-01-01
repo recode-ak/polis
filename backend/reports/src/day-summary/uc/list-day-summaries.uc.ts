@@ -66,7 +66,7 @@ export class ListDaySummariesUc extends UseCaseFromDef<
     const ask: Ask = (def, about) => this.call(def, about, caller, trace);
     const asked = await this.asked(input, ask);
     if (!asked.ok) return asked;
-    const { polisId } = asked.value;
+    const { polisId, goalId, ownPolisId } = asked.value;
     const polises = await ask(ListPolisesUcDef, {});
     if (!polises.ok) return polises;
     const line = lineUp(polisId, polises.value);
@@ -76,7 +76,7 @@ export class ListDaySummariesUc extends UseCaseFromDef<
     const company = line.find(({ kind }) => kind === 'company');
     const day = company && (await companyDayRepo.findById(company.polisId));
     const weeks =
-      company?.polisId === polisId && !asked.value.goalId
+      company?.polisId === polisId && (!goalId || ownPolisId === polisId)
         ? await knownWeek(this.resolve, polisId, this.now())
         : ok(undefined);
     if (!weeks.ok) return weeks;

@@ -356,7 +356,7 @@ function weeksIn(
 ): AwaitedWeek[] {
   const last = to < today ? to : weekOf(today).to;
   const weeks: AwaitedWeek[] = [];
-  for (let date = from; date <= last && date <= to; ) {
+  for (let date = from; date <= last; ) {
     const week = weekOf(date);
     weeks.push(week);
     date = daysAfter(week.to, 1);
@@ -455,7 +455,10 @@ function daysOf(
         day,
         summaries: summaries.map((summary) => ({
           ...summaryView(summary, names, missed(summary).length),
-          ...(isCompany && { week: endingWeekOf(polis.polisId, week, day) }),
+          ...(isCompany &&
+            !summary.place.goalId && {
+              week: endingWeekOf(polis.polisId, week, day),
+            }),
         })),
         count: entries.length,
         ...(input.entries && {
