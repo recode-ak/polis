@@ -10,7 +10,6 @@ import {
   dayAt,
   daysAfter,
   GATHERED_WITHIN_MS,
-  isPatienceOver,
   type SummaryTime,
 } from '../company-day/summary-time';
 import { CompanyWeekErrors } from './company-week.errors';
@@ -120,9 +119,10 @@ export class CompanyWeekAr extends Aggregate<typeof CompanyWeekArDef> {
     return this.state.started !== undefined;
   }
 
-  /** Ждать модель дальше нельзя: вместо пересказа — перечень. */
-  isOutOfPatience(now: Timestamp): boolean {
-    return isPatienceOver(this.state.started?.at, now);
+  /** Сложена ли эта неделя из дел; нет — прежняя или ещё не обработана. */
+  isOfDeeds({ from }: Pick<WeekDays, 'from'>): boolean {
+    const { deedsFrom } = this.state;
+    return deedsFrom !== undefined && from >= deedsFrom;
   }
 
   /** В какой неделе этот день. */
@@ -208,6 +208,7 @@ export class CompanyWeekAr extends Aggregate<typeof CompanyWeekArDef> {
   finish(at: Timestamp): Result<void, never> {
     return this.change(at, (draft) => {
       draft.upTo = settledTo(draft);
+      draft.deedsFrom ??= draft.started?.from;
       delete draft.started;
       return ok();
     });

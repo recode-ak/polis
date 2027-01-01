@@ -1,5 +1,6 @@
+import { Database } from 'bun:sqlite';
 import { describe, expect, it } from 'bun:test';
-import { WeekSummaryAr } from '@polis/domain/reports';
+import { type PlaceDeeds, WeekSummaryAr } from '@polis/domain/reports';
 import { VersionConflict } from 'dmg-core/app';
 import { expectOk, testUuid, useTempDir } from 'dmg-core/testing';
 import { weekIdOf } from '../week-summary/week-id';
@@ -17,10 +18,53 @@ const [GOAL, FAR] = [testUuid('goal'), testUuid('far')];
 const dir = useTempDir('week-summary-repo-');
 const file = () => dir().file('reports.db');
 
-const create = (goalId?: string, to = '2027-01-17', polisId = POLIS) => {
-  const about = { polisId, goalId, day: '2027-01-15', at: START };
-  const entry = { kind: 'work', id: testUuid('work') } as const;
-  return expectOk(
+const person = testUuid('вера');
+/** Всё, что бывает в структуре: негодное поле роняет чтение недели. */
+const deeds: PlaceDeeds = {
+  state: { step: 'submitted', at: START, people: [person] },
+  ...{ current: true, count: 2, goalsTotal: 1 },
+  tasks: {
+    done: [
+      {
+        ...{ taskId: testUuid('чек'), text: 'Чек', state: 'done' },
+        ...{ personId: person, at: START },
+      },
+    ],
+    open: [
+      {
+        taskId: testUuid('касса'),
+        text: 'Касса',
+        state: 'waiting',
+        agent: true,
+      },
+    ],
+    ...{ doneTotal: 1, total: 2 },
+  },
+  topics: [
+    { topic: 'Чеки', text: 'Сверили', at: START, count: 2, people: [person] },
+  ],
+  goals: [
+    {
+      ...{ goalId: FAR, count: 0, due: '2027-02-01' },
+      state: { step: 'accepted', at: START, earlier: true },
+      tasks: { doneTotal: 1, total: 2, done: 1 },
+    },
+    { goalId: GOAL, state: { step: 'next', at: 0 }, count: 0, brief: 'Сдали' },
+  ],
+  outside: { count: 1, tasks: { done: 1, open: 0 } },
+  steps: { submitted: 1 },
+  blockers: [
+    { polisId: POLIS, goalId: GOAL, text: 'Нет кассы', day: '2027-01-12' },
+  ],
+};
+
+const create = (
+  goalId?: string,
+  to = '2027-01-17',
+  polisId = POLIS,
+  quiet = false,
+) =>
+  expectOk(
     WeekSummaryAr.create(
       {
         uuid: weekIdOf({ polisId, goalId }, to),
@@ -30,23 +74,12 @@ const create = (goalId?: string, to = '2027-01-17', polisId = POLIS) => {
         },
         week: { from: '2027-01-11', to },
         period: { from: START, to: END, timeZone: 'Asia/Oral' },
-        report: {
-          ...{ made: 'model', text: 'Сделали' },
-          blockers: [
-            {
-              ...{ ...about, topic: 'Чеки', text: 'Нет чека' },
-              maybeCleared: { day: '2027-01-16', entry },
-            },
-            { ...about, text: 'Нет кассы', maybeCleared: { day: to } },
-          ],
-          ...{ days: [testUuid('day')], weeks: [testUuid('sent')] },
-        },
-        model: 'm',
+        ...{ deeds, quiet },
+        entered: [{ kind: 'work', id: testUuid('work') }],
       },
       END,
     ),
   );
-};
 
 describe.each([
   ['настоящий', () => new WeekSummarySqliteRepo(file())],
@@ -132,6 +165,69 @@ it.each([
     expect(await latest([POLIS], [GOAL], older)).toEqual([]);
   },
 );
+
+it.each([
+  ['настоящий', () => new WeekSummarySqliteRepo(file())],
+  ['фейк', () => new WeekSummaryRepoFake()],
+] as const)(
+  'тихая неделя последней не бывает — берётся та, что до неё: %s',
+  async (_name, make) => {
+    const repo: WeekSummaryRepo = make();
+    const [busy, quiet, still] = ['2027-01-03', '2027-01-10', '2027-01-17'];
+    for (const week of [
+      ...[create(GOAL, busy), create(undefined, still)],
+      ...[quiet, still].map((to) => create(GOAL, to, POLIS, true)),
+      create(FAR, quiet, OTHER, true),
+    ]) {
+      await repo.save(week);
+    }
+    const found = await repo.findLatest([POLIS], [GOAL, FAR], '2027-01-24');
+    const seen = found.map(({ place, to }) => [place.goalId, to]);
+    expect(seen).toHaveLength(2);
+    expect(seen).toContainEqual([GOAL, busy]);
+    expect(seen).toContainEqual([undefined, still]);
+    expect(await repo.findByGoals([GOAL], quiet, still)).toHaveLength(2);
+  },
+);
+
+describe('прежние записи — словами, из итогов дней', () => {
+  const words = {
+    text: 'Сделали',
+    blockers: [
+      {
+        ...{ polisId: POLIS, goalId: GOAL, topic: 'Чеки', text: 'Нет чека' },
+        ...{ at: START, day: '2027-01-15' },
+        maybeCleared: {
+          day: '2027-01-16',
+          entry: { kind: 'work', id: testUuid('work') },
+        },
+      },
+      { polisId: POLIS, text: 'Нет кассы', at: START, day: '2027-01-15' },
+    ],
+  };
+  it.each(['model', 'day', 'list'] as const)(
+    '%s читается как лежит',
+    async (made) => {
+      const repo = new WeekSummarySqliteRepo(file());
+      const week = create(GOAL);
+      await repo.save(week);
+      const { deeds: _, entered: _entered, ...rest } = week.snapshot();
+      const old = {
+        ...{ ...rest, made, words, weeks: [testUuid('sent')] },
+        ...(made === 'model' && { model: 'm' }),
+        days: [testUuid('day')],
+      };
+      const db = new Database(file());
+      db.query('UPDATE weekSummary SET state = ?').run(
+        Bun.zstdCompressSync(JSON.stringify(old)),
+      );
+      db.close();
+      const read = await new WeekSummarySqliteRepo(file()).findById(week.uuid);
+      expect(JSON.parse(JSON.stringify(read?.snapshot()))).toEqual(old);
+      expect(await repo.checkRecords()).toBe(1);
+    },
+  );
+});
 
 it('рядом с итогами дня, в одном файле: каждый читает своё', async () => {
   await new WeekSummarySqliteRepo(file()).save(create());

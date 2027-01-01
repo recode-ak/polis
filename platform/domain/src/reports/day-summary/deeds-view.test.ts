@@ -42,7 +42,7 @@ const task = (text: string, about: object) => ({
 });
 
 const goalByTasks = {
-  state: started,
+  ...{ state: started, count: 6 },
   tasks: {
     done: [
       task('Бот читает пул-реквест', { state: 'done', person: danil, at: AT }),
@@ -59,7 +59,7 @@ const goalByTasks = {
   },
 };
 const goalByTopics = {
-  state: started,
+  ...{ state: started, count: 7 },
   topics: [
     {
       ...{ topic: 'Карта приложений', text: 'Ложная стрелка убрана' },
@@ -152,8 +152,11 @@ const STAGES = [
   [
     'закрытая раньше, с записью',
     { goal: REVIEW },
-    { state: earlier, topics: goalByTopics.topics },
+    { state: earlier, count: 5, topics: goalByTopics.topics },
   ],
+  // Записи приложения темой не становятся: о них говорит одно число.
+  ['цель, куда писало приложение', { goal: WEB }, { state: started, count: 3 }],
+  ['цель без записей', { goal: WEB }, { state: started, count: 0 }],
 ] as const;
 
 describe('итог дня: структура дел', () => {

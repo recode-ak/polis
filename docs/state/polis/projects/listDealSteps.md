@@ -13,6 +13,7 @@
 - → Вызывает UC: [Участники полиса](../polis/getParticipants.md), [Полис](../polis/getPolis.md)
 - → Отказывает ошибкой: [Полиса нет](../polis/errors.md#polis/POLIS_NOT_FOUND)
 - → Работает с агрегатом: [Проект](project.md)
+- ← Вызывает UC: [Собрать итоги дня и недели](../reports/index.md#collectDaySummaries), [Недели дела](../reports/listWeeks.md)
 
 ## Свойства
 

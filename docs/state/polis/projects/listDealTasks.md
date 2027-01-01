@@ -11,6 +11,7 @@
 ## Связи
 
 - → Работает с агрегатом: [Задача](task.md)
+- ← Вызывает UC: [Собрать итоги дня и недели](../reports/index.md#collectDaySummaries), [Недели дела](../reports/listWeeks.md)
 
 ## Свойства
 

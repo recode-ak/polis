@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { dayOf, PAY, REFUND } from './summary-week.fixture';
 import { weekBlockers } from './week-blockers';
+import { dayOf, PAY, REFUND } from './week-blockers.fixture';
 
 const day = (weekday: number, text?: string, topic?: string, place = PAY) =>
   dayOf(place, weekday, 'Работали.', {

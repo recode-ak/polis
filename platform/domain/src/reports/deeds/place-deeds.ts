@@ -19,13 +19,7 @@ import {
   type TasksAt,
   tasksAt,
 } from './deal-state';
-import type {
-  DealState,
-  DealStep,
-  GoalRow,
-  PlaceDeeds,
-  ProjectRow,
-} from './deeds.state';
+import type { DealState, GoalRow, PlaceDeeds, ProjectRow } from './deeds.state';
 import {
   liftedBlocker,
   ofLastDay,
@@ -34,6 +28,7 @@ import {
   topicsOf,
 } from './place-notes';
 import { planOf, projectRowOf, rowHeadOf } from './project-row';
+import { stepOf, stepsOfRows, sumOfSteps } from './steps';
 
 /**
  * Что попадает в структуру: `moved` — только двигавшееся, итог дня; `open` —
@@ -191,7 +186,7 @@ class CountedPlaces {
     const isOfWeek = moved || !(state ? state.earlier : place.closed);
 
     const topics = topicsOf(records);
-    const steps = sumOf(goals.map(({ state }) => stepOf(state)));
+    const steps = sumOfSteps(goals.map(({ state }) => stepOf(state)));
     const outside = isGoal
       ? inside.length > 0 && written.count > 0 && { count: written.count }
       : outsideOf([written]);
@@ -253,12 +248,7 @@ class CountedPlaces {
       .filter((one) => this.hasRow(one))
       .toSorted(byNeed);
     const projects = shown.map((one) => this.projectRow(one));
-    // Цель с вложенными входит своими вложенными, прочая — сама.
-    const steps = sumOf(
-      projects.map(({ goalsTotal, steps, state }) =>
-        goalsTotal ? steps : state && stepOf(state),
-      ),
-    );
+    const steps = stepsOfRows(projects);
     const own = [place, ...this.departmentsIn(place)];
     const outside = outsideOf(own.map((one) => this.writtenAt(one)));
     const count = outside?.count ?? 0;
@@ -420,27 +410,4 @@ function outsideOf(written: readonly Written[]) {
   const open = sum(({ tasks }) => tasks.open.length);
   if (count + done + open === 0) return undefined;
   return { count, ...(done + open > 0 && { tasks: { done, open } }) };
-}
-
-type Steps = NonNullable<PlaceDeeds['steps']>;
-const STEPS = [
-  'submitted',
-  'started',
-  'next',
-  'accepted',
-  'done',
-  'stopped',
-] as const satisfies readonly DealStep[];
-
-/** В счёте — открытые и закрытые за промежуток. */
-const stepOf = ({ step, earlier }: DealState): Steps =>
-  earlier ? {} : { [step]: 1 };
-
-/** Сумма по состояниям; нулей нет, считать нечего — нет и её. */
-function sumOf(all: readonly (Steps | undefined)[]): Steps | undefined {
-  const sums = STEPS.flatMap((step) => {
-    const sum = all.reduce((total, one) => total + (one?.[step] ?? 0), 0);
-    return sum > 0 ? [[step, sum] as const] : [];
-  });
-  return sums.length > 0 ? Object.fromEntries(sums) : undefined;
 }

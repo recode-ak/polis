@@ -1,7 +1,9 @@
 import { ListDoneWorkUcDef } from '@polis/domain/labor/contract';
 import type { ListPolisesUcDef } from '@polis/domain/polis/contract';
 import {
+  type ListDealStepsUcDef,
   type ListDealsUcDef,
+  type ListDealTasksUcDef,
   ListDoneTasksUcDef,
 } from '@polis/domain/projects/contract';
 import { dayAt, type SummaryWindow } from '@polis/domain/reports';
@@ -27,9 +29,15 @@ type Neighbours =
   | typeof ListPolisesUcDef
   | typeof ListDealsUcDef
   | typeof GetUsersByIdsUcDef;
+/** Те, кому нужен и ход дел: спрашивают не все чтения. */
+export type DealNeighbours =
+  | typeof ListDealStepsUcDef
+  | typeof ListDealTasksUcDef;
 
 /** Вопрос соседу — `this.call` операции или задания, от их имени. */
-export type Ask<N extends Neighbours = Neighbours> = <C extends N>(
+export type Ask<N extends Neighbours | DealNeighbours = Neighbours> = <
+  C extends N,
+>(
   def: C,
   input: InputOf<C>,
 ) => Promise<Result<OutputOf<C>, UseCaseErrorOf<C>>>;

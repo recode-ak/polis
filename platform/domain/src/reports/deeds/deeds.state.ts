@@ -130,8 +130,14 @@ const ROW = {
     v.description('Цель стоит в «Текущих»'),
   ),
   due: v.optional(F.day('Срок, ГГГГ-ММ-ДД')),
-  tasks: v.optional(
-    v.strictObject({ ...TOTALS, done: F.int('Сколько сделано за промежуток') }),
+  tasks: v.pipe(
+    v.optional(
+      v.strictObject({
+        ...TOTALS,
+        done: F.int('Сколько сделано за промежуток'),
+      }),
+    ),
+    v.description('Счёт задач цели; нет — их не было или это полис'),
   ),
   brief: v.pipe(
     v.optional(F.string('Начало рассказа приложения')),
@@ -141,7 +147,10 @@ const ROW = {
 
 const GoalRowVo = v.strictObject({
   goalId: F.uuid('цели'),
-  state: StateVo,
+  state: v.pipe(
+    StateVo,
+    v.description('На чём стояла цель в конце промежутка'),
+  ),
   count: F.int('Сколько записей в ней и вложенных, и закрытые задачи'),
   ...ROW,
 });

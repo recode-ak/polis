@@ -5,13 +5,13 @@ import {
   type Place,
   PlaceTree,
 } from '../day-summary/summary-place';
-import type { ComposedWeek } from './summary-week';
+import type { PlaceDeeds } from '../deeds/deeds.state';
 import { WeekSummaryAr } from './week-summary.ar';
-import type { WeekBlocker } from './week-summary.state';
+import type { WeekBlocker, WeekSummaryState } from './week-summary.state';
 
-const [WEEK, SITE, PAY, DAY_1, DAY_3, SENT, ENTRY] = [
-  ...['week', 'site', 'pay', 'day-1', 'day-3', 'sent', 'entry'].map(testUuid),
-] as [string, string, string, string, string, string, string];
+const [WEEK, SITE, PAY, DAY_1, SENT, ENTRY] = [
+  ...['week', 'site', 'pay', 'day-1', 'sent', 'entry'].map(testUuid),
+] as [string, string, string, string, string, string];
 /** 5:00 по Asia/Oral 11 и 18 января 2027. */
 const [START, END] = [Date.UTC(2027, 0, 11), Date.UTC(2027, 0, 18)];
 
@@ -19,6 +19,46 @@ const site: Place = { polisId: SITE, kind: 'project', name: 'Сайт' };
 const pay: Place = {
   ...{ polisId: SITE, goalId: PAY, kind: 'goal', name: 'Оплата' },
   ...{ parentId: SITE, standing: { due: '2027-01-20', accepted: 3, total: 5 } },
+};
+const entry = { kind: 'work' as const, id: ENTRY };
+const deeds: PlaceDeeds = {
+  state: { step: 'started', at: START },
+  ...{ goalsTotal: 0, count: 1 },
+  topics: [{ topic: 'Чеки', text: 'Сверили', at: START, count: 1 }],
+  blockers: [
+    { polisId: SITE, goalId: PAY, text: 'Нет кассы', day: '2027-01-12' },
+  ],
+};
+
+const created = (place = pay, quiet = false) =>
+  expectOk(
+    WeekSummaryAr.create(
+      {
+        ...{ uuid: WEEK, place, deeds, entered: [entry], quiet },
+        week: { from: '2027-01-11', to: '2027-01-17' },
+        period: { from: START, to: END, timeZone: 'Asia/Oral' },
+      },
+      END + 1,
+    ),
+  );
+
+/** Собранная до дел: словами, из итогов дней. */
+const before = (
+  blockers: WeekBlocker[] = [],
+  said: Partial<WeekSummaryState> = {},
+  place = pay,
+) => {
+  const {
+    deeds: _,
+    entered: _entered,
+    quiet: _quiet,
+    ...rest
+  } = created(place).snapshot();
+  return WeekSummaryAr.restore({
+    ...{ ...rest, made: 'model', model: 'deepseek' },
+    words: { text: 'Сделали', blockers },
+    ...{ days: [DAY_1], weeks: [SENT], ...said },
+  });
 };
 const blocker = (name: string, isCleared = false): WeekBlocker => ({
   ...{ polisId: SITE, goalId: PAY, text: `Нет ${name}`, at: START },
@@ -28,47 +68,55 @@ const blocker = (name: string, isCleared = false): WeekBlocker => ({
 const blockers = (count: number) =>
   Array.from({ length: count }, (_, i) => blocker(`ключа ${i}`));
 
-const created = (said: Partial<ComposedWeek> = {}, place = pay) =>
-  expectOk(
-    WeekSummaryAr.create(
-      {
-        ...{ uuid: WEEK, place, model: 'deepseek' },
-        week: { from: '2027-01-11', to: '2027-01-17' },
-        period: { from: START, to: END, timeZone: 'Asia/Oral' },
-        report: {
-          ...{ made: 'model', text: 'Сделали', blockers: [] },
-          ...{ days: [DAY_1, DAY_3], weeks: [SENT] },
-          ...said,
-        },
-      },
-      END + 1,
-    ),
-  );
-
-describe('WeekSummaryAr', () => {
-  it('помнит место, дни и миги, слова, срок и счёт, что вошло', () => {
-    const summary = created({ blockers: [blocker('чека', true)] });
-    expect(summary.view()).toMatchObject({
+describe('WeekSummaryAr: неделя из дел', () => {
+  it('помнит место, дни и миги, структуру, срок и счёт, что вошло; дней и слов нет', () => {
+    const week = created();
+    expect(week.view()).toMatchObject({
       ...{ polisId: SITE, goalId: PAY, from: '2027-01-11', to: '2027-01-17' },
       ...{ startsAt: START, endsAt: END, timeZone: 'Asia/Oral' },
-      ...{ made: 'model', model: 'deepseek', standing: pay.standing },
-      ...{ days: [DAY_1, DAY_3], weeks: [SENT] },
-      words: { text: 'Сделали', blockers: [{ text: 'Нет чека' }] },
+      ...{ made: 'deeds', standing: pay.standing, deeds, entered: [entry] },
+      ...{ days: [], weeks: [] },
     });
-    expect(summary.pullEvents()).toEqual([]);
-    expect(summary.details()).toMatchObject({ at: END + 1, text: 'Сделали' });
+    expect(week.view().words).toBeUndefined();
+    expect(week.view().model).toBeUndefined();
+    expect(week.pullEvents()).toEqual([]);
+    expect(week.details()).toMatchObject({
+      ...{ id: WEEK, made: 'deeds', at: END + 1, deeds },
+      standing: pay.standing,
+    });
+    expect(week.details().words).toBeUndefined();
   });
 
-  it('составлен без модели — её имени нет', () => {
-    for (const made of ['day', 'list'] as const) {
-      expect(created({ made }).view().model).toBeUndefined();
-    }
+  it('тихая — с признаком, прочая — без него', () => {
+    expect(created(pay, true).isQuiet).toBe(true);
+    expect(created(pay, true).details().quiet).toBe(true);
+    expect(created().isQuiet).toBe(false);
+    expect(created().details().quiet).toBeUndefined();
+    expect(before().isQuiet).toBe(false);
+  });
+
+  it('живые помехи и вошедшие записи — свои', () => {
+    expect(created().liveBlockers).toEqual(deeds.blockers ?? []);
+    expect(created().entered).toEqual([entry]);
+  });
+});
+
+describe('WeekSummaryAr: прежняя неделя, словами', () => {
+  it('читается как была: слова, помехи, модель, дни и присланные', () => {
+    const week = before([blocker('чека', true)]);
+    expect(week.view()).toMatchObject({
+      ...{ made: 'model', model: 'deepseek', days: [DAY_1], weeks: [SENT] },
+      words: { text: 'Сделали', blockers: [{ text: 'Нет чека' }] },
+    });
+    expect(week.entered).toBeUndefined();
+    expect(week.details().words?.text).toBe('Сделали');
+    expect(week.details().deeds).toBeUndefined();
   });
 
   it('у цели видно двадцать помех, у проекта пять; остальные числом', () => {
     const shown = (count: number, place = pay) => {
-      const about = created({ blockers: blockers(count) }, place).details();
-      return [about.blockers.length, about.moreBlockers];
+      const { words } = before(blockers(count), {}, place).details();
+      return [words?.blockers.length, words?.moreBlockers];
     };
     expect(shown(21)).toEqual([20, 1]);
     expect(shown(20)).toEqual([20, undefined]);
@@ -77,10 +125,21 @@ describe('WeekSummaryAr', () => {
 
   it('живые помехи — все, и те, что не видны', () => {
     const some = [...blockers(21), blocker('чека', true)];
-    expect(created({ blockers: some }).liveBlockers).toEqual(blockers(21));
+    expect(before(some).liveBlockers).toEqual(blockers(21));
   });
+});
 
-  it('не вошли записи недели, что стоят здесь и внутри, а в днях их нет', () => {
+it('запись — или слова, или дела: ни того, ни другого и оба сразу не читаются', () => {
+  const both = { words: { text: 'Сделали', blockers: [] } };
+  const { deeds: _, ...neither } = created().snapshot();
+  expect(() => WeekSummaryAr.restore(neither as never)).toThrow();
+  expect(() =>
+    WeekSummaryAr.restore({ ...created().snapshot(), ...both }),
+  ).toThrow();
+});
+
+describe('WeekSummaryAr: чего в неделе нет', () => {
+  it('не вошли записи недели, что стоят здесь и внутри, а в ней их нет', () => {
     const tree = new PlaceTree([site, pay]);
     const record = (id: string, goalId?: string) =>
       ({
@@ -96,11 +155,10 @@ describe('WeekSummaryAr', () => {
       record('поздняя', PAY),
       record('своя'),
     ];
-    const entered = [{ kind: 'work' as const, id: ENTRY }];
     const missed = (summary: WeekSummaryAr, place: Place) =>
-      summary.missed(records, entered, tree, place).map(({ id }) => id);
+      summary.missed(records, [entry], tree, place).map(({ id }) => id);
     expect(missed(created(), pay)).toEqual(['поздняя']);
-    expect(missed(created({}, site), site)).toEqual(['поздняя', 'своя']);
+    expect(missed(created(site), site)).toEqual(['поздняя', 'своя']);
   });
 
   it('у проекта не вошло и записанное в полисе внутри него', () => {
@@ -112,7 +170,7 @@ describe('WeekSummaryAr', () => {
       ...{ kind: 'work', id: late, polisId: stream, at: START, text: 'Чек' },
     };
     const tree = new PlaceTree([site, inner]);
-    const missed = created({}, site).missed([record], [], tree, site);
+    const missed = created(site).missed([record], [], tree, site);
     expect(missed.map(({ id }) => id)).toEqual([late]);
   });
 });

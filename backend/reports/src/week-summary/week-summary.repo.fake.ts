@@ -35,7 +35,7 @@ export class WeekSummaryRepoFake
   ) => {
     const own = this.where(({ polisId, goalId }) =>
       goalId ? goalIds.includes(goalId) : polisIds.includes(polisId),
-    ).filter(({ to }) => to < before);
+    ).filter(({ to, isQuiet }) => to < before && !isQuiet);
     const byPlace = Map.groupBy(
       own.toSorted((a, b) => a.to.localeCompare(b.to)),
       ({ place }) => place.goalId ?? place.polisId,

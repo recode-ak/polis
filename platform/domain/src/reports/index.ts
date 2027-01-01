@@ -37,8 +37,8 @@ export {
   PlaceTree,
   placeIdOf,
 } from './day-summary/summary-place';
-export type { DealSteps, DealTask } from './deeds/deal-state';
-export type { PlaceDeeds } from './deeds/deeds.state';
+export { type DealSteps, type DealTask, stateAt } from './deeds/deal-state';
+export type { PlaceDeeds, ProjectRow } from './deeds/deeds.state';
 export {
   type DeedsOfPlace,
   type DeedsScope,
@@ -46,7 +46,8 @@ export {
   placeDeeds,
   type Told,
 } from './deeds/place-deeds';
-export { projectRowOf } from './deeds/project-row';
+export { projectRowOf, rowHeadOf } from './deeds/project-row';
+export { shortOf, shownDeeds, shownRow } from './deeds/shown-deeds';
 export { PolisPeople } from './report/polis-people';
 export { type CreateReport, ReportAr, ReportArDef } from './report/report.ar';
 export type { ReportPlace, WritingPlace } from './report/report.rules';
@@ -71,20 +72,16 @@ export type { Week, WeekRow, WeekStory } from './week-report/week-view';
 export type { EndingWeek } from './week-summary/ending-week';
 export {
   type ComposedWeek,
+  composeWeeks,
   type SentWeek,
-  SummaryWeek,
-  type WeekDraft,
 } from './week-summary/summary-week';
 export {
   type SummaryOfDay,
   weekBlockers,
 } from './week-summary/week-blockers';
-export {
-  WEEK_INSTRUCTIONS,
-  WEEK_LIMITS,
-} from './week-summary/week-instructions';
 export { weekPeriod } from './week-summary/week-period';
 export {
+  type LiveBlocker,
   WeekSummaryAr,
   WeekSummaryArDef,
 } from './week-summary/week-summary.ar';

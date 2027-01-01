@@ -154,9 +154,9 @@ export class DeedsStand {
     return this;
   }
 
-  /** Все места, о которых есть что сказать. */
-  all() {
-    const { places, deals, tasks, records, told, window, scope } = this;
+  /** Из чего складывают: без рассказов и без того, что в структуру попадёт. */
+  standing() {
+    const { places, deals, tasks, records, window } = this;
     const marks = new NearestMark(
       places.filter(({ kind }) => kind !== 'goal'),
       deals,
@@ -164,8 +164,13 @@ export class DeedsStand {
         expectOk(ReportingMarkAr.create({ uuid, mark: 'auto' }, ANN, 0)),
       ),
     );
-    const standing = { places, deals, tasks, records };
-    return placeDeeds({ ...standing, marks, told, window, scope });
+    return { places, deals, tasks, records, marks, window };
+  }
+
+  /** Все места, о которых есть что сказать. */
+  all() {
+    const { told, scope } = this;
+    return placeDeeds({ ...this.standing(), told, scope });
   }
 
   /** Структура места; сказать нечего — ошибка теста. */

@@ -1,6 +1,8 @@
 import type { ListDoneWorkUcDef } from '@polis/domain/labor/contract';
 import {
+  type ListDealStepsUcDef,
   ListDealsUcDef,
+  type ListDealTasksUcDef,
   type ListDoneTasksUcDef,
 } from '@polis/domain/projects/contract';
 import type { Place } from '@polis/domain/reports';
@@ -12,6 +14,8 @@ import { type Polis, placesOf } from './day-places';
 /** Кого спрашивает сборка: имён людей ей не нужно. */
 export type Neighbours =
   | typeof ListDealsUcDef
+  | typeof ListDealStepsUcDef
+  | typeof ListDealTasksUcDef
   | typeof ListDoneTasksUcDef
   | typeof ListDoneWorkUcDef;
 

@@ -10,14 +10,17 @@ import {
   type PlaceRef,
   placeIdOf,
   type ReportsModuleDef,
+  type SummaryWindow,
   type Week,
   type WeekSummaryAr,
+  weekPeriod,
 } from '@polis/domain/reports';
 import { type Caller, type Identified, ok } from 'dmg-core';
 import { type ParsedInputOf, type Trace, UseCaseFromDef } from 'dmg-core/app';
 import { knownWeek } from '../../company-week/known-week';
 import { type Ask, readEntries } from '../../day-summary/day-entries';
 import { companyOf } from '../../day-summary/day-places';
+import { peopleOfDeeds } from '../../day-summary/deeds-view';
 import {
   type Gathered,
   peopleNames,
@@ -48,6 +51,7 @@ import type { ReportsDeps } from '../../reports.module';
 import { endingWeekOf } from '../../week-summary/ending-week';
 import { summaryOfDay } from '../../week-summary/summary-of-day';
 import { Carried, type Happened } from '../carried';
+import { CompanyNow } from '../company-now';
 import {
   gatheredWeek,
   gatheredWeeksIn,
@@ -75,6 +79,10 @@ type Fetched = {
   readonly carried: Carried;
   readonly isMarked: (place: PlaceRef) => boolean;
   readonly names: Names;
+  /** Есть — место сложено из дел, и неделя эта среди новых. */
+  readonly company: CompanyNow | undefined;
+  /** Промежуток недели компании, сложенной из дел; прежняя — ничего. */
+  readonly windowOf: (week: AwaitedWeek) => SummaryWindow | undefined;
 };
 
 export class ListWeeksUc extends UseCaseFromDef<
@@ -157,6 +165,7 @@ export class ListWeeksUc extends UseCaseFromDef<
 
     const people = await peopleNames(ask, [
       ...sent.flatMap((one) => one.personId ?? []),
+      ...own.flatMap((one) => peopleOfDeeds(one.details().deeds ?? {})),
       ...summaries.flatMap(peopleOf),
       ...(input.entries ? entries.flatMap(peopleIn) : []),
     ]);
@@ -171,27 +180,53 @@ export class ListWeeksUc extends UseCaseFromDef<
       ...{ inside, isMarked, closedOn: closedOn(inside, timeZone) },
       places: hasRows(inside) ? placesIn(inside) : undefined,
     });
-    const gap = carried.gapBefore(weeks[0], earlier);
+    // У компании из дел помеха видна строкой: прежнюю рядом не несём.
+    const isOfDeeds = (one: AwaitedWeek) =>
+      hasRows(inside) && !one.gatherAt && week.isOfDeeds(one);
+    const [first] = weeks;
+    const gap =
+      first && !isOfDeeds(first)
+        ? carried.gapBefore(first, earlier)
+        : undefined;
     const before = gap
       ? await this.happenedIn(ask, inside, gap, timeZone)
       : ok([]);
     if (!before.ok) return before;
+    const told = [
+      ...sent,
+      ...gathered.map((week) => {
+        if (!isOwn(week.place)) return gatheredWeek(week, undefined);
+        const { place, period } = week;
+        const entered = week.entered ?? enteredOf(week);
+        const about: Gathered = {
+          ...{ place, period },
+          missed: (records, tree, at) =>
+            week.missed(records, entered, tree, at),
+        };
+        return gatheredWeek(week, missed(about).length);
+      }),
+    ];
+    const fresh = personId ? [] : weeks.filter(isOfDeeds);
+    const companyNow =
+      fresh.length > 0
+        ? await CompanyNow.read(
+            (def, about) => this.call(def, about, caller, trace),
+            { inside, places: placesIn(inside), marks: nearest, entries },
+            fresh.flatMap((one) => weeksOf(one, told)),
+          )
+        : ok(undefined);
+    if (!companyNow.ok) return companyNow;
+    const windowOf = (one: AwaitedWeek): SummaryWindow | undefined => {
+      if (!fresh.includes(one)) return undefined;
+      const same = gathered.find((known) => {
+        return known.isOfDeeds && known.to === one.to;
+      });
+      const days = summaries.map(({ day, period }) => ({ day, ...period }));
+      return { ...day, ...(same?.period ?? weekPeriod(one, days, day)) };
+    };
     return ok<Fetched>({
-      ...{ timeZone, inside, weeks, summaries, entries, missed },
-      told: [
-        ...sent,
-        ...gathered.map((week) => {
-          if (!isOwn(week.place)) return gatheredWeek(week, undefined);
-          const { place, period } = week;
-          const entered = enteredOf(week);
-          const about: Gathered = {
-            ...{ place, period },
-            missed: (records, tree, at) =>
-              week.missed(records, entered, tree, at),
-          };
-          return gatheredWeek(week, missed(about).length);
-        }),
-      ],
+      ...{ timeZone, inside, weeks, summaries, entries, missed, told },
+      ...{ company: companyNow.value, windowOf },
       gathered: [...earlier, ...gathered],
       ...{ isMarked, carried, before: before.value },
       names: { places: namesOf(world), names: people.value.names },
@@ -245,7 +280,7 @@ export class ListWeeksUc extends UseCaseFromDef<
     );
   }
 
-  /** Какие записи вошли в неделю: их помнят итоги её дней. */
+  /** Какие записи вошли в прежнюю неделю: их помнят итоги её дней. */
   private async enteredIn(weeks: readonly WeekSummaryAr[]) {
     const ids = weeks.flatMap(({ days }) => days);
     const days = await this.resolve.daySummaryRepo.findByIds(ids);
@@ -262,7 +297,9 @@ export class ListWeeksUc extends UseCaseFromDef<
     const summariesOn = Map.groupBy(summaries, ({ day }) => day);
     const life = lifetimeOf(fetched.inside, timeZone);
     const carriedInto = fetched.carried.into(fetched.gathered, [
-      ...[...fetched.before, ...entries, ...fetched.told.map(lastDayOf)],
+      ...[...fetched.before, ...entries],
+      // Тихая неделя — не дело.
+      ...fetched.told.filter(({ quiet }) => !quiet).map(lastDayOf),
     ]);
     return ok({
       weeks: weeks.flatMap((week): Week[] => {
@@ -275,7 +312,8 @@ export class ListWeeksUc extends UseCaseFromDef<
           (!life.to || week.from <= life.to);
         if (!isLived && reports.length === 0 && days.length === 0) return [];
         // Не обработана — помеху ещё могут назвать снова.
-        const isDone = !week.gatherAt && !input.personId;
+        const isDone =
+          !week.gatherAt && !input.personId && !fetched.windowOf(week);
         const carried = isDone ? carriedInto(week) : [];
         return [
           {
@@ -352,21 +390,29 @@ const weeksOf = ({ from, to }: AwaitedWeek, told: readonly PlaceWeek[]) =>
   told.filter((one) => one.to >= from && one.to <= to);
 
 function reportsOf(about: About, fetched: Fetched) {
-  const { inside, told, names } = fetched;
+  const { inside, told, names, company } = fetched;
   const { input, week, summariesOn } = about;
   const own = ownWeeks(about, fetched).map((one) => storyView(one, names));
   if (!hasRows(inside) || week.gatherAt || input.personId) return own;
   const { from, to } = week;
+  const weeks = weeksOf(week, told);
+  const all = { entries: entriesIn(about), inside: placesIn(inside) };
+  const window = fetched.windowOf(week);
   const rows = rowsStory(
     { place: placeOf(inside), from, to },
-    {
-      weeks: weeksOf(week, told),
-      entries: entriesIn(about),
-      days: daysBetween(week)
-        .flatMap((day) => summariesOn.get(day) ?? [])
-        .map(summaryOfDay),
-      inside: placesIn(inside),
-    },
+    company && window
+      ? {
+          ...all,
+          weeks: weeks.map((one) => company.withState(one, window)),
+          desk: company.deskOf(window, weeks),
+        }
+      : {
+          ...all,
+          weeks,
+          days: daysBetween(week)
+            .flatMap((day) => summariesOn.get(day) ?? [])
+            .map(summaryOfDay),
+        },
     names,
   );
   return rows ? [...own, rows] : own;

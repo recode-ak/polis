@@ -58,6 +58,27 @@ describe('первый раз', () => {
   });
 });
 
+describe('с какой недели отчёты из дел', () => {
+  it('с первой обработанной; прежние — словами, и пока её собирают — тоже', () => {
+    const week = create();
+    const [past, first, next] = [
+      { from: '2027-01-04', to: '2027-01-10' },
+      { from: '2027-01-11', to: '2027-01-17' },
+      { from: '2027-01-18', to: '2027-01-24' },
+    ];
+    const isOfDeeds = () =>
+      [past, first, next].map((one) => week.isOfDeeds(one));
+    expectOk(week.begin(MONDAY, day));
+    expect(isOfDeeds()).toEqual([false, false, false]);
+    expectOk(week.finish(MONDAY));
+    expect(isOfDeeds()).toEqual([false, true, true]);
+    gather(week, at('2027-01-25T09:00'));
+    expect(isOfDeeds()).toEqual([false, true, true]);
+    const row = week.snapshot();
+    expect(v.parse(CompanyWeekArDef.state, row)).toEqual(row);
+  });
+});
+
 describe('смена расписания', () => {
   it('О115: понедельник на пятницу — четыре дня, дальше по семь', () => {
     const week = create();
@@ -221,7 +242,7 @@ describe('смена расписания', () => {
     expect(week.next(MONDAY, day)).toEqual(span('18', '18', '19T09:00'));
   });
 
-  it('сменили, пока собирали, — модель ждут от того же мига', () => {
+  it('сменили, пока собирали, — начало сборки прежнее', () => {
     const week = create();
     expectOk(week.begin(MONDAY, day));
     const { started } = week.snapshot();
@@ -370,15 +391,5 @@ describe('чего ждать от недели дня', () => {
     const now = MONDAY + 2;
     expect(seen(week, '17', now)).toEqual(waited('11', '17', '18T09:00'));
     expect(seen(week, '18', now)).toEqual(waited('18', '24', '25T18:00'));
-  });
-
-  it('О145: терпения — на три прогона раз в час от начала; не начата — ждать нечего', () => {
-    const week = create();
-    expect(week.isOutOfPatience(MONDAY + 9 * HOUR)).toBe(false);
-    expectOk(week.begin(MONDAY, day));
-    expect(week.isOutOfPatience(MONDAY + 2 * HOUR)).toBe(false);
-    expect(week.isOutOfPatience(MONDAY + 3 * HOUR - 50)).toBe(true);
-    expectOk(week.finish(MONDAY + 3 * HOUR));
-    expect(week.isOutOfPatience(MONDAY + 9 * HOUR)).toBe(false);
   });
 });
