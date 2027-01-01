@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { useTempDir } from 'dmg-core/testing';
 import { PolisClient, run } from './main';
 
-// Чей каталог: записанный в настройке, копия ветки или ничей. Git настоящий,
+// Чей каталог: записанный в настройке, копия ветки, общий или ничей. Git настоящий,
 // вместо polis — заглушка.
 
 const home = useTempDir('client-copies-');
@@ -24,8 +24,10 @@ beforeEach(() => {
         return Response.json({ ok: true, value: open });
       }
       const packed = new Uint8Array(await request.arrayBuffer());
-      sent.push(JSON.parse(new TextDecoder().decode(Bun.gunzipSync(packed))));
-      return Response.json({ ok: true, value: { kept: 7, next: 7 } });
+      const part = JSON.parse(new TextDecoder().decode(Bun.gunzipSync(packed)));
+      sent.push(part);
+      const next = part.from + Buffer.byteLength(part.text);
+      return Response.json({ ok: true, value: { kept: next, next } });
     },
   });
 });
@@ -246,5 +248,90 @@ describe('polis projects говорит, что поправить', () => {
       ...['ann/дом', 'ann/сад'],
       `нет открытого проекта «ann/баня», за ним записаны ${at('a')}, ${at('b')}: поправь имя в ${config()}`,
     ]);
+  });
+});
+
+describe('общий каталог', () => {
+  /** Проход с файлом сессии, запущенной в `cwd`; `shared` — общие каталоги. */
+  async function from(cwd: string, projects: Projects, shared = ['agora']) {
+    sent = [];
+    for (const dir of ['dom', 'agora']) mkdirSync(at(dir), { recursive: true });
+    // У Claude Code каталог назван не с первой строки.
+    const rows = [{ type: 'mode' }, { cwd: at(cwd) }, { cwd: at('agora') }];
+    await Bun.write(
+      at(`.claude/projects/-p/${crypto.randomUUID()}.jsonl`),
+      rows.map((row) => `${JSON.stringify(row)}\n`).join(''),
+    );
+    const said = {
+      ...{ url: server.url.origin, key: 'k' },
+      ...{ projects: placed(projects), shared: shared.map(at) },
+    };
+    await Bun.write(config(), JSON.stringify(said));
+    const out: string[] = [];
+    const code = await run([], {
+      ...{ home: realpathSync(home().path), cwd: at('.'), now: () => 0 },
+      log: (line) => out.push(line),
+      fail: (line) => out.push(line),
+      stdin: async () => '',
+    });
+    expect({ code, out }).toEqual({
+      code: 0,
+      out: ['отдано: файлов 1, частей 1'],
+    });
+    return taken();
+  }
+
+  it('у сессии проекта — её проекта, и из копии ветки', async () => {
+    repo('dom', 'trees/dom/a');
+    const all = { dom: 'ann/дом', 'trees/dom/a': 'ann/дом' };
+    for (const cwd of ['dom/src', 'trees/dom/a']) {
+      expect(await from(cwd, { dom: 'ann/дом' })).toEqual(
+        placed({ ...all, agora: 'ann/дом' }),
+      );
+    }
+  });
+
+  it('у сессии вне проектов и из него самого — ничей', async () => {
+    for (const cwd of ['чужой', 'agora']) {
+      expect(await from(cwd, { dom: 'ann/дом' })).toEqual(
+        placed({ dom: 'ann/дом' }),
+      );
+    }
+  });
+
+  it('записанный за проектом остаётся за ним', async () => {
+    const both = { dom: 'ann/дом', agora: 'ann/сад' };
+    expect(await from('dom', both)).toEqual(placed(both));
+  });
+
+  it('нет такого каталога — сказано', async () => {
+    mkdirSync(at('dom'));
+    const said: string[] = [];
+    await new PolisClient({
+      config: {
+        ...{ url: server.url.origin, key: 'k' },
+        ...{ projects: placed({ dom: 'ann/дом' }), shared: [at('agra')] },
+      },
+      home: join(home().path, '.'),
+      now: () => 0,
+      log: (line) => said.push(line),
+    }).pass();
+    expect(said).toEqual([`нет каталога ${at('agra')}: поправь настройку`]);
+  });
+
+  it('не полный путь — настройка негодна', async () => {
+    const said = { url: 'https://h.test', key: 'k', projects: {} };
+    for (const shared of [['agora'], '/agora', [1]]) {
+      await Bun.write(config(), JSON.stringify({ ...said, shared }));
+      const out: string[] = [];
+      const machine = {
+        ...{ home: realpathSync(home().path), cwd: at('.'), now: () => 0 },
+        log: (line: string) => out.push(line),
+        fail: (line: string) => out.push(line),
+        stdin: async () => '',
+      };
+      expect(await run([], machine)).toBe(3);
+      expect(out).toEqual(['настройка: shared — нужны полные пути каталогов']);
+    }
   });
 });
