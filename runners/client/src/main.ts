@@ -105,11 +105,15 @@ const TRAP_HELP = `polis trap — ошибки, на которые агенты
 Записывай ошибку инструмента или окружения, на которой другой потеряет время, а
 не свою опечатку. Видят все: имён, адресов и ключей не пиши.`;
 
-/** `projects`: полный путь каталога → «компания/проект». */
+/**
+ * `projects`: полный путь каталога → «компания/проект». `shared` — каталоги,
+ * общие для проектов: работа в них — того проекта, из которого запущена сессия.
+ */
 export type Config = {
   url: string;
   key: string;
   projects: Record<string, string>;
+  shared?: readonly string[];
 };
 
 /** Что взято из файла: ответ приёма и когда пришли новые строки. */
@@ -271,7 +275,8 @@ export class PolisClient {
     text: string,
   ): Promise<Reply | undefined> {
     const { url, key } = this.spec.config;
-    const projects = Object.entries(this.projects).map(([dir, project]) => ({
+    const named = await this.projectsFor(path);
+    const projects = Object.entries(named).map(([dir, project]) => ({
       dir,
       project,
     }));
@@ -306,6 +311,17 @@ export class PolisClient {
     }
   }
 
+  /** Каталоги для файла сессии: общие — у проекта, из которого она запущена. */
+  private async projectsFor(path: string): Promise<Config['projects']> {
+    const { shared = [] } = this.spec.config;
+    if (shared.length === 0) return this.projects;
+    const launch = launchIn((await linesFrom(path, 0)) ?? '');
+    const project = launch && projectAt(this.projects, launch);
+    if (!project) return this.projects;
+    const own = shared.map((dir) => [dir, project]);
+    return { ...Object.fromEntries(own), ...this.projects };
+  }
+
   /** Файлы с отметкой и новые с первого запуска; старые по времени первыми. */
   private async sources(marks: Marks): Promise<Source[]> {
     const found: (Source & { readonly at: number })[] = [];
@@ -333,7 +349,8 @@ export class PolisClient {
 
   /** Опечатка в пути молчала бы, а работа ушла бы как чужая. */
   private async checkDirs(): Promise<void> {
-    for (const dir of Object.keys(this.spec.config.projects)) {
+    const { projects, shared = [] } = this.spec.config;
+    for (const dir of new Set([...Object.keys(projects), ...shared])) {
       if (!(await isDirectory(dir))) {
         this.spec.log(`нет каталога ${dir}: поправь настройку`);
       }
@@ -1447,6 +1464,20 @@ async function linesFrom(
   return new TextDecoder().decode(bytes.subarray(0, end));
 }
 
+/** Каталог запуска — первый названный в файле сессии. */
+function launchIn(lines: string): string | undefined {
+  for (const line of lines.split('\n')) {
+    if (!line.includes('"cwd"')) continue;
+    try {
+      const cwd = JSON.parse(line)?.cwd;
+      if (typeof cwd === 'string') return cwd;
+    } catch {
+      // Битая строка: каталог назовёт следующая.
+    }
+  }
+  return undefined;
+}
+
 /** Настройка или причина, по которой она не годится; ключа в причине нет. */
 async function readConfig(path: string): Promise<Config | string> {
   const file = Bun.file(path);
@@ -1454,7 +1485,7 @@ async function readConfig(path: string): Promise<Config | string> {
   // Текст ошибки разбора не берём: в нём куски файла.
   const said = await file.json().catch(() => null);
   if (!said) return `не JSON: ${path}`;
-  const { url, key, projects } = said;
+  const { url, key, projects, shared = [] } = said;
   if (typeof url !== 'string' || !/^https?:\/\//.test(url)) {
     return 'url — нужен адрес http(s)';
   }
@@ -1465,9 +1496,18 @@ async function readConfig(path: string): Promise<Config | string> {
   if (typeof projects !== 'object' || !projects || !pairs.every(isPair)) {
     return 'projects — нужны пары «полный путь каталога»: «компания/проект»';
   }
+  const isFull = (dir: unknown) => typeof dir === 'string' && isAbsolute(dir);
+  if (!Array.isArray(shared) || !shared.every(isFull)) {
+    return 'shared — нужны полные пути каталогов';
+  }
   // Без косой черты на конце: каталоги сравниваются как строки.
   const dirs = pairs.map(([dir, project]) => [resolve(dir), project]);
-  return { url, key, projects: Object.fromEntries(dirs) };
+  return {
+    url,
+    key,
+    projects: Object.fromEntries(dirs),
+    shared: shared.map((dir) => resolve(dir)),
+  };
 }
 
 type TrapWords = {
