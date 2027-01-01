@@ -21,6 +21,8 @@ open-users → **polis** → школа. От нового open-users polis не
 
 `cat .tools/deployed` — записать хеш: по нему видно, поверх чего вышли.
 
+**Выходим раньше 6 января, 4:50** — до push в `main` написать `pls-summaries` и `srv-summaries`: они сверят, что итоги дня и недели собираются без ошибок. Просьба `pls-summaries`, 2027-01-02.
+
 ## Снимок с числом
 
 Нужен ниже не раз. `bash scripts/backup.sh manual` отвечает одним из двух:
