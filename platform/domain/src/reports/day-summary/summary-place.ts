@@ -3,7 +3,6 @@ import type {
   EntryRef,
   PersonLine,
 } from './day-summary.state';
-import type { PEOPLE_LIMITS } from './summary-instructions';
 
 /** Где это: полис, а названа цель — она. */
 export type PlaceRef = {
@@ -13,9 +12,8 @@ export type PlaceRef = {
 
 /** О чём итог: цель или полис. */
 export type Place = PlaceRef & {
-  readonly kind: keyof typeof PEOPLE_LIMITS;
+  readonly kind: 'goal' | 'project' | 'department' | 'company';
   readonly name: string;
-  readonly result?: string | undefined;
   /** Что над ним: полис или цель; у вложенной цели — внешняя. */
   readonly parentId?: string | undefined;
   readonly standing?: DaySummaryState['standing'];
@@ -56,10 +54,6 @@ export class PlaceTree {
     this.inside = Map.groupBy(places, ({ parentId }) => parentId);
   }
 
-  nameOf(ref: PlaceRef): string | undefined {
-    return this.byId.get(placeIdOf(ref))?.name;
-  }
-
   /** Ближнее первым. */
   above({ parentId }: Place): Place[] {
     const parent = parentId ? this.byId.get(parentId) : undefined;
@@ -77,22 +71,17 @@ export class PlaceTree {
     return [place, ...(parent ? this.upToPolis(parent) : [])];
   }
 
+  /** Место записи и цели над ним до своего полиса; места нет — пусто. */
+  lineOf(ref: PlaceRef): Place[] {
+    const at = this.byId.get(placeIdOf(ref));
+    return at ? this.upToPolis(at) : [];
+  }
+
   /** Внутри ли места запись; `alone` — без вложенных полисов. */
   holds(place: PlaceRef, ref: PlaceRef, alone: boolean): boolean {
     const at = this.byId.get(placeIdOf(ref));
     if (!at) return false;
     const line = alone ? this.upToPolis(at) : [at, ...this.above(at)];
     return line.some((one) => placeIdOf(one) === placeIdOf(place));
-  }
-
-  /** Само место и всё под ним. */
-  within(place: Place): Place[] {
-    return [place, ...this.children(place).flatMap((p) => this.within(p))];
-  }
-
-  /** Уровни снизу вверх: места одного уровня друг от друга не зависят. */
-  levels(): Place[][] {
-    const byDepth = Map.groupBy(this.places, (p) => this.above(p).length);
-    return [...byDepth].sort(([a], [b]) => b - a).map(([, level]) => level);
   }
 }

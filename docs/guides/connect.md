@@ -19,7 +19,7 @@ open-polis хранит компании, которые живут по при�
 | | `listPersonParticipations` | `{ personId, parentId? }` | где человек участник или был им, по всем полисам: полис, те же периоды и итог; `parentId` — только полисы прямо внутри этого |
 | | `listPolises` | `{}` | все полисы, и вложенные, в порядке заведения: вид, `parentId`, `ownerApp`, закрыт ли — `closed`, открыт ли набор — `enrollmentOpen`, сколько своих членов с голосом и без |
 | «Проекты», `open-polis/projects` | `listProjects` | `{ polisId, personId? }` | дела полиса, цели и проекты; с `personId` — [цели этого человека](./connect-answers.md#цели-человека): свой полис `ownPolisId`, кто ведёт, кто принимает — `acceptor`, счёт вложенных — `goals`, срок, открыт или чем закончен — `state`, отменён ли — `closed.cancelled`, стал ли его полис другого вида — `closed.became`, стоит ли цель в «Текущих» — `current` |
-| | `getProject` | `{ projectId }` | дело целиком: `ownPolisId`, кто ведёт, кто принимает и не ушёл ли он — `acceptorLeft`, результат, заказчик, срок, `current` |
+| | `getProject` | `{ projectId }` | дело целиком: где стоит — `polis`, с его видом `kind`: компания это или проект; `ownPolisId`, кто ведёт, кто принимает и не ушёл ли он — `acceptorLeft`, результат, заказчик, срок, `current` |
 | | `listNestedGoals` | `{ goalId }` или `{ polisId }` | [цели внутри цели](./connect-projects.md#цели-внутри-цели) или все вложенные полиса, и закрытые: ход — `step`, сдача, возврат, приёмка, кто вправе принять — `acceptors`, где стоит — `within` |
 | | `listAwaitingGoals` | `{ polisId }` | вложенные, что ждут приёмки или доделки после возврата |
 | | `getCurrent` | `{ polisId }` | «Текущие» полиса: открытые цели — `goals` и открытые задачи вне целей — `tasks` |
@@ -33,7 +33,7 @@ open-polis хранит компании, которые живут по при�
 | | `getWork` | `{ workId }` | запись целиком: подробности и время |
 | «Отчётность», `open-polis/reports` | `listReports` | `{ goalId }` или `{ polisId }`; `from, to, timeZone, inside?` | [что сделано за дни](./connect-reports.md#прочесть): отчёты, поручения, закрытые выполненными, и работа с агентом одним списком — `entries`; с `inside: true` — со всем, что внутри |
 | | `listPersonReports` | `{ personId, from, to, timeZone }` | [то же об одном человеке](./connect-reports.md#прочесть-по-человеку), во всех полисах |
-| | `listDaySummaries` | `{ polisId }` или `{ goalId }`; `from, to` | [итоги дней](./connect-day-summary.md): что сделано одним текстом, кем, что мешает, срок |
+| | `listDaySummaries` | `{ polisId }` или `{ goalId }`; `from, to` | [итоги дней](./connect-day-summary.md): что сделано — структурой дел или словами приложения, что мешает, срок |
 | | `listWeeks` | `{ polisId }` или `{ goalId, personId? }`; `from, to, entries?` | [недели](./connect-week.md): отчёт, дни и записи вместе со всем, что внутри |
 | | `listSummaryEntries` | `{ summaryId }` | из каких записей итог и какие в него не вошли |
 | | `getSummaryTime`, `getWeekTime`, `getReportingMark` | `{ polisId }`; у метки и `{ goalId }` | в котором часу итог; какие дни в неделе; собирает ли итог polis сам |
@@ -58,7 +58,7 @@ open-polis хранит компании, которые живут по при�
 2. Пакет — по тегу, в `dependencies` каждого своего пакета, который его импортирует: домена, сборки и раннера, если источник собирает он (профиль `single` — одна строка). `open-users` ради чтения ставить не нужно; действиям нужен `uuid` человека — [откуда он](./connect-actions.md#откуда-uuid-человека):
 
 ```json
-"open-polis": "git+ssh://git@github.com/recode-ak/polis.git#v0.30.0"
+"open-polis": "git+ssh://git@github.com/recode-ak/polis.git#v0.31.0"
 ```
 
 3. На каждый нужный модуль — файл договора с одной строкой:

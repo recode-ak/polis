@@ -1,5 +1,4 @@
 import { expect } from 'bun:test';
-import type { LanguageModel } from '@polis/be-app';
 import {
   LaborModuleDef,
   ListDoneWorkUcDef,
@@ -28,7 +27,6 @@ import { GetUsersByIdsUcDef, UserModuleDef } from '@polis/domain/user/contract';
 import {
   CoreErrors,
   type DomainError,
-  err,
   type Identified,
   type OutputOf,
   ok,
@@ -87,12 +85,6 @@ export const fromApp = (name?: string) =>
     requestId: crypto.randomUUID(),
     ...(name !== undefined && { channel: { name } }),
   });
-
-/** Операции модель не зовут. */
-export const NO_MODEL: LanguageModel = {
-  name: '',
-  askJson: async () => err('модели нет'),
-};
 
 type Closed = { readonly at: number; readonly happened?: { at: number } };
 type Goal = {
@@ -155,7 +147,6 @@ export class ReportUcStand {
     reportingMarkRepo: new ReportingMarkRepoFake(),
     weekReportRepo: this.weekRepo,
     weekSummaryRepo: new WeekSummaryRepoFake(),
-    model: NO_MODEL,
   };
 
   constructor() {

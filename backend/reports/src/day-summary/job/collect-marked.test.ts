@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { ok } from 'dmg-core';
 import { expectOk, testUuid } from 'dmg-core/testing';
 import {
   COMPANY,
@@ -12,6 +11,7 @@ import {
   REFUND,
   SITE,
   SITE_DEAL,
+  VERA,
 } from './day-summary-job.fixture';
 
 const END = DAWN + DAY;
@@ -29,21 +29,22 @@ const made = (place: string) => stand.of(place).map((row) => row.made);
 
 describe('CollectDaySummariesJob — помеченное', () => {
   it.each(['auto', 'sensitive'] as const)(
-    'О79: «%s» — итог словами приложения, модель не звали, помехи нет и выше',
+    'О79: «%s» — итог словами приложения, помехи нет и выше',
     async (mark) => {
       await stand.mark(SITE, mark);
       stand.work('чек', PAY, DAWN + HOUR, 'Нет доступа');
       stand.report('урок', TODAY, DAWN + 2 * HOUR);
       await collect();
-      expect(stand.asked).toEqual([]);
       const [[site], [company]] = [stand.of(SITE), stand.of(COMPANY)];
       expect(site).toMatchObject({
         ...{ made: 'app', words: { text: 'урок', blockers: [] } },
         entered: [{ kind: 'report', id: testUuid('урок') }],
         standing: { accepted: 3, total: 5 },
       });
-      expect(company?.words.text).toContain('урок');
-      expect(company?.words.blockers).toEqual([]);
+      expect(site?.deeds).toBeUndefined();
+      const row = company?.deeds?.projects?.[0];
+      expect(row).toMatchObject({ polisId: SITE, brief: 'урок' });
+      expect(JSON.stringify(company)).not.toMatch(/чек|blockers|Нет доступа/);
       expect(made(PAY)).toEqual([]);
     },
   );
@@ -52,12 +53,13 @@ describe('CollectDaySummariesJob — помеченное', () => {
     await stand.mark(SITE);
     stand.work('чек', PAY, DAWN + HOUR);
     await collect();
-    expect(stand.repo.saved).toHaveLength(1);
-    expect(stand.of(SITE)[0]).toMatchObject({
-      ...{ made: 'none', words: { text: 'Данных нет' }, entered: [] },
-    });
-    expect(stand.of(SITE)[0]?.model).toBeUndefined();
-    expect([stand.asked, stand.upTo()]).toEqual([[], END]);
+    expect(made(COMPANY)).toEqual([]);
+    const [site, ...more] = stand.repo.saved;
+    expect(site).toMatchObject({ polisId: SITE, made: 'none', entered: [] });
+    expect([site?.words, site?.deeds, more]).toEqual([
+      ...[undefined, undefined, []],
+    ]);
+    expect(stand.upTo()).toBe(END);
   });
 
   it('О80: закрыты проект и цель — итога нет', async () => {
@@ -66,10 +68,9 @@ describe('CollectDaySummariesJob — помеченное', () => {
     if (!site) throw new Error('проекта нет');
     const closed = { basis: 'Окончен', at: DAWN };
     stand.polises.push({ ...site, closed });
-    const pay = stand.deals.findIndex(({ projectId }) => projectId === PAY);
-    const [deal] = stand.deals.splice(pay, 1);
-    if (!deal) throw new Error('цели нет');
-    stand.deals.push({ ...deal, closed: true });
+    for (const id of [SITE_DEAL, PAY]) {
+      stand.steps.set(id, { closed: { at: DAWN - 1, by: VERA } });
+    }
     for (const id of [SITE, PAY, REFUND]) await stand.mark(id);
     await collect();
     // Открытой осталась одна вложенная цель.
@@ -134,30 +135,17 @@ describe('CollectDaySummariesJob — помеченное', () => {
     expect(stand.upTo(NESTED)).toBe(END);
   });
 
-  it('пометили, пока цель ждала модель, — о проекте её уже не зовут', async () => {
-    stand.work('чек', REFUND, DAWN + HOUR);
-    stand.work('возврат', REFUND, DAWN + 2 * HOUR);
-    stand.work('касса', PAY, DAWN + 3 * HOUR);
-    stand.answer = async (name) => {
-      if (name === 'Возврат') await stand.mark(SITE);
-      return ok({ text: name, people: [], drop: [] });
-    };
+  it('помечена цель над вложенной компанией — за неё вложенная итога не пишет', async () => {
+    const at = stand.polises.findIndex(({ polisId }) => polisId === NESTED);
+    const nested = { polisId: NESTED, name: 'Школа', kind: 'company' };
+    stand.polises.splice(at, 1, { ...nested, parentId: SITE });
+    stand.collectedUpTo(END, COMPANY);
+    await stand.mark(PAY);
     await collect();
-    expect(stand.asked.map(({ name }) => name)).toEqual(['Возврат']);
-    expect([made(PAY), made(SITE), made(COMPANY)]).toEqual([[], ['none'], []]);
+    expect([stand.repo.saved, stand.upTo(NESTED)]).toEqual([[], END]);
   });
 
-  /** Шесть целей проекта; о каждой спросят модель. */
-  const sixGoals = () =>
-    Array.from({ length: 6 }, (_, i) => {
-      const goalId = testUuid(`урок-${i}`);
-      const deal = { projectId: goalId, name: `Урок ${i}`, polisId: SITE };
-      stand.deals.push({ ...deal });
-      stand.work(`тайное-${i}-а`, goalId, DAWN + HOUR, `Помеха ${i}`);
-      stand.work(`тайное-${i}-б`, goalId, DAWN + 2 * HOUR);
-      return goalId;
-    });
-  /** Второй проект компании, с одной работой: есть что сводить. */
+  /** Второй проект компании, с одной работой: есть что показать и без «Сайта». */
   const shop = () => {
     const polisId = testUuid('shop');
     const about = { polisId, name: 'Витрина', kind: 'project' };
@@ -165,86 +153,50 @@ describe('CollectDaySummariesJob — помеченное', () => {
     const deal = { projectId: testUuid('order'), name: 'Заказ', polisId };
     stand.deals.push({ ...deal });
     stand.work('заказ', deal.projectId, DAWN + HOUR);
+    return polisId;
   };
-  /** Пометить, пока модель отвечает об этом месте. */
-  const markDuring = (asked: string, place: string) => {
-    const { answer } = stand;
-    stand.answer = async (name) => {
-      const said = await answer(name);
-      if (name === asked) await stand.mark(place, 'sensitive');
-      return said;
-    };
-  };
-  const names = () => stand.asked.map(({ name }) => name);
-  const sentAll = () => stand.asked.map(({ text }) => text).join();
+  const rowsOfCompany = () => stand.of(COMPANY)[0]?.deeds?.projects;
 
-  it('О90: пометили шестую цель, пока отвечали о первых четырёх, — модели её не отдали', async () => {
-    const goals = sixGoals();
-    markDuring('Урок 0', goals[5] ?? '');
-    await collect();
-    const lessons = names().filter((name) => name.startsWith('Урок'));
-    expect(lessons).toEqual([0, 1, 2, 3, 4].map((i) => `Урок ${i}`));
-    expect(sentAll()).not.toContain('тайное-5');
-    expect(goals.map((id) => made(id)[0])).toEqual([
-      ...Array(5).fill('model'),
-      'none',
-    ]);
-  });
+  it.each([
+    ['цель', PAY, [[], ['none'], ['deeds']]],
+    ['проект', SITE, [[], [], ['none']]],
+  ] as const)(
+    'О90: пометили %s, пока спрашивали соседей, — метка уже действует',
+    async (_, place, expected) => {
+      const shopId = shop();
+      stand.work('тайное', PAY, DAWN + HOUR, 'Помеха');
+      stand.work('сверка', REFUND, DAWN + HOUR);
+      stand.whileReading(() => stand.mark(place, 'sensitive'));
+      await collect();
+      expect([REFUND, PAY, SITE].map(made)).toEqual(
+        expected.map((one) => [...one]),
+      );
+      expect(JSON.stringify(stand.repo.saved)).not.toMatch(/тайное|Помеха/);
+      const [site, other] = rowsOfCompany() ?? [];
+      expect(other?.polisId).toBe(shopId);
+      // О помеченном без присланного — одно имя.
+      if (place === SITE) expect(site).toEqual({ polisId: SITE });
+      else expect(site).toMatchObject({ polisId: SITE, goalsTotal: 1 });
+    },
+  );
 
-  it('О90: пометили саму цель, пока о ней отвечали, — ответа нет ни в ней, ни выше', async () => {
-    const goals = sixGoals();
-    markDuring('Урок 1', goals[1] ?? '');
+  it('О89: собрали и пометили, а компания не записалась, — в следующем прогоне в её итоге от него одно имя', async () => {
+    const shopId = shop();
+    stand.work('чек', PAY, DAWN + HOUR, 'Помеха');
+    const fix = stand.breakSaves(COMPANY);
     await collect();
-    expect(made(goals[1] ?? '')).toEqual(['none']);
-    expect(names().filter((name) => name === 'Урок 1')).toHaveLength(1);
-    const above = stand.asked.filter(({ name }) => !name.startsWith('Урок'));
-    expect(above.map(({ text }) => text).join()).not.toMatch(/Урок 1|тайное-1/);
-    expect(stand.of(COMPANY)[0]?.entered).toHaveLength(10);
-  });
-
-  it('О90: метка на проекте — дальше о его целях не спрашивают и ответов не пишут', async () => {
-    const goals = sixGoals();
-    markDuring('Урок 0', SITE);
-    await collect();
-    expect(names()).toEqual([0, 1, 2, 3].map((i) => `Урок ${i}`));
-    expect(goals.flatMap(made)).toEqual([]);
-    expect([made(SITE), made(COMPANY)]).toEqual([['none'], []]);
-  });
-
-  it('О90: модель промолчала, а место тем временем пометили — ждать её незачем', async () => {
-    const [first = ''] = sixGoals();
-    stand.silentAbout('Урок 0');
-    markDuring('Урок 0', first);
-    await collect();
-    expect([made(first), stand.upTo()]).toEqual([['none'], END]);
-  });
-
-  it('О90: пометили проект, пока отвечали о компании, — компанию собрали заново, без него', async () => {
-    sixGoals();
-    shop();
-    markDuring('Мастерская', SITE);
-    await collect();
-    const [company, ...more] = stand.of(COMPANY);
-    expect([company?.made, more]).toEqual(['record', []]);
-    expect(company?.entered).toEqual([{ kind: 'work', id: testUuid('заказ') }]);
-    expect(company?.words.blockers).toEqual([]);
-    // Итог проекта записан раньше метки: он остаётся.
-    expect(made(SITE)).toEqual(['model']);
-  });
-
-  it('О89: собрали и пометили, компания ждала до следующего прогона — прежнего итога в посылке нет', async () => {
-    sixGoals();
-    shop();
-    const { answer } = stand;
-    stand.silentAbout('Мастерская');
-    await collect();
-    expect([made(SITE), made(COMPANY)]).toEqual([['model'], []]);
+    expect([made(SITE), made(COMPANY)]).toEqual([['deeds'], []]);
     await stand.mark(SITE);
-    stand.answer = answer;
-    stand.asked.length = 0;
+    fix();
     await collect(END + HOUR);
-    expect(sentAll()).toBe('');
-    expect([made(SITE), made(COMPANY)]).toEqual([['model'], ['record']]);
+    expect([made(SITE), made(COMPANY)]).toEqual([['deeds'], ['deeds']]);
+    expect(rowsOfCompany()).toMatchObject([
+      ...[{ polisId: SITE }, { polisId: shopId }],
+    ]);
+    expect(rowsOfCompany()?.[0]).toEqual({ polisId: SITE });
+    expect(stand.of(COMPANY)[0]?.entered).toEqual([
+      { kind: 'work', id: testUuid('заказ') },
+    ]);
     expect(stand.upTo()).toBe(END);
   });
 
@@ -255,7 +207,7 @@ describe('CollectDaySummariesJob — помеченное', () => {
     await stand.mark(SITE, null);
     stand.work('касса', PAY, END + HOUR);
     await collect(END + DAY);
-    expect(made(SITE)).toEqual(['none', 'record']);
+    expect(made(SITE)).toEqual(['none', 'deeds']);
     expect(stand.of(SITE)[1]?.entered).toEqual([
       { kind: 'work', id: testUuid('касса') },
     ]);

@@ -130,7 +130,7 @@ describe('App: projects → polis, user', () => {
     // Прежние теги без полей о стадиях ответа не прочтут: сервис шлёт пустые.
     const past = { progress, stages: [], dropped: [] };
     const common = {
-      ...{ polis: { polisId, name: 'u7-dev' }, manager: vera },
+      ...{ polis: { polisId, name: 'u7-dev', kind: 'company' }, manager: vera },
       ...{ managerLeft: false, dueMoves: 0, ...past },
     };
     expect(await seen({ projectId })).toEqual({

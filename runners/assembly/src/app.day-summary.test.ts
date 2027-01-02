@@ -15,7 +15,7 @@ import { person } from 'open-users/connect';
 import { App } from './app';
 
 // Итог дня приложением целиком: задание, соседние модули и файлы настоящие,
-// модель — поддельный сервис. Каждый шаг — новое приложение.
+// модели нет. Каждый шаг — новое приложение.
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -23,29 +23,17 @@ const DAY = 24 * HOUR;
 const DAWN = Date.UTC(2027, 0, 11);
 const LEADER = testUuid('leader');
 const people = [person({ uuid: LEADER, name: 'Вера', telegramId: 1 })];
-/** Слова людей и модели: в журнале операций им не место. */
-const [DONE, NEXT, RETOLD] = ['Описали возврат', 'Приняли чек', 'Всё вместе'];
+/** Слова людей: в журнале операций им не место. */
+const [DONE, NEXT] = ['Описали возврат', 'Приняли чек'];
 
 const dir = useTempDir('app-day-summary-');
-let model: Bun.Server<undefined>;
-let bodies: Record<string, unknown>[];
 let now: number;
 let users: ConstructorParameters<typeof App>[0]['users'];
 beforeEach(() => {
-  [now, bodies, users] = [DAWN + HOUR, [], { people }];
-  model = Bun.serve({
-    hostname: '127.0.0.1',
-    port: 0,
-    fetch: async (req) => {
-      bodies.push((await req.json()) as Record<string, unknown>);
-      const content = JSON.stringify({ text: RETOLD, people: [], drop: [] });
-      return Response.json({ choices: [{ message: { content } }] });
-    },
-  });
+  [now, users] = [DAWN + HOUR, { people }];
 });
-afterEach(async () => {
+afterEach(() => {
   jest.useRealTimers();
-  await model.stop(true);
 });
 
 /** Приложение-хозяин компании; ему и весть. */
@@ -62,7 +50,6 @@ const app = () =>
     {
       ...{ mode: 'test', dataDir: dir().path, users },
       ...(feedUrl && { feedUrl }),
-      model: { url: `http://127.0.0.1:${model.port}`, name: 'm', key: 'k' },
     },
     { bus: new AwaitingBus(), logger: new MemoryLogger(), clock: () => now },
   );
@@ -127,16 +114,15 @@ describe('App: итог дня', () => {
     expect((await jobs()).failed).toBe(0);
     const summary = await last(company);
     expect(summary).toMatchObject({
-      ...{ day: '2027-01-11', made: 'model', model: 'm' },
-      words: { text: RETOLD },
+      ...{ day: '2027-01-11', made: 'deeds' },
+      deeds: { projects: [{ goalId: goal }] },
     });
     expect(summary?.entered).toHaveLength(2);
     expect(logs()).toContain('collectDaySummaries');
-    for (const words of [DONE, NEXT, RETOLD]) {
+    for (const words of [DONE, NEXT]) {
       expect(logs()).not.toContain(words);
     }
     expect(await jobs()).toEqual({ processed: 0, failed: 0 });
-    expect(bodies).toHaveLength(1);
   });
 
   it('О65: читают итог — слов нет и в журнале чтений', async () => {
@@ -144,9 +130,10 @@ describe('App: итог дня', () => {
     const days = { from: '2027-01-11', to: '2027-01-11' };
     const read = { polisId: company, ...days };
     const { summaries } = await act<{
-      summaries: { id: string; words: { text: string } }[];
+      summaries: { id: string; deeds: object }[];
     }>('reports.listDaySummaries', read);
-    expect(summaries.map(({ words }) => words.text)).toEqual([RETOLD, RETOLD]);
+    expect(summaries).toHaveLength(2);
+    expect(JSON.stringify(summaries[1]?.deeds)).toContain(NEXT);
     const summaryId = summaries[0]?.id;
     const { entered } = await act<{ entered: { words: { text: string } }[] }>(
       'reports.listSummaryEntries',
@@ -155,7 +142,7 @@ describe('App: итог дня', () => {
     expect(entered.map(({ words }) => words.text).toSorted()).toEqual(
       [DONE, NEXT].toSorted(),
     );
-    for (const words of [DONE, NEXT, RETOLD]) {
+    for (const words of [DONE, NEXT]) {
       expect(logs()).not.toContain(words);
     }
   });
@@ -181,8 +168,6 @@ describe('App: итог дня', () => {
     }
     await jobs();
     expect((await last(company))?.entered).toHaveLength(2);
-    expect(JSON.stringify(bodies)).toContain(DONE);
-    expect(JSON.stringify(bodies)).not.toContain(WEEK);
     for (const [path, place] of [
       ['reports.listReports', { polisId: company, timeZone: 'Asia/Oral' }],
       ['reports.listReports', { goalId: goal, timeZone: 'Asia/Oral' }],
@@ -237,11 +222,6 @@ describe('App: итог дня', () => {
     }
   });
 
-  it('О75: модели сказано думать недолго', async () => {
-    await jobs();
-    expect(bodies.map((body) => body.reasoning_effort)).toEqual(['low']);
-  });
-
   it('сервис людей молчит — итог собран: имена ему не нужны', async () => {
     const silent = Bun.serve({
       ...{ hostname: '127.0.0.1', port: 0 },
@@ -253,28 +233,26 @@ describe('App: итог дня', () => {
     };
     try {
       expect((await jobs()).failed).toBe(0);
-      expect((await last(company))?.words.text).toBe(RETOLD);
+      expect((await last(company))?.made).toBe('deeds');
     } finally {
       await silent.stop(true);
     }
   });
 
-  it('по расписанию — через минуты после запуска; остановка модель не ждёт', async () => {
-    const asked = Promise.withResolvers<void>();
-    model.reload({
-      fetch: () => {
-        asked.resolve();
-        return new Promise<Response>(() => {});
-      },
-    });
+  it('по расписанию — через минуты после запуска, и без модели; остановка ждёт прогон', async () => {
     jest.useFakeTimers();
     const stop = app().startJobs();
     // Таймер взводят, прочитав историю: ждём оборотами цикла событий.
     for (let i = 0; i < 100; i++) await Bun.file(dir().path).exists();
     jest.advanceTimersByTime(5 * 60_000);
     jest.useRealTimers();
-    await asked.promise;
+    const until = performance.now() + 5_000;
+    while (!(await last(company)) && performance.now() < until) {
+      await Bun.sleep(1);
+    }
     await stop();
-    expect(await last(company)).toBeUndefined();
+    expect((await last(company))?.made).toBe('deeds');
+    // День закрыт этим же прогоном: следующему делать нечего.
+    expect(await jobs()).toEqual({ processed: 0, failed: 0 });
   });
 });

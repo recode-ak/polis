@@ -358,6 +358,8 @@ describe('не открыто', () => {
     ['выполненные поручения', 'projects', 'listDoneTasks', {}],
     ['поручения человека', 'projects', 'listDoneTasks', { personId: ANNA }],
     ['дела полиса', 'projects', 'listDeals', {}],
+    ['ход дел', 'projects', 'listDealSteps', {}],
+    ['задачи дел', 'projects', 'listDealTasks', {}],
     ['чей репозиторий', 'projects', 'findProjectsByRepos', { repos: [] }],
     ['скрыть запись', 'labor', 'hideWork', {}],
     ['сделанная работа', 'labor', 'listDoneWork', {}],

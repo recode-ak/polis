@@ -48,7 +48,7 @@ describe('GetProjectUc', () => {
 
     expect(expectOk(await get())).toEqual({
       projectId: PROJECT,
-      polis: { polisId: POLIS, name: 'u7-dev' },
+      polis: { polisId: POLIS, name: 'u7-dev', kind: 'company' },
       name: 'open-polis',
       result: 'Любая компания живёт полисом',
       since: T0,
@@ -156,7 +156,7 @@ describe('GetProjectUc', () => {
     stand.given((p) => p.stop('так', LEADER, T1));
     stand.silence();
     const { polis, manager, closed } = expectOk(await get());
-    expect(polis).toEqual({ polisId: POLIS, name: 'u7-dev' });
+    expect(polis).toEqual({ polisId: POLIS, name: 'u7-dev', kind: 'company' });
     expect(manager).toStrictEqual({ personId: VERA });
     expect(closed?.by).toStrictEqual({ personId: LEADER });
   });
@@ -233,7 +233,7 @@ describe('GetProjectUc: проект со своим полисом', () => {
     stand.team(testUuid('stranger'));
 
     expect(expectOk(await get())).toMatchObject({
-      polis: { polisId: POLIS, name: 'u7-dev' },
+      polis: { polisId: POLIS, name: 'u7-dev', kind: 'company' },
       ownPolisId: TEAM,
       manager: { personId: testUuid('stranger'), name: 'Ведущая' },
       managerLeft: false,

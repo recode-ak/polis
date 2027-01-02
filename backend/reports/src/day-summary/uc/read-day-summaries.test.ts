@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { ok } from 'dmg-core';
 import { expectErr, expectOk, testUuid } from 'dmg-core/testing';
 import {
   COMPANY,
@@ -62,20 +61,55 @@ describe('listDaySummaries', () => {
     expect(pay).toEqual({
       ...{ id: summaryId(PAY), polis, goal, day: TODAY },
       ...{ from: DAWN, to: END, timeZone: 'Asia/Oral' },
-      words: {
-        text: 'Сделали чек',
-        people: [{ person: { personId: VERA, name: 'Вера' }, text: undefined }],
-        blockers: [{ text: 'Нет ключей', topic: 'чек', polis, goal } as never],
-        moreBlockers: undefined,
+      deeds: {
+        state: pay?.deeds?.state as never,
+        count: 1,
+        topics: [
+          {
+            ...{ topic: 'чек', text: 'Сделали чек', at: DAWN + HOUR, count: 1 },
+            people: [{ personId: VERA, name: 'Вера' }],
+          },
+        ],
+        outside: { count: 1 },
+        blockers: [
+          { text: 'Нет ключей', topic: 'чек', day: TODAY, polis, goal },
+        ] as never,
       },
-      ...{ standing: undefined, made: 'record', missed: 0 },
+      ...{ standing: undefined, made: 'deeds', missed: 0 },
     });
+    expect(pay).not.toHaveProperty('words');
     expect(site?.standing).toEqual({
       ...{ due: '2027-02-01', accepted: 3, total: 5 },
     });
     const company = await list({ polisId: COMPANY });
     expect(company.summaries).toHaveLength(1);
-    expect(company.summaries[0]?.words.people).toBeUndefined();
+    const row = company.summaries[0]?.deeds?.projects?.[0];
+    expect(row).toMatchObject({ polis, goals: [{ goal }], blockersTotal: 1 });
+  });
+
+  it('у проекта с проектами внутри — их строки, с именами; у компании каждый — одной', async () => {
+    const hall = { polisId: testUuid('hall'), name: 'Зал', kind: 'project' };
+    stand.polises.push({ ...hall, parentId: SHOP });
+    const menu = { projectId: testUuid('menu'), name: 'Меню' };
+    stand.deals.push({ ...menu, polisId: hall.polisId });
+    stand.work('меню', menu.projectId, DAWN + HOUR, 'Нет цен');
+    await collect();
+    const [shop] = (await list({ polisId: SHOP })).summaries;
+    const row = {
+      polis: { polisId: hall.polisId, name: 'Зал' },
+      ...{ goalsTotal: 1, steps: { started: 1 }, blockersTotal: 1 },
+      goals: [
+        {
+          goal: menu,
+          ...{ state: { step: 'started', at: expect.any(Number) }, count: 1 },
+        },
+      ],
+    };
+    expect(shop?.deeds).toEqual({ projects: [row] } as never);
+    const [company] = (await list({ polisId: COMPANY })).summaries;
+    expect(company?.deeds).toEqual({
+      ...{ projects: [row], steps: { started: 1 } },
+    } as never);
   });
 
   it('помех нет — поля нет; дни порознь, от ранних; чужих дней нет', async () => {
@@ -85,7 +119,9 @@ describe('listDaySummaries', () => {
     await collect(END + DAY);
     const { summaries } = await list({ goalId: PAY });
     expect(summaries.map(({ day }) => day)).toEqual([TODAY, '2027-01-12']);
-    expect(summaries[0]?.words.blockers).toBeUndefined();
+    const [first] = summaries;
+    expect(first?.deeds?.topics).toMatchObject([{ text: 'Сделали а' }]);
+    expect(first?.deeds?.blockers).toBeUndefined();
     const one = { goalId: PAY, from: '2027-01-12', to: '2027-01-12' };
     expect(expectOk(await stand.list(one)).summaries).toHaveLength(1);
   });
@@ -112,8 +148,8 @@ describe('listDaySummaries', () => {
     const before = await list({ goalId: REFUND });
     stand.work('поздняя', REFUND, DAWN + 2 * HOUR);
     const after = await list({ goalId: REFUND });
-    expect(after.summaries[0]?.words).toEqual(
-      before.summaries[0]?.words as never,
+    expect(after.summaries[0]?.deeds).toEqual(
+      before.summaries[0]?.deeds as never,
     );
     expect(await missed({ goalId: REFUND })).toEqual([1]);
     expect(await missed({ polisId: SITE })).toEqual([1, 1, 1]);
@@ -251,8 +287,8 @@ describe('listDaySummaries', () => {
     for (const polisId of [SITE, COMPANY]) {
       const { summaries } = await list({ polisId });
       expect(summaries.map(({ minutes }) => minutes)).toEqual([90]);
-      const { words } = summaries[0] ?? {};
-      expect(JSON.stringify(words)).not.toContain('minutes');
+      const { words, deeds } = summaries[0] ?? {};
+      expect(JSON.stringify([words, deeds])).not.toContain('minutes');
     }
     const { entered } = expectOk(await stand.entries(summaryId(SITE)));
     const said = new Map(entered.map(({ id, words }) => [id, words?.minutes]));
@@ -274,7 +310,7 @@ describe('listDaySummaries', () => {
     expect(await missed({ polisId: COMPANY })).toEqual([2]);
   });
 
-  it('О70: у компании пять помех, среди них тихой цели; остальные числом', async () => {
+  it('О70: у компании помехи числом: одна на цель внутри проекта; у цели видны пять, прочие числом', async () => {
     for (let i = 0; i < 7; i++) {
       stand.work(`шум ${i}`, PAY, DAWN + i * HOUR, `Помеха ${i}`);
     }
@@ -283,26 +319,76 @@ describe('listDaySummaries', () => {
     stand.work('заказ', order.projectId, DAWN, 'Нет цены');
     await collect();
     const [company] = (await list({ polisId: COMPANY })).summaries;
-    expect(company?.words.blockers).toHaveLength(5);
-    expect(company?.words.moreBlockers).toBe(3);
-    const quiet = company?.words.blockers?.find(
-      ({ goal }) => goal?.name === 'Заказ',
-    );
-    expect(quiet?.polis).toEqual({ polisId: SHOP, name: 'Витрина' });
+    expect(company?.deeds?.blockers).toBeUndefined();
+    const rows = company?.deeds?.projects?.map(({ polis, blockersTotal }) => {
+      return [polis.name, blockersTotal];
+    });
+    expect(rows?.toSorted()).toEqual([
+      ...[
+        ['Витрина', 1],
+        ['Сайт', 1],
+      ],
+    ]);
     const [pay] = (await list({ goalId: PAY })).summaries;
-    expect(pay?.words.blockers).toHaveLength(7);
+    expect(pay?.deeds?.blockers).toHaveLength(5);
+    expect(pay?.deeds?.moreBlockers).toBe(2);
   });
 
-  it('метка на самой компании: «Данных нет» читается, а вести нет', async () => {
+  it('прежний итог словами читается, как записан: люди и помехи с именами', async () => {
+    const maybeCleared = { kind: 'work', id: testUuid('чек') } as const;
+    stand.past('Сверили и вернули', {
+      ...{ goalId: PAY, people: [{ personId: VERA, text: 'сверила' }] },
+      blockers: [{ text: 'Нет ключей', topic: 'чек', maybeCleared }],
+    });
+    const [pay] = (await list({ goalId: PAY })).summaries;
+    expect(pay).toMatchObject({
+      made: 'model',
+      words: {
+        text: 'Сверили и вернули',
+        people: [{ person: { personId: VERA, name: 'Вера' }, text: 'сверила' }],
+        blockers: [
+          {
+            ...{ text: 'Нет ключей', topic: 'чек', maybeCleared },
+            polis: { polisId: SITE, name: 'Сайт' },
+            goal: { projectId: PAY, name: 'Оплата' },
+          },
+        ],
+      },
+    });
+    expect(pay).not.toHaveProperty('deeds');
+  });
+
+  it('прежний итог словами: помех больше, чем видно, — остальные числом', async () => {
+    const blockers = Array.from({ length: 7 }, (_, i) => ({ text: `${i}` }));
+    stand.past('Сверили', { blockers });
+    const [site] = (await list({ polisId: SITE })).summaries;
+    expect(site?.words?.blockers).toHaveLength(5);
+    expect(site?.words?.moreBlockers).toBe(2);
+  });
+
+  it('цель ушла в другую компанию — в итогах этой, новых и прежних, её имя на месте', async () => {
+    stand.work('чек', PAY, DAWN + HOUR);
+    const blockers = [{ text: 'Нет бланка', goalId: REFUND }];
+    const about = { polisId: COMPANY, day: '2027-01-10', blockers };
+    stand.past('Сверили', about);
+    await collect();
+    for (const id of [PAY, REFUND]) change(id, { polisId: NESTED });
+    expect((await list({ polisId: COMPANY })).summaries).toMatchObject([
+      { words: { blockers: [{ goal: { name: 'Возврат' } }] } },
+      { deeds: { projects: [{ goals: [{ goal: { name: 'Оплата' } }] }] } },
+    ]);
+  });
+
+  it('метка на самой компании: пометка, что не прислали, читается, а вести нет', async () => {
     await stand.mark(COMPANY);
     stand.work('чек', PAY, DAWN + HOUR);
     await collect();
     const { summaries, upTo } = await list({ polisId: COMPANY });
     expect(upTo).toBe(END);
     expect(summaries).toHaveLength(1);
-    expect(summaries[0]).toMatchObject({
-      ...{ made: 'none', words: { text: 'Данных нет' }, missed: 1 },
-    });
+    expect(summaries[0]).toMatchObject({ made: 'none', missed: 1 });
+    expect(summaries[0]).not.toHaveProperty('words');
+    expect(summaries[0]).not.toHaveProperty('deeds');
     expect(stand.notices()).toEqual([]);
   });
 });
@@ -372,19 +458,18 @@ describe('весть «итог готов»', () => {
     expect(stand.notices()).toEqual([notice(DAWN, END, TODAY)]);
   });
 
-  it('О72: одна цель ждёт модель — вести нет, пока не готово', async () => {
+  it('О72: итог одной цели не записался — вести нет, пока не готово', async () => {
     stand.work('а', PAY, DAWN + HOUR);
     stand.work('б', PAY, DAWN + 2 * HOUR);
-    const { answer } = stand;
-    stand.silentAbout('Оплата');
+    const fix = stand.breakSaves(PAY);
     await collect();
     expect(stand.notices()).toEqual([]);
-    stand.answer = answer;
+    fix();
     await collect(END + HOUR);
     expect(stand.notices()).toHaveLength(1);
   });
 
-  it('О72: модель отвечала, а день закрыл второй процесс, — весть одна', async () => {
+  it('О72: рядом собирал второй процесс — весть одна', async () => {
     stand.work('а', PAY, DAWN + HOUR);
     stand.work('б', PAY, DAWN + 2 * HOUR);
     await Promise.all([stand.run(END), stand.run(END)]);
@@ -420,20 +505,5 @@ describe('весть «итог готов»', () => {
       ...[first?.summaryId, second?.summaryId].map(String),
     ]);
     expect(second).toEqual(notice(END, next, '2027-01-12'));
-  });
-
-  it('О66: вечернее «вышло» под другой темой модель получает вместе с утренним', async () => {
-    const at = DAWN + HOUR;
-    stand.work('корзина готова, не выпущена', PAY, at, 'Ждём выпуска');
-    stand.work('витрина вышла', REFUND, at + 9 * HOUR);
-    stand.work('возврат описан', REFUND, at + 8 * HOUR);
-    stand.answer = async (name) => ok({ text: name, people: [], drop: [] });
-    await collect();
-    const sent = stand.asked.find(({ name }) => name === 'Оплата')?.text;
-    const { blockers, later } = JSON.parse(sent ?? '{}');
-    expect(blockers).toHaveLength(1);
-    expect(later.map(({ text }: { text: string }) => text)).toEqual([
-      ...['Сделали возврат описан', 'Сделали витрина вышла'],
-    ]);
   });
 });

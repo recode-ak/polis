@@ -23,7 +23,7 @@ import { shownClosing } from '../project-view';
 type Input = ParsedInputOf<typeof GetProjectUcDef>;
 type Loaded = { readonly project: ProjectAr; readonly tree: GoalTree };
 type Fetched = {
-  readonly polisName: string;
+  readonly polis: { readonly name: string; readonly kind: string };
   readonly managers: ProjectManagers;
   readonly acceptors: Acceptors;
   readonly names: PeopleNames;
@@ -72,9 +72,10 @@ export class GetProjectUc extends UseCaseFromDef<
     const named = PeopleAnswer.names(res);
     if (!named.ok) return named;
     const { names } = named.value;
+    const { name, kind } = polis.value;
     const managers = new ProjectManagers(polis.value, names);
     return ok({
-      polisName: polis.value.name,
+      polis: { name, kind },
       managers,
       acceptors: acceptors.value,
       names,
@@ -84,14 +85,14 @@ export class GetProjectUc extends UseCaseFromDef<
 
   protected async execute(
     _input: Input,
-    { project, tree, polisName, ...around }: Loaded & Fetched,
+    { project, tree, polis, ...around }: Loaded & Fetched,
   ) {
     const { managers, acceptors, names } = around;
     const { polisId, managerId, acceptorId, closed, ...details } =
       project.details();
     return ok({
       ...details,
-      polis: { polisId, name: polisName },
+      polis: { polisId, ...polis },
       ...managers.of({ managerId, ownPolisId: project.ownPolisId }),
       acceptor: acceptorId ? names.person(acceptorId) : undefined,
       acceptorLeft: acceptorId ? !acceptors.includes(acceptorId) : undefined,

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { beforeEach, describe, expect, it } from 'bun:test';
 import { Trace, UserCaller } from 'dmg-core';
 import {
   AwaitingBus,
@@ -11,7 +11,7 @@ import { person } from 'open-users/connect';
 import { App } from './app';
 
 // Итог дня и метки на вложенных целях: дерево заводят настоящие операции
-// «Проектов», модель — поддельный сервис. Каждый шаг — новое приложение.
+// «Проектов». Каждый шаг — новое приложение.
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -23,28 +23,14 @@ const people = [person({ uuid: LEADER, name: 'Вера', telegramId: 1 })];
 const basis = 'так решили';
 
 const dir = useTempDir('app-day-summary-goals-');
-let model: Bun.Server<undefined>;
 let now: number;
-let asked: number;
 beforeEach(() => {
-  [now, asked] = [DAWN + HOUR, 0];
-  model = Bun.serve({
-    ...{ hostname: '127.0.0.1', port: 0 },
-    fetch: () => {
-      asked += 1;
-      const content = JSON.stringify({ text: 'Вместе', people: [], drop: [] });
-      return Response.json({ choices: [{ message: { content } }] });
-    },
-  });
+  now = DAWN + HOUR;
 });
-afterEach(() => model.stop(true));
 
 const app = () =>
   new App(
-    {
-      ...{ mode: 'test', dataDir: dir().path, users: { people } },
-      model: { url: `http://127.0.0.1:${model.port}`, name: 'm', key: 'k' },
-    },
+    { mode: 'test', dataDir: dir().path, users: { people } },
     { bus: new AwaitingBus(), logger: new MemoryLogger(), clock: () => now },
   );
 const act = async <T = { projectId: string }>(
@@ -209,7 +195,7 @@ describe('App: итог дня на вложенных целях', () => {
     }
   });
 
-  it('О84: метка внешней действует на вложенных; модель не зовут, записей людей нет', async () => {
+  it('О84: метка внешней действует на вложенных: итог только у неё самой, записей людей в нём нет', async () => {
     await act('reports.setReportingMark', { goalId: outer, mark: 'auto' });
     for (const goalId of [leaf, middle, outer]) {
       expect(await markOf({ goalId })).toMatchObject({
@@ -219,8 +205,10 @@ describe('App: итог дня на вложенных целях', () => {
     await said('Ещё бланк', leaf);
     now = DAWN + DAY;
     await collect();
-    expect(asked).toBe(0);
-    expect((await summariesOf({ goalId: outer }))[0]?.made).toBe('none');
+    const [marked] = await summariesOf({ goalId: outer });
+    expect(marked?.made).toBe('none');
+    expect(marked).not.toHaveProperty('deeds');
+    expect(marked).not.toHaveProperty('words');
     expect(await summariesOf({ goalId: leaf })).toEqual([]);
     expect(await summariesOf({ polisId: company })).toEqual([]);
   });

@@ -164,7 +164,7 @@ describe('App: проект передан другому полису', () => {
     const polis = { polisId: gis, name: 'gis-expert' };
     expect(after).toEqual({
       ...before,
-      project: { ...before.project, polis },
+      project: { ...before.project, polis: { ...polis, kind: 'company' } },
       own: [],
       next: before.own,
       open: [{ ...before.open[0], address: 'gis-expert/polis' }],

@@ -62,8 +62,9 @@ const week = (polisId: string, goalId?: string, said: object = {}) => ({
 });
 const nameOf = ({ polisId, goalId }: { polisId: string; goalId?: string }) =>
   goalId ?? polisId;
+/** Строки прежней недели, собранной словами. */
 const rows = (weeks: readonly ReturnType<typeof week>[]) =>
-  weekRows(weeks, places, nameOf as never);
+  weekRows(weeks, places, nameOf as never, false);
 const shown = (...weeks: ReturnType<typeof week>[]) =>
   rows(weeks).rows.map(({ place }) => place.goalId ?? place.polisId);
 
@@ -140,6 +141,85 @@ describe('weekRows: под строкой ли запись', () => {
     const line = (polisId: string) =>
       isUnder(places.lineOf({ polisId, goalId: 'office' }));
     expect([line('site'), line('company')]).toEqual([true, false]);
+  });
+});
+
+describe('weekRows: собранное из дел', () => {
+  const rows = (weeks: readonly ReturnType<typeof week>[]) =>
+    weekRows(weeks, places, nameOf as never, true);
+  const shown = (...weeks: ReturnType<typeof week>[]) =>
+    rows(weeks).rows.map(({ place }) => place.goalId ?? place.polisId);
+  const started = { step: 'started', at: 1 } as const;
+  const deeds = (polisId: string, goalId?: string, said: object = {}) =>
+    week(polisId, goalId, { deeds: { goalsTotal: 0, ...said } });
+  const under = (weeks: ReturnType<typeof week>[], ...at: [string, string?]) =>
+    rows(weeks).isUnder(places.lineOf({ polisId: at[0], goalId: at[1] }));
+
+  it('проект в проекте — своей строкой, цель — в строке своего проекта', () => {
+    const goals = [deeds('site', 'pay'), deeds('company', 'old')];
+    expect(shown(deeds('site'), deeds('shop'), ...goals)).toEqual([
+      ...['shop', 'site'],
+    ]);
+  });
+
+  it('рядом с рассказом: проект внутри рассказанного — тоже своей строкой', () => {
+    expect(shown(week('site'), deeds('shop'))).toEqual(['shop', 'site']);
+    expect(shown(deeds('site'), week('shop'))).toEqual(['shop', 'site']);
+    expect(shown(week('team'), deeds('site'))).toEqual(['site', 'team']);
+  });
+
+  it('рассказ внутри рассказанного — своей строкой; цель прямо в нём — нет', () => {
+    expect(shown(week('team'), week('site'))).toEqual(['site', 'team']);
+    expect(shown(week('site'), week('shop'))).toEqual(['shop', 'site']);
+    const all = [week('team'), week('site'), week('shop')];
+    expect(shown(...all)).toEqual(['shop', 'site', 'team']);
+    expect(shown(week('team'), week('team', 'came'))).toEqual(['team']);
+  });
+
+  it('рассказ говорит об одном своём полисе: запись проекта внутри — мимо', () => {
+    expect(under([week('team')], 'team', 'came')).toBe(true);
+    expect(under([week('team')], 'site')).toBe(false);
+    expect(under([week('site')], 'shop')).toBe(false);
+  });
+
+  it('запись — под строкой своего полиса; чужого проекта внутри — мимо', () => {
+    const site = [deeds('site')];
+    expect(under(site, 'site')).toBe(true);
+    expect(under(site, 'site', 'refund')).toBe(true);
+    expect(under(site, 'company', 'old')).toBe(true);
+    expect(under(site, 'shop')).toBe(false);
+    expect(under([deeds('company', 'pay')], 'company', 'refund')).toBe(true);
+  });
+
+  it('живая помеха, срок; последними — цели, закрытые раньше, и рассказанные', () => {
+    const due = { standing: { due: '2027-02-01' } };
+    const earlier = { state: { ...started, earlier: true } };
+    const stuck = { deeds: { blockers: [{ text: 'Нет ключа' }] } };
+    expect(
+      shown(
+        week('company', 'закрытая', { ...due, deeds: earlier }),
+        week('company', 'закрытая, рассказ', { ...due, ...earlier }),
+        ...[deeds('company', 'без срока'), week('company', 'скоро', due)],
+        week('company', 'стоит', stuck),
+      ),
+    ).toEqual([
+      ...['стоит', 'скоро', 'без срока', 'закрытая', 'закрытая, рассказ'],
+    ]);
+  });
+
+  it('счёт — по всем строкам, и непоместившимся; у прежних его нет', () => {
+    const many = Array.from({ length: 35 }, (_, no) =>
+      deeds('company', `цель ${no}`, { state: started }),
+    );
+    const nested = { goalsTotal: 2, steps: { next: 2 }, state: started };
+    const outer = deeds('company', 'внешняя', nested);
+    const told = week('company', 'рассказ', { state: started });
+    expect(rows([...many, outer, told]).steps).toEqual({
+      ...{ started: 36, next: 2 },
+    });
+    expect(rows([week('site'), week('company', 'office')]).steps).toBe(
+      undefined,
+    );
   });
 });
 

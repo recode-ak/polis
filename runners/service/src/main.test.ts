@@ -172,7 +172,7 @@ describe('запуск и остановка', () => {
       const off = await start();
       off.proc.kill('SIGTERM');
       const said = await new Response(off.proc.stderr).text();
-      expect(said).toContain('Разбор сессий и итог дня выключены');
+      expect(said).toContain('Разбор сессий выключен');
       expect(said).toContain('MODEL_URL, MODEL_NAME, MODEL_KEY');
 
       const proc = spawn([MAIN], {

@@ -1,6 +1,7 @@
 import { BaseEntityFields, F } from 'dmg-core';
 import * as v from 'valibot';
 import { SummaryTimeFields } from '../company-day/company-day.state';
+import { DeedsField } from '../deeds/deeds.state';
 
 /** Запись дня: чья она, видно по роду, id — свой у каждого. */
 export const EntryRef = v.strictObject({
@@ -35,7 +36,7 @@ export const Blocker = v.strictObject({
   maybeCleared: v.pipe(
     v.optional(EntryRef),
     v.description(
-      'Запись, после которой помеха, возможно, снята: в той же теме позже записали без помехи или модель решила, что её сняли. Бывает и не так. Запись потом стёрли — пометка остаётся; нет — помеха живая',
+      'Запись, после которой помеха, возможно, снята: в той же теме позже записали без помехи. Бывает и не так. Запись потом стёрли — пометка остаётся; нет — помеха живая',
     ),
   ),
 });
@@ -56,7 +57,7 @@ const WordsVo = v.strictObject({
 });
 
 /** Схема строгая: незнакомое поле останавливает чтение, а не стирается. */
-export const DaySummaryState = v.strictObject({
+const DaySummaryFields = v.strictObject({
   ...BaseEntityFields,
   ...PLACE,
   day: F.day('За какой день, ГГГГ-ММ-ДД'),
@@ -65,9 +66,12 @@ export const DaySummaryState = v.strictObject({
   timeZone: SummaryTimeFields.timeZone,
   /** Слова людей в журнал операций не идут, как и у отчёта. */
   words: v.pipe(
-    F.sensitive(WordsVo),
-    v.description('Итог словами: текст, люди и помехи'),
+    v.optional(F.sensitive(WordsVo)),
+    v.description(
+      'Итог словами: текст, люди и помехи; нет — он в deeds или сказать нечего',
+    ),
   ),
+  deeds: DeedsField,
   standing: v.pipe(
     v.optional(
       v.strictObject({
@@ -90,9 +94,9 @@ export const DaySummaryState = v.strictObject({
     ),
   ),
   made: v.pipe(
-    v.picklist(['model', 'record', 'app', 'list', 'none']),
+    v.picklist(['deeds', 'app', 'none', 'model', 'record', 'list']),
     v.description(
-      'Чем составлен: model — пересказ модели; record — единственная запись как есть; app — прислало приложение; list — перечень: модель не ответила или место помечено; none — помечено, а приложение ничего не прислало. Единственный итог ниже передаёт вверх и это',
+      'Чем составлен: deeds — из дел; app — прислало приложение; none — помечено, а приложение ничего не прислало. У прежних: model — пересказ модели, record — единственная запись как есть, list — перечень',
     ),
   ),
   alone: v.pipe(
@@ -103,7 +107,7 @@ export const DaySummaryState = v.strictObject({
   ),
   model: v.pipe(
     v.optional(F.string('Имя модели')),
-    v.description('Чей это пересказ; нет — составлен без модели'),
+    v.description('Чей это пересказ — у прежних; нет — составлен без модели'),
   ),
   entered: v.pipe(
     v.array(EntryRef),
@@ -111,14 +115,22 @@ export const DaySummaryState = v.strictObject({
   ),
 });
 
+export const DaySummaryState = v.pipe(
+  DaySummaryFields,
+  v.check(
+    ({ words, deeds, made }) => (deeds ? !words : !!words || made === 'none'),
+    'Нужно одно из двух: deeds или words; ни того ни другого — только у none',
+  ),
+);
+
 export type DaySummaryState = v.InferOutput<typeof DaySummaryState>;
 export type EntryRef = v.InferOutput<typeof EntryRef>;
 export type PersonLine = v.InferOutput<typeof PersonLine>;
 export type Blocker = v.InferOutput<typeof Blocker>;
+export type SummaryWords = v.InferOutput<typeof WordsVo>;
 
 /** Итог, каким его составили: что останется, когда назовут место и день. */
 export type ComposedSummary = Pick<
   DaySummaryState,
-  'made' | 'alone' | 'entered' | 'minutes'
-> &
-  DaySummaryState['words'];
+  'made' | 'alone' | 'entered' | 'minutes' | 'words' | 'deeds'
+>;

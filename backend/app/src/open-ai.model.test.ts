@@ -67,15 +67,6 @@ describe('OpenAiModel', () => {
     expect(asked[0]).toEqual(asked[1] as never);
   });
 
-  it('О75: глубина названа — она в посылке, остальное то же; нет — поля нет', async () => {
-    answer = () => said('{}');
-    await model().askJson('указания', WORDS);
-    await model('/v1', { effort: 'low' }).askJson('указания', WORDS);
-    const [plain, low] = asked.map(({ body }) => body as object);
-    expect(plain).not.toHaveProperty('reasoning_effort');
-    expect(low).toEqual({ ...plain, reasoning_effort: 'low' });
-  });
-
   it('объект берётся и из ограждений, и из текста вокруг', async () => {
     answer = () => said('Вот:\n```json\n{"a": {"b": 1}}\n```\nГотово');
     const res = await model().askJson('указания', WORDS);

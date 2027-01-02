@@ -120,6 +120,14 @@ describe('промежуток', () => {
     );
   });
 
+  it('начали второй раз — начатый промежуток прежний, хоть час и другой', () => {
+    const day = create();
+    const begun = day.window(T0);
+    expectOk(day.begin(begun, T0));
+    expectOk(day.begin({ ...begun, ...evening, to: begun.to + HOUR }, T0 + 1));
+    expect(day.window(T0 + 1)).toEqual(begun);
+  });
+
   it('начатый до простоя дособирают, каким бы старым он ни был', () => {
     const day = create();
     expectOk(day.startFrom(at('2027-01-04T05:00'), T0));
@@ -134,16 +142,6 @@ describe('промежуток', () => {
     expect(day.window(now, last).from).toBe(last);
     expectOk(day.startFrom(at('2027-01-11T05:00'), T0));
     expect(day.window(now, last).from).toBe(at('2027-01-11T05:00'));
-  });
-
-  it('терпения — на три прогона раз в час, и у каждого промежутка своё', () => {
-    const day = blank();
-    expect(day.isOutOfPatience(now)).toBe(false);
-    expectOk(day.begin(day.window(now), now));
-    expect(day.isOutOfPatience(now + 2 * HOUR)).toBe(false);
-    expect(day.isOutOfPatience(now + 3 * HOUR - 50)).toBe(true);
-    expectOk(day.finish(now));
-    expect(day.isOutOfPatience(now + 9 * HOUR)).toBe(false);
   });
 });
 

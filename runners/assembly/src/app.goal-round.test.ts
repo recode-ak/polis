@@ -19,7 +19,7 @@ import { person } from 'open-users/connect';
 import { App } from './app';
 
 // SC-4 анкет: цель принята, и приложение спрашивает тех, кто её делал, — от
-// приёмки до стирания, как в прогоне u7-dev. Всё настоящее, кроме модели и
+// приёмки до стирания, как в прогоне u7-dev. Всё настоящее, кроме
 // людей; каждый вызов — новое приложение, как новый процесс.
 
 const APP = 'u7-dev';
@@ -55,8 +55,6 @@ const app = () =>
     {
       ...{ mode: 'test', dataDir: dir().path, users: { people } },
       feedUrl: `http://127.0.0.1:${bus.port}`,
-      // Без модели итог дня не собирают; одна запись обходится без неё.
-      model: { url: 'http://127.0.0.1:1', name: 'm', key: 'k' },
     },
     { bus: new AwaitingBus(), logger: new MemoryLogger(), clock: () => now },
   );

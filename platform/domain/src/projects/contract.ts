@@ -75,6 +75,8 @@ export {
   ExternalListAwaitingGoalsUcDef,
   ListAwaitingGoalsUcDef,
 } from './project/uc/list-awaiting-goals.uc';
+/** Кто: «Отчётность». Зачем: ход дел — когда начали, сдали, вернули, закрыли и кто. */
+export { ListDealStepsUcDef } from './project/uc/list-deal-steps.uc';
 /** Кто: «Отчётность». Зачем: какими делами управляет полис. */
 export { ListDealsUcDef } from './project/uc/list-deals.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: вложенные цели внутри цели или полиса. */
@@ -181,6 +183,8 @@ export {
   ExternalListAuthoredTasksUcDef,
   ListAuthoredTasksUcDef,
 } from './task/uc/list-authored-tasks.uc';
+/** Кто: «Отчётность». Зачем: задачи многих целей и «Текущих» — открытые и закрытые. */
+export { ListDealTasksUcDef } from './task/uc/list-deal-tasks.uc';
 /** Кто: «Отчётность». Зачем: поручения, закрытые выполненными за промежуток, со словами. */
 export { ListDoneTasksUcDef } from './task/uc/list-done-tasks.uc';
 /** Кто: транспорт; `External…` — другие приложения. Зачем: открытые задачи человека. */

@@ -344,6 +344,15 @@ export class ProjectAr extends Aggregate<typeof ProjectArDef> {
     return nested && (nested.acceptance ? 'accepted' : 'done');
   }
 
+  /**
+   * Кто и когда взял вложенную в работу; нет — впереди, верхняя или начало
+   * приложение: его начало — только в записи.
+   */
+  get started(): { readonly at: Timestamp; readonly by: string } | undefined {
+    const { started } = this.state.nested ?? {};
+    return started && { at: started.at, by: started.by };
+  }
+
   /** Руководитель; у проекта со своим полисом его нет. */
   get managerId(): string | undefined {
     return this.state.managerId;
